@@ -15,6 +15,7 @@ from app.services import auth as auth_service
 SERVICE_KEY = "test-service-key"
 FIELD_PHONE = "+919876543210"
 ADMIN_PHONE = "+919812345678"
+MOBILE_PHONE = "+919700000001"
 
 OCR_TEXT = """SHREE DIAGNOSTICS
 Dr. A. Kulkarni
@@ -290,6 +291,32 @@ def login(client, headers):
         )
 
     return _login
+
+
+@pytest.fixture
+def mobile_user(client, register_user):
+    user = register_user(phone=MOBILE_PHONE, name="Field User", key="reg-mobile")
+    factory = client.app.state.session_factory
+    with factory() as db:
+        db_user = db.scalar(select(User).where(User.phone == MOBILE_PHONE))
+        assert db_user is not None
+        auth_service.set_password(db, db_user, DASHBOARD_PASSWORD)
+    return user
+
+
+@pytest.fixture
+def mobile_token(client, mobile_user):
+    response = client.post(
+        "/v1/auth/login",
+        json={"phone": MOBILE_PHONE, "password": DASHBOARD_PASSWORD},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["access_token"]
+
+
+@pytest.fixture
+def mobile_headers(mobile_token):
+    return {"Authorization": f"Bearer {mobile_token}"}
 
 
 @pytest.fixture

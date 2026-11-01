@@ -26,7 +26,7 @@ item is implemented and verified by that milestone, not before.
 
 | ID | BRD objective | Capability | HLD | Phase |
 |---|---|---|---|---|
-| BO-01 | Capture centre/site information from mobile photographs sent through WhatsApp | C-01, C-03 | §5, §7.1 | S2 |
+| BO-01 | Capture centre/site information from mobile photographs sent through the Android app | C-01, C-03 | §5, §7.1 | S2 |
 | BO-02 | Extract visible text with OCR and use GPS to suggest structured address fields | C-04, C-05, C-06 | §6, §7.1 | S2 |
 | BO-03 | Let users review and correct extracted information before it becomes master data | C-03, C-09 | §7.1 | S2 |
 | BO-04 | Detect duplicate centres and keep updates controlled and auditable | C-07, C-09 | §7.1, §8 | S2 |
@@ -40,7 +40,7 @@ item is implemented and verified by that milestone, not before.
 
 | ID | BRD role | Enforcement | Phase |
 |---|---|---|---|
-| R-01 | Field visitor / service engineer | `field_visitor` role; bot-only access; creates submissions, proposals, tickets | S2 |
+| R-01 | Field visitor / service engineer | `field_visitor` role; Android app only; creates submissions, proposals, tickets | S2 |
 | R-02 | Reporting manager / service supervisor | `reporting_manager`; approval queue and ticket decisions | S3 |
 | R-03 | Master-data administrator | `master_data_admin`; centre, address, model decisions | S3 |
 | R-04 | Inventory/store user | `inventory_user`; material approvals and ledger | S5 |
@@ -51,10 +51,10 @@ item is implemented and verified by that milestone, not before.
 
 | FR | BRD line item | Capability | HLD | LLD artifact | Phase | Verification |
 |---|---|---|---|---|---|---|
-| FR-001 | Receive images/text from WhatsApp, associate sender, message ID, timestamp and workflow | C-01, C-03 | C-03 | `POST /v1/submissions`; `submissions` table | S2 | `test_submissions.py::test_create_submission_stores_location` |
+| FR-001 | Receive images/text from the Android app, associate sender, message ID, timestamp and workflow | C-01, C-03 | C-03 | `POST /v1/submissions`; `submissions` table | S2 | `test_submissions.py::test_create_submission_stores_location` |
 | FR-002 | Map sender phone to an authorised user or controlled registration | C-02 | C-02 | `POST /v1/users/resolve`, `/register`; `users`, `roles`, `user_roles` | S2 | `test_identity.py` |
 | FR-003 | Store the original image or secure reference with upload metadata and linked record | C-03 | C-03 | `POST /v1/submissions/{id}/attachments`; `attachments` | S2 | `test_submissions.py::test_attachment_upload_and_content` |
-| FR-004 | Capture GPS and timestamp from image metadata or WhatsApp location share | C-03, C-06 | C-03 | `submissions.location_*`, `location_shared_at`, `captured_at`, `received_at` | S2 | `test_submissions.py::test_create_submission_stores_location` |
+| FR-004 | Capture GPS and timestamp from image metadata or an Android location share | C-03, C-06 | C-03 | `submissions.location_*`, `location_shared_at`, `captured_at`, `received_at` | S2 | `test_submissions.py::test_create_submission_stores_location` |
 | FR-005 | Suggest district, locality, post office and PIN; mark unverified | C-06 | C-06 | `POST /v1/address/resolve`; `addresses.verification_status` | S2 | `test_addresses.py` |
 | FR-006 | Extract owner, phone, centre name, services, hours, visit date and address | C-04, C-05 | C-04 | `POST /v1/submissions/{id}/extract`; `centre_prompt.py`, `centre_schema.py` | S2 | `test_centre_extraction.py` |
 | FR-007 | Present extracted fields and allow correction before submission | C-03 | C-03 | `GET`/`PATCH /v1/submissions/{id}` | S2 | `test_submissions.py::test_patch_correction` |
@@ -71,7 +71,7 @@ item is implemented and verified by that milestone, not before.
 | FR-018 | Unique ticket linked to centre, equipment, visitor, service type, photos, location, timestamps | C-11 | C-11 | `POST /v1/tickets`; `tickets` | S4 | `test_tickets.py::test_create_ticket` |
 | FR-019 | Configurable approval rules by service type, material, quantity/value | C-12 | C-12 | `approval_rules`; decision service | S4 | `test_approvals.py` |
 | FR-020 | Approval queue with details, photos, proposed changes and history; approve/reject/return | C-12, C-17 | C-12 | `GET /v1/change-requests`; `POST /v1/change-requests/{id}/decision`; dashboard queue | S2–S3 | `test_centres.py::test_queue_lists_pending_requests` |
-| FR-021 | Notify visitor and manager about submission, decisions, corrections, completion, failures | C-15 | C-15 | `notifications_outbox`; bot polling endpoint (L) | S4 | `test_notifications.py` |
+| FR-021 | Notify visitor and manager about submission, decisions, corrections, completion, failures | C-15 | C-15 | `notifications_outbox`; push/in-app delivery (L) | S4 | `test_notifications.py` |
 | FR-022 | Statuses Draft, Submitted, Pending Approval, Approved, In Progress, Awaiting Information, Completed, Rejected, Cancelled | C-11 | C-11 | `tickets.status`; `ticket_events`; transition validator | S4 | `test_ticket_state.py` |
 | FR-023 | Store material slip and used/damaged/returned/replaced evidence | C-13 | C-13 | `attachments.kind=material_slip`; `inventory_transactions.evidence_attachment_id` | S5 | `test_inventory.py::test_material_evidence` |
 | FR-024 | Capture item code/name, quantity, unit, type, reason, evidence, submitting user | C-13 | C-13 | `POST /v1/tickets/{id}/materials`; `inventory_transactions` | S5 | `test_inventory.py` |
@@ -140,7 +140,7 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | UAT | BRD scenario | Expected result | Mapped test | Phase |
 |---|---|---|---|---|
 | UAT-01 | New centre photo | Fields extracted, presented for correction, saved as proposed | `test_centre_extraction.py`, `test_centres.py::test_proposal_does_not_create_centre` | S2 |
-| UAT-02 | No GPS in photo | Bot asks for location or manual address; nothing invented | `test_submissions.py::test_submission_without_location_is_allowed`, prompt rules | S2 |
+| UAT-02 | No GPS in photo | App asks for location or manual address; nothing invented | `test_submissions.py::test_submission_without_location_is_allowed`, prompt rules | S2 |
 | UAT-03 | Address enrichment | Suggestions shown with verification status; correctable | `test_addresses.py` | S2 |
 | UAT-04 | Duplicate centre | Existing summary shown; update proposed; approved value unchanged until decision | `test_matching.py`, `test_centres.py::test_update_requires_approval_and_increments_version` | S2 |
 | UAT-05 | Unknown model | Approved model search or manual entry; unmatched routed for review | `test_models` | S4 |
@@ -161,18 +161,18 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | RS-03 | Equipment service history by serial/model/centre with attachments and materials | `equipment`, `tickets`, `ticket_events`, `attachments` | S5 |
 | RS-04 | Material consumption, damage/returns, by ticket/engineer/centre, stock exceptions | `inventory_transactions`, `materials` | S5 |
 | RS-05 | New centres, proposed updates, duplicate candidates, address verification | `centres`, `centre_change_requests`, `addresses` | S3 |
-| RS-06 | WhatsApp delivery, OCR, geocoding and catalogue sync errors | `notifications_outbox`, extraction errors, geocoder logs, sync events | S6 |
+| RS-06 | Android delivery, OCR, geocoding and catalogue sync errors | `notifications_outbox`, extraction errors, geocoder logs, sync events | S6 |
 
 ## 9. Integrations
 
 | IN | BRD integration | Decision | Owner | Phase |
 |---|---|---|---|---|
-| IN-01 | WhatsApp Business Platform / BSP | External bot owns account, templates, webhook, media, session | Client / bot vendor | S2 contract |
+| IN-01 | Android app distribution and push | App build, private Play/MDM, FCM notifications, version policy | Client IT / backend | S3.5 |
 | IN-02 | OCR / image extraction | Provider interface; PaddleOCR candidate; passthrough allowed | Backend | S2 |
 | IN-03 | Reverse geocoding / address data | Provider interface; Nominatim development only; licensed production | Backend | S2 |
 | IN-04 | Website / CMS | Approved catalogue projection, retry and last-sync status | Backend + website owner | S6 |
 | IN-05 | ERP / inventory | Out of scope until system of record confirmed | Client | Not planned |
-| IN-06 | Email / SMS / identity | Not used; WhatsApp is the channel; dashboard uses password/JWT | Backend | S3 |
+| IN-06 | Email / SMS / identity | Not used; the Android app is the field channel; dashboard uses password/JWT | Backend | S3 |
 
 ## 10. Open questions and design assumptions
 
@@ -201,6 +201,7 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | S1 | Schema for every entity; no business endpoints |
 | S2 | FR-001–FR-012, FR-020 (centre queue), FR-033 (centre audit), NFR-03, NFR-05, NFR-07, NFR-08, UAT-01–04, UAT-12 |
 | S3 | Dashboard login, centre approval queue, submission review, duplicate resolution; UAT-07 (centre). Implemented 1 Nov 2026. |
+| S3.5 | Android client and mobile auth. Backend user-token path implemented 1 Nov 2026; Android login and v1 centre flow next. |
 | S4 | FR-013–FR-022, FR-034 (model/ticket exceptions), UAT-05–07 |
 | S5 | FR-023–FR-029, FR-034 (completion), UAT-08–10 |
 | S6 | FR-030–FR-032, FR-035–FR-036, NFR-04, NFR-06, NFR-09 (browser), UAT-11 |

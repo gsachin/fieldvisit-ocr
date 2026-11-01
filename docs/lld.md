@@ -143,7 +143,7 @@ Added to `Settings`:
 | `DATABASE_URL` | `sqlite:///./data/anita.db` | SQLAlchemy URL; Postgres in production |
 | `AUTO_CREATE_TABLES` | `true` in development, `false` otherwise | Dev/test bootstrap; production uses Alembic |
 | `AUTO_ACTIVATE_REGISTRATION` | `true` in the pilot | New accounts become active immediately; set `false` for controlled verification |
-| `SERVICE_API_KEY` | `dev-service-key-change-me` | Bot/dashboard BFF shared secret |
+| `SERVICE_API_KEY` | `dev-service-key-change-me` | Dashboard BFF shared secret; never shipped in the app |
 | `REQUIRE_SERVICE_AUTH` | `true` | Disable only in local tests |
 | `ACTOR_PHONE_HEADER` | `X-Actor-Phone` | Trusted actor identity from an authenticated caller |
 | `OCR_PROVIDER` | `passthrough` | `passthrough` or `paddle` |
@@ -442,13 +442,15 @@ PostgreSQL behave identically and migrations stay simple.
 
 | Header | Required | Purpose |
 |---|---|---|
-| `X-Service-Key` | all `/v1` new routes | Bot/dashboard BFF authentication |
-| `X-Actor-Phone` | writes that act as a user | E.164 phone; resolved to a user |
+| `X-Service-Key` | service clients | Dashboard BFF and admin authentication |
+| `Authorization` | app clients | `Bearer <JWT>` from `POST /v1/auth/login` |
+| `X-Actor-Phone` | service clients only | Trusted actor phone for admin/BFF impersonation |
 | `Idempotency-Key` | all POST/PATCH/DELETE except read-only POSTs | Replay protection |
 | `X-Request-ID` | optional | Echoed; generated when absent |
 
-`X-Actor-Phone` is trusted only because `X-Service-Key` authenticated the caller. The API never
-accepts an actor from an unauthenticated request.
+`X-Actor-Phone` is trusted only because `X-Service-Key` authenticated the caller. App requests
+resolve the actor from the JWT; they never send the service key. If an app request includes a body
+phone, it must match the token user. The API never accepts an actor from an unauthenticated request.
 
 ### 4.2 Idempotency
 
@@ -476,7 +478,7 @@ accepts an actor from an unauthenticated request.
 }
 ```
 
-`allowed_actions` tells the bot what to offer next. `fields` is present only for field errors.
+`allowed_actions` tells the app what to offer next. `fields` is present only for field errors.
 
 ### 4.4 Pagination
 
@@ -492,28 +494,28 @@ Quantities are `numeric(12,3)`.
 
 | Method | Path | Auth | Idempotent | Purpose | BRD |
 |---|---|---|---|---|---|
-| POST | `/v1/auth/login` | service | optional | Dashboard sign-in; returns a JWT session | §4, NFR-01 |
-| GET | `/v1/auth/me` | service + bearer | — | Resolve the current session user | FR-002 |
+| POST | `/v1/auth/login` | public | optional | App/dashboard sign-in; returns a JWT session | §4, NFR-01 |
+| GET | `/v1/auth/me` | bearer | — | Resolve the current session user | FR-002 |
 | POST | `/v1/users/resolve` | service | optional | Resolve phone to user and roles | FR-002 |
 | POST | `/v1/users/register` | service | required | Controlled registration | FR-002 |
 | GET | `/v1/users/{id}` | service | — | User detail | FR-002 |
-| POST | `/v1/submissions` | service | required | Create intake record | FR-001, FR-003, FR-004 |
-| GET | `/v1/submissions/{id}` | service | — | Submission with extraction state | FR-007, FR-008 |
-| PATCH | `/v1/submissions/{id}` | service | required | Apply user corrections | FR-007 |
-| GET | `/v1/submissions/{id}/attachments` | service | — | List evidence for a submission | FR-003 |
-| POST | `/v1/submissions/{id}/attachments` | service | required | Upload evidence | FR-003, FR-013 |
-| GET | `/v1/attachments/{id}` | service | — | Attachment metadata | FR-003 |
-| GET | `/v1/attachments/{id}/content` | service | — | Authorised content | FR-003 |
-| POST | `/v1/submissions/{id}/extract` | service | required | OCR + LLM centre extraction | FR-006 |
-| POST | `/v1/address/resolve` | service | optional | Reverse geocode / normalise address | FR-005, FR-011 |
-| POST | `/v1/centres/match` | service | optional | Duplicate candidates with scores | FR-009 |
-| POST | `/v1/centres/proposals` | service | required | Propose a new centre | FR-008, FR-010 |
-| GET | `/v1/centres` | service | — | Approved centre list/search | FR-012 |
-| GET | `/v1/centres/{id}` | service | — | Approved centre detail | FR-012 |
-| POST | `/v1/centres/{id}/change-requests` | service | required | Propose an update | FR-010 |
-| GET | `/v1/change-requests` | service | — | Review queue | FR-020 |
-| GET | `/v1/change-requests/{id}` | service | — | Proposal detail with before/after | FR-010 |
-| POST | `/v1/change-requests/{id}/decision` | service | required | Approve, reject, return | FR-010, FR-020 |
+| POST | `/v1/submissions` | client | required | Create intake record | FR-001, FR-003, FR-004 |
+| GET | `/v1/submissions/{id}` | client | — | Submission with extraction state | FR-007, FR-008 |
+| PATCH | `/v1/submissions/{id}` | client | required | Apply user corrections | FR-007 |
+| GET | `/v1/submissions/{id}/attachments` | client | — | List evidence for a submission | FR-003 |
+| POST | `/v1/submissions/{id}/attachments` | client | required | Upload evidence | FR-003, FR-013 |
+| GET | `/v1/attachments/{id}` | client | — | Attachment metadata | FR-003 |
+| GET | `/v1/attachments/{id}/content` | client | — | Authorised content | FR-003 |
+| POST | `/v1/submissions/{id}/extract` | client | required | OCR + LLM centre extraction | FR-006 |
+| POST | `/v1/address/resolve` | client | optional | Reverse geocode / normalise address | FR-005, FR-011 |
+| POST | `/v1/centres/match` | client | optional | Duplicate candidates with scores | FR-009 |
+| POST | `/v1/centres/proposals` | client | required | Propose a new centre | FR-008, FR-010 |
+| GET | `/v1/centres` | client | — | Approved centre list/search | FR-012 |
+| GET | `/v1/centres/{id}` | client | — | Approved centre detail | FR-012 |
+| POST | `/v1/centres/{id}/change-requests` | client | required | Propose an update | FR-010 |
+| GET | `/v1/change-requests` | service/approver | — | Review queue | FR-020 |
+| GET | `/v1/change-requests/{id}` | service/approver | — | Proposal detail with before/after | FR-010 |
+| POST | `/v1/change-requests/{id}/decision` | service/approver | required | Approve, reject, return | FR-010, FR-020 |
 
 Later steps add tickets, approvals, materials, verification, notifications, reports and catalogue
 endpoints. Their tables exist in the initial migration.
@@ -589,7 +591,7 @@ Unregistered:
 ```
 
 If `message_id` already exists, return the existing submission with `200` and
-`Idempotent-Replay: true`. The bot can retry safely.
+`Idempotent-Replay: true`. The app can retry safely.
 
 ### 6.4 `PATCH /v1/submissions/{id}`
 
@@ -839,8 +841,9 @@ Rules:
 ```
 
 Wrong credentials return `401 INVALID_CREDENTIALS` without revealing whether the phone exists.
-The endpoint is behind the service key and rate-limited per phone. `GET /v1/auth/me` accepts
-`Authorization: Bearer <token>` and returns the same user envelope.
+Login is public (the app cannot hold the service key) and rate-limited per phone. `GET /v1/auth/me`
+accepts `Authorization: Bearer <token>` and returns the same user envelope. The dashboard BFF and
+admin scripts continue to use `X-Service-Key`.
 
 ## 7. Validation rules
 
@@ -886,7 +889,7 @@ Any other transition returns `409 INVALID_STATE_TRANSITION`.
 ### 7.5 Mandatory fields
 
 Defaults: `centre_name`, `phones` (at least one), `address.line1`, `address.pin`, `address.district`.
-The list is configuration, not code. Missing fields are returned to the bot, which asks for them.
+The list is configuration, not code. Missing fields are returned to the app, which asks for them.
 
 ## 8. Duplicate matching
 
@@ -916,7 +919,7 @@ Overrides:
 - Distance ≤ 50 m and name Jaccard ≥ 0.5 → candidate, score at least 0.65.
 
 Return candidates with `score >= MATCH_THRESHOLD`, sorted descending, limit `MATCH_LIMIT`. Each
-candidate lists human-readable `reasons`. The bot shows the top match and asks whether to request an
+candidate lists human-readable `reasons`. The app shows the top match and asks whether to request an
 update; it must not auto-merge.
 
 Blocking for scale: query active centres filtered by any of (normalised phone, PIN, name token).
@@ -978,7 +981,7 @@ Audit rows are written in the same transaction as the change:
 | `centre.created` / `centre.updated` | centre | before/after |
 | `attachment.uploaded` | attachment | after = metadata |
 
-Notifications are transactional outbox rows, not direct WhatsApp calls:
+Notifications are transactional outbox rows, not direct push calls:
 
 ```json
 {
@@ -988,8 +991,8 @@ Notifications are transactional outbox rows, not direct WhatsApp calls:
 }
 ```
 
-The bot polls `GET /v1/notifications?status=pending` (L) and acknowledges delivery. The backend
-never includes verification codes in the outbox payload.
+A notification worker (or the app) polls `GET /v1/notifications?status=pending` (L) and acknowledges
+delivery. The backend never includes verification codes in the outbox payload.
 
 ## 12. Dashboard
 
@@ -1047,6 +1050,7 @@ Role gates are enforced in the BFF and re-checked by the API on every write.
 | API | Every step-2 route, auth required, validation errors, pagination |
 | Idempotency | Replay returns stored response; different body conflicts; missing header rejected |
 | Auth | Login success/failure, inactive account, token verification, service-key requirement |
+| Mobile auth | App JWT can create a submission and proposal; sender mismatch is rejected; app users cannot call admin routes; service key still works |
 | Browser smoke | Sign in, open a create proposal, approve, verify the centre master, check failed network responses |
 | Integration | Proposal approval creates address + centre + audit + outbox in one transaction |
 | Integration | Update approval increments version and preserves previous values |
@@ -1097,3 +1101,57 @@ The following are designed but not implemented in steps 1–3: ticket state mach
 approval-rule evaluation, inventory balances, owner-code issuance and verification, feedback,
 catalogue export, reports and notification polling/ack. Their tables exist so the initial
 migration does not churn. Each has a traceability row with its target phase.
+
+## 17. Android client
+
+The PDF BRD selects the native app. The existing source at `android/` (Kotlin/Compose 0.6.0) is the
+starting point; it currently targets the frozen card endpoints and must move to the v1 API.
+
+Reuse:
+
+- CameraX capture and gallery import.
+- ML Kit Latin and Devanagari OCR.
+- Room and WorkManager offline queue.
+- Design system (`AnitaComponents`, theme, status pills, form fields).
+- FusedLocation and Android Geocoder.
+
+Change:
+
+- Remove the static pilot token and the Settings token entry. Add a login screen calling
+  `POST /v1/auth/login`; store the JWT in DataStore for the pilot and in
+  Keystore/EncryptedSharedPreferences before production. Add `Authorization: Bearer` to every
+  request.
+- Replace `/v1/extract` and `/v1/visits` with the centre flow:
+  1. Capture and run ML Kit OCR.
+  2. `POST /v1/submissions` with a client UUID, sender phone, OCR text and location.
+  3. `POST /v1/submissions/{id}/attachments`.
+  4. `POST /v1/submissions/{id}/extract`.
+  5. Review centre/address fields, warnings and missing fields; `PATCH` corrections.
+  6. `POST /v1/centres/match` and show candidates.
+  7. `POST /v1/centres/proposals` and show the request status.
+- Add a "My proposals" list. This needs a `requester_phone` filter on `GET /v1/change-requests`.
+- Retire the old visit/card screens once the centre flow is verified.
+
+Auth boundary:
+
+- App: user JWT only. Never ship `SERVICE_API_KEY`.
+- Dashboard BFF: service key plus actor phone.
+- User provisioning: `create-user` CLI today; an admin screen later.
+
+Offline:
+
+- Queue submissions and proposal writes in Room with a client-generated idempotency key.
+- WorkManager retries; the server's unique message ID prevents duplicates.
+- OCR and review work offline; extraction and proposal submission need connectivity.
+
+Screens:
+
+- Login, Home (centre capture and my proposals), Capture, Centre review, Duplicate candidates,
+  Proposal status, Settings (endpoint only), Profile/sign-out.
+
+**Step 3.5 checklist**
+
+- [x] Backend: public login, user-token client auth, sender ownership, requester filter.
+- [x] Backend tests: app-token path, sender mismatch, service-key path, own-request scoping.
+- [ ] Android: login/session, v1 API client, centre submission/upload/extract/review/proposal.
+- [ ] Android tests and a debug build against the v1 API.

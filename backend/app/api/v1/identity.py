@@ -6,13 +6,18 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
+from app.api.deps import require_service_only
 from app.api.errors import not_found
 from app.db.models import User
 from app.db.session import get_db
 from app.api_schemas.identity import RegisterRequest, ResolveRequest, ResolveResponse, UserOut
 from app.services import identity
 
-router = APIRouter(prefix="/users", tags=["identity"])
+router = APIRouter(
+    prefix="/users",
+    tags=["identity"],
+    dependencies=[Depends(require_service_only)],
+)
 
 
 @router.post("/resolve", response_model=ResolveResponse)

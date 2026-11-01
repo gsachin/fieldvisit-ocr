@@ -335,6 +335,7 @@ def list_change_requests(
     status: str | None,
     kind: str | None,
     centre_id: uuid.UUID | None,
+    requester_phone: str | None,
     limit: int,
     cursor: str | None,
 ) -> tuple[list[dict[str, Any]], str | None]:
@@ -347,6 +348,17 @@ def list_change_requests(
         stmt = stmt.where(CentreChangeRequest.kind == kind)
     if centre_id:
         stmt = stmt.where(CentreChangeRequest.centre_id == centre_id)
+    if requester_phone:
+        try:
+            normalized = identity.normalize_phone(requester_phone)
+        except ValueError as exc:
+            raise validation_error(
+                "Requester phone is not valid.",
+                fields=[{"field": "requester_phone", "message": str(exc)}],
+            ) from exc
+        stmt = stmt.join(User, CentreChangeRequest.requester_user_id == User.id).where(
+            User.phone == normalized
+        )
     if cursor:
         created_at, row_id = _decode_cursor(cursor)
         stmt = stmt.where(

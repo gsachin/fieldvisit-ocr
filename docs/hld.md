@@ -4,15 +4,16 @@
 |---|---|
 | Version | 1.0 |
 | Date | 1 November 2026 |
-| Status | Approved for implementation, steps 1–2 |
-| Sources | `Anita_Medical_BRD.docx` v1.0 (22 Oct 2026), `docs/brd-reuse-assessment.html` |
+| Status | Steps 1–3 implemented; Android client pivot next |
+| Sources | `Anita_Medical_BRD.pdf` Android edition v1.0 (22 Oct 2026), `docs/brd-reuse-assessment.html` |
 | Related | [`lld.md`](lld.md), [`brd-traceability.md`](brd-traceability.md) |
 
 ## 1. Purpose
 
-Build the backend APIs and internal web dashboard for the Anita Medical Systems field service
-platform described in the BRD. Field users interact only through an external WhatsApp bot. The
-bot owns conversation state and calls this backend. The Android app is retired.
+Build the backend APIs, the field Android app and the internal web dashboard for the Anita Medical
+Systems field service platform described in the BRD. The PDF edition (22 October 2026) is the
+source of truth: field users capture and review work in the native Android app, and the app calls
+this backend. The WhatsApp edition is an alternate draft, not the selected channel.
 
 The design covers the full BRD. Implementation starts with the foundation and the centre-capture
 slice (steps 1–2), defined in §13.
@@ -21,8 +22,8 @@ slice (steps 1–2), defined in §13.
 
 ### In scope
 
-- Identity resolution from a WhatsApp phone number.
-- Submission intake, attachment storage, OCR and LLM extraction.
+- Android app sign-in and identity resolution by phone number.
+- Submission intake from the app, attachment storage, on-device OCR and LLM extraction.
 - Address enrichment, centre matching and duplicate detection.
 - Proposed versus approved centre master with change requests and version history.
 - Equipment, model and service-type master data.
@@ -35,6 +36,7 @@ slice (steps 1–2), defined in §13.
 ### Out of scope
 
 - WhatsApp account management, message templates, webhook receipt and conversation state.
+- Android store distribution, device management and mobile device management (MDM).
 - Automated medical-device control or remote diagnosis.
 - ERP/CRM/inventory integration until the system of record is confirmed.
 - Billing, payments, contract creation, warranty adjudication.
@@ -44,10 +46,10 @@ slice (steps 1–2), defined in §13.
 
 1. **Approved data is never overwritten by extraction.** Every master change is a proposal with
    before/after values, a reviewer and a decision.
-2. **The API is the product contract.** The bot and dashboard are clients. Responses are explicit
-   about missing fields and allowed next actions.
-3. **Stateless API.** No conversation state in this backend. Each request carries its idempotency
-   key and actor phone.
+2. **The API is the product contract.** The Android app and dashboard are clients. Responses are
+   explicit about missing fields and allowed next actions.
+3. **Stateless API.** The app owns capture and review state; the backend validates each request and
+   returns what is missing. Every write carries an idempotency key and an authenticated actor.
 4. **Reuse the extraction core.** The existing OpenAI-compatible client, prompt versioning and
    validation primitives carry over. The customer-card schemas do not.
 5. **Explicit state machines.** Ticket and change-request transitions are validated; invalid
@@ -62,24 +64,19 @@ slice (steps 1–2), defined in §13.
 ## 4. System context
 
 ```
-Field visitor ── WhatsApp ──► WhatsApp bot / BSP (external)
-                                   │  service key + actor phone
-                                   ▼
-                          ┌─────────────────────┐
-                          │  FastAPI domain API │──► PostgreSQL
-                          └─────────────────────┘
-                             │     │      │
-                             │     │      └──► LLM (OpenAI-compatible)
-                             │     └─────────► OCR provider
-                             └───────────────► Geocoder
-                                   ▲
-                                   │ JWT (dashboard BFF)
-                          ┌─────────────────────┐
-                          │  Web dashboard      │
-                          └─────────────────────┘
-                                   │ approved catalogue
-                                   ▼
-                          Website / CMS
+Field visitor ── Android app ──► FastAPI domain API ──► PostgreSQL
+   (CameraX, ML Kit, Room,           │     │      │
+    WorkManager, user JWT)           │     │      └──► LLM (OpenAI-compatible)
+                                     │     └─────────► OCR provider (server fallback)
+                                     └───────────────► Geocoder
+                                            ▲
+                                            │ service key (dashboard BFF)
+                                 ┌─────────────────────┐
+                                 │  Web dashboard      │
+                                 └─────────────────────┘
+                                            │ approved catalogue
+                                            ▼
+                                   Website / CMS
 ```
 
 Actors: field visitor, reporting manager, master-data administrator, inventory/store user,
@@ -89,12 +86,12 @@ website/content administrator, system administrator, public website visitor.
 
 | Layer | Responsibility |
 |---|---|
-| Channel | External WhatsApp bot. Owns account, templates, media download, session window, delivery. |
+| Channel | Native Android app. Owns camera capture, on-device OCR, review, local drafts and sync. |
 | API | FastAPI `/v1`. Authentication, idempotency, validation, pagination, problem+JSON errors. |
 | Domain services | Identity, submission, extraction, address, matching, centre master, equipment, tickets, approvals, inventory, verification, feedback, catalogue, audit. |
 | Integrations | OCR provider, OpenAI-compatible LLM, geocoder, attachment storage, notification outbox, website/CMS sync. |
 | Persistence | PostgreSQL 16. SQLAlchemy 2 models, Alembic migrations. |
-| Surfaces | Internal web dashboard (Next.js), public website catalogue. |
+| Surfaces | Android field app, internal web dashboard (Next.js), public website catalogue. |
 
 The API process is a single deployable unit. OCR, geocoding and LLM are provider interfaces so the
 pilot can run locally and production can swap vendors without touching domain code.
@@ -103,11 +100,11 @@ pilot can run locally and production can swap vendors without touching domain co
 
 | ID | Component | Responsibility | BRD |
 |---|---|---|---|
-| C-01 | API gateway | Service-key auth, actor resolution, request ID, rate limits, idempotency, error envelope | NFR-01, NFR-03 |
+| C-01 | API gateway | Service-key auth for the dashboard, user JWT for the app, actor resolution, request ID, rate limits, idempotency, error envelope | NFR-01, NFR-03 |
 | C-02 | Identity | Phone resolution, controlled registration, roles and teams | FR-002, §4 |
 | C-03 | Submission | Raw intake record, corrections, status, links to attachments and extraction | FR-001, FR-003, FR-007, FR-008 |
 | C-04 | Extraction | Prompt + JSON schema per document type, one repair retry, warnings and auto-fixes | FR-006, FR-014 |
-| C-05 | OCR | Server-side image-to-text provider with confidence | FR-006, FR-014 |
+| C-05 | OCR | On-device ML Kit OCR in the app, with a server-side provider as fallback | FR-006, FR-014 |
 | C-06 | Address | Reverse geocoding, field suggestions, verification status | FR-004, FR-005, FR-011 |
 | C-07 | Matching | Normalization and weighted candidate scoring for duplicate centres | FR-009 |
 | C-08 | Centre master | Approved centres, address links, services, hours, status | FR-012 |
@@ -117,7 +114,7 @@ pilot can run locally and production can swap vendors without touching domain co
 | C-12 | Approvals | Rule evaluation, manager queue, approve/reject/return | FR-019–FR-021 |
 | C-13 | Inventory | Material line items, transactions, balances, reconciliation | FR-023–FR-025 |
 | C-14 | Verification | Owner/centre code hash, expiry, attempt limits, completion gate | FR-027, FR-028 |
-| C-15 | Notifications | Transactional outbox for the bot to poll and deliver | FR-021, FR-029 |
+| C-15 | Notifications | Transactional outbox for push/in-app delivery | FR-021, FR-029 |
 | C-16 | Audit | Before/after values for every governed change | FR-033, NFR-07 |
 | C-17 | Dashboard | Queues, master data, tickets, inventory, reports, configuration | FR-020, FR-030, FR-035, FR-036 |
 | C-18 | Catalogue | Publication flags and controlled sync to the website | FR-031, FR-032 |
@@ -126,26 +123,28 @@ pilot can run locally and production can swap vendors without touching domain co
 
 ### 7.1 Centre capture
 
-1. Bot receives a signboard/centre photo and optional location share.
-2. `POST /v1/submissions` stores sender, message ID, location and captured time.
-3. `POST /v1/submissions/{id}/attachments` stores the original.
-4. `POST /v1/submissions/{id}/extract` runs OCR, then LLM extraction with the centre schema.
-5. Response returns fields, warnings, auto-fixes and `missing_fields`.
-6. Bot asks the user to confirm or correct. `PATCH /v1/submissions/{id}` stores corrections.
+1. The field visitor photographs the signboard in the Android app; ML Kit runs OCR on-device.
+2. The app creates a submission with a client-generated message ID, sender phone, location and OCR
+   text: `POST /v1/submissions`.
+3. The app uploads the original image: `POST /v1/submissions/{id}/attachments`.
+4. `POST /v1/submissions/{id}/extract` runs LLM extraction with the centre schema; if OCR text is
+   missing or below the confidence floor, the server OCR provider is used as a fallback.
+5. The response returns fields, warnings, auto-fixes and `missing_fields`.
+6. The app presents the fields for correction. `PATCH /v1/submissions/{id}` stores the changes.
 7. `POST /v1/address/resolve` enriches district, locality, post office and PIN from GPS.
 8. `POST /v1/centres/match` returns duplicates with scores and reasons.
 9. `POST /v1/centres/proposals` creates a pending change request (`kind=create` or `update`).
-10. A manager decides in the dashboard. Approval creates or updates the approved master and writes
-    a notification to the outbox.
+10. A manager decides in the dashboard. Approval creates or updates the approved master and emits a
+    notification; the app shows the status on its proposal screen.
 
 ### 7.2 Equipment and service ticket
 
-1. Bot stores the nameplate photo as a submission of kind `equipment`.
+1. The app captures the nameplate photo and creates an `equipment` submission.
 2. Extraction returns serial, make and model. Unmatched models are flagged.
 3. The visitor selects a service type from `GET /v1/service-types`.
 4. `POST /v1/tickets` creates a ticket linked to centre, equipment, visitor and service type.
 5. Approval rules decide whether the ticket enters `pending_approval`; the manager decides.
-6. Status changes append `ticket_events`; notifications go to the outbox.
+6. Status changes append `ticket_events`; the app receives a push or in-app notification.
 
 ### 7.3 Materials and completion
 
@@ -182,8 +181,9 @@ The full table design is in [`lld.md`](lld.md) §3.
 ## 9. API architecture
 
 - Base path `/v1`; OpenAPI at `/openapi.json`.
-- Authentication: `X-Service-Key` for the bot and dashboard BFF. Actor identity travels as
-  `X-Actor-Phone`, trusted only from an authenticated service caller.
+- Authentication: user JWT for the Android app; `X-Service-Key` for the dashboard BFF. The app
+  never holds the service key. Service clients may pass `X-Actor-Phone`; app requests resolve the
+  actor from the token.
 - Every mutating request requires `Idempotency-Key`. Replays with the same body return the stored
   response; a different body returns `409 IDEMPOTENCY_CONFLICT`.
 - Errors use `application/problem+json` with `code`, `detail`, `fields`, `allowed_actions` and
@@ -211,12 +211,13 @@ Screens by role:
 | Inventory user | Material approvals, stock ledger, reconciliation |
 | Website admin | Catalogue publication and sync status |
 | System admin | Users, roles, service types, approval rules, audit, retention |
-| Field visitor | No dashboard access; WhatsApp only |
+| Field visitor | No dashboard access; Android app only |
 
 ## 11. Security and privacy
 
 - RBAC with six roles and least privilege. Role checks in the service layer, not only the route.
-- Service key is a secret; rotate per environment. Dashboard JWT is short-lived.
+- Service key is a secret held only by the dashboard BFF; rotate per environment. The Android app
+  holds a user JWT, stored in Android Keystore/EncryptedSharedPreferences in production.
 - Passwords use Argon2id. Verification codes are stored as hashes, never plaintext.
 - TLS everywhere. Database and attachment storage encrypted at rest in production.
 - Attachment access is authorised; no public or guessable URLs. Content-addressed storage keys.
@@ -230,11 +231,11 @@ Screens by role:
 
 | NFR | Design response |
 |---|---|
-| Security | Service auth, RBAC, Argon2id, hashed codes, encrypted transport, audit |
+| Security | User JWT for the app, service key for the dashboard, RBAC, Argon2id, hashed codes, encrypted transport, audit |
 | Privacy | Data minimisation, retention config, no PII logs, authorised attachments |
 | Reliability | Idempotency keys, unique message ID, transactional outbox, retry with backoff |
 | Performance | P95 targets: reads ≤ 300 ms, writes ≤ 500 ms, extraction ≤ 8 s excluding model latency |
-| Usability | API returns missing fields and next actions; bot owns wording |
+| Usability | API returns missing fields and next actions; the app renders prompts and correction paths |
 | Recovery | Nightly database backup, attachment backup, outbox replay, migration rollback |
 | Auditability | `audit_log` and `ticket_events` with actor, timestamp and before/after |
 | Data quality | Field validators, PIN format, phone normalisation, duplicate scoring |
@@ -266,6 +267,13 @@ Next.js console with HTTP-only JWT sessions, role gates, centre approval queue, 
 with current-versus-proposed values, evidence preview, duplicate candidates, submission review and
 approved centre search. Argon2id passwords, a `create-user` CLI and a browser smoke test.
 
+### Step 3.5 — Android field client (next)
+
+Revive the native app against the v1 API: user sign-in, centre submission with on-device OCR,
+attachment upload, extraction/review, duplicate lookup, proposal submission and proposal status.
+Reuse CameraX, ML Kit, Room and WorkManager; remove the service key from the app. Equipment,
+tickets, materials and verification follow the backend phases.
+
 ### Step 4 — Equipment, tickets, approvals
 
 Model master, equipment, service types, ticket lifecycle, approval rules, notifications.
@@ -285,7 +293,9 @@ Filtered reports, exports, publication flags, catalogue sync, admin configuratio
 | OCR provider and language coverage | Extraction quality, review load | PaddleOCR interface; provider chosen before production |
 | Geocoder licensing | Address quality, cost | Interface; Nominatim for development only |
 | Serial-number uniqueness | Duplicate equipment records | Not enforced; flagged for master-data review until confirmed |
-| WhatsApp media expiry | Lost evidence | Bot must send bytes or a durable reference immediately |
+| Device photo quality / offline capture | Poor evidence or lost work | On-device OCR, retake prompts, Room/WorkManager queue, server OCR fallback |
+| Service key in the app | Fleet-wide secret exposure | App uses a user JWT; the service key stays server-side |
+| App distribution and updates | Field devices on old builds | Private Play/MDM, version check, forced update path |
 | One number, multiple roles | RBAC and queues | Resolve returns all roles; approval rules tolerate multiple |
 | Inventory system of record | Ledger vs ERP | Build ledger locally; integration out of scope |
 | Retention policy | DPDP compliance | Configurable; policy required before pilot |

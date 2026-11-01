@@ -30,13 +30,13 @@ def test_login_rejects_unknown_phone(client, login):
     assert response.json()["code"] == "INVALID_CREDENTIALS"
 
 
-def test_login_requires_service_key(client, dashboard_user):
+def test_login_is_public_for_the_app(client, dashboard_user):
     response = client.post(
         "/v1/auth/login",
         json={"phone": FIELD_PHONE, "password": DASHBOARD_PASSWORD},
     )
-    assert response.status_code == 401
-    assert response.json()["code"] == "UNAUTHORIZED"
+    assert response.status_code == 200
+    assert response.json()["access_token"]
 
 
 def test_login_rejects_inactive_user(client, dashboard_user, login):

@@ -55,7 +55,7 @@ class Settings(BaseSettings):
 
     # Dashboard sessions. The dashboard BFF verifies the same token with the
     # same secret; rotate both together.
-    jwt_secret: str = "dev-jwt-secret-change-me"
+    jwt_secret: str = "dev-jwt-secret-change-me-32-bytes-min"
     jwt_issuer: str = "anita-field-service"
     jwt_ttl_minutes: int = 480
     login_rate_limit_per_minute: int = 10

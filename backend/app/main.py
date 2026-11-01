@@ -13,7 +13,8 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, s
 from fastapi.responses import JSONResponse
 
 from app.api.errors import AppError, problem_response
-from app.api.v1 import router as v1_router
+from app.api.v1 import client_router as v1_client_router
+from app.api.v1 import public_router as v1_public_router
 from app.auth import require_token
 from app.config import Settings
 from app.db.session import (
@@ -279,7 +280,8 @@ def create_app(
         request.app.state.store.delete(visit_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-    app.include_router(v1_router)
+    app.include_router(v1_public_router)
+    app.include_router(v1_client_router)
 
     return app
 

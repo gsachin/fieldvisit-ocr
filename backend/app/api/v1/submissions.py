@@ -9,11 +9,12 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
-from app.api.deps import resolve_actor
-from app.api.errors import not_found
-from app.db.models import Attachment
+from app.api.deps import ClientAuth, require_client, resolve_actor
+from app.api.errors import forbidden, not_found
+from app.db.models import Attachment, Submission
 from app.db.models.enums import AttachmentKind
 from app.db.session import get_db
+from app.services import identity
 from app.api_schemas.extraction import CentreExtractRequest, CentreExtractResponse
 from app.api_schemas.submissions import (
     AttachmentOut,
@@ -28,13 +29,47 @@ router = APIRouter(prefix="/submissions", tags=["submissions"])
 attachments_router = APIRouter(prefix="/attachments", tags=["attachments"])
 
 
+def _ensure_submission_access(auth: ClientAuth, submission: Submission) -> None:
+    if auth.kind == "service":
+        return
+    if auth.user is None or submission.user_id != auth.user.id:
+        raise forbidden("You can only access your own submissions.")
+
+
+def _ensure_attachment_access(
+    auth: ClientAuth,
+    db: Session,
+    attachment: Attachment,
+) -> None:
+    if auth.kind == "service":
+        return
+    if attachment.submission_id is None:
+        raise forbidden("You can only access your own evidence.")
+    submission = db.get(Submission, attachment.submission_id)
+    if (
+        submission is None
+        or auth.user is None
+        or submission.user_id != auth.user.id
+    ):
+        raise forbidden("You can only access your own evidence.")
+
+
 @router.post("", response_model=SubmissionOut, status_code=201)
 def create_submission(
     payload: SubmissionCreate,
     request: Request,
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
+    if auth.kind == "user":
+        try:
+            sender = identity.normalize_phone(payload.sender_phone)
+        except ValueError:
+            sender = None
+        if sender and sender != auth.phone:
+            raise forbidden("The sender must match the signed-in user.")
+
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
@@ -68,8 +103,13 @@ def create_submission(
 
 
 @router.get("/{submission_id}", response_model=SubmissionOut)
-def get_submission(submission_id: uuid.UUID, db: Session = Depends(get_db)):
+def get_submission(
+    submission_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
     submission = submission_service.get(db, submission_id)
+    _ensure_submission_access(auth, submission)
     return submission_service.serialize(submission)
 
 
@@ -78,6 +118,7 @@ def patch_submission(
     submission_id: uuid.UUID,
     payload: SubmissionPatch,
     request: Request,
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -91,6 +132,7 @@ def patch_submission(
         return idempotency.replay_response(replay)
 
     submission = submission_service.get(db, submission_id)
+    _ensure_submission_access(auth, submission)
     submission = submission_service.patch(
         db,
         submission,
@@ -116,9 +158,11 @@ def patch_submission(
 @router.get("/{submission_id}/attachments", response_model=list[AttachmentOut])
 def list_submission_attachments(
     submission_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
-    submission_service.get(db, submission_id)
+    submission = submission_service.get(db, submission_id)
+    _ensure_submission_access(auth, submission)
     attachments = submission_service.list_attachments(db, submission_id)
     return [submission_service.serialize_attachment(item) for item in attachments]
 
@@ -129,11 +173,13 @@ async def upload_attachment(
     request: Request,
     kind: AttachmentKind = Form(...),
     file: UploadFile = File(...),
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     actor = resolve_actor(request, db)
     submission = submission_service.get(db, submission_id)
+    _ensure_submission_access(auth, submission)
 
     content = await file.read()
     sha = hashlib.sha256(content).hexdigest()
@@ -178,6 +224,7 @@ async def extract_submission(
     submission_id: uuid.UUID,
     request: Request,
     extract_request: CentreExtractRequest | None = None,
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -192,6 +239,7 @@ async def extract_submission(
         return idempotency.replay_response(replay)
 
     submission = submission_service.get(db, submission_id)
+    _ensure_submission_access(auth, submission)
     result = await extraction_service.extract_centre(
         db,
         submission,
@@ -219,10 +267,15 @@ async def extract_submission(
 
 
 @attachments_router.get("/{attachment_id}", response_model=AttachmentOut)
-def get_attachment(attachment_id: uuid.UUID, db: Session = Depends(get_db)):
+def get_attachment(
+    attachment_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:
         raise not_found("Attachment")
+    _ensure_attachment_access(auth, db, attachment)
     return submission_service.serialize_attachment(attachment)
 
 
@@ -230,10 +283,12 @@ def get_attachment(attachment_id: uuid.UUID, db: Session = Depends(get_db)):
 def get_attachment_content(
     attachment_id: uuid.UUID,
     request: Request,
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:
         raise not_found("Attachment")
+    _ensure_attachment_access(auth, db, attachment)
     content = request.app.state.storage.read(attachment.storage_key)
     return Response(content=content, media_type=attachment.mime)

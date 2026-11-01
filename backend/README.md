@@ -22,13 +22,15 @@ Android app ──HTTPS──► Cloudflare Tunnel ──► this API (127.0.0.1
 
 ## Field service API (v1)
 
-Step 2 of the build implements the centre-capture slice. All routes require
-`X-Service-Key`; user actions also carry `X-Actor-Phone`, and writes require an
-`Idempotency-Key`.
+Step 2 of the build implements the centre-capture slice. Login and `/v1/auth/me`
+are public; every other route accepts either `X-Service-Key` (dashboard BFF and
+admin scripts) or `Authorization: Bearer <JWT>` (Android app). App requests
+resolve the actor from the token and cannot act for another phone. Writes require
+an `Idempotency-Key`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/v1/auth/login` | Dashboard sign-in; returns a JWT session |
+| `POST` | `/v1/auth/login` | App or dashboard sign-in; returns a JWT session |
 | `GET` | `/v1/auth/me` | Resolve the current session user |
 | `POST` | `/v1/users/resolve` | Map a WhatsApp phone to a user and roles |
 | `POST` | `/v1/users/register` | Controlled registration |
@@ -279,7 +281,7 @@ The suite covers health, auth, extraction, input limits, rate limiting, visit
 upsert/list, JSON fence parsing, and validation. It also covers the v1 centre
 slice: identity, submissions, idempotency, attachments, centre extraction,
 matching, proposals, approvals and audit. It uses a fake LLM, so no model server
-is needed. Current count: 62 passing.
+is needed. Current count: 71 passing.
 
 The v1 tests use an in-memory SQLite database with `StaticPool`; no external
 services are required.
