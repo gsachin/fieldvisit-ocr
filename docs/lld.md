@@ -1153,5 +1153,7 @@ Screens:
 
 - [x] Backend: public login, user-token client auth, sender ownership, requester filter.
 - [x] Backend tests: app-token path, sender mismatch, service-key path, own-request scoping.
-- [ ] Android: login/session, v1 API client, centre submission/upload/extract/review/proposal.
-- [ ] Android tests and a debug build against the v1 API.
+- [x] Android: login/session, v1 API client, centre submission/upload/extract/review/proposal.
+- [x] Android: My proposals, settings and sign-out; 14 unit tests; debug build passes.
+- [x] Emulator flow verified: sign-in, capture, extraction fallback, proposal, My proposals.
+- [ ] Offline queue and push notifications for the v1 flow.

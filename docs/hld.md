@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 |
 | Date | 1 November 2026 |
-| Status | Steps 1–3 implemented; Android client pivot next |
+| Status | Steps 1–3.5 implemented; equipment/tickets next |
 | Sources | `Anita_Medical_BRD.pdf` Android edition v1.0 (22 Oct 2026), `docs/brd-reuse-assessment.html` |
 | Related | [`lld.md`](lld.md), [`brd-traceability.md`](brd-traceability.md) |
 
@@ -267,12 +267,13 @@ Next.js console with HTTP-only JWT sessions, role gates, centre approval queue, 
 with current-versus-proposed values, evidence preview, duplicate candidates, submission review and
 approved centre search. Argon2id passwords, a `create-user` CLI and a browser smoke test.
 
-### Step 3.5 — Android field client (next)
+### Step 3.5 — Android field client (implemented 1 November 2026)
 
-Revive the native app against the v1 API: user sign-in, centre submission with on-device OCR,
-attachment upload, extraction/review, duplicate lookup, proposal submission and proposal status.
-Reuse CameraX, ML Kit, Room and WorkManager; remove the service key from the app. Equipment,
-tickets, materials and verification follow the backend phases.
+Native app moved to the v1 API: user sign-in, centre submission with on-device OCR, attachment
+upload, extraction/review, duplicate lookup, proposal submission, proposal status and sign-out.
+CameraX, ML Kit and the design system are reused; the service key is gone. The legacy Room/
+WorkManager queue is not yet wired to the v1 flow; offline queue and push are the next client
+increments. Equipment, tickets, materials and verification follow the backend phases.
 
 ### Step 4 — Equipment, tickets, approvals
 

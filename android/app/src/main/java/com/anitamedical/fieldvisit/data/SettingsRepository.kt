@@ -16,11 +16,19 @@ private val Context.settingsDataStore by preferencesDataStore(name = "anita_sett
 data class AppSettings(
     val baseUrl: String = BuildConfig.DEFAULT_API_URL,
     val token: String = "",
-)
+    val phone: String = "",
+    val name: String = "",
+    val roles: String = "",
+) {
+    val isSignedIn: Boolean get() = token.isNotBlank() && phone.isNotBlank()
+}
 
 class SettingsRepository(private val context: Context) {
     private val baseUrlKey = stringPreferencesKey("api_base_url")
     private val tokenKey = stringPreferencesKey("api_token")
+    private val phoneKey = stringPreferencesKey("user_phone")
+    private val nameKey = stringPreferencesKey("user_name")
+    private val rolesKey = stringPreferencesKey("user_roles")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
         .catch { error ->
@@ -30,8 +38,40 @@ class SettingsRepository(private val context: Context) {
             AppSettings(
                 baseUrl = preferences[baseUrlKey] ?: BuildConfig.DEFAULT_API_URL,
                 token = preferences[tokenKey] ?: "",
+                phone = preferences[phoneKey] ?: "",
+                name = preferences[nameKey] ?: "",
+                roles = preferences[rolesKey] ?: "",
             )
         }
+
+    suspend fun saveEndpoint(baseUrl: String) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[baseUrlKey] = baseUrl.trim().trimEnd('/')
+        }
+    }
+
+    suspend fun saveSession(
+        token: String,
+        phone: String,
+        name: String,
+        roles: String,
+    ) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[tokenKey] = token.trim()
+            preferences[phoneKey] = phone.trim()
+            preferences[nameKey] = name.trim()
+            preferences[rolesKey] = roles.trim()
+        }
+    }
+
+    suspend fun clearSession() {
+        context.settingsDataStore.edit { preferences ->
+            preferences.remove(tokenKey)
+            preferences.remove(phoneKey)
+            preferences.remove(nameKey)
+            preferences.remove(rolesKey)
+        }
+    }
 
     suspend fun save(baseUrl: String, token: String) {
         context.settingsDataStore.edit { preferences ->
@@ -44,6 +84,9 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { preferences ->
             preferences.remove(baseUrlKey)
             preferences.remove(tokenKey)
+            preferences.remove(phoneKey)
+            preferences.remove(nameKey)
+            preferences.remove(rolesKey)
         }
     }
 }

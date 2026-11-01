@@ -71,7 +71,13 @@ import java.io.File
 
 @Composable
 fun CaptureScreen(
-    draftViewModel: VisitDraftViewModel,
+    processing: Boolean,
+    stage: String,
+    ready: Boolean,
+    message: String?,
+    onConsumeReady: () -> Unit,
+    onImage: (Bitmap, String) -> Unit,
+    onManualEntry: () -> Unit,
     onBack: () -> Unit,
     onReady: () -> Unit,
 ) {
@@ -86,14 +92,12 @@ fun CaptureScreen(
         ActivityResultContracts.RequestPermission(),
     ) { granted -> hasCameraPermission = granted }
 
-    val draftState by draftViewModel.uiState.collectAsStateWithLifecycle()
-
     LaunchedEffect(hasCameraPermission) {
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
-    LaunchedEffect(draftState.ready) {
-        if (draftState.ready) {
-            draftViewModel.consumeReady()
+    LaunchedEffect(ready) {
+        if (ready) {
+            onConsumeReady()
             onReady()
         }
     }
@@ -102,7 +106,7 @@ fun CaptureScreen(
         CameraPermissionScreen(
             onBack = onBack,
             onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-            onManualEntry = { draftViewModel.startManual() },
+            onManualEntry = onManualEntry,
         )
         return
     }
@@ -133,7 +137,7 @@ fun CaptureScreen(
         if (bitmap == null) {
             cameraError = "Could not read that image. Try another photo."
         } else {
-            draftViewModel.process(bitmap, saveToCache(context, bitmap))
+            onImage(bitmap, saveToCache(context, bitmap))
         }
     }
 
@@ -175,12 +179,12 @@ fun CaptureScreen(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Capture visiting card",
+                    text = "Capture centre",
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                 )
                 Text(
-                    text = "The image stays on this device until sync",
+                    text = "Signboard, letterhead or service form",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f),
                 )
@@ -219,7 +223,7 @@ fun CaptureScreen(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "CARD FRAME",
+                    text = "CENTRE PHOTO",
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                 )
@@ -234,7 +238,8 @@ fun CaptureScreen(
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (cameraError != null) {
+            val displayError = cameraError ?: message
+            if (displayError != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -242,7 +247,7 @@ fun CaptureScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = cameraError.orEmpty(),
+                        text = displayError,
                         modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -260,11 +265,11 @@ fun CaptureScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = "Place the card inside the frame",
+                        text = "Place the signboard inside the frame",
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        text = "Avoid glare and keep all four corners visible.",
+                        text = "Avoid glare and keep the centre name readable.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.72f),
                     )
@@ -295,7 +300,7 @@ fun CaptureScreen(
                             controller = controller,
                             context = context,
                             onBitmap = { bitmap ->
-                                draftViewModel.process(bitmap, saveToCache(context, bitmap))
+                                onImage(bitmap, saveToCache(context, bitmap))
                             },
                             onError = { cameraError = it },
                         )
@@ -306,8 +311,8 @@ fun CaptureScreen(
             }
         }
 
-        if (draftState.processing) {
-            ProcessingOverlay(stage = draftState.stage)
+        if (processing) {
+            ProcessingOverlay(stage = stage)
         }
     }
 }

@@ -281,7 +281,7 @@ The suite covers health, auth, extraction, input limits, rate limiting, visit
 upsert/list, JSON fence parsing, and validation. It also covers the v1 centre
 slice: identity, submissions, idempotency, attachments, centre extraction,
 matching, proposals, approvals and audit. It uses a fake LLM, so no model server
-is needed. Current count: 71 passing.
+is needed. Current count: 72 passing.
 
 The v1 tests use an in-memory SQLite database with `StaticPool`; no external
 services are required.

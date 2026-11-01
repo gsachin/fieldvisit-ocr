@@ -4,6 +4,7 @@ import android.content.Context
 import com.anitamedical.fieldvisit.data.ApiClient
 import com.anitamedical.fieldvisit.data.EndpointProvider
 import com.anitamedical.fieldvisit.data.ExtractionRepository
+import com.anitamedical.fieldvisit.data.FieldRepository
 import com.anitamedical.fieldvisit.data.SettingsRepository
 import com.anitamedical.fieldvisit.data.VisitRepository
 import com.anitamedical.fieldvisit.db.AppDatabase
@@ -23,6 +24,7 @@ class AppContainer(context: Context) {
 
     private val apiClient = ApiClient(endpointProvider)
     val extractionRepository = ExtractionRepository(apiClient.api)
+    val fieldRepository = FieldRepository(apiClient.fieldApi, settingsRepository)
 
     private val database = AppDatabase.get(appContext)
     val visitRepository = VisitRepository(database.visitDao())

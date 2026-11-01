@@ -27,7 +27,7 @@ Approved catalogue → website (step 6)
 
 | Path | What it is | Status |
 |---|---|---|
-| [`android/`](android/) | Native Kotlin/Compose field app | 0.6.0; capture/OCR/review/offline working on the legacy API; v1 client migration is step 3.5 |
+| [`android/`](android/) | Native Kotlin/Compose field app | 0.7.0; v1 login, centre capture/review, proposal and My proposals; 14 unit tests |
 | [`backend/`](backend/) | FastAPI field-service API | 71 tests pass; centre-capture slice and mobile auth done |
 | [`dashboard/`](dashboard/) | Next.js operations console | Login, approval queue, evidence, duplicates, centre master; browser smoke passes |
 | [`docs/`](docs/) | Design baseline and reuse assessment | HLD, LLD, BRD traceability, feasibility |
@@ -85,8 +85,9 @@ Open http://localhost:3000 and sign in with an operations account.
   reports no drift.
 - **Dashboard:** `npm run build` passes; `npm run smoke` signs in with Chrome,
   approves a centre proposal through the real API and checks the centre master.
-- **Android:** 0.6.0 capture/OCR/review/offline flow is documented and has 10 unit
-  tests; it is not yet wired to the v1 centre API.
+- **Android:** 0.7.0 builds; 14 unit tests pass. The emulator flow was verified on
+  1 November 2026: sign in, camera capture, extraction fallback, centre review,
+  proposal submission and My proposals.
 
 ## What works today
 
@@ -96,13 +97,15 @@ Open http://localhost:3000 and sign in with an operations account.
   audit trail and notification outbox.
 - Operations console: approval queue, proposal detail, current-versus-proposed
   values, evidence preview, duplicate candidates, centre search and detail.
-- Android: CameraX capture, ML Kit Latin/Devanagari OCR, editable review, Room
-  persistence and WorkManager sync against the legacy API.
+- Android: login and JWT session, CameraX capture, ML Kit Latin/Devanagari OCR,
+  centre submission and photo upload, extraction, review, duplicate check,
+  proposal submission and My proposals. The old card/visit screens remain
+  compiled but are not in navigation.
 
 ## Not yet implemented
 
-Step 3.5: Android login and the v1 centre flow (submission, upload, extraction,
-review, duplicates, proposal status). Steps 4–6: equipment and model master,
+An offline queue for the v1 centre flow and push notifications are the next
+client increments. Steps 4–6: equipment and model master,
 tickets and approval rules, materials and inventory ledger, owner-code
 verification, completion and feedback, reports, catalogue publication and admin
 configuration.
@@ -118,8 +121,7 @@ configuration.
 
 ## Next increments
 
-1. Android v1 client: login, centre submission, upload, extraction, review,
-   duplicate lookup, proposal status.
+1. Offline queue and push notifications for the Android v1 flow.
 2. Equipment/model, service types and ticket lifecycle (step 4).
 3. Materials, inventory, owner code and completion (step 5).
 4. Reports, catalogue and admin configuration (step 6).

@@ -142,6 +142,30 @@ def test_mobile_field_user_sees_only_own_requests(client, mobile_headers):
     assert detail.json()["requester_phone"] == MOBILE_PHONE
 
 
+def test_mobile_field_user_sees_approved_request(
+    client,
+    mobile_headers,
+    dashboard_user,
+    decide_request,
+):
+    proposal = _create_proposal(client, mobile_headers, "mobile-approved")
+    decide_request(
+        proposal["id"],
+        reviewer_phone=FIELD_PHONE,
+        key="approve-mobile",
+    )
+
+    response = client.get(
+        f"/v1/change-requests?requester_phone={MOBILE_PHONE}",
+        headers=mobile_headers,
+    )
+    assert response.status_code == 200
+    items = response.json()["items"]
+    approved = [item for item in items if item["id"] == proposal["id"]]
+    assert approved
+    assert approved[0]["status"] == "approved"
+
+
 def test_mobile_field_user_cannot_read_another_request(
     client,
     headers,

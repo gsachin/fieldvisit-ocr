@@ -32,10 +32,12 @@ class ApiClient(provider: EndpointProvider) {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    val api: ExtractionApi = Retrofit.Builder()
+    private val retrofit: Retrofit = Retrofit.Builder()
         .baseUrl("https://placeholder.invalid/")
         .client(client)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
-        .create(ExtractionApi::class.java)
+
+    val api: ExtractionApi = retrofit.create(ExtractionApi::class.java)
+    val fieldApi: FieldApi = retrofit.create(FieldApi::class.java)
 }

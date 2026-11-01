@@ -201,7 +201,7 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | S1 | Schema for every entity; no business endpoints |
 | S2 | FR-001–FR-012, FR-020 (centre queue), FR-033 (centre audit), NFR-03, NFR-05, NFR-07, NFR-08, UAT-01–04, UAT-12 |
 | S3 | Dashboard login, centre approval queue, submission review, duplicate resolution; UAT-07 (centre). Implemented 1 Nov 2026. |
-| S3.5 | Android client and mobile auth. Backend user-token path implemented 1 Nov 2026; Android login and v1 centre flow next. |
+| S3.5 | Android client and mobile auth. Backend user-token path and Android v1 centre flow implemented 1 Nov 2026; offline queue and push next. |
 | S4 | FR-013–FR-022, FR-034 (model/ticket exceptions), UAT-05–07 |
 | S5 | FR-023–FR-029, FR-034 (completion), UAT-08–10 |
 | S6 | FR-030–FR-032, FR-035–FR-036, NFR-04, NFR-06, NFR-09 (browser), UAT-11 |

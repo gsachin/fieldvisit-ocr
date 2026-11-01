@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -38,7 +39,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     private val _message = MutableStateFlow(SettingsMessage())
     val message = _message.asStateFlow()
 
-    fun testConnection(url: String, token: String) {
+    fun testConnection(url: String) {
         if (_test.value == ConnectionTest.Testing) return
         val normalized = EndpointValidator.normalize(url)
         if (normalized == null) {
@@ -50,9 +51,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
         viewModelScope.launch {
             _test.value = ConnectionTest.Testing
+            val current = repository.settings.first()
             val previousUrl = container.endpointProvider.baseUrl
             val previousToken = container.endpointProvider.token
-            container.endpointProvider.update(normalized, token)
+            container.endpointProvider.update(normalized, current.token)
             val result = container.extractionRepository.health()
             container.endpointProvider.update(previousUrl, previousToken)
 
@@ -63,25 +65,35 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun save(url: String, token: String) {
+    fun saveEndpoint(url: String) {
         val normalized = EndpointValidator.normalize(url)
         if (normalized == null) {
             _message.value = SettingsMessage("Enter a valid HTTPS URL without a path or query.")
             return
         }
         viewModelScope.launch {
-            repository.save(normalized, token)
-            container.endpointProvider.update(normalized, token)
-            _message.value = SettingsMessage("Connection settings saved.")
+            repository.saveEndpoint(normalized)
+            val current = repository.settings.first()
+            container.endpointProvider.update(normalized, current.token)
+            _message.value = SettingsMessage("Server URL saved.")
         }
     }
 
-    fun reset() {
+    fun resetEndpoint() {
         viewModelScope.launch {
-            repository.reset()
-            container.endpointProvider.update(BuildConfig.DEFAULT_API_URL, "")
+            repository.saveEndpoint(BuildConfig.DEFAULT_API_URL)
+            val current = repository.settings.first()
+            container.endpointProvider.update(current.baseUrl, current.token)
             _test.value = ConnectionTest.Idle
-            _message.value = SettingsMessage("Reset to the build default.")
+            _message.value = SettingsMessage("Server URL reset to the build default.")
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            repository.clearSession()
+            val current = repository.settings.first()
+            container.endpointProvider.update(current.baseUrl, "")
         }
     }
 

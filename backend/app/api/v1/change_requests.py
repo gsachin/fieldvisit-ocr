@@ -36,7 +36,7 @@ def _is_approver(db, user) -> bool:
 def list_change_requests(
     auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
-    status: str = Query(default="pending", max_length=20),
+    status: str | None = Query(default=None, max_length=20),
     kind: str | None = Query(default=None, max_length=20),
     centre_id: uuid.UUID | None = Query(default=None),
     requester_phone: str | None = Query(default=None, max_length=24),

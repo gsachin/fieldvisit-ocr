@@ -22,8 +22,8 @@ android {
         applicationId = "com.anitamedical.fieldvisit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
 
         buildConfigField("String", "DEFAULT_API_URL", defaultApiUrl.asBuildConfigString())
         buildConfigField("String", "MAPS_API_KEY", mapsApiKey.asBuildConfigString())
