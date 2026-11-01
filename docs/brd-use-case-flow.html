@@ -1,0 +1,2937 @@
+<title>Anita BRD Use-Case Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Field-service schematic: cool paper, deep ink, teal for the live path, safety orange for decisions. */
+  :root {
+    --bg: #eef3f0;
+    --surface: #f9fcfa;
+    --surface-2: #e4ece8;
+    --ink: #11201b;
+    --muted: #586b64;
+    --line: #ccd9d3;
+    --line-strong: #a8bcb4;
+    --teal: #0a6653;
+    --teal-soft: #d6e9e2;
+    --orange: #b75a1c;
+    --orange-soft: #f7e5d4;
+    --red: #a13a32;
+    --red-soft: #f4dfdc;
+    --blue: #325d83;
+    --blue-soft: #dce8f2;
+    --route-bg: #0b1f19;
+    --route-fg: #e9f2ee;
+    --route-muted: #93a9a1;
+    --route-line: #2d463e;
+    --shadow: 0 16px 40px rgba(17, 32, 27, 0.1);
+    --grid: rgba(17, 32, 27, 0.045);
+    --focus: #0a6653;
+    --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --font-body: "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0c1512;
+      --surface: #121f1b;
+      --surface-2: #192a24;
+      --ink: #e7f0ec;
+      --muted: #9db0a9;
+      --line: #263b34;
+      --line-strong: #3c554c;
+      --teal: #54b9a1;
+      --teal-soft: #163b31;
+      --orange: #f0a06a;
+      --orange-soft: #392317;
+      --red: #e28a80;
+      --red-soft: #3a1e1b;
+      --blue: #87b3d6;
+      --blue-soft: #1a2b3a;
+      --route-bg: #07110e;
+      --route-fg: #e7f0ec;
+      --route-muted: #8ba198;
+      --route-line: #294239;
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.38);
+      --grid: rgba(231, 240, 236, 0.035);
+      --focus: #54b9a1;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0c1512;
+    --surface: #121f1b;
+    --surface-2: #192a24;
+    --ink: #e7f0ec;
+    --muted: #9db0a9;
+    --line: #263b34;
+    --line-strong: #3c554c;
+    --teal: #54b9a1;
+    --teal-soft: #163b31;
+    --orange: #f0a06a;
+    --orange-soft: #392317;
+    --red: #e28a80;
+    --red-soft: #3a1e1b;
+    --blue: #87b3d6;
+    --blue-soft: #1a2b3a;
+    --route-bg: #07110e;
+    --route-fg: #e7f0ec;
+    --route-muted: #8ba198;
+    --route-line: #294239;
+    --shadow: 0 16px 40px rgba(0, 0, 0, 0.38);
+    --grid: rgba(231, 240, 236, 0.035);
+    --focus: #54b9a1;
+  }
+
+  * { box-sizing: border-box; }
+
+  [hidden] { display: none !important; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 36px 36px;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  body::before {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--bg);
+    content: "";
+  }
+
+  .page {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 56px;
+  }
+
+  a { color: inherit; }
+
+  button { font: inherit; }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  .site-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding-block: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    display: grid;
+    flex: 0 0 auto;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border: 1.5px solid var(--ink);
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .brand-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+  }
+
+  .brand-copy strong {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .brand-copy span {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 38px;
+    padding: 8px 13px;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .btn:hover { border-color: var(--teal); color: var(--teal); }
+
+  .btn-dark {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .btn-dark:hover { background: var(--teal); border-color: var(--teal); color: var(--bg); }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(270px, 0.45fr);
+    gap: clamp(24px, 4vw, 60px);
+    align-items: end;
+    padding-block: clamp(30px, 5vw, 66px) 28px;
+  }
+
+  .eyebrow {
+    margin: 0 0 14px;
+    color: var(--teal);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    max-width: 12ch;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(3.1rem, 7.4vw, 6.4rem);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 0.88;
+    text-wrap: balance;
+  }
+
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.03em;
+  }
+
+  .hero-meta b { color: var(--ink); font-weight: 500; }
+
+  .lede {
+    max-width: 62ch;
+    margin: 20px 0 0;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.25vw, 1.18rem);
+    line-height: 1.55;
+  }
+
+  .hero-side {
+    border-left: 2px solid var(--orange);
+    padding-left: 18px;
+  }
+
+  .hero-side h2 {
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    font-weight: 600;
+    line-height: 1.05;
+  }
+
+  .howto {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: howto;
+  }
+
+  .howto li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.35;
+    counter-increment: howto;
+  }
+
+  .howto li::before {
+    color: var(--orange);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    content: counter(howto, decimal-leading-zero);
+    padding-top: 2px;
+  }
+
+  .source-note {
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  .route-band {
+    margin-block: 26px;
+    padding: 18px 18px 14px;
+    background: var(--route-bg);
+    color: var(--route-fg);
+  }
+
+  .route-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    color: var(--route-muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .route-label b { color: var(--route-fg); font-weight: 500; }
+
+  .route-scroll {
+    overflow-x: auto;
+    padding-bottom: 3px;
+    scrollbar-color: var(--route-line) transparent;
+  }
+
+  .route {
+    display: flex;
+    align-items: stretch;
+    min-width: 1000px;
+  }
+
+  .route-stage {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-width: 108px;
+    flex-direction: column;
+    gap: 5px;
+    padding: 11px 10px;
+    border: 1px solid var(--route-line);
+    color: var(--route-fg);
+    text-decoration: none;
+  }
+
+  .route-stage + .route-stage { margin-left: 26px; }
+
+  .route-stage + .route-stage::before {
+    position: absolute;
+    top: 50%;
+    left: -27px;
+    width: 26px;
+    height: 1px;
+    background: var(--route-line);
+    content: "";
+  }
+
+  .route-stage + .route-stage::after {
+    position: absolute;
+    top: calc(50% - 3px);
+    left: -7px;
+    border-top: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+    border-left: 5px solid var(--route-muted);
+    content: "";
+  }
+
+  .route-stage:hover { border-color: var(--route-muted); background: rgba(255, 255, 255, 0.04); }
+
+  .route-n {
+    color: var(--route-muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+  }
+
+  .route-t {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.02;
+  }
+
+  .route-c {
+    margin-top: auto;
+    color: var(--route-muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+  }
+
+  .route-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    margin: 10px 0 0;
+    color: var(--route-muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+
+  .filters {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding-block: 12px;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(10px);
+  }
+
+  .filter-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .search-wrap { flex: 1 1 240px; min-width: 0; }
+
+  .search-wrap input {
+    width: 100%;
+    height: 38px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font: 13px var(--font-body);
+  }
+
+  .search-wrap input::placeholder { color: var(--muted); }
+
+  select {
+    height: 38px;
+    max-width: 190px;
+    padding: 7px 28px 7px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font: 11px var(--font-mono);
+  }
+
+  .chip-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .chip {
+    min-height: 30px;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .chip:hover { border-color: var(--teal); color: var(--teal); }
+
+  .chip[aria-pressed="true"] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  .result-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .result-line b { color: var(--ink); font-weight: 500; }
+
+  .state-legend {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1.5;
+  }
+
+  .state-legend b { color: var(--ink); font-weight: 500; }
+
+  .stage {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 26px;
+    padding-block: 30px;
+    border-top: 1px solid var(--line-strong);
+  }
+
+  .stage:first-of-type { border-top: 0; }
+
+  .stage-rail {
+    align-self: start;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .stage-rail > * { min-width: 0; }
+
+  .stage-num {
+    color: var(--line-strong);
+    font-family: var(--font-display);
+    font-size: clamp(2.8rem, 5vw, 4.4rem);
+    font-weight: 600;
+    line-height: 0.75;
+  }
+
+  .stage h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 2.05rem;
+    font-weight: 600;
+    line-height: 0.98;
+    text-wrap: balance;
+  }
+
+  .stage-blurb {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .stage-count {
+    color: var(--teal);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .actor-list {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  .actor {
+    padding: 2px 6px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .decision {
+    margin-top: 8px;
+    padding-left: 9px;
+    border-left: 2px solid var(--orange);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .decision b {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--orange);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .stage-main { min-width: 0; }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-content: start;
+  }
+
+  .uc-card {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+  }
+
+  .uc-card:hover {
+    border-color: var(--teal);
+    box-shadow: var(--shadow);
+    transform: translateY(-2px);
+  }
+
+  .uc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .uc-id {
+    color: var(--teal);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+
+  .flags { display: flex; align-items: center; gap: 5px; }
+
+  .prio, .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .prio { color: var(--orange); }
+  .prio.should { color: var(--muted); }
+
+  .state { color: var(--muted); }
+
+  .state::before {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+  }
+
+  .state-live { color: var(--teal); }
+  .state-partial { color: var(--orange); }
+  .state-planned { color: var(--muted); }
+
+  .uc-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.32rem;
+    font-weight: 600;
+    line-height: 1.02;
+  }
+
+  .uc-summary {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .uc-foot {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+
+  .refs {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1.5;
+  }
+
+  .open-mark {
+    color: var(--teal);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .branchbox {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 9px 11px;
+    border: 1px dashed var(--line-strong);
+    background: var(--orange-soft);
+    color: var(--ink);
+    font-size: 11px;
+  }
+
+  .branchbox b {
+    margin-right: 2px;
+    color: var(--orange);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .branch-link {
+    padding: 2px 6px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 9px;
+  }
+
+  .branch-link:hover { border-color: var(--orange); color: var(--orange); }
+
+  .stage-empty {
+    grid-column: 1 / -1;
+    padding: 16px;
+    border: 1px dashed var(--line);
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .handoff {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 14px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.02em;
+  }
+
+  .handoff::before {
+    width: 18px;
+    height: 1px;
+    background: var(--line-strong);
+    content: "";
+  }
+
+  .handoff::after {
+    border-top: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+    border-left: 4px solid var(--line-strong);
+    content: "";
+  }
+
+  .matrix-section {
+    padding-block: 38px;
+    border-top: 1px solid var(--line-strong);
+  }
+
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 14px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 3.1rem);
+    font-weight: 600;
+    line-height: 0.95;
+  }
+
+  .section-head p {
+    max-width: 60ch;
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .section-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+
+  .matrix-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  table {
+    width: 100%;
+    min-width: 1080px;
+    border-collapse: collapse;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  td {
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--surface-2); }
+
+  td.uc-cell { white-space: nowrap; }
+  td.uc-cell button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--teal);
+    cursor: pointer;
+    font: 10px var(--font-mono);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .row-title {
+    display: block;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .row-expected {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .row-focus { color: var(--muted); }
+  .row-refs { white-space: nowrap; font-family: var(--font-mono); font-size: 9px; }
+
+  .empty-state {
+    padding: 30px 18px;
+    border: 1px dashed var(--line-strong);
+    color: var(--muted);
+    text-align: center;
+    font-size: 14px;
+  }
+
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 14px;
+    padding-block: 22px 0;
+    border-top: 1px solid var(--line-strong);
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .footer p { max-width: 70ch; margin: 0; }
+  .footer .mono { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.04em; }
+
+  dialog {
+    width: min(680px, 100%);
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+
+  dialog::backdrop {
+    background: rgba(4, 12, 9, 0.58);
+    backdrop-filter: blur(3px);
+  }
+
+  .drawer { display: flex; height: 100%; flex-direction: column; }
+
+  .drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 22px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .drawer-kicker {
+    margin: 0 0 5px;
+    color: var(--teal);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .drawer-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 0.98;
+    text-wrap: balance;
+  }
+
+  .drawer-close {
+    flex: 0 0 auto;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .drawer-close:hover { border-color: var(--red); color: var(--red); }
+
+  .drawer-body {
+    display: flex;
+    flex-direction: column;
+    gap: 21px;
+    overflow-y: auto;
+    padding: 20px 22px 34px;
+  }
+
+  .drawer-meta { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .tag {
+    padding: 3px 7px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .tag.live { border-color: var(--teal); color: var(--teal); }
+  .tag.partial { border-color: var(--orange); color: var(--orange); }
+  .tag.planned { border-color: var(--line-strong); }
+
+  .drawer-section h3 {
+    margin: 0 0 7px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .drawer-section p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .drawer-section ul, .drawer-section ol {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    padding-left: 1.2em;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .drawer-section li::marker { color: var(--teal); font-family: var(--font-mono); font-size: 11px; }
+  .drawer-section .branches li::marker { color: var(--orange); }
+
+  .expected {
+    padding: 10px 12px;
+    border-left: 2px solid var(--teal);
+    background: var(--teal-soft);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .test-data {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+
+  .ref-list { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .toast {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    z-index: 80;
+    max-width: 320px;
+    padding: 10px 13px;
+    border: 1px solid var(--teal);
+    background: var(--ink);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.45;
+    box-shadow: var(--shadow);
+  }
+
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; }
+    .hero-side { border-left: 0; border-top: 2px solid var(--orange); padding-left: 0; padding-top: 15px; }
+    .stage { grid-template-columns: 1fr; gap: 16px; }
+    .stage-rail { display: flex; flex-direction: column; gap: 7px; }
+    .stage-num { font-size: 3.4rem; line-height: 0.8; }
+    .stage h2 { font-size: 1.85rem; }
+    .cards { grid-template-columns: 1fr; }
+    .handoff { margin-top: 12px; }
+    .section-head { align-items: flex-start; flex-direction: column; }
+  }
+
+  @media (max-width: 640px) {
+    .site-head { align-items: flex-start; }
+    .head-actions .btn span.copy-long { display: none; }
+    .hero { padding-top: 28px; }
+    h1 { font-size: clamp(2.9rem, 15vw, 4.2rem); }
+    .filter-row { align-items: stretch; }
+    .search-wrap { flex-basis: 100%; }
+    select { flex: 1; max-width: none; }
+    .result-line { width: 100%; margin-left: 0; }
+    .stage-num { font-size: 2.8rem; }
+    .stage h2 { font-size: 1.65rem; }
+    .matrix-section { padding-top: 28px; }
+    dialog { width: 100%; height: 100dvh; margin: 0; }
+    .drawer-head, .drawer-body { padding-left: 16px; padding-right: 16px; }
+    .toast { left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); max-width: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition-duration: 0.01ms !important; }
+  }
+</style>
+
+<main class="page">
+  <header class="site-head">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">AM</div>
+      <div class="brand-copy">
+        <strong>Anita Medical Systems</strong>
+        <span>Field service · QA use-case map</span>
+      </div>
+    </div>
+    <div class="head-actions">
+      <button class="btn" type="button" id="copy-top">
+        Copy matrix<span class="copy-long"> (TSV)</span>
+      </button>
+      <a class="btn btn-dark" href="#test-matrix">Test matrix</a>
+    </div>
+  </header>
+
+  <section class="hero" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">BRD use-case flow · Android field service · v1.0</p>
+      <h1 id="page-title">From centre photo to closed ticket.</h1>
+      <p class="lede">
+        Every use case in the 22 October 2026 Android BRD, arranged as one testable
+        service flow. Open any use case for its entry point, main path, exception
+        paths and expected result, then take the matrix into manual test design.
+      </p>
+      <p class="hero-meta" aria-label="Coverage summary">
+        <span><b>52</b> use cases</span>
+        <span><b>8</b> stages</span>
+        <span><b>36</b> functional requirements</span>
+        <span><b>12</b> UAT scenarios</span>
+      </p>
+    </div>
+    <aside class="hero-side" aria-label="How to use this map">
+      <h2>Read it like a service route.</h2>
+      <ol class="howto">
+        <li>Follow the eight stages in the dark route band.</li>
+        <li>Filter to your role, stage, priority or build state.</li>
+        <li>Open a card for preconditions, branches and QA test data.</li>
+        <li>Copy the visible matrix rows into your test-management tool.</li>
+      </ol>
+      <p class="source-note">
+        Source: Anita_Medical_BRD.pdf · version 1.0 · 22 October 2026.<br>
+        Build state reflects the local implementation on 1 November 2026.<br>
+        The PDF still carries Bot and Android App Business account wording
+        from its draft; this map follows the field-app workflow.
+      </p>
+    </aside>
+  </section>
+
+  <section class="route-band" aria-label="End-to-end service route">
+    <div class="route-label">
+      <b>End-to-end route</b>
+      <span>8 stages · main path left to right</span>
+    </div>
+    <div class="route-scroll">
+      <div class="route" id="route"></div>
+    </div>
+    <div class="route-legend">
+      <span>→ main path</span>
+      <span>Orange notes = decision branches</span>
+      <span>Counts are use cases per stage</span>
+    </div>
+  </section>
+
+  <section class="filters" aria-label="Filter use cases">
+    <div class="filter-row">
+      <div class="search-wrap">
+        <label class="eyebrow" for="search" style="margin:0 0 4px; display:block;">Find a use case</label>
+        <input id="search" type="search" placeholder="Search ID, title, actor, FR, test focus…" autocomplete="off">
+      </div>
+      <label class="eyebrow" for="stage-filter" style="margin:0;">Stage</label>
+      <select id="stage-filter" aria-label="Filter by stage"></select>
+      <label class="eyebrow" for="actor-filter" style="margin:0;">Actor</label>
+      <select id="actor-filter" aria-label="Filter by actor"></select>
+      <button class="btn" type="button" id="reset">Reset</button>
+      <div class="result-line" aria-live="polite"><b id="result-count">0</b><span>of 52 use cases</span></div>
+    </div>
+    <div class="filter-row">
+      <div class="chip-group" role="group" aria-label="Filter by priority">
+        <button class="chip" type="button" data-filter="priority" data-value="all" aria-pressed="true">All priorities</button>
+        <button class="chip" type="button" data-filter="priority" data-value="Must" aria-pressed="false">Must</button>
+        <button class="chip" type="button" data-filter="priority" data-value="Should" aria-pressed="false">Should</button>
+      </div>
+      <div class="chip-group" role="group" aria-label="Filter by build state">
+        <button class="chip" type="button" data-filter="build" data-value="all" aria-pressed="true">All build states</button>
+        <button class="chip" type="button" data-filter="build" data-value="Live" aria-pressed="false">Live</button>
+        <button class="chip" type="button" data-filter="build" data-value="Partial" aria-pressed="false">Partial</button>
+        <button class="chip" type="button" data-filter="build" data-value="Planned" aria-pressed="false">Planned</button>
+      </div>
+    </div>
+    <p class="state-legend">
+      <b>Live</b> implemented and exercised in the local build ·
+      <b>Partial</b> some path exists but the full BRD outcome is not wired ·
+      <b>Planned</b> no working path yet
+    </p>
+  </section>
+
+  <section id="stages" aria-label="Use cases by stage"></section>
+
+  <section class="matrix-section" id="test-matrix" aria-labelledby="matrix-title">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Manual test design</p>
+        <h2 id="matrix-title">Test-case matrix</h2>
+        <p>
+          One row per use case. The expected result and test focus are the seed for a
+          manual test case; open the use case for the full flow and exception paths.
+        </p>
+      </div>
+      <div class="section-actions">
+        <button class="btn" type="button" id="copy-matrix">Copy visible rows</button>
+        <a class="btn" href="#stages">Back to the map</a>
+      </div>
+    </div>
+    <p class="result-line" style="justify-content:flex-start; margin:0 0 10px;">
+      Showing <b id="matrix-count">0</b> of 52 use cases
+    </p>
+    <div class="matrix-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">UC</th>
+            <th scope="col">Use case and expected result</th>
+            <th scope="col">Actor</th>
+            <th scope="col">Test focus</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Build</th>
+            <th scope="col">BRD refs</th>
+          </tr>
+        </thead>
+        <tbody id="matrix-body"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="matrix-empty" hidden>
+      No use cases match those filters. Reset the filters to see the full matrix.
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>
+      Coverage: FR-001–FR-036, UAT-01–UAT-12 and the cross-cutting NFRs from the
+      Android BRD, plus the business rules and open questions that change expected
+      behaviour. This is a use-case map, not a signed-off test script.
+    </p>
+    <p class="mono">Prepared for QA manual test design · 1 November 2026</p>
+  </footer>
+</main>
+
+<dialog id="uc-dialog" aria-labelledby="drawer-title">
+  <div class="drawer">
+    <div class="drawer-head">
+      <div>
+        <p class="drawer-kicker" id="drawer-kicker"></p>
+        <h2 id="drawer-title"></h2>
+      </div>
+      <button class="drawer-close" type="button" id="close-dialog" aria-label="Close use case">×</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+  const STAGES = [
+    {
+      id: "access",
+      n: 1,
+      title: "Access & identity",
+      blurb: "Who gets in, what they can see, and which record they own.",
+      actors: ["Field visitor", "Reporting manager", "Master-data admin", "Inventory user", "System admin"],
+      decision: "Roles and ownership gate every later action.",
+      handoff: "A signed-in user opens the field app or an internal queue.",
+      branches: []
+    },
+    {
+      id: "centre",
+      n: 2,
+      title: "Centre capture & master data",
+      blurb: "Photograph a centre, correct the extraction, resolve duplicates and approve the master record.",
+      actors: ["Field visitor", "Reporting manager", "Master-data admin"],
+      decision: "The duplicate check chooses a new-centre proposal or an update request.",
+      handoff: "An approved centre anchors equipment, tickets and history.",
+      branches: [
+        { label: "No duplicate", target: "UC-10" },
+        { label: "Likely duplicate", target: "UC-11" },
+        { label: "Master-data decision", target: "UC-12" }
+      ]
+    },
+    {
+      id: "equipment",
+      n: 3,
+      title: "Equipment & model",
+      blurb: "Capture the nameplate, confirm the serial and model, and register the installed unit.",
+      actors: ["Field visitor", "Master-data admin"],
+      decision: "A known model is selected; an unknown model can be entered and reviewed.",
+      handoff: "Equipment belongs to the centre and carries its service history.",
+      branches: [
+        { label: "Model found", target: "UC-18" },
+        { label: "Unknown model", target: "UC-18" },
+        { label: "Register", target: "UC-19" }
+      ]
+    },
+    {
+      id: "ticket",
+      n: 4,
+      title: "Ticket & approval",
+      blurb: "Choose the service purpose, create the ticket and route it through the manager decision.",
+      actors: ["Field visitor", "Reporting manager"],
+      decision: "Approval rules decide whether the visit starts pending or approved.",
+      handoff: "An approved ticket unlocks the visit and its materials.",
+      branches: [
+        { label: "Approval required", target: "UC-24" },
+        { label: "Auto-approved", target: "UC-23" },
+        { label: "Start visit", target: "UC-28" }
+      ]
+    },
+    {
+      id: "materials",
+      n: 5,
+      title: "Materials & inventory",
+      blurb: "Record material use with evidence; inventory approves or rejects the stock movement.",
+      actors: ["Field visitor", "Inventory user"],
+      decision: "Proposed movements do not change stock. Only approval does.",
+      handoff: "Approved movements reconcile into the ledger and completion gate.",
+      branches: [
+        { label: "Inventory approves", target: "UC-31" },
+        { label: "Inventory rejects", target: "UC-32" }
+      ]
+    },
+    {
+      id: "completion",
+      n: 6,
+      title: "Completion, code & feedback",
+      blurb: "Verify the owner, attach completion evidence and close the visit only when every gate passes.",
+      actors: ["Field visitor", "Centre owner"],
+      decision: "A valid owner code, evidence, material decisions and manager approval are separate gates.",
+      handoff: "A completed ticket appends to equipment history and asks for feedback.",
+      branches: [
+        { label: "Gate passes", target: "UC-38" },
+        { label: "Missing item", target: "UC-39" }
+      ]
+    },
+    {
+      id: "assurance",
+      n: 7,
+      title: "Dashboard, reports & audit",
+      blurb: "Operational visibility: filters, exports, the audit trail and notification delivery.",
+      actors: ["Reporting manager", "Master-data admin", "Inventory user", "System admin"],
+      decision: "Reports read the same records; audit proves who changed what.",
+      handoff: "Reporting and audit close the operational loop.",
+      branches: []
+    },
+    {
+      id: "catalogue",
+      n: 8,
+      title: "Catalogue & configuration",
+      blurb: "Publish only approved catalogue data, monitor sync, and administer the rules that drive the flow.",
+      actors: ["Website admin", "System admin"],
+      decision: "Publishable fields leave the system; internal visits and codes never do.",
+      handoff: "Approved catalogue data reaches the website; configuration changes the next visit.",
+      branches: [
+        { label: "Publishable", target: "UC-47" },
+        { label: "Internal only", target: "UC-47" }
+      ]
+    }
+  ];
+
+  const USE_CASES = [
+    {
+      id: "UC-01", stage: "access", title: "Field app sign-in and session restore",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Sign in with the registered phone and password, restore the session, and sign out safely.",
+      refs: ["FR-002", "NFR-01"],
+      entry: "Active field account, password set, API URL configured.",
+      main: [
+        "Open the app and enter the registered phone number and password.",
+        "POST /v1/auth/login verifies the account and returns a JWT.",
+        "The app stores the token and profile in DataStore and opens the field home.",
+        "Every later request sends Authorization: Bearer."
+      ],
+      branches: [
+        "Wrong credentials: generic sign-in error, no account disclosure.",
+        "Inactive or suspended account: access refused.",
+        "Expired or invalid token: return to sign-in.",
+        "API unreachable: retry message and endpoint check.",
+        "Sign out clears the local token and profile."
+      ],
+      expected: "Only an active user with valid credentials reaches the field home; the app never holds the service key.",
+      data: "Active user · suspended user · wrong password · expired token · API offline",
+      focus: "Credential errors, inactive account, session expiry, sign-out, no service key."
+    },
+    {
+      id: "UC-02", stage: "access", title: "Dashboard sign-in and role gate",
+      actors: ["Reporting manager", "Master-data admin", "Inventory user", "Website admin", "System admin"],
+      priority: "Must", state: "Live",
+      summary: "Sign in to the operations console and see only the queues your role permits.",
+      refs: ["FR-020", "NFR-01"],
+      entry: "Dashboard account with a password and at least one internal role.",
+      main: [
+        "Open /login and enter the phone number and password.",
+        "The BFF calls the public login and sets an HTTP-only session cookie.",
+        "The browser is redirected to the centre queue.",
+        "Each page calls requireRole before loading data."
+      ],
+      branches: [
+        "Wrong credentials: error without revealing whether the phone exists.",
+        "Authenticated field-only user: redirected to /no-access.",
+        "Missing or expired cookie: redirected to /login.",
+        "Direct URL without a session: redirect, no data flash."
+      ],
+      expected: "The browser never sees the service key; an unauthorised role cannot open approval, ticket or inventory pages.",
+      data: "Manager · master-data admin · inventory user · website admin · field-only user · no session",
+      focus: "Role matrix, no-access redirect, cookie expiry, service key hidden."
+    },
+    {
+      id: "UC-03", stage: "access", title: "Controlled registration and role assignment",
+      actors: ["System admin"], priority: "Must", state: "Live",
+      summary: "Resolve a phone to a user, register a new field user, activate the account and assign roles and a manager.",
+      refs: ["FR-002", "FR-036", "OQ-01"],
+      entry: "Service/admin credential and a phone that may or may not be registered.",
+      main: [
+        "Resolve the phone to an existing user and roles.",
+        "If unknown, register a name and optional employee code.",
+        "Activate the account and assign field_visitor or another role.",
+        "Map the user to a team and reporting manager."
+      ],
+      branches: [
+        "Duplicate phone: conflict, no second account.",
+        "Invalid phone: validation error.",
+        "Inactive user: no field access.",
+        "Multiple roles: all roles are returned and applied.",
+        "No manager: ticket remains pending without a manager notification."
+      ],
+      expected: "A known, active user with the right roles; the manager mapping drives ticket approval.",
+      data: "New phone · existing phone · malformed phone · suspended user · multi-role user · team with and without a manager",
+      focus: "Duplicate and invalid phones, activation, role combinations, manager mapping."
+    },
+    {
+      id: "UC-04", stage: "access", title: "Ownership and access boundaries",
+      actors: ["Field visitor", "Reporting manager", "Master-data admin", "Inventory user"],
+      priority: "Must", state: "Live",
+      summary: "Field users see and change only their own work; approvers see the queues their role permits.",
+      refs: ["NFR-01", "FR-033"],
+      entry: "Two field users, a manager, an inventory user and at least one submission, proposal and ticket.",
+      main: [
+        "A field user lists only their own proposals and tickets.",
+        "A manager or master-data admin opens the relevant approval queue.",
+        "A service call uses the service key plus an actor phone.",
+        "Attachment content is authorised for the owner or an approver."
+      ],
+      branches: [
+        "Field user requests another user's id: 403.",
+        "Field user calls an approval or inventory route: 403.",
+        "Missing key or token: 401.",
+        "Service write without an actor phone: 401 ACTOR_REQUIRED."
+      ],
+      expected: "No cross-user data leak and no privilege escalation through direct API calls.",
+      data: "Field A · Field B · manager · inventory user · service key · missing credentials",
+      focus: "Horizontal and vertical privilege checks on every object family."
+    },
+    {
+      id: "UC-05", stage: "centre", title: "Capture centre photograph and intake",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Capture or import a centre photo and create an intake record with sender, time and optional location.",
+      refs: ["FR-001", "FR-003", "FR-004", "FR-034"],
+      entry: "Signed-in field user with camera permission or a gallery image.",
+      main: [
+        "Open Capture a centre and take or select a photo.",
+        "ML Kit reads the image on the device.",
+        "POST /v1/submissions stores message ID, sender, kind=centre, OCR text and location.",
+        "The photo uploads as centre_photo."
+      ],
+      branches: [
+        "Camera permission denied: gallery or manual entry.",
+        "Unsupported or empty image: retake.",
+        "Photo upload fails: warning and manual continuation.",
+        "No GPS: submission without location and a manual address path.",
+        "Duplicate message ID: existing submission returned."
+      ],
+      expected: "One intake submission with linked evidence and no duplicate on retry.",
+      data: "Clear signboard · blurry image · gallery PNG · camera denied · no GPS · retry",
+      focus: "Permission paths, upload failure, missing location, duplicate submission."
+    },
+    {
+      id: "UC-06", stage: "centre", title: "Extract, review and correct centre fields",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Read the centre card, present extracted fields with warnings and let the visitor correct them.",
+      refs: ["FR-006", "FR-007", "UAT-01"],
+      entry: "Centre submission with OCR text or an uploaded photo.",
+      main: [
+        "POST /v1/submissions/{id}/extract runs OCR and the LLM.",
+        "The app shows name, owner/contact, phones, services, hours and address.",
+        "Warnings and missing fields are visible on the review screen.",
+        "The visitor edits and PATCH stores the corrected extraction."
+      ],
+      branches: [
+        "LLM unavailable: manual fallback.",
+        "Ungrounded or invalid phone/PIN: warning and null.",
+        "Re-extract overwrites extraction but writes an audit row.",
+        "Visitor abandons: no proposal."
+      ],
+      expected: "Every critical field is confirmed or corrected; raw submission stays separate from master data.",
+      data: "Clean card · Hindi/Devanagari · missing PIN · invalid phone · model timeout · manual correction",
+      focus: "Extraction quality, warnings, corrections, audit, no silent overwrite."
+    },
+    {
+      id: "UC-07", stage: "centre", title: "Manual centre entry fallback",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Continue when extraction is impossible and enter the centre details by hand.",
+      refs: ["FR-007", "FR-034", "UAT-01"],
+      entry: "Extraction failed or the visitor chooses manual entry.",
+      main: [
+        "The app opens an empty centre and address form.",
+        "The visitor enters mandatory fields.",
+        "The submission is patched and a proposal is prepared."
+      ],
+      branches: [
+        "Missing mandatory field: blocked with a field list.",
+        "Invalid PIN or phone: field error.",
+        "No location: allowed.",
+        "Server error: retry without losing the form."
+      ],
+      expected: "A complete centre proposal without OCR, using the same validation as an extracted record.",
+      data: "No photo · extraction 422/502/504 · partial fields · invalid PIN",
+      focus: "Fallback trigger, mandatory validation, no dead end."
+    },
+    {
+      id: "UC-08", stage: "centre", title: "Location and address enrichment",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Capture GPS, suggest district/locality/post office/PIN and mark suggestions as unverified.",
+      refs: ["FR-004", "FR-005", "UAT-02", "UAT-03"],
+      entry: "Centre submission; device location may be available.",
+      main: [
+        "The visitor taps Add current location.",
+        "FusedLocation returns coordinates and the app shows the label.",
+        "POST /v1/address/resolve enriches the address fields.",
+        "Suggestions are marked unverified; the visitor confirms or edits."
+      ],
+      branches: [
+        "No GPS: manual address.",
+        "Geocoder unavailable: manual address.",
+        "Low-confidence suggestion: warning.",
+        "Invalid PIN: removed and warned."
+      ],
+      expected: "Location is never invented; enriched fields remain suggestions until confirmed.",
+      data: "GPS present · GPS off · geocoder down · wrong PIN · multiple localities",
+      focus: "Missing GPS, suggestion status, manual override, no fabricated address."
+    },
+    {
+      id: "UC-09", stage: "centre", title: "Duplicate centre detection",
+      actors: ["Field visitor", "Master-data admin"], priority: "Must", state: "Live",
+      summary: "Search for likely existing centres and show explainable candidates before creating or updating.",
+      refs: ["FR-009", "UAT-04", "OQ-06"],
+      entry: "Centre name, phones, address/PIN and optional coordinates.",
+      main: [
+        "POST /v1/centres/match scores candidates on name, phone, address/PIN, distance and centre code.",
+        "The app shows score and reasons for each candidate.",
+        "The visitor chooses a candidate or continues as new."
+      ],
+      branches: [
+        "No candidate: new proposal.",
+        "Exact phone or name plus PIN: candidate override.",
+        "Ambiguous candidates: the visitor decides.",
+        "Never auto-merge or silently overwrite."
+      ],
+      expected: "The visitor sees the best candidates and cannot silently overwrite an approved centre.",
+      data: "Exact duplicate · same phone different name · nearby different centre · inactive/merged centre",
+      focus: "Thresholds, reasons, no auto-merge, exact-match overrides."
+    },
+    {
+      id: "UC-10", stage: "centre", title: "Submit new centre proposal",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Send a complete new-centre record for approval while keeping it out of the approved master.",
+      refs: ["FR-008", "FR-010", "FR-012", "UAT-01"],
+      entry: "A centre with mandatory name/phone/address fields and no chosen existing match.",
+      main: [
+        "PATCH the corrected submission.",
+        "POST /v1/centres/proposals with centre, address and location.",
+        "The request becomes pending; no centre master row is created yet."
+      ],
+      branches: [
+        "Missing mandatory field: 422 with fields.",
+        "Duplicate request with the same key: replay.",
+        "Same name as an approved centre: flagged for review.",
+        "Server failure: retry safely."
+      ],
+      expected: "One pending proposal, audited and notified; the approved master is unchanged.",
+      data: "Complete new centre · missing PIN · duplicate request · conflicting idempotency key",
+      focus: "Mandatory gate, proposed versus approved, idempotency."
+    },
+    {
+      id: "UC-11", stage: "centre", title: "Request an update to an approved centre",
+      actors: ["Field visitor", "Master-data admin"], priority: "Must", state: "Live",
+      summary: "Propose changes to an existing centre and preserve the current approved values.",
+      refs: ["FR-010", "FR-011", "UAT-04"],
+      entry: "An approved centre selected from a duplicate match or search.",
+      main: [
+        "Open the centre and edit allowed fields or the address.",
+        "Give a reason for the change.",
+        "POST /v1/centres/{id}/change-requests stores previous and proposed values as pending."
+      ],
+      branches: [
+        "No changes: validation error.",
+        "Disallowed field: rejected.",
+        "Concurrent version: conflict.",
+        "Rejected or returned update: master unchanged."
+      ],
+      expected: "Approved values remain live until approval; before/after is auditable.",
+      data: "Phone change · address change · disallowed field · two updates in parallel",
+      focus: "Before/after preservation, allowed fields, version conflict."
+    },
+    {
+      id: "UC-12", stage: "centre", title: "Approve centre proposal",
+      actors: ["Reporting manager", "Master-data admin"], priority: "Must", state: "Live",
+      summary: "Approve a new centre or update and write the approved master, audit and notification.",
+      refs: ["FR-020", "FR-021", "FR-033", "UAT-07"],
+      entry: "Pending centre request with evidence and a reviewer role.",
+      main: [
+        "Open the queue and the proposal detail: diff, evidence, OCR and duplicates.",
+        "Approve with an optional comment.",
+        "A new request creates the centre; an update applies changes and increments version.",
+        "Audit and notification outbox rows are written."
+      ],
+      branches: [
+        "Missing mandatory data: validation.",
+        "Repeated decision: conflict.",
+        "Notification failure: approval remains and delivery retries.",
+        "Approver without role: 403."
+      ],
+      expected: "The centre master matches the approved proposal; before/after and decision are recorded.",
+      data: "Create · update · missing evidence · duplicate decision · manager notification",
+      focus: "Create versus update, version bump, audit, outbox, role."
+    },
+    {
+      id: "UC-13", stage: "centre", title: "Reject or return a centre proposal",
+      actors: ["Reporting manager", "Master-data admin"], priority: "Must", state: "Live",
+      summary: "Reject a proposal outright or return it for correction with a clear note.",
+      refs: ["FR-020", "FR-021", "FR-022", "UAT-07"],
+      entry: "Pending centre request.",
+      main: [
+        "Add a reviewer note.",
+        "Reject: terminal rejected status.",
+        "Return: returned status; the requester corrects and resubmits."
+      ],
+      branches: [
+        "Return without a note: blocked.",
+        "Resubmit creates a new pending decision.",
+        "Reject leaves the master untouched.",
+        "Requester cannot decide."
+      ],
+      expected: "The requester understands what to fix; no master change on reject or return.",
+      data: "Reject with note · return without note · return plus resubmit · approve after resubmit",
+      focus: "Comment requirement, state transitions, notifications."
+    },
+    {
+      id: "UC-14", stage: "centre", title: "Search approved centres",
+      actors: ["Field visitor", "Reporting manager", "Master-data admin"], priority: "Must", state: "Live",
+      summary: "Find an approved centre from the app or dashboard and open its current record.",
+      refs: ["FR-012", "FR-030"],
+      entry: "At least one approved centre.",
+      main: [
+        "Search by name, phone, district or PIN.",
+        "Open the centre and see name, address, phones, services, hours, status and version."
+      ],
+      branches: [
+        "No match: empty state.",
+        "Inactive or merged centre: excluded or flagged.",
+        "No delete: centres are deactivated, not removed."
+      ],
+      expected: "The current approved record is visible and reusable for equipment and tickets.",
+      data: "Name search · phone search · district search · no result · inactive centre",
+      focus: "Search fields, status filtering, field visibility."
+    },
+    {
+      id: "UC-15", stage: "centre", title: "Address master and verification state",
+      actors: ["Master-data admin"], priority: "Must", state: "Partial",
+      summary: "Keep reusable structured addresses and show whether each value is unverified, suggested or confirmed.",
+      refs: ["FR-011", "FR-005", "BR-04", "UAT-03"],
+      entry: "Centre or equipment address saved through a proposal.",
+      main: [
+        "Address rows are reused and linked to centres.",
+        "Source is OCR, manual or geocoder.",
+        "Verification starts unverified; geocoder output is suggested; approval confirms."
+      ],
+      branches: [
+        "Same address reused by another centre.",
+        "Invalid PIN: removed and warned.",
+        "Geocoder unavailable: manual source.",
+        "Manual edit clears confirmation.",
+        "No dedicated dashboard address editor yet."
+      ],
+      expected: "No geocoded value is presented as verified without confirmation.",
+      data: "Unverified · suggested · confirmed · duplicate address · invalid PIN",
+      focus: "Verification transitions, source labels, reuse."
+    },
+    {
+      id: "UC-16", stage: "equipment", title: "Capture equipment nameplate",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Photograph the nameplate or service tag and attach it to the equipment record or ticket.",
+      refs: ["FR-013", "FR-034"],
+      entry: "Approved centre; equipment flow started.",
+      main: [
+        "Capture or import a nameplate photo.",
+        "Upload it as serial_photo against the equipment submission or ticket.",
+        "Store the hash, MIME type and metadata."
+      ],
+      branches: [
+        "Glare or blur: retake.",
+        "Upload fails: manual entry continues.",
+        "Wrong document type: extraction rejects.",
+        "Unsupported or oversized file: 415 or 413."
+      ],
+      expected: "Evidence is linked to the correct equipment or ticket, not a loose file.",
+      data: "Clear plate · glare · missing serial · PDF · oversized file · upload failure",
+      focus: "Attachment linkage, retake, type and size validation."
+    },
+    {
+      id: "UC-17", stage: "equipment", title: "Extract and confirm nameplate details",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Extract make, model, serial number and equipment type, then confirm or correct them.",
+      refs: ["FR-014", "UAT-05"],
+      entry: "Equipment submission with a nameplate photo or OCR text.",
+      main: [
+        "POST extract with document_type=nameplate.",
+        "Show make, model, serial and equipment type.",
+        "Ask the visitor to confirm or correct every value."
+      ],
+      branches: [
+        "Model or serial unreadable: manual entry.",
+        "Misread OCR text: correct it.",
+        "Extraction unavailable: manual fallback.",
+        "Wrong submission kind: 422."
+      ],
+      expected: "The serial and model are confirmed by the visitor, never guessed.",
+      data: "Clear plate · partial serial · no model printed · Hindi text · extraction timeout",
+      focus: "Grounding, missing fields, manual correction, serial versus model."
+    },
+    {
+      id: "UC-18", stage: "equipment", title: "Select or manually enter a model",
+      actors: ["Field visitor", "Master-data admin"], priority: "Must", state: "Live",
+      summary: "Search approved models, pick one, or enter an unknown model for review.",
+      refs: ["FR-015", "FR-016", "UAT-05"],
+      entry: "Equipment details after nameplate extraction.",
+      main: [
+        "Search /v1/models by code, name or brand.",
+        "Select a model to fill make and model text.",
+        "Or type the model manually.",
+        "Save equipment with model_id or model_text."
+      ],
+      branches: [
+        "No match: manual entry.",
+        "Inactive model: not offered.",
+        "Duplicate model code: admin conflict.",
+        "Unknown model: flagged for review."
+      ],
+      expected: "Every equipment record has a model reference or a free-text model that can be reviewed.",
+      data: "Known ANITA model · unknown model · inactive model · blank model",
+      focus: "Search, selection, manual entry, unknown-model flag."
+    },
+    {
+      id: "UC-19", stage: "equipment", title: "Register equipment",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Create the installed-equipment record at the approved centre with its serial number.",
+      refs: ["FR-013", "FR-015", "NFR-08", "OQ-07"],
+      entry: "Approved centre, model selection and serial number.",
+      main: [
+        "POST /v1/equipment with centre, make, model/model_text, serial and asset reference.",
+        "The record becomes active.",
+        "An audit row is written."
+      ],
+      branches: [
+        "Model missing: validation.",
+        "Serial duplicate at the same centre: 409.",
+        "Equipment from another centre: rejected on ticket.",
+        "Serial blank: allowed but warned."
+      ],
+      expected: "Equipment belongs to one centre; a duplicate serial does not create a second unit at that centre.",
+      data: "New serial · duplicate serial · same serial at another centre · missing model · no serial",
+      focus: "Centre scope, duplicate serial, model requirement."
+    },
+    {
+      id: "UC-20", stage: "equipment", title: "Maintain model master",
+      actors: ["Master-data admin"], priority: "Must", state: "Partial",
+      summary: "Create and search the product/model master with active and public-publication flags.",
+      refs: ["FR-016", "FR-031", "OQ-13"],
+      entry: "Master-data or admin role.",
+      main: [
+        "Create a model with product code, name, brand, family, active status and public description.",
+        "Set website_published.",
+        "Search active models by code, name or brand."
+      ],
+      branches: [
+        "Duplicate code: conflict.",
+        "Inactive model: hidden from field search.",
+        "Publish flag only affects the catalogue.",
+        "No dashboard model editor yet."
+      ],
+      expected: "Model codes are unique; only active models are selectable; internal fields stay private.",
+      data: "Unique code · duplicate code · inactive · published and unpublished",
+      focus: "Uniqueness, active filter, publication flag."
+    },
+    {
+      id: "UC-21", stage: "ticket", title: "Create service ticket",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Create a unique service ticket linked to the centre, optional equipment, visitor, purpose and location.",
+      refs: ["FR-018", "FR-019", "UAT-06"],
+      entry: "Approved centre; equipment optional; active service type.",
+      main: [
+        "POST /v1/tickets with centre, equipment, service type, summary and optional location.",
+        "The service generates a ticket code.",
+        "Approval is evaluated immediately."
+      ],
+      branches: [
+        "Equipment not at the centre: 422.",
+        "Inactive service type: 422.",
+        "Duplicate request: idempotent replay.",
+        "No equipment: allowed."
+      ],
+      expected: "One ticket with a unique code and correct links; approval state is set.",
+      data: "With equipment · without equipment · wrong-centre equipment · inactive type · retry",
+      focus: "Link validation, ticket code, approval state, idempotency."
+    },
+    {
+      id: "UC-22", stage: "ticket", title: "Choose service purpose",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Pick AMC, preventive, ad-hoc, breakdown, business development or another configured type.",
+      refs: ["FR-017", "FR-019", "UAT-06", "OQ-09"],
+      entry: "Ticket form loaded with active service types.",
+      main: [
+        "Select a service type.",
+        "The selection and timestamp are stored.",
+        "The type determines the checklist and default approval rule."
+      ],
+      branches: [
+        "No active type: blocked.",
+        "Type requires approval: pending.",
+        "Type auto-approved: approved.",
+        "New admin type: appears without an app update."
+      ],
+      expected: "The purpose is explicit, timestamped and drives the approval path.",
+      data: "AMC · business development · inactive type · newly configured type",
+      focus: "Every type, approval implication, timestamp."
+    },
+    {
+      id: "UC-23", stage: "ticket", title: "Approval-rule evaluation",
+      actors: ["System admin", "Reporting manager"], priority: "Must", state: "Live",
+      summary: "Decide whether a ticket starts pending approval or approved, based on service type and configured rules.",
+      refs: ["FR-019", "OQ-10"],
+      entry: "Ticket creation with a service type.",
+      main: [
+        "If the service type requires approval or an active rule applies, create pending_approval.",
+        "Find the visitor's team manager.",
+        "Otherwise create approved with approval_state not_required."
+      ],
+      branches: [
+        "No manager: the ticket remains pending; an approver can decide.",
+        "Multiple rules: any matching rule applies.",
+        "Material and value rules are not implemented yet."
+      ],
+      expected: "The ticket starts in the correct state and is routed to the right decision.",
+      data: "AMC requires · business development does not · rule always=true · no manager",
+      focus: "Rule precedence, manager assignment, auto-approval."
+    },
+    {
+      id: "UC-24", stage: "ticket", title: "Review the manager queue",
+      actors: ["Reporting manager", "Master-data admin"], priority: "Must", state: "Live",
+      summary: "See pending tickets with enough detail and history to make a decision.",
+      refs: ["FR-020", "FR-030"],
+      entry: "One or more pending tickets.",
+      main: [
+        "Open the ticket queue and filter by status.",
+        "Open a ticket and inspect centre, equipment, purpose, visitor, location, materials and history."
+      ],
+      branches: [
+        "Empty queue: clear empty state.",
+        "Decided ticket: opens read-only.",
+        "Filter to approved, in progress or completed.",
+        "Direct link to another manager's ticket: current scope lets approvers see all."
+      ],
+      expected: "The manager can decide without leaving the console or re-entering data.",
+      data: "Pending AMC · auto-approved · filter combinations · empty queue",
+      focus: "Queue filters, ticket detail, read-only decided state."
+    },
+    {
+      id: "UC-25", stage: "ticket", title: "Approve a ticket",
+      actors: ["Reporting manager"], priority: "Must", state: "Live",
+      summary: "Approve a pending ticket and notify the visitor and manager.",
+      refs: ["FR-020", "FR-021", "UAT-07"],
+      entry: "Pending ticket; approver role.",
+      main: [
+        "Enter an optional comment.",
+        "Approve; status becomes approved with approval_state approved.",
+        "Set approved_at and write the event, audit and outbox rows."
+      ],
+      branches: [
+        "Already decided: conflict.",
+        "Field user tries to approve: 403.",
+        "Notification failure: approval remains.",
+        "Re-approval after resubmission is allowed."
+      ],
+      expected: "Approval is recorded once, visible to the visitor, and unlocks Start visit.",
+      data: "Approve with comment · approve without comment · repeated decision · field-user attempt",
+      focus: "Permission, idempotency, event and audit, notification."
+    },
+    {
+      id: "UC-26", stage: "ticket", title: "Reject a ticket",
+      actors: ["Reporting manager"], priority: "Must", state: "Live",
+      summary: "Reject a pending ticket with a comment and keep it out of the visit.",
+      refs: ["FR-020", "FR-021", "FR-022"],
+      entry: "Pending ticket.",
+      main: [
+        "Reject with a comment.",
+        "Status becomes rejected.",
+        "The visitor is notified; start and completion stay blocked."
+      ],
+      branches: [
+        "Already decided: conflict.",
+        "Rejected ticket cannot start.",
+        "A new ticket is required for a new attempt."
+      ],
+      expected: "The ticket is terminal and the visitor sees the reason.",
+      data: "Reject with comment · repeated reject · start attempt",
+      focus: "Terminal state, notification, blocked actions."
+    },
+    {
+      id: "UC-27", stage: "ticket", title: "Return a ticket for correction",
+      actors: ["Reporting manager", "Field visitor"], priority: "Must", state: "Live",
+      summary: "Return a pending ticket, capture the correction and require approval again.",
+      refs: ["FR-020", "FR-021", "FR-022", "UAT-07"],
+      entry: "Pending ticket.",
+      main: [
+        "Return with a mandatory note.",
+        "Status becomes awaiting_information with approval_state returned.",
+        "The visitor corrects the ticket and moves it to pending_approval.",
+        "The manager decides again."
+      ],
+      branches: [
+        "Return without a note: blocked.",
+        "Resubmission is allowed.",
+        "Repeated return is allowed.",
+        "Approval after resubmission is a new decision."
+      ],
+      expected: "Corrections are visible in history and approval is required again.",
+      data: "Return plus resubmit · return without note · second decision",
+      focus: "Mandatory note, resubmission, re-approval, history."
+    },
+    {
+      id: "UC-28", stage: "ticket", title: "Start visit and track status",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Move an approved ticket to in progress and record the start.",
+      refs: ["FR-022", "UAT-06"],
+      entry: "Approved ticket owned by the visitor.",
+      main: [
+        "Tap Start visit.",
+        "PATCH status=in_progress.",
+        "started_at and the event are recorded.",
+        "Material and completion actions become available."
+      ],
+      branches: [
+        "Pending approval: cannot start.",
+        "Rejected or cancelled: cannot start.",
+        "Repeated start: no-op."
+      ],
+      expected: "The visit has an auditable start and the correct actions are enabled.",
+      data: "Approved · pending · already in progress · cancelled",
+      focus: "Transition guard, timestamps, action visibility."
+    },
+    {
+      id: "UC-29", stage: "ticket", title: "Cancel a ticket",
+      actors: ["Field visitor", "Reporting manager"], priority: "Must", state: "Live",
+      summary: "Cancel an allowed ticket with an audit trail and notification.",
+      refs: ["FR-022"],
+      entry: "Ticket in an allowed state.",
+      main: [
+        "Cancel with a note.",
+        "Status becomes cancelled and cancelled_at is set.",
+        "Event, audit and notification are written."
+      ],
+      branches: [
+        "Completed or rejected: cannot cancel.",
+        "Pending approval can be cancelled.",
+        "In-progress cancellation is allowed."
+      ],
+      expected: "Cancellation is terminal and does not alter stock or completion data.",
+      data: "Pending · approved · in progress · completed",
+      focus: "Allowed states, terminal state, audit."
+    },
+    {
+      id: "UC-30", stage: "materials", title: "Add a material line item",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Record a used, damaged, returned, replaced or adjustment material with quantity and evidence.",
+      refs: ["FR-023", "FR-024", "UAT-08"],
+      entry: "Ticket in approved, in-progress or awaiting-information state.",
+      main: [
+        "Search the material master.",
+        "Choose quantity, unit and movement type.",
+        "Add a reason and an optional material-slip photo.",
+        "POST creates a proposed transaction and a ticket event."
+      ],
+      branches: [
+        "Wrong unit: 422.",
+        "Inactive material: 422.",
+        "Evidence must belong to the same ticket.",
+        "Pending material later blocks completion."
+      ],
+      expected: "A traceable proposed movement is linked to the ticket and submitter.",
+      data: "Used · damaged · returned · replaced · adjustment · wrong unit · no evidence",
+      focus: "Line-item validation, evidence link, proposed status."
+    },
+    {
+      id: "UC-31", stage: "materials", title: "Approve material movement",
+      actors: ["Inventory user"], priority: "Must", state: "Live",
+      summary: "Inventory approves a proposed movement and stock changes.",
+      refs: ["FR-025", "UAT-08"],
+      entry: "Proposed transaction with material and ticket.",
+      main: [
+        "Open the inventory queue and the movement detail.",
+        "Review the material, quantity and slip.",
+        "Approve with a note.",
+        "Status, approver, time, balance, audit and notification update."
+      ],
+      branches: [
+        "Already decided: conflict.",
+        "Non-inventory role: 403.",
+        "Missing evidence: follow the agreed inventory policy.",
+        "Missing stock location: Unassigned."
+      ],
+      expected: "Only approved movements affect on-hand; the ledger stays traceable.",
+      data: "Approve used · approve return · repeat decision · non-inventory attempt",
+      focus: "Balance sign, permission, audit, notification."
+    },
+    {
+      id: "UC-32", stage: "materials", title: "Reject material movement",
+      actors: ["Inventory user"], priority: "Must", state: "Live",
+      summary: "Inventory rejects a movement and stock does not change.",
+      refs: ["FR-025"],
+      entry: "Proposed transaction.",
+      main: [
+        "Reject with a note.",
+        "Status becomes rejected.",
+        "No balance change; the submitter is notified."
+      ],
+      branches: [
+        "Already decided: conflict.",
+        "Rejected movement is retained for audit.",
+        "Completion still requires every transaction to be decided."
+      ],
+      expected: "Rejected movement is retained for audit but excluded from stock.",
+      data: "Reject used · reject return · repeat",
+      focus: "No stock change, audit, notification."
+    },
+    {
+      id: "UC-33", stage: "materials", title: "Inventory balances and reconciliation",
+      actors: ["Inventory user"], priority: "Must", state: "Live",
+      summary: "View on-hand and proposed quantities by material and stock location.",
+      refs: ["FR-025", "FR-030", "OQ-12"],
+      entry: "Approved movements exist.",
+      main: [
+        "Open Inventory and view pending movements.",
+        "Review balances by material and location.",
+        "Used, damaged and replaced reduce; returned and adjustment add.",
+        "Pending quantities stay separate from on hand."
+      ],
+      branches: [
+        "Negative on hand: allowed but flagged for review.",
+        "No movements: empty state.",
+        "Multiple locations: separate balance rows.",
+        "Proposed quantity is not included in on hand."
+      ],
+      expected: "Balances reconcile to the approved ledger and pending movements are excluded from on-hand.",
+      data: "Used 2 · return 1 · adjustment · two locations · negative balance",
+      focus: "Signed arithmetic, location grouping, pending exclusion."
+    },
+    {
+      id: "UC-34", stage: "materials", title: "Material exceptions and validation",
+      actors: ["Field visitor", "Inventory user"], priority: "Must", state: "Live",
+      summary: "Handle wrong units, inactive materials, quantity errors, evidence mismatches and unapproved material at completion.",
+      refs: ["FR-024", "FR-028", "FR-034", "NFR-08"],
+      entry: "Material form or completion attempt.",
+      main: [
+        "Validate unit, active material and quantity.",
+        "Require evidence to belong to the same ticket.",
+        "At completion, report material_approvals when any transaction is proposed."
+      ],
+      branches: [
+        "Wrong unit · zero or negative quantity · inactive material.",
+        "Evidence from another ticket.",
+        "Completion before approval.",
+        "Duplicate retry with the same idempotency key."
+      ],
+      expected: "Invalid movements never reach the ledger; completion cannot bypass inventory approval.",
+      data: "Unit mismatch · quantity 0 · inactive · foreign evidence · proposed at completion",
+      focus: "Validation matrix, completion dependency, no partial stock."
+    },
+    {
+      id: "UC-35", stage: "completion", title: "Issue owner/centre code",
+      actors: ["Field visitor", "Centre owner"], priority: "Must", state: "Partial",
+      summary: "Generate a six-digit owner code, bind it to the ticket and centre, and enforce expiry and attempts.",
+      refs: ["FR-027", "UAT-09", "OQ-11"],
+      entry: "Ticket in progress or awaiting information.",
+      main: [
+        "POST verification.",
+        "The server generates a six-digit code and stores only an HMAC.",
+        "The code expires in 15 minutes with three attempts.",
+        "The app shows the code once for the owner to read back."
+      ],
+      branches: [
+        "Not in progress: 409.",
+        "Already verified: 409.",
+        "Reissue resets attempts and expiry.",
+        "The code is never in audit, outbox or logs."
+      ],
+      expected: "Only a hash is stored; the owner sees a short-lived code and the visit can bind to that owner.",
+      data: "Fresh issue · reissue · verified ticket · pending ticket · code not in outbox",
+      focus: "Expiry and attempts, hash-only storage, state guard, no code leakage."
+    },
+    {
+      id: "UC-36", stage: "completion", title: "Verify owner code",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Accept the correct code and reject wrong, expired or locked codes with a retry path.",
+      refs: ["FR-027", "UAT-09"],
+      entry: "Code issued and not verified.",
+      main: [
+        "Enter the six-digit code.",
+        "Correct: verified_at is set, result verified, event written, completion unlocks.",
+        "Wrong: attempts increment and remaining attempts are returned.",
+        "Expired or locked: a new code is required."
+      ],
+      branches: [
+        "Wrong first, second or third attempt.",
+        "Expired code.",
+        "Locked code.",
+        "No code issued.",
+        "Reissue then correct."
+      ],
+      expected: "Only a valid, unexpired code verifies; every failure is logged without the plaintext code.",
+      data: "Correct · wrong · expired · locked · not issued · reissue",
+      focus: "Attempt limit, expiry, status and result, audit."
+    },
+    {
+      id: "UC-37", stage: "completion", title: "Upload completion evidence",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Attach a completion photo to the ticket as mandatory evidence.",
+      refs: ["FR-028", "FR-023"],
+      entry: "In-progress ticket.",
+      main: [
+        "Choose a photo.",
+        "Upload it as completion_evidence against the ticket.",
+        "Surface picker and upload errors."
+      ],
+      branches: [
+        "No evidence: completion blocked.",
+        "Wrong kind: rejected.",
+        "Unsupported or oversized: 415 or 413.",
+        "Duplicate hash: existing attachment returned."
+      ],
+      expected: "Completion evidence is linked to the ticket and counts as required proof.",
+      data: "JPEG · PNG · PDF · oversized · no upload · duplicate",
+      focus: "Attachment kind and link, completion dependency, file validation."
+    },
+    {
+      id: "UC-38", stage: "completion", title: "Complete visit with validation",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Complete only when notes, evidence, owner code, material decisions and manager approval are all present.",
+      refs: ["FR-028", "UAT-10"],
+      entry: "In-progress ticket with all closure steps done.",
+      main: [
+        "Enter completion notes of at least three characters.",
+        "POST /v1/tickets/{id}/complete.",
+        "Validate notes, completion evidence, verified code, no proposed material and manager approval.",
+        "Set completed_at, event, audit and notification."
+      ],
+      branches: [
+        "Missing items: 422 COMPLETION_INCOMPLETE with missing_fields.",
+        "PATCH completed: 409 COMPLETION_ENDPOINT_REQUIRED.",
+        "Repeated complete: idempotent."
+      ],
+      expected: "No ticket closes with missing evidence or approval; the visitor sees exactly what remains.",
+      data: "All complete · missing notes · missing evidence · missing code · pending material · missing manager approval",
+      focus: "Every missing-field combination, idempotency, notification."
+    },
+    {
+      id: "UC-39", stage: "completion", title: "Completion exception paths",
+      actors: ["Field visitor"], priority: "Must", state: "Live",
+      summary: "Recover from early completion, expired codes, late material approval and missing evidence.",
+      refs: ["FR-028", "FR-034", "UAT-09", "UAT-10"],
+      entry: "Completion attempt that cannot pass.",
+      main: [
+        "Show the missing list.",
+        "Fix one item at a time.",
+        "Retry completion."
+      ],
+      branches: [
+        "Early status.",
+        "Expired or locked code.",
+        "Material approved after completion check.",
+        "Completion after resubmission.",
+        "Duplicate complete request."
+      ],
+      expected: "The ticket remains in progress until every gate passes; no partial completion.",
+      data: "Early · expired · locked · pending material · evidence added later",
+      focus: "State remains in progress, clear recovery, no bypass."
+    },
+    {
+      id: "UC-40", stage: "completion", title: "Submit visit feedback",
+      actors: ["Field visitor", "Centre owner"], priority: "Must", state: "Live",
+      summary: "Capture a 1–5 rating and comment after completion and send the brochure and thank-you.",
+      refs: ["FR-029"],
+      entry: "Completed ticket without feedback.",
+      main: [
+        "Rate 1–5 and add a comment.",
+        "POST feedback.",
+        "Store rating and text, write event and audit.",
+        "Queue feedback_thanks and brochure outbox entries."
+      ],
+      branches: [
+        "Before completion: 409.",
+        "Duplicate feedback: 409.",
+        "Invalid rating: 422.",
+        "Brochure or notification failure: feedback remains."
+      ],
+      expected: "One feedback per ticket; the closing message is queued and the ticket stays closed.",
+      data: "Rating 1 · rating 5 · invalid 0 or 6 · duplicate · before completion",
+      focus: "Range, one per ticket, completion dependency, outbox."
+    },
+    {
+      id: "UC-41", stage: "completion", title: "Equipment service history",
+      actors: ["Field visitor", "Reporting manager", "Master-data admin"], priority: "Must", state: "Live",
+      summary: "Show every visit, material, evidence, approval, completion and feedback for an equipment unit.",
+      refs: ["FR-026"],
+      entry: "Equipment with at least one linked ticket.",
+      main: [
+        "GET /v1/equipment/{id}/history.",
+        "Show the equipment and its tickets with purpose, summary, events, materials and attachments.",
+        "Include completion and feedback."
+      ],
+      branches: [
+        "No visits: empty history.",
+        "Multiple visits: newest first.",
+        "Attachment access remains authorised.",
+        "Equipment belongs to one centre."
+      ],
+      expected: "History is complete and append-only; service decisions are traceable per equipment.",
+      data: "One visit · multiple visits · no visits · completed feedback",
+      focus: "Completeness, ordering, attachments, access."
+    },
+    {
+      id: "UC-42", stage: "assurance", title: "Filter visit and material reports",
+      actors: ["Reporting manager", "Master-data admin"], priority: "Must", state: "Planned",
+      summary: "Filter operational data by date, district, centre, engineer, model, service type, status and approval state.",
+      refs: ["FR-030"],
+      entry: "Internal role; data exists.",
+      main: [
+        "Open the report filters.",
+        "Choose date, district, centre, engineer, model, service type, status or approval state.",
+        "Combine filters and review counts and rows."
+      ],
+      branches: [
+        "No rows.",
+        "Invalid date range.",
+        "Timezone boundary.",
+        "Reset filters.",
+        "Large result set."
+      ],
+      expected: "Reports reflect real records and every filter combination is predictable.",
+      data: "Date ranges · district · engineer · model · status",
+      focus: "Filter logic, timezone, empty and combined states."
+    },
+    {
+      id: "UC-43", stage: "assurance", title: "Export filtered reports",
+      actors: ["Reporting manager", "System admin"], priority: "Should", state: "Planned",
+      summary: "Export the filtered visit and inventory reports in an agreed format.",
+      refs: ["FR-035"],
+      entry: "Authorised user with a filtered report.",
+      main: [
+        "Choose a format.",
+        "Export the report.",
+        "The file contains exactly the filtered rows and allowed columns."
+      ],
+      branches: [
+        "Empty export.",
+        "Large export.",
+        "Unauthorised export.",
+        "Private fields must not leak."
+      ],
+      expected: "Export matches the filter and exposes no private fields.",
+      data: "Small export · large export · empty · private fields",
+      focus: "Row and column fidelity, authorisation, privacy."
+    },
+    {
+      id: "UC-44", stage: "assurance", title: "Review the audit trail",
+      actors: ["System admin", "Reporting manager"], priority: "Must", state: "Partial",
+      summary: "Inspect creation, edits, decisions, inventory movements, code attempts and integration events with before and after values.",
+      refs: ["FR-033", "NFR-07"],
+      entry: "System or admin role; auditable activity exists.",
+      main: [
+        "Open the audit view.",
+        "Filter by entity, user, action or date.",
+        "View before/after, request ID and timestamp."
+      ],
+      branches: [
+        "No events.",
+        "Sensitive fields redacted.",
+        "Pagination.",
+        "Rows are immutable."
+      ],
+      expected: "Every material action is attributable and immutable.",
+      data: "Create · edit · approve · inventory · code failure · integration event",
+      focus: "Coverage, before/after, redaction, immutability."
+    },
+    {
+      id: "UC-45", stage: "assurance", title: "Notification delivery and failure handling",
+      actors: ["System admin"], priority: "Must", state: "Partial",
+      summary: "Queue and deliver submission, decision, correction, completion and verification-failure messages.",
+      refs: ["FR-021", "FR-029", "NFR-06"],
+      entry: "A business event writes an outbox row.",
+      main: [
+        "A worker picks pending rows.",
+        "It delivers to the configured channel and marks the row sent.",
+        "Failures retry with backoff and raise an alert."
+      ],
+      branches: [
+        "Channel down.",
+        "Retry.",
+        "Duplicate suppression.",
+        "Verification code never in the outbox.",
+        "Opted-out user."
+      ],
+      expected: "Users get timely status messages; a channel outage does not lose the business event.",
+      data: "Success · channel failure · retry · duplicate · code template",
+      focus: "Outbox lifecycle, retry, no code leakage, templates."
+    },
+    {
+      id: "UC-46", stage: "assurance", title: "Idempotency and retries",
+      actors: ["System admin", "Field visitor"], priority: "Must", state: "Live",
+      summary: "Repeated submissions or decisions do not create duplicate tickets, stock movements or centre requests.",
+      refs: ["NFR-03", "UAT-12"],
+      entry: "Same Idempotency-Key and body, or a duplicate message ID.",
+      main: [
+        "Same key and body: replay the stored response.",
+        "Same key and different body: 409 conflict.",
+        "Duplicate message ID: return the existing submission."
+      ],
+      branches: [
+        "Network retry.",
+        "Duplicate decision.",
+        "Duplicate material.",
+        "Expired idempotency key."
+      ],
+      expected: "One business record per intent, even under retry.",
+      data: "Same key twice · same key different body · duplicate message ID · decision replay",
+      focus: "Replay headers, conflicts, no duplicate stock."
+    },
+    {
+      id: "UC-47", stage: "catalogue", title: "Publish catalogue data to the website",
+      actors: ["Website admin"], priority: "Must", state: "Planned",
+      summary: "Publish only approved model and product fields and keep internal records private.",
+      refs: ["FR-031", "UAT-11", "OQ-13"],
+      entry: "Approved model with website_published set.",
+      main: [
+        "The website admin selects publishable fields.",
+        "The public site shows only those fields.",
+        "Internal visits, phone numbers, codes and stock stay private."
+      ],
+      branches: [
+        "Unpublish.",
+        "Missing public description.",
+        "Model with no public fields.",
+        "Direct request for internal data is denied."
+      ],
+      expected: "The public catalogue never exposes internal data.",
+      data: "Published model · unpublished model · internal fields · unpublish",
+      focus: "Allow-list projection, privacy, publish and unpublish."
+    },
+    {
+      id: "UC-48", stage: "catalogue", title: "Catalogue sync status and retry",
+      actors: ["Website admin", "System admin"], priority: "Should", state: "Planned",
+      summary: "Synchronise approved catalogue data with last-sync status, error logs and retry.",
+      refs: ["FR-032"],
+      entry: "Website or CMS integration configured.",
+      main: [
+        "Run the sync.",
+        "Record last sync, success or failure, and errors.",
+        "Retry failed items without duplicates."
+      ],
+      branches: [
+        "CMS down.",
+        "Partial sync.",
+        "Retry.",
+        "Schema mismatch.",
+        "Duplicate publish."
+      ],
+      expected: "Sync status is visible and failures can be retried safely.",
+      data: "Success · failure · partial · retry · duplicate",
+      focus: "Idempotency, error logging, retry, observability."
+    },
+    {
+      id: "UC-49", stage: "catalogue", title: "Admin configuration",
+      actors: ["System admin"], priority: "Should", state: "Planned",
+      summary: "Maintain service types, mandatory fields, approval rules, manager mapping and message templates.",
+      refs: ["FR-036", "OQ-09", "OQ-10"],
+      entry: "System admin role.",
+      main: [
+        "Create or edit active configuration.",
+        "New submissions and tickets pick up the change.",
+        "Every change is audited."
+      ],
+      branches: [
+        "Invalid configuration.",
+        "Disabling an in-use type.",
+        "Rule priority.",
+        "Missing template.",
+        "Unauthorised edit."
+      ],
+      expected: "Configuration changes take effect without code changes and are auditable.",
+      data: "New service type · mandatory field · approval rule · template · manager mapping",
+      focus: "Validation, precedence, effect on new versus existing records, audit."
+    },
+    {
+      id: "UC-50", stage: "catalogue", title: "User and role administration",
+      actors: ["System admin"], priority: "Must", state: "Partial",
+      summary: "Create, activate, suspend and role-map users, including manager assignment.",
+      refs: ["FR-002", "FR-036", "NFR-01"],
+      entry: "System admin role.",
+      main: [
+        "Create a user and set a password.",
+        "Activate or suspend the account.",
+        "Assign roles and map the user to a team and manager.",
+        "Sessions respect the account status."
+      ],
+      branches: [
+        "Duplicate phone.",
+        "Missing role.",
+        "Suspended user with a live token.",
+        "Manager change.",
+        "Password reset."
+      ],
+      expected: "Only active, correctly-roled users can act; manager mapping routes approvals.",
+      data: "New user · suspend · multi-role · manager change · reset",
+      focus: "Status enforcement, roles, manager routing, session revocation."
+    },
+    {
+      id: "UC-51", stage: "catalogue", title: "Privacy, retention and data access",
+      actors: ["System admin"], priority: "Must", state: "Planned",
+      summary: "Apply notice, retention, access and deletion rules to photos, GPS and contact details, and keep PII out of logs.",
+      refs: ["NFR-02", "NFR-07", "OQ-15"],
+      entry: "Production data; DPDP policy configured.",
+      main: [
+        "Show the privacy notice.",
+        "Store only needed fields.",
+        "Retain per policy.",
+        "Export or delete on request.",
+        "Audit access and redact logs."
+      ],
+      branches: [
+        "Retention expiry.",
+        "Deletion request.",
+        "Legal hold.",
+        "Attachment access.",
+        "Log inspection."
+      ],
+      expected: "Personal data is purpose-limited, retained and deletable with an audit trail.",
+      data: "Photo · GPS · phone · deletion request · retention boundary",
+      focus: "Notice, retention job, deletion, log redaction."
+    },
+    {
+      id: "UC-52", stage: "catalogue", title: "Exception and outage handling",
+      actors: ["Field visitor", "System admin"], priority: "Must", state: "Partial",
+      summary: "Recover from unreadable images, missing GPS, unknown models, duplicate conflicts, delivery failures and integration outages.",
+      refs: ["FR-034", "NFR-06"],
+      entry: "Any failure during the flow.",
+      main: [
+        "Show a clear retry or manual path.",
+        "Keep the record recoverable.",
+        "Log the failure.",
+        "Use idempotency on retry."
+      ],
+      branches: [
+        "OCR, model or geocoder unavailable.",
+        "No GPS.",
+        "Duplicate conflict.",
+        "CMS or notification channel down.",
+        "Retry after recovery."
+      ],
+      expected: "No dead end and no duplicate record after recovery.",
+      data: "OCR down · model down · geocoder down · duplicate · channel down",
+      focus: "Recovery paths, user messaging, idempotency, no data loss."
+    }
+  ];
+
+  const ACTORS = [
+    "Field visitor",
+    "Reporting manager",
+    "Master-data admin",
+    "Inventory user",
+    "Website admin",
+    "System admin",
+    "Centre owner"
+  ];
+
+  const state = {
+    q: "",
+    stage: "all",
+    actor: "all",
+    priority: "all",
+    build: "all"
+  };
+
+  const stageById = Object.fromEntries(STAGES.map((stage) => [stage.id, stage]));
+  const stageCounts = Object.fromEntries(
+    STAGES.map((stage) => [
+      stage.id,
+      USE_CASES.filter((uc) => uc.stage === stage.id).length
+    ])
+  );
+
+  const searchInput = document.getElementById("search");
+  const stageFilter = document.getElementById("stage-filter");
+  const actorFilter = document.getElementById("actor-filter");
+  const resultCount = document.getElementById("result-count");
+  const matrixCount = document.getElementById("matrix-count");
+  const matrixBody = document.getElementById("matrix-body");
+  const matrixEmpty = document.getElementById("matrix-empty");
+  const toast = document.getElementById("toast");
+  const dialog = document.getElementById("uc-dialog");
+  const drawerBody = document.getElementById("drawer-body");
+  const drawerTitle = document.getElementById("drawer-title");
+  const drawerKicker = document.getElementById("drawer-kicker");
+  let toastTimer = null;
+
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function stateClass(value) {
+    return "state state-" + value.toLowerCase();
+  }
+
+  function priorityClass(value) {
+    return value === "Should" ? "prio should" : "prio";
+  }
+
+  function refsText(refs) {
+    return refs.join(" · ");
+  }
+
+  function matches(uc) {
+    const q = state.q.trim().toLowerCase();
+    const haystack = [
+      uc.id,
+      uc.title,
+      uc.summary,
+      uc.actors.join(" "),
+      uc.refs.join(" "),
+      uc.focus,
+      uc.expected,
+      uc.branches.join(" ")
+    ].join(" ").toLowerCase();
+    return (
+      (!q || haystack.includes(q)) &&
+      (state.stage === "all" || uc.stage === state.stage) &&
+      (state.actor === "all" || uc.actors.includes(state.actor)) &&
+      (state.priority === "all" || uc.priority === state.priority) &&
+      (state.build === "all" || uc.state === state.build)
+    );
+  }
+
+  function showToast(message) {
+    toast.textContent = message;
+    toast.hidden = false;
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toast.hidden = true;
+    }, 2800);
+  }
+
+  function openUseCase(id) {
+    const uc = USE_CASES.find((item) => item.id === id);
+    if (!uc) return;
+    const stage = stageById[uc.stage];
+    drawerKicker.textContent = "Stage " + stage.n + " · " + stage.title + " · " + uc.id;
+    drawerTitle.textContent = uc.title;
+    drawerBody.textContent = "";
+
+    const meta = make("div", "drawer-meta");
+    meta.append(
+      make("span", "tag " + uc.state.toLowerCase(), uc.state),
+      make("span", "tag", uc.priority),
+      ...uc.actors.map((actor) => make("span", "tag", actor))
+    );
+    drawerBody.append(meta);
+
+    const summary = make("section", "drawer-section");
+    summary.append(make("h3", "", "What this covers"), make("p", "", uc.summary));
+    drawerBody.append(summary);
+
+    const entry = make("section", "drawer-section");
+    entry.append(make("h3", "", "Entry and preconditions"), make("p", "", uc.entry));
+    drawerBody.append(entry);
+
+    const main = make("section", "drawer-section");
+    main.append(make("h3", "", "Main flow"));
+    const mainList = make("ol", "flow-list");
+    uc.main.forEach((step) => mainList.append(make("li", "", step)));
+    main.append(mainList);
+    drawerBody.append(main);
+
+    const branches = make("section", "drawer-section");
+    branches.append(make("h3", "", "Alternate and exception paths"));
+    const branchList = make("ul", "flow-list branches");
+    uc.branches.forEach((step) => branchList.append(make("li", "", step)));
+    branches.append(branchList);
+    drawerBody.append(branches);
+
+    const expected = make("section", "drawer-section");
+    expected.append(make("h3", "", "Expected result"));
+    expected.append(make("p", "expected", uc.expected));
+    drawerBody.append(expected);
+
+    const data = make("section", "drawer-section");
+    data.append(make("h3", "", "QA test data"));
+    data.append(make("p", "test-data", uc.data));
+    drawerBody.append(data);
+
+    const testFocus = make("section", "drawer-section");
+    testFocus.append(make("h3", "", "Test focus"));
+    testFocus.append(make("p", "", uc.focus));
+    drawerBody.append(testFocus);
+
+    const refs = make("section", "drawer-section");
+    refs.append(make("h3", "", "BRD references"));
+    const refList = make("div", "ref-list");
+    uc.refs.forEach((ref) => refList.append(make("span", "tag", ref)));
+    refs.append(refList);
+    drawerBody.append(refs);
+
+    dialog.showModal();
+    document.body.style.overflow = "hidden";
+    document.getElementById("close-dialog").focus();
+  }
+
+  function closeDialog() {
+    if (dialog.open) dialog.close();
+  }
+
+  function renderRoute() {
+    const route = document.getElementById("route");
+    STAGES.forEach((stage) => {
+      const link = make("a", "route-stage");
+      link.href = "#stage-" + stage.id;
+      link.append(
+        make("span", "route-n", "0" + stage.n),
+        make("span", "route-t", stage.title),
+        make("span", "route-c", stageCounts[stage.id] + " use cases")
+      );
+      route.append(link);
+    });
+  }
+
+  function renderStageFilters() {
+    stageFilter.append(new Option("All stages", "all"));
+    STAGES.forEach((stage) => {
+      stageFilter.append(new Option(stage.n + ". " + stage.title, stage.id));
+    });
+    actorFilter.append(new Option("All actors", "all"));
+    ACTORS.forEach((actor) => actorFilter.append(new Option(actor, actor)));
+  }
+
+  function renderStages() {
+    const root = document.getElementById("stages");
+    STAGES.forEach((stage) => {
+      const section = make("section", "stage");
+      section.id = "stage-" + stage.id;
+      section.dataset.stage = stage.id;
+
+      const rail = make("div", "stage-rail");
+      rail.append(
+        make("div", "stage-num", "0" + stage.n),
+        make("h2", "", stage.title),
+        make("p", "stage-blurb", stage.blurb),
+        make("div", "stage-count", stageCounts[stage.id] + " use cases")
+      );
+      const actors = make("div", "actor-list");
+      stage.actors.forEach((actor) => actors.append(make("span", "actor", actor)));
+      rail.append(actors);
+      if (stage.decision) {
+        const decision = make("div", "decision");
+        decision.append(make("b", "", stage.branches.length ? "Decision gate" : "Flow rule"));
+        decision.append(document.createTextNode(stage.decision));
+        rail.append(decision);
+      }
+
+      const main = make("div", "stage-main");
+      const cards = make("div", "cards");
+
+      USE_CASES
+        .filter((uc) => uc.stage === stage.id)
+        .forEach((uc) => {
+          const card = make("button", "uc-card");
+          card.type = "button";
+          card.dataset.uc = uc.id;
+          card.setAttribute("aria-label", "Open " + uc.id + ": " + uc.title);
+
+          const top = make("div", "uc-top");
+          const flags = make("div", "flags");
+          flags.append(
+            make("span", priorityClass(uc.priority), uc.priority),
+            make("span", stateClass(uc.state), uc.state)
+          );
+          top.append(make("span", "uc-id", uc.id), flags);
+
+          const title = make("h3", "uc-title", uc.title);
+          const summary = make("p", "uc-summary", uc.summary);
+          const foot = make("div", "uc-foot");
+          const refs = make("span", "refs", refsText(uc.refs));
+          const open = make("span", "open-mark", "Open use case →");
+          foot.append(refs, open);
+
+          card.append(top, title, summary, foot);
+          cards.append(card);
+        });
+
+      if (stage.branches.length) {
+        const branchbox = make("div", "branchbox");
+        branchbox.append(make("b", "", "Branches"));
+        stage.branches.forEach((branch) => {
+          const button = make("button", "branch-link", branch.label + " → " + branch.target);
+          button.type = "button";
+          button.dataset.open = branch.target;
+          branchbox.append(button);
+        });
+        cards.append(branchbox);
+      }
+
+      const empty = make("div", "stage-empty", "No use cases in this stage match the current filters.");
+      empty.hidden = true;
+      cards.append(empty);
+
+      main.append(cards);
+      if (stage.handoff) {
+        main.append(make("div", "handoff", stage.handoff));
+      }
+
+      section.append(rail, main);
+      root.append(section);
+    });
+  }
+
+  function renderMatrix() {
+    USE_CASES.forEach((uc) => {
+      const row = make("tr");
+      row.dataset.uc = uc.id;
+
+      const ucCell = make("td", "uc-cell");
+      const button = make("button", "", uc.id);
+      button.type = "button";
+      button.dataset.open = uc.id;
+      button.setAttribute("aria-label", "Open " + uc.id);
+      ucCell.append(button);
+
+      const titleCell = make("td");
+      titleCell.append(
+        make("span", "row-title", uc.title),
+        make("span", "row-expected", uc.expected)
+      );
+
+      const actorCell = make("td", "", uc.actors.join(", "));
+      const focusCell = make("td", "row-focus", uc.focus);
+      const priorityCell = make("td", "", uc.priority);
+      const stateCell = make("td", "", uc.state);
+      const refsCell = make("td", "row-refs", refsText(uc.refs));
+
+      row.append(ucCell, titleCell, actorCell, focusCell, priorityCell, stateCell, refsCell);
+      matrixBody.append(row);
+    });
+  }
+
+  function setChip(group, value) {
+    document
+      .querySelectorAll('[data-filter="' + group + '"]')
+      .forEach((chip) => {
+        chip.setAttribute("aria-pressed", String(chip.dataset.value === value));
+      });
+  }
+
+  function applyFilters() {
+    const visible = USE_CASES.filter(matches);
+    const visibleIds = new Set(visible.map((uc) => uc.id));
+
+    document.querySelectorAll(".stage").forEach((section) => {
+      const stageId = section.dataset.stage;
+      const stageVisible = state.stage === "all" || stageId === state.stage;
+      section.hidden = !stageVisible;
+      let count = 0;
+      section.querySelectorAll("[data-uc]").forEach((card) => {
+        const show = stageVisible && visibleIds.has(card.dataset.uc);
+        card.hidden = !show;
+        if (show) count += 1;
+      });
+      const empty = section.querySelector(".stage-empty");
+      empty.hidden = count > 0;
+      section.querySelector(".stage-count").textContent =
+        count + " of " + stageCounts[stageId] + " use cases";
+    });
+
+    document.querySelectorAll("#matrix-body tr").forEach((row) => {
+      row.hidden = !visibleIds.has(row.dataset.uc);
+    });
+
+    resultCount.textContent = String(visible.length);
+    matrixCount.textContent = String(visible.length);
+    matrixEmpty.hidden = visible.length > 0;
+  }
+
+  function resetFilters() {
+    state.q = "";
+    state.stage = "all";
+    state.actor = "all";
+    state.priority = "all";
+    state.build = "all";
+    searchInput.value = "";
+    stageFilter.value = "all";
+    actorFilter.value = "all";
+    setChip("priority", "all");
+    setChip("build", "all");
+    applyFilters();
+  }
+
+  function visibleRowsAsTsv() {
+    const rows = USE_CASES.filter(matches).map((uc) => [
+      uc.id,
+      stageById[uc.stage].title,
+      uc.title,
+      uc.actors.join(", "),
+      uc.priority,
+      uc.state,
+      uc.refs.join(", "),
+      uc.expected,
+      uc.entry,
+      uc.focus,
+      uc.branches.join(" | ")
+    ]);
+    return [
+      [
+        "UC",
+        "Stage",
+        "Use case",
+        "Actor(s)",
+        "Priority",
+        "Build",
+        "BRD refs",
+        "Expected result",
+        "Entry / preconditions",
+        "Test focus",
+        "Exception paths"
+      ],
+      ...rows
+    ]
+      .map((row) => row.map((cell) => String(cell).replaceAll("\t", " ").replaceAll("\n", " ")).join("\t"))
+      .join("\n");
+  }
+
+  async function copyMatrix() {
+    const text = visibleRowsAsTsv();
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Copied " + USE_CASES.filter(matches).length + " rows as TSV.");
+    } catch (error) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.top = "0";
+      textarea.style.left = "-9999px";
+      document.body.append(textarea);
+      textarea.select();
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch (copyError) {
+        copied = false;
+      }
+      textarea.remove();
+      showToast(
+        copied
+          ? "Copied " + USE_CASES.filter(matches).length + " rows as TSV."
+          : "Copy was blocked. Select and copy the visible matrix rows manually."
+      );
+    }
+  }
+
+  renderRoute();
+  renderStageFilters();
+  renderStages();
+  renderMatrix();
+  applyFilters();
+
+  searchInput.addEventListener("input", () => {
+    state.q = searchInput.value;
+    applyFilters();
+  });
+
+  stageFilter.addEventListener("change", () => {
+    state.stage = stageFilter.value;
+    applyFilters();
+  });
+
+  actorFilter.addEventListener("change", () => {
+    state.actor = actorFilter.value;
+    applyFilters();
+  });
+
+  document.querySelectorAll("[data-filter]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const group = chip.dataset.filter;
+      const value = chip.dataset.value;
+      if (group === "priority") state.priority = value;
+      if (group === "build") state.build = value;
+      setChip(group, value);
+      applyFilters();
+    });
+  });
+
+  document.getElementById("reset").addEventListener("click", resetFilters);
+  document.getElementById("copy-matrix").addEventListener("click", copyMatrix);
+  document.getElementById("copy-top").addEventListener("click", copyMatrix);
+
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest("[data-open], .uc-card");
+    if (opener) {
+      openUseCase(opener.dataset.open || opener.dataset.uc);
+    }
+  });
+
+  document.getElementById("close-dialog").addEventListener("click", closeDialog);
+
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) closeDialog();
+  });
+
+  dialog.addEventListener("close", () => {
+    document.body.style.overflow = "";
+  });
+</script>
