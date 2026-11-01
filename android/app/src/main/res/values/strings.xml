@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Anita Field Visit</string>
+    <string name="camera_permission_title">Camera access is needed</string>
+    <string name="camera_permission_body">Take a photo of the customer’s visiting card or document. The image stays on this device unless you choose to sync it.</string>
+    <string name="location_permission_title">Location access is needed</string>
+    <string name="location_permission_body">Your current location is attached to the visit only when you tap “Use my location”. The app does not track you in the background.</string>
+</resources>

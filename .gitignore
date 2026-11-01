@@ -1,0 +1,16 @@
+.DS_Store
+
+# Backend
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.env
+backend/data/
+backend/.pytest_cache/
+
+# Android
+android/.gradle/
+android/local.properties
+android/**/build/
+android/.idea/
+*.iml

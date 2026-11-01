@@ -1,0 +1,1511 @@
+<title>Anita Field Visit Feasibility</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Newsreader:wght@400;500;600&amp;family=Public+Sans:wght@300;400;500;600;700&amp;display=swap">
+<style>
+  /* ——— Design plan ———
+     Palette: clinical paper green-grey, deep pine ink, teal accent, amber for conditional.
+     Type: Newsreader (display), Public Sans (body), IBM Plex Mono (data and labels).
+     Layout: document dossier with a sticky contents rail and a wide reading column.
+  */
+  :root {
+    --bg: #f4f6f2;
+    --surface: #ffffff;
+    --surface-2: #edf1ec;
+    --ink: #14211e;
+    --muted: #5b6a66;
+    --line: #d6ddd8;
+    --accent: #0c6b59;
+    --accent-soft: #e3f1ec;
+    --accent-line: #b9dcd2;
+    --warn: #9a5c17;
+    --warn-soft: #f8eddd;
+    --warn-line: #e6c9a5;
+    --danger: #9e3b32;
+    --danger-soft: #f7e6e3;
+    --danger-line: #e7c0bb;
+    --good: #1b7659;
+    --good-soft: #e3f1ec;
+    --shadow: 0 1px 2px rgba(20, 33, 30, .05), 0 10px 30px rgba(20, 33, 30, .06);
+    --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+    --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1211;
+      --surface: #111c1a;
+      --surface-2: #162320;
+      --ink: #e6edea;
+      --muted: #98aaa5;
+      --line: #273733;
+      --accent: #5ec9b2;
+      --accent-soft: #12312b;
+      --accent-line: #245247;
+      --warn: #e0a35b;
+      --warn-soft: #332516;
+      --warn-line: #5b4326;
+      --danger: #e18a80;
+      --danger-soft: #331c1a;
+      --danger-line: #5c302c;
+      --good: #6fd3b1;
+      --good-soft: #122f29;
+      --shadow: none;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1211;
+    --surface: #111c1a;
+    --surface-2: #162320;
+    --ink: #e6edea;
+    --muted: #98aaa5;
+    --line: #273733;
+    --accent: #5ec9b2;
+    --accent-soft: #12312b;
+    --accent-line: #245247;
+    --warn: #e0a35b;
+    --warn-soft: #332516;
+    --warn-line: #5b4326;
+    --danger: #e18a80;
+    --danger-soft: #331c1a;
+    --danger-line: #5c302c;
+    --good: #6fd3b1;
+    --good-soft: #122f29;
+    --shadow: none;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 30;
+    background: var(--bg);
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  sup a {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    text-decoration: none;
+    padding-left: 1px;
+  }
+
+  .topbar {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 20;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    padding-block: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mark {
+    width: 26px; height: 26px;
+    display: grid; place-items: center;
+    border: 1px solid var(--accent-line);
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .04em;
+    flex: 0 0 auto;
+  }
+  .brand-name { font-weight: 600; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-meta {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .layout {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    padding-block: 36px 72px;
+    display: grid;
+    grid-template-columns: 214px minmax(0, 1fr);
+    gap: clamp(32px, 4.5vw, 68px);
+    align-items: start;
+  }
+  main { min-width: 0; max-width: 900px; }
+
+  .toc {
+    position: sticky;
+    top: calc(env(safe-area-inset-top, 0px) + 62px);
+    align-self: start;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .toc-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  .toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+  .toc a {
+    display: flex;
+    gap: 9px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .toc a:hover { color: var(--accent); }
+  .toc .num { font-family: var(--font-mono); font-size: 10px; color: var(--accent); flex: 0 0 18px; padding-top: 1px; }
+  .toc-mobile { display: none; }
+
+  .hero { padding-block: 8px 34px; border-bottom: 1px solid var(--line); }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(42px, 6.2vw, 68px);
+    line-height: 1.01;
+    letter-spacing: -.025em;
+    margin: 14px 0 0;
+    text-wrap: balance;
+  }
+  .lede {
+    font-size: 18.5px;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: 62ch;
+    margin: 20px 0 0;
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 268px;
+    gap: 36px;
+    align-items: start;
+  }
+  .doc-meta {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .doc-meta dl { display: grid; grid-template-columns: 1fr; gap: 11px; margin: 0; }
+  .doc-meta dt {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .doc-meta dd { margin: 0; font-size: 13px; line-height: 1.4; }
+  .verdict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    margin-top: 26px;
+    padding: 14px 16px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    border-radius: 12px;
+  }
+  .verdict strong { font-size: 16px; line-height: 1.35; }
+  .verdict .pill { background: var(--surface); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 15px 16px;
+    box-shadow: var(--shadow);
+  }
+  .stat .num {
+    font-family: var(--font-display);
+    font-size: 30px;
+    line-height: 1;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .label { font-size: 12px; line-height: 1.4; color: var(--muted); margin-top: 8px; }
+
+  section { padding-block: 38px 10px; border-top: 1px solid var(--line); }
+  section:first-of-type { border-top: none; padding-top: 30px; }
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: clamp(28px, 3.6vw, 40px);
+    line-height: 1.12;
+    letter-spacing: -.015em;
+    margin: 0 0 16px;
+    text-wrap: balance;
+    scroll-margin-top: 80px;
+  }
+  .secnum {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  h3 {
+    font-family: var(--font-body);
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    margin: 26px 0 9px;
+  }
+  p { margin: 0 0 14px; max-width: 70ch; }
+  ul, ol { margin: 0 0 16px; padding-left: 1.25em; }
+  li { margin-bottom: 7px; max-width: 68ch; }
+  strong { font-weight: 600; }
+  .small { font-size: 13px; color: var(--muted); }
+
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    padding: 15px 18px;
+    margin: 20px 0;
+    border-radius: 0 10px 10px 0;
+    box-shadow: var(--shadow);
+  }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); box-shadow: none; }
+  .callout.risk { border-left-color: var(--danger); background: var(--danger-soft); box-shadow: none; }
+  .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+  .callout-label {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 6px;
+  }
+  .callout.warn .callout-label { color: var(--warn); }
+  .callout.risk .callout-label { color: var(--danger); }
+
+  .findings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    margin: 22px 0 24px;
+  }
+  .finding { background: var(--surface); padding: 17px 18px; }
+  .finding h3 {
+    margin: 0 0 5px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .finding p { margin: 0; font-size: 14px; line-height: 1.55; }
+
+  .table-wrap {
+    overflow-x: auto;
+    margin: 18px 0 22px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.45; min-width: 640px; }
+  th {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    text-align: left;
+    color: var(--muted);
+    background: var(--surface-2);
+    padding: 10px 13px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: bottom;
+    font-weight: 500;
+  }
+  td { padding: 11px 13px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .table-note { font-size: 12px; color: var(--muted); margin: -12px 0 22px; }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .pill.good { color: var(--good); border-color: var(--accent-line); background: var(--good-soft); }
+  .pill.warn { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+  .pill.bad { color: var(--danger); border-color: var(--danger-line); background: var(--danger-soft); }
+
+  .rating { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .dots { display: inline-flex; gap: 3px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+  .dot.on { background: var(--accent); }
+  .dots.warn .dot.on { background: var(--warn); }
+
+  figure {
+    margin: 22px 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: var(--shadow);
+  }
+  .fig-scroll { overflow-x: auto; }
+  figure svg { display: block; width: 100%; height: auto; min-width: 780px; }
+  figcaption { font-size: 12.5px; line-height: 1.5; color: var(--muted); margin-top: 12px; max-width: 80ch; }
+  figcaption strong { color: var(--ink); font-weight: 600; }
+
+  .states { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 20px; }
+  .sources { font-size: 12.5px; line-height: 1.55; color: var(--muted); padding-left: 1.3em; }
+  .sources li { margin-bottom: 9px; max-width: 78ch; }
+  .sources a { word-break: break-word; }
+
+  footer { border-top: 1px solid var(--line); background: var(--surface); }
+  .footer-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    padding-block: 26px 34px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px 24px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: minmax(0, 1fr); padding-block: 22px 60px; gap: 0; }
+    .toc { display: none; }
+    .toc-mobile {
+      display: block;
+      margin-bottom: 18px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    .toc-mobile summary {
+      cursor: pointer;
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .toc-mobile ol { margin: 0; padding: 0 14px 14px 30px; font-size: 13px; }
+    .toc-mobile li { margin-bottom: 6px; }
+    .hero-grid { grid-template-columns: 1fr; gap: 24px; }
+    .doc-meta { max-width: 420px; }
+    .findings { grid-template-columns: 1fr; }
+    main { max-width: none; }
+  }
+  @media (max-width: 620px) {
+    body { font-size: 15.5px; }
+    .topbar-meta { display: none; }
+    h1 { font-size: clamp(38px, 11vw, 50px); }
+    .lede { font-size: 17px; }
+    .stats { grid-template-columns: 1fr; }
+    .verdict { align-items: flex-start; flex-direction: column; }
+    figure { padding: 12px; }
+    .table-wrap { border-radius: 10px; }
+  }
+</style>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">AM</span>
+      <span class="brand-name">Anita Medical Systems</span>
+    </div>
+    <div class="topbar-meta">Field visit study · 31 Oct 2026</div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="toc" aria-label="Contents">
+    <p class="toc-title">Contents</p>
+    <ol>
+      <li><a href="#s1"><span class="num">01</span><span>What we are porting</span></a></li>
+      <li><a href="#s2"><span class="num">02</span><span>Feasibility verdict</span></a></li>
+      <li><a href="#s3"><span class="num">03</span><span>Solution options</span></a></li>
+      <li><a href="#s4"><span class="num">04</span><span>Recommended architecture</span></a></li>
+      <li><a href="#s5"><span class="num">05</span><span>App flow</span></a></li>
+      <li><a href="#s6"><span class="num">06</span><span>OCR and model choices</span></a></li>
+      <li><a href="#s7"><span class="num">07</span><span>Data and offline</span></a></li>
+      <li><a href="#s8"><span class="num">08</span><span>Security and DPDP</span></a></li>
+      <li><a href="#s9"><span class="num">09</span><span>Cost and effort</span></a></li>
+      <li><a href="#s10"><span class="num">10</span><span>Validation plan</span></a></li>
+      <li><a href="#s11"><span class="num">11</span><span>Delivery plan</span></a></li>
+      <li><a href="#s12"><span class="num">12</span><span>Risks and decisions</span></a></li>
+      <li><a href="#sources"><span class="num">—</span><span>Sources</span></a></li>
+    </ol>
+  </aside>
+
+  <main>
+    <details class="toc-mobile">
+      <summary>Contents</summary>
+      <ol>
+        <li><a href="#s1">01 · What we are porting</a></li>
+        <li><a href="#s2">02 · Feasibility verdict</a></li>
+        <li><a href="#s3">03 · Solution options</a></li>
+        <li><a href="#s4">04 · Recommended architecture</a></li>
+        <li><a href="#s5">05 · App flow</a></li>
+        <li><a href="#s6">06 · OCR and model choices</a></li>
+        <li><a href="#s7">07 · Data and offline</a></li>
+        <li><a href="#s8">08 · Security and DPDP</a></li>
+        <li><a href="#s9">09 · Cost and effort</a></li>
+        <li><a href="#s10">10 · Validation plan</a></li>
+        <li><a href="#s11">11 · Delivery plan</a></li>
+        <li><a href="#s12">12 · Risks and decisions</a></li>
+        <li><a href="#sources">Sources</a></li>
+      </ol>
+    </details>
+
+    <div class="hero">
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow">Feasibility study · 31 October 2026</p>
+          <h1>Anita Field Visit Feasibility</h1>
+          <p class="lede">A native Android app for the OCR and AI customer-capture workflow: four viable architectures, the recommended design, the end-to-end visit flow, and the evidence to collect before committing to build.</p>
+          <div class="verdict">
+            <strong>Feasible. Proceed to a two-week proof of value, then an 8–10 week MVP.</strong>
+            <span class="pill good">Technical: strong</span>
+            <span class="pill good">Economics: strong</span>
+            <span class="pill warn">Compliance: conditional</span>
+          </div>
+          <div class="stats">
+            <div class="stat">
+              <div class="num">3–8 s</div>
+              <div class="label">typical online capture-to-save, excluding rep review time</div>
+            </div>
+            <div class="stat">
+              <div class="num">&lt;$1</div>
+              <div class="label">cloud LLM cost per 1,000 extractions at current list prices</div>
+            </div>
+            <div class="stat">
+              <div class="num">3–5</div>
+              <div class="label">engineering person-months for a production-shaped MVP</div>
+            </div>
+          </div>
+        </div>
+        <aside class="doc-meta" aria-label="Document control">
+          <dl>
+            <div><dt>Prepared for</dt><dd>Anita Medical Systems</dd></div>
+            <div><dt>Scope</dt><dd>Native Android field app, phase 1</dd></div>
+            <div><dt>Status</dt><dd>Decision draft</dd></div>
+            <div><dt>Evidence</dt><dd>Platform docs, model cards, current pricing pages, DPDP commencement notification</dd></div>
+          </dl>
+        </aside>
+      </div>
+    </div>
+
+    <section id="s0" aria-labelledby="exec">
+      <h2 id="exec"><span class="secnum">Summary</span>The stack is not the risk. The data is.</h2>
+      <p>The Streamlit prototype proves the workflow: photograph a customer document, OCR it, extract nine fields with an LLM, let a sales rep correct them, capture the rep&rsquo;s location, geocode the customer address, and save the visit. Every one of those capabilities has a mature Android equivalent. No Python needs to run on the phone.</p>
+      <div class="findings">
+        <div class="finding">
+          <h3>Stack</h3>
+          <p>ML Kit handles OCR on-device, free and in real time. Google Maps and the native location APIs cover the map and GPS steps. Compose, Room, and WorkManager provide the UI, local storage, and offline sync.</p>
+        </div>
+        <div class="finding">
+          <h3>Economics</h3>
+          <p>Cloud extraction costs roughly $0.14–$0.56 per 1,000 scans at current Gemini and Claude list prices. Geocoding is free for the first 10,000 calls per month. Maps SDK map loads are listed as unlimited.</p>
+        </div>
+        <div class="finding">
+          <h3>Accuracy</h3>
+          <p>Real visiting cards are glossy, cropped, multilingual, and inconsistently laid out. OCR character error and LLM hallucination must be measured on 300–500 real images before the build is funded.</p>
+        </div>
+        <div class="finding">
+          <h3>Compliance</h3>
+          <p>Customer cards and employee location are personal data. The DPDP Act&rsquo;s remaining provisions commence on 13 May 2027, so consent, retention, encryption, and deletion belong in the first release, not a later phase.</p>
+        </div>
+      </div>
+      <div class="callout">
+        <p class="callout-label">Recommendation</p>
+        <p>Build a native Kotlin and Jetpack Compose app. Run OCR on-device with ML Kit. Extract with Gemini 3.5 Flash-Lite through Firebase AI Logic for the MVP, behind an <strong>ExtractionRepository</strong> interface so a backend, Claude, Qwen, or an on-device model can replace it without touching the UI. Store every visit locally first with Room and sync through WorkManager. Use Google Maps and the Geocoding API with a cache. Add on-device extraction only after the proof of value shows it is accurate enough.</p>
+      </div>
+    </section>
+
+    <section id="s1" aria-labelledby="h1s">
+      <h2 id="h1s"><span class="secnum">01</span>What we are porting</h2>
+      <p>The prototype is a four-stage pipeline wrapped in a Streamlit interface. The Android version keeps the pipeline and replaces each runtime with a platform-native service. The significant architectural change is not the phone; it is moving prompts, provider keys, and multi-user records out of the client.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Prototype</th><th>Role</th><th>Android equivalent</th><th>Why this choice</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>PaddleOCR</strong></td><td>Read the card</td><td>ML Kit Text Recognition v2, or PaddleOCR&rsquo;s Android SDK</td><td>ML Kit is free, bundled, and real-time; PaddleOCR is the fallback for scripts ML Kit does not cover.</td></tr>
+            <tr><td><strong>Qwen2.5-1.5B</strong></td><td>Extract fields</td><td>Cloud LLM, with an optional on-device model</td><td>Cloud gives better accuracy on mid-range phones; on-device is an offline fallback, not the default.</td></tr>
+            <tr><td><strong>Streamlit</strong></td><td>UI and session state</td><td>Jetpack Compose, ViewModel, Navigation</td><td>Native camera, permission, and lifecycle behavior; no server session per rep.</td></tr>
+            <tr><td><strong>SQLite</strong> (<code>anita_visits.db</code>)</td><td>Visit store</td><td>Room on device, Postgres or Firestore on the server</td><td>Local-first capture with multi-device sync and an audit trail.</td></tr>
+            <tr><td><strong>Geopy + Nominatim</strong></td><td>Address to coordinates</td><td>Google Geocoding API, cached</td><td>Better Indian address coverage; 10,000 free calls per month per SKU, then $5 per 1,000.</td></tr>
+            <tr><td><strong>Folium</strong></td><td>Two-marker map</td><td>Google Maps SDK for Android with Maps Compose</td><td>Native pan and zoom; map loads are listed as unlimited on the Maps SDK SKU.</td></tr>
+            <tr><td><strong>streamlit-js-eval</strong></td><td>Browser geolocation</td><td>FusedLocationProviderClient</td><td>Accuracy and timestamp, foreground permission, no browser dependency.</td></tr>
+            <tr><td><strong>localtunnel / cloudflared</strong></td><td>Public URL</td><td>Play Store, Managed Google Play, or App Distribution</td><td>No unauthenticated tunnel in production.</td></tr>
+            <tr><td><strong>CSV download</strong></td><td>Export</td><td>Android share sheet, or server-side export</td><td>Share to email or WhatsApp without exposing the whole database.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">Row references: ML Kit <sup><a href="#src1">1</a></sup>, PaddleOCR Android <sup><a href="#src9">9</a></sup>, Maps pricing <sup><a href="#src13">13</a></sup>. The prototype&rsquo;s Nominatim path does not fit app-scale use: the public policy caps requests at one per second and requires attribution.<sup><a href="#src16">16</a></sup> Google Geocoding is the recommended replacement.</p>
+
+      <h3>What does not carry over</h3>
+      <ul>
+        <li><strong>The public tunnel and unauthenticated dashboard.</strong> The prototype&rsquo;s cloudflared link exposes every saved visit to anyone who has the URL. A production app needs authentication, role-based access, and an audit log.</li>
+        <li><strong>One SQLite file as the system of record.</strong> A phone-local database cannot serve a manager dashboard or survive a lost device. Room stays the source of truth on the phone; the server becomes authoritative after sync.</li>
+        <li><strong>Prompt iteration inside the scan path.</strong> The prototype calls the model twice per run. On Android, prompts and model choice should be versioned, testable, and changeable without shipping an app update.</li>
+        <li><strong>Browser geolocation&rsquo;s best-effort behavior.</strong> Native location is more precise and gives an accuracy radius, but it adds a permission flow and a clear purpose notice.</li>
+        <li><strong>Streamlit&rsquo;s server-per-session model.</strong> A native client needs an API, or a managed backend such as Firebase, for auth, sync, and records.</li>
+      </ul>
+    </section>
+
+    <section id="s2" aria-labelledby="h2s">
+      <h2 id="h2s"><span class="secnum">02</span>Feasibility verdict</h2>
+      <p>The project is technically and economically feasible. The two conditions are field accuracy and data protection. Neither is a reason to delay a proof of value; both are reasons not to skip one.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Dimension</th><th>Rating</th><th>Assessment</th><th>What would change it</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Technical</strong></td>
+              <td><span class="rating"><span class="dots"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot"></span></span> Strong</span></td>
+              <td>Every prototype capability has a native API. The only unknown is extraction accuracy on real cards.</td>
+              <td>If OCR character error exceeds roughly 8% or hallucination exceeds 2%, add PaddleOCR, a cloud vision fallback, and a stricter review step.</td>
+            </tr>
+            <tr>
+              <td><strong>Operational</strong></td>
+              <td><span class="rating"><span class="dots"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot"></span></span> Strong</span></td>
+              <td>Local-first capture fits field connectivity. A visit should take 30–60 seconds including rep review.</td>
+              <td>If reps cannot carry phones, or connectivity is worse than assumed, move extraction on-device and add a larger offline model.</td>
+            </tr>
+            <tr>
+              <td><strong>Economic</strong></td>
+              <td><span class="rating"><span class="dots"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span></span> Strong</span></td>
+              <td>Cloud inference is under $1 per 1,000 scans. The dominant cost is engineering and field rollout, not runtime.</td>
+              <td>If custom model training, a 24/7 GPU server, or a large device fleet refresh is required, the cost profile changes.</td>
+            </tr>
+            <tr>
+              <td><strong>Compliance</strong></td>
+              <td><span class="rating"><span class="dots warn"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span></span> Conditional</span></td>
+              <td>Customer PII and employee location need consent, minimization, retention, encryption, and deletion workflows.</td>
+              <td>If legal requires fully on-device processing or stricter data localization, the cloud LLM default must change.</td>
+            </tr>
+            <tr>
+              <td><strong>UX</strong></td>
+              <td><span class="rating"><span class="dots"><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot"></span></span> Strong</span></td>
+              <td>Camera, form, and map are familiar patterns. Progress states and offline behavior need deliberate design.</td>
+              <td>If card capture quality is poor, invest in auto-capture, edge detection, and crop rather than more model tuning.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p class="callout-label">Assumptions used in this study</p>
+        <ul>
+          <li>10–50 field reps, with 1,000–5,000 visits per month at scale.</li>
+          <li>Android 8.0 or newer (minSdk 26), target API 36, 4 GB RAM or more, Google Play services available.<sup><a href="#src14">14</a></sup></li>
+          <li>English plus Devanagari cards and Indian addresses. No iOS in phase 1.</li>
+          <li>The Streamlit app remains the functional reference; this study does not assume existing backend infrastructure.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="s3" aria-labelledby="h3s">
+      <h2 id="h3s"><span class="secnum">03</span>Four viable architectures</h2>
+      <p>The options differ mainly in where OCR and extraction run. That single decision determines offline behavior, device requirements, privacy exposure, and how much backend you own.</p>
+
+      <figure>
+        <div class="fig-scroll">
+          <svg viewBox="0 0 960 440" role="img" aria-label="Four architecture options shown as processing lanes: hybrid, fully on-device, fully cloud, and WebView wrapper">
+            <defs>
+              <marker id="optArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0 L10,5 L0,10 Z" fill="currentColor"></path>
+              </marker>
+              <marker id="optArrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"></path>
+              </marker>
+            </defs>
+
+            <rect x="12" y="24" width="936" height="88" rx="12" fill="var(--accent-soft)" stroke="var(--accent-line)"></rect>
+            <text x="28" y="55" font-family="Public Sans, sans-serif" font-size="14" font-weight="600" fill="var(--ink)">A · Hybrid</text>
+            <text x="28" y="74" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--accent)" letter-spacing=".06em">RECOMMENDED</text>
+            <rect x="200" y="38" width="190" height="60" rx="9" fill="var(--surface)" stroke="var(--accent-line)"></rect>
+            <text x="216" y="62" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">ML Kit OCR</text>
+            <text x="216" y="80" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">on-device</text>
+            <line x1="390" y1="68" x2="454" y2="68" stroke="var(--accent)" stroke-width="1.4" marker-end="url(#optArrowAccent)"></line>
+            <text x="422" y="60" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">text</text>
+            <rect x="460" y="38" width="210" height="60" rx="9" fill="var(--surface)" stroke="var(--accent-line)"></rect>
+            <text x="476" y="62" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Cloud LLM</text>
+            <text x="476" y="80" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">Gemini / Claude / Qwen</text>
+            <line x1="670" y1="68" x2="734" y2="68" stroke="var(--accent)" stroke-width="1.4" marker-end="url(#optArrowAccent)"></line>
+            <text x="702" y="60" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">JSON</text>
+            <rect x="740" y="38" width="170" height="60" rx="9" fill="var(--surface)" stroke="var(--accent-line)"></rect>
+            <text x="756" y="62" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Structured JSON</text>
+            <text x="756" y="80" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">validated fields</text>
+
+            <text x="28" y="152" font-family="Public Sans, sans-serif" font-size="14" font-weight="600" fill="var(--ink)">B · Fully on-device</text>
+            <text x="28" y="171" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--muted)" letter-spacing=".06em">OFFLINE</text>
+            <rect x="200" y="132" width="400" height="60" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="216" y="156" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">ML Kit OCR + on-device LLM</text>
+            <text x="216" y="174" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">Gemini Nano, Gemma 3 1B, or Qwen 1.5B</text>
+            <line x1="600" y1="162" x2="734" y2="162" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#optArrow)"></line>
+            <text x="667" y="154" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">JSON</text>
+            <rect x="740" y="132" width="170" height="60" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="756" y="156" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Structured JSON</text>
+            <text x="756" y="174" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">validated fields</text>
+
+            <text x="28" y="252" font-family="Public Sans, sans-serif" font-size="14" font-weight="600" fill="var(--ink)">C · Fully cloud</text>
+            <text x="28" y="271" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--muted)" letter-spacing=".06em">NETWORK REQUIRED</text>
+            <rect x="200" y="232" width="190" height="60" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="216" y="256" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Camera image</text>
+            <text x="216" y="274" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">no on-device OCR</text>
+            <line x1="390" y1="262" x2="454" y2="262" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#optArrow)"></line>
+            <text x="422" y="254" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">image</text>
+            <rect x="460" y="232" width="210" height="60" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="476" y="256" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Multimodal LLM</text>
+            <text x="476" y="274" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">OCR and extraction in one call</text>
+            <line x1="670" y1="262" x2="734" y2="262" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#optArrow)"></line>
+            <text x="702" y="254" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">JSON</text>
+            <rect x="740" y="232" width="170" height="60" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="756" y="256" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Structured JSON</text>
+            <text x="756" y="274" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">validated fields</text>
+
+            <text x="28" y="352" font-family="Public Sans, sans-serif" font-size="14" font-weight="600" fill="var(--ink)">D · WebView wrapper</text>
+            <text x="28" y="371" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--muted)" letter-spacing=".06em">PILOT ONLY</text>
+            <rect x="200" y="332" width="190" height="60" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="216" y="356" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">WebView</text>
+            <text x="216" y="374" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">existing Streamlit UI</text>
+            <line x1="390" y1="362" x2="454" y2="362" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#optArrow)"></line>
+            <text x="422" y="354" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">session</text>
+            <rect x="460" y="332" width="210" height="60" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="476" y="356" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Streamlit + Qwen</text>
+            <text x="476" y="374" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">server per user</text>
+            <line x1="670" y1="362" x2="734" y2="362" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#optArrow)"></line>
+            <text x="702" y="354" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">HTML</text>
+            <rect x="740" y="332" width="170" height="60" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="756" y="356" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">App shell</text>
+            <text x="756" y="374" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">camera and GPS gaps</text>
+          </svg>
+        </div>
+        <figcaption><strong>Where the work happens in each option.</strong> The recommended lane keeps the latency-sensitive, privacy-sensitive OCR on the phone and sends only text to the cloud for extraction. Lane B removes the network dependency but moves the accuracy and device-support problem onto the phone.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Option</th><th>OCR</th><th>Extraction</th><th>Offline</th><th>Best for</th><th>Main trade-off</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>A · Hybrid</strong> <span class="pill good">Recommended</span></td><td>On-device</td><td>Cloud LLM</td><td>Capture and save; extraction queued</td><td>Mid-range phones, mixed connectivity, best accuracy per rupee</td><td>PII leaves the device for extraction; needs network for the AI step.</td></tr>
+            <tr><td><strong>B · Fully on-device</strong></td><td>On-device</td><td>On-device LLM</td><td>Full</td><td>No-network sites or strict local-processing requirements</td><td>Flagship-only for Gemini Nano; 0.5–2.6 GB model for Gemma/Qwen; lower accuracy on small models.</td></tr>
+            <tr><td><strong>C · Fully cloud</strong></td><td>Cloud multimodal LLM</td><td>Cloud multimodal LLM</td><td>None</td><td>Damaged images, one-off escalation, simplest client</td><td>Image upload bandwidth, cloud PII exposure, more tokens per scan.</td></tr>
+            <tr><td><strong>D · WebView wrapper</strong></td><td>Existing PaddleOCR</td><td>Existing Qwen</td><td>Poor</td><td>A two-week usability pilot with the current prototype</td><td>Server per user, weak offline, browser camera/GPS limits, not a Play-quality product.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Directional score</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Option</th><th class="num">Weighted score</th><th>Reading</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>A · Hybrid</strong></td><td class="num">4.30 / 5</td><td>Best balance of accuracy, device coverage, cost, and delivery effort.</td></tr>
+            <tr><td><strong>B · Fully on-device</strong></td><td class="num">3.65 / 5</td><td>Wins on privacy and offline, loses on device coverage and small-model accuracy.</td></tr>
+            <tr><td><strong>C · Fully cloud</strong></td><td class="num">3.60 / 5</td><td>Strong accuracy and simple client, but network-bound and heavier on PII.</td></tr>
+            <tr><td><strong>D · WebView wrapper</strong></td><td class="num">3.15 / 5</td><td>Fastest to a pilot, weakest as a product.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">Weights: accuracy 25%, offline 20%, privacy 15%, delivery effort 15%, device coverage 10%, run cost 10%, maintainability 5%. Scores are directional judgments for this deployment, not benchmark results.</p>
+
+      <p><strong>Why the hybrid wins.</strong> On-device OCR is free, fast, and private, and it works without a network. Cloud extraction keeps the APK small, works on mid-range phones, and buys accuracy from a model far larger than anything that fits comfortably on a 4 GB device. The network dependency is limited to one short step, and the app can save and queue without it. A fully on-device model becomes an offline fallback later, not the foundation of version one.</p>
+      <p><strong>Where the other options fit.</strong> Option B is right for sites with no connectivity or a strict local-processing rule, but it should be scoped to devices that pass a capability check. Option C is the escalation path for images OCR cannot read. Option D is a useful two-week pilot if stakeholders need to touch the workflow on a phone before funding native work; it is not the production architecture.</p>
+    </section>
+
+    <section id="s4" aria-labelledby="h4s">
+      <h2 id="h4s"><span class="secnum">04</span>Recommended architecture</h2>
+      <p>A local-first Android client with a thin, replaceable AI layer. The phone owns capture, OCR, review, GPS, and local persistence. The cloud owns extraction, geocoding, identity, and the multi-user record. No provider key ships in the APK.</p>
+
+      <figure>
+        <div class="fig-scroll">
+          <svg viewBox="0 0 960 560" role="img" aria-label="Recommended architecture: Android client with on-device OCR and Room, a thin backend with an LLM adapter and geocode cache, and external Gemini, Claude, and Google Geocoding services">
+            <defs>
+              <marker id="archArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0 L10,5 L0,10 Z" fill="currentColor"></path>
+              </marker>
+              <marker id="archArrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"></path>
+              </marker>
+              <marker id="archArrowWarn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0 L10,5 L0,10 Z" fill="var(--warn)"></path>
+              </marker>
+            </defs>
+
+            <rect x="16" y="20" width="330" height="520" rx="14" fill="var(--surface-2)" stroke="var(--line)"></rect>
+            <rect x="366" y="20" width="260" height="520" rx="14" fill="var(--surface-2)" stroke="var(--line)"></rect>
+            <rect x="650" y="20" width="294" height="520" rx="14" fill="var(--surface-2)" stroke="var(--line)"></rect>
+
+            <text x="32" y="44" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--muted)" letter-spacing=".1em">ANDROID PHONE</text>
+            <text x="382" y="44" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--muted)" letter-spacing=".1em">BACKEND · PHASE 2</text>
+            <text x="666" y="44" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--muted)" letter-spacing=".1em">EXTERNAL SERVICES</text>
+
+            <rect x="32" y="64" width="298" height="64" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="48" y="88" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">CameraX</text>
+            <text x="48" y="106" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">frame capture + quality gate</text>
+
+            <rect x="32" y="152" width="298" height="64" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="48" y="176" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">ML Kit Text Recognition</text>
+            <text x="48" y="194" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">on-device · Latin + Devanagari</text>
+
+            <rect x="32" y="240" width="298" height="76" rx="8" fill="var(--accent-soft)" stroke="var(--accent-line)"></rect>
+            <text x="48" y="264" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Compose UI + ViewModel</text>
+            <text x="48" y="282" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">capture · review · history</text>
+            <text x="48" y="300" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--accent)">ExtractionRepository</text>
+
+            <rect x="32" y="340" width="140" height="76" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="48" y="364" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Room</text>
+            <text x="48" y="382" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">visits · queue</text>
+            <text x="48" y="398" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">WorkManager</text>
+
+            <rect x="190" y="340" width="140" height="76" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="206" y="364" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">FusedLocation</text>
+            <text x="206" y="382" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">Maps Compose</text>
+            <text x="206" y="398" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">GPS · two pins</text>
+
+            <rect x="32" y="440" width="298" height="56" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="48" y="464" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Keystore + DataStore</text>
+            <text x="48" y="482" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">session tokens · settings</text>
+
+            <rect x="382" y="64" width="228" height="56" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="398" y="88" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Firebase Auth</text>
+            <text x="398" y="106" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">App Check · Play Integrity</text>
+
+            <rect x="382" y="152" width="228" height="64" rx="8" fill="var(--accent-soft)" stroke="var(--accent-line)"></rect>
+            <text x="398" y="176" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">LLM adapter</text>
+            <text x="398" y="194" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">Gemini · Claude · Qwen</text>
+
+            <rect x="382" y="240" width="228" height="64" rx="8" fill="var(--accent-soft)" stroke="var(--accent-line)"></rect>
+            <text x="398" y="264" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">API service</text>
+            <text x="398" y="282" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">Cloud Run · auth · rate limits</text>
+
+            <rect x="382" y="340" width="228" height="56" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="398" y="364" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Geocode cache</text>
+            <text x="398" y="382" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">address hash · TTL</text>
+
+            <rect x="382" y="432" width="228" height="64" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="398" y="456" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Postgres + GCS</text>
+            <text x="398" y="474" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">visits · images · audit</text>
+
+            <rect x="666" y="64" width="262" height="64" rx="8" fill="var(--surface)" stroke="var(--line)" stroke-dasharray="4 4"></rect>
+            <text x="682" y="86" font-family="Public Sans, sans-serif" font-size="12" font-weight="600" fill="var(--ink)">No provider keys in the APK</text>
+            <text x="682" y="103" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">MVP: Firebase AI Logic proxy</text>
+            <text x="682" y="119" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">Auth + App Check enforced</text>
+
+            <rect x="666" y="152" width="262" height="64" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="682" y="176" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Gemini 3.5 Flash-Lite</text>
+            <text x="682" y="194" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">or Claude Haiku 5.5 via backend</text>
+
+            <rect x="666" y="340" width="262" height="56" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="682" y="364" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Google Geocoding</text>
+            <text x="682" y="382" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">10k free / month · then $5 per 1k</text>
+
+            <rect x="666" y="432" width="262" height="56" rx="8" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="682" y="456" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Google Maps SDK</text>
+            <text x="682" y="474" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">map loads listed as unlimited</text>
+
+            <line x1="181" y1="128" x2="181" y2="148" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#archArrow)"></line>
+            <text x="190" y="143" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">frame</text>
+
+            <line x1="181" y1="216" x2="181" y2="236" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#archArrow)"></line>
+            <text x="190" y="231" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">text + confidence</text>
+
+            <line x1="100" y1="316" x2="100" y2="336" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#archArrow)"></line>
+            <text x="108" y="331" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">save</text>
+
+            <line x1="260" y1="316" x2="260" y2="336" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#archArrow)"></line>
+            <text x="268" y="331" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">locate</text>
+
+            <line x1="330" y1="272" x2="378" y2="272" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#archArrowAccent)"></line>
+            <text x="334" y="264" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--accent)">prompt</text>
+
+            <line x1="496" y1="240" x2="496" y2="220" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#archArrowAccent)"></line>
+            <text x="504" y="234" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">extract</text>
+
+            <line x1="610" y1="184" x2="662" y2="184" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#archArrowAccent)"></line>
+            <text x="616" y="177" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">HTTPS</text>
+
+            <path d="M 610 288 L 622 288 L 622 368 L 610 368" fill="none" stroke="var(--warn)" stroke-width="1.4" marker-end="url(#archArrowWarn)"></path>
+            <path d="M 610 368 L 662 368" fill="none" stroke="var(--warn)" stroke-width="1.4" marker-end="url(#archArrowWarn)"></path>
+            <text x="616" y="361" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">geocode</text>
+
+            <path d="M 610 304 L 636 304 L 636 464 L 610 464" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#archArrow)"></path>
+            <text x="470" y="424" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">visits + images</text>
+
+            <path d="M 610 92 L 622 92 L 622 272 L 610 272" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45" stroke-dasharray="4 4" marker-end="url(#archArrow)"></path>
+
+            <path d="M 102 416 L 102 426 L 350 426 L 350 296 L 378 296" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45" stroke-dasharray="4 4" marker-end="url(#archArrow)"></path>
+            <text x="352" y="416" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">sync</text>
+          </svg>
+        </div>
+        <figcaption><strong>The recommended deployment.</strong> Solid teal arrows are the extraction path. The dashed loop is offline sync. The backend is optional for the MVP because Firebase AI Logic<sup><a href="#src12">12</a></sup> can proxy Gemini without exposing a key; it becomes worthwhile when provider choice, audit, geocode caching, or CRM integration matters.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Layer</th><th>Components</th><th>Responsibility</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Presentation</strong></td><td>Compose, Navigation, ViewModel, StateFlow, Material 3</td><td>Screens, form state, validation messages, loading and offline states.</td></tr>
+            <tr><td><strong>Domain</strong></td><td>CaptureVisit, RunOcr, ExtractCustomer, GeocodeAddress, SaveVisit, SyncVisits</td><td>Use cases that stay independent of Android UI and model providers.</td></tr>
+            <tr><td><strong>Data</strong></td><td>Room, DataStore, WorkManager, Retrofit or Ktor client, Kotlinx Serialization</td><td>Local records, sync queue, settings, API contracts.</td></tr>
+            <tr><td><strong>Platform</strong></td><td>CameraX, ML Kit, FusedLocationProvider, Maps Compose, Play Integrity, App Check</td><td>Camera, OCR, location, map, and client integrity.</td></tr>
+            <tr><td><strong>AI</strong></td><td>Firebase AI Logic, Gemini 3.5 Flash-Lite; optional backend adapter for Claude or Qwen</td><td>Structured extraction with a schema, versioned prompt, and provider fallback.</td></tr>
+            <tr><td><strong>Backend</strong></td><td>Cloud Run API, Firebase Auth, Cloud SQL Postgres, GCS, Secret Manager, Cloud Logging</td><td>Identity, sync, records, image storage, audit, geocode cache. Use the Mumbai region where available.</td></tr>
+            <tr><td><strong>Admin</strong></td><td>Web dashboard, initially the existing Streamlit app; later a React or Next.js app</td><td>Team metrics, record search, CSV export, retention and deletion actions.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Request path</h3>
+      <ol>
+        <li>CameraX captures a frame and the quality gate checks blur, glare, edges, and resolution.</li>
+        <li>ML Kit returns text lines, bounding boxes, and confidence scores on-device.</li>
+        <li>The app sends the OCR text and a versioned schema prompt to Gemini through Firebase AI Logic, or to the backend adapter in production.</li>
+        <li>The response is parsed as JSON, validated field by field, and missing values stay null with warnings.</li>
+        <li>The rep reviews and corrects the form. Low-confidence fields are highlighted, and duplicate phone or email records are surfaced.</li>
+        <li>On demand, FusedLocation captures latitude, longitude, accuracy, and timestamp. The address is geocoded and both points render on the map.</li>
+        <li>Room saves the visit and image locally. WorkManager syncs when a network is available.</li>
+        <li>The server upserts the record, stores the image, and writes an audit entry. The admin dashboard reads the same records.</li>
+      </ol>
+
+      <div class="callout">
+        <p class="callout-label">Design rules that prevent rework</p>
+        <ul>
+          <li><strong>One interface, several providers.</strong> Put extraction behind <code>ExtractionRepository</code> so Gemini, Claude, Qwen, or an on-device model is a configuration change, not a UI rewrite.</li>
+          <li><strong>Version the prompt and model.</strong> Store <code>model_name</code> and <code>prompt_version</code> with every visit so accuracy can be compared across releases.</li>
+          <li><strong>Validate before save.</strong> Normalize phone and email formats, check pincode plausibility, and cross-check the address against the geocode result.</li>
+          <li><strong>Never auto-save model output in version one.</strong> The review form is the safety boundary; corrections become the evaluation dataset for later automation.</li>
+          <li><strong>Keep secrets off the device.</strong> Firebase AI Logic keeps the Gemini key server-side; a custom backend keeps Claude and Qwen keys server-side.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="s5" aria-labelledby="h5s">
+      <h2 id="h5s"><span class="secnum">05</span>The visit flow</h2>
+      <p>One rule drives the flow: a rep can finish a visit without a network. OCR, review, GPS, and local save work offline. Extraction and geocoding can be queued. A failed model call never blocks the visit record.</p>
+
+      <figure>
+        <div class="fig-scroll">
+          <svg viewBox="0 0 960 460" role="img" aria-label="App flow from capture through OCR, extraction, review, location, and save, with offline, permission-denied, and sync branches">
+            <defs>
+              <marker id="flowArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0 L10,5 L0,10 Z" fill="currentColor"></path>
+              </marker>
+              <marker id="flowArrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0 L10,5 L0,10 Z" fill="var(--accent)"></path>
+              </marker>
+            </defs>
+
+            <text x="16" y="30" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--muted)" letter-spacing=".1em">MAIN PATH</text>
+
+            <rect x="16" y="56" width="132" height="76" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="32" y="82" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Capture</text>
+            <text x="32" y="100" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">CameraX +</text>
+            <text x="32" y="115" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">quality gate</text>
+
+            <rect x="166" y="56" width="132" height="76" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="182" y="82" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">OCR</text>
+            <text x="182" y="100" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">ML Kit</text>
+            <text x="182" y="115" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">on-device</text>
+
+            <rect x="316" y="56" width="132" height="76" rx="9" fill="var(--accent-soft)" stroke="var(--accent-line)"></rect>
+            <text x="332" y="82" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Extract</text>
+            <text x="332" y="100" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">cloud LLM</text>
+            <text x="332" y="115" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">1–3 s typical</text>
+
+            <rect x="466" y="56" width="132" height="76" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="482" y="82" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Review</text>
+            <text x="482" y="100" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">edit + validate</text>
+            <text x="482" y="115" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">duplicate check</text>
+
+            <rect x="616" y="56" width="132" height="76" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="632" y="82" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Locate</text>
+            <text x="632" y="100" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">GPS + geocode</text>
+            <text x="632" y="115" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">two pins</text>
+
+            <rect x="766" y="56" width="132" height="76" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="782" y="82" font-family="Public Sans, sans-serif" font-size="13" font-weight="600" fill="var(--ink)">Save</text>
+            <text x="782" y="100" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">Room +</text>
+            <text x="782" y="115" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">sync queue</text>
+
+            <line x1="148" y1="94" x2="162" y2="94" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#flowArrow)"></line>
+            <line x1="298" y1="94" x2="312" y2="94" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#flowArrow)"></line>
+            <line x1="448" y1="94" x2="462" y2="94" stroke="var(--accent)" stroke-width="1.4" marker-end="url(#flowArrowAccent)"></line>
+            <line x1="598" y1="94" x2="612" y2="94" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#flowArrow)"></line>
+            <line x1="748" y1="94" x2="762" y2="94" stroke="currentColor" stroke-width="1.3" opacity=".55" marker-end="url(#flowArrow)"></line>
+
+            <text x="155" y="48" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)">frame</text>
+            <text x="305" y="48" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)">text</text>
+            <text x="455" y="48" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)">JSON</text>
+            <text x="605" y="48" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)">edits</text>
+            <text x="755" y="48" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)">lat/lon</text>
+
+            <path d="M 382 132 L 382 214" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45" stroke-dasharray="4 4" marker-end="url(#flowArrow)"></path>
+            <text x="392" y="180" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--warn)">offline</text>
+            <rect x="316" y="220" width="250" height="76" rx="9" fill="var(--warn-soft)" stroke="var(--warn-line)"></rect>
+            <text x="332" y="246" font-family="Public Sans, sans-serif" font-size="12" font-weight="600" fill="var(--ink)">No network</text>
+            <text x="332" y="264" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">save OCR, queue extraction,</text>
+            <text x="332" y="280" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">allow manual entry</text>
+
+            <path d="M 682 132 L 682 214" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45" stroke-dasharray="4 4" marker-end="url(#flowArrow)"></path>
+            <text x="692" y="180" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--warn)">denied</text>
+            <rect x="586" y="220" width="270" height="76" rx="9" fill="var(--warn-soft)" stroke="var(--warn-line)"></rect>
+            <text x="602" y="246" font-family="Public Sans, sans-serif" font-size="12" font-weight="600" fill="var(--ink)">Location permission denied</text>
+            <text x="602" y="264" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">skip GPS, geocode the address,</text>
+            <text x="602" y="280" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">record the reason</text>
+
+            <path d="M 890 132 L 890 316" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45" stroke-dasharray="4 4" marker-end="url(#flowArrow)"></path>
+            <text x="898" y="230" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">online</text>
+            <rect x="766" y="320" width="180" height="64" rx="9" fill="var(--surface)" stroke="var(--line)"></rect>
+            <text x="782" y="344" font-family="Public Sans, sans-serif" font-size="12" font-weight="600" fill="var(--ink)">Server sync</text>
+            <text x="782" y="362" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">visit + image</text>
+            <text x="782" y="378" font-family="Public Sans, sans-serif" font-size="10.5" fill="var(--muted)">idempotent upsert</text>
+
+            <text x="16" y="414" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--muted)">STATES: DRAFT → CAPTURED → EXTRACTED → REVIEWED → LOCATED → SAVED → SYNCED</text>
+            <text x="16" y="436" font-family="Public Sans, sans-serif" font-size="11" fill="var(--muted)">Every step is resumable. Saving never blocks on the network.</text>
+          </svg>
+        </div>
+        <figcaption><strong>The core visit flow.</strong> The three branches are not error screens; they are first-class paths. An offline visit is saved with OCR text and a queued extraction job. A denied location permission still produces a geocoded customer map. A sync failure remains visible in the pending queue.</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Step</th><th>Screen</th><th>What happens</th><th>Failure or offline path</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>1 · Sign in</strong></td><td>Auth</td><td>Phone OTP or organization SSO. Register the device. Show the data-use notice.</td><td>Session expires to a local-only mode for saved drafts; sync waits for re-auth.</td></tr>
+            <tr><td><strong>2 · Home</strong></td><td>Today</td><td>Today&rsquo;s visits, recent records, pending sync count, new-visit action.</td><td>Shows cached records; a banner names what is waiting to sync.</td></tr>
+            <tr><td><strong>3 · Capture</strong></td><td>Camera</td><td>Card frame overlay, torch, gallery import, auto-capture when edges are stable. Quality gate checks blur, glare, and resolution.</td><td>Retake or import from gallery; manual entry is always available.</td></tr>
+            <tr><td><strong>4 · OCR</strong></td><td>Processing</td><td>ML Kit runs on-device and returns lines plus confidence. The raw text is viewable.</td><td>Low confidence prompts a retake; OCR failure falls back to manual entry.</td></tr>
+            <tr><td><strong>5 · Extract</strong></td><td>Processing</td><td>OCR text plus schema prompt goes to the cloud. Structured JSON returns with warnings.</td><td>Offline or timeout: save OCR, queue extraction, let the rep fill fields manually.</td></tr>
+            <tr><td><strong>6 · Review</strong></td><td>Form</td><td>Editable fields, validation, low-confidence highlighting, duplicate phone or email warning.</td><td>Draft autosaves; the rep can leave and return.</td></tr>
+            <tr><td><strong>7 · Locate</strong></td><td>Map</td><td>Foreground location permission, GPS fix with accuracy, address geocoding, two markers, manual pin adjustment.</td><td>Denied permission: address-only map. Geocode failure: drop a pin manually.</td></tr>
+            <tr><td><strong>8 · Save</strong></td><td>Confirmation</td><td>Image compressed and written to app storage; Room insert; sync job queued.</td><td>Saved locally even with no network. Confirmation says when it will sync.</td></tr>
+            <tr><td><strong>9 · Sync</strong></td><td>Background</td><td>WorkManager uploads the image and upserts the visit with an idempotency key.</td><td>Exponential backoff; failed items stay visible with a retry action.</td></tr>
+            <tr><td><strong>10 · History</strong></td><td>Records</td><td>Search, filter, open a visit, view the map, share or export.</td><td>Reads from Room when offline, server when online.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="states" aria-label="Visit states">
+        <span class="pill">Draft</span>
+        <span class="pill">Captured</span>
+        <span class="pill">Extracted</span>
+        <span class="pill warn">Needs review</span>
+        <span class="pill">Located</span>
+        <span class="pill good">Saved locally</span>
+        <span class="pill warn">Pending sync</span>
+        <span class="pill good">Synced</span>
+        <span class="pill bad">Sync failed</span>
+      </div>
+
+      <h3>UX targets</h3>
+      <ul>
+        <li><strong>Fast path:</strong> capture to reviewed fields in under 10 seconds online, with a typical 30–60 second total visit including rep edits.</li>
+        <li><strong>No dead ends:</strong> every failure offers retake, manual entry, or save-and-retry-later.</li>
+        <li><strong>Low tap count:</strong> a clean card should need capture, review, locate, save. No more than five primary actions.</li>
+        <li><strong>Location with a reason:</strong> explain why GPS is needed before the permission prompt; allow &ldquo;Not now&rdquo; without blocking the visit.</li>
+        <li><strong>Visible sync:</strong> a pending badge and a per-visit sync state, not a silent background queue.</li>
+      </ul>
+    </section>
+
+    <section id="s6" aria-labelledby="h6s">
+      <h2 id="h6s"><span class="secnum">06</span>OCR and model choices</h2>
+      <p>OCR is the cheaper, more settled decision. Extraction is where provider choice, accuracy, and device support actually diverge.</p>
+
+      <h3>OCR</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Option</th><th>Cost</th><th>Scripts</th><th>Integration</th><th>Verdict</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>ML Kit Text Recognition v2</strong></td>
+              <td>Free, on-device</td>
+              <td>Latin, Devanagari, Chinese, Japanese, Korean</td>
+              <td>Bundled model about 4 MB per script; unbundled about 260 KB per script via Play Services. Real-time on most devices.</td>
+              <td><span class="pill good">Primary</span> Best default for English and Devanagari cards.</td>
+            </tr>
+            <tr>
+              <td><strong>PaddleOCR Android SDK</strong></td>
+              <td>Free, open source</td>
+              <td>Broader multilingual coverage via PP-OCRv6 and PP-OCRv5 models</td>
+              <td>ONNX Runtime + OpenCV, AAR or source module, minSdk 26. The demo benchmark shows a 420 ms full pipeline on an older Android 9 device for five lines.</td>
+              <td><span class="pill">Fallback</span> Use if ML Kit misses scripts or underperforms on your cards.</td>
+            </tr>
+            <tr>
+              <td><strong>Cloud Vision or LLM vision</strong></td>
+              <td>Per call, network</td>
+              <td>Broad</td>
+              <td>Upload image, receive text or fields. Best for damaged images.</td>
+              <td><span class="pill">Escalation</span> Use for images OCR cannot read, not the default path.</td>
+            </tr>
+            <tr>
+              <td><strong>Tesseract</strong></td>
+              <td>Free</td>
+              <td>Broad</td>
+              <td>Heavier tuning for card layouts; weaker real-time behavior.</td>
+              <td><span class="pill bad">Avoid</span> Not competitive for this use case.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">ML Kit facts from <sup><a href="#src1">1</a></sup>; PaddleOCR Android from <sup><a href="#src9">9</a></sup>. Model sizes are per script and per architecture. If building a scan UI is a distraction, ML Kit Document Scanner adds crop and perspective correction for about 300 KB and requires a device with at least 1.7 GB RAM.<sup><a href="#src4">4</a></sup></p>
+
+      <div class="callout warn">
+        <p class="callout-label">Script coverage is a scoping decision</p>
+        <p>ML Kit covers Latin and Devanagari, which fits English, Hindi, and Marathi cards. It does not cover Tamil, Telugu, Bengali, Kannada, or Malayalam. If those scripts are in scope, budget for PaddleOCR&rsquo;s Android SDK or a cloud fallback from the start; do not discover it during the pilot.</p>
+      </div>
+
+      <h3>Extraction model</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Option</th><th>Where it runs</th><th class="num">Cost per 1,000 scans*</th><th>Device or network</th><th>Verdict</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Gemini 3.5 Flash-Lite</strong> <sup><a href="#src10">10</a></sup></td>
+              <td>Firebase AI Logic or Gemini API</td>
+              <td class="num">≈ $0.56</td>
+              <td>Any supported Android phone with network</td>
+              <td><span class="pill good">MVP default</span> Native mobile SDK, structured output, low cost.</td>
+            </tr>
+            <tr>
+              <td><strong>Claude Haiku 5.5</strong> <sup><a href="#src11">11</a></sup></td>
+              <td>Thin backend proxy</td>
+              <td class="num">≈ $0.14</td>
+              <td>Any Android phone with network</td>
+              <td><span class="pill good">Strong alternative</span> Excellent extraction quality at lower token cost; requires a backend.</td>
+            </tr>
+            <tr>
+              <td><strong>Gemini Nano</strong> <sup><a href="#src2">2</a>, <a href="#src3">3</a></sup></td>
+              <td>On-device via ML Kit GenAI</td>
+              <td class="num">$0</td>
+              <td>Flagship device list only; direct model access is Beta</td>
+              <td><span class="pill warn">Opportunistic fallback</span> Good for offline on supported phones; too narrow for the fleet.</td>
+            </tr>
+            <tr>
+              <td><strong>Gemma 3 1B</strong> <sup><a href="#src5">5</a>, <a href="#src6">6</a></sup></td>
+              <td>On-device via LiteRT-LM</td>
+              <td class="num">$0</td>
+              <td>529 MB int4 model, about 1.1 GB peak CPU RAM; 47 tokens/s decode and 3.1 s time to first token on an S24 Ultra</td>
+              <td><span class="pill">Evaluate</span> Plausible offline mode on 6 GB+ devices; accuracy must be proven.</td>
+            </tr>
+            <tr>
+              <td><strong>Gemma 4 E2B</strong> <sup><a href="#src7">7</a></sup></td>
+              <td>On-device via LiteRT-LM</td>
+              <td class="num">$0</td>
+              <td>2.58 GB model, about 1.7 GB peak CPU memory on an S26 Ultra</td>
+              <td><span class="pill">Later</span> Better quality but too heavy for a mid-range fleet in version one.</td>
+            </tr>
+            <tr>
+              <td><strong>Hosted Qwen2.5-1.5B</strong></td>
+              <td>Backend GPU or managed endpoint</td>
+              <td class="num">Varies</td>
+              <td>Network</td>
+              <td><span class="pill">Optional</span> Keeps model parity with the prototype; adds GPU operations.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">*Assumes about 600 input tokens and 150 output tokens, list prices as of 31 October 2026, excluding retries, taxes, and free tiers. Image-based extraction uses more input tokens. MediaPipe&rsquo;s LLM Inference API is maintenance-only; LiteRT-LM is the current Android path.<sup><a href="#src8">8</a></sup></p>
+
+      <div class="callout">
+        <p class="callout-label">Why not start on-device</p>
+        <p>Gemini Nano&rsquo;s direct model access is Beta and limited to a published flagship list. Gemma 3 1B is small enough for many phones, but a 1B model&rsquo;s field-extraction accuracy is unproven against a cloud model, and the first download is 529 MB. Cloud extraction avoids both constraints for about five paise per scan. Make on-device a measured fallback, not an article of faith.</p>
+      </div>
+
+      <h3>Prompt and validation rules</h3>
+      <ul>
+        <li><strong>Schema first.</strong> Use the provider&rsquo;s structured-output mode rather than parsing free text. Require the same nine keys as the prototype, with null for missing values.</li>
+        <li><strong>Deterministic settings.</strong> Temperature zero, fixed prompt version, and a token cap that fits the schema.</li>
+        <li><strong>Preserve printed digits.</strong> Normalize for validation, but keep the customer&rsquo;s printed phone and country code in the record.</li>
+        <li><strong>Do not let the model infer.</strong> If the card does not show a city, the field stays null; the geocoder can suggest one later, clearly marked as inferred.</li>
+        <li><strong>Score the output, not just the model.</strong> Combine OCR confidence, schema validation, and rule checks into a review flag. The rep sees which fields need attention.</li>
+        <li><strong>Log corrections.</strong> Every edit is a labeled example. After the pilot, use them to tune the prompt and to compare models on the same cards.</li>
+      </ul>
+    </section>
+
+    <section id="s7" aria-labelledby="h7s">
+      <h2 id="h7s"><span class="secnum">07</span>Data, offline, and sync</h2>
+      <p>The phone is the capture device and the offline cache. The server is the system of record. The model is a service, not a dependency for saving a visit.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Entity</th><th>Key fields</th><th>Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Visits</strong></td><td>id, employee_id, customer fields, warnings, raw_ocr, ocr_confidence, extraction_source, model_name, prompt_version, mobile lat/lon/accuracy, address lat/lon/matched_address, image paths, captured_at, submitted_at, sync_state</td><td>Client-generated UUID. Append-only; corrections create revisions.</td></tr>
+            <tr><td><strong>Employees</strong></td><td>id, name, phone, role, active, device_ids</td><td>Role controls record access: rep, manager, admin.</td></tr>
+            <tr><td><strong>Geocode cache</strong></td><td>address_hash, normalized_address, lat, lon, matched_address, provider, fetched_at</td><td>Thirty-day TTL; avoids repeat calls and stabilizes results.</td></tr>
+            <tr><td><strong>Sync queue</strong></td><td>id, visit_id, operation, payload_json, retries, next_attempt_at, last_error</td><td>WorkManager owns scheduling; the table gives the UI its pending state.</td></tr>
+            <tr><td><strong>Audit log</strong> (server)</td><td>actor, action, visit_id, before_hash, after_hash, timestamp</td><td>Required for corrections, deletions, and access review.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Offline behavior by step</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Step</th><th>Works offline?</th><th>Behavior</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Capture and OCR</td><td>Yes</td><td>ML Kit is on-device. No network call.</td></tr>
+            <tr><td>Extraction</td><td>No, queued</td><td>Save OCR text and a queued job; allow manual field entry. When online, offer extracted values as suggestions, never overwrite manual edits.</td></tr>
+            <tr><td>Review and save</td><td>Yes</td><td>Room write and image copy happen locally.</td></tr>
+            <tr><td>GPS</td><td>Yes</td><td>GPS works without a data connection; accuracy may be lower indoors.</td></tr>
+            <tr><td>Geocoding and map</td><td>No</td><td>Save the address and queue geocoding. Show a pending map state; allow a manual pin.</td></tr>
+            <tr><td>Sync</td><td>Queued</td><td>WorkManager with network constraint, exponential backoff, and a visible retry action.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Sync rules</h3>
+      <ul>
+        <li><strong>Idempotent upsert.</strong> The client-generated UUID is the key. Retrying a sync must not create a duplicate visit.</li>
+        <li><strong>Unique work per visit.</strong> WorkManager work is keyed by visit ID, so a rep tapping save twice does not enqueue two uploads.</li>
+        <li><strong>Image handling.</strong> Compress to roughly 300–500 KB, compute a SHA-256 hash, upload with a resumable signed URL, and skip an identical re-upload.</li>
+        <li><strong>Conflict policy.</strong> Visits are append-only. Corrections create a new revision with a server timestamp; the audit log records who changed what. This avoids last-write-wins silently destroying field data.</li>
+        <li><strong>Queue visibility.</strong> The home screen shows pending and failed counts. A failed sync is a state the rep can act on, not a hidden error.</li>
+      </ul>
+    </section>
+
+    <section id="s8" aria-labelledby="h8s">
+      <h2 id="h8s"><span class="secnum">08</span>Security and DPDP</h2>
+      <p>Customer visiting cards contain names, phone numbers, emails, and addresses. Employee GPS is personal data about the rep. Both need a lawful purpose, notice, minimization, retention limits, and a deletion path. The app should be designed for that from the first release.</p>
+
+      <div class="callout warn">
+        <p class="callout-label">Compliance timeline</p>
+        <p>The DPDP Act&rsquo;s commencement notification brings two provisions into force on <strong>13 November 2026</strong> and the remaining provisions on <strong>13 May 2027</strong>.<sup><a href="#src15">15</a></sup> The DPDP Rules 2025 operationalize notice, consent, retention, and data-principal rights. If the app launches in 2027, compliance is a launch requirement, not a follow-up project.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Risk</th><th>Control</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>API key extracted from the APK</td><td>No provider keys on the device. Use Firebase AI Logic&rsquo;s proxy with App Check, or a backend that holds keys in Secret Manager.</td></tr>
+            <tr><td>Lost or stolen phone</td><td>Encrypted Room database (SQLCipher), key in Android Keystore, short session lifetime, remote wipe through the admin console.</td></tr>
+            <tr><td>Intercepted traffic</td><td>TLS everywhere; certificate pinning optional and only with a rotation plan, because it can break on certificate changes.</td></tr>
+            <tr><td>Unauthorized record access</td><td>Firebase Auth, role-based access, per-rep ownership checks, server-side authorization, audit log.</td></tr>
+            <tr><td>PII in images and logs</td><td>Upload only what is needed, strip EXIF metadata, redact logs, use signed URLs, set an image retention window.</td></tr>
+            <tr><td>Location misuse</td><td>Foreground, on-demand capture only. No background tracking. Show purpose and accuracy. Allow the visit to continue without location.</td></tr>
+            <tr><td>Modified or automated client</td><td>Play Integrity and Firebase App Check on AI and API calls; rate limits and quotas per employee.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>DPDP checklist for the product</h3>
+      <ul>
+        <li><strong>Notice and consent:</strong> a plain-language notice at first use covering visit records, image capture, AI extraction, and location. Record consent version and timestamp.</li>
+        <li><strong>Purpose limitation:</strong> the card image is used to create the visit record, not to train a model or build a marketing list.</li>
+        <li><strong>Minimization:</strong> collect the nine fields plus what operations need. Do not upload the image if OCR text is sufficient for a given workflow; make retention configurable.</li>
+        <li><strong>Retention and erasure:</strong> define image and record retention, support customer deletion requests, and propagate deletion to backups on a documented schedule.</li>
+        <li><strong>Data-principal rights:</strong> access, correction, and erasure requests need an owner and a workflow, even if the first version handles them through support.</li>
+        <li><strong>Breach process:</strong> notification runbook, incident owner, and logs that show what was accessed.</li>
+        <li><strong>Vendors:</strong> data-processing agreements with Google, Anthropic, and any backend vendor; confirm sub-processors and storage regions. Use Mumbai (asia-south1) for Cloud SQL, GCS, and Firestore where available.</li>
+        <li><strong>DPIA and legal review:</strong> complete a data-protection impact assessment before the pilot, especially if location and customer PII are combined.</li>
+      </ul>
+      <p class="small">This section is architecture guidance, not legal advice. The consent wording, retention periods, and significant-data-fiduciary obligations need review by Anita Medical Systems&rsquo; counsel or data protection officer.</p>
+    </section>
+
+    <section id="s9" aria-labelledby="h9s">
+      <h2 id="h9s"><span class="secnum">09</span>Cost and effort</h2>
+      <p>At this scale, inference is a rounding error. Engineering, field validation, and compliance work dominate the budget.</p>
+
+      <div class="callout">
+        <p class="callout-label">Cost assumptions</p>
+        <ul>
+          <li>2,000 visits per month, one image per visit, about 600 input and 150 output tokens per extraction.</li>
+          <li>No retry multiplier shown; add roughly 20–30% for retries and re-scans.</li>
+          <li>List prices as of 31 October 2026, excluding taxes. Cloud infrastructure estimates assume a small managed deployment in India.</li>
+        </ul>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Line item</th><th>Basis</th><th class="num">Monthly at 2,000 visits</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Gemini 3.5 Flash-Lite extraction</td><td>$0.30 input / $2.50 output per 1M tokens; ≈ $0.56 per 1,000 scans</td><td class="num">≈ $1.12</td></tr>
+            <tr><td>Claude Haiku 5.5 alternative</td><td>$0.10 input / $0.50 output per 1M tokens; ≈ $0.14 per 1,000 scans</td><td class="num">≈ $0.27</td></tr>
+            <tr><td>Google Geocoding</td><td>10,000 free calls per SKU per month; then $5 per 1,000</td><td class="num">$0</td></tr>
+            <tr><td>Google Maps SDK for Android</td><td>Listed as unlimited on the Maps SDK SKU</td><td class="num">$0</td></tr>
+            <tr><td>Backend and storage</td><td>Cloud Run, Cloud SQL, GCS, logging, Secret Manager</td><td class="num">≈ $35–80</td></tr>
+            <tr><td>Firebase Auth and App Check</td><td>Free tier should cover a small field team</td><td class="num">$0</td></tr>
+            <tr><td><strong>Total run rate</strong></td><td>Cloud extraction, maps, geocoding, small backend</td><td class="num"><strong>≈ $40–100</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">At higher volume, geocoding becomes the first paid line: above 10,000 geocodes per month, add $5 per 1,000. The geocode cache reduces repeat calls. Pricing sources: Gemini <sup><a href="#src10">10</a></sup>, Claude <sup><a href="#src11">11</a></sup>, Maps <sup><a href="#src13">13</a></sup>.</p>
+
+      <h3>Engineering effort</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Scope</th><th class="num">Effort</th><th>What it includes</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Proof of value</td><td class="num">2 weeks</td><td>300–500 real images, ground truth, ML Kit plus two cloud models, accuracy and latency report.</td></tr>
+            <tr><td>MVP</td><td class="num">3–5 person-months</td><td>Auth, capture, OCR, extraction, review, location, geocode, local save, sync, history, basic admin.</td></tr>
+            <tr><td>Production hardening</td><td class="num">+2–3 person-months</td><td>Backend, RBAC, audit, retention and deletion, offline edge cases, device matrix, security review, Play rollout.</td></tr>
+            <tr><td>On-device fallback</td><td class="num">+1–2 person-months</td><td>Model packaging, device capability checks, download UX, accuracy evaluation, thermal and memory testing.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">Planning ranges, not quotes. A blended team rate of $3,000–$8,000 per person-month implies roughly $25,000–$80,000 for the MVP-to-production path, before legal and change management. Validate with local hiring or agency quotes.</p>
+
+      <h3>Team shape</h3>
+      <ul>
+        <li><strong>1 senior Android engineer</strong> for Compose, CameraX, ML Kit, Room, and WorkManager.</li>
+        <li><strong>0.5 backend engineer</strong> for auth, sync, storage, and the provider adapter.</li>
+        <li><strong>0.5 QA engineer</strong> for device testing, offline cases, and the OCR regression set.</li>
+        <li><strong>0.3 product designer</strong> for capture, review, and permission flows.</li>
+        <li><strong>0.5 product or business analyst</strong> for field pilot coordination and metrics.</li>
+        <li><strong>Part-time legal or DPO</strong> for the DPDP review, notice, and retention policy.</li>
+      </ul>
+    </section>
+
+    <section id="s10" aria-labelledby="h10s">
+      <h2 id="h10s"><span class="secnum">10</span>Validation before build</h2>
+      <p>The proof of value is not a demo. It is a measurement exercise on Anita Medical Systems&rsquo; own cards, devices, and addresses. Two weeks of this work replaces months of speculation.</p>
+
+      <h3>Protocol</h3>
+      <ol>
+        <li><strong>Collect 300–500 real card and document images</strong> from actual field conditions, anonymized. Stratify by language, lighting, card material, crop, and phone model.</li>
+        <li><strong>Create ground truth</strong> for the nine fields with two annotators and an adjudication step. Record ambiguity, not just values.</li>
+        <li><strong>Run three pipelines:</strong> ML Kit + Gemini 3.5 Flash-Lite, ML Kit + Claude Haiku 5.5, and PaddleOCR + Gemini. Add Gemma 3 1B on-device on a subset of supported devices.</li>
+        <li><strong>Measure OCR character error rate, field-level precision and recall, exact-match accuracy, hallucination rate, and latency</strong> at p50 and p95 on at least three device tiers.</li>
+        <li><strong>Test the failure path:</strong> offline save, queued extraction, permission denial, geocode failure, and duplicate detection.</li>
+        <li><strong>Decide with the gates below</strong> before committing the MVP budget.</li>
+      </ol>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Metric</th><th class="num">Target gate</th><th>Why it matters</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Phone and email exact match</td><td class="num">≥ 98%</td><td>The two fields a sales team will act on immediately; errors are visible and costly.</td></tr>
+            <tr><td>Customer name exact match</td><td class="num">≥ 95%</td><td>Names vary by transliteration; below this, the review form becomes tedious.</td></tr>
+            <tr><td>Address exact match</td><td class="num">≥ 90%</td><td>Addresses are the hardest field; geocoding can partly compensate.</td></tr>
+            <tr><td>Hallucination rate</td><td class="num">≤ 1%</td><td>Invented values are worse than missing values because they look credible.</td></tr>
+            <tr><td>End-to-end latency, online</td><td class="num">p95 ≤ 8 s</td><td>Keeps the visit inside a natural conversation pause.</td></tr>
+            <tr><td>Offline save success</td><td class="num">≥ 99%</td><td>The app must never lose a visit because the network failed.</td></tr>
+            <tr><td>Cloud cost per scan</td><td class="num">&lt; $0.002</td><td>Confirms the run-rate assumption with retries included.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <p class="callout-label">Decision rule</p>
+        <p>If phone/email, name, and hallucination gates pass, proceed to MVP. If address accuracy is the only miss, proceed with a stronger review and geocode-confirmation step. If OCR itself fails on a meaningful share of cards, switch the OCR path to PaddleOCR before building the app shell. If hallucination exceeds 2%, do not automate extraction; launch as OCR-plus-manual-entry and revisit the model.</p>
+      </div>
+    </section>
+
+    <section id="s11" aria-labelledby="h11s">
+      <h2 id="h11s"><span class="secnum">11</span>Delivery plan</h2>
+      <p>A five-to-six-month path from decision to production, with a hard stop at the proof-of-value gate.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Phase</th><th class="num">Duration</th><th>Scope</th><th>Exit criteria</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>0 · Proof of value</strong></td>
+              <td class="num">2 weeks</td>
+              <td>Image set, ground truth, three pipelines, latency on three devices, DPDP review kickoff.</td>
+              <td>Accuracy gates met or a clear OCR/model pivot chosen.</td>
+            </tr>
+            <tr>
+              <td><strong>1 · MVP</strong></td>
+              <td class="num">8–10 weeks</td>
+              <td>Auth, capture, ML Kit OCR, cloud extraction, review form, GPS, geocode, map, Room, sync queue, history, basic admin.</td>
+              <td>Pilot-ready on a 20-card regression set; crash-free sessions above 99%.</td>
+            </tr>
+            <tr>
+              <td><strong>2 · Field pilot</strong></td>
+              <td class="num">4–6 weeks</td>
+              <td>10–20 reps, correction logging, offline hardening, device matrix, training.</td>
+              <td>Field accuracy holds; visit completion time meets target; sync failures recoverable.</td>
+            </tr>
+            <tr>
+              <td><strong>3 · Production</strong></td>
+              <td class="num">4–6 weeks</td>
+              <td>Backend, RBAC, audit, retention and deletion, admin dashboard, security review, Play or MDM rollout.</td>
+              <td>DPDP controls verified; security review closed; support runbook live.</td>
+            </tr>
+            <tr>
+              <td><strong>4 · Offline model</strong> (optional)</td>
+              <td class="num">4–8 weeks</td>
+              <td>Gemma 3 1B or Gemini Nano fallback, capability checks, model download, thermal testing.</td>
+              <td>Offline extraction meets the same accuracy gate on supported devices.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>Total:</strong> roughly 18–24 weeks to production, plus the optional offline phase. The critical path is the proof of value, the DPDP review, and the field pilot, not the screen build.</p>
+    </section>
+
+    <section id="s12" aria-labelledby="h12s">
+      <h2 id="h12s"><span class="secnum">12</span>Risks and decisions</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Risk</th><th>Likelihood</th><th>Impact</th><th>Mitigation</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>OCR underperforms on Indian cards</td><td>Medium</td><td>High</td><td>Proof of value; capture guidance; PaddleOCR fallback; manual entry always available.</td></tr>
+            <tr><td>LLM invents or misplaces fields</td><td>Medium</td><td>High</td><td>Structured output, null defaults, validation, review form, hallucination gate, prompt versioning.</td></tr>
+            <tr><td>Connectivity is worse than expected</td><td>High</td><td>Medium</td><td>Local-first save, queued extraction, offline geocode queue, optional on-device model.</td></tr>
+            <tr><td>Device fragmentation</td><td>Medium</td><td>Medium</td><td>minSdk 26, target API 36,<sup><a href="#src14">14</a></sup> a three-tier device matrix, no on-device LLM in v1.</td></tr>
+            <tr><td>DPDP non-compliance</td><td>Medium</td><td>High</td><td>Legal review, notice and consent, retention and deletion, encryption, vendor DPAs, DPIA.</td></tr>
+            <tr><td>Reps do not adopt the app</td><td>Medium</td><td>High</td><td>Five-tap flow, offline guarantees, pilot champions, training, visible time saved.</td></tr>
+            <tr><td>Vendor lock-in</td><td>Medium</td><td>Medium</td><td>ExtractionRepository, store raw OCR and structured JSON, provider adapter, prompt export.</td></tr>
+            <tr><td>Cost creep from retries and duplicate scans</td><td>Low</td><td>Low</td><td>Idempotency, image hash dedupe, geocode cache, quotas and monitoring.</td></tr>
+            <tr><td>API abuse or key leakage</td><td>Low</td><td>High</td><td>Firebase AI Logic or backend proxy, App Check, Play Integrity, per-user rate limits.</td></tr>
+            <tr><td>Location permission denial</td><td>Medium</td><td>Low</td><td>Address-only map, manual pin, no blocked visit.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Decisions needed before the build</h3>
+      <ol>
+        <li><strong>Extraction location:</strong> cloud-first with an on-device fallback, or fully on-device from day one. This study recommends cloud-first.</li>
+        <li><strong>Device policy:</strong> BYOD or company phones, and the minimum Android version and RAM. This study assumes Android 8+ and 4 GB RAM.</li>
+        <li><strong>Script scope:</strong> English and Devanagari only, or Tamil, Telugu, Bengali, Kannada, and Malayalam as well. The answer changes the OCR choice.</li>
+        <li><strong>Data policy:</strong> retention periods, consent wording, deletion ownership, and whether images may leave the device. Legal and business, not engineering alone.</li>
+        <li><strong>Backend ownership:</strong> Firebase-only for speed, or a custom backend for provider choice, audit, and CRM integration.</li>
+        <li><strong>Pilot design:</strong> which 10–20 reps, which regions, and what success metric the pilot is accountable for.</li>
+      </ol>
+
+      <h3>Open questions for stakeholders</h3>
+      <ul>
+        <li>How many visits per rep per day, and how many reps in the first year?</li>
+        <li>Is there an existing CRM or ERP (for example Zoho or Salesforce) that the visit record must feed?</li>
+        <li>Do reps need offline <em>extraction</em>, or is offline <em>capture and save</em> enough?</li>
+        <li>Are company devices provided, or will reps use personal phones?</li>
+        <li>Are there sectoral or contractual data-localization requirements beyond DPDP?</li>
+        <li>Who owns prompt changes and model selection after launch?</li>
+      </ul>
+    </section>
+
+    <section id="sources" aria-labelledby="hsources">
+      <h2 id="hsources"><span class="secnum">References</span>Sources</h2>
+      <p class="small">Platform facts and prices were checked on 31 October 2026. Product documentation and pricing change; re-check before committing a budget.</p>
+      <ol class="sources">
+        <li id="src1">Google, <a href="https://developers.google.com/ml-kit/vision/text-recognition/v2/android">Recognize text in images with ML Kit on Android</a>. Bundled and unbundled model sizes, script support, and API level.</li>
+        <li id="src2">Google, <a href="https://developers.google.com/ml-kit/genai">Overview of the ML Kit GenAI APIs</a>. Gemini Nano through AICore, capabilities, and supported-device lists.</li>
+        <li id="src3">Google, <a href="https://developers.google.com/ml-kit/genai/prompt/android/get-started">Get started with direct model access</a>. Beta dependency, API 26, and device status checks.</li>
+        <li id="src4">Google, <a href="https://developers.google.com/ml-kit/vision/doc-scanner/android">ML Kit Document Scanner</a>. Optional capture UI; 1.7 GB minimum RAM and about 300 KB download.</li>
+        <li id="src5">Google AI Edge, <a href="https://ai.google.dev/edge/litert-lm/android">Get Started with LiteRT-LM on Android</a>. Kotlin API, GPU and NPU acceleration, model packaging.</li>
+        <li id="src6">Hugging Face, <a href="https://huggingface.co/litert-community/Gemma3-1B-IT">Gemma3-1B-IT LiteRT model card</a>. 529 MB int4 model, memory, prefill, decode, and time-to-first-token benchmarks on an S24 Ultra.</li>
+        <li id="src7">Google AI Edge, <a href="https://ai.google.dev/edge/litert-lm/models/gemma-4">Gemma 4</a>. E2B and E4B model sizes and Android performance.</li>
+        <li id="src8">Google AI Edge, <a href="https://ai.google.dev/edge/mediapipe/solutions/genai/llm_inference/android">MediaPipe LLM Inference for Android</a>. Maintenance-only notice and migration guidance to LiteRT-LM.</li>
+        <li id="src9">PaddlePaddle, <a href="https://github.com/PaddlePaddle/PaddleOCR/tree/main/deploy/ppocr-android">PaddleOCR Android deployment</a>. PP-OCRv6 SDK, ONNX Runtime, AAR integration, minSdk 26, benchmark output.</li>
+        <li id="src10">Google, <a href="https://ai.google.dev/gemini-api/docs/pricing">Gemini Developer API pricing</a>. Gemini 3.5 Flash-Lite input and output prices.</li>
+        <li id="src11">Anthropic, <a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude pricing</a>. Claude Haiku 5.5 input and output prices.</li>
+        <li id="src12">Firebase, <a href="https://firebase.google.com/docs/ai-logic">Gemini API using Firebase AI Logic</a>. Mobile client SDKs, server-side key handling, and App Check.</li>
+        <li id="src13">Google Maps Platform, <a href="https://developers.google.com/maps/billing-and-pricing/pricing">Pricing</a>. Geocoding free cap and $5 per 1,000; Maps SDK SKU listed as unlimited.</li>
+        <li id="src14">Android Developers, <a href="https://developer.android.com/google/play/requirements/target-sdk">Meet Google Play&rsquo;s target API level requirement</a>. API 36 required for new apps and updates from 31 August 2026.</li>
+        <li id="src15">Ministry of Electronics and Information Technology, <a href="https://egazette.gov.in/WriteReadData/2025/267647.pdf">G.S.R. 843(E): commencement notification, Digital Personal Data Protection Act, 2023</a>. Staged commencement on 13 November 2026 and 13 May 2027.</li>
+        <li id="src16">OpenStreetMap Foundation, <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim usage policy</a>. One request per second maximum and attribution requirements, relevant if a self-hosted geocoder is considered.</li>
+      </ol>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <span>Anita Medical Systems · Field Visit Feasibility</span>
+    <span>Prepared 31 October 2026 · Prices and platform facts verified on this date</span>
+  </div>
+</footer>
