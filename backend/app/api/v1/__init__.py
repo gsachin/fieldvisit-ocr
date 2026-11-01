@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import require_service
 from app.api.v1 import (
     addresses,
+    auth,
     change_requests,
     centres,
     identity,
@@ -12,6 +13,7 @@ from app.api.v1 import (
 )
 
 router = APIRouter(prefix="/v1", dependencies=[Depends(require_service)])
+router.include_router(auth.router)
 router.include_router(identity.router)
 router.include_router(submissions.router)
 router.include_router(submissions.attachments_router)

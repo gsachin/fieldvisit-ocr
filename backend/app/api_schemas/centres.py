@@ -96,8 +96,11 @@ class ProposalOut(BaseModel):
     proposed_values: dict[str, Any]
     reason: str | None = None
     requester_user_id: UUID
+    requester_name: str | None = None
+    requester_phone: str | None = None
     submission_id: UUID | None = None
     reviewer_user_id: UUID | None = None
+    reviewer_name: str | None = None
     decision_comment: str | None = None
     created_at: datetime
     decided_at: datetime | None = None

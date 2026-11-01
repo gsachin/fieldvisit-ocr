@@ -100,11 +100,34 @@ backend/
     test_api.py                 # legacy, stays green
     test_contract_parity.py     # legacy
     test_identity.py            # S2
+    test_auth.py                # S3
     test_submissions.py         # S2
     test_centre_extraction.py   # S2
     test_matching.py            # S2
     test_centres.py             # S2
     test_idempotency.py         # S2
+    test_addresses.py           # S2
+```
+
+Dashboard (S3):
+
+```
+dashboard/
+  app/
+    layout.tsx, globals.css, icon.svg
+    login/page.tsx, login/actions.ts
+    (app)/layout.tsx            # session guard and sidebar
+    (app)/queue/page.tsx
+    (app)/queue/[id]/page.tsx, actions.ts
+    (app)/submissions/[id]/page.tsx
+    (app)/centres/page.tsx, (app)/centres/[id]/page.tsx
+    (app)/no-access/page.tsx
+    api/attachments/[id]/route.ts   # authenticated attachment proxy
+  components/                    # Badge, pill, diff table, evidence, decision form
+  lib/api.ts                     # server-side API client with service key
+  lib/auth.ts                    # JWT cookie verification and role gates
+  lib/format.ts, lib/types.ts
+  scripts/smoke.mjs              # browser smoke test
 ```
 
 Legacy routes `/v1/extract` and `/v1/visits` stay mounted and deprecated until the centre slice is
@@ -133,6 +156,10 @@ Added to `Settings`:
 | `MATCH_THRESHOLD` | `0.55` | Candidate cut-off |
 | `MATCH_LIMIT` | `5` | Candidates returned |
 | `MANDATORY_CENTRE_FIELDS` | `centre_name,phones,address.line1,address.pin,address.district` | Configurable completion gate |
+| `JWT_SECRET` | `dev-jwt-secret-change-me` | Signs dashboard sessions; must match the dashboard |
+| `JWT_ISSUER` | `anita-field-service` | Token issuer claim |
+| `JWT_TTL_MINUTES` | `480` | Session lifetime |
+| `LOGIN_RATE_LIMIT_PER_MINUTE` | `10` | Login attempts per phone per minute |
 
 `DATABASE_URL` accepts `postgresql+psycopg://user:pass@host/db`. SQLite is supported for tests and
 single-user development only.
@@ -465,12 +492,15 @@ Quantities are `numeric(12,3)`.
 
 | Method | Path | Auth | Idempotent | Purpose | BRD |
 |---|---|---|---|---|---|
+| POST | `/v1/auth/login` | service | optional | Dashboard sign-in; returns a JWT session | §4, NFR-01 |
+| GET | `/v1/auth/me` | service + bearer | — | Resolve the current session user | FR-002 |
 | POST | `/v1/users/resolve` | service | optional | Resolve phone to user and roles | FR-002 |
 | POST | `/v1/users/register` | service | required | Controlled registration | FR-002 |
 | GET | `/v1/users/{id}` | service | — | User detail | FR-002 |
 | POST | `/v1/submissions` | service | required | Create intake record | FR-001, FR-003, FR-004 |
 | GET | `/v1/submissions/{id}` | service | — | Submission with extraction state | FR-007, FR-008 |
 | PATCH | `/v1/submissions/{id}` | service | required | Apply user corrections | FR-007 |
+| GET | `/v1/submissions/{id}/attachments` | service | — | List evidence for a submission | FR-003 |
 | POST | `/v1/submissions/{id}/attachments` | service | required | Upload evidence | FR-003, FR-013 |
 | GET | `/v1/attachments/{id}` | service | — | Attachment metadata | FR-003 |
 | GET | `/v1/attachments/{id}/content` | service | — | Authorised content | FR-003 |
@@ -784,6 +814,34 @@ Rules:
 - `reject` / `return` → status set, comment required for `return`, outbox notification.
 - Decision is transactional: master write, audit and outbox commit together.
 
+### 6.12 Authentication
+
+`POST /v1/auth/login`
+
+```json
+{"phone": "+919812345678", "password": "the-account-password"}
+```
+
+```json
+{
+  "access_token": "eyJ...",
+  "token_type": "bearer",
+  "expires_in": 28800,
+  "user": {
+    "id": "6cc5...",
+    "name": "Meera Joshi",
+    "phone": "+919812345678",
+    "status": "active",
+    "roles": ["master_data_admin"],
+    "team": null
+  }
+}
+```
+
+Wrong credentials return `401 INVALID_CREDENTIALS` without revealing whether the phone exists.
+The endpoint is behind the service key and rate-limited per phone. `GET /v1/auth/me` accepts
+`Authorization: Bearer <token>` and returns the same user envelope.
+
 ## 7. Validation rules
 
 ### 7.1 Phone
@@ -938,6 +996,13 @@ never includes verification codes in the outbox payload.
 Next.js App Router, TypeScript, server-side session cookie, BFF route handlers. The BFF holds the
 service key; the browser never sees it.
 
+Implemented in `dashboard/` with Next.js 15.5.28, React 19 and TypeScript. Sign-in posts to
+`POST /v1/auth/login`; the JWT is stored in an HTTP-only cookie and verified with `jose`.
+Every page calls `requireSession` or `requireRole`. The BFF adds `X-Service-Key` and
+`X-Actor-Phone` to API calls. `GET /api/attachments/{id}` proxies evidence without exposing the
+service key. `npm run smoke` drives Chrome through sign-in, proposal review, approval and the
+centre master.
+
 | Screen | Role | Data |
 |---|---|---|
 | Approval queue | manager, master-data admin | `GET /v1/change-requests?status=pending` |
@@ -981,6 +1046,8 @@ Role gates are enforced in the BFF and re-checked by the API on every write.
 | Unit | Phone/PIN/centre validation; matching weights and overrides; state transitions |
 | API | Every step-2 route, auth required, validation errors, pagination |
 | Idempotency | Replay returns stored response; different body conflicts; missing header rejected |
+| Auth | Login success/failure, inactive account, token verification, service-key requirement |
+| Browser smoke | Sign in, open a create proposal, approve, verify the centre master, check failed network responses |
 | Integration | Proposal approval creates address + centre + audit + outbox in one transaction |
 | Integration | Update approval increments version and preserves previous values |
 | Regression | Existing 20 legacy tests stay green |
@@ -1014,9 +1081,19 @@ payload, a fake OCR provider, and a null geocoder. No network calls in tests.
 - [x] Audit and outbox writes on decisions.
 - [x] Tests listed in §14.
 
+**Step 3**
+
+- [x] Argon2id password hashing, JWT sessions and a per-phone login rate limit.
+- [x] `POST /v1/auth/login`, `GET /v1/auth/me` and the `create-user` CLI.
+- [x] Next.js console with HTTP-only session cookie and role gates.
+- [x] Approval queue, proposal detail with current-versus-proposed values.
+- [x] Evidence preview, OCR text, duplicate candidates, submission review.
+- [x] Approved centre search and detail.
+- [x] Browser smoke test with a real Chrome instance.
+
 ## 16. Deferred design
 
-The following are designed but not implemented in steps 1–2: ticket state machine enforcement,
+The following are designed but not implemented in steps 1–3: ticket state machine enforcement,
 approval-rule evaluation, inventory balances, owner-code issuance and verification, feedback,
-catalogue export, reports, notification polling/ack, dashboard UI. Their tables exist so the
-initial migration does not churn. Each has a traceability row with its target phase.
+catalogue export, reports and notification polling/ack. Their tables exist so the initial
+migration does not churn. Each has a traceability row with its target phase.

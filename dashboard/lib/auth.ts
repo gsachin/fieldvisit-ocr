@@ -1,0 +1,61 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { jwtVerify } from "jose";
+
+import type { Session } from "./types";
+
+export const SESSION_COOKIE = process.env.SESSION_COOKIE ?? "anita_session";
+export const APPROVER_ROLES = [
+  "reporting_manager",
+  "master_data_admin",
+  "system_admin",
+];
+
+export const INTERNAL_ROLES = [
+  ...APPROVER_ROLES,
+  "inventory_user",
+  "website_admin",
+];
+
+function secretKey(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is not configured.");
+  return new TextEncoder().encode(secret);
+}
+
+export async function getSession(): Promise<Session | null> {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, secretKey(), {
+      issuer: process.env.JWT_ISSUER ?? "anita-field-service",
+    });
+    return {
+      userId: String(payload.sub ?? ""),
+      name: String(payload.name ?? ""),
+      phone: String(payload.phone ?? ""),
+      roles: Array.isArray(payload.roles) ? payload.roles.map(String) : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function requireSession(): Promise<Session> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  return session;
+}
+
+export async function requireRole(allowed: string[]): Promise<Session> {
+  const session = await requireSession();
+  if (!session.roles.some((role) => allowed.includes(role))) {
+    redirect("/no-access");
+  }
+  return session;
+}
+
+export function hasRole(session: Session, allowed: string[]): boolean {
+  return session.roles.some((role) => allowed.includes(role));
+}

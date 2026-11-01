@@ -1,0 +1,51 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { ApiError, apiPost } from "@/lib/api";
+import { APPROVER_ROLES, requireRole } from "@/lib/auth";
+import type { DecisionResponse } from "@/lib/types";
+
+export async function decideAction(formData: FormData) {
+  const session = await requireRole(APPROVER_ROLES);
+  const requestId = String(formData.get("requestId") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  const comment = String(formData.get("comment") ?? "").trim();
+
+  if (!requestId || !["approve", "reject", "return"].includes(decision)) {
+    redirect("/queue?error=The%20decision%20was%20not%20valid.");
+  }
+  if (decision === "return" && !comment) {
+    redirect(
+      `/queue/${requestId}?error=${encodeURIComponent("Add a note explaining what needs correction.")}`,
+    );
+  }
+
+  try {
+    await apiPost<DecisionResponse>(
+      `/v1/change-requests/${requestId}/decision`,
+      {
+        decision,
+        comment: comment || null,
+        reviewer_phone: session.phone,
+      },
+      session.phone,
+      crypto.randomUUID(),
+    );
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.code === "INVALID_STATE_TRANSITION"
+          ? "This request has already been decided."
+          : error.code === "FORBIDDEN"
+            ? "Your role cannot decide this request."
+            : error.message
+        : "The decision could not be saved.";
+    redirect(`/queue/${requestId}?error=${encodeURIComponent(message)}`);
+  }
+
+  revalidatePath("/queue");
+  revalidatePath(`/queue/${requestId}`);
+  redirect(`/queue?decided=${decision}`);
+}

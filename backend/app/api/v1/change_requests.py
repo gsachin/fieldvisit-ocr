@@ -53,7 +53,7 @@ def list_change_requests(
 @router.get("/{request_id}", response_model=ProposalOut)
 def get_change_request(request_id: uuid.UUID, db: Session = Depends(get_db)):
     change_request = centre_service.get_change_request(db, request_id)
-    return centre_service.serialize_request(change_request)
+    return centre_service.serialize_request(change_request, db)
 
 
 @router.post("/{request_id}/decision", response_model=DecisionResponse)
@@ -84,7 +84,7 @@ def decide_change_request(
         request_id=getattr(request.state, "request_id", None),
     )
     result = {
-        "request": centre_service.serialize_request(change_request),
+        "request": centre_service.serialize_request(change_request, db),
         "centre_id": centre_id,
     }
     idempotency.save_result(

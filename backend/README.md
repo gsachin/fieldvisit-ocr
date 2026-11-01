@@ -28,11 +28,14 @@ Step 2 of the build implements the centre-capture slice. All routes require
 
 | Method | Path | Purpose |
 |---|---|---|
+| `POST` | `/v1/auth/login` | Dashboard sign-in; returns a JWT session |
+| `GET` | `/v1/auth/me` | Resolve the current session user |
 | `POST` | `/v1/users/resolve` | Map a WhatsApp phone to a user and roles |
 | `POST` | `/v1/users/register` | Controlled registration |
 | `GET` | `/v1/users/{id}` | User detail |
 | `POST` | `/v1/submissions` | Store intake with message ID and location |
 | `GET` / `PATCH` | `/v1/submissions/{id}` | Read or correct a submission |
+| `GET` | `/v1/submissions/{id}/attachments` | List evidence for a submission |
 | `POST` | `/v1/submissions/{id}/attachments` | Upload centre or equipment evidence |
 | `POST` | `/v1/submissions/{id}/extract` | OCR + LLM centre extraction |
 | `GET` | `/v1/attachments/{id}` / `/content` | Authorised attachment access |
@@ -55,7 +58,19 @@ Set `DATABASE_URL` to a PostgreSQL URL in production and set
 `AUTO_CREATE_TABLES=true` are for local development only.
 
 See [`../docs/lld.md`](../docs/lld.md) for payloads, error codes and the data
-model. The dashboard (step 3) consumes the change-request endpoints.
+model. The dashboard consumes the change-request endpoints.
+
+Create a dashboard account with a password and an approval role:
+
+```bash
+python -m app.cli create-user \
+  --phone +919812345678 \
+  --name "Meera Joshi" \
+  --role master_data_admin
+```
+
+The CLI prompts for the password. Use `AUTO_ACTIVATE_REGISTRATION=false` if
+accounts should start in `pending_verification` instead of active.
 
 ## Legacy endpoints (frozen)
 
@@ -264,7 +279,7 @@ The suite covers health, auth, extraction, input limits, rate limiting, visit
 upsert/list, JSON fence parsing, and validation. It also covers the v1 centre
 slice: identity, submissions, idempotency, attachments, centre extraction,
 matching, proposals, approvals and audit. It uses a fake LLM, so no model server
-is needed. Current count: 54 passing.
+is needed. Current count: 62 passing.
 
 The v1 tests use an in-memory SQLite database with `StaticPool`; no external
 services are required.

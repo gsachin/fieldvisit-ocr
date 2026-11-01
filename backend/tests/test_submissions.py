@@ -166,6 +166,13 @@ def test_attachment_upload_and_content(client, headers, register_user):
     assert fetched.status_code == 200
     assert fetched.content == content
 
+    listed = client.get(
+        f"/v1/submissions/{created['id']}/attachments",
+        headers=headers,
+    )
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()] == [attachment["id"]]
+
 
 def test_unregistered_sender_is_rejected(client, headers):
     response = client.post(

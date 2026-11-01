@@ -60,7 +60,7 @@ def create_proposal(
         settings.mandatory_centre_field_set,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = centre_service.serialize_request(change_request)
+    result = centre_service.serialize_request(change_request, db)
     idempotency.save_result(
         db,
         "centres.proposals",
@@ -136,7 +136,7 @@ def create_change_request(
         actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = centre_service.serialize_request(change_request)
+    result = centre_service.serialize_request(change_request, db)
     idempotency.save_result(
         db,
         "centres.update_request",

@@ -197,8 +197,10 @@ The endpoint catalogue and payloads are in [`lld.md`](lld.md) §5–§7.
 
 ## 10. Dashboard architecture
 
-A Next.js application served separately from the API. It authenticates users, issues a JWT with
-role claims, and calls the API through a BFF that adds the service key and actor phone.
+A Next.js application served separately from the API. The backend issues a JWT with role claims at
+`POST /v1/auth/login`; the console stores it in an HTTP-only cookie and calls the API through a BFF
+that adds the service key and actor phone. Implemented in `dashboard/` with role gates, an
+attachment proxy and a browser smoke test.
 
 Screens by role:
 
@@ -258,9 +260,11 @@ Screens by role:
 - Centre proposals and change requests, listing and decision.
 - Tests for idempotency, matching, approval and master creation.
 
-### Step 3 — Dashboard v1
+### Step 3 — Dashboard v1 (implemented 1 November 2026)
 
-Login, roles, centre approval queue, submission review, duplicate resolution.
+Next.js console with HTTP-only JWT sessions, role gates, centre approval queue, proposal detail
+with current-versus-proposed values, evidence preview, duplicate candidates, submission review and
+approved centre search. Argon2id passwords, a `create-user` CLI and a browser smoke test.
 
 ### Step 4 — Equipment, tickets, approvals
 

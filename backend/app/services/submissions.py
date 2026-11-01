@@ -175,6 +175,16 @@ def patch(
     return submission
 
 
+def list_attachments(db: Session, submission_id: uuid.UUID) -> list[Attachment]:
+    return list(
+        db.scalars(
+            select(Attachment)
+            .where(Attachment.submission_id == submission_id)
+            .order_by(Attachment.created_at.desc())
+        ).all()
+    )
+
+
 def serialize_attachment(attachment: Attachment) -> dict[str, Any]:
     return {
         "id": attachment.id,

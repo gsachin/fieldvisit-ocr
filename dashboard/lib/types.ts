@@ -1,0 +1,183 @@
+export interface UserOut {
+  id: string;
+  name: string;
+  phone: string;
+  status: string;
+  roles: string[];
+  team: { id: string; name: string } | null;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: UserOut;
+}
+
+export interface Session {
+  userId: string;
+  name: string;
+  phone: string;
+  roles: string[];
+}
+
+export interface AddressValues {
+  line1?: string | null;
+  line2?: string | null;
+  locality?: string | null;
+  district?: string | null;
+  state?: string | null;
+  pin?: string | null;
+  post_office?: string | null;
+  post_office_name?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface CentreValues {
+  centre_name?: string | null;
+  centre_code?: string | null;
+  owner_name?: string | null;
+  contact_name?: string | null;
+  phones?: string[];
+  services?: string[];
+  working_hours?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface ProposalValues {
+  centre?: CentreValues;
+  address?: AddressValues;
+  changes?: Partial<CentreValues>;
+  location?: { latitude?: number | null; longitude?: number | null };
+  duplicate_candidate_id?: string;
+}
+
+export interface ChangeRequest {
+  id: string;
+  centre_id: string | null;
+  kind: "create" | "update" | "merge";
+  status: "pending" | "approved" | "rejected" | "returned";
+  previous_values: { centre?: CentreValues; address?: AddressValues } | null;
+  proposed_values: ProposalValues;
+  reason: string | null;
+  requester_user_id: string;
+  requester_name: string | null;
+  requester_phone: string | null;
+  submission_id: string | null;
+  reviewer_user_id: string | null;
+  reviewer_name: string | null;
+  decision_comment: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface ChangeRequestList {
+  items: ChangeRequest[];
+  next_cursor: string | null;
+}
+
+export interface CentreAddress {
+  id: string;
+  line1: string;
+  line2: string | null;
+  locality: string | null;
+  district: string | null;
+  state: string | null;
+  pin: string | null;
+  post_office: string | null;
+  post_office_name: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  verification_status: string;
+}
+
+export interface Centre {
+  id: string;
+  centre_name: string;
+  centre_code: string | null;
+  owner_name: string | null;
+  contact_name: string | null;
+  phones: string[];
+  services: string[];
+  working_hours: string | null;
+  status: string;
+  version: number;
+  latitude: number | null;
+  longitude: number | null;
+  address: CentreAddress;
+  approved_at: string;
+}
+
+export interface CentreList {
+  items: Centre[];
+  next_cursor: string | null;
+}
+
+export interface CentreExtraction {
+  centre_name?: string | null;
+  owner_name?: string | null;
+  contact_name?: string | null;
+  phones?: string[];
+  services?: string[];
+  working_hours?: string | null;
+  centre_code?: string | null;
+  address?: AddressValues;
+  visit_date?: string | null;
+  warnings?: string[];
+}
+
+export interface Submission {
+  id: string;
+  message_id: string;
+  sender_phone: string;
+  user_id: string | null;
+  kind: string;
+  status: string;
+  raw_ocr: string | null;
+  extraction: CentreExtraction | null;
+  warnings: string[];
+  auto_fixes: string[];
+  missing_fields: string[];
+  location: {
+    latitude: number | null;
+    longitude: number | null;
+    accuracy: number | null;
+    shared_at: string | null;
+  } | null;
+  captured_at: string | null;
+  received_at: string;
+  updated_at: string;
+}
+
+export interface Attachment {
+  id: string;
+  submission_id: string | null;
+  ticket_id: string | null;
+  kind: string;
+  mime: string;
+  size_bytes: number;
+  sha256: string;
+  original_filename: string | null;
+  created_at: string;
+}
+
+export interface MatchCandidate {
+  centre_id: string;
+  centre_name: string;
+  phones: string[];
+  address: string | null;
+  score: number;
+  reasons: string[];
+}
+
+export interface MatchResponse {
+  threshold: number;
+  candidates: MatchCandidate[];
+}
+
+export interface DecisionResponse {
+  request: ChangeRequest;
+  centre_id: string | null;
+}

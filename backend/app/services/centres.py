@@ -125,7 +125,13 @@ def serialize_centre(centre: Centre) -> dict[str, Any]:
     }
 
 
-def serialize_request(request: CentreChangeRequest) -> dict[str, Any]:
+def serialize_request(request: CentreChangeRequest, db: Session | None = None) -> dict[str, Any]:
+    requester = db.get(User, request.requester_user_id) if db is not None else None
+    reviewer = (
+        db.get(User, request.reviewer_user_id)
+        if db is not None and request.reviewer_user_id is not None
+        else None
+    )
     return {
         "id": request.id,
         "centre_id": request.centre_id,
@@ -135,8 +141,11 @@ def serialize_request(request: CentreChangeRequest) -> dict[str, Any]:
         "proposed_values": request.proposed_values,
         "reason": request.reason,
         "requester_user_id": request.requester_user_id,
+        "requester_name": requester.name if requester is not None else None,
+        "requester_phone": requester.phone if requester is not None else None,
         "submission_id": request.submission_id,
         "reviewer_user_id": request.reviewer_user_id,
+        "reviewer_name": reviewer.name if reviewer is not None else None,
         "decision_comment": request.decision_comment,
         "created_at": request.created_at,
         "decided_at": request.decided_at,
@@ -355,7 +364,7 @@ def list_change_requests(
     next_cursor = (
         _encode_cursor(page[-1].created_at, page[-1].id) if has_more and page else None
     )
-    return [serialize_request(row) for row in page], next_cursor
+    return [serialize_request(row, db) for row in page], next_cursor
 
 
 def get_change_request(db: Session, request_id: uuid.UUID) -> CentreChangeRequest:

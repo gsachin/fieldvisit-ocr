@@ -75,6 +75,7 @@ async def lifespan(app: FastAPI):
 
     app.state.semaphore = asyncio.Semaphore(settings.max_concurrent)
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
+    app.state.login_limiter = RateLimiter(settings.login_rate_limit_per_minute)
     logger.info(
         "starting %s model=%s upstream=%s db=%s",
         settings.app_name,

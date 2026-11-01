@@ -113,6 +113,16 @@ def patch_submission(
     return result
 
 
+@router.get("/{submission_id}/attachments", response_model=list[AttachmentOut])
+def list_submission_attachments(
+    submission_id: uuid.UUID,
+    db: Session = Depends(get_db),
+):
+    submission_service.get(db, submission_id)
+    attachments = submission_service.list_attachments(db, submission_id)
+    return [submission_service.serialize_attachment(item) for item in attachments]
+
+
 @router.post("/{submission_id}/attachments", response_model=AttachmentOut, status_code=201)
 async def upload_attachment(
     submission_id: uuid.UUID,

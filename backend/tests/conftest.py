@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app.config import Settings
 from app.db.models import Role, User, UserRole
 from app.main import create_app
+from app.services import auth as auth_service
 
 SERVICE_KEY = "test-service-key"
 FIELD_PHONE = "+919876543210"
@@ -259,6 +260,36 @@ def decide_request(client, headers) -> Callable[..., dict[str, Any]]:
         return response.json()
 
     return _decide
+
+
+DASHBOARD_PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture
+def dashboard_user(client, register_user):
+    user = register_user(phone=FIELD_PHONE, name="Meera Joshi", key="reg-dashboard")
+    factory = client.app.state.session_factory
+    with factory() as db:
+        db_user = db.scalar(select(User).where(User.phone == FIELD_PHONE))
+        assert db_user is not None
+        auth_service.set_password(db, db_user, DASHBOARD_PASSWORD)
+        auth_service.ensure_role(db, db_user, "master_data_admin")
+    return user
+
+
+@pytest.fixture
+def login(client, headers):
+    def _login(
+        phone: str = FIELD_PHONE,
+        password: str = DASHBOARD_PASSWORD,
+    ):
+        return client.post(
+            "/v1/auth/login",
+            json={"phone": phone, "password": password},
+            headers=headers,
+        )
+
+    return _login
 
 
 @pytest.fixture

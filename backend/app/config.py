@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     require_service_auth: bool = True
     auto_activate_registration: bool = True
 
+    # Dashboard sessions. The dashboard BFF verifies the same token with the
+    # same secret; rotate both together.
+    jwt_secret: str = "dev-jwt-secret-change-me"
+    jwt_issuer: str = "anita-field-service"
+    jwt_ttl_minutes: int = 480
+    login_rate_limit_per_minute: int = 10
+
     ocr_provider: str = "passthrough"
     ocr_max_bytes: int = 10_485_760
     ocr_languages: str = "en,hi,mr"
