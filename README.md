@@ -28,7 +28,7 @@ Approved catalogue → website (step 6)
 | Path | What it is | Status |
 |---|---|---|
 | [`android/`](android/) | Native Kotlin/Compose field app | 0.7.0; v1 login, centre capture/review, proposal and My proposals; 14 unit tests |
-| [`backend/`](backend/) | FastAPI field-service API | 71 tests pass; centre-capture slice and mobile auth done |
+| [`backend/`](backend/) | FastAPI field-service API | 93 tests pass; centre, equipment, model and ticket/approval backend done |
 | [`dashboard/`](dashboard/) | Next.js operations console | Login, approval queue, evidence, duplicates, centre master; browser smoke passes |
 | [`docs/`](docs/) | Design baseline and reuse assessment | HLD, LLD, BRD traceability, feasibility |
 | `anitamedical_v1.py` | Original Colab/Streamlit prototype | Reference only |
@@ -79,8 +79,9 @@ Open http://localhost:3000 and sign in with an operations account.
 
 ## Verified
 
-- **Backend:** 71 tests pass, covering identity, auth, submissions, idempotency,
-  attachments, centre extraction, matching, proposals, decisions, audit and outbox.
+- **Backend:** 93 tests pass, covering identity, auth, submissions, idempotency,
+  attachments, centre and nameplate extraction, matching, proposals, decisions,
+  models, equipment, tickets, approvals, audit and outbox.
 - **Migrations:** `0001_initial` upgrades and downgrades cleanly; `alembic check`
   reports no drift.
 - **Dashboard:** `npm run build` passes; `npm run smoke` signs in with Chrome,
@@ -101,14 +102,17 @@ Open http://localhost:3000 and sign in with an operations account.
   centre submission and photo upload, extraction, review, duplicate check,
   proposal submission and My proposals. The old card/visit screens remain
   compiled but are not in navigation.
+- Backend step 4: model master and search, equipment registration with serial
+  duplicate detection, service types, nameplate extraction (`nameplate-v1`),
+  ticket creation with approval-rule evaluation, manager approve/reject/return,
+  state transitions, ticket events, audit and notification outbox.
 
 ## Not yet implemented
 
-An offline queue for the v1 centre flow and push notifications are the next
-client increments. Steps 4–6: equipment and model master,
-tickets and approval rules, materials and inventory ledger, owner-code
-verification, completion and feedback, reports, catalogue publication and admin
-configuration.
+The Android equipment/nameplate and ticket screens and the dashboard ticket queue
+are the next client increments. An offline queue and push notifications are also
+pending. Steps 5–6: materials and inventory ledger, owner-code verification,
+completion and feedback, reports, catalogue publication and admin configuration.
 
 ## Security notes
 
@@ -121,7 +125,8 @@ configuration.
 
 ## Next increments
 
-1. Offline queue and push notifications for the Android v1 flow.
-2. Equipment/model, service types and ticket lifecycle (step 4).
-3. Materials, inventory, owner code and completion (step 5).
-4. Reports, catalogue and admin configuration (step 6).
+1. Android equipment/nameplate capture, equipment review and ticket screens.
+2. Dashboard ticket queue and ticket detail with approval actions.
+3. Offline queue and push notifications for the Android v1 flow.
+4. Materials, inventory, owner code and completion (step 5).
+5. Reports, catalogue and admin configuration (step 6).

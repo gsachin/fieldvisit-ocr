@@ -9,7 +9,9 @@ from app.api.v1 import (
     change_requests,
     centres,
     identity,
+    masters,
     submissions,
+    tickets,
 )
 
 # Login and session inspection are reachable without the service key. The app
@@ -25,3 +27,5 @@ client_router.include_router(submissions.attachments_router)
 client_router.include_router(addresses.router)
 client_router.include_router(centres.router)
 client_router.include_router(change_requests.router)
+client_router.include_router(masters.router)
+client_router.include_router(tickets.router)

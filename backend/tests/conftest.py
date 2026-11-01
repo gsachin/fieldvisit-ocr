@@ -48,12 +48,37 @@ CENTRE_PAYLOAD: dict[str, Any] = {
 }
 
 
+NAMEPLATE_TEXT = """ANITA MEDICAL SYSTEMS PVT LTD
+Model: ANITA-CT-64
+Serial No: AMS-2024-778812
+Contrast injector
+"""
+
+NAMEPLATE_PAYLOAD: dict[str, Any] = {
+    "make": "ANITA",
+    "model": "ANITA-CT-64",
+    "serial_number": "AMS-2024-778812",
+    "equipment_type": "Contrast injector",
+    "warnings": [],
+}
+
+
 class FakeCentreLLM:
-    def __init__(self, payload: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        payload: dict[str, Any] | None = None,
+        nameplate_payload: dict[str, Any] | None = None,
+    ) -> None:
         self.payload = payload or CENTRE_PAYLOAD
+        self.nameplate_payload = nameplate_payload or NAMEPLATE_PAYLOAD
 
     async def complete_json(self, messages, schema=None, schema_name="extraction"):
-        return dict(self.payload), {"prompt_tokens": 100, "completion_tokens": 50}
+        payload = (
+            self.nameplate_payload
+            if schema_name == "nameplate_extraction"
+            else self.payload
+        )
+        return dict(payload), {"prompt_tokens": 100, "completion_tokens": 50}
 
     async def health(self):
         return True, "ok"

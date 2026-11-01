@@ -490,7 +490,7 @@ base64(`created_at|id`) and is opaque to clients.
 UTC ISO 8601. Money is not stored in steps 1–2. When introduced, it is minor units plus currency.
 Quantities are `numeric(12,3)`.
 
-## 5. Endpoint catalogue — steps 1–2
+## 5. Endpoint catalogue — steps 1–4
 
 | Method | Path | Auth | Idempotent | Purpose | BRD |
 |---|---|---|---|---|---|
@@ -506,7 +506,7 @@ Quantities are `numeric(12,3)`.
 | POST | `/v1/submissions/{id}/attachments` | client | required | Upload evidence | FR-003, FR-013 |
 | GET | `/v1/attachments/{id}` | client | — | Attachment metadata | FR-003 |
 | GET | `/v1/attachments/{id}/content` | client | — | Authorised content | FR-003 |
-| POST | `/v1/submissions/{id}/extract` | client | required | OCR + LLM centre extraction | FR-006 |
+| POST | `/v1/submissions/{id}/extract` | client | required | OCR + LLM centre or nameplate extraction | FR-006, FR-014 |
 | POST | `/v1/address/resolve` | client | optional | Reverse geocode / normalise address | FR-005, FR-011 |
 | POST | `/v1/centres/match` | client | optional | Duplicate candidates with scores | FR-009 |
 | POST | `/v1/centres/proposals` | client | required | Propose a new centre | FR-008, FR-010 |
@@ -516,9 +516,20 @@ Quantities are `numeric(12,3)`.
 | GET | `/v1/change-requests` | service/approver | — | Review queue | FR-020 |
 | GET | `/v1/change-requests/{id}` | service/approver | — | Proposal detail with before/after | FR-010 |
 | POST | `/v1/change-requests/{id}/decision` | service/approver | required | Approve, reject, return | FR-010, FR-020 |
+| GET | `/v1/service-types` | client | — | Active service purposes and checklists | FR-017 |
+| GET | `/v1/models` | client | — | Search active models | FR-015, FR-016 |
+| POST | `/v1/models` | approver/service | — | Create a model master record | FR-016 |
+| GET | `/v1/equipment` | client | — | List equipment, optionally by centre | FR-013, FR-015 |
+| POST | `/v1/equipment` | client | required | Register equipment at an approved centre | FR-013, FR-015 |
+| GET | `/v1/equipment/{id}` | client | — | Equipment detail | FR-013 |
+| POST | `/v1/tickets` | client | required | Create a ticket; evaluates approval rules | FR-018, FR-019 |
+| GET | `/v1/tickets` | client | — | Own tickets for field users; all for approvers | FR-018, FR-022 |
+| GET | `/v1/tickets/{id}` | client | — | Ticket with event history | FR-018, FR-022 |
+| PATCH | `/v1/tickets/{id}/status` | client | required | Lifecycle transition | FR-022 |
+| POST | `/v1/tickets/{id}/decision` | approver/service | required | Approve, reject or return | FR-019–FR-021 |
 
-Later steps add tickets, approvals, materials, verification, notifications, reports and catalogue
-endpoints. Their tables exist in the initial migration.
+Steps 5–6 add material line items, inventory approvals, owner-code verification, completion,
+feedback, reports and catalogue endpoints. Their tables exist in the initial migration.
 
 ## 6. Payloads
 
@@ -845,6 +856,89 @@ Login is public (the app cannot hold the service key) and rate-limited per phone
 accepts `Authorization: Bearer <token>` and returns the same user envelope. The dashboard BFF and
 admin scripts continue to use `X-Service-Key`.
 
+### 6.13 `POST /v1/tickets` and decision
+
+Headers: `Authorization: Bearer <JWT>` or `X-Service-Key` plus `X-Actor-Phone`, and
+`Idempotency-Key`.
+
+```json
+{
+  "centre_id": "b8b7...",
+  "equipment_id": "2c1a...",
+  "service_type_id": "4d22...",
+  "summary": "Annual maintenance visit",
+  "location": {"latitude": 18.5204, "longitude": 73.8567}
+}
+```
+
+The service type decides the initial state:
+
+- `amc`, `preventive`, `ad_hoc`, `breakdown` and `other` require approval →
+  `pending_approval`, `approval_state=pending`.
+- `business_development` does not → `approved`, `approval_state=not_required`.
+- An active `approval_rules` row with an empty condition, `{"always": true}`, or a matching
+  `service_types` list also forces approval; a row may be scoped by `service_type_id`.
+
+`PATCH /v1/tickets/{id}/status` moves a ticket through the lifecycle. A field user may change only
+their own ticket; an approver or service caller may change any. Invalid transitions return
+`409 INVALID_TICKET_TRANSITION`. A ticket in `pending_approval` can only be cancelled through this
+endpoint; approval uses the decision endpoint.
+
+| From | Allowed to |
+|---|---|
+| draft | submitted, cancelled |
+| submitted | in_progress, cancelled |
+| pending_approval | cancelled |
+| approved | in_progress, cancelled |
+| in_progress | awaiting_information, completed, cancelled |
+| awaiting_information | pending_approval, cancelled |
+| completed / rejected / cancelled | — |
+
+A returned ticket is corrected and moved back to `pending_approval`; approval is required again.
+
+```json
+{"decision": "approve", "comment": "Approved for the AMC visit.", "reviewer_phone": "+919812345678"}
+```
+
+`approve` → `approved`/`approved`; `reject` → `rejected`/`rejected`; `return` →
+`awaiting_information`/`returned`. The reviewer must be a reporting manager, master-data admin or
+system admin, or the service caller. Every create, transition and decision writes a `ticket_events`
+row, an audit row, and visitor/manager notifications to `notifications_outbox`.
+
+Completion is currently allowed from `in_progress`. The step-5 completion validator will require
+mandatory fields, evidence, materials approval and owner-code verification before `completed`.
+
+### 6.14 Nameplate extraction
+
+`POST /v1/submissions/{id}/extract` with an equipment submission:
+
+```json
+{"document_type": "nameplate", "locale": "en-IN"}
+```
+
+```json
+{
+  "submission_id": "c21e...",
+  "document_type": "nameplate",
+  "data": {
+    "make": "ANITA",
+    "model": "ANITA-CT-64",
+    "serial_number": "AMS-2024-778812",
+    "equipment_type": "Contrast injector"
+  },
+  "warnings": [],
+  "auto_fixes": [],
+  "missing_fields": [],
+  "confidence": {"ocr": null},
+  "meta": {"model": "qwen2.5:1.5b-instruct", "prompt_version": "nameplate-v1", "latency_ms": 640, "usage": null}
+}
+```
+
+Make, model, serial number and equipment type are extracted separately; the prompt forbids using
+the model as the serial or the serial as the model. A value not grounded in the OCR text is dropped
+with a warning and auto-fix note, and the field appears in `missing_fields`. The app must let the
+visitor confirm or re-enter every value before equipment is saved.
+
 ## 7. Validation rules
 
 ### 7.1 Phone
@@ -891,6 +985,18 @@ Any other transition returns `409 INVALID_STATE_TRANSITION`.
 Defaults: `centre_name`, `phones` (at least one), `address.line1`, `address.pin`, `address.district`.
 The list is configuration, not code. Missing fields are returned to the app, which asks for them.
 
+### 7.6 Equipment and ticket
+
+- Equipment belongs to an existing approved centre. The model is an active `models` row or a
+  free-text model; at least one is required. A model id fills `model_text` with the model name and
+  `make` with the brand when omitted.
+- A serial number is unique within a centre (case-insensitive). A duplicate returns
+  `409 EQUIPMENT_ALREADY_EXISTS`. Serial numbers are not globally unique.
+- A ticket may reference equipment only when the equipment belongs to the same centre.
+- Ticket centre, service type and equipment are validated together before insert.
+- A nameplate value that is not grounded in the OCR text is nulled with a warning; model and serial
+  are treated as operationally significant and are never guessed.
+
 ## 8. Duplicate matching
 
 Normalisation:
@@ -935,22 +1041,27 @@ submission
   └─ no ─► OCR provider ─► text + confidence
                               │
                               ▼
-                    centre prompt (centre-v1)
+                    prompt by document type
+                 centre-v1 / nameplate-v1
                               │
                               ▼
                  LLM JSON-schema call (reused client)
                               │
                               ├─ invalid → one repair retry
                               ▼
-                    centre validation / normalisation
+                 validation / normalisation by type
                               │
                               ▼
             extraction JSON + warnings + auto_fixes + missing_fields
 ```
 
-- Prompt version is `centre-v1` and is stored with the submission extraction metadata.
-- The prompt treats OCR text as untrusted, forbids invention, and requires all schema keys.
-- The JSON schema has `additionalProperties: false`; every field is required and nullable.
+- `document_type` selects the prompt, schema and validator: `centre_card` (`centre-v1`) or
+  `nameplate` (`nameplate-v1`).
+- Prompt versions are stored with the submission extraction metadata.
+- The prompts treat OCR text as untrusted, forbid invention, and require all schema keys.
+- Each JSON schema has `additionalProperties: false`; every field is required and nullable.
+- Centre validation handles phones, PIN, address and grounding. Nameplate validation separates
+  make, model and serial, drops values that the OCR does not support, and reports missing fields.
 - Validation separates actionable warnings from corrections the backend already applied.
 - Re-extraction overwrites `extraction` but writes an audit row with the previous value.
 - No OCR text or extracted PII is logged.
@@ -1095,17 +1206,30 @@ payload, a fake OCR provider, and a null geocoder. No network calls in tests.
 - [x] Approved centre search and detail.
 - [x] Browser smoke test with a real Chrome instance.
 
+**Step 4 (backend)**
+
+- [x] Model master create/search; service-type list.
+- [x] Equipment registration with centre/model validation and per-centre serial duplicate check.
+- [x] Nameplate prompt, schema, validation and extraction dispatch (`nameplate-v1`).
+- [x] Ticket create/list/detail with field-user scoping and approver visibility.
+- [x] Approval-rule evaluation, manager approve/reject/return, transition validator.
+- [x] Ticket events, audit rows and notification outbox entries.
+- [x] Tests: models/equipment, nameplate extraction, ticket lifecycle and approvals.
+- [ ] Android nameplate/equipment and ticket screens.
+- [ ] Dashboard ticket queue and decision screen.
+
 ## 16. Deferred design
 
-The following are designed but not implemented in steps 1–3: ticket state machine enforcement,
-approval-rule evaluation, inventory balances, owner-code issuance and verification, feedback,
-catalogue export, reports and notification polling/ack. Their tables exist so the initial
-migration does not churn. Each has a traceability row with its target phase.
+The following are designed but not implemented: inventory balances and material approvals,
+owner-code issuance and verification, completion validation, feedback, catalogue export, reports
+and notification polling/ack. Ticket state transitions and approval-rule evaluation are implemented
+in step 4. Their tables exist so the initial migration does not churn. Each has a traceability row
+with its target phase.
 
 ## 17. Android client
 
-The PDF BRD selects the native app. The existing source at `android/` (Kotlin/Compose 0.6.0) is the
-starting point; it currently targets the frozen card endpoints and must move to the v1 API.
+The PDF BRD selects the native app. The existing source at `android/` (Kotlin/Compose 0.7.0) is the
+client; it targets the v1 centre flow and is moving to equipment and tickets next.
 
 Reuse:
 
@@ -1148,6 +1272,8 @@ Screens:
 
 - Login, Home (centre capture and my proposals), Capture, Centre review, Duplicate candidates,
   Proposal status, Settings (endpoint only), Profile/sign-out.
+- Step 4 adds: centre search, equipment list, nameplate capture/review, service-ticket form,
+  My tickets and ticket detail.
 
 **Step 3.5 checklist**
 
@@ -1157,3 +1283,10 @@ Screens:
 - [x] Android: My proposals, settings and sign-out; 14 unit tests; debug build passes.
 - [x] Emulator flow verified: sign-in, capture, extraction fallback, proposal, My proposals.
 - [ ] Offline queue and push notifications for the v1 flow.
+
+**Step 4 client checklist**
+
+- [ ] Android: centre search and equipment list.
+- [ ] Android: nameplate capture, extraction review, equipment save.
+- [ ] Android: service-ticket form, My tickets and ticket detail.
+- [ ] Dashboard: ticket queue, detail and approve/reject/return.

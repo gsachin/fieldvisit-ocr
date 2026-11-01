@@ -63,16 +63,16 @@ item is implemented and verified by that milestone, not before.
 | FR-010 | Show existing details, request confirmation, retain prior values and decisions | C-09 | C-09 | `centre_change_requests`; `POST /v1/centres/{id}/change-requests`; decision endpoint | S2 | `test_centres.py::test_update_requires_approval_and_increments_version` |
 | FR-011 | Reusable address master with structured fields linked to centre/equipment/visit | C-08 | C-08 | `addresses`; `centres.address_id` | S2 | `test_centres.py::test_approval_creates_master_audit_and_outbox` |
 | FR-012 | Unique centre ID with name, owner/contact, phone, address, coordinates, services, hours, status, audit | C-08 | C-08 | `centres` table; `GET /v1/centres` | S2 | `test_centres.py::test_approval_creates_master_audit_and_outbox` |
-| FR-013 | Accept and store equipment nameplate/serial photo against ticket and equipment | C-10 | C-10 | `attachments.kind=serial_photo`; `equipment` | S4 | `test_equipment.py` |
-| FR-014 | Extract serial number, make and model and ask the visitor to confirm | C-04, C-10 | C-04 | nameplate prompt and schema; `POST /v1/submissions/{id}/extract` | S4 | `test_equipment_extraction.py` |
-| FR-015 | Offer searchable approved models and manual entry; flag unknown models | C-10 | C-10 | `GET /v1/models`; `equipment.model_text`; review flag | S4 | `test_models.py` |
-| FR-016 | Model master with code, name, brand, family, active and publication fields | C-10 | C-10 | `models` table | S4 | `test_models.py::test_model_master` |
-| FR-017 | Service purpose AMC, preventive, ad-hoc, breakdown, configurable | C-11 | C-11 | `service_types`; `GET /v1/service-types` | S4 | `test_tickets.py::test_service_types` |
-| FR-018 | Unique ticket linked to centre, equipment, visitor, service type, photos, location, timestamps | C-11 | C-11 | `POST /v1/tickets`; `tickets` | S4 | `test_tickets.py::test_create_ticket` |
-| FR-019 | Configurable approval rules by service type, material, quantity/value | C-12 | C-12 | `approval_rules`; decision service | S4 | `test_approvals.py` |
+| FR-013 | Accept and store equipment nameplate/serial photo against ticket and equipment | C-10 | C-10 | `attachments.kind=serial_photo`; `equipment` | S4 | `test_nameplate_extraction.py::test_serial_photo_is_stored_against_an_equipment_submission` |
+| FR-014 | Extract serial number, make and model and ask the visitor to confirm | C-04, C-10 | C-04 | `nameplate-v1` prompt/schema/validation; `POST /v1/submissions/{id}/extract` | S4 | `test_nameplate_extraction.py::test_nameplate_extraction_returns_equipment_fields` |
+| FR-015 | Offer searchable approved models and manual entry; flag unknown models | C-10 | C-10 | `GET /v1/models`; `equipment.model_text`; review flag | S4 | `test_masters.py::test_model_is_created_and_searchable`, `test_equipment_is_created_against_a_centre_and_model` |
+| FR-016 | Model master with code, name, brand, family, active and publication fields | C-10 | C-10 | `models` table; `GET`/`POST /v1/models` | S4 | `test_masters.py::test_model_is_created_and_searchable` |
+| FR-017 | Service purpose AMC, preventive, ad-hoc, breakdown, configurable | C-11 | C-11 | `service_types`; `GET /v1/service-types` | S4 | `test_masters.py::test_service_types_are_listed` |
+| FR-018 | Unique ticket linked to centre, equipment, visitor, service type, photos, location, timestamps | C-11 | C-11 | `POST /v1/tickets`; `tickets`; `ticket_events` | S4 | `test_tickets.py::test_approval_service_type_creates_a_pending_ticket`, `test_ticket_links_to_equipment_at_the_centre` |
+| FR-019 | Configurable approval rules by service type, material, quantity/value | C-12 | C-12 | `approval_rules`; `requires_approval`; decision service | S4 | `test_tickets.py::test_approval_service_type_creates_a_pending_ticket`, `test_business_development_ticket_is_approved_immediately` |
 | FR-020 | Approval queue with details, photos, proposed changes and history; approve/reject/return | C-12, C-17 | C-12 | `GET /v1/change-requests`; `POST /v1/change-requests/{id}/decision`; dashboard queue | S2–S3 | `test_centres.py::test_queue_lists_pending_requests` |
-| FR-021 | Notify visitor and manager about submission, decisions, corrections, completion, failures | C-15 | C-15 | `notifications_outbox`; push/in-app delivery (L) | S4 | `test_notifications.py` |
-| FR-022 | Statuses Draft, Submitted, Pending Approval, Approved, In Progress, Awaiting Information, Completed, Rejected, Cancelled | C-11 | C-11 | `tickets.status`; `ticket_events`; transition validator | S4 | `test_ticket_state.py` |
+| FR-021 | Notify visitor and manager about submission, decisions, corrections, completion, failures | C-15 | C-15 | `notifications_outbox`; push/in-app delivery (L) | S4 | `test_tickets.py::test_ticket_notifications_are_queued` |
+| FR-022 | Statuses Draft, Submitted, Pending Approval, Approved, In Progress, Awaiting Information, Completed, Rejected, Cancelled | C-11 | C-11 | `tickets.status`; `ticket_events`; transition validator | S4 | `test_tickets.py::test_manager_approves_and_field_user_completes_the_ticket`, `test_invalid_transition_is_rejected`, `test_returned_ticket_can_be_corrected_and_resubmitted` |
 | FR-023 | Store material slip and used/damaged/returned/replaced evidence | C-13 | C-13 | `attachments.kind=material_slip`; `inventory_transactions.evidence_attachment_id` | S5 | `test_inventory.py::test_material_evidence` |
 | FR-024 | Capture item code/name, quantity, unit, type, reason, evidence, submitting user | C-13 | C-13 | `POST /v1/tickets/{id}/materials`; `inventory_transactions` | S5 | `test_inventory.py` |
 | FR-025 | Traceable inventory transactions; stock changes only under approval rules | C-13 | C-13 | `inventory_transactions.status`; approval service | S5 | `test_inventory.py::test_stock_changes_only_on_approval` |
@@ -202,7 +202,7 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | S2 | FR-001–FR-012, FR-020 (centre queue), FR-033 (centre audit), NFR-03, NFR-05, NFR-07, NFR-08, UAT-01–04, UAT-12 |
 | S3 | Dashboard login, centre approval queue, submission review, duplicate resolution; UAT-07 (centre). Implemented 1 Nov 2026. |
 | S3.5 | Android client and mobile auth. Backend user-token path and Android v1 centre flow implemented 1 Nov 2026; offline queue and push next. |
-| S4 | FR-013–FR-022, FR-034 (model/ticket exceptions), UAT-05–07 |
+| S4 | FR-013–FR-022, FR-034 (model/ticket exceptions), UAT-05–07. Backend implemented 1 Nov 2026; Android equipment/ticket screens and dashboard ticket queue next. |
 | S5 | FR-023–FR-029, FR-034 (completion), UAT-08–10 |
 | S6 | FR-030–FR-032, FR-035–FR-036, NFR-04, NFR-06, NFR-09 (browser), UAT-11 |
 

@@ -57,3 +57,23 @@ class CentreExtractResponse(BaseModel):
     missing_fields: list[str] = Field(default_factory=list)
     confidence: dict[str, float | None] = Field(default_factory=dict)
     meta: CentreExtractMeta
+
+
+class NameplateData(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    make: str | None = None
+    model: str | None = None
+    serial_number: str | None = None
+    equipment_type: str | None = None
+
+
+class NameplateExtractResponse(BaseModel):
+    submission_id: UUID
+    document_type: DocumentType
+    data: NameplateData
+    warnings: list[str] = Field(default_factory=list)
+    auto_fixes: list[str] = Field(default_factory=list)
+    missing_fields: list[str] = Field(default_factory=list)
+    confidence: dict[str, float | None] = Field(default_factory=dict)
+    meta: CentreExtractMeta

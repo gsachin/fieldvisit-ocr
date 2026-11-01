@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy.orm import Session
+
+from app.api import idempotency
+from app.api.deps import ClientAuth, require_approver_or_service, require_client, resolve_actor
+from app.api_schemas.masters import (
+    EquipmentCreate,
+    EquipmentList,
+    EquipmentOut,
+    ModelCreate,
+    ModelOut,
+    ServiceTypeOut,
+)
+from app.db.session import get_db
+from app.services import masters as master_service
+
+router = APIRouter(tags=["masters"])
+
+
+@router.get("/service-types", response_model=list[ServiceTypeOut])
+def list_service_types(
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    return master_service.list_service_types(db)
+
+
+@router.get("/models", response_model=list[ModelOut])
+def list_models(
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+    q: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=50, ge=1, le=200),
+    include_inactive: bool = Query(default=False),
+):
+    return master_service.list_models(
+        db,
+        q=q,
+        limit=limit,
+        include_inactive=include_inactive,
+    )
+
+
+@router.post("/models", response_model=ModelOut, status_code=201)
+def create_model(
+    payload: ModelCreate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_approver_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    row = master_service.create_model(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return master_service.serialize_model(row)
+
+
+@router.get("/equipment", response_model=EquipmentList)
+def list_equipment(
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+    centre_id: uuid.UUID | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None),
+):
+    items, next_cursor = master_service.list_equipment(
+        db,
+        centre_id=centre_id,
+        q=q,
+        limit=limit,
+        cursor=cursor,
+    )
+    return {"items": items, "next_cursor": next_cursor}
+
+
+@router.post("/equipment", response_model=EquipmentOut, status_code=201)
+def create_equipment(
+    payload: EquipmentCreate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    settings = request.app.state.settings
+    replay = idempotency.get_replay(
+        db, "equipment.create", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = master_service.create_equipment(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = master_service.serialize_equipment(db, row)
+    idempotency.save_result(
+        db,
+        "equipment.create",
+        key,
+        body,
+        201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.get("/equipment/{equipment_id}", response_model=EquipmentOut)
+def get_equipment(
+    equipment_id: uuid.UUID,
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    row = master_service.get_equipment(db, equipment_id)
+    return master_service.serialize_equipment(db, row)

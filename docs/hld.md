@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 |
 | Date | 1 November 2026 |
-| Status | Steps 1–3.5 implemented; equipment/tickets next |
+| Status | Steps 1–4 implemented (step 4 backend); equipment/ticket UI next |
 | Sources | `Anita_Medical_BRD.pdf` Android edition v1.0 (22 Oct 2026), `docs/brd-reuse-assessment.html` |
 | Related | [`lld.md`](lld.md), [`brd-traceability.md`](brd-traceability.md) |
 
@@ -15,8 +15,7 @@ Systems field service platform described in the BRD. The PDF edition (22 October
 source of truth: field users capture and review work in the native Android app, and the app calls
 this backend. The WhatsApp edition is an alternate draft, not the selected channel.
 
-The design covers the full BRD. Implementation starts with the foundation and the centre-capture
-slice (steps 1–2), defined in §13.
+The design covers the full BRD. Steps 1–4 are implemented; the remaining phases are defined in §13.
 
 ## 2. Scope
 
@@ -275,9 +274,16 @@ CameraX, ML Kit and the design system are reused; the service key is gone. The l
 WorkManager queue is not yet wired to the v1 flow; offline queue and push are the next client
 increments. Equipment, tickets, materials and verification follow the backend phases.
 
-### Step 4 — Equipment, tickets, approvals
+### Step 4 — Equipment, tickets, approvals (backend implemented 1 November 2026)
 
-Model master, equipment, service types, ticket lifecycle, approval rules, notifications.
+Model master create/search, equipment registration with serial duplicate detection, service types,
+nameplate extraction (`nameplate-v1`), ticket creation with approval-rule evaluation, manager
+approve/reject/return, transition validation, ticket events, audit and notification outbox. A
+returned ticket must be resubmitted for approval before work starts. Completion is allowed without
+the step-5 evidence gate; that gate lands with materials and owner-code verification.
+
+The Android equipment/nameplate and ticket screens and the dashboard ticket queue are the next
+client increments.
 
 ### Step 5 — Materials, completion, feedback
 

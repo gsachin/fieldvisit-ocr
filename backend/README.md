@@ -1,16 +1,16 @@
 # Anita Extraction API
 
-> **Current direction (1 November 2026).** The Android app is retired. The backend is being
-> extended into the BRD field service platform: an external WhatsApp bot calls these APIs,
-> and an internal web dashboard consumes the approval queues. The v1 field-service API is
-> mounted alongside the frozen card-extraction endpoints described below.
+> **Current direction (1 November 2026).** The native Android app is the field client and calls the
+> v1 API with a user JWT. The Next.js operations dashboard holds the service key server-side.
+> Step 4 (models, equipment, service types, tickets and approvals) is implemented in the backend;
+> the equipment and ticket screens are the next client increments.
 >
 > Design documents: [`../docs/hld.md`](../docs/hld.md), [`../docs/lld.md`](../docs/lld.md),
 > [`../docs/brd-traceability.md`](../docs/brd-traceability.md).
 
 A FastAPI service that owns extraction, validation, master data and the
-centre-capture workflow. It sits between the WhatsApp bot (or the retired
-Android client) and an OpenAI-compatible LLM.
+centre-capture workflow. It sits between the Android app and an
+OpenAI-compatible LLM.
 
 ```
 Android app ──HTTPS──► Cloudflare Tunnel ──► this API (127.0.0.1:8010)
@@ -22,7 +22,7 @@ Android app ──HTTPS──► Cloudflare Tunnel ──► this API (127.0.0.1
 
 ## Field service API (v1)
 
-Step 2 of the build implements the centre-capture slice. Login and `/v1/auth/me`
+Step 4 adds models, equipment, service types, tickets and approvals. Login and `/v1/auth/me`
 are public; every other route accepts either `X-Service-Key` (dashboard BFF and
 admin scripts) or `Authorization: Bearer <JWT>` (Android app). App requests
 resolve the actor from the token and cannot act for another phone. Writes require
@@ -32,14 +32,14 @@ an `Idempotency-Key`.
 |---|---|---|
 | `POST` | `/v1/auth/login` | App or dashboard sign-in; returns a JWT session |
 | `GET` | `/v1/auth/me` | Resolve the current session user |
-| `POST` | `/v1/users/resolve` | Map a WhatsApp phone to a user and roles |
+| `POST` | `/v1/users/resolve` | Map a sender or app phone to a user and roles |
 | `POST` | `/v1/users/register` | Controlled registration |
 | `GET` | `/v1/users/{id}` | User detail |
 | `POST` | `/v1/submissions` | Store intake with message ID and location |
 | `GET` / `PATCH` | `/v1/submissions/{id}` | Read or correct a submission |
 | `GET` | `/v1/submissions/{id}/attachments` | List evidence for a submission |
 | `POST` | `/v1/submissions/{id}/attachments` | Upload centre or equipment evidence |
-| `POST` | `/v1/submissions/{id}/extract` | OCR + LLM centre extraction |
+| `POST` | `/v1/submissions/{id}/extract` | OCR + LLM centre or nameplate extraction |
 | `GET` | `/v1/attachments/{id}` / `/content` | Authorised attachment access |
 | `POST` | `/v1/address/resolve` | Reverse or forward address enrichment |
 | `POST` | `/v1/centres/match` | Duplicate candidates with explainable scores |
@@ -48,6 +48,14 @@ an `Idempotency-Key`.
 | `POST` | `/v1/centres/{id}/change-requests` | Propose an update |
 | `GET` | `/v1/change-requests` / `/{id}` | Review queue and before/after values |
 | `POST` | `/v1/change-requests/{id}/decision` | Approve, reject or return |
+| `GET` | `/v1/service-types` | Active service purposes and checklists |
+| `GET` / `POST` | `/v1/models` | Search active models; create a model (approver) |
+| `GET` / `POST` | `/v1/equipment` | List or register installed equipment |
+| `GET` | `/v1/equipment/{id}` | Equipment detail |
+| `POST` / `GET` | `/v1/tickets` | Create or list tickets (own tickets for field users) |
+| `GET` | `/v1/tickets/{id}` | Ticket with event history |
+| `PATCH` | `/v1/tickets/{id}/status` | Move a ticket through the lifecycle |
+| `POST` | `/v1/tickets/{id}/decision` | Manager approves, rejects or returns |
 
 Apply the schema:
 
@@ -76,8 +84,8 @@ accounts should start in `pending_verification` instead of active.
 
 ## Legacy endpoints (frozen)
 
-These serve the retired Android client and remain only until the centre slice is
-verified.
+These serve the legacy card/visit screens still compiled in the Android app and
+remain frozen until those screens are removed.
 
 | Method | Path | Purpose |
 |---|---|---|

@@ -15,7 +15,7 @@ from app.db.models import Attachment, Submission
 from app.db.models.enums import AttachmentKind
 from app.db.session import get_db
 from app.services import identity
-from app.api_schemas.extraction import CentreExtractRequest, CentreExtractResponse
+from app.api_schemas.extraction import CentreExtractRequest
 from app.api_schemas.submissions import (
     AttachmentOut,
     SubmissionCreate,
@@ -219,7 +219,7 @@ async def upload_attachment(
     return result
 
 
-@router.post("/{submission_id}/extract", response_model=CentreExtractResponse)
+@router.post("/{submission_id}/extract")
 async def extract_submission(
     submission_id: uuid.UUID,
     request: Request,
@@ -240,7 +240,7 @@ async def extract_submission(
 
     submission = submission_service.get(db, submission_id)
     _ensure_submission_access(auth, submission)
-    result = await extraction_service.extract_centre(
+    result = await extraction_service.extract(
         db,
         submission,
         document_type=extract_request.document_type,
@@ -252,7 +252,7 @@ async def extract_submission(
         actor_id=actor.id,
         request_id=getattr(request.state, "request_id", None),
     )
-    response = CentreExtractResponse.model_validate(result).model_dump(mode="json")
+    response = jsonable_encoder(result)
     idempotency.save_result(
         db,
         "submissions.extract",
