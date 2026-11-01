@@ -490,7 +490,7 @@ base64(`created_at|id`) and is opaque to clients.
 UTC ISO 8601. Money is not stored in steps 1–2. When introduced, it is minor units plus currency.
 Quantities are `numeric(12,3)`.
 
-## 5. Endpoint catalogue — steps 1–4
+## 5. Endpoint catalogue — steps 1–5
 
 | Method | Path | Auth | Idempotent | Purpose | BRD |
 |---|---|---|---|---|---|
@@ -527,9 +527,21 @@ Quantities are `numeric(12,3)`.
 | GET | `/v1/tickets/{id}` | client | — | Ticket with event history | FR-018, FR-022 |
 | PATCH | `/v1/tickets/{id}/status` | client | required | Lifecycle transition | FR-022 |
 | POST | `/v1/tickets/{id}/decision` | approver/service | required | Approve, reject or return | FR-019–FR-021 |
+| GET / POST | `/v1/tickets/{id}/attachments` | client | list — / upload required | Ticket evidence (material slip, completion) | FR-023, FR-028 |
+| GET / POST | `/v1/tickets/{id}/materials` | client | list — / create required | Material line items | FR-024 |
+| GET / POST | `/v1/tickets/{id}/verification` | client | status — / issue — | Owner-code status or issue | FR-027 |
+| POST | `/v1/tickets/{id}/verify-code` | client | — | Verify the six-digit owner code | FR-027 |
+| POST | `/v1/tickets/{id}/complete` | client | required | Completion gate | FR-028 |
+| POST | `/v1/tickets/{id}/feedback` | client | required | Rating and comment after completion | FR-029 |
+| GET | `/v1/equipment/{id}/history` | client | — | Visits, materials, evidence and completion | FR-026 |
+| GET / POST | `/v1/materials` | client / inventory | search — / create required | Material master | FR-024 |
+| GET | `/v1/inventory/transactions` | inventory | — | Material movement queue | FR-025 |
+| GET | `/v1/inventory/transactions/{id}` | inventory | — | Movement detail and evidence | FR-025 |
+| POST | `/v1/inventory/transactions/{id}/decision` | inventory/service | required | Approve or reject stock movement | FR-025 |
+| GET | `/v1/inventory/balances` | inventory | — | Approved on-hand and proposed quantities | FR-025 |
 
-Steps 5–6 add material line items, inventory approvals, owner-code verification, completion,
-feedback, reports and catalogue endpoints. Their tables exist in the initial migration.
+Step 6 adds reports, exports, catalogue publication/sync and configuration endpoints. Their tables
+exist in the initial migration.
 
 ## 6. Payloads
 
@@ -939,6 +951,61 @@ the model as the serial or the serial as the model. A value not grounded in the 
 with a warning and auto-fix note, and the field appears in `missing_fields`. The app must let the
 visitor confirm or re-enter every value before equipment is saved.
 
+### 6.15 Materials, inventory, verification and completion
+
+Ticket material creation:
+
+```json
+{
+  "material_id": "b33e...",
+  "transaction_type": "used",
+  "quantity": 2,
+  "unit": "pcs",
+  "reason": "Replaced the CT filter",
+  "evidence_attachment_id": "2c1a...",
+  "stock_location": "Pune store"
+}
+```
+
+- `transaction_type` is `used`, `damaged`, `returned`, `replaced` or `adjustment`.
+- The unit must match the material master. Evidence, when supplied, must be an attachment on the
+  same ticket with kind `material_slip` or `other`.
+- Every movement starts `proposed`. Inventory approves or rejects it; only approved movements change
+  stock.
+- Ledger sign: `used`, `damaged` and `replaced` reduce on-hand; `returned` and `adjustment` add.
+  Balances group by material and stock location.
+
+Owner code:
+
+```json
+{"code": "123456"}
+```
+
+`POST /v1/tickets/{id}/verification` issues a new code while the ticket is in progress. It returns
+`code`, `expires_at`, `max_attempts` and `delivery: "show_to_owner"` once. Only an HMAC is stored;
+the code is never in audit or outbox. The app shows it to the owner, who reads it back into
+`POST /v1/tickets/{id}/verify-code`. Wrong attempts return `verified: false` with the remaining
+attempts; expiry and lockout require a new code. Verification is independent of manager and
+inventory approval.
+
+Completion:
+
+```json
+{"completion_notes": "Replaced the filter and checked the scanner."}
+```
+
+`POST /v1/tickets/{id}/complete` requires: notes of at least 3 characters, at least one
+`completion_evidence` attachment, a verified owner code, no `proposed` material movement, and an
+approved or not-required manager approval. A failure returns `422 COMPLETION_INCOMPLETE` with
+`missing_fields` and a readable detail. `PATCH /status` cannot set `completed`; it returns
+`409 COMPLETION_ENDPOINT_REQUIRED`.
+
+Feedback is accepted once, only on a completed ticket:
+
+```json
+{"rating": 5, "text": "Quick and tidy service."}
+```
+
 ## 7. Validation rules
 
 ### 7.1 Phone
@@ -996,6 +1063,16 @@ The list is configuration, not code. Missing fields are returned to the app, whi
 - Ticket centre, service type and equipment are validated together before insert.
 - A nameplate value that is not grounded in the OCR text is nulled with a warning; model and serial
   are treated as operationally significant and are never guessed.
+
+### 7.7 Materials, verification and completion
+
+- Material quantity is greater than zero and at most 1,000,000. The unit must match the master.
+- A material movement can be proposed only while the ticket is approved, in progress or awaiting
+  information. It starts `proposed` and cannot be decided twice.
+- The owner code is six digits, expires after 15 minutes and allows three attempts by default.
+  Attempts, expiry and the outcome are logged without the code.
+- Completion requires notes, completion evidence, verified owner code, no pending material
+  movements and manager approval. Missing items are returned in `missing_fields`.
 
 ## 8. Duplicate matching
 
@@ -1124,8 +1201,9 @@ centre master.
 | Submission review | master-data admin | `GET /v1/submissions/{id}`, attachment content |
 | Centre search/detail | all internal roles | `GET /v1/centres`, `GET /v1/centres/{id}` |
 | Duplicate candidates | master-data admin | `POST /v1/centres/match` |
-| Ticket detail | manager, inventory | later endpoints |
-| Inventory ledger | inventory user | later endpoints |
+| Ticket detail | manager, inventory | `GET /v1/tickets/{id}`, materials, attachments |
+| Inventory queue | inventory user | `GET /v1/inventory/transactions`, decision endpoint |
+| Inventory balances | inventory user | `GET /v1/inventory/balances` |
 | Reports | manager, sysadmin | later endpoints |
 | Configuration | sysadmin | service types, approval rules, mandatory fields |
 
@@ -1215,21 +1293,31 @@ payload, a fake OCR provider, and a null geocoder. No network calls in tests.
 - [x] Approval-rule evaluation, manager approve/reject/return, transition validator.
 - [x] Ticket events, audit rows and notification outbox entries.
 - [x] Tests: models/equipment, nameplate extraction, ticket lifecycle and approvals.
-- [ ] Android nameplate/equipment and ticket screens.
-- [ ] Dashboard ticket queue and decision screen.
+- [x] Android nameplate/equipment and ticket screens.
+- [x] Dashboard ticket queue and decision screen.
+
+**Step 5**
+
+- [x] Material master, ticket materials, ticket evidence and inventory ledger.
+- [x] Inventory decision endpoint and signed balances.
+- [x] Owner-code issue/verify with HMAC storage, expiry and attempt limits.
+- [x] Completion gate and feedback.
+- [x] Equipment history.
+- [x] Tests: inventory, verification, completion, feedback and history.
+- [x] Android start visit, materials, completion and feedback.
+- [x] Dashboard inventory queue, balances and ticket materials/evidence/feedback.
 
 ## 16. Deferred design
 
-The following are designed but not implemented: inventory balances and material approvals,
-owner-code issuance and verification, completion validation, feedback, catalogue export, reports
-and notification polling/ack. Ticket state transitions and approval-rule evaluation are implemented
-in step 4. Their tables exist so the initial migration does not churn. Each has a traceability row
-with its target phase.
+The following are designed but not implemented: report filters and exports, catalogue publication
+and sync, configuration screens, notification polling/ack and owner-code SMS/push delivery.
+Inventory, verification, completion and feedback are implemented in step 5. Their tables exist so
+the initial migration does not churn. Each has a traceability row with its target phase.
 
 ## 17. Android client
 
-The PDF BRD selects the native app. The existing source at `android/` (Kotlin/Compose 0.7.0) is the
-client; it targets the v1 centre flow and is moving to equipment and tickets next.
+The PDF BRD selects the native app. The existing source at `android/` (Kotlin/Compose 0.9.0) is the
+client; it targets the v1 centre, equipment, ticket, material and completion flow.
 
 Reuse:
 
@@ -1274,6 +1362,8 @@ Screens:
   Proposal status, Settings (endpoint only), Profile/sign-out.
 - Step 4 adds: centre search, equipment list, nameplate capture/review, service-ticket form,
   My tickets and ticket detail.
+- Step 5 adds: start visit, material search and line item with slip, completion notes and
+  evidence, owner code, completion and feedback.
 
 **Step 3.5 checklist**
 
@@ -1290,3 +1380,11 @@ Screens:
 - [x] Android: nameplate capture, extraction review, equipment save.
 - [x] Android: service-ticket form, My tickets and ticket detail.
 - [x] Dashboard: ticket queue, detail and approve/reject/return.
+
+**Step 5 client checklist**
+
+- [x] Android: start visit, material line item and material-slip upload.
+- [x] Android: completion notes, evidence, owner-code issue/verify, completion.
+- [x] Android: post-completion feedback.
+- [x] Dashboard: inventory queue, movement decision and stock balances.
+- [x] Dashboard: ticket materials, evidence, completion and feedback.

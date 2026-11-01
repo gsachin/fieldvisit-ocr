@@ -3,6 +3,7 @@ import { statusLabel } from "@/lib/format";
 const TONES: Record<string, string> = {
   pending: "pending",
   pending_approval: "pending",
+  proposed: "pending",
   approved: "approved",
   completed: "approved",
   rejected: "rejected",

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AttachmentGrid } from "@/components/AttachmentGrid";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { StatusPill } from "@/components/StatusPill";
@@ -8,7 +9,13 @@ import { TicketDecisionForm } from "@/components/TicketDecisionForm";
 import { ApiError, apiGet } from "@/lib/api";
 import { APPROVER_ROLES, requireRole } from "@/lib/auth";
 import { formatDateTime, statusLabel } from "@/lib/format";
-import type { Ticket, TicketEvent } from "@/lib/types";
+import type {
+  Attachment,
+  MaterialTransaction,
+  MaterialTransactionList,
+  Ticket,
+  TicketEvent,
+} from "@/lib/types";
 
 const EVENT_LABELS: Record<string, string> = {
   "ticket.created": "Ticket created",
@@ -16,6 +23,14 @@ const EVENT_LABELS: Record<string, string> = {
   "ticket.approve": "Approved by manager",
   "ticket.reject": "Rejected by manager",
   "ticket.return": "Returned for correction",
+  "ticket.material_proposed": "Material proposed",
+  "ticket.material_approve": "Material approved",
+  "ticket.material_reject": "Material rejected",
+  "ticket.verification_issued": "Owner code issued",
+  "ticket.verification_verified": "Owner verified",
+  "ticket.verification_failed": "Owner verification failed",
+  "ticket.completed": "Visit completed",
+  "ticket.feedback": "Feedback received",
 };
 
 function eventLabel(eventType: string): string {
@@ -70,6 +85,17 @@ export default async function TicketPage({
       </>
     );
   }
+
+  const [materials, attachments] = await Promise.all([
+    apiGet<MaterialTransactionList>(
+      `/v1/tickets/${ticket.id}/materials`,
+      session.phone,
+    ).catch(() => ({ items: [], next_cursor: null })),
+    apiGet<Attachment[]>(
+      `/v1/tickets/${ticket.id}/attachments`,
+      session.phone,
+    ).catch(() => []),
+  ]);
 
   const lastDecision = [...ticket.events]
     .reverse()
@@ -149,6 +175,10 @@ export default async function TicketPage({
                 <dt>Completed</dt>
                 <dd>{formatDateTime(ticket.completed_at)}</dd>
               </div>
+              <div>
+                <dt>Owner verification</dt>
+                <dd>{statusLabel(ticket.verification_status)}</dd>
+              </div>
             </dl>
 
             {ticket.summary ? (
@@ -172,6 +202,59 @@ export default async function TicketPage({
                 </p>
               </div>
             ) : null}
+          </Panel>
+
+          {ticket.completion_notes ? (
+            <Panel title="Completion notes">
+              <p className="decision-comment">{ticket.completion_notes}</p>
+            </Panel>
+          ) : null}
+
+          <Panel
+            title="Materials"
+            aside={
+              <span className="panel-aside">
+                Stock changes only after inventory approval
+              </span>
+            }
+          >
+            {materials.items.length === 0 ? (
+              <p className="muted">No materials recorded for this visit.</p>
+            ) : (
+              <ul className="material-list">
+                {materials.items.map((item: MaterialTransaction) => (
+                  <li key={item.id}>
+                    <span>
+                      <span className="queue-title">
+                        {item.material_name ?? item.material_code ?? "Material"}
+                      </span>
+                      <span className="queue-sub">
+                        {item.material_code ?? "—"} · {item.transaction_type}{" "}
+                        {item.quantity} {item.unit}
+                      </span>
+                    </span>
+                    <StatusPill status={item.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <Panel title="Evidence">
+            <AttachmentGrid items={attachments} />
+          </Panel>
+
+          <Panel title="Feedback">
+            {ticket.feedback_rating !== null ? (
+              <div className="decision-summary">
+                <p className="decision-comment">
+                  Rated {ticket.feedback_rating} out of 5
+                  {ticket.feedback_text ? ` — ${ticket.feedback_text}` : ""}
+                </p>
+              </div>
+            ) : (
+              <p className="muted">No feedback recorded yet.</p>
+            )}
           </Panel>
 
           <Panel title="History">

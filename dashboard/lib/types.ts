@@ -208,6 +208,10 @@ export interface Ticket {
   approval_state: string;
   manager_user_id: string | null;
   summary: string | null;
+  completion_notes: string | null;
+  feedback_rating: number | null;
+  feedback_text: string | null;
+  verification_status: string;
   location: {
     latitude: number | null;
     longitude: number | null;
@@ -226,4 +230,46 @@ export interface Ticket {
 export interface TicketList {
   items: Ticket[];
   next_cursor: string | null;
+}
+
+export interface MaterialTransaction {
+  id: string;
+  ticket_id: string | null;
+  ticket_code: string | null;
+  material_id: string;
+  material_code: string | null;
+  material_name: string | null;
+  transaction_type: string;
+  quantity: number;
+  unit: string;
+  reason: string | null;
+  evidence_attachment_id: string | null;
+  status: string;
+  submitted_by: string;
+  submitted_by_name: string | null;
+  approved_by: string | null;
+  approved_by_name: string | null;
+  approved_at: string | null;
+  stock_location: string | null;
+  created_at: string;
+}
+
+export interface MaterialTransactionList {
+  items: MaterialTransaction[];
+  next_cursor: string | null;
+}
+
+export interface InventoryBalance {
+  material_id: string;
+  material_code: string;
+  material_name: string;
+  unit: string;
+  stock_location: string;
+  on_hand: number;
+  proposed: number;
+  last_activity_at: string | null;
+}
+
+export interface InventoryBalanceList {
+  items: InventoryBalance[];
 }

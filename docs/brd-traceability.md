@@ -72,14 +72,14 @@ item is implemented and verified by that milestone, not before.
 | FR-019 | Configurable approval rules by service type, material, quantity/value | C-12 | C-12 | `approval_rules`; `requires_approval`; decision service; material/quantity rules S5 | S4 | `test_tickets.py::test_approval_service_type_creates_a_pending_ticket`, `test_business_development_ticket_is_approved_immediately` |
 | FR-020 | Approval queue with details, photos, proposed changes and history; approve/reject/return | C-12, C-17 | C-12 | `GET /v1/change-requests`; `POST /v1/change-requests/{id}/decision`; dashboard queue | S2–S3 | `test_centres.py::test_queue_lists_pending_requests` |
 | FR-021 | Notify visitor and manager about submission, decisions, corrections, completion, failures | C-15 | C-15 | `notifications_outbox`; dashboard ticket queue; push/in-app delivery (L) | S4 | `test_tickets.py::test_ticket_notifications_are_queued`, dashboard smoke ticket decision |
-| FR-022 | Statuses Draft, Submitted, Pending Approval, Approved, In Progress, Awaiting Information, Completed, Rejected, Cancelled | C-11 | C-11 | `tickets.status`; `ticket_events`; transition validator; Android and dashboard ticket screens | S4 | `test_tickets.py::test_manager_approves_and_field_user_completes_the_ticket`, `test_invalid_transition_is_rejected`, `test_returned_ticket_can_be_corrected_and_resubmitted`; Android emulator and dashboard smoke |
-| FR-023 | Store material slip and used/damaged/returned/replaced evidence | C-13 | C-13 | `attachments.kind=material_slip`; `inventory_transactions.evidence_attachment_id` | S5 | `test_inventory.py::test_material_evidence` |
-| FR-024 | Capture item code/name, quantity, unit, type, reason, evidence, submitting user | C-13 | C-13 | `POST /v1/tickets/{id}/materials`; `inventory_transactions` | S5 | `test_inventory.py` |
-| FR-025 | Traceable inventory transactions; stock changes only under approval rules | C-13 | C-13 | `inventory_transactions.status`; approval service | S5 | `test_inventory.py::test_stock_changes_only_on_approval` |
-| FR-026 | Append each service visit, purpose, summary, materials, attachments, approval and completion to equipment history | C-11 | C-11 | `ticket_events`; `GET /v1/equipment/{id}/history` | S5 | `test_equipment_history.py` |
-| FR-027 | Owner/centre code at completion; bind to ticket/centre; expiry and attempt limits; log outcome | C-14 | C-14 | `verification_codes`; `POST /v1/tickets/{id}/verify-code` | S5 | `test_verification.py` |
-| FR-028 | Prevent completion when mandatory fields, evidence or approvals are missing; explain what remains | C-14 | C-14 | completion validator; `missing_fields` response | S5 | `test_completion.py` |
-| FR-029 | Receive feedback, close the ticket, send brochure with thank-you | C-15, C-11 | C-11 | `tickets.feedback_*`; feedback endpoint; outbox | S5 | `test_feedback.py` |
+| FR-022 | Statuses Draft, Submitted, Pending Approval, Approved, In Progress, Awaiting Information, Completed, Rejected, Cancelled | C-11 | C-11 | `tickets.status`; `ticket_events`; transition validator; Android and dashboard ticket screens | S4 | `test_tickets.py::test_manager_approves_and_field_user_starts_the_ticket`, `test_invalid_transition_is_rejected`, `test_returned_ticket_can_be_corrected_and_resubmitted`; Android emulator and dashboard smoke |
+| FR-023 | Store material slip and used/damaged/returned/replaced evidence | C-13 | C-13 | `POST /v1/tickets/{id}/attachments`; `attachments.kind=material_slip`; `inventory_transactions.evidence_attachment_id` | S5 | `test_inventory.py::test_material_evidence_is_linked_to_the_ticket` |
+| FR-024 | Capture item code/name, quantity, unit, type, reason, evidence, submitting user | C-13 | C-13 | `POST /v1/tickets/{id}/materials`; `inventory_transactions` | S5 | `test_inventory.py::test_material_transaction_changes_stock_only_after_approval` |
+| FR-025 | Traceable inventory transactions; stock changes only under approval rules | C-13 | C-13 | `inventory_transactions.status`; `POST /v1/inventory/transactions/{id}/decision`; balances | S5 | `test_inventory.py::test_material_transaction_changes_stock_only_after_approval` |
+| FR-026 | Append each service visit, purpose, summary, materials, attachments, approval and completion to equipment history | C-11 | C-11 | `ticket_events`; `GET /v1/equipment/{id}/history` | S5 | `test_equipment_history.py::test_equipment_history_includes_materials_approval_completion_and_feedback` |
+| FR-027 | Owner/centre code at completion; bind to ticket/centre; expiry and attempt limits; log outcome | C-14 | C-14 | `verification_codes`; `POST /v1/tickets/{id}/verification`, `/verify-code` | S5 | `test_verification.py` |
+| FR-028 | Prevent completion when mandatory fields, evidence or approvals are missing; explain what remains | C-14 | C-14 | `POST /v1/tickets/{id}/complete`; completion validator; `missing_fields` | S5 | `test_completion.py::test_completion_explains_missing_steps`, `test_completion_waits_for_material_approval` |
+| FR-029 | Receive feedback, close the ticket, send brochure with thank-you | C-15, C-11 | C-11 | `tickets.feedback_*`; `POST /v1/tickets/{id}/feedback`; outbox | S5 | `test_completion.py::test_feedback_is_recorded_after_completion` |
 | FR-030 | Filter visits and materials by date, district, centre, engineer, model, service type, status, approval | C-17 | C-17 | report endpoints; dashboard reports | S6 | `test_reports.py` |
 | FR-031 | Display only approved publishable catalogue fields; never internal records | C-18 | C-18 | `models.website_published`; export projection | S6 | `test_catalogue.py::test_private_fields_never_exported` |
 | FR-032 | Controlled catalogue sync with last-sync status, error logging and retry | C-18 | C-18 | `catalogue_sync_events` (L); sync job | S6 | `test_catalogue.py::test_sync_retry` |
@@ -145,10 +145,10 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | UAT-04 | Duplicate centre | Existing summary shown; update proposed; approved value unchanged until decision | `test_matching.py`, `test_centres.py::test_update_requires_approval_and_increments_version` | S2 |
 | UAT-05 | Unknown model | Approved model search or manual entry; unmatched routed for review | `test_masters.py::test_equipment_requires_a_model`, `test_model_is_created_and_searchable` | S4 |
 | UAT-06 | Service purpose | Type and timestamp stored against a unique ticket | `test_tickets.py::test_approval_service_type_creates_a_pending_ticket`, `test_business_development_ticket_is_approved_immediately` | S4 |
-| UAT-07 | Manager approval | Correct queue; decision and notifications logged | `test_centres.py::test_queue_lists_pending_requests`, `test_tickets.py::test_manager_approves_and_field_user_completes_the_ticket`, `test_ticket_notifications_are_queued` | S3–S4 |
-| UAT-08 | Material consumption | Slip and quantities linked; ledger updates only per rules | `test_inventory` | S5 |
-| UAT-09 | Invalid/expired code | Visit not completed; failed attempt logged; retry offered | `test_verification::test_expired_code` | S5 |
-| UAT-10 | Successful completion | Required fields, evidence, approvals and code validated; ticket closes; notified | `test_completion` | S5 |
+| UAT-07 | Manager approval | Correct queue; decision and notifications logged | `test_centres.py::test_queue_lists_pending_requests`, `test_tickets.py::test_manager_approves_and_field_user_starts_the_ticket`, `test_ticket_notifications_are_queued` | S3–S4 |
+| UAT-08 | Material consumption | Slip and quantities linked; ledger updates only per rules | `test_inventory.py`, dashboard inventory smoke | S5 |
+| UAT-09 | Invalid/expired code | Visit not completed; failed attempt logged; retry offered | `test_verification.py::test_expired_code_is_rejected_and_can_be_reissued`, `test_failed_attempt_limit_locks_the_code` | S5 |
+| UAT-10 | Successful completion | Required fields, evidence, approvals and code validated; ticket closes; notified | `test_completion.py::test_completion_succeeds_with_evidence_and_owner_code`, Android emulator flow | S5 |
 | UAT-11 | Website privacy | Only approved catalogue visible; internal data private | `test_catalogue::test_private_fields_never_exported` | S6 |
 | UAT-12 | Repeated webhook | Retries create no duplicate tickets or stock | `test_idempotency.py::test_decision_replay_does_not_create_a_second_centre` | S2 |
 
@@ -203,7 +203,7 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | S3 | Dashboard login, centre approval queue, submission review, duplicate resolution; UAT-07 (centre). Implemented 1 Nov 2026. |
 | S3.5 | Android client and mobile auth. Backend user-token path and Android v1 centre flow implemented 1 Nov 2026; offline queue and push next. |
 | S4 | FR-013–FR-022, FR-034 (model/ticket exceptions), UAT-05–07. Backend, Android and dashboard implemented 1 Nov 2026. |
-| S5 | FR-023–FR-029, FR-034 (completion), UAT-08–10 |
+| S5 | FR-023–FR-029, FR-034 (completion), UAT-08–10. Backend, Android and dashboard implemented 1 Nov 2026. |
 | S6 | FR-030–FR-032, FR-035–FR-036, NFR-04, NFR-06, NFR-09 (browser), UAT-11 |
 
 A requirement is considered delivered only when its mapped test or evidence exists and passes.

@@ -174,6 +174,39 @@ try {
     console.log("tickets: no pending ticket; skipping decision");
   }
 
+  await page.goto(`${BASE_URL}/inventory`, { waitUntil: "networkidle" });
+  await page.screenshot({
+    path: path.join(SHOTS, "inventory.png"),
+    fullPage: true,
+  });
+  console.log("inventory:", (await page.locator("h1").innerText()).trim());
+  const pendingMaterial = page
+    .locator('a.queue-row[href*="/inventory/"]')
+    .first();
+  if ((await pendingMaterial.count()) > 0) {
+    await pendingMaterial.click();
+    await page.waitForURL("**/inventory/**");
+    await page.waitForLoadState("networkidle");
+    await page.fill(
+      'textarea[name="comment"]',
+      "Checked the material slip against the movement.",
+    );
+    await page
+      .getByRole("button", { name: "Approve movement", exact: true })
+      .click();
+    await page.waitForURL("**/inventory?decided=approve");
+    console.log(
+      "material decision:",
+      (await page.locator(".banner-ok").innerText()).trim(),
+    );
+    await page.screenshot({
+      path: path.join(SHOTS, "inventory-after.png"),
+      fullPage: true,
+    });
+  } else {
+    console.log("inventory: no pending material; skipping decision");
+  }
+
   if (failedResponses.length) {
     throw new Error(`Failed responses: ${failedResponses.join(" | ")}`);
   }

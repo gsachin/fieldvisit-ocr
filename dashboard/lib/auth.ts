@@ -11,6 +11,12 @@ export const APPROVER_ROLES = [
   "system_admin",
 ];
 
+export const INVENTORY_ROLES = [
+  "inventory_user",
+  "master_data_admin",
+  "system_admin",
+];
+
 export const INTERNAL_ROLES = [
   ...APPROVER_ROLES,
   "inventory_user",

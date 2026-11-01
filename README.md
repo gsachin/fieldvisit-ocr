@@ -13,7 +13,7 @@ Android app (CameraX, ML Kit, Room, WorkManager, user JWT)
 FastAPI v1 API ─── PostgreSQL
    ├── OCR → LLM extraction → validation
    ├── centre masters, change requests, audit
-   ├── tickets, approvals, inventory (later steps)
+   ├── tickets, approvals, inventory
    └── notification outbox → push / in-app
         ▲
         │ service key (dashboard BFF)
@@ -27,9 +27,9 @@ Approved catalogue → website (step 6)
 
 | Path | What it is | Status |
 |---|---|---|
-| [`android/`](android/) | Native Kotlin/Compose field app | 0.8.0; centre flow plus service visit, nameplate/equipment and tickets; 24 unit tests |
-| [`backend/`](backend/) | FastAPI field-service API | 93 tests pass; centre, equipment, model and ticket/approval backend done |
-| [`dashboard/`](dashboard/) | Next.js operations console | Login, centre and ticket queues, ticket decisions, centre master; browser smoke passes |
+| [`android/`](android/) | Native Kotlin/Compose field app | 0.9.0; centre, equipment, tickets, materials, completion and feedback; 30 unit tests |
+| [`backend/`](backend/) | FastAPI field-service API | 108 tests pass; centre, equipment, tickets, inventory, verification and completion backend done |
+| [`dashboard/`](dashboard/) | Next.js operations console | Login, centre/ticket/inventory queues, decisions, centre master; browser smoke passes |
 | [`docs/`](docs/) | Design baseline and reuse assessment | HLD, LLD, BRD traceability, feasibility |
 | `anitamedical_v1.py` | Original Colab/Streamlit prototype | Reference only |
 
@@ -79,17 +79,19 @@ Open http://localhost:3000 and sign in with an operations account.
 
 ## Verified
 
-- **Backend:** 93 tests pass, covering identity, auth, submissions, idempotency,
+- **Backend:** 108 tests pass, covering identity, auth, submissions, idempotency,
   attachments, centre and nameplate extraction, matching, proposals, decisions,
-  models, equipment, tickets, approvals, audit and outbox.
+  models, equipment, tickets, approvals, materials, inventory balances,
+  owner-code verification, completion, feedback, audit and outbox.
 - **Migrations:** `0001_initial` upgrades and downgrades cleanly; `alembic check`
   reports no drift.
 - **Dashboard:** `npm run build` passes; `npm run smoke` signs in with Chrome,
   approves a centre proposal through the real API and checks the centre master.
-- **Android:** 0.8.0 builds; 24 unit tests pass. Emulator verification on
-  1 November 2026 covered sign-in, camera capture, extraction fallback, centre
-  review, proposal submission, My proposals and entry into the service-visit
-  flow (approved-centre search and equipment screen).
+- **Android:** 0.9.0 builds; 30 unit tests pass. Emulator verification on
+  1 November 2026 covered sign-in, centre capture/review, centre and equipment
+  search, ticket creation and approval, start visit, material proposal,
+  completion evidence, owner-code verification, the completion gate and
+  feedback.
 
 ## What works today
 
@@ -109,14 +111,23 @@ Open http://localhost:3000 and sign in with an operations account.
 - Backend step 4: model master and search, equipment registration with serial
   duplicate detection, service types, nameplate extraction (`nameplate-v1`),
   ticket creation with approval-rule evaluation, manager approve/reject/return,
-  state transitions, ticket events, audit and notification outbox. The old
-  card/visit screens remain compiled but are not in navigation.
+  state transitions, ticket events, audit and notification outbox.
+- Backend step 5: material master, ticket material line items, proposed/approved
+  inventory ledger and balances, inventory decisions, ticket evidence, owner
+  code issue/verify with expiry and attempt limits, completion gate, feedback
+  and equipment history.
+- Android step 5: start visit, add material with slip, completion notes and
+  evidence, owner code, completion and feedback.
+- Dashboard step 5: inventory queue and approval, stock balances, ticket
+  materials, evidence, completion and feedback.
+- The old card/visit screens remain compiled but are not in navigation.
 
 ## Not yet implemented
 
-An offline queue and push notifications are the next client increments. Steps
-5–6: materials and inventory ledger, owner-code verification, completion and
-feedback, reports, catalogue publication and admin configuration.
+An offline queue and push notifications are the next client increments. Step 6:
+reports, exports, catalogue publication/sync and admin configuration. The owner
+code is shown once in the app for the owner to read back; SMS/push delivery to
+the owner must replace this before production.
 ## Security notes
 
 - Replace `SERVICE_API_KEY` and `JWT_SECRET` before sharing the environment.
@@ -129,6 +140,6 @@ feedback, reports, catalogue publication and admin configuration.
 ## Next increments
 
 1. Offline queue and push notifications for the Android v1 flow.
-2. Full device walkthrough of the nameplate and ticket flow.
-3. Materials, inventory, owner code and completion (step 5).
+2. Owner-code delivery by SMS/push instead of showing it in the field app.
+3. Full device walkthrough of nameplate capture with real OCR.
 4. Reports, catalogue and admin configuration (step 6).

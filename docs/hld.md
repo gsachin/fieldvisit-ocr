@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 |
 | Date | 1 November 2026 |
-| Status | Steps 1–4 implemented; dashboard ticket queue next |
+| Status | Steps 1–5 implemented; reports/catalogue next |
 | Sources | `Anita_Medical_BRD.pdf` Android edition v1.0 (22 Oct 2026), `docs/brd-reuse-assessment.html` |
 | Related | [`lld.md`](lld.md), [`brd-traceability.md`](brd-traceability.md) |
 
@@ -279,17 +279,21 @@ increments. Equipment, tickets, materials and verification follow the backend ph
 Model master create/search, equipment registration with serial duplicate detection, service types,
 nameplate extraction (`nameplate-v1`), ticket creation with approval-rule evaluation, manager
 approve/reject/return, transition validation, ticket events, audit and notification outbox. A
-returned ticket must be resubmitted for approval before work starts. Completion is allowed without
-the step-5 evidence gate; that gate lands with materials and owner-code verification.
+returned ticket must be resubmitted for approval before work starts. Completion now goes through
+the step-5 gate: notes, evidence, material approvals and owner-code verification are required.
 
 The Android equipment/nameplate and ticket screens are implemented in app 0.8.0 (centre search,
 equipment list, nameplate capture/review, model lookup, ticket create, ticket history and
 approve/reject/return). The dashboard ticket queue, ticket detail and approve/reject/return are
 implemented and covered by the browser smoke test.
 
-### Step 5 — Materials, completion, feedback
+### Step 5 — Materials, completion, feedback (implemented 1 November 2026)
 
-Line items, inventory ledger, owner code, equipment history, feedback and brochure.
+Material master and ticket material line items, a proposed/approved inventory ledger with signed
+balances, inventory approval, ticket-scoped material and completion evidence, HMAC-hashed owner
+codes with expiry and attempt limits, the completion gate, feedback with a brochure/thanks outbox
+entry, and equipment history. The Android app adds start-visit, materials, completion and feedback;
+the dashboard adds the inventory queue and shows materials, evidence and feedback on ticket detail.
 
 ### Step 6 — Reports, catalogue, configuration
 
