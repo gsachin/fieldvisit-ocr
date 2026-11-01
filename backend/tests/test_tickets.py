@@ -125,7 +125,7 @@ def test_ticket_notifications_are_queued(
     assert "ticket_approved" in templates
 
 
-def test_manager_approves_and_field_user_completes_the_ticket(
+def test_manager_approves_and_field_user_starts_the_ticket(
     client, headers, approved_centre, mobile_headers
 ):
     amc = _service_type(client, headers, "amc")
@@ -168,9 +168,8 @@ def test_manager_approves_and_field_user_completes_the_ticket(
         json={"status": "completed", "note": "Service completed."},
         headers={**mobile_headers, "Idempotency-Key": "ticket-complete"},
     )
-    assert completed.status_code == 200, completed.text
-    assert completed.json()["status"] == "completed"
-    assert completed.json()["completed_at"] is not None
+    assert completed.status_code == 409, completed.text
+    assert completed.json()["code"] == "COMPLETION_ENDPOINT_REQUIRED"
 
 
 def test_field_user_cannot_approve(client, headers, approved_centre, mobile_headers):

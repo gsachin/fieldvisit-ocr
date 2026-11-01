@@ -19,6 +19,12 @@ APPROVER_ROLES = {
     RoleCode.SYSTEM_ADMIN.value,
 }
 
+INVENTORY_ROLES = {
+    RoleCode.INVENTORY_USER.value,
+    RoleCode.MASTER_DATA_ADMIN.value,
+    RoleCode.SYSTEM_ADMIN.value,
+}
+
 
 @dataclass
 class ClientAuth:
@@ -89,6 +95,20 @@ def require_approver_or_service(
         raise forbidden("The actor account is not active.")
     if not (set(identity_service.role_codes(db, user.id)) & APPROVER_ROLES):
         raise forbidden("This action requires an approval role.")
+    return auth
+
+
+def require_inventory_or_service(
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+) -> ClientAuth:
+    if auth.kind == "service":
+        return auth
+    user = auth.user
+    if user is None or user.status != UserStatus.ACTIVE:
+        raise forbidden("The actor account is not active.")
+    if not (set(identity_service.role_codes(db, user.id)) & INVENTORY_ROLES):
+        raise forbidden("This action requires an inventory or master-data role.")
     return auth
 
 

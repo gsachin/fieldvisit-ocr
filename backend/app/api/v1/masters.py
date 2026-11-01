@@ -9,6 +9,7 @@ from app.api import idempotency
 from app.api.deps import ClientAuth, require_approver_or_service, require_client, resolve_actor
 from app.api_schemas.masters import (
     EquipmentCreate,
+    EquipmentHistoryOut,
     EquipmentList,
     EquipmentOut,
     ModelCreate,
@@ -16,6 +17,7 @@ from app.api_schemas.masters import (
     ServiceTypeOut,
 )
 from app.db.session import get_db
+from app.services import history as history_service
 from app.services import masters as master_service
 
 router = APIRouter(tags=["masters"])
@@ -126,3 +128,13 @@ def get_equipment(
 ):
     row = master_service.get_equipment(db, equipment_id)
     return master_service.serialize_equipment(db, row)
+
+
+@router.get("/equipment/{equipment_id}/history", response_model=EquipmentHistoryOut)
+def get_equipment_history(
+    equipment_id: uuid.UUID,
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    row = master_service.get_equipment(db, equipment_id)
+    return history_service.equipment_history(db, row)

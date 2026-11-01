@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
@@ -14,19 +16,37 @@ from app.api.deps import (
     resolve_actor,
 )
 from app.api.errors import validation_error
+from app.api_schemas.inventory import MaterialTxnCreate, MaterialTxnList, MaterialTxnOut
+from app.api_schemas.submissions import AttachmentOut
 from app.api_schemas.tickets import (
+    TicketCompleteRequest,
     TicketCreate,
     TicketDecision,
+    TicketFeedbackRequest,
     TicketList,
     TicketOut,
     TicketStatusUpdate,
+    VerificationIssueResponse,
+    VerificationStatusOut,
+    VerificationVerifyRequest,
+    VerificationVerifyResponse,
 )
-from app.db.models.enums import TicketStatus
+from app.db.models import Attachment, Ticket
+from app.db.models.enums import AttachmentKind, TicketStatus
 from app.db.session import get_db
 from app.services import identity
+from app.services import inventory as inventory_service
+from app.services import submissions as submission_service
 from app.services import tickets as ticket_service
+from app.services import verification as verification_service
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
+
+TICKET_ATTACHMENT_KINDS = {
+    AttachmentKind.MATERIAL_SLIP,
+    AttachmentKind.COMPLETION_EVIDENCE,
+    AttachmentKind.OTHER,
+}
 
 
 def _is_approver(db: Session, auth: ClientAuth) -> bool:
@@ -34,6 +54,28 @@ def _is_approver(db: Session, auth: ClientAuth) -> bool:
         return True
     assert auth.user is not None
     return bool(set(identity.role_codes(db, auth.user.id)) & APPROVER_ROLES)
+
+
+def _ensure_view(db: Session, auth: ClientAuth, ticket: Ticket) -> None:
+    if auth.kind == "service":
+        return
+    assert auth.user is not None
+    ticket_service.ensure_can_view(
+        ticket,
+        actor=auth.user,
+        is_approver=_is_approver(db, auth),
+    )
+
+
+def _ensure_update(db: Session, auth: ClientAuth, ticket: Ticket) -> None:
+    if auth.kind == "service":
+        return
+    assert auth.user is not None
+    ticket_service.ensure_can_update(
+        ticket,
+        actor=auth.user,
+        is_approver=_is_approver(db, auth),
+    )
 
 
 @router.post("", response_model=TicketOut, status_code=201)
@@ -197,6 +239,277 @@ def decide_ticket(
     idempotency.save_result(
         db,
         "tickets.decision",
+        key,
+        body,
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.get("/{ticket_id}/attachments", response_model=list[AttachmentOut])
+def list_ticket_attachments(
+    ticket_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_view(db, auth, ticket)
+    rows = db.scalars(
+        select(Attachment)
+        .where(Attachment.ticket_id == ticket.id)
+        .order_by(Attachment.created_at.desc())
+    ).all()
+    return [submission_service.serialize_attachment(row) for row in rows]
+
+
+@router.post("/{ticket_id}/attachments", response_model=AttachmentOut, status_code=201)
+async def upload_ticket_attachment(
+    ticket_id: uuid.UUID,
+    request: Request,
+    kind: AttachmentKind = Form(...),
+    file: UploadFile = File(...),
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, auth, ticket)
+    if kind not in TICKET_ATTACHMENT_KINDS:
+        raise validation_error(
+            "That evidence type cannot be attached to a ticket.",
+            fields=[
+                {
+                    "field": "kind",
+                    "message": "Use material_slip, completion_evidence or other.",
+                }
+            ],
+        )
+
+    content = await file.read()
+    sha = hashlib.sha256(content).hexdigest()
+    key = idempotency.idempotency_key(request)
+    body = {"ticket_id": str(ticket_id), "kind": kind.value, "sha256": sha}
+    replay = idempotency.get_replay(
+        db, "tickets.attachments", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    attachment, duplicate = submission_service.add_attachment(
+        db,
+        None,
+        ticket=ticket,
+        kind=kind,
+        content=content,
+        filename=file.filename,
+        mime=file.content_type or "application/octet-stream",
+        storage=request.app.state.storage,
+        max_bytes=settings.ocr_max_bytes,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = submission_service.serialize_attachment(attachment)
+    status_code = 200 if duplicate else 201
+    idempotency.save_result(
+        db,
+        "tickets.attachments",
+        key,
+        body,
+        status_code,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.get("/{ticket_id}/materials", response_model=MaterialTxnList)
+def list_ticket_materials(
+    ticket_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_view(db, auth, ticket)
+    return {"items": inventory_service.list_ticket_materials(db, ticket.id)}
+
+
+@router.post("/{ticket_id}/materials", response_model=MaterialTxnOut, status_code=201)
+def add_ticket_material(
+    ticket_id: uuid.UUID,
+    payload: MaterialTxnCreate,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, auth, ticket)
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db, "tickets.materials", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.create_ticket_material(
+        db,
+        ticket,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_transaction(db, row)
+    idempotency.save_result(
+        db,
+        "tickets.materials",
+        key,
+        body,
+        201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.get("/{ticket_id}/verification", response_model=VerificationStatusOut)
+def get_ticket_verification(
+    ticket_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_view(db, auth, ticket)
+    return verification_service.status_for(db, ticket)
+
+
+@router.post("/{ticket_id}/verification", response_model=VerificationIssueResponse)
+def issue_ticket_verification(
+    ticket_id: uuid.UUID,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, auth, ticket)
+    row, code = verification_service.issue(
+        db,
+        ticket,
+        actor=actor,
+        settings=settings,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return {
+        "ticket_id": ticket.id,
+        "code": code,
+        "expires_at": row.expires_at,
+        "max_attempts": row.max_attempts,
+        "delivery": "show_to_owner",
+    }
+
+
+@router.post("/{ticket_id}/verify-code", response_model=VerificationVerifyResponse)
+def verify_ticket_code(
+    ticket_id: uuid.UUID,
+    payload: VerificationVerifyRequest,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, auth, ticket)
+    return verification_service.verify(
+        db,
+        ticket,
+        code=payload.code,
+        actor=actor,
+        settings=request.app.state.settings,
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
+@router.post("/{ticket_id}/complete", response_model=TicketOut)
+def complete_ticket(
+    ticket_id: uuid.UUID,
+    payload: TicketCompleteRequest,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, auth, ticket)
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db, "tickets.complete", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    ticket = ticket_service.complete_ticket(
+        db,
+        ticket,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = ticket_service.serialize_ticket(db, ticket, include_events=True)
+    idempotency.save_result(
+        db,
+        "tickets.complete",
+        key,
+        body,
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.post("/{ticket_id}/feedback", response_model=TicketOut)
+def submit_ticket_feedback(
+    ticket_id: uuid.UUID,
+    payload: TicketFeedbackRequest,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, auth, ticket)
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db, "tickets.feedback", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    ticket = ticket_service.add_feedback(
+        db,
+        ticket,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = ticket_service.serialize_ticket(db, ticket, include_events=True)
+    idempotency.save_result(
+        db,
+        "tickets.feedback",
         key,
         body,
         200,

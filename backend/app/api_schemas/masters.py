@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -69,3 +70,9 @@ class EquipmentOut(BaseModel):
 class EquipmentList(BaseModel):
     items: list[EquipmentOut]
     next_cursor: str | None = None
+
+
+class EquipmentHistoryOut(BaseModel):
+    equipment: EquipmentOut
+    tickets: list[dict[str, Any]]
+    ticket_count: int

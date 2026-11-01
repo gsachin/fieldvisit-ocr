@@ -16,6 +16,7 @@ class AppError(Exception):
     title: str = "Request failed"
     fields: list[dict[str, str]] = field(default_factory=list)
     allowed_actions: list[str] = field(default_factory=list)
+    missing_fields: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         super().__init__(self.detail)
@@ -34,6 +35,8 @@ def problem_response(request: Request, exc: AppError) -> JSONResponse:
     }
     if exc.fields:
         content["fields"] = exc.fields
+    if exc.missing_fields:
+        content["missing_fields"] = exc.missing_fields
     headers = {"X-Request-ID": request_id} if request_id else None
     return JSONResponse(
         status_code=exc.status_code,

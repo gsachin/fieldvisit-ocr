@@ -22,11 +22,11 @@ Android app ──HTTPS──► Cloudflare Tunnel ──► this API (127.0.0.1
 
 ## Field service API (v1)
 
-Step 4 adds models, equipment, service types, tickets and approvals. Login and `/v1/auth/me`
-are public; every other route accepts either `X-Service-Key` (dashboard BFF and
-admin scripts) or `Authorization: Bearer <JWT>` (Android app). App requests
-resolve the actor from the token and cannot act for another phone. Writes require
-an `Idempotency-Key`.
+Steps 4–5 add models, equipment, service types, tickets, approvals, materials, inventory,
+owner-code verification, completion and feedback. Login and `/v1/auth/me` are public; every other
+route accepts either `X-Service-Key` (dashboard BFF and admin scripts) or
+`Authorization: Bearer <JWT>` (Android app). App requests resolve the actor from the token and
+cannot act for another phone. Writes require an `Idempotency-Key`.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -81,6 +81,13 @@ python -m app.cli create-user \
 
 The CLI prompts for the password. Use `AUTO_ACTIVATE_REGISTRATION=false` if
 accounts should start in `pending_verification` instead of active.
+
+## Owner verification
+
+`POST /v1/tickets/{id}/verification` returns a six-digit code once to the signed-in field user,
+who shows it to the centre owner and enters it back. Only an HMAC of the code is stored; it is
+never written to audit or the outbox. Codes expire after `VERIFICATION_TTL_MINUTES` and lock after
+`VERIFICATION_MAX_ATTEMPTS`. Replace the pilot delivery with SMS or push before production.
 
 ## Legacy endpoints (frozen)
 
@@ -189,6 +196,8 @@ Copy `.env.example` to `.env`. The main values:
 | `STRUCTURED_MODE` | `json_schema` | Falls back to `json_object` then plain JSON |
 | `MAX_CONCURRENT` | `2` | Model calls allowed at once |
 | `RATE_LIMIT_PER_MINUTE` | `30` | Per token/IP, in-memory for one worker |
+| `VERIFICATION_TTL_MINUTES` | `15` | Owner-code lifetime |
+| `VERIFICATION_MAX_ATTEMPTS` | `3` | Failed attempts before lockout |
 | `DATA_DIR` | `data` | SQLite visit store location |
 
 ## Pointing at a local model

@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     jwt_ttl_minutes: int = 480
     login_rate_limit_per_minute: int = 10
 
+    # Owner/centre verification at completion. The code is stored only as an
+    # HMAC and is returned once to the signed-in field user to show to the owner.
+    verification_ttl_minutes: int = 15
+    verification_max_attempts: int = 3
+
     ocr_provider: str = "passthrough"
     ocr_max_bytes: int = 10_485_760
     ocr_languages: str = "en,hi,mr"

@@ -5,23 +5,31 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.errors import conflict, forbidden, not_found, validation_error
+from app.api.errors import AppError, conflict, forbidden, not_found, validation_error
 from app.db.models import (
     ApprovalRule,
+    Attachment,
     Centre,
     Equipment,
+    InventoryTransaction,
     ServiceType,
     Team,
     TeamMember,
     Ticket,
     TicketEvent,
     User,
+    VerificationCode,
 )
-from app.db.models.enums import ApprovalState, TicketStatus
-from app.api_schemas.tickets import TicketCreate
+from app.db.models.enums import (
+    ApprovalState,
+    AttachmentKind,
+    InventoryTxnStatus,
+    TicketStatus,
+)
+from app.api_schemas.tickets import TicketCompleteRequest, TicketFeedbackRequest, TicketCreate
 from app.services import audit, notifications
 from app.services.pagination import decode_cursor, encode_cursor
 
@@ -155,6 +163,10 @@ def serialize_ticket(
         "approval_state": ticket.approval_state.value,
         "manager_user_id": ticket.manager_user_id,
         "summary": ticket.summary,
+        "completion_notes": ticket.completion_notes,
+        "feedback_rating": ticket.feedback_rating,
+        "feedback_text": ticket.feedback_text,
+        "verification_status": _verification_status(db, ticket),
         "location": location,
         "created_at": ticket.created_at,
         "submitted_at": ticket.submitted_at,
@@ -231,6 +243,23 @@ def _notify(
             "status": ticket.status.value,
         },
     )
+
+
+def _verification_status(db: Session, ticket: Ticket) -> str:
+    row = db.get(VerificationCode, ticket.id)
+    if row is None:
+        return "not_issued"
+    if row.verified_at is not None:
+        return "verified"
+    if row.result == "locked":
+        return "locked"
+    if row.expires_at is not None:
+        expires = row.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if expires <= _now():
+            return "expired"
+    return row.result or "pending"
 
 
 def create_ticket(
@@ -399,6 +428,12 @@ def update_status(
     current = ticket.status
     if new_status == current:
         return ticket
+    if new_status == TicketStatus.COMPLETED:
+        raise conflict(
+            "COMPLETION_ENDPOINT_REQUIRED",
+            "Use the completion endpoint so notes, evidence, material approvals and the owner code are checked.",
+            allowed_actions=["complete_ticket"],
+        )
     if current == TicketStatus.PENDING_APPROVAL and new_status != TicketStatus.CANCELLED:
         raise conflict(
             "TICKET_PENDING_APPROVAL",
@@ -529,6 +564,196 @@ def decide(
     )
     visitor = db.get(User, ticket.visitor_user_id)
     _notify(db, user=visitor, template_key=template, ticket=ticket)
+    db.commit()
+    db.refresh(ticket)
+    return ticket
+
+
+_COMPLETION_MESSAGES = {
+    "completion_notes": "Add completion notes describing the work.",
+    "completion_evidence": "Upload at least one completion-evidence photo.",
+    "owner_verification": "Get the owner code and verify it.",
+    "material_approvals": "Wait for all material transactions to be approved or rejected.",
+    "manager_approval": "The ticket still needs manager approval.",
+}
+
+
+def _completion_missing(
+    db: Session,
+    ticket: Ticket,
+    completion_notes: str,
+) -> list[str]:
+    missing: list[str] = []
+    if not completion_notes.strip():
+        missing.append("completion_notes")
+
+    evidence_count = db.scalar(
+        select(func.count())
+        .select_from(Attachment)
+        .where(
+            Attachment.ticket_id == ticket.id,
+            Attachment.kind == AttachmentKind.COMPLETION_EVIDENCE,
+        )
+    )
+    if not evidence_count:
+        missing.append("completion_evidence")
+
+    verification = db.get(VerificationCode, ticket.id)
+    if verification is None or verification.verified_at is None:
+        missing.append("owner_verification")
+
+    pending_materials = db.scalar(
+        select(func.count())
+        .select_from(InventoryTransaction)
+        .where(
+            InventoryTransaction.ticket_id == ticket.id,
+            InventoryTransaction.status == InventoryTxnStatus.PROPOSED,
+        )
+    )
+    if pending_materials:
+        missing.append("material_approvals")
+
+    if ticket.approval_state not in {
+        ApprovalState.APPROVED,
+        ApprovalState.NOT_REQUIRED,
+    }:
+        missing.append("manager_approval")
+
+    return missing
+
+
+def complete_ticket(
+    db: Session,
+    ticket: Ticket,
+    payload: TicketCompleteRequest,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> Ticket:
+    if ticket.status == TicketStatus.COMPLETED:
+        return ticket
+    if ticket.status != TicketStatus.IN_PROGRESS:
+        raise conflict(
+            "INVALID_TICKET_TRANSITION",
+            "Only an in-progress ticket can be completed.",
+            allowed_actions=["start_ticket", "view_ticket"],
+        )
+
+    missing = _completion_missing(db, ticket, payload.completion_notes)
+    if missing:
+        detail = " ".join(_COMPLETION_MESSAGES[field] for field in missing)
+        raise AppError(
+            422,
+            "COMPLETION_INCOMPLETE",
+            detail,
+            title="Visit is not ready to complete",
+            fields=[
+                {
+                    "field": field,
+                    "message": _COMPLETION_MESSAGES[field],
+                }
+                for field in missing
+            ],
+            allowed_actions=["complete_missing_steps", "view_ticket"],
+            missing_fields=missing,
+        )
+
+    before = {"status": ticket.status.value}
+    now = _now()
+    ticket.completion_notes = payload.completion_notes.strip()
+    ticket.status = TicketStatus.COMPLETED
+    ticket.completed_at = now
+    _add_event(
+        db,
+        ticket,
+        event_type="ticket.completed",
+        actor_id=actor.id,
+        from_status=TicketStatus.IN_PROGRESS,
+        to_status=TicketStatus.COMPLETED,
+        comment=ticket.completion_notes,
+        payload={"verified": True},
+    )
+    audit.record(
+        db,
+        entity="ticket",
+        entity_id=ticket.id,
+        action="ticket.completed",
+        actor_user_id=actor.id,
+        before=before,
+        after={
+            "status": ticket.status.value,
+            "completion_notes": ticket.completion_notes,
+            "completed_at": now.isoformat(),
+        },
+        request_id=request_id,
+    )
+    visitor = db.get(User, ticket.visitor_user_id)
+    _notify(db, user=visitor, template_key="ticket_completed", ticket=ticket)
+    if ticket.manager_user_id is not None:
+        manager = db.get(User, ticket.manager_user_id)
+        _notify(db, user=manager, template_key="ticket_completed", ticket=ticket)
+    db.commit()
+    db.refresh(ticket)
+    return ticket
+
+
+def add_feedback(
+    db: Session,
+    ticket: Ticket,
+    payload: TicketFeedbackRequest,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> Ticket:
+    if ticket.status != TicketStatus.COMPLETED:
+        raise conflict(
+            "TICKET_NOT_COMPLETED",
+            "Feedback can be recorded only after the visit is completed.",
+            allowed_actions=["complete_ticket", "view_ticket"],
+        )
+    if ticket.feedback_rating is not None:
+        raise conflict(
+            "FEEDBACK_ALREADY_RECORDED",
+            "Feedback has already been recorded for this ticket.",
+            allowed_actions=["view_ticket"],
+        )
+
+    before = {"feedback_rating": ticket.feedback_rating}
+    ticket.feedback_rating = payload.rating
+    ticket.feedback_text = (payload.text or "").strip() or None
+    _add_event(
+        db,
+        ticket,
+        event_type="ticket.feedback",
+        actor_id=actor.id,
+        from_status=ticket.status,
+        to_status=ticket.status,
+        payload={"rating": payload.rating},
+    )
+    audit.record(
+        db,
+        entity="ticket",
+        entity_id=ticket.id,
+        action="ticket.feedback",
+        actor_user_id=actor.id,
+        before=before,
+        after={
+            "feedback_rating": payload.rating,
+            "feedback_text": ticket.feedback_text,
+        },
+        request_id=request_id,
+    )
+    _notify(db, user=actor, template_key="feedback_thanks", ticket=ticket)
+    notifications.enqueue(
+        db,
+        phone=actor.phone,
+        template_key="brochure",
+        payload={
+            "ticket_id": str(ticket.id),
+            "ticket_code": ticket.code,
+            "brochure": "Anita service brochure",
+        },
+    )
     db.commit()
     db.refresh(ticket)
     return ticket

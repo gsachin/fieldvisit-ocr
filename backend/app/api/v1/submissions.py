@@ -9,9 +9,9 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
-from app.api.deps import ClientAuth, require_client, resolve_actor
+from app.api.deps import APPROVER_ROLES, ClientAuth, require_client, resolve_actor
 from app.api.errors import forbidden, not_found
-from app.db.models import Attachment, Submission
+from app.db.models import Attachment, Submission, Ticket
 from app.db.models.enums import AttachmentKind
 from app.db.session import get_db
 from app.services import identity
@@ -43,15 +43,20 @@ def _ensure_attachment_access(
 ) -> None:
     if auth.kind == "service":
         return
-    if attachment.submission_id is None:
+    if auth.user is None:
         raise forbidden("You can only access your own evidence.")
-    submission = db.get(Submission, attachment.submission_id)
-    if (
-        submission is None
-        or auth.user is None
-        or submission.user_id != auth.user.id
-    ):
-        raise forbidden("You can only access your own evidence.")
+    if attachment.submission_id is not None:
+        submission = db.get(Submission, attachment.submission_id)
+        if submission is not None and submission.user_id == auth.user.id:
+            return
+    if attachment.ticket_id is not None:
+        ticket = db.get(Ticket, attachment.ticket_id)
+        if ticket is not None:
+            if ticket.visitor_user_id == auth.user.id:
+                return
+            if set(identity.role_codes(db, auth.user.id)) & APPROVER_ROLES:
+                return
+    raise forbidden("You can only access your own evidence.")
 
 
 @router.post("", response_model=SubmissionOut, status_code=201)

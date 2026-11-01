@@ -36,6 +36,51 @@ class TicketDecision(BaseModel):
     reviewer_phone: str | None = Field(default=None, max_length=24)
 
 
+class TicketCompleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    completion_notes: str = Field(min_length=3, max_length=5000)
+
+
+class TicketFeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rating: int = Field(ge=1, le=5)
+    text: str | None = Field(default=None, max_length=2000)
+
+
+class VerificationIssueResponse(BaseModel):
+    ticket_id: UUID
+    code: str
+    expires_at: datetime
+    max_attempts: int
+    delivery: str = "show_to_owner"
+
+
+class VerificationStatusOut(BaseModel):
+    ticket_id: UUID
+    status: str = "not_issued"
+    attempts: int = 0
+    max_attempts: int = 3
+    expires_at: datetime | None = None
+    verified_at: datetime | None = None
+
+
+class VerificationVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class VerificationVerifyResponse(BaseModel):
+    ticket_id: UUID
+    verified: bool
+    result: str
+    attempts_remaining: int = 0
+    expires_at: datetime | None = None
+    allowed_actions: list[str] = Field(default_factory=list)
+
+
 class TicketEventOut(BaseModel):
     id: UUID
     event_type: str
@@ -62,6 +107,10 @@ class TicketOut(BaseModel):
     approval_state: str
     manager_user_id: UUID | None = None
     summary: str | None = None
+    completion_notes: str | None = None
+    feedback_rating: int | None = None
+    feedback_text: str | None = None
+    verification_status: str = "not_issued"
     location: LocationOut | None = None
     created_at: datetime
     submitted_at: datetime | None = None

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.errors import AppError, conflict, forbidden, not_found, validation_error
-from app.db.models import Attachment, Submission, SubmissionStatus, User, UserStatus
+from app.db.models import Attachment, Submission, SubmissionStatus, Ticket, User, UserStatus
 from app.db.models.enums import AttachmentKind, SubmissionKind
 from app.api_schemas.submissions import SubmissionCreate
 from app.services import audit, identity
@@ -201,8 +201,9 @@ def serialize_attachment(attachment: Attachment) -> dict[str, Any]:
 
 def add_attachment(
     db: Session,
-    submission: Submission,
+    submission: Submission | None = None,
     *,
+    ticket: Ticket | None = None,
     kind: AttachmentKind,
     content: bytes,
     filename: str | None,
@@ -212,6 +213,8 @@ def add_attachment(
     actor: User,
     request_id: str | None = None,
 ) -> tuple[Attachment, bool]:
+    if submission is None and ticket is None:
+        raise validation_error("Attach the evidence to a submission or a ticket.")
     if len(content) > max_bytes:
         raise AppError(
             413,
@@ -230,9 +233,14 @@ def add_attachment(
         raise validation_error("The uploaded file is empty.")
 
     sha = hashlib.sha256(content).hexdigest()
+    owner_filter = (
+        Attachment.submission_id == submission.id
+        if submission is not None
+        else Attachment.ticket_id == ticket.id
+    )
     existing = db.scalar(
         select(Attachment).where(
-            Attachment.submission_id == submission.id,
+            owner_filter,
             Attachment.sha256 == sha,
         )
     )
@@ -241,7 +249,8 @@ def add_attachment(
 
     key = storage.save(content, sha, ALLOWED_UPLOADS[mime])
     attachment = Attachment(
-        submission_id=submission.id,
+        submission_id=submission.id if submission is not None else None,
+        ticket_id=ticket.id if ticket is not None else None,
         kind=kind,
         storage_key=key,
         sha256=sha,
@@ -258,7 +267,8 @@ def add_attachment(
         action="attachment.uploaded",
         actor_user_id=actor.id,
         after={
-            "submission_id": str(submission.id),
+            "submission_id": str(submission.id) if submission is not None else None,
+            "ticket_id": str(ticket.id) if ticket is not None else None,
             "kind": kind.value,
             "mime": mime,
             "size_bytes": len(content),
