@@ -86,4 +86,42 @@ class ServiceContractTest {
         assertEquals("ANITA-CT-64", model.productCode)
         assertTrue(model.websitePublished)
     }
+
+    @Test
+    fun decodesCompletionAndFeedbackState() {
+        val ticket = json.decodeFromString<TicketOut>(
+            """
+            {
+              "id": "ticket-1",
+              "code": "TKT-2026-ABCD1234",
+              "status": "completed",
+              "verification_status": "verified",
+              "completion_notes": "Replaced the filter.",
+              "feedback_rating": 5,
+              "feedback_text": "Quick service."
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals("verified", ticket.verificationStatus)
+        assertEquals("Replaced the filter.", ticket.completionNotes)
+        assertEquals(5, ticket.feedbackRating)
+        assertEquals("Quick service.", ticket.feedbackText)
+    }
+
+    @Test
+    fun decodesVerificationAndMaterialResponses() {
+        val issued = json.decodeFromString<VerificationIssueResponse>(
+            """{"ticket_id":"ticket-1","code":"123456","expires_at":"2026-11-01T10:00:00Z","max_attempts":3,"delivery":"show_to_owner"}""",
+        )
+        val material = json.decodeFromString<MaterialTxnOut>(
+            """{"id":"txn-1","material_id":"material-1","material_code":"FILTER-CT-01","material_name":"CT filter","transaction_type":"used","quantity":2.0,"unit":"pcs","status":"approved","submitted_by_name":"Field User","created_at":"2026-11-01T09:00:00Z"}""",
+        )
+
+        assertEquals("123456", issued.code)
+        assertEquals("show_to_owner", issued.delivery)
+        assertEquals("FILTER-CT-01", material.materialCode)
+        assertEquals(2.0, material.quantity, 0.001)
+        assertEquals("approved", material.status)
+    }
 }

@@ -121,4 +121,62 @@ interface FieldApi {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: TicketDecision,
     ): TicketOut
+
+    @PATCH("v1/tickets/{id}/status")
+    suspend fun updateTicketStatus(
+        @Path("id") ticketId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: TicketStatusUpdate,
+    ): TicketOut
+
+    @GET("v1/materials")
+    suspend fun materials(
+        @Query("q") query: String?,
+        @Query("limit") limit: Int = 50,
+    ): MaterialList
+
+    @GET("v1/tickets/{id}/materials")
+    suspend fun ticketMaterials(@Path("id") ticketId: String): MaterialTxnList
+
+    @POST("v1/tickets/{id}/materials")
+    suspend fun addTicketMaterial(
+        @Path("id") ticketId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: MaterialTxnCreate,
+    ): MaterialTxnOut
+
+    @Multipart
+    @POST("v1/tickets/{id}/attachments")
+    suspend fun uploadTicketAttachment(
+        @Path("id") ticketId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Part("kind") kind: RequestBody,
+        @Part file: MultipartBody.Part,
+    ): AttachmentOut
+
+    @GET("v1/tickets/{id}/verification")
+    suspend fun ticketVerification(@Path("id") ticketId: String): VerificationStatusOut
+
+    @POST("v1/tickets/{id}/verification")
+    suspend fun issueTicketVerification(@Path("id") ticketId: String): VerificationIssueResponse
+
+    @POST("v1/tickets/{id}/verify-code")
+    suspend fun verifyTicketCode(
+        @Path("id") ticketId: String,
+        @Body body: VerificationVerifyRequest,
+    ): VerificationVerifyResponse
+
+    @POST("v1/tickets/{id}/complete")
+    suspend fun completeTicket(
+        @Path("id") ticketId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: TicketCompleteRequest,
+    ): TicketOut
+
+    @POST("v1/tickets/{id}/feedback")
+    suspend fun ticketFeedback(
+        @Path("id") ticketId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: TicketFeedbackRequest,
+    ): TicketOut
 }

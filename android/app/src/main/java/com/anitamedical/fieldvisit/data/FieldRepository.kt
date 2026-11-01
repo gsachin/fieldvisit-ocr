@@ -136,4 +136,80 @@ class FieldRepository(
         idempotencyKey = UUID.randomUUID().toString(),
         body = TicketDecision(decision = decision, comment = comment),
     )
+
+    suspend fun updateTicketStatus(ticketId: String, status: String): TicketOut =
+        api.updateTicketStatus(
+            ticketId = ticketId,
+            idempotencyKey = UUID.randomUUID().toString(),
+            body = TicketStatusUpdate(status = status),
+        )
+
+    suspend fun materials(query: String): List<MaterialOut> =
+        api.materials(query = query.trim().ifBlank { null }).items
+
+    suspend fun ticketMaterials(ticketId: String): List<MaterialTxnOut> =
+        api.ticketMaterials(ticketId).items
+
+    suspend fun addTicketMaterial(
+        ticketId: String,
+        request: MaterialTxnCreate,
+    ): MaterialTxnOut = api.addTicketMaterial(
+        ticketId = ticketId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = request,
+    )
+
+    suspend fun uploadTicketAttachment(
+        ticketId: String,
+        imagePath: String,
+        kind: String,
+    ): AttachmentOut {
+        val file = File(imagePath)
+        check(file.exists()) { "The selected image is no longer on the device." }
+        val mime = when (file.extension.lowercase()) {
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "pdf" -> "application/pdf"
+            else -> "image/jpeg"
+        }
+        val body = file.asRequestBody(mime.toMediaType())
+        val part = MultipartBody.Part.createFormData("file", file.name, body)
+        return api.uploadTicketAttachment(
+            ticketId = ticketId,
+            idempotencyKey = UUID.randomUUID().toString(),
+            kind = kind.toRequestBody("text/plain".toMediaType()),
+            file = part,
+        )
+    }
+
+    suspend fun ticketVerification(ticketId: String): VerificationStatusOut =
+        api.ticketVerification(ticketId)
+
+    suspend fun issueTicketVerification(ticketId: String): VerificationIssueResponse =
+        api.issueTicketVerification(ticketId)
+
+    suspend fun verifyTicketCode(
+        ticketId: String,
+        code: String,
+    ): VerificationVerifyResponse = api.verifyTicketCode(
+        ticketId = ticketId,
+        body = VerificationVerifyRequest(code = code),
+    )
+
+    suspend fun completeTicket(ticketId: String, notes: String): TicketOut =
+        api.completeTicket(
+            ticketId = ticketId,
+            idempotencyKey = UUID.randomUUID().toString(),
+            body = TicketCompleteRequest(completionNotes = notes),
+        )
+
+    suspend fun submitFeedback(
+        ticketId: String,
+        rating: Int,
+        text: String?,
+    ): TicketOut = api.ticketFeedback(
+        ticketId = ticketId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = TicketFeedbackRequest(rating = rating, text = text),
+    )
 }

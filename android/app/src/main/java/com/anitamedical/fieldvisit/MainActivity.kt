@@ -23,8 +23,12 @@ import com.anitamedical.fieldvisit.ui.auth.LoginScreen
 import com.anitamedical.fieldvisit.ui.capture.CaptureScreen
 import com.anitamedical.fieldvisit.ui.centre.CentreDraftViewModel
 import com.anitamedical.fieldvisit.ui.centre.CentreReviewScreen
+import com.anitamedical.fieldvisit.ui.completion.CompletionScreen
+import com.anitamedical.fieldvisit.ui.completion.CompletionViewModel
 import com.anitamedical.fieldvisit.ui.equipment.EquipmentDraftViewModel
 import com.anitamedical.fieldvisit.ui.home.FieldHomeScreen
+import com.anitamedical.fieldvisit.ui.inventory.MaterialScreen
+import com.anitamedical.fieldvisit.ui.inventory.MaterialViewModel
 import com.anitamedical.fieldvisit.ui.proposals.ProposalsScreen
 import com.anitamedical.fieldvisit.ui.service.EquipmentReviewScreen
 import com.anitamedical.fieldvisit.ui.service.NO_EQUIPMENT
@@ -42,6 +46,8 @@ class MainActivity : ComponentActivity() {
     private val draftViewModel: CentreDraftViewModel by viewModels()
     private val equipmentDraftViewModel: EquipmentDraftViewModel by viewModels()
     private val serviceViewModel: ServiceViewModel by viewModels()
+    private val materialViewModel: MaterialViewModel by viewModels()
+    private val completionViewModel: CompletionViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,6 +71,8 @@ class MainActivity : ComponentActivity() {
                                 draftViewModel = draftViewModel,
                                 equipmentDraftViewModel = equipmentDraftViewModel,
                                 serviceViewModel = serviceViewModel,
+                                materialViewModel = materialViewModel,
+                                completionViewModel = completionViewModel,
                             )
                         }
                     }
@@ -90,6 +98,8 @@ private fun FieldNavHost(
     draftViewModel: CentreDraftViewModel,
     equipmentDraftViewModel: EquipmentDraftViewModel,
     serviceViewModel: ServiceViewModel,
+    materialViewModel: MaterialViewModel,
+    completionViewModel: CompletionViewModel,
 ) {
     val navController = rememberNavController()
     val uiState by draftViewModel.uiState.collectAsStateWithLifecycle()
@@ -241,7 +251,37 @@ private fun FieldNavHost(
                 ticketId = ticketId,
                 isApprover = isApprover,
                 onBack = { navController.popBackStack() },
+                onAddMaterial = {
+                    navController.navigate("ticket/$ticketId/material")
+                },
+                onCompleteVisit = {
+                    navController.navigate("ticket/$ticketId/complete")
+                },
                 viewModel = serviceViewModel,
+            )
+        }
+        composable("ticket/{ticketId}/material") { backStackEntry ->
+            val ticketId = backStackEntry.arguments?.getString("ticketId").orEmpty()
+            MaterialScreen(
+                ticketId = ticketId,
+                viewModel = materialViewModel,
+                onBack = { navController.popBackStack() },
+                onSaved = {
+                    serviceViewModel.loadTicket(ticketId)
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable("ticket/{ticketId}/complete") { backStackEntry ->
+            val ticketId = backStackEntry.arguments?.getString("ticketId").orEmpty()
+            CompletionScreen(
+                ticketId = ticketId,
+                viewModel = completionViewModel,
+                onBack = { navController.popBackStack() },
+                onCompleted = {
+                    serviceViewModel.loadTicket(ticketId)
+                    navController.popBackStack()
+                },
             )
         }
         composable("settings") {

@@ -154,6 +154,10 @@ data class TicketOut(
     @SerialName("approval_state") val approvalState: String = "pending",
     @SerialName("manager_user_id") val managerUserId: String? = null,
     val summary: String? = null,
+    @SerialName("completion_notes") val completionNotes: String? = null,
+    @SerialName("feedback_rating") val feedbackRating: Int? = null,
+    @SerialName("feedback_text") val feedbackText: String? = null,
+    @SerialName("verification_status") val verificationStatus: String = "not_issued",
     val location: LocationOut? = null,
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("submitted_at") val submittedAt: String? = null,
@@ -175,4 +179,115 @@ data class TicketDecision(
     val decision: String,
     val comment: String? = null,
     @SerialName("reviewer_phone") val reviewerPhone: String? = null,
+)
+
+@Serializable
+data class TicketStatusUpdate(
+    val status: String,
+    val note: String? = null,
+)
+
+@Serializable
+data class MaterialOut(
+    val id: String,
+    val code: String,
+    val name: String,
+    val unit: String,
+    val active: Boolean = true,
+    @SerialName("default_stock_location") val defaultStockLocation: String? = null,
+)
+
+@Serializable
+data class MaterialList(
+    val items: List<MaterialOut> = emptyList(),
+)
+
+@Serializable
+data class MaterialTxnCreate(
+    @SerialName("material_id") val materialId: String,
+    @SerialName("transaction_type") val transactionType: String,
+    val quantity: Double,
+    val unit: String? = null,
+    val reason: String? = null,
+    @SerialName("evidence_attachment_id") val evidenceAttachmentId: String? = null,
+    @SerialName("stock_location") val stockLocation: String? = null,
+)
+
+@Serializable
+data class MaterialTxnOut(
+    val id: String,
+    @SerialName("ticket_id") val ticketId: String? = null,
+    @SerialName("ticket_code") val ticketCode: String? = null,
+    @SerialName("material_id") val materialId: String = "",
+    @SerialName("material_code") val materialCode: String? = null,
+    @SerialName("material_name") val materialName: String? = null,
+    @SerialName("transaction_type") val transactionType: String = "used",
+    val quantity: Double = 0.0,
+    val unit: String = "",
+    val reason: String? = null,
+    @SerialName("evidence_attachment_id") val evidenceAttachmentId: String? = null,
+    val status: String = "proposed",
+    @SerialName("submitted_by_name") val submittedByName: String? = null,
+    @SerialName("approved_by_name") val approvedByName: String? = null,
+    @SerialName("approved_at") val approvedAt: String? = null,
+    @SerialName("stock_location") val stockLocation: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class MaterialTxnList(
+    val items: List<MaterialTxnOut> = emptyList(),
+)
+
+@Serializable
+data class TicketCompleteRequest(
+    @SerialName("completion_notes") val completionNotes: String,
+)
+
+@Serializable
+data class TicketFeedbackRequest(
+    val rating: Int,
+    val text: String? = null,
+)
+
+@Serializable
+data class VerificationIssueResponse(
+    @SerialName("ticket_id") val ticketId: String,
+    val code: String,
+    @SerialName("expires_at") val expiresAt: String = "",
+    @SerialName("max_attempts") val maxAttempts: Int = 3,
+    val delivery: String = "show_to_owner",
+)
+
+@Serializable
+data class VerificationStatusOut(
+    @SerialName("ticket_id") val ticketId: String = "",
+    val status: String = "not_issued",
+    val attempts: Int = 0,
+    @SerialName("max_attempts") val maxAttempts: Int = 3,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("verified_at") val verifiedAt: String? = null,
+)
+
+@Serializable
+data class VerificationVerifyRequest(
+    val code: String,
+)
+
+@Serializable
+data class VerificationVerifyResponse(
+    @SerialName("ticket_id") val ticketId: String = "",
+    val verified: Boolean = false,
+    val result: String = "",
+    @SerialName("attempts_remaining") val attemptsRemaining: Int = 0,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("allowed_actions") val allowedActions: List<String> = emptyList(),
+)
+
+@Serializable
+data class ProblemBody(
+    val detail: String? = null,
+    val code: String? = null,
+    val title: String? = null,
+    @SerialName("missing_fields") val missingFields: List<String> = emptyList(),
 )

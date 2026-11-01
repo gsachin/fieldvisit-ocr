@@ -8,7 +8,8 @@ Sign in → Home → Capture (CameraX + ML Kit) → submission + photo upload
 
 Home → Service visit → approved centre → equipment or nameplate capture
        → review + model lookup → save equipment → service ticket
-       → manager approval → ticket history
+       → manager approval → start visit → materials + evidence
+       → owner code → completion → feedback
 ```
 
 ## Build
@@ -63,6 +64,10 @@ Sign in with the phone number and password. The app stores the JWT and sends
   manual fallback, model-master search and equipment save.
 - Service ticket creation with service purpose, optional location and status.
 - My tickets, ticket history and manager approve/reject/return in the app.
+- Start visit, material master search, material line items with material-slip
+  upload, and proposed status until inventory approval.
+- Completion notes, completion-evidence upload, six-digit owner code issue and
+  verification, the completion gate and post-completion feedback.
 - Legacy visit/card screens remain in the source but are not in navigation.
 
 ## Architecture
@@ -79,7 +84,9 @@ app/src/main/java/com/anitamedical/fieldvisit/
   ui/centre/                   centre form, review screen, draft/view model
   ui/proposals/                my proposals
   ui/equipment/                nameplate draft, review form
-  ui/service/                  centre search, centre service, tickets
+  ui/service/                  centre search, centre service, tickets, feedback
+  ui/inventory/                material master search and material line items
+  ui/completion/               notes, evidence, owner code and completion
   ui/settings/                 server URL, connection test, sign out
   ocr/OcrService.kt            ML Kit Latin + Devanagari
   location/LocationService.kt  FusedLocation + Geocoder
@@ -96,20 +103,20 @@ retained for the retired card flow; the new navigation does not use them.
   queue is the next client increment.
 - Password sign-in today; OTP and push notifications are not implemented.
 - ML Kit covers Latin and Devanagari; other scripts need a server fallback.
-- Equipment and tickets (step 4) are implemented. Materials, owner-code
-  verification, completion and feedback (step 5) and reports/catalogue
-  (step 6) are not.
+- Steps 4 and 5 are implemented. Inventory approval happens in the dashboard;
+  the field app sees the proposed/approved status. Owner codes are shown once
+  in the app for the owner to read back; SMS/push delivery is required before
+  production. Reports/catalogue (step 6) are not implemented.
 
 ## Verify
 
 ```bash
-./gradlew :app:testDebugUnitTest   # 24 tests
+./gradlew :app:testDebugUnitTest   # 30 tests
 ./gradlew :app:assembleDebug
 ```
 
 Emulator flow verified on 1 November 2026 against the local API for the
-centre flow (sign in, camera capture, extraction fallback, centre review,
-proposal submission, My proposals) and for entry into the service-visit flow
-(approved-centre search, centre equipment screen). Nameplate capture, ticket
-creation and approval are covered by Android unit tests, API contract tests
-and the backend suite; a full device walkthrough is the next verification pass.
+centre flow, service visit, ticket creation/approval, start visit, material
+proposal, completion evidence, owner-code verification, the completion gate,
+material approval and feedback. Nameplate OCR with a real plate remains the
+next device verification pass.

@@ -244,12 +244,5 @@ data class ChangeRequestList(
     @SerialName("next_cursor") val nextCursor: String? = null,
 )
 
-@Serializable
-data class ProblemBody(
-    val detail: String? = null,
-    val code: String? = null,
-    val title: String? = null,
-)
-
 // Kept for a future typed patch payload; the API accepts any JSON object.
 typealias PatchData = JsonObject

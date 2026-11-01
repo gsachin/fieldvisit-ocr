@@ -8,6 +8,7 @@ import com.anitamedical.fieldvisit.data.CentreOut
 import com.anitamedical.fieldvisit.data.EquipmentModelOut
 import com.anitamedical.fieldvisit.data.EquipmentOut
 import com.anitamedical.fieldvisit.data.LocationInput
+import com.anitamedical.fieldvisit.data.MaterialTxnOut
 import com.anitamedical.fieldvisit.data.ServiceTypeOut
 import com.anitamedical.fieldvisit.data.TicketCreate
 import com.anitamedical.fieldvisit.data.TicketOut
@@ -79,6 +80,18 @@ data class TicketDetailUiState(
     val error: String? = null,
 )
 
+data class TicketMaterialsUiState(
+    val loading: Boolean = true,
+    val items: List<MaterialTxnOut> = emptyList(),
+    val error: String? = null,
+)
+
+data class FeedbackUiState(
+    val saving: Boolean = false,
+    val submitted: Boolean = false,
+    val error: String? = null,
+)
+
 class ServiceViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as AnitaApp).container
     private val repository = container.fieldRepository
@@ -106,6 +119,12 @@ class ServiceViewModel(application: Application) : AndroidViewModel(application)
 
     private val _ticketDetail = MutableStateFlow(TicketDetailUiState())
     val ticketDetail = _ticketDetail.asStateFlow()
+
+    private val _ticketMaterials = MutableStateFlow(TicketMaterialsUiState())
+    val ticketMaterials = _ticketMaterials.asStateFlow()
+
+    private val _feedback = MutableStateFlow(FeedbackUiState())
+    val feedback = _feedback.asStateFlow()
 
     private val _location = MutableStateFlow(LocationUiState())
     val location = _location.asStateFlow()
@@ -262,13 +281,19 @@ class ServiceViewModel(application: Application) : AndroidViewModel(application)
     fun loadTicket(ticketId: String) {
         viewModelScope.launch {
             _ticketDetail.value = TicketDetailUiState(loading = true)
-            runCatching { repository.ticket(ticketId) }
-                .onSuccess {
-                    _ticketDetail.value = TicketDetailUiState(ticket = it)
-                }
-                .onFailure {
-                    _ticketDetail.value = TicketDetailUiState(error = it.userMessage())
-                }
+            _ticketMaterials.value = TicketMaterialsUiState(loading = true)
+            val ticket = runCatching { repository.ticket(ticketId) }
+            val materials = runCatching { repository.ticketMaterials(ticketId) }
+            _ticketDetail.value = ticket.fold(
+                onSuccess = { TicketDetailUiState(ticket = it) },
+                onFailure = { TicketDetailUiState(error = it.userMessage()) },
+            )
+            _ticketMaterials.value = materials.fold(
+                onSuccess = { TicketMaterialsUiState(loading = false, items = it) },
+                onFailure = {
+                    TicketMaterialsUiState(loading = false, error = it.userMessage())
+                },
+            )
         }
     }
 
@@ -311,5 +336,54 @@ class ServiceViewModel(application: Application) : AndroidViewModel(application)
                 label = container.locationService.describe(fix.latitude, fix.longitude),
             )
         }
+    }
+
+    fun startTicket(ticketId: String) {
+        if (_ticketDetail.value.saving) return
+        viewModelScope.launch {
+            _ticketDetail.value = _ticketDetail.value.copy(saving = true, error = null)
+            runCatching { repository.updateTicketStatus(ticketId, "in_progress") }
+                .onSuccess { ticket ->
+                    _ticketDetail.value = TicketDetailUiState(ticket = ticket)
+                    val materials = runCatching { repository.ticketMaterials(ticketId) }
+                    _ticketMaterials.value = TicketMaterialsUiState(
+                        loading = false,
+                        items = materials.getOrDefault(emptyList()),
+                    )
+                }
+                .onFailure { error ->
+                    _ticketDetail.value = _ticketDetail.value.copy(
+                        saving = false,
+                        error = error.userMessage(),
+                    )
+                }
+        }
+    }
+
+    fun submitFeedback(ticketId: String, rating: Int, text: String) {
+        if (_feedback.value.saving) return
+        if (rating !in 1..5) {
+            _feedback.value = FeedbackUiState(error = "Choose a rating from 1 to 5.")
+            return
+        }
+        viewModelScope.launch {
+            _feedback.value = FeedbackUiState(saving = true)
+            runCatching {
+                repository.submitFeedback(
+                    ticketId = ticketId,
+                    rating = rating,
+                    text = text.trim().ifBlank { null },
+                )
+            }.onSuccess { ticket ->
+                _ticketDetail.value = TicketDetailUiState(ticket = ticket)
+                _feedback.value = FeedbackUiState(submitted = true)
+            }.onFailure {
+                _feedback.value = FeedbackUiState(error = it.userMessage())
+            }
+        }
+    }
+
+    fun clearFeedback() {
+        _feedback.value = FeedbackUiState()
     }
 }

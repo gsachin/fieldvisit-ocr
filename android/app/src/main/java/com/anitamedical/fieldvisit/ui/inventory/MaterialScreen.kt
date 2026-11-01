@@ -1,0 +1,277 @@
+package com.anitamedical.fieldvisit.ui.inventory
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anitamedical.fieldvisit.util.copyEvidenceToCache
+import com.anitamedical.fieldvisit.ui.components.AnitaCard
+import com.anitamedical.fieldvisit.ui.components.AnitaTextField
+import com.anitamedical.fieldvisit.ui.components.AnitaTopBar
+import com.anitamedical.fieldvisit.ui.components.PrimaryButton
+import com.anitamedical.fieldvisit.ui.components.SecondaryButton
+import com.anitamedical.fieldvisit.ui.components.SectionLabel
+import com.anitamedical.fieldvisit.ui.components.WarningBanner
+import java.io.File
+
+private val TRANSACTION_TYPES = listOf(
+    "used",
+    "damaged",
+    "returned",
+    "replaced",
+    "adjustment",
+)
+
+@Composable
+fun MaterialScreen(
+    ticketId: String,
+    viewModel: MaterialViewModel,
+    onBack: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val search by viewModel.search.collectAsStateWithLifecycle()
+    val submit by viewModel.submit.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
+    var form by remember { mutableStateOf(MaterialForm()) }
+    var pickerError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(ticketId) {
+        viewModel.clear()
+        viewModel.search("")
+    }
+    LaunchedEffect(submit.saved?.id) {
+        if (submit.saved != null) {
+            viewModel.consumeSaved()
+            onSaved()
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val path = copyEvidenceToCache(context, uri)
+        if (path == null) {
+            pickerError = "Could not read that image. Try another photo."
+        } else {
+            pickerError = null
+            viewModel.attachEvidence(path)
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            AnitaTopBar(
+                title = "Add material",
+                subtitle = "Stock used, damaged or returned on this visit",
+                onBack = onBack,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                AnitaCard {
+                    SectionLabel("Material")
+                    Spacer(Modifier.height(8.dp))
+                    if (form.selected == null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AnitaTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                label = "Search material",
+                                modifier = Modifier.weight(1f),
+                                placeholder = "Code or name",
+                            )
+                            Button(
+                                onClick = { viewModel.search(query) },
+                                modifier = Modifier.height(56.dp),
+                            ) {
+                                Text("Find")
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        when {
+                            search.loading -> CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                            )
+                            search.error != null -> WarningBanner(search.error.orEmpty())
+                            search.items.isEmpty() -> Text(
+                                text = "No materials matched.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            else -> search.items.forEach { material ->
+                                TextButton(
+                                    onClick = { form = form.copy(selected = material) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            text = material.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        Text(
+                                            text = "${material.code} · ${material.unit}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val material = form.selected
+                        Text(
+                            text = material?.name.orEmpty(),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "${material?.code.orEmpty()} · ${material?.unit.orEmpty()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        TextButton(onClick = { form = form.copy(selected = null) }) {
+                            Text("Choose another material")
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    AnitaTextField(
+                        value = form.quantity,
+                        onValueChange = { form = form.copy(quantity = it) },
+                        label = "Quantity",
+                        keyboardType = KeyboardType.Decimal,
+                        supportingText = form.selected?.let { "Unit: ${it.unit}" },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Movement",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    TRANSACTION_TYPES.forEach { type ->
+                        FilterChip(
+                            selected = form.transactionType == type,
+                            onClick = { form = form.copy(transactionType = type) },
+                            label = {
+                                Text(type.replaceFirstChar { it.uppercase() })
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    AnitaTextField(
+                        value = form.reason,
+                        onValueChange = { form = form.copy(reason = it) },
+                        label = "Reason (optional)",
+                        singleLine = false,
+                    )
+                }
+            }
+
+            item {
+                AnitaCard {
+                    SectionLabel("Material slip")
+                    Spacer(Modifier.height(8.dp))
+                    val evidencePath = submit.evidencePath
+                    Text(
+                        text = evidencePath?.let { File(it).name }
+                            ?: "No material slip attached.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    pickerError?.let {
+                        Spacer(Modifier.height(6.dp))
+                        WarningBanner(it)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(
+                        text = if (evidencePath == null) {
+                            "Attach material slip"
+                        } else {
+                            "Replace material slip"
+                        },
+                        onClick = {
+                            picker.launch(
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
+                            )
+                        },
+                    )
+                    if (evidencePath != null) {
+                        TextButton(onClick = viewModel::clearEvidence) {
+                            Text("Remove")
+                        }
+                    }
+                }
+            }
+
+            submit.error?.let { message ->
+                item { WarningBanner(message) }
+            }
+
+            item {
+                PrimaryButton(
+                    text = "Add material",
+                    onClick = { viewModel.submit(ticketId, form) },
+                    enabled = form.selected != null && form.quantityValue() != null,
+                    loading = submit.saving,
+                )
+            }
+
+            item {
+                Text(
+                    text = "The movement is proposed. An inventory user must approve it before stock changes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}

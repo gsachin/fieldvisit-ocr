@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anitamedical.fieldvisit.data.CentreOut
 import com.anitamedical.fieldvisit.data.EquipmentOut
+import com.anitamedical.fieldvisit.data.MaterialTxnOut
 import com.anitamedical.fieldvisit.data.TicketEventOut
 import com.anitamedical.fieldvisit.data.TicketOut
 import com.anitamedical.fieldvisit.ui.components.AnitaCard
@@ -760,12 +761,21 @@ fun TicketDetailScreen(
     ticketId: String,
     isApprover: Boolean,
     onBack: () -> Unit,
+    onAddMaterial: () -> Unit,
+    onCompleteVisit: () -> Unit,
     viewModel: ServiceViewModel,
 ) {
     val state by viewModel.ticketDetail.collectAsStateWithLifecycle()
+    val materials by viewModel.ticketMaterials.collectAsStateWithLifecycle()
+    val feedbackState by viewModel.feedback.collectAsStateWithLifecycle()
     var comment by rememberSaveable { mutableStateOf("") }
+    var rating by rememberSaveable { mutableStateOf(0) }
+    var feedbackText by rememberSaveable { mutableStateOf("") }
 
-    LaunchedEffect(ticketId) { viewModel.loadTicket(ticketId) }
+    LaunchedEffect(ticketId) {
+        viewModel.clearFeedback()
+        viewModel.loadTicket(ticketId)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -815,12 +825,84 @@ fun TicketDetailScreen(
                         InfoRow("Equipment", ticket.equipmentLabel ?: "Not linked")
                         Spacer(Modifier.height(8.dp))
                         InfoRow("Raised by", ticket.visitorName ?: "—")
+                        Spacer(Modifier.height(8.dp))
+                        InfoRow(
+                            "Owner verification",
+                            displayStatus(ticket.verificationStatus),
+                        )
                         if (!ticket.summary.isNullOrBlank()) {
                             Spacer(Modifier.height(8.dp))
                             InfoRow("Visit note", ticket.summary)
                         }
                         Spacer(Modifier.height(8.dp))
                         InfoRow("Raised", formatDate(ticket.createdAt))
+                    }
+                }
+
+                item {
+                    AnitaCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SectionLabel("Materials")
+                            if (ticket.status == "in_progress") {
+                                TextButton(onClick = onAddMaterial) {
+                                    Text("Add")
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        when {
+                            materials.loading -> CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                            )
+                            materials.error != null -> {
+                                WarningBanner(materials.error.orEmpty())
+                            }
+                            materials.items.isEmpty() -> Text(
+                                text = "No materials recorded for this visit.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            else -> materials.items.forEach { material ->
+                                MaterialRow(material)
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                    }
+                }
+
+                if (ticket.status == "approved") {
+                    item {
+                        PrimaryButton(
+                            text = "Start visit",
+                            onClick = { viewModel.startTicket(ticketId) },
+                            loading = state.saving,
+                        )
+                    }
+                }
+
+                if (ticket.status == "in_progress") {
+                    item {
+                        PrimaryButton(
+                            text = "Complete visit",
+                            onClick = onCompleteVisit,
+                        )
+                    }
+                }
+
+                if (!ticket.completionNotes.isNullOrBlank()) {
+                    item {
+                        AnitaCard {
+                            SectionLabel("Completion notes")
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = ticket.completionNotes.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                 }
 
@@ -879,6 +961,64 @@ fun TicketDetailScreen(
                     }
                 }
 
+                if (ticket.status == "completed") {
+                    item {
+                        AnitaCard {
+                            SectionLabel("Feedback")
+                            Spacer(Modifier.height(8.dp))
+                            if (ticket.feedbackRating != null) {
+                                Text(
+                                    text = "Rated ${ticket.feedbackRating} out of 5",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                ticket.feedbackText?.takeIf { it.isNotBlank() }?.let {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(text = it, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            } else {
+                                Text(
+                                    text = "Ask the centre contact how the visit went.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    (1..5).forEach { score ->
+                                        FilterChip(
+                                            selected = rating == score,
+                                            onClick = { rating = score },
+                                            label = { Text("$score") },
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                AnitaTextField(
+                                    value = feedbackText,
+                                    onValueChange = { feedbackText = it },
+                                    label = "Comment (optional)",
+                                    singleLine = false,
+                                )
+                                feedbackState.error?.let {
+                                    Spacer(Modifier.height(8.dp))
+                                    WarningBanner(it)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                PrimaryButton(
+                                    text = "Send feedback",
+                                    onClick = {
+                                        viewModel.submitFeedback(
+                                            ticketId,
+                                            rating,
+                                            feedbackText,
+                                        )
+                                    },
+                                    enabled = rating in 1..5,
+                                    loading = feedbackState.saving,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item { SectionLabel("History") }
 
                 if (ticket.events.isEmpty()) {
@@ -896,6 +1036,38 @@ fun TicketDetailScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MaterialRow(material: MaterialTxnOut) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = material.materialName
+                    ?: material.materialCode
+                    ?: "Material",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = "${displayStatus(material.transactionType)} · " +
+                    "${material.quantity} ${material.unit}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        StatusPill(
+            text = displayStatus(material.status),
+            tone = when (material.status) {
+                "approved" -> Tone.Success
+                "rejected" -> Tone.Danger
+                else -> Tone.Warning
+            },
+        )
     }
 }
 
@@ -942,6 +1114,14 @@ private fun eventLabel(eventType: String): String = when (eventType) {
     "ticket.approve" -> "Approved"
     "ticket.reject" -> "Rejected"
     "ticket.return" -> "Returned for correction"
+    "ticket.material_proposed" -> "Material proposed"
+    "ticket.material_approve" -> "Material approved"
+    "ticket.material_reject" -> "Material rejected"
+    "ticket.verification_issued" -> "Owner code issued"
+    "ticket.verification_verified" -> "Owner verified"
+    "ticket.verification_failed" -> "Owner verification failed"
+    "ticket.completed" -> "Visit completed"
+    "ticket.feedback" -> "Feedback received"
     else -> eventType.removePrefix("ticket.").replace('_', ' ')
         .replaceFirstChar { it.uppercase() }
 }
