@@ -1,0 +1,229 @@
+from __future__ import annotations
+
+import hashlib
+import uuid
+
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, Response
+from sqlalchemy.orm import Session
+
+from app.api import idempotency
+from app.api.deps import resolve_actor
+from app.api.errors import not_found
+from app.db.models import Attachment
+from app.db.models.enums import AttachmentKind
+from app.db.session import get_db
+from app.api_schemas.extraction import CentreExtractRequest, CentreExtractResponse
+from app.api_schemas.submissions import (
+    AttachmentOut,
+    SubmissionCreate,
+    SubmissionOut,
+    SubmissionPatch,
+)
+from app.services import extraction as extraction_service
+from app.services import submissions as submission_service
+
+router = APIRouter(prefix="/submissions", tags=["submissions"])
+attachments_router = APIRouter(prefix="/attachments", tags=["attachments"])
+
+
+@router.post("", response_model=SubmissionOut, status_code=201)
+def create_submission(
+    payload: SubmissionCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db, "submissions.create", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    submission, duplicate_message = submission_service.create(
+        db, payload, request_id=getattr(request.state, "request_id", None)
+    )
+    result = submission_service.serialize(submission)
+    status_code = 200 if duplicate_message else 201
+    idempotency.save_result(
+        db,
+        "submissions.create",
+        key,
+        body,
+        status_code,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    if duplicate_message:
+        return JSONResponse(
+            status_code=200,
+            content=jsonable_encoder(result),
+            headers={"Idempotent-Replay": "true"},
+        )
+    return result
+
+
+@router.get("/{submission_id}", response_model=SubmissionOut)
+def get_submission(submission_id: uuid.UUID, db: Session = Depends(get_db)):
+    submission = submission_service.get(db, submission_id)
+    return submission_service.serialize(submission)
+
+
+@router.patch("/{submission_id}", response_model=SubmissionOut)
+def patch_submission(
+    submission_id: uuid.UUID,
+    payload: SubmissionPatch,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db, "submissions.patch", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    submission = submission_service.get(db, submission_id)
+    submission = submission_service.patch(
+        db,
+        submission,
+        payload.data,
+        payload.warnings,
+        actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = submission_service.serialize(submission)
+    idempotency.save_result(
+        db,
+        "submissions.patch",
+        key,
+        body,
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.post("/{submission_id}/attachments", response_model=AttachmentOut, status_code=201)
+async def upload_attachment(
+    submission_id: uuid.UUID,
+    request: Request,
+    kind: AttachmentKind = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    submission = submission_service.get(db, submission_id)
+
+    content = await file.read()
+    sha = hashlib.sha256(content).hexdigest()
+    body = {"submission_id": str(submission_id), "kind": kind.value, "sha256": sha}
+
+    key = idempotency.idempotency_key(request)
+    replay = idempotency.get_replay(
+        db, "attachments.upload", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    attachment, _duplicate = submission_service.add_attachment(
+        db,
+        submission,
+        kind=kind,
+        content=content,
+        filename=file.filename,
+        mime=file.content_type or "application/octet-stream",
+        storage=request.app.state.storage,
+        max_bytes=settings.ocr_max_bytes,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = submission_service.serialize_attachment(attachment)
+    status_code = 200 if _duplicate else 201
+    idempotency.save_result(
+        db,
+        "attachments.upload",
+        key,
+        body,
+        status_code,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.post("/{submission_id}/extract", response_model=CentreExtractResponse)
+async def extract_submission(
+    submission_id: uuid.UUID,
+    request: Request,
+    extract_request: CentreExtractRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    extract_request = extract_request or CentreExtractRequest()
+    key = idempotency.idempotency_key(request)
+    body = {"submission_id": str(submission_id), **extract_request.model_dump(mode="json")}
+    replay = idempotency.get_replay(
+        db, "submissions.extract", key, body, settings.idempotency_ttl_hours
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    submission = submission_service.get(db, submission_id)
+    result = await extraction_service.extract_centre(
+        db,
+        submission,
+        document_type=extract_request.document_type,
+        locale=extract_request.locale,
+        llm=request.app.state.llm,
+        ocr=request.app.state.ocr,
+        storage=request.app.state.storage,
+        settings=settings,
+        actor_id=actor.id,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    response = CentreExtractResponse.model_validate(result).model_dump(mode="json")
+    idempotency.save_result(
+        db,
+        "submissions.extract",
+        key,
+        body,
+        200,
+        response,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return response
+
+
+@attachments_router.get("/{attachment_id}", response_model=AttachmentOut)
+def get_attachment(attachment_id: uuid.UUID, db: Session = Depends(get_db)):
+    attachment = db.get(Attachment, attachment_id)
+    if attachment is None:
+        raise not_found("Attachment")
+    return submission_service.serialize_attachment(attachment)
+
+
+@attachments_router.get("/{attachment_id}/content")
+def get_attachment_content(
+    attachment_id: uuid.UUID,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    attachment = db.get(Attachment, attachment_id)
+    if attachment is None:
+        raise not_found("Attachment")
+    content = request.app.state.storage.read(attachment.storage_key)
+    return Response(content=content, media_type=attachment.mime)

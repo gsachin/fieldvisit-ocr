@@ -1,0 +1,261 @@
+from __future__ import annotations
+
+import hashlib
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.errors import AppError, conflict, forbidden, not_found, validation_error
+from app.db.models import Attachment, Submission, SubmissionStatus, User, UserStatus
+from app.db.models.enums import AttachmentKind, SubmissionKind
+from app.api_schemas.submissions import SubmissionCreate
+from app.services import audit, identity
+
+ALLOWED_UPLOADS = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "application/pdf": ".pdf",
+}
+
+EDITABLE_STATUSES = {
+    SubmissionStatus.RECEIVED,
+    SubmissionStatus.EXTRACTED,
+    SubmissionStatus.CORRECTED,
+}
+
+
+def serialize(submission: Submission) -> dict[str, Any]:
+    location = None
+    if submission.location_lat is not None and submission.location_lon is not None:
+        location = {
+            "latitude": float(submission.location_lat),
+            "longitude": float(submission.location_lon),
+            "accuracy": (
+                float(submission.location_accuracy)
+                if submission.location_accuracy is not None
+                else None
+            ),
+            "shared_at": submission.location_shared_at,
+        }
+    return {
+        "id": submission.id,
+        "message_id": submission.message_id,
+        "sender_phone": submission.sender_phone,
+        "user_id": submission.user_id,
+        "kind": submission.kind.value,
+        "status": submission.status.value,
+        "raw_ocr": submission.raw_ocr,
+        "extraction": submission.extraction,
+        "warnings": submission.warnings or [],
+        "auto_fixes": submission.auto_fixes or [],
+        "missing_fields": submission.missing_fields or [],
+        "location": location,
+        "captured_at": submission.captured_at,
+        "received_at": submission.received_at,
+        "updated_at": submission.updated_at,
+    }
+
+
+def get(db: Session, submission_id: uuid.UUID) -> Submission:
+    submission = db.get(Submission, submission_id)
+    if submission is None:
+        raise not_found("Submission")
+    return submission
+
+
+def create(
+    db: Session,
+    payload: SubmissionCreate,
+    request_id: str | None = None,
+) -> tuple[Submission, bool]:
+    existing = db.scalar(
+        select(Submission).where(Submission.message_id == payload.message_id)
+    )
+    if existing is not None:
+        return existing, True
+
+    try:
+        sender = identity.normalize_phone(payload.sender_phone)
+    except ValueError as exc:
+        raise validation_error(
+            "Sender phone is not valid.",
+            fields=[{"field": "sender_phone", "message": str(exc)}],
+        ) from exc
+
+    user = identity.get_user_by_phone(db, sender)
+    if user is None:
+        raise conflict(
+            "USER_NOT_REGISTERED",
+            "The sender is not registered. Resolve or register the phone first.",
+            allowed_actions=["register"],
+        )
+    if user.status != UserStatus.ACTIVE:
+        raise forbidden("The sender account is not active.")
+
+    submission = Submission(
+        message_id=payload.message_id,
+        sender_phone=sender,
+        user_id=user.id,
+        kind=payload.kind,
+        status=SubmissionStatus.RECEIVED,
+        raw_ocr=payload.ocr_text,
+        captured_at=payload.captured_at,
+    )
+    if payload.location is not None:
+        submission.location_lat = Decimal(str(payload.location.latitude))
+        submission.location_lon = Decimal(str(payload.location.longitude))
+        if payload.location.accuracy is not None:
+            submission.location_accuracy = Decimal(str(payload.location.accuracy))
+        submission.location_shared_at = payload.location.shared_at
+
+    db.add(submission)
+    db.flush()
+    audit.record(
+        db,
+        entity="submission",
+        entity_id=submission.id,
+        action="submission.created",
+        actor_user_id=user.id,
+        after={
+            "message_id": submission.message_id,
+            "kind": submission.kind.value,
+            "sender_phone": submission.sender_phone,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(submission)
+    return submission, False
+
+
+def patch(
+    db: Session,
+    submission: Submission,
+    data: dict[str, Any],
+    warnings: list[str] | None,
+    actor: User,
+    request_id: str | None = None,
+) -> Submission:
+    if submission.status not in EDITABLE_STATUSES:
+        raise conflict(
+            "INVALID_STATE_TRANSITION",
+            f"A submission in status '{submission.status.value}' cannot be corrected.",
+            allowed_actions=["view_submission"],
+        )
+    if submission.user_id is not None and submission.user_id != actor.id:
+        raise forbidden("Only the submitting user can correct this submission.")
+    if not data and warnings is None:
+        raise validation_error("Provide at least one field to correct.")
+
+    previous_status = submission.status.value
+    before = dict(submission.extraction or {})
+    merged = {**before, **data}
+    submission.extraction = merged
+    if warnings is not None:
+        submission.warnings = warnings
+    submission.status = SubmissionStatus.CORRECTED
+
+    audit.record(
+        db,
+        entity="submission",
+        entity_id=submission.id,
+        action="submission.corrected",
+        actor_user_id=actor.id,
+        before={"extraction": before, "status": previous_status},
+        after={"extraction": merged, "status": submission.status.value},
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(submission)
+    return submission
+
+
+def serialize_attachment(attachment: Attachment) -> dict[str, Any]:
+    return {
+        "id": attachment.id,
+        "submission_id": attachment.submission_id,
+        "ticket_id": attachment.ticket_id,
+        "kind": attachment.kind.value,
+        "mime": attachment.mime,
+        "size_bytes": attachment.size_bytes,
+        "sha256": attachment.sha256,
+        "original_filename": attachment.original_filename,
+        "created_at": attachment.created_at,
+    }
+
+
+def add_attachment(
+    db: Session,
+    submission: Submission,
+    *,
+    kind: AttachmentKind,
+    content: bytes,
+    filename: str | None,
+    mime: str,
+    storage,
+    max_bytes: int,
+    actor: User,
+    request_id: str | None = None,
+) -> tuple[Attachment, bool]:
+    if len(content) > max_bytes:
+        raise AppError(
+            413,
+            "ATTACHMENT_TOO_LARGE",
+            f"Attachment exceeds the {max_bytes} byte limit.",
+            title="Attachment too large",
+        )
+    if mime not in ALLOWED_UPLOADS:
+        raise AppError(
+            415,
+            "UNSUPPORTED_MEDIA_TYPE",
+            "Only JPEG, PNG, WebP and PDF files are accepted.",
+            title="Unsupported media type",
+        )
+    if not content:
+        raise validation_error("The uploaded file is empty.")
+
+    sha = hashlib.sha256(content).hexdigest()
+    existing = db.scalar(
+        select(Attachment).where(
+            Attachment.submission_id == submission.id,
+            Attachment.sha256 == sha,
+        )
+    )
+    if existing is not None:
+        return existing, True
+
+    key = storage.save(content, sha, ALLOWED_UPLOADS[mime])
+    attachment = Attachment(
+        submission_id=submission.id,
+        kind=kind,
+        storage_key=key,
+        sha256=sha,
+        mime=mime,
+        size_bytes=len(content),
+        original_filename=filename,
+    )
+    db.add(attachment)
+    db.flush()
+    audit.record(
+        db,
+        entity="attachment",
+        entity_id=attachment.id,
+        action="attachment.uploaded",
+        actor_user_id=actor.id,
+        after={
+            "submission_id": str(submission.id),
+            "kind": kind.value,
+            "mime": mime,
+            "size_bytes": len(content),
+            "sha256": sha,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(attachment)
+    return attachment, False

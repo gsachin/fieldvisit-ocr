@@ -1,0 +1,1022 @@
+# Anita Field Service Platform — Low-Level Design
+
+| | |
+|---|---|
+| Version | 1.0 |
+| Date | 1 November 2026 |
+| Status | Approved for implementation, steps 1–2 |
+| Related | [`hld.md`](hld.md), [`brd-traceability.md`](brd-traceability.md) |
+
+This document is the implementation contract. Where the HLD names a component, this document
+names the file, table, column, endpoint, payload and test. Items marked **S1** belong to step 1
+(foundation), **S2** to step 2 (centre capture), **L** to later steps.
+
+## 1. Repository layout
+
+Target layout. Existing extraction modules remain in place during the transition and are marked
+frozen; they are imported by the new services rather than copied.
+
+```
+backend/
+  app/
+    main.py                     # app factory, lifespan, router mounting
+    config.py                   # Settings
+    auth.py                     # legacy bearer (frozen)
+    rate_limit.py               # in-process limiter (frozen)
+    storage.py                  # legacy VisitStore (frozen)
+    llm.py                      # OpenAI-compatible client (extended, S1)
+    prompt.py                   # legacy card prompt (frozen)
+    schemas.py                  # legacy card schemas (frozen)
+    validation.py               # legacy card validation (frozen)
+
+    db/                         # S1
+      __init__.py
+      base.py                   # Base, naming convention, JSON type
+      session.py                # engine, SessionLocal, get_db
+      models/
+        __init__.py
+        identity.py             # users, roles, user_roles, teams, team_members
+        intake.py               # submissions, attachments
+        master.py               # addresses, centres, centre_change_requests, models, equipment
+        service.py              # service_types, tickets, ticket_events, verification_codes
+        inventory.py            # materials, inventory_transactions
+        control.py              # approval_rules, notifications_outbox, audit_log, idempotency_keys
+
+    api_schemas/                # Pydantic API models, S2
+      common.py
+      identity.py
+      submissions.py
+      extraction.py
+      addresses.py
+      centres.py
+
+    api/
+      deps.py                   # service auth, actor, db, pagination
+      errors.py                 # problem+json, error codes
+      idempotency.py            # begin/finish helpers
+      v1/
+        __init__.py             # APIRouter aggregation
+        identity.py
+        submissions.py
+        extraction.py
+        addresses.py
+        centres.py
+        change_requests.py
+        notifications.py        # L
+        tickets.py              # L
+        inventory.py            # L
+        admin.py                # L
+
+    services/
+      audit.py
+      identity.py
+      submissions.py
+      extraction.py
+      addresses.py
+      matching.py
+      centres.py
+      change_requests.py
+      notifications.py          # L
+      tickets.py                # L
+      inventory.py              # L
+
+    extraction/                 # S2
+      centre_prompt.py
+      centre_schema.py
+      centre_validation.py
+
+    integrations/
+      ocr/base.py, passthrough.py, paddle.py
+      geocoding/base.py, null.py, nominatim.py
+      storage/base.py, local.py
+
+  migrations/                   # Alembic, S1
+    env.py
+    script.py.mako
+    versions/0001_initial.py
+  alembic.ini
+  tests/
+    conftest.py                 # S1 fixtures
+    test_api.py                 # legacy, stays green
+    test_contract_parity.py     # legacy
+    test_identity.py            # S2
+    test_submissions.py         # S2
+    test_centre_extraction.py   # S2
+    test_matching.py            # S2
+    test_centres.py             # S2
+    test_idempotency.py         # S2
+```
+
+Legacy routes `/v1/extract` and `/v1/visits` stay mounted and deprecated until the centre slice is
+verified. They use the old bearer token; new routes use the service key. New code never imports
+`VisitStore`.
+
+## 2. Runtime configuration
+
+Added to `Settings`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///./data/anita.db` | SQLAlchemy URL; Postgres in production |
+| `AUTO_CREATE_TABLES` | `true` in development, `false` otherwise | Dev/test bootstrap; production uses Alembic |
+| `AUTO_ACTIVATE_REGISTRATION` | `true` in the pilot | New accounts become active immediately; set `false` for controlled verification |
+| `SERVICE_API_KEY` | `dev-service-key-change-me` | Bot/dashboard BFF shared secret |
+| `REQUIRE_SERVICE_AUTH` | `true` | Disable only in local tests |
+| `ACTOR_PHONE_HEADER` | `X-Actor-Phone` | Trusted actor identity from an authenticated caller |
+| `OCR_PROVIDER` | `passthrough` | `passthrough` or `paddle` |
+| `OCR_MAX_BYTES` | `10485760` | Upload cap |
+| `OCR_LANGUAGES` | `en,hi,mr` | Provider hint |
+| `GEOCODER_PROVIDER` | `null` | `null` or `nominatim` |
+| `GEOCODER_USER_AGENT` | `anita-field-service` | Nominatim policy requirement |
+| `ATTACHMENT_DIR` | `data/attachments` | Local storage root |
+| `IDEMPOTENCY_TTL_HOURS` | `72` | Replay window |
+| `MATCH_THRESHOLD` | `0.55` | Candidate cut-off |
+| `MATCH_LIMIT` | `5` | Candidates returned |
+| `MANDATORY_CENTRE_FIELDS` | `centre_name,phones,address.line1,address.pin,address.district` | Configurable completion gate |
+
+`DATABASE_URL` accepts `postgresql+psycopg://user:pass@host/db`. SQLite is supported for tests and
+single-user development only.
+
+## 3. Database schema
+
+Conventions: UUID primary keys, `timestamptz` timestamps in UTC, `JSONB` on PostgreSQL and `JSON`
+on SQLite, soft state via status columns, no hard deletes for master data. Every table has
+`created_at`; mutable tables also have `updated_at`.
+
+### 3.1 Identity
+
+**users**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| phone | VARCHAR(20) | UNIQUE NOT NULL, E.164 |
+| name | VARCHAR(200) | NOT NULL |
+| email | VARCHAR(320) | UNIQUE NULL |
+| employee_code | VARCHAR(50) | UNIQUE NULL |
+| password_hash | VARCHAR(255) | NULL, Argon2id |
+| status | VARCHAR(24) | NOT NULL, default `pending_verification` |
+| created_at / updated_at / last_login_at | TIMESTAMPTZ | |
+| Indexes | phone, status | |
+
+**roles** — id UUID PK, code VARCHAR(40) UNIQUE, label VARCHAR(100).
+Seeded: `field_visitor`, `reporting_manager`, `master_data_admin`, `inventory_user`,
+`website_admin`, `system_admin`.
+
+**user_roles** — id UUID PK, user_id FK users, role_id FK roles, UNIQUE(user_id, role_id).
+
+**teams** — id UUID PK, name VARCHAR(120), manager_user_id FK users NULL, created_at.
+
+**team_members** — team_id FK teams, user_id FK users, PK(team_id, user_id).
+
+### 3.2 Intake
+
+**submissions**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| message_id | VARCHAR(128) | UNIQUE NOT NULL |
+| sender_phone | VARCHAR(20) | NOT NULL |
+| user_id | UUID | FK users NULL |
+| kind | VARCHAR(20) | NOT NULL: centre, equipment, material, feedback |
+| status | VARCHAR(20) | NOT NULL, default `received` |
+| raw_ocr | TEXT | NULL |
+| ocr_confidence | NUMERIC(5,4) | NULL |
+| extraction | JSONB | NULL |
+| warnings | JSONB | NOT NULL, default `[]` |
+| auto_fixes | JSONB | NOT NULL, default `[]` |
+| missing_fields | JSONB | NOT NULL, default `[]` |
+| location_lat / location_lon | NUMERIC(9,6) | NULL |
+| location_accuracy | NUMERIC(8,2) | NULL |
+| location_shared_at | TIMESTAMPTZ | NULL |
+| captured_at | TIMESTAMPTZ | NULL |
+| received_at | TIMESTAMPTZ | NOT NULL, default now |
+| updated_at | TIMESTAMPTZ | NOT NULL |
+| Indexes | sender_phone, status, received_at | |
+
+**attachments**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| submission_id | UUID | FK submissions NULL |
+| ticket_id | UUID | FK tickets NULL |
+| kind | VARCHAR(30) | NOT NULL |
+| storage_key | VARCHAR(255) | NOT NULL |
+| sha256 | CHAR(64) | NOT NULL |
+| mime | VARCHAR(100) | NOT NULL |
+| size_bytes | BIGINT | NOT NULL |
+| original_filename | VARCHAR(255) | NULL |
+| created_at | TIMESTAMPTZ | NOT NULL |
+| Indexes | submission_id, ticket_id, sha256 | |
+
+### 3.3 Master data
+
+**addresses**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| line1 | VARCHAR(255) | NOT NULL |
+| line2 | VARCHAR(255) | NULL |
+| locality | VARCHAR(120) | NULL |
+| district | VARCHAR(120) | NULL |
+| state | VARCHAR(120) | NULL |
+| pin | VARCHAR(10) | NULL, CHECK 6 digits when present |
+| post_office | VARCHAR(120) | NULL |
+| post_office_name | VARCHAR(120) | NULL |
+| latitude / longitude | NUMERIC(9,6) | NULL |
+| source | VARCHAR(30) | NOT NULL: ocr, geocoder, manual |
+| verification_status | VARCHAR(20) | NOT NULL, default `unverified` |
+| created_at / updated_at | TIMESTAMPTZ | |
+| Indexes | pin, district, (latitude, longitude) | |
+
+**centres**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| centre_name | VARCHAR(200) | NOT NULL |
+| centre_code | VARCHAR(60) | UNIQUE NULL |
+| owner_name | VARCHAR(200) | NULL |
+| contact_name | VARCHAR(200) | NULL |
+| phones | JSONB | NOT NULL, default `[]` |
+| address_id | UUID | FK addresses NOT NULL |
+| latitude / longitude | NUMERIC(9,6) | NULL |
+| services | JSONB | NOT NULL, default `[]` |
+| working_hours | VARCHAR(200) | NULL |
+| status | VARCHAR(20) | NOT NULL, default `active` |
+| source_submission_id | UUID | FK submissions NULL |
+| version | INTEGER | NOT NULL, default 1 |
+| approved_at | TIMESTAMPTZ | NOT NULL |
+| approved_by | UUID | FK users NULL |
+| created_at / updated_at | TIMESTAMPTZ | |
+| Indexes | lower(centre_name), address_id, status, centre_code | |
+
+**centre_change_requests**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| centre_id | UUID | FK centres NULL; NULL only when kind=create |
+| kind | VARCHAR(20) | NOT NULL: create, update, merge |
+| previous_values | JSONB | NULL |
+| proposed_values | JSONB | NOT NULL |
+| reason | TEXT | NULL |
+| requester_user_id | UUID | FK users NOT NULL |
+| submission_id | UUID | FK submissions NULL |
+| status | VARCHAR(20) | NOT NULL, default `pending` |
+| reviewer_user_id | UUID | FK users NULL |
+| decision_comment | TEXT | NULL |
+| decided_at | TIMESTAMPTZ | NULL |
+| created_at / updated_at | TIMESTAMPTZ | |
+| Indexes | status, centre_id, requester_user_id, created_at | |
+
+**models**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| product_code | VARCHAR(80) | UNIQUE NOT NULL |
+| name | VARCHAR(200) | NOT NULL |
+| brand | VARCHAR(120) | NULL |
+| family | VARCHAR(120) | NULL |
+| active | BOOLEAN | NOT NULL, default true |
+| public_description | TEXT | NULL |
+| website_published | BOOLEAN | NOT NULL, default false |
+| created_at / updated_at | TIMESTAMPTZ | |
+
+**equipment**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| centre_id | UUID | FK centres NOT NULL |
+| make | VARCHAR(120) | NULL |
+| model_id | UUID | FK models NULL |
+| model_text | VARCHAR(200) | NULL, manual entry when unmatched |
+| serial_number | VARCHAR(120) | NULL, indexed but not unique |
+| asset_ref | VARCHAR(120) | NULL |
+| status | VARCHAR(20) | NOT NULL, default `active` |
+| install_date / warranty_until | DATE | NULL |
+| metadata | JSONB | NOT NULL, default `{}` |
+| created_at / updated_at | TIMESTAMPTZ | |
+
+Serial uniqueness is deliberately not enforced: BRD open question 7 has not been answered.
+Duplicate serials raise a master-data warning.
+
+### 3.4 Service
+
+**service_types** — id UUID PK, code VARCHAR(40) UNIQUE, label VARCHAR(120), active BOOLEAN,
+requires_approval BOOLEAN, checklist JSONB default `[]`, created_at, updated_at.
+Seeded: `amc`, `preventive`, `ad_hoc`, `breakdown`, `business_development`, `other`.
+
+**tickets**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| code | VARCHAR(32) | UNIQUE NOT NULL, `TKT-{YYYY}-{8 hex}` |
+| centre_id | UUID | FK centres NOT NULL |
+| equipment_id | UUID | FK equipment NULL |
+| visitor_user_id | UUID | FK users NOT NULL |
+| service_type_id | UUID | FK service_types NOT NULL |
+| status | VARCHAR(30) | NOT NULL, default `draft` |
+| approval_state | VARCHAR(20) | NOT NULL, default `not_required` |
+| manager_user_id | UUID | FK users NULL |
+| location_lat / location_lon / location_accuracy | | NULL |
+| summary / completion_notes | TEXT | NULL |
+| feedback_rating | SMALLINT | NULL, CHECK 1–5 |
+| feedback_text | TEXT | NULL |
+| created_at / submitted_at / approved_at / started_at / completed_at / cancelled_at | TIMESTAMPTZ | |
+| Indexes | centre_id, visitor_user_id, status, manager_user_id, created_at | |
+
+**ticket_events** — id UUID PK, ticket_id FK NOT NULL, event_type VARCHAR(30) NOT NULL,
+from_status / to_status VARCHAR(30) NULL, actor_user_id FK users NULL, comment TEXT NULL,
+payload JSONB default `{}`, created_at. Index (ticket_id, created_at).
+
+**verification_codes** — id UUID PK, ticket_id FK UNIQUE NOT NULL, centre_id FK NOT NULL,
+code_hash VARCHAR(255) NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER default 0,
+max_attempts INTEGER default 3 (CHECK 1–10), verified_at TIMESTAMPTZ NULL,
+result VARCHAR(20) NULL, created_at.
+
+### 3.5 Inventory
+
+**materials** — id UUID PK, code VARCHAR(80) UNIQUE NOT NULL, name VARCHAR(200) NOT NULL,
+unit VARCHAR(20) NOT NULL, active BOOLEAN default true, default_stock_location VARCHAR(120) NULL,
+created_at, updated_at.
+
+**inventory_transactions**
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| material_id | UUID | FK materials NOT NULL |
+| ticket_id | UUID | FK tickets NULL |
+| transaction_type | VARCHAR(20) | NOT NULL: used, damaged, returned, replaced, adjustment |
+| quantity | NUMERIC(12,3) | NOT NULL, CHECK > 0 |
+| unit | VARCHAR(20) | NOT NULL |
+| reason | TEXT | NULL |
+| evidence_attachment_id | UUID | FK attachments NULL |
+| status | VARCHAR(20) | NOT NULL, default `proposed` |
+| submitted_by | UUID | FK users NOT NULL |
+| approved_by | UUID | FK users NULL |
+| approved_at | TIMESTAMPTZ | NULL |
+| stock_location | VARCHAR(120) | NULL |
+| created_at / updated_at | TIMESTAMPTZ | |
+| Indexes | material_id, ticket_id, status, created_at | |
+
+### 3.6 Control
+
+**approval_rules** — id UUID PK, service_type_id FK service_types NULL, condition JSONB NOT NULL
+default `{}`, approver_role VARCHAR(40) NOT NULL, priority INTEGER default 100, active BOOLEAN
+default true, created_at, updated_at.
+
+**notifications_outbox** — id UUID PK, phone VARCHAR(20) NOT NULL, template_key VARCHAR(80) NOT NULL,
+payload JSONB NOT NULL default `{}`, status VARCHAR(20) NOT NULL default `pending`, attempts INTEGER
+default 0, next_attempt_at TIMESTAMPTZ NULL, created_at, sent_at TIMESTAMPTZ NULL.
+Index (status, next_attempt_at).
+
+**audit_log** — id UUID PK, entity VARCHAR(60) NOT NULL, entity_id UUID NOT NULL,
+action VARCHAR(40) NOT NULL, actor_user_id FK users NULL, request_id VARCHAR(64) NULL,
+before JSONB NULL, after JSONB NULL, created_at. Index (entity, entity_id), created_at.
+
+**idempotency_keys** — scope VARCHAR(80) NOT NULL, key VARCHAR(128) NOT NULL,
+request_hash CHAR(64) NOT NULL, response_status INTEGER NOT NULL, response_body JSONB NOT NULL,
+created_at, expires_at. PK(scope, key). Index expires_at.
+
+### 3.7 Enumerations
+
+| Enum | Values |
+|---|---|
+| UserStatus | pending_verification, active, suspended |
+| RoleCode | field_visitor, reporting_manager, master_data_admin, inventory_user, website_admin, system_admin |
+| SubmissionKind | centre, equipment, material, feedback |
+| SubmissionStatus | received, extracted, corrected, proposed, rejected |
+| DocumentType | centre_card, nameplate, material_slip |
+| AttachmentKind | centre_photo, serial_photo, material_slip, completion_evidence, other |
+| AddressVerification | unverified, suggested, confirmed |
+| CentreStatus | active, inactive, merged |
+| ChangeRequestKind | create, update, merge |
+| ChangeRequestStatus | pending, approved, rejected, returned |
+| TicketStatus | draft, submitted, pending_approval, approved, in_progress, awaiting_information, completed, rejected, cancelled |
+| ApprovalState | not_required, pending, approved, rejected, returned |
+| InventoryTxnType | used, damaged, returned, replaced, adjustment |
+| InventoryTxnStatus | proposed, approved, rejected |
+| NotificationStatus | pending, sent, failed |
+
+Enums are stored as `VARCHAR` with CHECK constraints (`native_enum=False`) so SQLite and
+PostgreSQL behave identically and migrations stay simple.
+
+## 4. API conventions
+
+### 4.1 Headers
+
+| Header | Required | Purpose |
+|---|---|---|
+| `X-Service-Key` | all `/v1` new routes | Bot/dashboard BFF authentication |
+| `X-Actor-Phone` | writes that act as a user | E.164 phone; resolved to a user |
+| `Idempotency-Key` | all POST/PATCH/DELETE except read-only POSTs | Replay protection |
+| `X-Request-ID` | optional | Echoed; generated when absent |
+
+`X-Actor-Phone` is trusted only because `X-Service-Key` authenticated the caller. The API never
+accepts an actor from an unauthenticated request.
+
+### 4.2 Idempotency
+
+- Scope = route operation name, for example `submissions.create`.
+- Request hash = SHA-256 of the canonical JSON body.
+- Same key + same hash → stored response replayed with header `Idempotent-Replay: true`.
+- Same key + different hash → `409 IDEMPOTENCY_CONFLICT`.
+- Missing key on a required route → `400 IDEMPOTENCY_KEY_REQUIRED`.
+- Rows expire after `IDEMPOTENCY_TTL_HOURS`; a cleanup job removes them (L).
+
+### 4.3 Errors
+
+`Content-Type: application/problem+json`.
+
+```json
+{
+  "type": "https://anita.local/problems/validation",
+  "title": "Validation failed",
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "detail": "One or more fields are invalid.",
+  "fields": [{"field": "phone", "message": "Use E.164 format, e.g. +919876543210."}],
+  "allowed_actions": ["correct_fields"],
+  "request_id": "c0ffee..."
+}
+```
+
+`allowed_actions` tells the bot what to offer next. `fields` is present only for field errors.
+
+### 4.4 Pagination
+
+`?limit=50&cursor=...`; response `{"items": [...], "next_cursor": "..."}`. Cursor is
+base64(`created_at|id`) and is opaque to clients.
+
+### 4.5 Time and money
+
+UTC ISO 8601. Money is not stored in steps 1–2. When introduced, it is minor units plus currency.
+Quantities are `numeric(12,3)`.
+
+## 5. Endpoint catalogue — steps 1–2
+
+| Method | Path | Auth | Idempotent | Purpose | BRD |
+|---|---|---|---|---|---|
+| POST | `/v1/users/resolve` | service | optional | Resolve phone to user and roles | FR-002 |
+| POST | `/v1/users/register` | service | required | Controlled registration | FR-002 |
+| GET | `/v1/users/{id}` | service | — | User detail | FR-002 |
+| POST | `/v1/submissions` | service | required | Create intake record | FR-001, FR-003, FR-004 |
+| GET | `/v1/submissions/{id}` | service | — | Submission with extraction state | FR-007, FR-008 |
+| PATCH | `/v1/submissions/{id}` | service | required | Apply user corrections | FR-007 |
+| POST | `/v1/submissions/{id}/attachments` | service | required | Upload evidence | FR-003, FR-013 |
+| GET | `/v1/attachments/{id}` | service | — | Attachment metadata | FR-003 |
+| GET | `/v1/attachments/{id}/content` | service | — | Authorised content | FR-003 |
+| POST | `/v1/submissions/{id}/extract` | service | required | OCR + LLM centre extraction | FR-006 |
+| POST | `/v1/address/resolve` | service | optional | Reverse geocode / normalise address | FR-005, FR-011 |
+| POST | `/v1/centres/match` | service | optional | Duplicate candidates with scores | FR-009 |
+| POST | `/v1/centres/proposals` | service | required | Propose a new centre | FR-008, FR-010 |
+| GET | `/v1/centres` | service | — | Approved centre list/search | FR-012 |
+| GET | `/v1/centres/{id}` | service | — | Approved centre detail | FR-012 |
+| POST | `/v1/centres/{id}/change-requests` | service | required | Propose an update | FR-010 |
+| GET | `/v1/change-requests` | service | — | Review queue | FR-020 |
+| GET | `/v1/change-requests/{id}` | service | — | Proposal detail with before/after | FR-010 |
+| POST | `/v1/change-requests/{id}/decision` | service | required | Approve, reject, return | FR-010, FR-020 |
+
+Later steps add tickets, approvals, materials, verification, notifications, reports and catalogue
+endpoints. Their tables exist in the initial migration.
+
+## 6. Payloads
+
+### 6.1 `POST /v1/users/resolve`
+
+```json
+{"phone": "+919876543210"}
+```
+
+```json
+{
+  "registered": true,
+  "user": {
+    "id": "6f1c...",
+    "name": "Rahul Sharma",
+    "phone": "+919876543210",
+    "status": "active",
+    "roles": ["field_visitor"],
+    "team": {"id": "...", "name": "Pune Service"}
+  },
+  "allowed_actions": ["create_submission", "create_ticket"]
+}
+```
+
+Unregistered:
+
+```json
+{"registered": false, "allowed_actions": ["register"]}
+```
+
+### 6.2 `POST /v1/users/register`
+
+```json
+{"phone": "+919876543210", "name": "Rahul Sharma", "employee_code": "AMS-0142"}
+```
+
+`201` returns the user with role `field_visitor`. The pilot uses
+`AUTO_ACTIVATE_REGISTRATION=true`, so the status is `active`; with the setting off, it is
+`pending_verification`. A second registration for the same phone returns
+`409 USER_ALREADY_REGISTERED`.
+
+### 6.3 `POST /v1/submissions`
+
+```json
+{
+  "message_id": "wamid.HBgM...",
+  "sender_phone": "+919876543210",
+  "kind": "centre",
+  "ocr_text": null,
+  "location": {
+    "latitude": 18.5204,
+    "longitude": 73.8567,
+    "accuracy": 12.5,
+    "shared_at": "2026-11-01T09:15:00Z"
+  },
+  "captured_at": "2026-11-01T09:14:30Z"
+}
+```
+
+`201`:
+
+```json
+{
+  "id": "0b7a...",
+  "message_id": "wamid.HBgM...",
+  "status": "received",
+  "kind": "centre",
+  "received_at": "2026-11-01T09:15:04Z"
+}
+```
+
+If `message_id` already exists, return the existing submission with `200` and
+`Idempotent-Replay: true`. The bot can retry safely.
+
+### 6.4 `PATCH /v1/submissions/{id}`
+
+```json
+{
+  "data": {"centre_name": "Shree Diagnostics", "phones": ["+919876543210"]},
+  "warnings": []
+}
+```
+
+`data` is merged into the stored extraction. Only submissions in `received`, `extracted` or
+`corrected` may be patched. A correction sets `status=corrected` and writes an audit row.
+
+### 6.5 `POST /v1/submissions/{id}/extract`
+
+```json
+{"document_type": "centre_card", "locale": "en-IN"}
+```
+
+`200`:
+
+```json
+{
+  "submission_id": "0b7a...",
+  "document_type": "centre_card",
+  "data": {
+    "centre_name": "Shree Diagnostics",
+    "owner_name": "Dr. A. Kulkarni",
+    "contact_name": null,
+    "phones": ["+919876543210"],
+    "services": ["CT scan", "X-ray"],
+    "working_hours": "9 AM to 8 PM",
+    "centre_code": null,
+    "address": {
+      "line1": "12 MG Road",
+      "line2": null,
+      "locality": "Shivajinagar",
+      "district": "Pune",
+      "state": "Maharashtra",
+      "pin": "411001",
+      "post_office": "Pune City",
+      "post_office_name": "Pune City"
+    },
+    "visit_date": "2026-11-01"
+  },
+  "warnings": ["PIN was not clearly printed; please confirm."],
+  "auto_fixes": ["Formatted a phone number as +91XXXXXXXXXX."],
+  "missing_fields": [],
+  "confidence": {"ocr": 0.87},
+  "meta": {"model": "llama3.2:3b", "prompt_version": "centre-v1", "latency_ms": 1840}
+}
+```
+
+Errors: `422 NO_TEXT_FOUND`, `503 OCR_UNAVAILABLE`, `502 MODEL_OUTPUT_INVALID`, `504 MODEL_TIMEOUT`.
+
+### 6.6 `POST /v1/address/resolve`
+
+Reverse:
+
+```json
+{"latitude": 18.5204, "longitude": 73.8567}
+```
+
+Forward:
+
+```json
+{"query": "12 MG Road, Shivajinagar, Pune"}
+```
+
+`200`:
+
+```json
+{
+  "address": {
+    "line1": "12 MG Road",
+    "line2": null,
+    "locality": "Shivajinagar",
+    "district": "Pune",
+    "state": "Maharashtra",
+    "pin": "411001",
+    "post_office": "Pune City",
+    "post_office_name": "Pune City",
+    "latitude": 18.5204,
+    "longitude": 73.8567
+  },
+  "source": "nominatim",
+  "verification_status": "suggested"
+}
+```
+
+With `GEOCODER_PROVIDER=null`, reverse geocoding returns `503 GEOCODER_NOT_CONFIGURED`. A forward
+query is echoed as `source: "manual"`, `verification_status: "unverified"` so the flow can continue.
+
+### 6.7 `POST /v1/centres/match`
+
+```json
+{
+  "centre_name": "Shree Diagnostics",
+  "phones": ["+919876543210"],
+  "pin": "411001",
+  "address_text": "12 MG Road Shivajinagar Pune",
+  "latitude": 18.5204,
+  "longitude": 73.8567
+}
+```
+
+`200`:
+
+```json
+{
+  "threshold": 0.55,
+  "candidates": [
+    {
+      "centre_id": "9c2e...",
+      "centre_name": "Shree Diagnostic Centre",
+      "phones": ["+919876543210"],
+      "address": "12 MG Road, Shivajinagar, Pune 411001",
+      "score": 0.86,
+      "reasons": ["exact phone", "name token overlap 0.67", "same PIN"]
+    }
+  ]
+}
+```
+
+No candidates returns `{"threshold": 0.55, "candidates": []}` with `200`.
+
+### 6.8 `POST /v1/centres/proposals`
+
+```json
+{
+  "submission_id": "0b7a...",
+  "requested_by_phone": "+919876543210",
+  "centre": {
+    "centre_name": "Shree Diagnostics",
+    "owner_name": "Dr. A. Kulkarni",
+    "contact_name": null,
+    "phones": ["+919876543210"],
+    "services": ["CT scan", "X-ray"],
+    "working_hours": "9 AM to 8 PM",
+    "centre_code": null
+  },
+  "address": {
+    "line1": "12 MG Road",
+    "line2": null,
+    "locality": "Shivajinagar",
+    "district": "Pune",
+    "state": "Maharashtra",
+    "pin": "411001",
+    "post_office": "Pune City",
+    "post_office_name": "Pune City"
+  },
+  "location": {"latitude": 18.5204, "longitude": 73.8567},
+  "duplicate_candidate_id": null,
+  "reason": null
+}
+```
+
+`201`:
+
+```json
+{
+  "id": "d41d...",
+  "kind": "create",
+  "status": "pending",
+  "proposed_values": {"centre": {"..."}, "address": {"..."}, "location": {"..."}},
+  "created_at": "2026-11-01T09:20:00Z"
+}
+```
+
+Rules:
+
+- The actor must exist and hold `field_visitor` or `master_data_admin`.
+- The submission must belong to the actor and be in `extracted` or `corrected`.
+- Mandatory fields are checked with `MANDATORY_CENTRE_FIELDS`; missing fields are returned in the
+  `422` problem `fields` array.
+- If `duplicate_candidate_id` is supplied, the request records it and the reviewer sees it; the
+  master is still not written until approval.
+
+### 6.9 `POST /v1/centres/{id}/change-requests`
+
+```json
+{
+  "requested_by_phone": "+919876543210",
+  "changes": {
+    "centre_name": "Shree Diagnostics & Imaging",
+    "phones": ["+919876543210", "+912012345678"]
+  },
+  "address": null,
+  "reason": "Centre expanded and added a landline."
+}
+```
+
+`previous_values` is captured server-side from the approved centre. `changes` is the proposed delta;
+`address`, when present, replaces the linked address on approval. The request starts `pending`.
+
+### 6.10 `GET /v1/change-requests`
+
+Filters: `status` (default `pending`), `kind`, `centre_id`, `requester_phone`, `limit`, `cursor`.
+Response items include the submission summary, proposed values, previous values and age in hours
+(for the ageing report).
+
+### 6.11 `POST /v1/change-requests/{id}/decision`
+
+```json
+{
+  "decision": "approve",
+  "comment": "Verified against the signboard photo.",
+  "reviewer_phone": "+919812345678"
+}
+```
+
+`200` returns the request and the resulting `centre_id`.
+
+Rules:
+
+- Reviewer must hold `master_data_admin` or `reporting_manager`.
+- Only `pending` may be decided; otherwise `409 INVALID_STATE_TRANSITION`.
+- `approve` + `kind=create` → insert `addresses`, insert `centres`, set `approved_at/by`,
+  link `source_submission_id`, status `approved`, audit, outbox notification.
+- `approve` + `kind=update` → update centre fields, increment `version`, audit previous/after,
+  status `approved`, outbox notification.
+- `reject` / `return` → status set, comment required for `return`, outbox notification.
+- Decision is transactional: master write, audit and outbox commit together.
+
+## 7. Validation rules
+
+### 7.1 Phone
+
+- Accept `+91`, `91`, `0` prefixes and spaced/hyphenated forms.
+- Normalise mobiles to `+91XXXXXXXXXX`; landlines keep the STD code after `+91`.
+- Reject values with fewer than 7 or more than 15 digits.
+- Deduplicate by digits.
+- A phone that is not groundable in the OCR text is kept but warned.
+
+### 7.2 PIN and address
+
+- PIN must be 6 digits, first digit 1–9. Invalid PIN → warning and null.
+- `line1` must contain at least one letter and one digit or a locality token; a bare number is
+  rejected as an address.
+- `district`, `state` and `pin` are grounded against OCR or geocoder output. Ungrounded values are
+  warnings, not silent truth.
+- `verification_status` starts `unverified`; geocoder output is `suggested`; reviewer confirmation
+  makes it `confirmed`.
+
+### 7.3 Centre
+
+- `centre_name` 2–200 characters, at least one letter, not a phone number.
+- At least one phone.
+- `services` and `working_hours` must be grounded in OCR text; ungrounded services are dropped
+  with an auto-fix note.
+- `centre_code`, when present, is 2–60 characters and must be grounded.
+- Owner/contact names are kept only when they do not duplicate the centre name or a designation.
+
+### 7.4 Submission and change-request state
+
+| From | Action | To |
+|---|---|---|
+| received | extract | extracted |
+| extracted | patch | corrected |
+| received/extracted/corrected | propose | proposed |
+| received | reject | rejected |
+| pending | approve/reject/return | approved/rejected/returned |
+
+Any other transition returns `409 INVALID_STATE_TRANSITION`.
+
+### 7.5 Mandatory fields
+
+Defaults: `centre_name`, `phones` (at least one), `address.line1`, `address.pin`, `address.district`.
+The list is configuration, not code. Missing fields are returned to the bot, which asks for them.
+
+## 8. Duplicate matching
+
+Normalisation:
+
+- Name: casefold, strip punctuation, collapse whitespace, remove legal suffixes
+  (`pvt`, `ltd`, `llp`, `and`, `&`), remove generic words (`centre`, `center`, `clinic`,
+  `diagnostics`, `hospital`) only for token comparison, not for display.
+- Phone: digits only, last 10 digits for Indian numbers.
+- Address: casefold, token set.
+- PIN: exact.
+
+Score:
+
+| Signal | Weight | Rule |
+|---|---|---|
+| Name | 0.40 | exact normalised = 1.0; otherwise token Jaccard |
+| Phone | 0.30 | any exact normalised phone = 1.0 |
+| PIN | 0.15 | exact = 1.0 |
+| Address | 0.10 | token Jaccard |
+| Distance | 0.05 | ≤ 50 m = 1.0, ≤ 250 m = 0.5 |
+
+Overrides:
+
+- Exact phone → candidate, score at least 0.70.
+- Exact name + exact PIN → candidate, score at least 0.75.
+- Distance ≤ 50 m and name Jaccard ≥ 0.5 → candidate, score at least 0.65.
+
+Return candidates with `score >= MATCH_THRESHOLD`, sorted descending, limit `MATCH_LIMIT`. Each
+candidate lists human-readable `reasons`. The bot shows the top match and asks whether to request an
+update; it must not auto-merge.
+
+Blocking for scale: query active centres filtered by any of (normalised phone, PIN, name token).
+For the pilot, score the filtered set in Python; add `pg_trgm` indexes when the master exceeds
+10,000 rows.
+
+## 9. Extraction pipeline
+
+```
+submission
+  │ ocr_text present?
+  ├─ yes ──────────────► use it
+  └─ no ─► OCR provider ─► text + confidence
+                              │
+                              ▼
+                    centre prompt (centre-v1)
+                              │
+                              ▼
+                 LLM JSON-schema call (reused client)
+                              │
+                              ├─ invalid → one repair retry
+                              ▼
+                    centre validation / normalisation
+                              │
+                              ▼
+            extraction JSON + warnings + auto_fixes + missing_fields
+```
+
+- Prompt version is `centre-v1` and is stored with the submission extraction metadata.
+- The prompt treats OCR text as untrusted, forbids invention, and requires all schema keys.
+- The JSON schema has `additionalProperties: false`; every field is required and nullable.
+- Validation separates actionable warnings from corrections the backend already applied.
+- Re-extraction overwrites `extraction` but writes an audit row with the previous value.
+- No OCR text or extracted PII is logged.
+
+## 10. Attachments
+
+- `multipart/form-data`: `file` plus `kind`.
+- Accepted: `image/jpeg`, `image/png`, `image/webp`, `application/pdf`.
+- Maximum size `OCR_MAX_BYTES` (10 MB default). Larger returns `413 ATTACHMENT_TOO_LARGE`.
+- SHA-256 is computed while streaming; the storage key is
+  `attachments/{sha[:2]}/{sha}{ext}`.
+- Duplicate content returns the existing attachment row (same hash and submission) instead of
+  writing a second file.
+- Content is served only through an authenticated endpoint. No directory listing, no public URL.
+- Filenames are stored for display only and never used as a path.
+
+## 11. Audit and notifications
+
+Audit rows are written in the same transaction as the change:
+
+| Action | Entity | Before / after |
+|---|---|---|
+| `submission.created` | submission | after = payload summary |
+| `submission.extracted` | submission | before/after extraction |
+| `submission.corrected` | submission | before/after changed fields |
+| `change_request.created` | change_request | after = proposed values |
+| `change_request.approved` / `rejected` / `returned` | change_request | before/after status |
+| `centre.created` / `centre.updated` | centre | before/after |
+| `attachment.uploaded` | attachment | after = metadata |
+
+Notifications are transactional outbox rows, not direct WhatsApp calls:
+
+```json
+{
+  "phone": "+919876543210",
+  "template_key": "centre_proposal_approved",
+  "payload": {"centre_name": "Shree Diagnostics", "request_id": "d41d..."}
+}
+```
+
+The bot polls `GET /v1/notifications?status=pending` (L) and acknowledges delivery. The backend
+never includes verification codes in the outbox payload.
+
+## 12. Dashboard
+
+Next.js App Router, TypeScript, server-side session cookie, BFF route handlers. The BFF holds the
+service key; the browser never sees it.
+
+| Screen | Role | Data |
+|---|---|---|
+| Approval queue | manager, master-data admin | `GET /v1/change-requests?status=pending` |
+| Proposal detail | manager, master-data admin | `GET /v1/change-requests/{id}`, decision endpoint |
+| Submission review | master-data admin | `GET /v1/submissions/{id}`, attachment content |
+| Centre search/detail | all internal roles | `GET /v1/centres`, `GET /v1/centres/{id}` |
+| Duplicate candidates | master-data admin | `POST /v1/centres/match` |
+| Ticket detail | manager, inventory | later endpoints |
+| Inventory ledger | inventory user | later endpoints |
+| Reports | manager, sysadmin | later endpoints |
+| Configuration | sysadmin | service types, approval rules, mandatory fields |
+
+Role gates are enforced in the BFF and re-checked by the API on every write.
+
+## 13. Error catalogue
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `UNAUTHORIZED` | 401 | Missing or invalid service key |
+| `FORBIDDEN` | 403 | Actor lacks the required role |
+| `NOT_FOUND` | 404 | Resource does not exist |
+| `VALIDATION_FAILED` | 422 | Field-level validation errors |
+| `MANDATORY_FIELDS_MISSING` | 422 | Proposal cannot be submitted yet |
+| `NO_TEXT_FOUND` | 422 | OCR produced no usable text |
+| `INVALID_STATE_TRANSITION` | 409 | Workflow transition not allowed |
+| `IDEMPOTENCY_KEY_REQUIRED` | 400 | Header missing on a mutating route |
+| `IDEMPOTENCY_CONFLICT` | 409 | Same key, different body |
+| `USER_ALREADY_REGISTERED` | 409 | Duplicate registration |
+| `ATTACHMENT_TOO_LARGE` | 413 | Upload exceeds the cap |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | File type not allowed |
+| `OCR_UNAVAILABLE` | 503 | OCR provider not configured or down |
+| `GEOCODER_NOT_CONFIGURED` | 503 | Reverse geocoding requested without a provider |
+| `MODEL_TIMEOUT` | 504 | LLM timed out |
+| `MODEL_OUTPUT_INVALID` | 502 | Model output unusable after one repair |
+| `RATE_LIMITED` | 429 | Too many requests |
+
+## 14. Test plan
+
+| Level | Tests |
+|---|---|
+| Unit | Phone/PIN/centre validation; matching weights and overrides; state transitions |
+| API | Every step-2 route, auth required, validation errors, pagination |
+| Idempotency | Replay returns stored response; different body conflicts; missing header rejected |
+| Integration | Proposal approval creates address + centre + audit + outbox in one transaction |
+| Integration | Update approval increments version and preserves previous values |
+| Regression | Existing 20 legacy tests stay green |
+| UAT mapping | See [`brd-traceability.md`](brd-traceability.md) |
+
+Fixtures use an in-memory SQLite database with `StaticPool`, a fake LLM returning a fixed centre
+payload, a fake OCR provider, and a null geocoder. No network calls in tests.
+
+## 15. Step 1–2 implementation checklist
+
+**Step 1**
+
+- [x] Add `sqlalchemy`, `alembic`, `psycopg[binary]`, `python-multipart` to requirements.
+- [x] Add DB settings and session factory.
+- [x] Add SQLAlchemy models for all tables in §3.
+- [x] Add initial Alembic migration.
+- [x] Add test fixtures for an isolated database.
+- [x] Keep legacy tests green.
+
+**Step 2**
+
+- [x] Service-key auth and actor resolution.
+- [x] Problem+JSON errors and error codes.
+- [x] Idempotency helper and table usage.
+- [x] Identity endpoints.
+- [x] Submission create/read/patch and attachment upload.
+- [x] Centre extraction prompt, schema and validation.
+- [x] Address provider interface and endpoint.
+- [x] Matching service and endpoint.
+- [x] Centre proposal, change-request list/detail/decision.
+- [x] Audit and outbox writes on decisions.
+- [x] Tests listed in §14.
+
+## 16. Deferred design
+
+The following are designed but not implemented in steps 1–2: ticket state machine enforcement,
+approval-rule evaluation, inventory balances, owner-code issuance and verification, feedback,
+catalogue export, reports, notification polling/ack, dashboard UI. Their tables exist so the
+initial migration does not churn. Each has a traceability row with its target phase.

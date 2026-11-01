@@ -1,0 +1,10 @@
+# ~/.cloudflared/config.yml
+# Replace the tunnel UUID with the output of:
+#   cloudflared tunnel create anita-api
+tunnel: <tunnel-uuid>
+credentials-file: /Users/YOUR_USER/.cloudflared/<tunnel-uuid>.json
+
+ingress:
+  - hostname: api.anitamedical.com
+    service: http://127.0.0.1:8010
+  - service: http_status:404

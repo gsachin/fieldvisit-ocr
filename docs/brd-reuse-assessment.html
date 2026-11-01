@@ -1,0 +1,987 @@
+<title>Anita BRD Reuse Assessment</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Clinical instrument panel: cool paper, deep teal, mono data labels. */
+  :root {
+    --bg: #f3f6f5;
+    --surface: #ffffff;
+    --surface-2: #eaf1ef;
+    --ink: #14201d;
+    --muted: #576864;
+    --line: #d3dfdb;
+    --accent: #0d6a5a;
+    --accent-soft: #dbeee8;
+    --good: #1b744c;
+    --good-bg: #e1f0e7;
+    --warn: #85560f;
+    --warn-bg: #f6ead6;
+    --bad: #9e3a3a;
+    --bad-bg: #f4e2e1;
+    --info: #2a5b84;
+    --info-bg: #e3ecf4;
+    --neutral-bg: #e9eeec;
+    --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --max: 1120px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0d1513;
+      --surface: #14201d;
+      --surface-2: #1a2824;
+      --ink: #e4efea;
+      --muted: #9aada7;
+      --line: #293a35;
+      --accent: #5fc7ad;
+      --accent-soft: #15352d;
+      --good: #6ac79a;
+      --good-bg: #163023;
+      --warn: #e0b268;
+      --warn-bg: #322711;
+      --bad: #e18c8c;
+      --bad-bg: #351d1d;
+      --info: #8db8dc;
+      --info-bg: #15293a;
+      --neutral-bg: #1d2a27;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d1513;
+    --surface: #14201d;
+    --surface-2: #1a2824;
+    --ink: #e4efea;
+    --muted: #9aada7;
+    --line: #293a35;
+    --accent: #5fc7ad;
+    --accent-soft: #15352d;
+    --good: #6ac79a;
+    --good-bg: #163023;
+    --warn: #e0b268;
+    --warn-bg: #322711;
+    --bad: #e18c8c;
+    --bad-bg: #351d1d;
+    --info: #8db8dc;
+    --info-bg: #15293a;
+    --neutral-bg: #1d2a27;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.62;
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+  }
+  .wrap {
+    max-width: var(--max);
+    margin-inline: auto;
+  }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+  h1, h2, h3 { text-wrap: balance; line-height: 1.15; margin: 0; }
+  h1 {
+    font-size: clamp(2rem, 4.6vw, 3.2rem);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    max-width: 20ch;
+  }
+  h2 {
+    font-size: clamp(1.45rem, 2.6vw, 1.85rem);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+  h3 { font-size: 1.05rem; font-weight: 600; }
+  p { margin: 0; }
+  .masthead {
+    padding-block: clamp(36px, 6vw, 68px) 28px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 8px;
+  }
+  .standfirst {
+    margin-top: 18px;
+    max-width: 62ch;
+    color: var(--muted);
+    font-size: 1.06rem;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 26px;
+    margin-top: 24px;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: var(--muted);
+  }
+  .verdict-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin-top: 28px;
+  }
+  .verdict-strip > div {
+    background: var(--surface);
+    padding: 16px 18px;
+  }
+  .verdict-strip .k {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 6px;
+  }
+  .verdict-strip p { font-size: 0.92rem; }
+  section { padding-block: 44px 8px; border-bottom: 1px solid var(--line); }
+  section:last-of-type { border-bottom: 0; }
+  .section-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .section-head .eyebrow { margin: 0; }
+  .lede { max-width: 68ch; color: var(--muted); }
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 20px 22px;
+  }
+  .panel h3 { margin-bottom: 12px; }
+  .facts { list-style: none; padding: 0; margin: 0; display: grid; gap: 9px; }
+  .facts li {
+    display: grid;
+    grid-template-columns: 118px minmax(0, 1fr);
+    gap: 12px;
+    font-size: 0.9rem;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+  }
+  .facts li:first-child { border-top: 0; padding-top: 0; }
+  .facts .k {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-top: 2px;
+  }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 0.88rem; }
+  th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+    vertical-align: bottom;
+  }
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-weight: 500; }
+  .v {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.05em;
+    padding: 3px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .v-reuse { background: var(--good-bg); color: var(--good); }
+  .v-adapt { background: var(--info-bg); color: var(--info); }
+  .v-cond { background: var(--warn-bg); color: var(--warn); }
+  .v-ref { background: var(--neutral-bg); color: var(--muted); }
+  .v-replace { background: var(--bad-bg); color: var(--bad); }
+  .v-build { background: var(--bad-bg); color: var(--bad); }
+  .v-none { background: var(--neutral-bg); color: var(--muted); }
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    padding: 18px 20px;
+    margin-top: 18px;
+  }
+  .callout.warn { border-left-color: var(--warn); }
+  .callout h3 { margin-bottom: 7px; }
+  .callout p { font-size: 0.93rem; color: var(--muted); }
+  .callout strong { color: var(--ink); font-weight: 600; }
+  .stack { display: grid; gap: 0; }
+  .stage {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 18px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+  .stage:last-child { border-bottom: 1px solid var(--line); }
+  .stage .lane {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-top: 4px;
+  }
+  .stage .lane b { display: block; font-family: var(--font); font-size: 0.82rem; letter-spacing: 0; text-transform: none; color: var(--ink); font-weight: 600; margin-bottom: 3px; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .node {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+  .node.new { border-color: var(--bad); border-bottom-width: 2px; }
+  .node.reused { border-color: var(--good); border-bottom-width: 2px; }
+  .node.ext { border-color: var(--muted); border-bottom-width: 2px; border-style: dashed; }
+  .arrow { color: var(--muted); font-family: var(--mono); font-size: 0.8rem; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 14px;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 18px; height: 3px; display: inline-block; }
+  .swatch.g { background: var(--good); }
+  .swatch.r { background: var(--bad); }
+  .swatch.n { background: var(--muted); }
+  .decisions { counter-reset: d; list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+  .decisions li {
+    counter-increment: d;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+  }
+  .decisions li:last-child { border-bottom: 1px solid var(--line); }
+  .decisions li::before {
+    content: counter(d, decimal-leading-zero);
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: var(--accent);
+    padding-top: 2px;
+  }
+  .decisions b { display: block; font-weight: 600; }
+  .decisions p { font-size: 0.9rem; color: var(--muted); margin-top: 3px; }
+  .closing {
+    margin-top: 34px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    padding: 26px 26px 24px;
+  }
+  .closing .eyebrow { color: var(--accent); }
+  .closing h2 { max-width: 26ch; }
+  .closing p { margin-top: 12px; max-width: 70ch; font-size: 0.96rem; }
+  .closing .rough {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    margin-top: 20px;
+  }
+  .closing .rough > div { background: var(--surface); padding: 12px 14px; }
+  .closing .rough .n { font-family: var(--mono); font-size: 1.25rem; font-weight: 500; display: block; }
+  .closing .rough .l { font-size: 0.72rem; color: var(--muted); }
+  footer {
+    padding-block: 26px 44px;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+  }
+  .note { font-size: 0.8rem; color: var(--muted); margin-top: 10px; }
+  @media (max-width: 760px) {
+    .cols, .verdict-strip, .closing .rough { grid-template-columns: 1fr; }
+    .stage { grid-template-columns: 1fr; gap: 8px; }
+    .facts li { grid-template-columns: 96px minmax(0, 1fr); }
+    h1 { max-width: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+
+<header class="masthead wrap">
+  <p class="eyebrow">Anita Medical Systems · Technical reuse assessment</p>
+  <h1>The AI core carries over. The product does not.</h1>
+  <p class="standfirst">
+    A code-level review of the existing FastAPI backend and Android app against the
+    22 October 2026 BRD. Scope is settled: the Android app is retired, WhatsApp is the only
+    field channel, the external bot owns conversation state, the internal web console is in
+    scope, and the backend APIs are the build.
+  </p>
+  <div class="meta">
+    <span>Prepared 1 November 2026</span>
+    <span>Scope set 1 November 2026</span>
+    <span>Source: Anita_Medical_BRD.docx, v1.0</span>
+    <span>Code: OCR-Scan @ d5672e5</span>
+  </div>
+  <div class="verdict-strip">
+    <div>
+      <span class="k">Reuse</span>
+      <p>FastAPI shell, OpenAI-compatible LLM client, prompt versioning pattern, validation primitives.</p>
+    </div>
+    <div>
+      <span class="k">Adapt</span>
+      <p>Validation rules, contract tests, deployment. The ideas transfer; the fields and hosts change.</p>
+    </div>
+    <div>
+      <span class="k">Rebuild</span>
+      <p>Domain API, server-side OCR, relational data model, approvals, inventory ledger, web console, catalogue.</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Context</p>
+      <h2>Same company, different system</h2>
+      <p class="lede">
+        The BRD keeps the field visit as the unit of work, but changes the channel, the domain
+        and the control model. Three shifts explain almost every gap in the code.
+      </p>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <h3>Channel</h3>
+        <p>Field staff send photos, location and text to a WhatsApp Business number. There is no
+        app install, no offline queue, and no on-device OCR. Images arrive at the server, so
+        reading them becomes a backend responsibility.</p>
+      </div>
+      <div class="panel">
+        <h3>Domain</h3>
+        <p>The record expands from a customer card to a lifecycle: proposed centre, approved
+        centre, installed equipment, model, ticket, service purpose, materials, inventory
+        ledger, owner code and equipment history.</p>
+      </div>
+      <div class="panel">
+        <h3>Control</h3>
+        <p>Six roles, manager approval, master-data review, duplicate resolution, version
+        history, audit trail and a public catalogue. The current build is single-user and has
+        no concept of approval or history.</p>
+      </div>
+      <div class="panel">
+        <h3>Current system in one line</h3>
+        <p>A single-user Android capture app runs OCR on the phone and posts the text to a
+        FastAPI service that asks an LLM to structure it, then stores the whole record as JSON
+        in one SQLite table.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Inventory</p>
+      <h2>What is actually in the repository</h2>
+      <p class="lede">
+        The backend suite was executed for this review on 1 November 2026: 20 passed.
+        The Android project is at version 0.6.0 with 10 unit tests; its debug APK build is
+        documented in the README.
+      </p>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <h3>Backend</h3>
+        <ul class="facts">
+          <li><span class="k">Surface</span><span>7 HTTP routes: health, ready, config, extract, visit upsert, visit list, visit delete.</span></li>
+          <li><span class="k">Stack</span><span>FastAPI, Pydantic v2, SQLite, httpx. About 1,900 lines of app code.</span></li>
+          <li><span class="k">LLM client</span><span>OpenAI-compatible. Tries JSON Schema, falls back to JSON object, then plain text. One repair retry. Warm-up and health probe.</span></li>
+          <li><span class="k">Validation</span><span>895 lines: Indian mobile versus landline classification, dedupe, OCR grounding, locality split, rate-card parsing, warnings separated from automatic fixes.</span></li>
+          <li><span class="k">Storage</span><span>One <code>visits</code> table. The full record is stored as a JSON payload, upserted by id. No migration framework.</span></li>
+          <li><span class="k">Security</span><span>Static bearer token for the fleet, in-process rate limiter, concurrency semaphore.</span></li>
+          <li><span class="k">Tests</span><span>20 passing, including an OpenAPI-to-Kotlin contract parity check.</span></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Android</h3>
+        <ul class="facts">
+          <li><span class="k">Status</span><span>Retired from BRD scope on 1 Nov 2026. Kept in the repository as reference only.</span></li>
+          <li><span class="k">Surface</span><span>6 screens: Home, Capture, Review, Visit detail, Edit, Settings.</span></li>
+          <li><span class="k">Stack</span><span>Kotlin, Jetpack Compose, minSdk 26, target 36. About 5,400 lines of app code.</span></li>
+          <li><span class="k">Capture</span><span>CameraX with gallery import. ML Kit OCR, Latin and Devanagari, entirely on-device.</span></li>
+          <li><span class="k">Offline</span><span>Room v5 with JSON columns. WorkManager sync and idempotent delete. Images stay on the device.</span></li>
+          <li><span class="k">Connection</span><span>Editable Cloudflare Quick Tunnel URL and bearer token in Settings.</span></li>
+          <li><span class="k">Design</span><span>15 shared composables, brand theme, status pills, warning banners, multi-value form fields.</span></li>
+          <li><span class="k">Identity</span><span>None. No accounts, roles, employee authentication or multi-user separation.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Reuse</p>
+      <h2>Asset by asset</h2>
+      <p class="lede">
+        Verdicts are about the WhatsApp-led BRD, not about code quality. “Retire” means the
+        asset stays in the repository as reference but has no path into this build.
+      </p>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Asset</th>
+            <th scope="col">What exists</th>
+            <th scope="col">Verdict</th>
+            <th scope="col">Use in the BRD system</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>FastAPI shell</td>
+            <td>App factory, settings, request-ID middleware, error handlers, health and readiness.</td>
+            <td><span class="v v-reuse">Reuse</span></td>
+            <td>Becomes the webhook and internal API service. It carries no domain assumptions that need undoing.</td>
+          </tr>
+          <tr>
+            <td>LLM extraction client</td>
+            <td>Structured-output fallback chain, repair retry, warm-up, usage accounting.</td>
+            <td><span class="v v-reuse">Reuse</span></td>
+            <td>Directly serves centre and equipment extraction. Add one schema per document type.</td>
+          </tr>
+          <tr>
+            <td>Prompt versioning</td>
+            <td>Versioned prompt stored with every extraction and pinned to the model.</td>
+            <td><span class="v v-adapt">Adapt</span></td>
+            <td>The pattern is right. The prompt itself is visiting-card specific and must be rewritten for centre and nameplate images.</td>
+          </tr>
+          <tr>
+            <td>Validation and normalization</td>
+            <td>Phone classification, dedupe, grounding against OCR text, warnings versus auto-fixes.</td>
+            <td><span class="v v-adapt">Adapt</span></td>
+            <td>Primitives carry over well. Centre, PIN, address and equipment fields need new validators.</td>
+          </tr>
+          <tr>
+            <td>Visit store</td>
+            <td>Single table, JSON payload, upsert, no relations.</td>
+            <td><span class="v v-replace">Replace</span></td>
+            <td>The BRD needs proposed versus approved records, version history, foreign keys and audit. This is the largest backend change.</td>
+          </tr>
+          <tr>
+            <td>Auth and rate limiting</td>
+            <td>One static token for every client; in-memory per-process limiter.</td>
+            <td><span class="v v-replace">Replace</span></td>
+            <td>Needs phone-to-user identity, six roles, webhook signature checks and message-level idempotency. The dependency function is a clean seam to replace behind.</td>
+          </tr>
+          <tr>
+            <td>Tests and contract parity</td>
+            <td>20 backend tests, 10 Android tests, OpenAPI-to-Kotlin field comparison.</td>
+            <td><span class="v v-adapt">Adapt</span></td>
+            <td>Reuse the backend test approach. The Kotlin parity checker loses its counterpart and should be retired or repointed at a bot-contract fixture.</td>
+          </tr>
+          <tr>
+            <td>Deployment</td>
+            <td>launchd service plus Cloudflare Quick Tunnel; URL is pasted into the app.</td>
+            <td><span class="v v-adapt">Adapt</span></td>
+            <td>Fine for a pilot. A WhatsApp webhook needs a stable HTTPS host and signature verification, which a changing Quick Tunnel cannot provide.</td>
+          </tr>
+          <tr>
+            <td>Android app as a whole</td>
+            <td>6 screens, capture pipeline, offline store, sync worker.</td>
+            <td><span class="v v-replace">Retire</span></td>
+            <td>Out of scope. About 5,400 lines go dormant, and the app's contract stops being a client of this API.</td>
+          </tr>
+          <tr>
+            <td>Android design system</td>
+            <td>15 composables, theme tokens, empty states, status pills, form fields.</td>
+            <td><span class="v v-ref">Reference</span></td>
+            <td>With the app retired, this is a brand and status-language reference for the web console, not shared code.</td>
+          </tr>
+          <tr>
+            <td>CameraX and ML Kit OCR</td>
+            <td>On-device Latin and Devanagari recognition, about 40 lines of service code.</td>
+            <td><span class="v v-replace">Retire</span></td>
+            <td>No field client remains. ML Kit cannot run on the server, so this layer has no path into the build.</td>
+          </tr>
+          <tr>
+            <td>Room and WorkManager sync</td>
+            <td>Offline queue, pending/synced/failed state, idempotent delete.</td>
+            <td><span class="v v-replace">Retire</span></td>
+            <td>Offline sync has no counterpart when intake is a chat channel handled elsewhere.</td>
+          </tr>
+          <tr>
+            <td>Review and Edit forms</td>
+            <td>Nested contact and office editors with add and remove per channel.</td>
+            <td><span class="v v-ref">Reference</span></td>
+            <td>Form architecture can inform the web console's submission and correction views, but the fields describe a customer card, not a centre or equipment record.</td>
+          </tr>
+          <tr>
+            <td>Settings and endpoint screen</td>
+            <td>Editable tunnel URL, token, connection test, reset.</td>
+            <td><span class="v v-replace">Retire</span></td>
+            <td>Pilot plumbing. Production needs a fixed host, and the field user should never configure an endpoint.</td>
+          </tr>
+          <tr>
+            <td>Location service</td>
+            <td>FusedLocation plus Android Geocoder, forward and reverse.</td>
+            <td><span class="v v-replace">Retire</span></td>
+            <td>The WhatsApp layer supplies location shares. Address enrichment moves to the backend with a licensed geocoder.</td>
+          </tr>
+          <tr>
+            <td>PaddleOCR prototype</td>
+            <td><code>anitamedical_v1.py</code>: server-side PaddleOCR, Qwen extraction, Nominatim geocoding.</td>
+            <td><span class="v v-ref">Reference</span></td>
+            <td>The only server-side OCR path in the repository. It proves feasibility for WhatsApp images; it is not production code.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Verdicts: Reuse = works with little change · Adapt = same pattern, new content · Reference = copy the approach, not the code · Replace = wrong shape for the BRD · Retire = out of scope.</p>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Findings</p>
+      <h2>Three findings that decide the design</h2>
+    </div>
+
+    <div class="callout">
+      <h3>1. OCR is the dividing line between the two products</h3>
+      <p>
+        Today the phone reads the image and the backend only receives text. WhatsApp reverses
+        that: the image arrives at the server, and the server must read it. <strong>The ML Kit
+        layer does not transfer.</strong> The LLM client, schema enforcement, repair retry and
+        validation do. The prototype's PaddleOCR path is the only existing evidence that
+        server-side OCR works for these documents.
+      </p>
+    </div>
+
+    <div class="callout warn">
+      <h3>2. The review screen is gone, not ported</h3>
+      <p>
+        The current app puts the review form at the centre. The BRD puts correction inside the
+        WhatsApp conversation. <strong>With the app retired, none of that UI carries over.</strong>
+        The only screen left to build is the web operations console, and the only correction
+        surface the backend must support is the field-level API the WhatsApp layer calls.
+      </p>
+    </div>
+
+    <div class="callout warn">
+      <h3>3. The data model is the rewrite</h3>
+      <p>
+        The BRD's central rule is that extracted data never silently overwrites approved data:
+        proposed centre, approved centre and version history are separate. The current store has
+        one JSON blob and no status, history or relations. <strong>That rule cannot be bolted
+        onto the existing table.</strong> Normalize the schema in the first backend change, or
+        the workflow will be rebuilt twice.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Requirements</p>
+      <h2>Coverage of the 36 functional requirements</h2>
+      <p class="lede">
+        Grouped by capability. No requirement is fully satisfied by the current build; four
+        areas contain a usable seed.
+      </p>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">FRs</th>
+            <th scope="col">Capability</th>
+            <th scope="col">What exists today</th>
+            <th scope="col">Verdict</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>001–004</td>
+            <td>WhatsApp intake, image storage, GPS capture, sender identity</td>
+            <td>Intake is external. No user accounts, no message IDs, no server media storage.</td>
+            <td><span class="v v-build">Build new</span></td>
+          </tr>
+          <tr>
+            <td>005–007</td>
+            <td>Address enrichment, OCR extraction, in-channel correction</td>
+            <td>The LLM extraction and validation are the seed. Server OCR, address enrichment and correction APIs do not exist.</td>
+            <td><span class="v v-adapt">Build most, reuse extraction</span></td>
+          </tr>
+          <tr>
+            <td>008–012</td>
+            <td>Proposed versus approved, duplicates, address and centre masters</td>
+            <td>Nothing. “Company” is a free-text field; there are no centre or address entities.</td>
+            <td><span class="v v-build">Build new</span></td>
+          </tr>
+          <tr>
+            <td>013–016</td>
+            <td>Serial photo, equipment extraction, model selection, model master</td>
+            <td>No capture path remains. No equipment, serial or model entity.</td>
+            <td><span class="v v-build">Build new</span></td>
+          </tr>
+          <tr>
+            <td>017–022</td>
+            <td>Service types, ticket, approval rules, manager queue, notifications, statuses</td>
+            <td>The visit record is a ticket skeleton. No workflow status, queue, rules or notifications.</td>
+            <td><span class="v v-adapt">Adapt the record, build the workflow</span></td>
+          </tr>
+          <tr>
+            <td>023–025</td>
+            <td>Material evidence, line items, inventory ledger</td>
+            <td>No capture path remains. No item, quantity, stock location or transaction model.</td>
+            <td><span class="v v-build">Build new</span></td>
+          </tr>
+          <tr>
+            <td>026–028</td>
+            <td>Equipment history, owner code, completion validation</td>
+            <td>No equipment history or verification code. Warnings are the only validation concept.</td>
+            <td><span class="v v-build">Build new</span></td>
+          </tr>
+          <tr>
+            <td>029</td>
+            <td>Visit feedback, ticket closure, brochure delivery</td>
+            <td>Nothing.</td>
+            <td><span class="v v-build">Build new</span></td>
+          </tr>
+          <tr>
+            <td>030–032</td>
+            <td>Dashboard and reports, website display, catalogue sync</td>
+            <td>One visit list endpoint. No web UI, no publication flags, no sync.</td>
+            <td><span class="v v-build">Build new</span></td>
+          </tr>
+          <tr>
+            <td>033–036</td>
+            <td>Audit trail, exception handling, export, configuration</td>
+            <td>Created and updated timestamps plus request logs. No before/after audit, export or configurable rules.</td>
+            <td><span class="v v-build">Build new</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Build</p>
+      <h2>What has no counterpart in the codebase</h2>
+      <p class="lede">
+        Sizes are relative effort, not calendar estimates. The BRD's 15 open questions can
+        change several of these before estimation is meaningful.
+      </p>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Capability</th>
+            <th scope="col">Why it is new</th>
+            <th scope="col">Size</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Bot-facing API contract</td>
+            <td>One stateless command per conversation step, with idempotency keys, machine-readable missing fields and next allowed actions so the external bot can render prompts.</td>
+            <td><span class="v v-cond">M</span></td>
+          </tr>
+          <tr>
+            <td>Attachment intake and storage</td>
+            <td>Accept an image or media reference, store the original securely, link it to the submission and expose metadata without public URLs.</td>
+            <td><span class="v v-cond">S</span></td>
+          </tr>
+          <tr>
+            <td>Server-side OCR</td>
+            <td>Images arrive at the server. Provider choice, language coverage and confidence thresholds drive the review queue.</td>
+            <td><span class="v v-cond">S–M</span></td>
+          </tr>
+          <tr>
+            <td>Relational domain schema and migrations</td>
+            <td>The BRD's 11 entities, with proposed/approved separation, version history and audit columns. This replaces the JSON store.</td>
+            <td><span class="v v-replace">L</span></td>
+          </tr>
+          <tr>
+            <td>Identity and role-based access</td>
+            <td>Phone number to user mapping, registration flow, six roles, team queues. No concept exists today.</td>
+            <td><span class="v v-replace">M</span></td>
+          </tr>
+          <tr>
+            <td>Approval and notification orchestration</td>
+            <td>Rule evaluation by service type, material value and quantity; approve, reject and return for correction; notifications to both sides.</td>
+            <td><span class="v v-replace">M</span></td>
+          </tr>
+          <tr>
+            <td>Web operations console</td>
+            <td>Approval queue, ticket detail, master-data review, duplicate resolution, reports, permissions.</td>
+            <td><span class="v v-replace">L</span></td>
+          </tr>
+          <tr>
+            <td>Inventory ledger</td>
+            <td>Material master, traceable transactions, approval rules, reconciliation and stock exceptions.</td>
+            <td><span class="v v-replace">M–L</span></td>
+          </tr>
+          <tr>
+            <td>Catalogue publication and sync</td>
+            <td>Public field flags, last-sync status, error logging and retry to the website or CMS.</td>
+            <td><span class="v v-cond">S</span></td>
+          </tr>
+          <tr>
+            <td>Idempotency and observability</td>
+            <td>Dedupe by WhatsApp message ID, replay-safe processing, failure queues and alerts across four integrations.</td>
+            <td><span class="v v-cond">S–M</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Boundary</p>
+      <h2>Split the WhatsApp layer from the domain API</h2>
+      <p class="lede">
+        With WhatsApp out of scope, the external bot owns the conversation. The backend owns
+        every fact and every state transition. The contract between them is the product.
+      </p>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <h3>WhatsApp layer — external</h3>
+        <ul class="facts">
+          <li><span class="k">Owns</span><span>Business account, message templates, webhook receipt, media download, 24-hour session window, delivery retries.</span></li>
+          <li><span class="k">Sends</span><span>Phone number, message ID, image or media reference, shared location, caption text.</span></li>
+          <li><span class="k">Receives</span><span>Validated fields, missing-field lists, candidate matches and next allowed actions.</span></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Backend API — this build</h3>
+        <ul class="facts">
+          <li><span class="k">Owns</span><span>Identity, extraction, address enrichment, dedupe, proposed and approved masters, tickets, approvals, inventory, owner code, feedback, reports.</span></li>
+          <li><span class="k">Rules</span><span>Stateless per request. Idempotency key on every write. Machine-readable validation errors. No chat copy in the backend.</span></li>
+          <li><span class="k">Stores</span><span>Attachments as the system of record, linked to submission and ticket.</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="note">Confirmed 1 November 2026: the bot owns conversation state and calls these APIs; the internal web console is in scope. If webhook receipt is added later, it needs one adapter module and a conversation-state table; the domain API does not change.</p>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Architecture</p>
+      <h2>Where the reused code sits</h2>
+      <p class="lede">
+        The extraction engine remains a service boundary, not the application. Everything
+        before it is new intake, and everything after it is new domain workflow.
+      </p>
+    </div>
+    <div class="stack">
+      <div class="stage">
+        <div class="lane"><b>1 · Intake</b>External + new</div>
+        <div class="flow">
+          <span class="node ext">WhatsApp bot<br>external, owns conversation</span>
+          <span class="arrow">→</span>
+          <span class="node new">API gateway<br>auth + idempotency + rate limit</span>
+          <span class="arrow">→</span>
+          <span class="node new">Submission API<br>sender, media, location</span>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="lane"><b>2 · Understand</b>Mostly reused</div>
+        <div class="flow">
+          <span class="node new">Media store</span>
+          <span class="arrow">→</span>
+          <span class="node new">Server OCR</span>
+          <span class="arrow">→</span>
+          <span class="node reused">LLM extraction + validation<br>reused client, new schemas</span>
+          <span class="arrow">→</span>
+          <span class="node new">Proposed centre / equipment</span>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="lane"><b>3 · Decide</b>New</div>
+        <div class="flow">
+          <span class="node new">Duplicate check</span>
+          <span class="arrow">→</span>
+          <span class="node new">Approval queue</span>
+          <span class="arrow">→</span>
+          <span class="node new">Approved master<br>+ version history</span>
+          <span class="arrow">→</span>
+          <span class="node new">Ticket + equipment history</span>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="lane"><b>4 · Operate</b>New</div>
+        <div class="flow">
+          <span class="node new">Material ledger</span>
+          <span class="arrow">→</span>
+          <span class="node new">Reports and exceptions</span>
+          <span class="arrow">→</span>
+          <span class="node new">Approved catalogue</span>
+          <span class="arrow">→</span>
+          <span class="node new">Website / CMS</span>
+        </div>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="swatch r"></i> New build</span>
+      <span><i class="swatch g"></i> Reused or adapted from the current repository</span>
+      <span><i class="swatch n"></i> External, out of scope</span>
+      <span>The FastAPI shell hosts stages 1–3; the web console sits beside stage 3.</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Plan</p>
+      <h2>Reuse by BRD delivery phase</h2>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">BRD phase</th>
+            <th scope="col">Carries over</th>
+            <th scope="col">New work</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1 · Discovery and data design</td>
+            <td>Feasibility and DPDP baseline in <code>docs/anita-android-feasibility.html</code>; the field rules encoded in <code>validation.py</code>.</td>
+            <td>Answer the 15 open questions, field mapping, approval matrix, retention policy.</td>
+          </tr>
+          <tr>
+            <td>2 · Centre capture</td>
+            <td>FastAPI shell, LLM client, prompt versioning, phone and address normalization primitives.</td>
+            <td>WhatsApp adapter, conversation engine, server OCR, centre and address masters, duplicate detection.</td>
+          </tr>
+          <tr>
+            <td>3 · Equipment and service</td>
+            <td>Extraction pipeline, schema validation, contract-test approach.</td>
+            <td>Equipment and model masters, ticket lifecycle, approvals and notifications.</td>
+          </tr>
+          <tr>
+            <td>4 · Materials and history</td>
+            <td>Nothing. The capture path retired with the app.</td>
+            <td>Line items, inventory ledger, reconciliation, owner code, equipment history.</td>
+          </tr>
+          <tr>
+            <td>5 · Dashboard and website</td>
+            <td>Design tokens and status language; the visit list endpoint as a seed.</td>
+            <td>Web console, role-based views, reports, catalogue publication and sync.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <p class="eyebrow">Decisions</p>
+      <h2>Decide these before writing code</h2>
+      <p class="lede">Ordered by how much downstream work each one redefines.</p>
+    </div>
+    <ol class="decisions">
+      <li>
+        <div>
+          <b>Identity model and multi-role numbers.</b>
+          <p>Phone number is the natural key, but the BRD asks whether one number can hold several roles. Role-based access and team queues cannot be designed until that is answered.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Server OCR: self-hosted PaddleOCR, cloud vision, or a vision model?</b>
+          <p>Language coverage and confidence thresholds set the review-queue rules. The prototype proves PaddleOCR but does not settle production accuracy or licensing.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Hosting and an always-on API.</b>
+          <p>The external bot calls this API on every message, so a changing Quick Tunnel URL is not viable. Plan a named tunnel or a real server with HTTPS, backups and monitoring.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Approval matrix: who approves what?</b>
+          <p>The BRD leaves open whether a new centre needs manager approval, master-data approval, or both, and whether pre-approval depends on service type, contract or material value. The ticket state machine depends on the answer.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Inventory system of record.</b>
+          <p>Build the ledger here, or integrate an ERP. The BRD explicitly keeps ERP integration out of scope until the current system of record is confirmed.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Retention and notice for WhatsApp images.</b>
+          <p>Images and GPS now leave the device. DPDP notice, retention, access and deletion rules need to exist before the pilot, not after.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="closing">
+      <p class="eyebrow">Bottom line</p>
+      <h2>Port the engine, not the product.</h2>
+      <p>
+        The current repository is a well-built capture tool for one user and one document type.
+        The BRD is a different system: a multi-role service platform reached through chat, with
+        an external WhatsApp layer and a backend that owns every fact. Reuse the LLM extraction
+        client, the prompt-versioning discipline and the validation primitives. Replace the
+        store and the identity layer outright. The Android app is retired; its design system is
+        a reference for the web console, not a code contribution.
+      </p>
+      <div class="rough">
+        <div><span class="n">~80%</span><span class="l">Backend infrastructure</span></div>
+        <div><span class="n">~65%</span><span class="l">Extraction engine</span></div>
+        <div><span class="n">~5%</span><span class="l">Domain and storage</span></div>
+        <div><span class="n">~14%</span><span class="l">Whole repository, by lines</span></div>
+      </div>
+      <p class="note">Rough module-level judgment, not a line count or an estimate. It should be revisited after the BRD's open questions are answered.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <span>Sources: Anita_Medical_BRD.docx v1.0 (22 Oct 2026); backend/, android/, docs/, anitamedical_v1.py</span>
+  <span>Verification: 20 backend tests passed on 1 Nov 2026; Android 0.6.0, 10 unit tests</span>
+  <span>Repository commit d5672e5</span>
+</footer>

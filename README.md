@@ -1,5 +1,11 @@
 # Anita Field Visit — Backend + Android
 
+> **Status (1 November 2026).** The Android app is retired. The backend now contains the
+> v1 field-service API for the WhatsApp-led BRD. Design documents:
+> [`docs/hld.md`](docs/hld.md), [`docs/lld.md`](docs/lld.md),
+> [`docs/brd-traceability.md`](docs/brd-traceability.md). The Android material below is
+> kept as a historical reference.
+
 Two projects for the Anita Medical Systems field-visit workflow:
 
 ```

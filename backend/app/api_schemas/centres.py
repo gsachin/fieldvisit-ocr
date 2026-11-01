@@ -1,0 +1,164 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.db.models.enums import ChangeRequestKind, ChangeRequestStatus
+
+
+class MatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    centre_name: str | None = Field(default=None, max_length=200)
+    phones: list[str] = Field(default_factory=list, max_length=10)
+    pin: str | None = Field(default=None, max_length=10)
+    address_text: str | None = Field(default=None, max_length=500)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+
+class MatchCandidate(BaseModel):
+    centre_id: UUID
+    centre_name: str
+    phones: list[str] = Field(default_factory=list)
+    address: str | None = None
+    score: float
+    reasons: list[str] = Field(default_factory=list)
+
+
+class MatchResponse(BaseModel):
+    threshold: float
+    candidates: list[MatchCandidate] = Field(default_factory=list)
+
+
+class ProposalCentre(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    centre_name: str = Field(min_length=2, max_length=200)
+    owner_name: str | None = Field(default=None, max_length=200)
+    contact_name: str | None = Field(default=None, max_length=200)
+    phones: list[str] = Field(default_factory=list, max_length=10)
+    services: list[str] = Field(default_factory=list)
+    working_hours: str | None = Field(default=None, max_length=200)
+    centre_code: str | None = Field(default=None, max_length=60)
+
+
+class ProposalAddress(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    line1: str = Field(min_length=1, max_length=255)
+    line2: str | None = Field(default=None, max_length=255)
+    locality: str | None = Field(default=None, max_length=120)
+    district: str | None = Field(default=None, max_length=120)
+    state: str | None = Field(default=None, max_length=120)
+    pin: str | None = Field(default=None, max_length=10)
+    post_office: str | None = Field(default=None, max_length=120)
+    post_office_name: str | None = Field(default=None, max_length=120)
+
+
+class ProposalLocation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+
+class ProposalCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    submission_id: UUID
+    requested_by_phone: str | None = Field(default=None, max_length=24)
+    centre: ProposalCentre
+    address: ProposalAddress
+    location: ProposalLocation | None = None
+    duplicate_candidate_id: UUID | None = None
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class UpdateRequestCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    requested_by_phone: str | None = Field(default=None, max_length=24)
+    changes: dict[str, Any] = Field(default_factory=dict)
+    address: ProposalAddress | None = None
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class ProposalOut(BaseModel):
+    id: UUID
+    centre_id: UUID | None = None
+    kind: str
+    status: str
+    previous_values: dict[str, Any] | None = None
+    proposed_values: dict[str, Any]
+    reason: str | None = None
+    requester_user_id: UUID
+    submission_id: UUID | None = None
+    reviewer_user_id: UUID | None = None
+    decision_comment: str | None = None
+    created_at: datetime
+    decided_at: datetime | None = None
+
+
+class CentreAddressOut(BaseModel):
+    id: UUID
+    line1: str
+    line2: str | None = None
+    locality: str | None = None
+    district: str | None = None
+    state: str | None = None
+    pin: str | None = None
+    post_office: str | None = None
+    post_office_name: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    verification_status: str
+
+
+class CentreOut(BaseModel):
+    id: UUID
+    centre_name: str
+    centre_code: str | None = None
+    owner_name: str | None = None
+    contact_name: str | None = None
+    phones: list[str] = Field(default_factory=list)
+    services: list[str] = Field(default_factory=list)
+    working_hours: str | None = None
+    status: str
+    version: int
+    latitude: float | None = None
+    longitude: float | None = None
+    address: CentreAddressOut
+    approved_at: datetime
+
+
+class CentreList(BaseModel):
+    items: list[CentreOut]
+    next_cursor: str | None = None
+
+
+class ChangeRequestList(BaseModel):
+    items: list[ProposalOut]
+    next_cursor: str | None = None
+
+
+class DecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approve", "reject", "return"]
+    comment: str | None = Field(default=None, max_length=2000)
+    reviewer_phone: str | None = Field(default=None, max_length=24)
+
+
+class DecisionResponse(BaseModel):
+    request: ProposalOut
+    centre_id: UUID | None = None
+
+
+class ChangeRequestFilter(BaseModel):
+    status: ChangeRequestStatus = ChangeRequestStatus.PENDING
+    kind: ChangeRequestKind | None = None
+    centre_id: UUID | None = None

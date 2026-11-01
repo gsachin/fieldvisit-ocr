@@ -1,0 +1,286 @@
+# Anita Extraction API
+
+> **Current direction (1 November 2026).** The Android app is retired. The backend is being
+> extended into the BRD field service platform: an external WhatsApp bot calls these APIs,
+> and an internal web dashboard consumes the approval queues. The v1 field-service API is
+> mounted alongside the frozen card-extraction endpoints described below.
+>
+> Design documents: [`../docs/hld.md`](../docs/hld.md), [`../docs/lld.md`](../docs/lld.md),
+> [`../docs/brd-traceability.md`](../docs/brd-traceability.md).
+
+A FastAPI service that owns extraction, validation, master data and the
+centre-capture workflow. It sits between the WhatsApp bot (or the retired
+Android client) and an OpenAI-compatible LLM.
+
+```
+Android app ──HTTPS──► Cloudflare Tunnel ──► this API (127.0.0.1:8010)
+                                                   │
+                                                   ▼
+                                      local LLM (Ollama, llama.cpp,
+                                      vLLM, LM Studio, MLX, or hosted)
+```
+
+## Field service API (v1)
+
+Step 2 of the build implements the centre-capture slice. All routes require
+`X-Service-Key`; user actions also carry `X-Actor-Phone`, and writes require an
+`Idempotency-Key`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/v1/users/resolve` | Map a WhatsApp phone to a user and roles |
+| `POST` | `/v1/users/register` | Controlled registration |
+| `GET` | `/v1/users/{id}` | User detail |
+| `POST` | `/v1/submissions` | Store intake with message ID and location |
+| `GET` / `PATCH` | `/v1/submissions/{id}` | Read or correct a submission |
+| `POST` | `/v1/submissions/{id}/attachments` | Upload centre or equipment evidence |
+| `POST` | `/v1/submissions/{id}/extract` | OCR + LLM centre extraction |
+| `GET` | `/v1/attachments/{id}` / `/content` | Authorised attachment access |
+| `POST` | `/v1/address/resolve` | Reverse or forward address enrichment |
+| `POST` | `/v1/centres/match` | Duplicate candidates with explainable scores |
+| `POST` | `/v1/centres/proposals` | Propose a new centre |
+| `GET` | `/v1/centres` / `/v1/centres/{id}` | Approved centre master |
+| `POST` | `/v1/centres/{id}/change-requests` | Propose an update |
+| `GET` | `/v1/change-requests` / `/{id}` | Review queue and before/after values |
+| `POST` | `/v1/change-requests/{id}/decision` | Approve, reject or return |
+
+Apply the schema:
+
+```bash
+alembic upgrade head
+```
+
+Set `DATABASE_URL` to a PostgreSQL URL in production and set
+`AUTO_CREATE_TABLES=false`. The default SQLite database and
+`AUTO_CREATE_TABLES=true` are for local development only.
+
+See [`../docs/lld.md`](../docs/lld.md) for payloads, error codes and the data
+model. The dashboard (step 3) consumes the change-request endpoints.
+
+## Legacy endpoints (frozen)
+
+These serve the retired Android client and remain only until the centre slice is
+verified.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Liveness and model/prompt metadata; no auth |
+| `GET` | `/ready` | Checks the model server; `503` when unreachable |
+| `GET` | `/v1/config` | Schema version, max input, model, prompt version |
+| `POST` | `/v1/extract` | OCR text → nested customer record, warnings, and automatic fixes |
+| `POST` | `/v1/visits` | Idempotent upsert of a visit record from the app |
+| `GET` | `/v1/visits?limit=50` | Recent synced visits |
+| `DELETE` | `/v1/visits/{id}` | Idempotent delete of a synced visit |
+
+OpenAPI docs are available at `http://127.0.0.1:8010/docs`.
+
+## Quick start
+
+Requires Python 3.11.
+
+```bash
+cd backend
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env
+# edit .env: LLM_BASE_URL, LLM_MODEL, API_TOKENS
+uvicorn app.main:app --host 127.0.0.1 --port 8010
+```
+
+Or use `./run.sh`, which creates the virtualenv and starts the service.
+
+```bash
+curl http://127.0.0.1:8010/health
+curl -X POST http://127.0.0.1:8010/v1/extract \
+  -H 'Authorization: Bearer dev-token-change-me' \
+  -H 'Content-Type: application/json' \
+  -d '{"ocr_text":"Rahul Sharma\nSales Manager\n+91 98765 43210\n12 MG Road, Pune"}'
+```
+
+Example response:
+
+```json
+{
+  "request_id": "f2a36752-a755-4a87-947d-9fb8bcfe83c6",
+  "data": {
+    "company": null,
+    "contacts": [
+      {
+        "name": "Rahul Sharma",
+        "designation": "Sales Manager",
+        "phones": [],
+        "mobiles": ["+91 98765 43210"],
+        "emails": [],
+        "fax": [],
+        "websites": [],
+        "addresses": [],
+        "supported_services": []
+      }
+    ],
+    "offices": [],
+    "phone_numbers": ["+91 98765 43210"],
+    "mobile_numbers": ["+91 98765 43210"],
+    "fax_numbers": [],
+    "emails": [],
+    "addresses": ["12 MG Road, Pune"],
+    "websites": [],
+    "supported_services": [],
+    "locality": null,
+    "city": "Pune",
+    "state": "Maharashtra",
+    "country": "India",
+    "verification": [],
+    "warnings": [],
+    "auto_fixes": ["Moved a mobile number from the phone field to the mobile field."],
+    "name": "Rahul Sharma",
+    "designation": "Sales Manager",
+    "phone_number": "+91 98765 43210",
+    "email": null,
+    "address": "12 MG Road, Pune"
+  },
+  "meta": {
+    "model": "llama3.2:3b",
+    "prompt_version": "extract-v8",
+    "latency_ms": 1840,
+    "usage": {"prompt_tokens": 420, "completion_tokens": 96}
+  }
+}
+```
+
+## Configuration
+
+Copy `.env.example` to `.env`. The main values:
+
+| Variable | Default | Notes |
+|---|---|---|
+| `API_TOKENS` | `dev-token-change-me` | Comma-separated pilot bearer tokens |
+| `REQUIRE_AUTH` | `true` | Set `false` only for local smoke tests |
+| `LLM_BASE_URL` | `http://127.0.0.1:11434/v1` | Any OpenAI-compatible `/v1` endpoint |
+| `LLM_MODEL` | `qwen2.5:1.5b-instruct` | Must be installed on the local runtime |
+| `LLM_API_KEY` | `ollama` | Local runtimes often ignore this |
+| `LLM_TIMEOUT_S` | `45` | Per-request model timeout |
+| `LLM_MAX_TOKENS` | `512` | Enough for the nested customer JSON |
+| `STRUCTURED_MODE` | `json_schema` | Falls back to `json_object` then plain JSON |
+| `MAX_CONCURRENT` | `2` | Model calls allowed at once |
+| `RATE_LIMIT_PER_MINUTE` | `30` | Per token/IP, in-memory for one worker |
+| `DATA_DIR` | `data` | SQLite visit store location |
+
+## Pointing at a local model
+
+**Ollama**
+
+```bash
+ollama serve
+ollama pull qwen2.5:1.5b-instruct
+# .env
+LLM_BASE_URL=http://127.0.0.1:11434/v1
+LLM_MODEL=qwen2.5:1.5b-instruct
+LLM_API_KEY=ollama
+```
+
+**llama.cpp server**
+
+```bash
+llama-server -m /path/to/model.gguf --port 8080 --host 127.0.0.1
+# .env
+LLM_BASE_URL=http://127.0.0.1:8080/v1
+LLM_MODEL=local
+```
+
+**vLLM**
+
+```bash
+vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --port 8000
+# .env
+LLM_BASE_URL=http://127.0.0.1:8000/v1
+LLM_MODEL=Qwen/Qwen2.5-1.5B-Instruct
+```
+
+**MLX (Apple Silicon)**
+
+```bash
+mlx_lm.server --model mlx-community/Qwen2.5-1.5B-Instruct-4bit --port 8080
+# .env
+LLM_BASE_URL=http://127.0.0.1:8080/v1
+LLM_MODEL=mlx-community/Qwen2.5-1.5B-Instruct-4bit
+```
+
+The API does not start or manage the model server. If no model is listening on
+the configured URL, `/ready` reports `not_ready` and `/v1/extract` returns
+`502`. The `aichatagent` service currently on port 8000 is a different
+application and calls a remote OpenAI endpoint; it is not a local LLM server.
+
+## Cloudflare Tunnel
+
+**Quick tunnel (pilot, URL changes on every restart):**
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:8010
+```
+
+Copy the printed `https://…trycloudflare.com` URL into the Android app's
+Settings screen. This is exactly why the app exposes an editable endpoint.
+
+**Named tunnel (production, stable hostname):**
+
+```bash
+cloudflared tunnel login
+cloudflared tunnel create anita-api
+cloudflared tunnel route dns anita-api api.anitamedical.com
+```
+
+Use `deploy/cloudflared.yml.example` as the config. Run it as a `launchd`
+service so it restarts after a reboot. Keep the API bound to `127.0.0.1`; the
+tunnel is the only public path.
+
+Do not put a Cloudflare Access service token in the Android APK. Use a named
+tunnel plus app-level bearer auth (or Firebase ID tokens) instead.
+
+## Security notes
+
+- The API binds to `127.0.0.1` by default; do not expose port 8010 on the LAN.
+- No OCR text is written to logs. Logs contain request ID, path, status, and
+  latency only.
+- The pilot auth is a static bearer token. Before a wider rollout, replace
+  `app/auth.py` with Firebase Admin ID-token verification and per-employee
+  identity.
+- Rate limiting is in-process. If you run multiple workers or replicas, move
+  the counters to Redis.
+- The SQLite store contains customer PII. Set file permissions, back it up, and
+  apply the retention policy from the DPDP review.
+- Pin the model and prompt version; store both with every extraction so
+  accuracy can be compared across releases.
+
+## Tests
+
+```bash
+cd backend
+source .venv/bin/activate
+pytest -q
+```
+
+The suite covers health, auth, extraction, input limits, rate limiting, visit
+upsert/list, JSON fence parsing, and validation. It also covers the v1 centre
+slice: identity, submissions, idempotency, attachments, centre extraction,
+matching, proposals, approvals and audit. It uses a fake LLM, so no model server
+is needed. Current count: 54 passing.
+
+The v1 tests use an in-memory SQLite database with `StaticPool`; no external
+services are required.
+
+`test_contract_parity.py` also runs
+`../scripts/check_contract_parity.py`, which compares the generated OpenAPI
+schema with the Android data classes in `ApiModels.kt`. If either side adds or
+renames a field, the suite fails until both are updated.
+
+## Deploy as a macOS service
+
+The API and tunnel can run under `launchd`:
+
+- `deploy/com.anita.extraction-api.plist.example`
+- `deploy/cloudflared.yml.example`
+
+Replace the placeholder paths and `YOUR_USER`, then load the plist with
+`launchctl bootstrap gui/$(id -u) <plist>`. Keep the Mac awake (`pmset` or
+`caffeinate`) and put it on a UPS if it is the production host.

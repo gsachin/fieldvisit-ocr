@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    SmallInteger,
+    String,
+    Text,
+    Uuid,
+)
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, JSONType, TimestampMixin, utcnow
+from app.db.models.enums import ApprovalState, TicketStatus
+
+
+def _enum(enum_cls, name: str, length: int) -> SAEnum:
+    return SAEnum(
+        enum_cls,
+        native_enum=False,
+        length=length,
+        create_constraint=True,
+        name=name,
+        values_callable=lambda cls: [item.value for item in cls],
+    )
+
+
+class ServiceType(TimestampMixin, Base):
+    __tablename__ = "service_types"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    requires_approval: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    checklist: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
+
+    @classmethod
+    def seed_rows(cls) -> list[dict[str, object]]:
+        return [
+            {"code": "amc", "label": "AMC", "requires_approval": True},
+            {"code": "preventive", "label": "Regular / preventive service", "requires_approval": True},
+            {"code": "ad_hoc", "label": "Ad-hoc service", "requires_approval": True},
+            {"code": "breakdown", "label": "Breakdown", "requires_approval": True},
+            {"code": "business_development", "label": "Business development", "requires_approval": False},
+            {"code": "other", "label": "Other", "requires_approval": True},
+        ]
+
+
+class Ticket(TimestampMixin, Base):
+    __tablename__ = "tickets"
+    __table_args__ = (
+        CheckConstraint(
+            "feedback_rating IS NULL OR (feedback_rating >= 1 AND feedback_rating <= 5)",
+            name="ck_tickets_feedback_rating",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    centre_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("centres.id"), nullable=False, index=True
+    )
+    equipment_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("equipment.id", ondelete="SET NULL"), nullable=True
+    )
+    visitor_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
+    )
+    service_type_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("service_types.id"), nullable=False
+    )
+    status: Mapped[TicketStatus] = mapped_column(
+        _enum(TicketStatus, "ticket_status", 30),
+        default=TicketStatus.DRAFT,
+        nullable=False,
+        index=True,
+    )
+    approval_state: Mapped[ApprovalState] = mapped_column(
+        _enum(ApprovalState, "approval_state", 20),
+        default=ApprovalState.NOT_REQUIRED,
+        nullable=False,
+    )
+    manager_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    location_lat: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
+    location_lon: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
+    location_accuracy: Mapped[Decimal | None] = mapped_column(Numeric(8, 2), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    completion_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    feedback_rating: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    feedback_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TicketEvent(Base):
+    __tablename__ = "ticket_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    ticket_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload: Mapped[dict] = mapped_column(JSONType, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False, index=True
+    )
+
+
+class VerificationCode(Base):
+    __tablename__ = "verification_codes"
+    __table_args__ = (
+        CheckConstraint("attempts >= 0", name="ck_verification_attempts"),
+        CheckConstraint(
+            "max_attempts >= 1 AND max_attempts <= 10", name="ck_verification_max_attempts"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    ticket_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    centre_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("centres.id"), nullable=False
+    )
+    code_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    result: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
