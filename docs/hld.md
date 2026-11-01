@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 |
 | Date | 1 November 2026 |
-| Status | Steps 1–4 implemented (step 4 backend); equipment/ticket UI next |
+| Status | Steps 1–4 implemented; dashboard ticket queue next |
 | Sources | `Anita_Medical_BRD.pdf` Android edition v1.0 (22 Oct 2026), `docs/brd-reuse-assessment.html` |
 | Related | [`lld.md`](lld.md), [`brd-traceability.md`](brd-traceability.md) |
 
@@ -282,8 +282,9 @@ approve/reject/return, transition validation, ticket events, audit and notificat
 returned ticket must be resubmitted for approval before work starts. Completion is allowed without
 the step-5 evidence gate; that gate lands with materials and owner-code verification.
 
-The Android equipment/nameplate and ticket screens and the dashboard ticket queue are the next
-client increments.
+The Android equipment/nameplate and ticket screens are implemented in app 0.8.0 (centre search,
+equipment list, nameplate capture/review, model lookup, ticket create, ticket history and
+approve/reject/return). The dashboard ticket queue is the next client increment.
 
 ### Step 5 — Materials, completion, feedback
 

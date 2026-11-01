@@ -341,6 +341,8 @@ def test_ticket_links_to_equipment_at_the_centre(
     )
     assert created.status_code == 201, created.text
     assert created.json()["equipment_id"] == equipment.json()["id"]
+    assert created.json()["centre_name"] == approved_centre["centre_name"]
+    assert created.json()["equipment_label"] == "MRI-778812"
 
     detail = client.get(
         f"/v1/tickets/{created.json()['id']}",

@@ -23,13 +23,25 @@ import com.anitamedical.fieldvisit.ui.auth.LoginScreen
 import com.anitamedical.fieldvisit.ui.capture.CaptureScreen
 import com.anitamedical.fieldvisit.ui.centre.CentreDraftViewModel
 import com.anitamedical.fieldvisit.ui.centre.CentreReviewScreen
+import com.anitamedical.fieldvisit.ui.equipment.EquipmentDraftViewModel
 import com.anitamedical.fieldvisit.ui.home.FieldHomeScreen
 import com.anitamedical.fieldvisit.ui.proposals.ProposalsScreen
+import com.anitamedical.fieldvisit.ui.service.EquipmentReviewScreen
+import com.anitamedical.fieldvisit.ui.service.NO_EQUIPMENT
+import com.anitamedical.fieldvisit.ui.service.NewTicketScreen
+import com.anitamedical.fieldvisit.ui.service.ServiceCentreScreen
+import com.anitamedical.fieldvisit.ui.service.ServiceCentreSearchScreen
+import com.anitamedical.fieldvisit.ui.service.ServiceViewModel
+import com.anitamedical.fieldvisit.ui.service.TicketDetailScreen
+import com.anitamedical.fieldvisit.ui.service.TicketsScreen
+import com.anitamedical.fieldvisit.ui.service.rolesIncludeApprover
 import com.anitamedical.fieldvisit.ui.settings.SettingsScreen
 import com.anitamedical.fieldvisit.ui.theme.AnitaTheme
 
 class MainActivity : ComponentActivity() {
     private val draftViewModel: CentreDraftViewModel by viewModels()
+    private val equipmentDraftViewModel: EquipmentDraftViewModel by viewModels()
+    private val serviceViewModel: ServiceViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +63,8 @@ class MainActivity : ComponentActivity() {
                             FieldNavHost(
                                 settings = current,
                                 draftViewModel = draftViewModel,
+                                equipmentDraftViewModel = equipmentDraftViewModel,
+                                serviceViewModel = serviceViewModel,
                             )
                         }
                     }
@@ -74,9 +88,13 @@ private fun LoadingScreen() {
 private fun FieldNavHost(
     settings: AppSettings,
     draftViewModel: CentreDraftViewModel,
+    equipmentDraftViewModel: EquipmentDraftViewModel,
+    serviceViewModel: ServiceViewModel,
 ) {
     val navController = rememberNavController()
     val uiState by draftViewModel.uiState.collectAsStateWithLifecycle()
+    val equipmentUiState by equipmentDraftViewModel.uiState.collectAsStateWithLifecycle()
+    val isApprover = rolesIncludeApprover(settings.roles)
 
     NavHost(
         navController = navController,
@@ -87,6 +105,8 @@ private fun FieldNavHost(
                 name = settings.name.ifBlank { "Field team" },
                 onNewCapture = { navController.navigate("capture") },
                 onProposals = { navController.navigate("proposals") },
+                onServiceVisit = { navController.navigate("service-centres") },
+                onTickets = { navController.navigate("tickets") },
                 onSettings = { navController.navigate("settings") },
             )
         }
@@ -123,6 +143,105 @@ private fun FieldNavHost(
             ProposalsScreen(
                 onBack = { navController.popBackStack() },
                 onNewCapture = { navController.navigate("capture") },
+            )
+        }
+        composable("service-centres") {
+            ServiceCentreSearchScreen(
+                onBack = { navController.popBackStack() },
+                onOpenCentre = { centreId ->
+                    navController.navigate("service-centre/$centreId")
+                },
+                viewModel = serviceViewModel,
+            )
+        }
+        composable("service-centre/{centreId}") { backStackEntry ->
+            val centreId = backStackEntry.arguments?.getString("centreId").orEmpty()
+            ServiceCentreScreen(
+                centreId = centreId,
+                onBack = { navController.popBackStack() },
+                onAddEquipment = {
+                    equipmentDraftViewModel.clear()
+                    navController.navigate("nameplate-capture/$centreId")
+                },
+                onStartTicket = { equipmentId ->
+                    navController.navigate("new-ticket/$centreId/$equipmentId")
+                },
+                viewModel = serviceViewModel,
+            )
+        }
+        composable("nameplate-capture/{centreId}") { backStackEntry ->
+            val centreId = backStackEntry.arguments?.getString("centreId").orEmpty()
+            CaptureScreen(
+                processing = equipmentUiState.processing,
+                stage = equipmentUiState.stage,
+                ready = equipmentUiState.ready,
+                message = equipmentUiState.message,
+                onConsumeReady = equipmentDraftViewModel::consumeReady,
+                onImage = equipmentDraftViewModel::process,
+                onManualEntry = equipmentDraftViewModel::startManual,
+                onBack = { navController.popBackStack() },
+                onReady = {
+                    navController.navigate("equipment-review/$centreId") {
+                        launchSingleTop = true
+                    }
+                },
+                title = "Capture nameplate",
+                subtitle = "Serial tag or manufacturer plate",
+                frameLabel = "NAMEPLATE",
+                frameTitle = "Place the nameplate inside the frame",
+                frameBody = "Keep the make, model and serial number readable.",
+            )
+        }
+        composable("equipment-review/{centreId}") { backStackEntry ->
+            val centreId = backStackEntry.arguments?.getString("centreId").orEmpty()
+            EquipmentReviewScreen(
+                centreId = centreId,
+                draftViewModel = equipmentDraftViewModel,
+                serviceViewModel = serviceViewModel,
+                onBack = { navController.popBackStack() },
+                onSaved = {
+                    equipmentDraftViewModel.clear()
+                    serviceViewModel.loadCentre(centreId)
+                    navController.popBackStack(
+                        route = "service-centre/$centreId",
+                        inclusive = false,
+                    )
+                },
+            )
+        }
+        composable("new-ticket/{centreId}/{equipmentId}") { backStackEntry ->
+            val centreId = backStackEntry.arguments?.getString("centreId").orEmpty()
+            val equipmentArg = backStackEntry.arguments?.getString("equipmentId").orEmpty()
+            NewTicketScreen(
+                centreId = centreId,
+                equipmentId = equipmentArg.takeIf { it != NO_EQUIPMENT },
+                onBack = { navController.popBackStack() },
+                onCreated = { ticketId ->
+                    navController.navigate("ticket/$ticketId") {
+                        popUpTo("service-centre/$centreId") { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                viewModel = serviceViewModel,
+            )
+        }
+        composable("tickets") {
+            TicketsScreen(
+                isApprover = isApprover,
+                onBack = { navController.popBackStack() },
+                onOpenTicket = { ticketId ->
+                    navController.navigate("ticket/$ticketId")
+                },
+                viewModel = serviceViewModel,
+            )
+        }
+        composable("ticket/{ticketId}") { backStackEntry ->
+            val ticketId = backStackEntry.arguments?.getString("ticketId").orEmpty()
+            TicketDetailScreen(
+                ticketId = ticketId,
+                isApprover = isApprover,
+                onBack = { navController.popBackStack() },
+                viewModel = serviceViewModel,
             )
         }
         composable("settings") {

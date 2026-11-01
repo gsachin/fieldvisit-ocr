@@ -50,7 +50,9 @@ class TicketOut(BaseModel):
     id: UUID
     code: str
     centre_id: UUID
+    centre_name: str | None = None
     equipment_id: UUID | None = None
+    equipment_label: str | None = None
     visitor_user_id: UUID
     visitor_name: str | None = None
     service_type_id: UUID

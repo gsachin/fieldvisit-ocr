@@ -80,6 +80,11 @@ fun CaptureScreen(
     onManualEntry: () -> Unit,
     onBack: () -> Unit,
     onReady: () -> Unit,
+    title: String = "Capture centre",
+    subtitle: String = "Signboard, letterhead or service form",
+    frameLabel: String = "CENTRE PHOTO",
+    frameTitle: String = "Place the signboard inside the frame",
+    frameBody: String = "Avoid glare and keep the centre name readable.",
 ) {
     val context = LocalContext.current
     var hasCameraPermission by remember {
@@ -179,12 +184,12 @@ fun CaptureScreen(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Capture centre",
+                    text = title,
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                 )
                 Text(
-                    text = "Signboard, letterhead or service form",
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f),
                 )
@@ -223,7 +228,7 @@ fun CaptureScreen(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "CENTRE PHOTO",
+                    text = frameLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                 )
@@ -265,11 +270,11 @@ fun CaptureScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = "Place the signboard inside the frame",
+                        text = frameTitle,
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        text = "Avoid glare and keep the centre name readable.",
+                        text = frameBody,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.72f),
                     )

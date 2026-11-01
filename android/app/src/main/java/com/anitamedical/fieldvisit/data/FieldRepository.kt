@@ -33,31 +33,33 @@ class FieldRepository(
         ocrText: String?,
         senderPhone: String,
         location: LocationInput? = null,
+        kind: String = "centre",
     ): SubmissionOut = api.createSubmission(
         idempotencyKey = UUID.randomUUID().toString(),
         body = SubmissionCreate(
             messageId = UUID.randomUUID().toString(),
             senderPhone = senderPhone,
-            kind = "centre",
+            kind = kind,
             ocrText = ocrText?.takeIf { it.isNotBlank() },
             location = location,
             capturedAt = Instant.now().toString(),
         ),
     )
 
-    suspend fun uploadCentrePhoto(
+    suspend fun uploadPhoto(
         submissionId: String,
         imagePath: String,
+        kind: String = "centre_photo",
     ): AttachmentOut {
         val file = File(imagePath)
         check(file.exists()) { "The captured image is no longer on the device." }
         val body = file.asRequestBody("image/jpeg".toMediaType())
         val part = MultipartBody.Part.createFormData("file", file.name, body)
-        val kind = "centre_photo".toRequestBody("text/plain".toMediaType())
+        val kindBody = kind.toRequestBody("text/plain".toMediaType())
         return api.uploadAttachment(
             submissionId = submissionId,
             idempotencyKey = UUID.randomUUID().toString(),
-            kind = kind,
+            kind = kindBody,
             file = part,
         )
     }
@@ -67,6 +69,13 @@ class FieldRepository(
             submissionId = submissionId,
             idempotencyKey = UUID.randomUUID().toString(),
             body = CentreExtractRequest(),
+        )
+
+    suspend fun extractNameplate(submissionId: String): NameplateExtractResponse =
+        api.extractNameplate(
+            submissionId = submissionId,
+            idempotencyKey = UUID.randomUUID().toString(),
+            body = CentreExtractRequest(documentType = "nameplate"),
         )
 
     suspend fun patchSubmission(
@@ -88,4 +97,43 @@ class FieldRepository(
         val phone = settings.settings.first().phone.takeIf { it.isNotBlank() }
         return api.myRequests(limit = 50, requesterPhone = phone).items
     }
+
+    suspend fun searchCentres(query: String): List<CentreOut> =
+        api.centres(query = query.trim().ifBlank { null }).items
+
+    suspend fun centre(centreId: String): CentreOut = api.centre(centreId)
+
+    suspend fun serviceTypes(): List<ServiceTypeOut> = api.serviceTypes()
+
+    suspend fun searchModels(query: String): List<EquipmentModelOut> =
+        api.models(query = query.trim().ifBlank { null })
+
+    suspend fun equipment(centreId: String): List<EquipmentOut> =
+        api.equipment(centreId = centreId).items
+
+    suspend fun createEquipment(request: EquipmentCreate): EquipmentOut =
+        api.createEquipment(
+            idempotencyKey = UUID.randomUUID().toString(),
+            body = request,
+        )
+
+    suspend fun createTicket(request: TicketCreate): TicketOut =
+        api.createTicket(
+            idempotencyKey = UUID.randomUUID().toString(),
+            body = request,
+        )
+
+    suspend fun tickets(): List<TicketOut> = api.tickets().items
+
+    suspend fun ticket(ticketId: String): TicketOut = api.ticket(ticketId)
+
+    suspend fun decideTicket(
+        ticketId: String,
+        decision: String,
+        comment: String?,
+    ): TicketOut = api.decideTicket(
+        ticketId = ticketId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = TicketDecision(decision = decision, comment = comment),
+    )
 }

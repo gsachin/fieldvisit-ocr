@@ -106,7 +106,7 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
                 stage = "Uploading the photo",
             )
             val uploadWarning = runCatching {
-                container.fieldRepository.uploadCentrePhoto(submission.id, imagePath)
+                container.fieldRepository.uploadPhoto(submission.id, imagePath)
             }.exceptionOrNull()?.let {
                 "The photo did not upload. ${it.userMessage()}"
             }

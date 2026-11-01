@@ -44,6 +44,8 @@ fun FieldHomeScreen(
     name: String,
     onNewCapture: () -> Unit,
     onProposals: () -> Unit,
+    onServiceVisit: () -> Unit,
+    onTickets: () -> Unit,
     onSettings: () -> Unit,
 ) {
     Scaffold(
@@ -105,6 +107,28 @@ fun FieldHomeScreen(
             }
 
             item { HeroCard(onNewCapture) }
+
+            item {
+                AnitaCard {
+                    SectionLabel("Installed equipment")
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Raise a service ticket against a machine at an approved centre.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SecondaryButton(
+                        text = "Start a service ticket",
+                        onClick = onServiceVisit,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton(
+                        text = "My tickets",
+                        onClick = onTickets,
+                    )
+                }
+            }
 
             item {
                 AnitaCard {

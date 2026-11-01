@@ -69,7 +69,7 @@ item is implemented and verified by that milestone, not before.
 | FR-016 | Model master with code, name, brand, family, active and publication fields | C-10 | C-10 | `models` table; `GET`/`POST /v1/models` | S4 | `test_masters.py::test_model_is_created_and_searchable` |
 | FR-017 | Service purpose AMC, preventive, ad-hoc, breakdown, configurable | C-11 | C-11 | `service_types`; `GET /v1/service-types` | S4 | `test_masters.py::test_service_types_are_listed` |
 | FR-018 | Unique ticket linked to centre, equipment, visitor, service type, photos, location, timestamps | C-11 | C-11 | `POST /v1/tickets`; `tickets`; `ticket_events` | S4 | `test_tickets.py::test_approval_service_type_creates_a_pending_ticket`, `test_ticket_links_to_equipment_at_the_centre` |
-| FR-019 | Configurable approval rules by service type, material, quantity/value | C-12 | C-12 | `approval_rules`; `requires_approval`; decision service | S4 | `test_tickets.py::test_approval_service_type_creates_a_pending_ticket`, `test_business_development_ticket_is_approved_immediately` |
+| FR-019 | Configurable approval rules by service type, material, quantity/value | C-12 | C-12 | `approval_rules`; `requires_approval`; decision service; material/quantity rules S5 | S4 | `test_tickets.py::test_approval_service_type_creates_a_pending_ticket`, `test_business_development_ticket_is_approved_immediately` |
 | FR-020 | Approval queue with details, photos, proposed changes and history; approve/reject/return | C-12, C-17 | C-12 | `GET /v1/change-requests`; `POST /v1/change-requests/{id}/decision`; dashboard queue | S2–S3 | `test_centres.py::test_queue_lists_pending_requests` |
 | FR-021 | Notify visitor and manager about submission, decisions, corrections, completion, failures | C-15 | C-15 | `notifications_outbox`; push/in-app delivery (L) | S4 | `test_tickets.py::test_ticket_notifications_are_queued` |
 | FR-022 | Statuses Draft, Submitted, Pending Approval, Approved, In Progress, Awaiting Information, Completed, Rejected, Cancelled | C-11 | C-11 | `tickets.status`; `ticket_events`; transition validator | S4 | `test_tickets.py::test_manager_approves_and_field_user_completes_the_ticket`, `test_invalid_transition_is_rejected`, `test_returned_ticket_can_be_corrected_and_resubmitted` |
@@ -143,9 +143,9 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | UAT-02 | No GPS in photo | App asks for location or manual address; nothing invented | `test_submissions.py::test_submission_without_location_is_allowed`, prompt rules | S2 |
 | UAT-03 | Address enrichment | Suggestions shown with verification status; correctable | `test_addresses.py` | S2 |
 | UAT-04 | Duplicate centre | Existing summary shown; update proposed; approved value unchanged until decision | `test_matching.py`, `test_centres.py::test_update_requires_approval_and_increments_version` | S2 |
-| UAT-05 | Unknown model | Approved model search or manual entry; unmatched routed for review | `test_models` | S4 |
-| UAT-06 | Service purpose | Type and timestamp stored against a unique ticket | `test_tickets::test_service_purpose` | S4 |
-| UAT-07 | Manager approval | Correct queue; decision and notifications logged | `test_centres.py::test_queue_lists_pending_requests`, `test_centres.py::test_approval_creates_master_audit_and_outbox` | S3–S4 |
+| UAT-05 | Unknown model | Approved model search or manual entry; unmatched routed for review | `test_masters.py::test_equipment_requires_a_model`, `test_model_is_created_and_searchable` | S4 |
+| UAT-06 | Service purpose | Type and timestamp stored against a unique ticket | `test_tickets.py::test_approval_service_type_creates_a_pending_ticket`, `test_business_development_ticket_is_approved_immediately` | S4 |
+| UAT-07 | Manager approval | Correct queue; decision and notifications logged | `test_centres.py::test_queue_lists_pending_requests`, `test_tickets.py::test_manager_approves_and_field_user_completes_the_ticket`, `test_ticket_notifications_are_queued` | S3–S4 |
 | UAT-08 | Material consumption | Slip and quantities linked; ledger updates only per rules | `test_inventory` | S5 |
 | UAT-09 | Invalid/expired code | Visit not completed; failed attempt logged; retry offered | `test_verification::test_expired_code` | S5 |
 | UAT-10 | Successful completion | Required fields, evidence, approvals and code validated; ticket closes; notified | `test_completion` | S5 |
@@ -184,10 +184,10 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | OQ-04 | Which fields are mandatory? | Configurable `MANDATORY_CENTRE_FIELDS`; defaults in LLD §7.5 | S2 |
 | OQ-05 | Authoritative address source? | Geocoder interface; all suggestions marked `suggested` | S2 |
 | OQ-06 | What defines a duplicate; distance threshold? | Weighted score; `MATCH_THRESHOLD=0.55`; 50 m distance override | S2 |
-| OQ-07 | Existing equipment register? | No import until provided; serial not unique | S4 |
+| OQ-07 | Existing equipment register? | No import until provided; serial unique within a centre, not globally | S4 |
 | OQ-08 | System of record for product, material, inventory? | Local master and ledger; ERP integration deferred | S5 |
 | OQ-09 | Full service types and checklists? | Seeded five types plus `other`; checklist JSON | S4 |
-| OQ-10 | Which visits need pre-approval? | `approval_rules` with defaults; rules configured later | S4 |
+| OQ-10 | Which visits need pre-approval? | Service-type flag enforced; `approval_rules` seeded by configuration later | S4 |
 | OQ-11 | Owner code generation, delivery, expiry, one-time use? | Server-generated 6 digits, hashed, 15 min, 3 attempts | S5 |
 | OQ-12 | Stock timing and reconciliation? | Transactions proposed then approved; no stock from evidence alone | S5 |
 | OQ-13 | Which fields are public? | `website_published` per model; explicit allow-list export | S6 |
@@ -202,7 +202,7 @@ Supporting entities outside the BRD's list: `users`, `roles`, `user_roles`, `tea
 | S2 | FR-001–FR-012, FR-020 (centre queue), FR-033 (centre audit), NFR-03, NFR-05, NFR-07, NFR-08, UAT-01–04, UAT-12 |
 | S3 | Dashboard login, centre approval queue, submission review, duplicate resolution; UAT-07 (centre). Implemented 1 Nov 2026. |
 | S3.5 | Android client and mobile auth. Backend user-token path and Android v1 centre flow implemented 1 Nov 2026; offline queue and push next. |
-| S4 | FR-013–FR-022, FR-034 (model/ticket exceptions), UAT-05–07. Backend implemented 1 Nov 2026; Android equipment/ticket screens and dashboard ticket queue next. |
+| S4 | FR-013–FR-022, FR-034 (model/ticket exceptions), UAT-05–07. Backend and Android screens implemented 1 Nov 2026; dashboard ticket queue next. |
 | S5 | FR-023–FR-029, FR-034 (completion), UAT-08–10 |
 | S6 | FR-030–FR-032, FR-035–FR-036, NFR-04, NFR-06, NFR-09 (browser), UAT-11 |
 

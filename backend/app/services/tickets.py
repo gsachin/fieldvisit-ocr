@@ -93,6 +93,15 @@ def serialize_ticket(
 ) -> dict[str, Any]:
     visitor = db.get(User, ticket.visitor_user_id)
     service_type = db.get(ServiceType, ticket.service_type_id)
+    centre = db.get(Centre, ticket.centre_id)
+    equipment = (
+        db.get(Equipment, ticket.equipment_id)
+        if ticket.equipment_id is not None
+        else None
+    )
+    equipment_label = None
+    if equipment is not None:
+        equipment_label = equipment.serial_number or equipment.model_text
     location = None
     if ticket.location_lat is not None and ticket.location_lon is not None:
         location = {
@@ -130,7 +139,9 @@ def serialize_ticket(
         "id": ticket.id,
         "code": ticket.code,
         "centre_id": ticket.centre_id,
+        "centre_name": centre.centre_name if centre is not None else None,
         "equipment_id": ticket.equipment_id,
+        "equipment_label": equipment_label,
         "visitor_user_id": ticket.visitor_user_id,
         "visitor_name": visitor.name if visitor is not None else None,
         "service_type_id": ticket.service_type_id,

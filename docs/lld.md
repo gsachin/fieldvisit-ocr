@@ -1286,7 +1286,7 @@ Screens:
 
 **Step 4 client checklist**
 
-- [ ] Android: centre search and equipment list.
-- [ ] Android: nameplate capture, extraction review, equipment save.
-- [ ] Android: service-ticket form, My tickets and ticket detail.
+- [x] Android: centre search and equipment list.
+- [x] Android: nameplate capture, extraction review, equipment save.
+- [x] Android: service-ticket form, My tickets and ticket detail.
 - [ ] Dashboard: ticket queue, detail and approve/reject/return.

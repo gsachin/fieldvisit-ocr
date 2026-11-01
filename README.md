@@ -27,7 +27,7 @@ Approved catalogue → website (step 6)
 
 | Path | What it is | Status |
 |---|---|---|
-| [`android/`](android/) | Native Kotlin/Compose field app | 0.7.0; v1 login, centre capture/review, proposal and My proposals; 14 unit tests |
+| [`android/`](android/) | Native Kotlin/Compose field app | 0.8.0; centre flow plus service visit, nameplate/equipment and tickets; 24 unit tests |
 | [`backend/`](backend/) | FastAPI field-service API | 93 tests pass; centre, equipment, model and ticket/approval backend done |
 | [`dashboard/`](dashboard/) | Next.js operations console | Login, approval queue, evidence, duplicates, centre master; browser smoke passes |
 | [`docs/`](docs/) | Design baseline and reuse assessment | HLD, LLD, BRD traceability, feasibility |
@@ -86,9 +86,10 @@ Open http://localhost:3000 and sign in with an operations account.
   reports no drift.
 - **Dashboard:** `npm run build` passes; `npm run smoke` signs in with Chrome,
   approves a centre proposal through the real API and checks the centre master.
-- **Android:** 0.7.0 builds; 14 unit tests pass. The emulator flow was verified on
-  1 November 2026: sign in, camera capture, extraction fallback, centre review,
-  proposal submission and My proposals.
+- **Android:** 0.8.0 builds; 24 unit tests pass. Emulator verification on
+  1 November 2026 covered sign-in, camera capture, extraction fallback, centre
+  review, proposal submission, My proposals and entry into the service-visit
+  flow (approved-centre search and equipment screen).
 
 ## What works today
 
@@ -100,20 +101,22 @@ Open http://localhost:3000 and sign in with an operations account.
   values, evidence preview, duplicate candidates, centre search and detail.
 - Android: login and JWT session, CameraX capture, ML Kit Latin/Devanagari OCR,
   centre submission and photo upload, extraction, review, duplicate check,
-  proposal submission and My proposals. The old card/visit screens remain
-  compiled but are not in navigation.
+  proposal submission and My proposals.
+- Android step 4: approved-centre search, installed-equipment list, nameplate
+  capture and extraction, model-master search, equipment save, service ticket
+  creation, My tickets, ticket history and manager approve/reject/return.
 - Backend step 4: model master and search, equipment registration with serial
   duplicate detection, service types, nameplate extraction (`nameplate-v1`),
   ticket creation with approval-rule evaluation, manager approve/reject/return,
-  state transitions, ticket events, audit and notification outbox.
+  state transitions, ticket events, audit and notification outbox. The old
+  card/visit screens remain compiled but are not in navigation.
 
 ## Not yet implemented
 
-The Android equipment/nameplate and ticket screens and the dashboard ticket queue
-are the next client increments. An offline queue and push notifications are also
-pending. Steps 5–6: materials and inventory ledger, owner-code verification,
-completion and feedback, reports, catalogue publication and admin configuration.
-
+The dashboard ticket queue is the next client increment. An offline queue and
+push notifications are also pending. Steps 5–6: materials and inventory ledger,
+owner-code verification, completion and feedback, reports, catalogue publication
+and admin configuration.
 ## Security notes
 
 - Replace `SERVICE_API_KEY` and `JWT_SECRET` before sharing the environment.
@@ -125,8 +128,8 @@ completion and feedback, reports, catalogue publication and admin configuration.
 
 ## Next increments
 
-1. Android equipment/nameplate capture, equipment review and ticket screens.
-2. Dashboard ticket queue and ticket detail with approval actions.
-3. Offline queue and push notifications for the Android v1 flow.
+1. Dashboard ticket queue and ticket detail with approval actions.
+2. Offline queue and push notifications for the Android v1 flow.
+3. Full device walkthrough of the nameplate and ticket flow.
 4. Materials, inventory, owner code and completion (step 5).
 5. Reports, catalogue and admin configuration (step 6).

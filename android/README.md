@@ -5,6 +5,10 @@ Native Kotlin/Compose field client for the Anita v1 API. The PDF BRD is the sour
 ```
 Sign in → Home → Capture (CameraX + ML Kit) → submission + photo upload
        → centre extraction → review → duplicate check → proposal → My proposals
+
+Home → Service visit → approved centre → equipment or nameplate capture
+       → review + model lookup → save equipment → service ticket
+       → manager approval → ticket history
 ```
 
 ## Build
@@ -54,6 +58,11 @@ Sign in with the phone number and password. The app stores the JWT and sends
 - Duplicate check with scores and reasons.
 - Proposal submission and a status screen.
 - My proposals with statuses and reviewer notes.
+- Service visit: approved-centre search, installed-equipment list.
+- Nameplate capture with ML Kit OCR, nameplate extraction (`nameplate-v1`),
+  manual fallback, model-master search and equipment save.
+- Service ticket creation with service purpose, optional location and status.
+- My tickets, ticket history and manager approve/reject/return in the app.
 - Legacy visit/card screens remain in the source but are not in navigation.
 
 ## Architecture
@@ -62,12 +71,15 @@ Sign in with the phone number and password. The app stores the JWT and sends
 app/src/main/java/com/anitamedical/fieldvisit/
   data/FieldApi.kt             v1 Retrofit endpoints
   data/FieldModels.kt          submission, extraction, proposal, match models
-  data/FieldRepository.kt      login, submission, upload, extract, propose
+  data/ServiceModels.kt        centres, equipment, models, tickets
+  data/FieldRepository.kt      login, submission, upload, extract, propose, service
   data/SettingsRepository.kt   endpoint, JWT, profile
   ui/auth/                     login screen and view model
   ui/home/FieldHomeScreen.kt   field home
   ui/centre/                   centre form, review screen, draft/view model
   ui/proposals/                my proposals
+  ui/equipment/                nameplate draft, review form
+  ui/service/                  centre search, centre service, tickets
   ui/settings/                 server URL, connection test, sign out
   ocr/OcrService.kt            ML Kit Latin + Devanagari
   location/LocationService.kt  FusedLocation + Geocoder
@@ -84,16 +96,20 @@ retained for the retired card flow; the new navigation does not use them.
   queue is the next client increment.
 - Password sign-in today; OTP and push notifications are not implemented.
 - ML Kit covers Latin and Devanagari; other scripts need a server fallback.
-- The app does not yet show equipment/ticket work (backend steps 4–6).
+- Equipment and tickets (step 4) are implemented. Materials, owner-code
+  verification, completion and feedback (step 5) and reports/catalogue
+  (step 6) are not.
 
 ## Verify
 
 ```bash
-./gradlew :app:testDebugUnitTest   # 14 tests
+./gradlew :app:testDebugUnitTest   # 24 tests
 ./gradlew :app:assembleDebug
 ```
 
-Emulator flow verified on 1 November 2026 against the local API: sign in,
-camera capture, extraction fallback, centre review, proposal submission and
-My proposals. The dashboard approved the submitted proposal; approved-status
-visibility after refresh is covered by the backend mobile-auth test.
+Emulator flow verified on 1 November 2026 against the local API for the
+centre flow (sign in, camera capture, extraction fallback, centre review,
+proposal submission, My proposals) and for entry into the service-visit flow
+(approved-centre search, centre equipment screen). Nameplate capture, ticket
+creation and approval are covered by Android unit tests, API contract tests
+and the backend suite; a full device walkthrough is the next verification pass.

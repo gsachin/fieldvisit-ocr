@@ -41,6 +41,13 @@ interface FieldApi {
         @Body body: CentreExtractRequest,
     ): CentreExtractResponse
 
+    @POST("v1/submissions/{id}/extract")
+    suspend fun extractNameplate(
+        @Path("id") submissionId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: CentreExtractRequest,
+    ): NameplateExtractResponse
+
     @PATCH("v1/submissions/{id}")
     suspend fun patchSubmission(
         @Path("id") submissionId: String,
@@ -62,4 +69,56 @@ interface FieldApi {
         @Query("limit") limit: Int,
         @Query("requester_phone") requesterPhone: String?,
     ): ChangeRequestList
+
+    @GET("v1/centres")
+    suspend fun centres(
+        @Query("q") query: String?,
+        @Query("limit") limit: Int = 50,
+    ): CentreList
+
+    @GET("v1/centres/{id}")
+    suspend fun centre(@Path("id") centreId: String): CentreOut
+
+    @GET("v1/service-types")
+    suspend fun serviceTypes(): List<ServiceTypeOut>
+
+    @GET("v1/models")
+    suspend fun models(
+        @Query("q") query: String?,
+        @Query("limit") limit: Int = 30,
+    ): List<EquipmentModelOut>
+
+    @GET("v1/equipment")
+    suspend fun equipment(
+        @Query("centre_id") centreId: String,
+        @Query("limit") limit: Int = 100,
+    ): EquipmentList
+
+    @GET("v1/equipment/{id}")
+    suspend fun equipmentItem(@Path("id") equipmentId: String): EquipmentOut
+
+    @POST("v1/equipment")
+    suspend fun createEquipment(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: EquipmentCreate,
+    ): EquipmentOut
+
+    @POST("v1/tickets")
+    suspend fun createTicket(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: TicketCreate,
+    ): TicketOut
+
+    @GET("v1/tickets")
+    suspend fun tickets(@Query("limit") limit: Int = 50): TicketList
+
+    @GET("v1/tickets/{id}")
+    suspend fun ticket(@Path("id") ticketId: String): TicketOut
+
+    @POST("v1/tickets/{id}/decision")
+    suspend fun decideTicket(
+        @Path("id") ticketId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: TicketDecision,
+    ): TicketOut
 }
