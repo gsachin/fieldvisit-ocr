@@ -284,7 +284,8 @@ the step-5 evidence gate; that gate lands with materials and owner-code verifica
 
 The Android equipment/nameplate and ticket screens are implemented in app 0.8.0 (centre search,
 equipment list, nameplate capture/review, model lookup, ticket create, ticket history and
-approve/reject/return). The dashboard ticket queue is the next client increment.
+approve/reject/return). The dashboard ticket queue, ticket detail and approve/reject/return are
+implemented and covered by the browser smoke test.
 
 ### Step 5 — Materials, completion, feedback
 

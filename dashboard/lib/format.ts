@@ -46,7 +46,10 @@ export function kindLabel(kind: ChangeRequest["kind"]): string {
 }
 
 export function statusLabel(status: string): string {
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  return status
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
 }
 
 export function formatValue(value: unknown): string {

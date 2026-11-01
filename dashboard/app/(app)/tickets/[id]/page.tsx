@@ -1,0 +1,227 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { PageHeader } from "@/components/PageHeader";
+import { Panel } from "@/components/Panel";
+import { StatusPill } from "@/components/StatusPill";
+import { TicketDecisionForm } from "@/components/TicketDecisionForm";
+import { ApiError, apiGet } from "@/lib/api";
+import { APPROVER_ROLES, requireRole } from "@/lib/auth";
+import { formatDateTime, statusLabel } from "@/lib/format";
+import type { Ticket, TicketEvent } from "@/lib/types";
+
+const EVENT_LABELS: Record<string, string> = {
+  "ticket.created": "Ticket created",
+  "ticket.status_changed": "Status changed",
+  "ticket.approve": "Approved by manager",
+  "ticket.reject": "Rejected by manager",
+  "ticket.return": "Returned for correction",
+};
+
+function eventLabel(eventType: string): string {
+  if (EVENT_LABELS[eventType]) return EVENT_LABELS[eventType];
+  return eventType
+    .replace(/^ticket\./, "")
+    .replaceAll("_", " ")
+    .replace(/^./, (letter) => letter.toUpperCase());
+}
+
+function eventStatus(event: TicketEvent): string {
+  if (event.from_status && event.to_status) {
+    return `${statusLabel(event.from_status)} → ${statusLabel(event.to_status)}`;
+  }
+  if (event.to_status) return statusLabel(event.to_status);
+  return "";
+}
+
+export const dynamic = "force-dynamic";
+
+export default async function TicketPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const session = await requireRole(APPROVER_ROLES);
+  const { id } = await params;
+  const { error } = await searchParams;
+
+  let ticket: Ticket | null = null;
+  let loadError: string | null = null;
+  try {
+    ticket = await apiGet<Ticket>(`/v1/tickets/${id}`, session.phone);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) notFound();
+    loadError =
+      err instanceof Error ? err.message : "The ticket could not load.";
+  }
+
+  if (!ticket) {
+    return (
+      <>
+        <PageHeader title="Ticket unavailable" />
+        <div className="banner banner-error" role="alert">
+          {loadError ?? "The ticket could not load."}
+        </div>
+        <Link className="btn" href="/tickets">
+          Back to tickets
+        </Link>
+      </>
+    );
+  }
+
+  const lastDecision = [...ticket.events]
+    .reverse()
+    .find((event) =>
+      ["ticket.approve", "ticket.reject", "ticket.return"].includes(
+        event.event_type,
+      ),
+    );
+  const location = ticket.location;
+
+  return (
+    <>
+      <div className="crumb">
+        <Link href="/tickets">Service tickets</Link>
+        <span aria-hidden="true">/</span>
+        <span>{ticket.code}</span>
+      </div>
+
+      <PageHeader
+        title={ticket.code}
+        subtitle={`${ticket.service_type_label ?? "Service"} · ${
+          ticket.centre_name ?? "Centre"
+        }`}
+        meta={
+          <div className="header-pills">
+            <StatusPill status={ticket.status} />
+          </div>
+        }
+      />
+
+      {error ? (
+        <div className="banner banner-error" role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      <div className="case-grid">
+        <div className="case-main">
+          <Panel title="Visit details">
+            <dl className="kv two-col">
+              <div>
+                <dt>Centre</dt>
+                <dd>
+                  <Link
+                    className="inline-link"
+                    href={`/centres/${ticket.centre_id}`}
+                  >
+                    {ticket.centre_name ?? "Open centre record"}
+                  </Link>
+                </dd>
+              </div>
+              <div>
+                <dt>Service purpose</dt>
+                <dd>{ticket.service_type_label ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>Equipment</dt>
+                <dd>{ticket.equipment_label ?? "Not linked"}</dd>
+              </div>
+              <div>
+                <dt>Raised by</dt>
+                <dd>{ticket.visitor_name ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>Raised</dt>
+                <dd>{formatDateTime(ticket.created_at)}</dd>
+              </div>
+              <div>
+                <dt>Approved</dt>
+                <dd>{formatDateTime(ticket.approved_at)}</dd>
+              </div>
+              <div>
+                <dt>Started</dt>
+                <dd>{formatDateTime(ticket.started_at)}</dd>
+              </div>
+              <div>
+                <dt>Completed</dt>
+                <dd>{formatDateTime(ticket.completed_at)}</dd>
+              </div>
+            </dl>
+
+            {ticket.summary ? (
+              <div className="callout">
+                <strong>Visit note</strong>
+                <p>{ticket.summary}</p>
+              </div>
+            ) : null}
+
+            {location &&
+            location.latitude !== null &&
+            location.longitude !== null ? (
+              <div className="callout">
+                <strong>Location at submission</strong>
+                <p className="mono">
+                  {location.latitude.toFixed(5)},{" "}
+                  {location.longitude.toFixed(5)}
+                  {location.accuracy !== null
+                    ? ` · ±${Math.round(location.accuracy)} m`
+                    : ""}
+                </p>
+              </div>
+            ) : null}
+          </Panel>
+
+          <Panel title="History">
+            {ticket.events.length === 0 ? (
+              <p className="muted">No history has been recorded yet.</p>
+            ) : (
+              <ol className="event-list">
+                {ticket.events.map((event) => (
+                  <li className="event-item" key={event.id}>
+                    <div className="event-title">{eventLabel(event.event_type)}</div>
+                    <div className="event-meta">
+                      {formatDateTime(event.created_at)}
+                      {eventStatus(event) ? ` · ${eventStatus(event)}` : ""}
+                    </div>
+                    {event.comment ? (
+                      <p className="event-comment">{event.comment}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+        </div>
+
+        <aside className="case-side">
+          <Panel title="Manager decision">
+            {ticket.status === "pending_approval" ? (
+              <TicketDecisionForm ticketId={ticket.id} />
+            ) : (
+              <div className="decision-summary">
+                <StatusPill status={ticket.status} />
+                <p className="decision-comment">
+                  {lastDecision?.comment ??
+                    "No manager note was recorded for this ticket."}
+                </p>
+                <dl className="kv">
+                  <div>
+                    <dt>Approval state</dt>
+                    <dd>{statusLabel(ticket.approval_state)}</dd>
+                  </div>
+                  <div>
+                    <dt>Decided</dt>
+                    <dd>{formatDateTime(lastDecision?.created_at ?? null)}</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
+          </Panel>
+        </aside>
+      </div>
+    </>
+  );
+}

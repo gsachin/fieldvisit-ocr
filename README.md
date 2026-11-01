@@ -29,7 +29,7 @@ Approved catalogue → website (step 6)
 |---|---|---|
 | [`android/`](android/) | Native Kotlin/Compose field app | 0.8.0; centre flow plus service visit, nameplate/equipment and tickets; 24 unit tests |
 | [`backend/`](backend/) | FastAPI field-service API | 93 tests pass; centre, equipment, model and ticket/approval backend done |
-| [`dashboard/`](dashboard/) | Next.js operations console | Login, approval queue, evidence, duplicates, centre master; browser smoke passes |
+| [`dashboard/`](dashboard/) | Next.js operations console | Login, centre and ticket queues, ticket decisions, centre master; browser smoke passes |
 | [`docs/`](docs/) | Design baseline and reuse assessment | HLD, LLD, BRD traceability, feasibility |
 | `anitamedical_v1.py` | Original Colab/Streamlit prototype | Reference only |
 
@@ -97,8 +97,9 @@ Open http://localhost:3000 and sign in with an operations account.
 - Address enrichment provider interface, duplicate matching with explainable scores.
 - Proposed versus approved centre master, change requests, approve/reject/return,
   audit trail and notification outbox.
-- Operations console: approval queue, proposal detail, current-versus-proposed
-  values, evidence preview, duplicate candidates, centre search and detail.
+- Operations console: centre approval queue, proposal detail,
+  current-versus-proposed values, evidence preview, duplicate candidates,
+  centre search and detail, service-ticket queue, ticket history and decisions.
 - Android: login and JWT session, CameraX capture, ML Kit Latin/Devanagari OCR,
   centre submission and photo upload, extraction, review, duplicate check,
   proposal submission and My proposals.
@@ -113,10 +114,9 @@ Open http://localhost:3000 and sign in with an operations account.
 
 ## Not yet implemented
 
-The dashboard ticket queue is the next client increment. An offline queue and
-push notifications are also pending. Steps 5–6: materials and inventory ledger,
-owner-code verification, completion and feedback, reports, catalogue publication
-and admin configuration.
+An offline queue and push notifications are the next client increments. Steps
+5–6: materials and inventory ledger, owner-code verification, completion and
+feedback, reports, catalogue publication and admin configuration.
 ## Security notes
 
 - Replace `SERVICE_API_KEY` and `JWT_SECRET` before sharing the environment.
@@ -128,8 +128,7 @@ and admin configuration.
 
 ## Next increments
 
-1. Dashboard ticket queue and ticket detail with approval actions.
-2. Offline queue and push notifications for the Android v1 flow.
-3. Full device walkthrough of the nameplate and ticket flow.
-4. Materials, inventory, owner code and completion (step 5).
-5. Reports, catalogue and admin configuration (step 6).
+1. Offline queue and push notifications for the Android v1 flow.
+2. Full device walkthrough of the nameplate and ticket flow.
+3. Materials, inventory, owner code and completion (step 5).
+4. Reports, catalogue and admin configuration (step 6).

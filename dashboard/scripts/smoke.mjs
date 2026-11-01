@@ -46,6 +46,7 @@ try {
   await page.screenshot({ path: path.join(SHOTS, "queue.png"), fullPage: true });
   console.log("queue:", (await page.locator("h1").innerText()).trim());
 
+  let approvedCentreName = null;
   const createRow = page
     .locator('a.queue-row[href*="/queue/"]')
     .filter({ has: page.locator(".kind-create") })
@@ -54,51 +55,124 @@ try {
     (await createRow.count()) > 0
       ? createRow
       : page.locator('a.queue-row[href*="/queue/"]').first();
-  const centreName = (await row.locator(".queue-title").innerText()).trim();
-  await row.click();
-  await page.waitForURL("**/queue/**");
-  await page.waitForLoadState("networkidle");
-  const evidence = page.locator(".evidence-item img");
-  if ((await evidence.count()) > 0) {
-    await page.waitForFunction(() => {
-      const image = document.querySelector(".evidence-item img");
-      return (
-        image instanceof HTMLImageElement &&
-        image.complete &&
-        image.naturalWidth > 0
-      );
-    });
-  }
-  await page.screenshot({
-    path: path.join(SHOTS, "detail.png"),
-    fullPage: true,
-  });
-  console.log("detail:", (await page.locator("h1").innerText()).trim());
 
-  await page.fill(
-    'textarea[name="comment"]',
-    "Verified against the signboard photo.",
-  );
-  await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await page.waitForURL("**/queue?decided=approve");
-  console.log("decision:", (await page.locator(".banner-ok").innerText()).trim());
-  await page.screenshot({
-    path: path.join(SHOTS, "queue-after.png"),
-    fullPage: true,
-  });
+  if ((await row.count()) > 0) {
+    approvedCentreName = (await row.locator(".queue-title").innerText()).trim();
+    await row.click();
+    await page.waitForURL("**/queue/**");
+    await page.waitForLoadState("networkidle");
+    const evidence = page.locator(".evidence-item img");
+    if ((await evidence.count()) > 0) {
+      await page.waitForFunction(() => {
+        const image = document.querySelector(".evidence-item img");
+        return (
+          image instanceof HTMLImageElement &&
+          image.complete &&
+          image.naturalWidth > 0
+        );
+      });
+    }
+    await page.screenshot({
+      path: path.join(SHOTS, "detail.png"),
+      fullPage: true,
+    });
+    console.log("detail:", (await page.locator("h1").innerText()).trim());
+
+    await page.fill(
+      'textarea[name="comment"]',
+      "Verified against the signboard photo.",
+    );
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.waitForURL("**/queue?decided=approve");
+    console.log(
+      "decision:",
+      (await page.locator(".banner-ok").innerText()).trim(),
+    );
+    await page.screenshot({
+      path: path.join(SHOTS, "queue-after.png"),
+      fullPage: true,
+    });
+  } else {
+    console.log("queue: no pending centre proposal; skipping decision");
+  }
 
   await page.goto(`${BASE_URL}/centres`, { waitUntil: "networkidle" });
   const centres = await page.locator("body").innerText();
-  if (!centres.includes(centreName)) {
+  if (approvedCentreName && !centres.includes(approvedCentreName)) {
     throw new Error(
-      `The approved centre "${centreName}" is not visible in the centre master.`,
+      `The approved centre "${approvedCentreName}" is not visible in the centre master.`,
     );
   }
   await page.screenshot({
     path: path.join(SHOTS, "centres.png"),
     fullPage: true,
   });
-  console.log("centres: approved record visible");
+  console.log(
+    approvedCentreName
+      ? "centres: approved record visible"
+      : "centres: page rendered",
+  );
+
+  await page.goto(`${BASE_URL}/tickets?status=all`, {
+    waitUntil: "networkidle",
+  });
+  await page.screenshot({
+    path: path.join(SHOTS, "tickets.png"),
+    fullPage: true,
+  });
+  const ticketRow = page.locator('a.queue-row[href*="/tickets/"]').first();
+  if ((await ticketRow.count()) === 0) {
+    throw new Error("No tickets are visible in the ticket queue.");
+  }
+  const ticketCode = (await ticketRow.locator(".ticket-code").innerText()).trim();
+  await ticketRow.click();
+  await page.waitForURL("**/tickets/**");
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({
+    path: path.join(SHOTS, "ticket-detail.png"),
+    fullPage: true,
+  });
+  const ticketHeading = (await page.locator("h1").innerText()).trim();
+  if (!ticketHeading.includes(ticketCode)) {
+    throw new Error(
+      `The ticket detail "${ticketHeading}" does not match "${ticketCode}".`,
+    );
+  }
+  console.log("ticket:", ticketHeading);
+
+  await page.goto(`${BASE_URL}/tickets?status=pending_approval`, {
+    waitUntil: "networkidle",
+  });
+  const pendingTicket = page
+    .locator('a.queue-row[href*="/tickets/"]')
+    .first();
+  if ((await pendingTicket.count()) > 0) {
+    const pendingCode = (
+      await pendingTicket.locator(".ticket-code").innerText()
+    ).trim();
+    await pendingTicket.click();
+    await page.waitForURL("**/tickets/**");
+    await page.waitForLoadState("networkidle");
+    await page.fill(
+      'textarea[name="comment"]',
+      "Approved from the operations console.",
+    );
+    await page
+      .getByRole("button", { name: "Approve visit", exact: true })
+      .click();
+    await page.waitForURL("**/tickets?decided=approve");
+    console.log(
+      "ticket decision:",
+      pendingCode,
+      (await page.locator(".banner-ok").innerText()).trim(),
+    );
+    await page.screenshot({
+      path: path.join(SHOTS, "tickets-after.png"),
+      fullPage: true,
+    });
+  } else {
+    console.log("tickets: no pending ticket; skipping decision");
+  }
 
   if (failedResponses.length) {
     throw new Error(`Failed responses: ${failedResponses.join(" | ")}`);

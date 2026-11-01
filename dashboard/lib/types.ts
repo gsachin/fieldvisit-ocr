@@ -181,3 +181,49 @@ export interface DecisionResponse {
   request: ChangeRequest;
   centre_id: string | null;
 }
+
+export interface TicketEvent {
+  id: string;
+  event_type: string;
+  from_status: string | null;
+  to_status: string | null;
+  actor_user_id: string | null;
+  comment: string | null;
+  created_at: string;
+}
+
+export interface Ticket {
+  id: string;
+  code: string;
+  centre_id: string;
+  centre_name: string | null;
+  equipment_id: string | null;
+  equipment_label: string | null;
+  visitor_user_id: string;
+  visitor_name: string | null;
+  service_type_id: string;
+  service_type_code: string | null;
+  service_type_label: string | null;
+  status: string;
+  approval_state: string;
+  manager_user_id: string | null;
+  summary: string | null;
+  location: {
+    latitude: number | null;
+    longitude: number | null;
+    accuracy: number | null;
+    shared_at: string | null;
+  } | null;
+  created_at: string;
+  submitted_at: string | null;
+  approved_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  events: TicketEvent[];
+}
+
+export interface TicketList {
+  items: Ticket[];
+  next_cursor: string | null;
+}

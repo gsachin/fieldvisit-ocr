@@ -101,7 +101,7 @@ export default async function QueuePage({
         <div className="queue">
           <EmptyState
             title="No requests in this queue"
-            body="New centre proposals arrive here after the WhatsApp bot submits them."
+            body="New centre proposals arrive here after a field user submits them from the Android app."
           />
         </div>
       ) : null}

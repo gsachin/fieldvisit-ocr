@@ -1289,4 +1289,4 @@ Screens:
 - [x] Android: centre search and equipment list.
 - [x] Android: nameplate capture, extraction review, equipment save.
 - [x] Android: service-ticket form, My tickets and ticket detail.
-- [ ] Dashboard: ticket queue, detail and approve/reject/return.
+- [x] Dashboard: ticket queue, detail and approve/reject/return.

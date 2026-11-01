@@ -1,8 +1,20 @@
 import { statusLabel } from "@/lib/format";
 
-const KNOWN = new Set(["pending", "approved", "rejected", "returned"]);
+const TONES: Record<string, string> = {
+  pending: "pending",
+  pending_approval: "pending",
+  approved: "approved",
+  completed: "approved",
+  rejected: "rejected",
+  cancelled: "rejected",
+  returned: "returned",
+  awaiting_information: "returned",
+  in_progress: "returned",
+  submitted: "returned",
+  draft: "neutral",
+};
 
 export function StatusPill({ status }: { status: string }) {
-  const tone = KNOWN.has(status) ? status : "neutral";
+  const tone = TONES[status] ?? "neutral";
   return <span className={`pill pill-${tone}`}>{statusLabel(status)}</span>;
 }

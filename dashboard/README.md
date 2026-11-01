@@ -1,6 +1,6 @@
 # Anita Operations Console
 
-Internal dashboard for centre approvals and master data. It is a Next.js
+Internal dashboard for centre approvals, service tickets and master data. It is a Next.js
 server-rendered app that talks to the backend through a server-side BFF. The
 browser never sees the service key.
 
@@ -31,6 +31,8 @@ the CLI command.
 - Approval queue for pending, approved, returned and rejected requests.
 - Proposal detail with current-versus-proposed values, evidence, OCR text,
   duplicate candidates and approve/reject/return.
+- Service-ticket queue with status filters, visit detail, event history and
+  manager approve/reject/return.
 - Submission review with attachment preview.
 - Approved centre search and detail.
 - Attachment proxy so files stay behind the service key.
@@ -55,8 +57,9 @@ npm run build
 PHONE=+919812345678 PASSWORD='the-account-password' npm run smoke
 ```
 
-The smoke test needs the backend and dashboard running, a pending change
-request, and Google Chrome (override `CHROME_PATH` if it is elsewhere). It signs
-in, opens a create proposal, approves it, checks the centre master, and writes
-screenshots to `screenshots/`. It is a local verification tool; do not run it
-against production data.
+The smoke test needs the backend and dashboard running, at least one ticket,
+and Google Chrome (override `CHROME_PATH` if it is elsewhere). It signs in,
+approves a pending centre proposal when one exists, checks the centre master,
+opens the ticket queue and ticket detail, and approves a pending ticket when one
+exists. It writes screenshots to `screenshots/`. It is a local verification
+tool; do not run it against production data.
