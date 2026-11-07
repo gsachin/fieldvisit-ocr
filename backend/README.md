@@ -63,6 +63,10 @@ Apply the schema:
 alembic upgrade head
 ```
 
+For local SQLite development, `python -m app.cli init-db` creates the schema
+when `AUTO_CREATE_TABLES=true` and seeds roles and service types. Run it before
+the first start, or let `run.ps1` do it.
+
 Set `DATABASE_URL` to a PostgreSQL URL in production and set
 `AUTO_CREATE_TABLES=false`. The default SQLite database and
 `AUTO_CREATE_TABLES=true` are for local development only.
@@ -121,6 +125,49 @@ uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
 
 Or use `./run.sh`, which creates the virtualenv and starts the service.
+
+### Windows
+
+`run.ps1` is the Windows equivalent. It creates `.venv`, installs the
+requirements, copies `.env.example` to `.env` on first run, creates the
+database configured by `DATABASE_URL` when it is missing, seeds roles and
+service types, and then starts uvicorn:
+
+```powershell
+cd backend
+powershell -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+The same steps can be run manually:
+
+```powershell
+python -m venv .venv
+. .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python -m app.cli init-db
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8010
+```
+
+`init-db` is idempotent: it creates tables only when they are missing, inserts
+only missing role and service-type rows, and leaves existing data untouched.
+Set `AUTO_CREATE_TABLES=false` to apply the Alembic migrations instead of
+`create_all`.
+
+To create a dashboard account during the first run, set these values in
+`.env` before starting:
+
+```dotenv
+SEED_ADMIN_PHONE=+919812345678
+SEED_ADMIN_NAME=Meera Joshi
+SEED_ADMIN_PASSWORD=use-a-strong-password-of-10-or-more-chars
+SEED_ADMIN_ROLES=system_admin
+```
+
+The account is created only when the phone does not already exist, so a later
+password change is not overwritten. Remove `SEED_ADMIN_PASSWORD` from `.env`
+after the first start. Without a seed admin, create an account with
+`python -m app.cli create-user`.
 
 ```bash
 curl http://127.0.0.1:8010/health
@@ -298,7 +345,7 @@ The suite covers health, auth, extraction, input limits, rate limiting, visit
 upsert/list, JSON fence parsing, and validation. It also covers the v1 centre
 slice: identity, submissions, idempotency, attachments, centre extraction,
 matching, proposals, approvals and audit. It uses a fake LLM, so no model server
-is needed. Current count: 72 passing.
+is needed. Current count: 114 passing.
 
 The v1 tests use an in-memory SQLite database with `StaticPool`; no external
 services are required.

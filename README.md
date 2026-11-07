@@ -28,7 +28,7 @@ Approved catalogue → website (step 6)
 | Path | What it is | Status |
 |---|---|---|
 | [`android/`](android/) | Native Kotlin/Compose field app | 0.9.0; centre, equipment, tickets, materials, completion and feedback; 30 unit tests |
-| [`backend/`](backend/) | FastAPI field-service API | 108 tests pass; centre, equipment, tickets, inventory, verification and completion backend done |
+| [`backend/`](backend/) | FastAPI field-service API | 114 tests pass; centre, equipment, tickets, inventory, verification and completion backend done |
 | [`dashboard/`](dashboard/) | Next.js operations console | Login, centre/ticket/inventory queues, decisions, centre master; browser smoke passes |
 | [`docs/`](docs/) | Design baseline and reuse assessment | HLD, LLD, BRD traceability, feasibility |
 | `anitamedical_v1.py` | Original Colab/Streamlit prototype | Reference only |
@@ -48,6 +48,13 @@ uvicorn app.main:app --host 127.0.0.1 --port 8010
 
 SQLite is the development default. Set `DATABASE_URL` to a PostgreSQL URL and
 `AUTO_CREATE_TABLES=false` for production; use Alembic for schema changes.
+
+On Windows, run `backend\run.ps1` instead. It creates `.venv`, installs the
+requirements, copies `.env.example` to `.env` when missing, creates the
+configured database and seeds reference data (`python -m app.cli init-db`),
+then starts uvicorn. Set `SEED_ADMIN_PHONE`, `SEED_ADMIN_NAME`,
+`SEED_ADMIN_PASSWORD` and `SEED_ADMIN_ROLES` in `.env` to create the first
+dashboard account during that run.
 
 ## Field app
 
@@ -79,7 +86,7 @@ Open http://localhost:3000 and sign in with an operations account.
 
 ## Verified
 
-- **Backend:** 108 tests pass, covering identity, auth, submissions, idempotency,
+- **Backend:** 114 tests pass, covering identity, auth, submissions, idempotency,
   attachments, centre and nameplate extraction, matching, proposals, decisions,
   models, equipment, tickets, approvals, materials, inventory balances,
   owner-code verification, completion, feedback, audit and outbox.

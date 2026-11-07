@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     require_service_auth: bool = True
     auto_activate_registration: bool = True
 
+    # Optional first-run administrator. `python -m app.cli init-db` and run.ps1
+    # create this account only when the phone is set and the user is missing.
+    # Keep the password in .env or the service environment, never in the repo.
+    seed_admin_phone: str | None = None
+    seed_admin_name: str = "Administrator"
+    seed_admin_password: str | None = None
+    seed_admin_roles: str = "system_admin"
+
     # Dashboard sessions. The dashboard BFF verifies the same token with the
     # same secret; rotate both together.
     jwt_secret: str = "dev-jwt-secret-change-me-32-bytes-min"
