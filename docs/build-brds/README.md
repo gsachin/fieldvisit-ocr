@@ -12,6 +12,8 @@ Build-level split of the consolidated **BRD v2.2** into four surface BRDs plus a
 
 **Source baseline:** [`docs/Anita_Medical_Field_Service_BRD_v2.2.docx`](../Anita_Medical_Field_Service_BRD_v2.2.docx) and its [Markdown source](../Anita_Medical_Field_Service_BRD_v2.2.md). The consolidated BRD remains the business source of truth; the build BRDs are delivery contracts and add no new scope.
 
+**Delta design:** current-state review, partial/wrong/missing classification, and the HLD/LLD for each surface are in [`delta/`](delta/README.md). Production decisions, threat model, SLOs, resilience, DPDP, CI/CD and release gates are in the [Production Readiness Control Book](delta/06_Production_Readiness_Control_Book_v1.0.md).
+
 ## Surface split
 
 | Surface | Primary consolidated FRs | Count |
