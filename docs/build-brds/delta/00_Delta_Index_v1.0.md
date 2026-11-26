@@ -175,6 +175,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 12 ADR Technical Review | `12_ADR_Technical_Review_v1.0.md` | `12_ADR_Technical_Review_v1.0.docx` |
 | 13 ADR Security and Legal Review | `13_ADR_Security_Legal_Review_v1.0.md` | `13_ADR_Security_Legal_Review_v1.0.docx` |
 | 14 Estimate Review | `14_Estimate_Review_v1.0.md` | `14_Estimate_Review_v1.0.docx` |
+| 15 Backlog Import and Sprint 0 Baseline | `15_Backlog_Import_and_Sprint0_v1.0.md` | `15_Backlog_Import_and_Sprint0_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -190,7 +191,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by eight documents:
+The review and design are complete. Execution is controlled by nine documents:
 
 | Document | Purpose |
 |---|---|
@@ -202,6 +203,7 @@ The review and design are complete. Execution is controlled by eight documents:
 | [12 ADR Technical Review](12_ADR_Technical_Review_v1.0.md) | Cross-module contract review of PD-01–PD-14; 2 amendments, 7 conditions, contract dependency order |
 | [13 ADR Security and Legal Review](13_ADR_Security_Legal_Review_v1.0.md) | Security findings, DPDP/legal issues and Gate 0 security evidence |
 | [14 Estimate Review](14_Estimate_Review_v1.0.md) | Tech-lead review: 638 development days, 965 P50 / 1,110 P80, capacity and reserves |
+| [15 Backlog Import and Sprint 0](15_Backlog_Import_and_Sprint0_v1.0.md) | Import-ready 149-item and 30-task CSVs; Sprint 0 = Phase 0 |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

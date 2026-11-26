@@ -1,0 +1,31 @@
+External ID,Issue Type,Summary,Owner,Days,Depends On,Sprint,Status,Gate,Source
+P0-01,Story,ADR sign-off and decision log,Architect / PO,6,W1-05,Phase0-W1,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-02,Story,API contract baseline and registry,Backend lead,8,P0-01,Phase0-W1,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-03,Story,Event catalogue and schema registry,Backend,6,P0-02,Phase0-W2,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-04,Story,Service boundary and module map,Architect,5,P0-02,Phase0-W1,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-05,Story,CI module-boundary checks,DevOps,5,P0-04,Phase0-W2,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-06,Story,Contract test harness,QA / Backend,6,P0-02,Phase0-W2,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-07,Story,Observability baseline,SRE,5,P0-04,Phase0-W3,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-08,Story,Android module scaffold,Android lead,8,P0-04,Phase0-W2,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-09,Story,"Android secure session, endpoint and pinning",Android / Security,6,P0-08,Phase0-W3,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-10,Story,Android offline action-graph spike,Android lead,8,P0-08,Phase0-W3,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-11,Story,Dashboard layer boundaries,Frontend lead,4,P0-04,Phase0-W2,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-12,Story,Dashboard session and BFF spec,Frontend / Security,5,P0-11,Phase0-W3,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-13,Story,Dashboard validation and test baseline,Frontend / QA,6,P0-11,Phase0-W3,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-14,Story,Threat model,Security,6,P0-02,Phase0-W1,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-15,Story,DPIA and DPDP assessment,Security / Legal,6,P0-14,Phase0-W2,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-16,Story,AV/CDR pipeline design and spike,Security / Backend,6,P0-14,Phase0-W3,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-17,Story,PII log and repository scan,Security / DevOps,3,P0-14,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-18,Story,Secrets and KMS design,Security / SRE,4,P0-14,Phase0-W3,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-19,Story,Verification-code control design,Security / Backend,4,P0-14,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-20,Story,System-of-record and migration matrix,Architect / Data,6,P0-02,Phase0-W2,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-21,Story,Master-data templates,Data / BA,6,P0-20,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-22,Story,Import dry run on production-like data,Data / Backend,6,P0-21,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-23,Story,Infrastructure as code and environments,SRE,8,P0-04,Phase0-W1,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-24,Story,CI/CD pipeline and gates,SRE,8,P0-23,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-25,Story,SLO and alert baseline,SRE,4,P0-07,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-26,Story,Backup and restore test,SRE / DBA,4,P0-23,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-27,Story,Incident and DR runbooks,SRE / Security,4,P0-26,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-28,Story,Phase 0 gate review,PO / Architect,2,All P0,Phase0-W4,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-29,Story,"Backlog, RACI and risk register",PO,2,W3-05,Phase0-W1,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md
+P0-30,Story,Pilot plan and device matrix,QA / Android,3,P0-08,Phase0-W1,Todo,Gate 0,docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md

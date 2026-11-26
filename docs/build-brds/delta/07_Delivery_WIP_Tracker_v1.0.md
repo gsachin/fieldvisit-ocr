@@ -56,17 +56,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Planning artifacts | Docs 07–14 created; DOCX built and linked |
+| Planning artifacts | Docs 07–15 created; DOCX built and linked |
 | Build work started | **No** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **Not started** |
 | WBS tasks | **101** |
-| Done / Ongoing / Blocked / Todo | **21 / 3 / 18 / 59** |
+| Done / Ongoing / Blocked / Todo | **23 / 3 / 18 / 57** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Read this correctly:** the programme has completed its **planning baseline**, not its build. No feature code, schema migration or production control has been implemented in this cycle. The 21 completed tasks are documents, validation, the baseline commit, the local tag, the technical review, the security review and the estimate review.
+**Read this correctly:** the programme has completed its **planning baseline**, not its build. No feature code, schema migration or production control has been implemented in this cycle. The 23 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, and the import/Sprint 0 baseline.
 
 ---
 
@@ -79,7 +79,7 @@ lang: en-IN
 | **W0** — Baseline, WIP and pack | 7 | 6 | 0 | 0 | 1 |
 | **W1** — Production decisions (PD-01–PD-14) | 7 | 3 | 0 | 0 | 4 |
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 2 |
-| **W3** — Delivery backlog and sizing | 6 | 4 | 0 | 0 | 2 |
+| **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 5 | 3 | 0 | 0 | 2 |
 | **W5** — Phase 0 execution (P0) | 30 | 0 | 0 | 0 | 30 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 6 | 5 |
@@ -87,7 +87,7 @@ lang: en-IN
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 4 | 5 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 4 | 1 |
 | **W10** — Governance and readiness | 7 | 0 | 3 | 0 | 4 |
-| **Total** | **101** | **21** | **3** | **18** | **59** |
+| **Total** | **101** | **23** | **3** | **18** | **57** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -133,8 +133,8 @@ lang: en-IN
 | W3-02 | Assign release, module, owner, estimate and gate | PO / tech leads | W3-01 | Done | Doc 10 §4 |
 | W3-03 | Validate totals, dependencies and coverage | PO | W3-02 | Done | 149 rows; 598 dev-days; 28/52/11/54/4 |
 | W3-04 | Tech-lead review of estimates | Tech leads | W3-02 | Done | Doc 14 — 16 items +40 days; 638 dev; 965 P50 / 1,110 P80 |
-| W3-05 | Import the backlog into the issue tracker | Delivery Lead | W3-04 | Todo | One ticket per line item; link Doc 10 |
-| W3-06 | Baseline sprint 0 scope | PO / tech leads | W3-04 | Todo | Phase 0 only; no feature work |
+| W3-05 | Import the backlog into the issue tracker | Delivery Lead | W3-04 | Done | 149-row `backlog_import_v1.0.csv`; 30-row `phase0_import_v1.0.csv` |
+| W3-06 | Baseline sprint 0 scope | PO / tech leads | W3-04 | Done | Sprint 0 = Phase 0; 30 tasks / 160 days; Doc 15 §5 |
 
 ## 3.6 W4 — Phase 0 planning
 
@@ -271,6 +271,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 12 — ADR Technical Review | Done | `12_ADR_Technical_Review_v1.0.md`; 2 amendments, 7 conditions |
 | Doc 13 — ADR Security and Legal Review | Done — legal pending | `13_ADR_Security_Legal_Review_v1.0.md`; 14 security findings, 10 legal issues |
 | Doc 14 — Estimate Review | Done | `14_Estimate_Review_v1.0.md`; 638 dev-days; 965 P50 / 1,110 P80 |
+| Doc 15 — Backlog Import and Sprint 0 | Done | `15_Backlog_Import_and_Sprint0_v1.0.md`; two CSVs, 149 + 30 rows |
 | DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
 | README and index links | Done | W0-06; four entry points linked |
 
@@ -361,7 +362,7 @@ These are items found during planning or code review that were not explicit line
 | 3 | Run the production decision workshop | PO | 5 Dec 2026 | W1-04 |
 | 4 | Client sign-off on D-01, D-02, D-04, D-07 | Service head | 10 Dec 2026 | W2-06 |
 | 5 | Client sign-off on D-03 templates | Finance | 10 Dec 2026 | W2-06 |
-| 6 | Sprint 0 baseline and issue-tracker import | Delivery Lead | 5 Dec 2026 | W3-05/06 |
+| 6 | Phase 0 kickoff and squad confirmation | Delivery Lead | 10 Dec 2026 | W4-04/05 |
 | 7 | Confirm Phase 0 squad, environments and UAT calendar | Delivery Lead / PO | 10 Dec 2026 | W4-04/05 |
 | 8 | Start Phase 0 only after ADRs and D-01/D-02/D-04/D-07 are signed | Delivery Lead | 15 Dec 2026 | Gate 0 start |
 
@@ -376,6 +377,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | W0-05 local tag `brd-delta-v1.0`; W1-02 technical review Doc 12; W0-07 added; snapshot 19 done / 60 todo | PO |
 | 26 Nov 2026 | 1.0 | W1-03A security review Doc 13; W1-03B legal review open; snapshot 20 done / 60 todo | PO |
 | 26 Nov 2026 | 1.0 | W3-04 estimate review Doc 14; 638 dev-days; 965 P50 / 1,110 P80; snapshot 21 done / 59 todo | PO |
+| 26 Nov 2026 | 1.0 | W3-05/W3-06 import CSVs and Sprint 0 baseline; W3 complete; snapshot 23 done / 57 todo | PO |
 
 ## 8.1 Update protocol
 
