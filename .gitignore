@@ -14,3 +14,7 @@ android/local.properties
 android/**/build/
 android/.idea/
 *.iml
+
+# Python tooling
+scripts/__pycache__/
+scripts/tests/__pycache__/

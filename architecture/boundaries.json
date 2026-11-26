@@ -1,0 +1,115 @@
+{
+  "backend": {
+    "forbidden_edges": [
+      {
+        "source_prefix": "app.api_schemas",
+        "target_prefixes": ["app.services", "app.api", "app.db.session", "app.main"],
+        "reason": "API schemas must not depend on services, HTTP routes, DB sessions or the app composition root"
+      },
+      {
+        "source_prefix": "app.db",
+        "target_prefixes": ["app.services", "app.api", "app.api_schemas", "app.main"],
+        "reason": "DB models/session must not depend on services, HTTP or API schemas"
+      },
+      {
+        "source_prefix": "app.extraction",
+        "target_prefixes": ["app.api", "app.db", "app.main"],
+        "reason": "Extraction must not depend on HTTP, DB or the composition root"
+      },
+      {
+        "source_prefix": "app.integrations",
+        "target_prefixes": ["app.api", "app.services", "app.db", "app.main"],
+        "reason": "Provider adapters must not depend on HTTP, services, DB or the composition root"
+      },
+      {
+        "source_prefix": "app.services",
+        "target_prefixes": ["app.api", "app.api_schemas", "app.main"],
+        "reason": "Services must not depend on HTTP routes/DTOs or the composition root; move shared errors and DTOs to the service contract"
+      }
+    ],
+    "allowed_service_edges": [
+      ["auth", "identity"],
+      ["centres", "audit"],
+      ["centres", "identity"],
+      ["centres", "notifications"],
+      ["extraction", "audit"],
+      ["history", "inventory"],
+      ["history", "masters"],
+      ["history", "submissions"],
+      ["history", "tickets"],
+      ["identity", "audit"],
+      ["inventory", "audit"],
+      ["inventory", "notifications"],
+      ["inventory", "pagination"],
+      ["masters", "audit"],
+      ["masters", "pagination"],
+      ["matching", "identity"],
+      ["submissions", "audit"],
+      ["submissions", "identity"],
+      ["tickets", "audit"],
+      ["tickets", "notifications"],
+      ["tickets", "pagination"],
+      ["verification", "audit"],
+      ["verification", "notifications"]
+    ],
+    "baseline": [
+      ["app.integrations.geocoding.nominatim", "app.api.errors"],
+      ["app.integrations.geocoding.null", "app.api.errors"],
+      ["app.services.addresses", "app.api_schemas.addresses"],
+      ["app.services.centres", "app.api.errors"],
+      ["app.services.centres", "app.api_schemas.centres"],
+      ["app.services.extraction", "app.api.errors"],
+      ["app.services.identity", "app.api.errors"],
+      ["app.services.inventory", "app.api.errors"],
+      ["app.services.inventory", "app.api_schemas.inventory"],
+      ["app.services.masters", "app.api.errors"],
+      ["app.services.masters", "app.api_schemas.masters"],
+      ["app.services.matching", "app.api_schemas.centres"],
+      ["app.services.pagination", "app.api.errors"],
+      ["app.services.submissions", "app.api.errors"],
+      ["app.services.submissions", "app.api_schemas.submissions"],
+      ["app.services.tickets", "app.api.errors"],
+      ["app.services.tickets", "app.api_schemas.tickets"],
+      ["app.services.verification", "app.api.errors"]
+    ]
+  },
+  "android": {
+    "forbidden_ui_importers": ["data", "db", "sync", "ocr", "location", "util"],
+    "allowed_cross_feature_edges": [
+      ["edit", "review"],
+      ["review", "capture"],
+      ["service", "equipment"]
+    ],
+    "expected_modules": [
+      ":app",
+      ":core:domain",
+      ":core:data",
+      ":core:network",
+      ":core:database",
+      ":core:security",
+      ":core:capture",
+      ":core:session",
+      ":core:navigation",
+      ":core:notifications",
+      ":core:ui",
+      ":feature:home",
+      ":feature:centre",
+      ":feature:equipment",
+      ":feature:ticket",
+      ":feature:observation",
+      ":feature:material",
+      ":feature:quote",
+      ":feature:completion",
+      ":feature:notifications",
+      ":feature:history"
+    ]
+  },
+  "dashboard": {
+    "baseline": [
+      ["components/DecisionForm.tsx", "app/(app)/queue/[id]/actions"],
+      ["components/MaterialDecisionForm.tsx", "app/(app)/inventory/[id]/actions"],
+      ["components/Sidebar.tsx", "app/login/actions"],
+      ["components/TicketDecisionForm.tsx", "app/(app)/tickets/[id]/actions"]
+    ]
+  }
+}

@@ -178,6 +178,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 15 Backlog Import and Sprint 0 Baseline | `15_Backlog_Import_and_Sprint0_v1.0.md` | `15_Backlog_Import_and_Sprint0_v1.0.docx` |
 | 16 Phase 0 Kickoff Pack | `16_Phase0_Kickoff_Pack_v1.0.md` | `16_Phase0_Kickoff_Pack_v1.0.docx` |
 | 17 Phase 0 Contract and Boundary Baseline | `17_Phase0_Contract_and_Boundary_Baseline_v1.0.md` | `17_Phase0_Contract_and_Boundary_Baseline_v1.0.docx` |
+| 18 CI Boundary Checks | `18_CI_Boundary_Checks_v1.0.md` | `18_CI_Boundary_Checks_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -193,7 +194,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by eleven documents:
+The review and design are complete. Execution is controlled by twelve documents:
 
 | Document | Purpose |
 |---|---|
@@ -208,6 +209,7 @@ The review and design are complete. Execution is controlled by eleven documents:
 | [15 Backlog Import and Sprint 0](15_Backlog_Import_and_Sprint0_v1.0.md) | Import-ready 149-item and 30-task CSVs; Sprint 0 = Phase 0 |
 | [16 Phase 0 Kickoff Pack](16_Phase0_Kickoff_Pack_v1.0.md) | Agenda, roles, Sprint 0 board, decision escalation and kickoff checklist |
 | [17 Phase 0 Contract and Boundary Baseline](17_Phase0_Contract_and_Boundary_Baseline_v1.0.md) | Service ownership, API surface, 22 events and contract freeze order |
+| [18 CI Boundary Checks](18_CI_Boundary_Checks_v1.0.md) | Enforced module/layer ratchet, baseline exceptions and CI workflow |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 
