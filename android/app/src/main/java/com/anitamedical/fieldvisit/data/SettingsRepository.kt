@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.anitamedical.fieldvisit.BuildConfig
+import com.anitamedical.fieldvisit.core.security.SessionCipher
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -29,6 +30,7 @@ class SettingsRepository(private val context: Context) {
     private val phoneKey = stringPreferencesKey("user_phone")
     private val nameKey = stringPreferencesKey("user_name")
     private val rolesKey = stringPreferencesKey("user_roles")
+    private val cipher = SessionCipher()
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
         .catch { error ->
@@ -37,12 +39,33 @@ class SettingsRepository(private val context: Context) {
         .map { preferences ->
             AppSettings(
                 baseUrl = preferences[baseUrlKey] ?: BuildConfig.DEFAULT_API_URL,
-                token = preferences[tokenKey] ?: "",
-                phone = preferences[phoneKey] ?: "",
-                name = preferences[nameKey] ?: "",
-                roles = preferences[rolesKey] ?: "",
+                token = readSecret(preferences[tokenKey]),
+                phone = readSecret(preferences[phoneKey]),
+                name = readSecret(preferences[nameKey]),
+                roles = readSecret(preferences[rolesKey]),
             )
         }
+
+    /**
+     * Encrypts values written by older builds that stored session fields in
+     * plaintext. Safe to call on every start; already-encrypted values are
+     * left untouched. A failed decrypt is treated as signed out.
+     */
+    suspend fun migrateLegacySession() {
+        context.settingsDataStore.edit { preferences ->
+            listOf(tokenKey, phoneKey, nameKey, rolesKey).forEach { key ->
+                val raw = preferences[key] ?: return@forEach
+                if (raw.isNotBlank() && !cipher.isEncrypted(raw)) {
+                    preferences[key] = cipher.encrypt(raw)
+                }
+            }
+        }
+    }
+
+    private fun readSecret(raw: String?): String {
+        if (raw.isNullOrEmpty()) return ""
+        return if (cipher.isEncrypted(raw)) cipher.decrypt(raw) ?: "" else raw
+    }
 
     suspend fun saveEndpoint(baseUrl: String) {
         context.settingsDataStore.edit { preferences ->
@@ -57,10 +80,10 @@ class SettingsRepository(private val context: Context) {
         roles: String,
     ) {
         context.settingsDataStore.edit { preferences ->
-            preferences[tokenKey] = token.trim()
-            preferences[phoneKey] = phone.trim()
-            preferences[nameKey] = name.trim()
-            preferences[rolesKey] = roles.trim()
+            preferences[tokenKey] = cipher.encrypt(token.trim())
+            preferences[phoneKey] = cipher.encrypt(phone.trim())
+            preferences[nameKey] = cipher.encrypt(name.trim())
+            preferences[rolesKey] = cipher.encrypt(roles.trim())
         }
     }
 

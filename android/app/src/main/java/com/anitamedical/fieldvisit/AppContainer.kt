@@ -22,7 +22,9 @@ class AppContainer(context: Context) {
     val settingsRepository = SettingsRepository(appContext)
     val endpointProvider = EndpointProvider()
 
-    private val apiClient = ApiClient(endpointProvider)
+    private val apiClient = ApiClient(endpointProvider) {
+        applicationScope.launch { settingsRepository.clearSession() }
+    }
     val extractionRepository = ExtractionRepository(apiClient.api)
     val fieldRepository = FieldRepository(apiClient.fieldApi, settingsRepository)
 
@@ -33,8 +35,9 @@ class AppContainer(context: Context) {
     val locationService = LocationService(appContext)
 
     init {
-        // Keep the interceptor's cached endpoint in sync with Settings.
         applicationScope.launch {
+            runCatching { settingsRepository.migrateLegacySession() }
+            // Keep the interceptor's cached endpoint and token in sync with Settings.
             settingsRepository.settings.collect { settings ->
                 endpointProvider.update(settings.baseUrl, settings.token)
             }

@@ -33,6 +33,11 @@ class EndpointValidatorTest {
     }
 
     @Test
+    fun `rejects a host outside the approved list`() {
+        assertNull(EndpointValidator.normalize("https://example.com"))
+    }
+
+    @Test
     fun `recognizes Cloudflare and company hosts`() {
         assertNull(EndpointValidator.hostWarning("https://example.trycloudflare.com"))
         assertNull(EndpointValidator.hostWarning("https://api.anitamedical.com"))

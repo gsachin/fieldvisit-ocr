@@ -13,6 +13,11 @@ fun String.asBuildConfigString(): String =
 
 val defaultApiUrl = providers.gradleProperty("ANITA_API_URL").orElse("").get()
 val mapsApiKey = providers.gradleProperty("MAPS_API_KEY").orElse("").get()
+val allowedApiHosts = providers.gradleProperty("ANITA_ALLOWED_API_HOSTS")
+    .orElse(".trycloudflare.com,.anitamedical.com")
+    .get()
+val certPinHost = providers.gradleProperty("ANITA_CERT_PIN_HOST").orElse("").get()
+val certPinSha256 = providers.gradleProperty("ANITA_CERT_PIN_SHA256").orElse("").get()
 
 android {
     namespace = "com.anitamedical.fieldvisit"
@@ -27,6 +32,9 @@ android {
 
         buildConfigField("String", "DEFAULT_API_URL", defaultApiUrl.asBuildConfigString())
         buildConfigField("String", "MAPS_API_KEY", mapsApiKey.asBuildConfigString())
+        buildConfigField("String", "ALLOWED_API_HOSTS", allowedApiHosts.asBuildConfigString())
+        buildConfigField("String", "CERT_PIN_HOST", certPinHost.asBuildConfigString())
+        buildConfigField("String", "CERT_PIN_SHA256", certPinSha256.asBuildConfigString())
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
@@ -69,6 +77,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core:ui"))
+    implementation(project(":core:security"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

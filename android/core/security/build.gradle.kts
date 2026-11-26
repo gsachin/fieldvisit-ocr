@@ -31,4 +31,5 @@ kotlin {
 dependencies {
     api(project(":core:domain"))
     implementation(libs.androidx.datastore.preferences)
+    testImplementation(libs.junit)
 }
