@@ -1,9 +1,14 @@
 # Anita Field Service — Android + Backend + Dashboard
 
-> **Status (1 November 2026).** The PDF BRD (Android app) is the source of truth. The field client
-> is the native Android app in [`android/`](android/), the API is in [`backend/`](backend/), and the
-> operations console is in [`dashboard/`](dashboard/). The WhatsApp DOCX is an alternate draft.
-> Design documents: [`docs/hld.md`](docs/hld.md), [`docs/lld.md`](docs/lld.md),
+> **Status (26 November 2026).** The consolidated business baseline is
+> [`docs/Anita_Medical_Field_Service_BRD_v2.2.docx`](docs/Anita_Medical_Field_Service_BRD_v2.2.docx)
+> (Markdown source alongside it). It supersedes the client-issued v2.1 update, v2.0 and the
+> 22 October v1.0 editions, and incorporates the 11 November demo feedback, the 25 November
+> reference-app screens and the v2.1 annexures. The field client is the native Android app in
+> [`android/`](android/), the API is in [`backend/`](backend/), and the operations console is in
+> [`dashboard/`](dashboard/).
+> Design documents: [BRD v2.2](docs/Anita_Medical_Field_Service_BRD_v2.2.md),
+> [`docs/hld.md`](docs/hld.md), [`docs/lld.md`](docs/lld.md),
 > [`docs/brd-traceability.md`](docs/brd-traceability.md).
 
 ```

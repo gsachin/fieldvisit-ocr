@@ -1,5 +1,12 @@
 # BRD Traceability
 
+> **Superseded as the business baseline (26 November 2026).** The consolidated
+> [`Anita_Medical_Field_Service_BRD_v2.2.md`](Anita_Medical_Field_Service_BRD_v2.2.md) records the
+> current scope, requirement status and implementation review. This file reflects the v1.0 baseline;
+> its S6 rows map to tests that are not yet present (`test_reports.py`, `test_catalogue.py`,
+> `test_admin.py`). Reconcile against BRD v2.2 §2.4, Chapter 7 and Chapter 14 before using it as a
+> delivery gate.
+
 | | |
 |---|---|
 | Version | 1.0 |
