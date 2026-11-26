@@ -24,6 +24,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 13 ADR Security and Legal Review — security conditions and DPDP issues | [`13_ADR_Security_Legal_Review_v1.0.md`](13_ADR_Security_Legal_Review_v1.0.md) | [`13_ADR_Security_Legal_Review_v1.0.docx`](13_ADR_Security_Legal_Review_v1.0.docx) |
 | 14 Estimate Review — 638 dev-days, 965 P50 / 1,110 P80 | [`14_Estimate_Review_v1.0.md`](14_Estimate_Review_v1.0.md) | [`14_Estimate_Review_v1.0.docx`](14_Estimate_Review_v1.0.docx) |
 | 15 Backlog Import and Sprint 0 — CSV import and Phase 0 baseline | [`15_Backlog_Import_and_Sprint0_v1.0.md`](15_Backlog_Import_and_Sprint0_v1.0.md) | [`15_Backlog_Import_and_Sprint0_v1.0.docx`](15_Backlog_Import_and_Sprint0_v1.0.docx) |
+| 16 Phase 0 Kickoff Pack — agenda, roles, board and escalation | [`16_Phase0_Kickoff_Pack_v1.0.md`](16_Phase0_Kickoff_Pack_v1.0.md) | [`16_Phase0_Kickoff_Pack_v1.0.docx`](16_Phase0_Kickoff_Pack_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 
