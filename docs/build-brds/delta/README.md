@@ -20,6 +20,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 09 Business Decision Briefs — D-01–D-08 | [`09_Business_Decision_Briefs_v1.0.md`](09_Business_Decision_Briefs_v1.0.md) | [`09_Business_Decision_Briefs_v1.0.docx`](09_Business_Decision_Briefs_v1.0.docx) |
 | 10 Delivery Backlog — 149 items, owners, estimates, gates | [`10_Delivery_Backlog_v1.0.md`](10_Delivery_Backlog_v1.0.md) | [`10_Delivery_Backlog_v1.0.docx`](10_Delivery_Backlog_v1.0.docx) |
 | 11 Phase 0 Plan — 160 person-days, Gate 0, handoff | [`11_Phase_0_Plan_and_Estimates_v1.0.md`](11_Phase_0_Plan_and_Estimates_v1.0.md) | [`11_Phase_0_Plan_and_Estimates_v1.0.docx`](11_Phase_0_Plan_and_Estimates_v1.0.docx) |
+| 12 ADR Technical Review — cross-module contracts and conditions | [`12_ADR_Technical_Review_v1.0.md`](12_ADR_Technical_Review_v1.0.md) | [`12_ADR_Technical_Review_v1.0.docx`](12_ADR_Technical_Review_v1.0.docx) |
 
 ## Review result
 
@@ -46,6 +47,8 @@ Source baseline: BRD v2.2 and build BRDs 00–04 in `docs/build-brds/`. The prod
 
 ## Execution
 
-The review is frozen at commit `24a74bc`. Execution is tracked in the [WIP tracker](07_Delivery_WIP_Tracker_v1.0.md). No build work has started. The 149 line items are estimated at **598 dev-days** (490 committed for R1.1–R2, 108 optional for R3/decisions) and 63 are blocked on named decisions.
+The review is frozen at commit `24a74bc`; the execution pack is at `026ba23` and tagged locally as `brd-delta-v1.0`. Execution is tracked in the [WIP tracker](07_Delivery_WIP_Tracker_v1.0.md). No build work has started. The 149 line items are estimated at **598 dev-days** (490 committed for R1.1–R2, 108 optional for R3/decisions) and 63 are blocked on named decisions.
+
+The [ADR technical review](12_ADR_Technical_Review_v1.0.md) is a conditional pass: 2 ADRs amended, 7 conditions recorded and 5 consistent. It fixes the contract order between backend services and the Android/dashboard/website consumers.
 
 **Next step:** sign D-01, D-02, D-04 and D-07; ratify the critical ADRs; then pass Gate 0 in the [Phase 0 plan](11_Phase_0_Plan_and_Estimates_v1.0.md) before starting R1.1.

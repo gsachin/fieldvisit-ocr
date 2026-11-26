@@ -324,7 +324,9 @@ Return a stable `missing_fields` list and allowed actions. Do not allow a backgr
 
 # 19. No-delta register
 
-IAM-01, IAM-02, DOC-01–03, SUB-01, SUB-02, SUB-05, MST-01, MST-03, TKT-09, INV-03, INV-04, CMP-04, CMP-05, AUD-01, GW-03, GW-04 are implemented. Retain them; add regression/contract tests and only the hooks required by the delta. Any regression in these paths blocks the service extraction.
+IAM-01, DOC-01–03, SUB-01, SUB-02, SUB-05, MST-01, MST-03, TKT-09, INV-03, INV-04, CMP-04, CMP-05, AUD-01, GW-03 are implemented. Retain them; add regression/contract tests and only the hooks required by the delta. Any regression in these paths blocks the service extraction.
+
+**Not in the no-delta register:** IAM-02 and GW-04 are **Partial**. The static service key and actor-phone pattern are pilot mechanisms only; production requires workload identity/token exchange under ADR-004. Do not treat them as implemented when planning the extraction.
 
 # 20. Risks
 

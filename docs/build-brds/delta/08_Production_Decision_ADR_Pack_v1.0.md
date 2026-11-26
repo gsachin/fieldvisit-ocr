@@ -14,11 +14,12 @@ lang: en-IN
 |---|---|
 | Document ID | DELTA-08-ADR |
 | Document version | 1.0 |
-| Status | **Proposed — no decision is effective until signed** |
+| Status | **Proposed — technical review complete; no decision is effective until signed** |
 | Date | 26 November 2026 |
 | Source | Production Readiness Control Book v1.0, PD-01–PD-14 |
 | Owner | Product Owner / Architect |
 | Approval | Named decision owner per ADR; Architecture Review Board records the outcome |
+| Technical review | [Doc 12](12_ADR_Technical_Review_v1.0.md) — conditional pass; 2 amendments, 7 conditions, 5 consistent |
 | Related | [Control Book](06_Production_Readiness_Control_Book_v1.0.md), [Architecture Addendum](05_Production_Architecture_Addendum_v1.0.md), [WIP Tracker](07_Delivery_WIP_Tracker_v1.0.md) |
 
 ## Version history
@@ -26,6 +27,7 @@ lang: en-IN
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Initial 14 ADRs, recommended decisions and sign-off record |
+| 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Technical review: ADR-001 and ADR-010 amended; conditions added to ADR-002/003/005/006/011/012 (Doc 12) |
 
 ---
 
@@ -90,12 +92,12 @@ An ADR is ready to sign only when:
 | Status | Proposed |
 | Owner | Business owner / architect |
 | Needed by | Before R1.1 |
-| Decision | Single-tenant deployment per Anita, with an optional `tenant_id` only if a shared SaaS model is funded. |
+| Decision | Single-tenant deployment per Anita; no `tenant_id` in the v1 schema. Document the tenant boundary; revisit only if a shared SaaS model is funded. |
 | Context | Anita operates one field-service organisation. A shared multi-tenant model adds isolation, key-management, noisy-neighbour and DPDP obligations that are not funded or required. |
-| Options | **A.** Single-tenant per deployment (recommended). **B.** Shared multi-tenant from day one. **C.** Single-tenant now, but add `tenant_id` to every table. |
-| Recommendation | **A + C guardrail:** deploy single-tenant; add `tenant_id` only where it costs little and does not complicate authorisation. Do not build tenant onboarding, per-tenant keys or tenant billing. |
-| Consequences | Lowest operational and security complexity; one environment per customer; future SaaS requires a migration and new isolation tests. |
-| Guardrails | No cross-tenant query path; tenant boundary is documented in the threat model; a future shared model requires a new ADR and DPIA. |
+| Options | **A.** Single-tenant per deployment (recommended). **B.** Shared multi-tenant from day one. **C.** Single-tenant now, but add `tenant_id` to every table (rejected for v1). |
+| Recommendation | **A.** Deploy single-tenant; do not add `tenant_id` to v1. Document the tenant boundary so a future shared model has a migration path. Do not build tenant onboarding, per-tenant keys or tenant billing. |
+| Consequences | Lowest operational and security complexity; one environment per customer; a future SaaS model requires a schema migration, new isolation tests and a new ADR/DPIA. |
+| Guardrails | No cross-tenant query path; tenant boundary documented in the threat model; no tenant onboarding or per-tenant keys; a future shared model requires a new ADR and DPIA. |
 | Evidence | Control Book PD-01, §4.1; Architecture Addendum §2 |
 
 ## ADR-002 — Data residency
@@ -110,7 +112,7 @@ An ADR is ready to sign only when:
 | Options | **A.** India-only region and India-only subprocessors (recommended). **B.** India primary with approved offshore subprocessors under DPA/DPIA. **C.** Global default. |
 | Recommendation | **A** for primary, backup and evidence; **B** only for a named subprocessor approved in writing after DPIA. |
 | Consequences | Vendor choice is constrained; latency and cost may be higher; exit and data-deletion terms must be contractual. |
-| Guardrails | Data-flow map; subprocessor register; no production data in non-approved vendor sandboxes; residency test in Phase 0. |
+| Guardrails | Data-flow map includes telemetry, provider sandboxes, backups and support access; subprocessor register; no production data in non-approved vendor sandboxes; residency test in Phase 0. |
 | Evidence | Control Book PD-02, §4.2; DPIA in Phase 0 P0-15 |
 
 ## ADR-003 — Identity provider and token policy
@@ -125,7 +127,7 @@ An ADR is ready to sign only when:
 | Options | **A.** Managed OIDC provider (recommended). **B.** Self-hosted Keycloak. **C.** Keep the current in-house JWT issuer and add refresh/revocation. |
 | Recommendation | **A.** Keep the backend as a resource server; the provider owns authentication, MFA and session policy. |
 | Consequences | New vendor dependency and cost; simpler security operations; requires user migration and role mapping. |
-| Guardrails | Short access lifetime; refresh rotation; revocation on deactivate; no token in logs; admin MFA; emergency admin account in a break-glass process. |
+| Guardrails | Short access lifetime; refresh rotation; revocation on deactivate; no token in logs; admin MFA; emergency admin account in a break-glass process. The BFF uses token exchange and an opaque actor claim; Android implements refresh/rotation and the 401 policy; no client-supplied actor identity. |
 | Evidence | Control Book PD-03, §3.1; IAM-06, AND-01/27, DB-01 |
 
 ## ADR-004 — Service identity and trust
@@ -155,7 +157,7 @@ An ADR is ready to sign only when:
 | Options | **A.** Kafka with schema registry (recommended). **B.** SNS/SQS + EventBridge with a schema registry. **C.** Database polling only. |
 | Recommendation | **A.** Kafka gives ordering, replay and consumer isolation for the ticket/completion/inventory flows. Managed MSK reduces operational load. |
 | Consequences | Higher platform cost and Kafka skills; schema compatibility discipline; local development needs containers. |
-| Guardrails | CloudEvents envelope; mandatory schema registry; compatibility mode; DLQ and replay runbook; outbox/inbox; no event without an owner and retention policy. |
+| Guardrails | CloudEvents envelope; mandatory schema registry in both options; compatibility mode; DLQ and replay runbook; outbox/inbox; no event without an owner and retention policy. Events stay in the India region, retain ≥7 days and carry no PII beyond the minimum. |
 | Evidence | Control Book PD-05, §6.1, §6.3; Architecture Addendum §4 |
 
 ## ADR-006 — Orchestration and deployment
@@ -170,7 +172,7 @@ An ADR is ready to sign only when:
 | Options | **A.** Managed Kubernetes + GitOps (recommended). **B.** Managed container service (ECS/Fargate) + GitOps. **C.** Virtual machines with systemd. |
 | Recommendation | **A.** Kubernetes supports mTLS/SPIFFE, per-service scaling, canary and policy enforcement. If Anita IT has no Kubernetes capability, **B** is the fallback and ADR-004 must be re-evaluated. |
 | Consequences | Platform skills and cost; stronger isolation and progressive delivery; requires namespace, policy and cost controls. |
-| Guardrails | One namespace per environment; resource quotas; network policies; no latest tags; signed images; GitOps reconciliation; rollback tested. |
+| Guardrails | One namespace per environment; resource quotas; network policies; no latest tags; signed images; GitOps reconciliation; rollback tested. SPIFFE requires a service mesh or equivalent; the ECS/Fargate fallback re-opens ADR-004 before sign-off. |
 | Evidence | Control Book PD-06, §6.8, §9.1 |
 
 ## ADR-007 — Data stores and ownership
@@ -229,8 +231,8 @@ An ADR is ready to sign only when:
 | Context | The current monolith has 47 `/v1` operations and 22 tables. Extracting 12 services at once would multiply delivery and operational risk. |
 | Options | **A.** 9 first-cut services, then 3 (recommended). **B.** All 12 immediately. **C.** Keep the monolith and defer extraction. |
 | Recommendation | **A.** Extract behind contracts and a strangler facade; keep the monolith as the working system until each service passes contract and SLO tests. |
-| Consequences | Some services remain logically grouped at first; extraction is sequenced; reporting and commercial follow the core flow. |
-| Guardrails | No big-bang rewrite; each extraction has a rollback; data ownership matrix; contract tests; no shared database. |
+| Consequences | Some services remain logically grouped at first; extraction is sequenced; reporting and commercial follow the core flow. COM owns commercial data from R1.2 and SUB/RPT own their data from first use, even while they run inside the monolith. |
+| Guardrails | No big-bang rewrite; each extraction has a rollback; data ownership matrix; contract tests; no shared database. Deployment extraction is not a data-ownership delay: the owning contract exists before the consumer is built. |
 | Evidence | Control Book PD-10, §6.10; Architecture Addendum §1 |
 
 ## ADR-011 — External providers
@@ -245,7 +247,7 @@ An ADR is ready to sign only when:
 | Options | **A.** Approved-provider panel with contracts and failover (recommended). **B.** Single provider per channel. **C.** Build in-house. |
 | Recommendation | **A.** Two SMS providers where delivery is critical; one email provider with a fallback relay; FCM for push; India-resident OCR; LLM only with a DPA and no training on customer data. WhatsApp only under D-08. |
 | Consequences | Procurement and integration work; higher resilience; per-message cost and template approval. |
-| Guardrails | Provider cannot train on data; no PII in URLs; template allow-list; delivery receipt; failover test; exit and deletion terms. |
+| Guardrails | Provider acceptance checklist: DPA, India residency, SLA, failover, exit/deletion terms, no training on customer data. No PII in URLs; template allow-list; delivery receipt; failover test. WhatsApp only after D-08. |
 | Evidence | Control Book PD-11, §4.2; SUB-03/04/06, NTF-02, AND-06/25 |
 
 ## ADR-012 — Retention and deletion
@@ -260,7 +262,7 @@ An ADR is ready to sign only when:
 | Options | **A.** Tiered retention as stated (recommended). **B.** Retain everything indefinitely. **C.** Delete all operational data after 1 year. |
 | Recommendation | **A.** Apply legal hold and deletion approval; purge derived copies and caches on the same schedule. |
 | Consequences | Storage cost is controlled; deletion jobs and legal hold must be built; some analytics history is shortened. |
-| Guardrails | Retention class on every record; deletion request/approval/job/audit; backup expiry aligned; no PII in logs beyond the retention window. |
+| Guardrails | Retention class on every record; deletion request/approval/job/audit; backup expiry aligned; no PII in logs beyond the retention window. Event log and replay retention align with the record retention; events are included in legal hold/deletion and carry no PII beyond the minimum. |
 | Evidence | Control Book PD-12, §4.3; DOC-04 |
 
 ## ADR-013 — Customer verification policy
@@ -325,7 +327,7 @@ An ADR is ready to sign only when:
 | ADR-001–ADR-004 | Gate 0 and R1.1 identity/session work can start; IAM-02, GW-04 and AND-01/27 unblock |
 | ADR-005–ADR-007 | Event registry, service extraction and data ownership can be baselined; GW-01/AUD-04 unblock |
 | ADR-008–ADR-009 | Secrets, HMAC rotation and observability can be built; CMP-01 and GW-05 unblock |
-| ADR-010 | The 9-service extraction order is fixed; SUB/COM/RPT remain in the monolith until their gate |
+| ADR-010 | The 9-service extraction order is fixed; functional ownership starts now, while SUB/COM/RPT may remain deployed in the monolith until their extraction gate |
 | ADR-011 | OCR, SMS, email and push integrations can be procured; NTF-02 and SUB-03 unblock |
 | ADR-012 | DOC-04 retention and deletion can be designed |
 | ADR-013 | CMP-01, NTF-04 and AND-21 can be built; the engineer-display path is removed |
