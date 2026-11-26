@@ -20,6 +20,7 @@ lang: en-IN
 | Owner | Product Owner / Architect |
 | Approval | Named decision owner per ADR; Architecture Review Board records the outcome |
 | Technical review | [Doc 12](12_ADR_Technical_Review_v1.0.md) — conditional pass; 2 amendments, 7 conditions, 5 consistent |
+| Security/legal review | [Doc 13](13_ADR_Security_Legal_Review_v1.0.md) — security conditional pass; legal pending counsel |
 | Related | [Control Book](06_Production_Readiness_Control_Book_v1.0.md), [Architecture Addendum](05_Production_Architecture_Addendum_v1.0.md), [WIP Tracker](07_Delivery_WIP_Tracker_v1.0.md) |
 
 ## Version history
@@ -28,6 +29,7 @@ lang: en-IN
 |---|---|---|---|
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Initial 14 ADRs, recommended decisions and sign-off record |
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Technical review: ADR-001 and ADR-010 amended; conditions added to ADR-002/003/005/006/011/012 (Doc 12) |
+| 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Security/legal review: 14 security findings and 10 legal issues recorded (Doc 13); no ADR rejected |
 
 ---
 
@@ -334,3 +336,15 @@ An ADR is ready to sign only when:
 | ADR-014 | R3 billing remains out of committed scope |
 
 **No ADR is a substitute for a business decision.** D-01, D-02, D-03, D-04, D-05 and D-07 remain with the client and are recorded in [Doc 09](09_Business_Decision_Briefs_v1.0.md).
+
+---
+
+# 6. Security and legal review
+
+The [Security and Legal Review](13_ADR_Security_Legal_Review_v1.0.md) records 14 security findings and 10 legal issues.
+
+- **Security:** conditional pass; 0 critical, 5 high, 7 medium, 2 low. The five high findings — object-level authorisation, admin MFA/session revocation, service identity, event payload security and evidence AV/CDR — must have Gate 0 evidence.
+- **Legal:** pending client counsel. DPDP role map, notice/consent, DSR, breach notification, residency/subprocessors, retention, code/signature evidence, SMS/WhatsApp and vendor contracts need written decisions before pilot.
+- **No ADR is rejected.** An ADR accepted without its security condition is incomplete.
+
+The combined sign-off ORDER is: technical review (Doc 12) → security review (Doc 13, complete) → legal review (Doc 13, pending) → decision workshop → ADR signature.

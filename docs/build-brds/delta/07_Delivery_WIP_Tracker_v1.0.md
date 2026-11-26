@@ -25,7 +25,7 @@ lang: en-IN
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 26 discoveries registered; task count expanded to 100 after technical review |
+| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 26 discoveries registered; task count expanded to 101 after technical and security review |
 
 ---
 
@@ -56,17 +56,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Planning artifacts | Docs 07–12 created; DOCX built and linked |
+| Planning artifacts | Docs 07–13 created; DOCX built and linked |
 | Build work started | **No** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **Not started** |
-| WBS tasks | **100** |
-| Done / Ongoing / Blocked / Todo | **19 / 3 / 18 / 60** |
+| WBS tasks | **101** |
+| Done / Ongoing / Blocked / Todo | **20 / 3 / 18 / 60** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 dev-days**; **490 committed** (R1.1–R2), **108 optional** (R3 + decision) |
 
-**Read this correctly:** the programme has completed its **planning baseline**, not its build. No feature code, schema migration or production control has been implemented in this cycle. The 19 completed tasks are documents, validation, the baseline commit, the local tag and the technical review.
+**Read this correctly:** the programme has completed its **planning baseline**, not its build. No feature code, schema migration or production control has been implemented in this cycle. The 20 completed tasks are documents, validation, the baseline commit, the local tag, the technical review and the security review.
 
 ---
 
@@ -77,7 +77,7 @@ lang: en-IN
 | Workstream | Tasks | Done | Ongoing | Blocked | Todo |
 |---|---:|---:|---:|---:|---:|
 | **W0** — Baseline, WIP and pack | 7 | 6 | 0 | 0 | 1 |
-| **W1** — Production decisions (PD-01–PD-14) | 6 | 2 | 0 | 0 | 4 |
+| **W1** — Production decisions (PD-01–PD-14) | 7 | 3 | 0 | 0 | 4 |
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 3 | 0 | 0 | 3 |
 | **W4** — Phase 0 planning | 5 | 3 | 0 | 0 | 2 |
@@ -87,7 +87,7 @@ lang: en-IN
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 4 | 5 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 4 | 1 |
 | **W10** — Governance and readiness | 7 | 0 | 3 | 0 | 4 |
-| **Total** | **100** | **19** | **3** | **18** | **60** |
+| **Total** | **101** | **20** | **3** | **18** | **60** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -107,8 +107,9 @@ lang: en-IN
 |---|---|---|---|---|---|
 | W1-01 | Draft ADR pack for PD-01–PD-14 | Architect / PO | W0-03 | Done | Doc 08 — 14 proposed ADRs |
 | W1-02 | Technical review of ADRs | Architect / tech leads | W1-01 | Done | Doc 12 — conditional pass; 2 amendments, 7 conditions, 5 consistent |
-| W1-03 | Security and legal review of ADRs | Security / legal | W1-01 | Todo | Residency, identity, retention, DPDP |
-| W1-04 | Run the production decision workshop | PO | W1-02, W1-03 | Todo | One decision per ADR; record owner/date |
+| W1-03A | Security review of ADRs | Security | W1-01 | Done | Doc 13 — 14 findings; 5 high, 7 medium, 2 low |
+| W1-03B | Legal review of ADRs | Legal / DPO | W1-03A | Todo | Doc 13 §4 — 10 issues; client counsel sign-off |
+| W1-04 | Run the production decision workshop | PO | W1-02, W1-03A, W1-03B | Todo | One decision per ADR; record owner/date |
 | W1-05 | Sign the ADRs | Decision owners | W1-04 | Todo | Accepted/rejected with conditions |
 | W1-06 | Update control book and addendum | Architect | W1-05 | Todo | No orphan decisions; link ADR IDs |
 
@@ -268,6 +269,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 10 — Delivery Backlog | Done | `10_Delivery_Backlog_v1.0.md`; 149 rows |
 | Doc 11 — Phase 0 Plan | Done | `11_Phase_0_Plan_and_Estimates_v1.0.md` |
 | Doc 12 — ADR Technical Review | Done | `12_ADR_Technical_Review_v1.0.md`; 2 amendments, 7 conditions |
+| Doc 13 — ADR Security and Legal Review | Done — legal pending | `13_ADR_Security_Legal_Review_v1.0.md`; 14 security findings, 10 legal issues |
 | DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
 | README and index links | Done | W0-06; four entry points linked |
 
@@ -353,7 +355,7 @@ These are items found during planning or code review that were not explicit line
 | # | Action | Owner | Target | Depends |
 |---|---|---|---|---|
 | 1 | Circulate the planning pack and book ADR/estimate reviews | PO | 27 Nov 2026 | W0-04/06 |
-| 2 | Security and legal review of the 14 ADRs (technical review complete) | Security / legal | 1 Dec 2026 | W1-03 |
+| 2 | Legal/DPDP review of the ADRs (security review complete) | Legal / DPO | 1 Dec 2026 | W1-03B |
 | 3 | Run the production decision workshop | PO | 5 Dec 2026 | W1-04 |
 | 4 | Client sign-off on D-01, D-02, D-04, D-07 | Service head | 10 Dec 2026 | W2-06 |
 | 5 | Client sign-off on D-03 templates | Finance | 10 Dec 2026 | W2-06 |
@@ -370,6 +372,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | Tracker created; baseline commit `24a74bc`; Docs 07–11 added; 99 tasks and 26 discoveries registered; 15 tasks done | PO |
 | 26 Nov 2026 | 1.0 | Post-build update: DOCX 07–11 built and linked; W0-04/W0-06 done; snapshot 17 done / 61 todo | PO |
 | 26 Nov 2026 | 1.0 | W0-05 local tag `brd-delta-v1.0`; W1-02 technical review Doc 12; W0-07 added; snapshot 19 done / 60 todo | PO |
+| 26 Nov 2026 | 1.0 | W1-03A security review Doc 13; W1-03B legal review open; snapshot 20 done / 60 todo | PO |
 
 ## 8.1 Update protocol
 
