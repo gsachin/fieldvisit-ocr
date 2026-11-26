@@ -15,6 +15,11 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 04 Website Delta LLD | [`04_Website_Delta_LLD_v1.0.md`](04_Website_Delta_LLD_v1.0.md) | [`04_Website_Delta_LLD_v1.0.docx`](04_Website_Delta_LLD_v1.0.docx) |
 | 05 Production Architecture Addendum — microservices, clean architecture, modularity | [`05_Production_Architecture_Addendum_v1.0.md`](05_Production_Architecture_Addendum_v1.0.md) | [`05_Production_Architecture_Addendum_v1.0.docx`](05_Production_Architecture_Addendum_v1.0.docx) |
 | 06 Production Readiness Control Book — decisions, threat model, SLOs, gates | [`06_Production_Readiness_Control_Book_v1.0.md`](06_Production_Readiness_Control_Book_v1.0.md) | [`06_Production_Readiness_Control_Book_v1.0.docx`](06_Production_Readiness_Control_Book_v1.0.docx) |
+| 07 Delivery WIP Tracker — living tasks, WIP, decisions, discoveries | [`07_Delivery_WIP_Tracker_v1.0.md`](07_Delivery_WIP_Tracker_v1.0.md) | [`07_Delivery_WIP_Tracker_v1.0.docx`](07_Delivery_WIP_Tracker_v1.0.docx) |
+| 08 Production Decision ADR Pack — PD-01–PD-14 | [`08_Production_Decision_ADR_Pack_v1.0.md`](08_Production_Decision_ADR_Pack_v1.0.md) | [`08_Production_Decision_ADR_Pack_v1.0.docx`](08_Production_Decision_ADR_Pack_v1.0.docx) |
+| 09 Business Decision Briefs — D-01–D-08 | [`09_Business_Decision_Briefs_v1.0.md`](09_Business_Decision_Briefs_v1.0.md) | [`09_Business_Decision_Briefs_v1.0.docx`](09_Business_Decision_Briefs_v1.0.docx) |
+| 10 Delivery Backlog — 149 items, owners, estimates, gates | [`10_Delivery_Backlog_v1.0.md`](10_Delivery_Backlog_v1.0.md) | [`10_Delivery_Backlog_v1.0.docx`](10_Delivery_Backlog_v1.0.docx) |
+| 11 Phase 0 Plan — 160 person-days, Gate 0, handoff | [`11_Phase_0_Plan_and_Estimates_v1.0.md`](11_Phase_0_Plan_and_Estimates_v1.0.md) | [`11_Phase_0_Plan_and_Estimates_v1.0.docx`](11_Phase_0_Plan_and_Estimates_v1.0.docx) |
 
 ## Review result
 
@@ -38,3 +43,9 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 The detailed line-item registers are in the four LLDs. The delta HLDs describe the architecture change; the delta LLDs describe the file/API/schema/UI change.
 
 Source baseline: BRD v2.2 and build BRDs 00–04 in `docs/build-brds/`. The production architecture addendum is normative for microservice, clean-architecture and modular design standards.
+
+## Execution
+
+The review is frozen at commit `24a74bc`. Execution is tracked in the [WIP tracker](07_Delivery_WIP_Tracker_v1.0.md). No build work has started. The 149 line items are estimated at **598 dev-days** (490 committed for R1.1–R2, 108 optional for R3/decisions) and 63 are blocked on named decisions.
+
+**Next step:** sign D-01, D-02, D-04 and D-07; ratify the critical ADRs; then pass Gate 0 in the [Phase 0 plan](11_Phase_0_Plan_and_Estimates_v1.0.md) before starting R1.1.

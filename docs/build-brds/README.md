@@ -14,6 +14,8 @@ Build-level split of the consolidated **BRD v2.2** into four surface BRDs plus a
 
 **Delta design:** current-state review, partial/wrong/missing classification, and the HLD/LLD for each surface are in [`delta/`](delta/README.md). Production decisions, threat model, SLOs, resilience, DPDP, CI/CD and release gates are in the [Production Readiness Control Book](delta/06_Production_Readiness_Control_Book_v1.0.md).
 
+**Execution:** the living [Delivery WIP Tracker](delta/07_Delivery_WIP_Tracker_v1.0.md) controls tasks, decisions and discoveries. The [Delivery Backlog](delta/10_Delivery_Backlog_v1.0.md) holds all 149 line items with owners, estimates and gates; the [Phase 0 Plan](delta/11_Phase_0_Plan_and_Estimates_v1.0.md) is the four-week foundation before R1.1.
+
 ## Surface split
 
 | Surface | Primary consolidated FRs | Count |

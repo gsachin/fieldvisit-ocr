@@ -1,0 +1,384 @@
+---
+title: "Delivery WIP Tracker"
+subtitle: "Anita Field Service Platform — living execution status, todos and discoveries"
+author: "Business Analysis / Product Owner"
+date: "Version 1.0 · 26 November 2026"
+subject: "Work-in-progress control for the Anita Medical build programme"
+keywords: "WIP, delivery tracker, status, decisions, risks, field service"
+lang: en-IN
+---
+
+# Document control
+
+| Item | Detail |
+|---|---|
+| Document ID | DELTA-07-WIP |
+| Document version | 1.0 |
+| Status | **Living document — update every working day** |
+| Date | 26 November 2026 |
+| Baseline commit | `24a74bc` — delta and control-book pack |
+| Owner | Product Owner / Delivery Lead |
+| Update cadence | Daily during build; weekly at the Architecture Review Board |
+| Source of truth | This document for workstream tasks; Doc 10 for the 149 line items |
+
+## Version history
+
+| Version | Date | Change |
+|---|---|---|
+| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 99 tasks and 26 discoveries registered |
+
+---
+
+# 1. How to use this tracker
+
+1. **Every todo lives here.** A task is either `Done`, `Todo`, `Blocked`, `Ongoing` or `In progress`. There is no untracked work.
+2. **One owner per task.** The owner is a role, not a committee. The Product Owner is accountable for the release.
+3. **Done needs evidence.** A task is `Done` only when the evidence column names the document, commit, test or signed decision.
+4. **Blocked is explicit.** The blocker is named in the status. A blocked task is not “in progress” and is not counted as delivery progress.
+5. **WIP limit: three in-progress tasks per workstream.** Exceeding it is a signal to finish or stop starting.
+6. **Discoveries are first-class.** A new item gets a `DISC-###` ID. If it changes scope, it enters BRD v2.2/build BRD first; it does not silently expand a line item.
+7. **The 149 line items are not duplicated here.** Their execution status lives in [Doc 10 — Delivery Backlog](10_Delivery_Backlog_v1.0.md) §4; this tracker rolls them up and controls the workstreams.
+
+## 1.1 Status model
+
+| Status | Meaning |
+|---|---|
+| **Done** | Complete; evidence linked |
+| **Todo** | Ready for planning; dependencies may still gate start |
+| **In progress** | Actively being worked; WIP limit applies |
+| **Blocked (reason)** | Cannot start or finish until the named decision or dependency is resolved |
+| **Ongoing** | Standing governance activity; reviewed weekly, never “finished” |
+
+---
+
+# 2. Snapshot
+
+| Measure | Value |
+|---|---|
+| Baseline commit | `24a74bc` |
+| Planning artifacts | Docs 07–11 created, DOCX built and linked |
+| Build work started | **No** |
+| Business decisions signed | **0 of 8** (D-01–D-08) |
+| Production decisions signed | **0 of 14** (PD-01–PD-14) |
+| Phase 0 gate | **Not started** |
+| WBS tasks | **99** |
+| Done / Ongoing / Blocked / Todo | **17 / 3 / 18 / 61** |
+| Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
+| Estimate | **598 dev-days**; **490 committed** (R1.1–R2), **108 optional** (R3 + decision) |
+
+**Read this correctly:** the programme has completed its **planning baseline**, not its build. No feature code, schema migration or production control has been implemented in this cycle. The 15 completed tasks are documents, validation and the baseline commit.
+
+---
+
+# 3. Workstream board
+
+## 3.1 Workstream summary
+
+| Workstream | Tasks | Done | Ongoing | Blocked | Todo |
+|---|---:|---:|---:|---:|---:|
+| **W0** — Baseline, WIP and pack | 6 | 5 | 0 | 0 | 1 |
+| **W1** — Production decisions (PD-01–PD-14) | 6 | 1 | 0 | 0 | 5 |
+| **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 2 |
+| **W3** — Delivery backlog and sizing | 6 | 3 | 0 | 0 | 3 |
+| **W4** — Phase 0 planning | 5 | 3 | 0 | 0 | 2 |
+| **W5** — Phase 0 execution (P0) | 30 | 0 | 0 | 0 | 30 |
+| **W6** — R1.1 process parity | 11 | 0 | 0 | 6 | 5 |
+| **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 4 | 3 |
+| **W8** — R2 assurance and administration | 9 | 0 | 0 | 4 | 5 |
+| **W9** — R3 catalogue and optional | 5 | 0 | 0 | 4 | 1 |
+| **W10** — Governance and readiness | 7 | 0 | 3 | 0 | 4 |
+| **Total** | **99** | **17** | **3** | **18** | **61** |
+
+## 3.2 W0 — Baseline, WIP and pack
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| W0-01 | Create the living WIP tracker | PO / Delivery Lead | — | Done | This document |
+| W0-02 | Validate 149 line-item counts and ID coverage | PO | W0-01 | Done | 28 I / 52 P / 11 W / 54 M / 4 D; IDs match LLDs |
+| W0-03 | Commit the delta and control-book baseline | PO | W0-02 | Done | Commit 24a74bc |
+| W0-04 | Build DOCX for planning pack 07–11 | PO | W0-01 | Done | DOCX built; footer/TOC/A4 validated |
+| W0-05 | Tag and announce the reviewed baseline | PO / DevOps | W0-03 | Todo | Tag `brd-delta-v1.0`; circulate link |
+| W0-06 | Update README and delta index links | PO | W0-04 | Done | Linked from root README, build-BRD README, delta README and Doc 00 |
+
+## 3.3 W1 — Production decisions (PD-01–PD-14)
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| W1-01 | Draft ADR pack for PD-01–PD-14 | Architect / PO | W0-03 | Done | Doc 08 — 14 proposed ADRs |
+| W1-02 | Technical review of ADRs | Architect / tech leads | W1-01 | Todo | Review options, costs, operability |
+| W1-03 | Security and legal review of ADRs | Security / legal | W1-01 | Todo | Residency, identity, retention, DPDP |
+| W1-04 | Run the production decision workshop | PO | W1-02, W1-03 | Todo | One decision per ADR; record owner/date |
+| W1-05 | Sign the ADRs | Decision owners | W1-04 | Todo | Accepted/rejected with conditions |
+| W1-06 | Update control book and addendum | Architect | W1-05 | Todo | No orphan decisions; link ADR IDs |
+
+## 3.4 W2 — Business decisions (D-01–D-08)
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| W2-01 | D-01 ticket-type decision brief | PO | W0-03 | Done | Doc 09 §2 |
+| W2-02 | D-02 identifier decision brief | PO | W0-03 | Done | Doc 09 §3 |
+| W2-03 | D-03 template decision brief | PO | W0-03 | Done | Doc 09 §4 |
+| W2-04 | D-04 customer-code delivery brief | PO | W0-03 | Done | Doc 09 §5 |
+| W2-05 | D-07 job-status decision brief | PO | W0-03 | Done | Doc 09 §6 |
+| W2-06 | Client sign-off on D-01, D-02, D-03, D-04, D-07 | Service head / finance | W2-01…W2-05 | Todo | Signed decision record |
+| W2-07 | BRD v2.3 change set after sign-off | PO | W2-06 | Todo | Only if a decision changes v2.2 wording |
+
+## 3.5 W3 — Delivery backlog and sizing
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| W3-01 | Extract 149 line items from the delta LLDs | PO | W0-01 | Done | Doc 10 |
+| W3-02 | Assign release, module, owner, estimate and gate | PO / tech leads | W3-01 | Done | Doc 10 §4 |
+| W3-03 | Validate totals, dependencies and coverage | PO | W3-02 | Done | 149 rows; 598 dev-days; 28/52/11/54/4 |
+| W3-04 | Tech-lead review of estimates | Tech leads | W3-02 | Todo | Challenge XL items; confirm module split |
+| W3-05 | Import the backlog into the issue tracker | Delivery Lead | W3-04 | Todo | One ticket per line item; link Doc 10 |
+| W3-06 | Baseline sprint 0 scope | PO / tech leads | W3-04 | Todo | Phase 0 only; no feature work |
+
+## 3.6 W4 — Phase 0 planning
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| W4-01 | Phase 0 WBS and estimates | Architect / PO | W3-03 | Done | Doc 11 |
+| W4-02 | Phase 0 exit criteria and RACI | PO | W4-01 | Done | Doc 11 §4–§5 |
+| W4-03 | Team topology and resource plan | Delivery Lead | W4-01 | Done | Doc 11 §3 |
+| W4-04 | Phase 0 kickoff | Delivery Lead | W4-01 | Todo | Confirm squad, cadence, environments |
+| W4-05 | Confirm client SMEs and UAT calendar | PO | W4-01 | Todo | Named SMEs; dates for D-01–D-08 and UAT |
+
+## 3.7 W5 — Phase 0 execution (P0)
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| P0-01 | Sign ADRs and open the decision log | Architect / PO | W1-05 | Todo | All 14 ADRs dispositioned |
+| P0-02 | API contract baseline and registry | Backend lead | P0-01 | Todo | OpenAPI per planned service; lint and diff |
+| P0-03 | Event catalogue and schema registry | Backend | P0-02 | Todo | 22-event matrix; compatibility policy |
+| P0-04 | Service boundary and module map | Architect | P0-02 | Todo | 9-deployable cut; data ownership |
+| P0-05 | CI module-boundary checks | DevOps | P0-04 | Todo | Backend, Android and dashboard edges |
+| P0-06 | Contract test harness | QA / Backend | P0-02 | Todo | Consumer-driven tests in CI |
+| P0-07 | Observability baseline | SRE | P0-04 | Todo | OTel traces, metrics, logs, dashboards |
+| P0-08 | Android module scaffold | Android lead | P0-04 | Todo | Core/feature modules; allowed edges |
+| P0-09 | Android secure session, endpoint and pinning | Android / Security | P0-08 | Todo | Encrypted store; 401; certificate pins |
+| P0-10 | Android offline action-graph spike | Android lead | P0-08 | Todo | Queue, dependency graph, replay, conflict |
+| P0-11 | Dashboard layer boundaries | Frontend lead | P0-04 | Todo | Features → application/domain/ui; composition root |
+| P0-12 | Dashboard session and BFF spec | Frontend / Security | P0-11 | Todo | Workload identity; cookie/session; CSRF |
+| P0-13 | Dashboard validation and test baseline | Frontend / QA | P0-11 | Todo | ESLint, Zod, Vitest, Playwright, axe |
+| P0-14 | Threat model | Security | P0-02 | Todo | STRIDE; trust boundaries; abuse cases |
+| P0-15 | DPIA and DPDP assessment | Security / Legal | P0-14 | Todo | Purpose, minimisation, retention, DSR |
+| P0-16 | AV/CDR pipeline design and spike | Security / Backend | P0-14 | Todo | Quarantine, scan, clean, reject, audit |
+| P0-17 | PII log and repository scan | Security / DevOps | P0-14 | Todo | Pre-commit and CI checks; no customer data |
+| P0-18 | Secrets and KMS design | Security / SRE | P0-14 | Todo | Rotation; HMAC key ID; no static prod key |
+| P0-19 | Verification-code control design | Security / Backend | P0-14 | Todo | Hash, TTL, attempts, rate limits, audit |
+| P0-20 | System-of-record and migration matrix | Architect / Data | P0-02 | Todo | Every table has owner; rollback per step |
+| P0-21 | Master-data templates | Data / BA | P0-20 | Todo | Centres, equipment, materials, prices, stock |
+| P0-22 | Import dry run on production-like data | Data / Backend | P0-21 | Todo | Error report; reconciliation; timing |
+| P0-23 | Infrastructure as code and environments | SRE | P0-04 | Todo | Dev, test, staging, prod; India region |
+| P0-24 | CI/CD pipeline and gates | SRE | P0-23 | Todo | Build, test, scan, sign, deploy, rollback |
+| P0-25 | SLO and alert baseline | SRE | P0-07 | Todo | Per-service SLI/SLO; error-budget alerts |
+| P0-26 | Backup and restore test | SRE / DBA | P0-23 | Todo | PITR; object storage; evidence |
+| P0-27 | Incident and DR runbooks | SRE / Security | P0-26 | Todo | Severity, escalation, failover, comms |
+| P0-28 | Phase 0 gate review | PO / Architect | All P0 | Todo | Scorecard green; evidence linked |
+| P0-29 | Backlog, RACI and risk register in the tracker | PO | W3-05 | Todo | One owner per risk; review cadence |
+| P0-30 | Pilot plan and device matrix | QA / Android | P0-08 | Todo | 10 engineers; devices; exit metrics |
+
+## 3.8 W6 — R1.1 process parity
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| R11-01 | Identifier model and migration | Backend lead / Data | D-02 | Blocked (D-02) | TKT-02, MST-02, MST-04, CMP-02 |
+| R11-02 | Ticket types and creation paths | Backend / Android | D-01 | Blocked (D-01) | TKT-01, AND-11, AND-12 |
+| R11-03 | Assignment and job status | Backend / Frontend / Android | D-07 | Blocked (D-07) | TKT-03/05/06, DB-12/13, AND-14 |
+| R11-04 | Observations | Backend / Android | P0-02 | Todo | TKT-08, AND-15 |
+| R11-05 | Service report and completion gate | Backend / Android / Frontend | D-03, D-07 | Blocked (D-03, D-07) | CMP-02/03, DB-20/21, AND-20/22 |
+| R11-06 | Customer code delivery | Backend / Android / Security | D-04 | Blocked (D-04) | CMP-01, NTF-04, AND-21 |
+| R11-07 | Offline queue | Android / Backend | P0-10 | Todo | AND-26 |
+| R11-08 | Session and service identity | Backend / Android / Security | PD-03, PD-04 | Blocked (PD-03, PD-04) | IAM-02/06, GW-04, AND-01/27 |
+| R11-09 | Contracts, events and observability | Backend / SRE | P0-02/03/07 | Todo | GW-01/05, AUD-04 |
+| R11-10 | Dashboard shell and lists | Frontend | P0-11 | Todo | DB-02/10 |
+| R11-11 | R1.1 UAT, pilot and gate | QA / PO | R11-01…R11-10 | Todo | Gate A evidence |
+
+## 3.9 W7 — R1.2 inventory and commercial
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| R12-01 | Part master, pricing, media and barcode | Backend / Frontend / Android | D-05 | Blocked (D-05) | INV-01/02, DB-15, AND-16/29 |
+| R12-02 | Availability and signed adjustments | Backend / Frontend | P0-20 | Todo | INV-05/06, DB-16 |
+| R12-03 | Quotation and GST | Backend / Frontend / Android | D-03 | Blocked (D-03) | COM-01/02, DB-17, AND-18 |
+| R12-04 | PO, release and register | Backend / Frontend / Android | D-03 | Blocked (D-03) | COM-04/05/06, DB-18/19, AND-19 |
+| R12-05 | Approval rules | Backend / Frontend | P0-02 | Todo | TKT-04 |
+| R12-06 | Equipment master, contract, software and import | Backend / Frontend / Android | D-02, D-05 | Blocked (D-02, D-05) | MST-05/06/08, DB-08/09, AND-09 |
+| R12-07 | R1.2 UAT and gate | QA / PO | R12-01…R12-06 | Todo | Gate B evidence |
+
+## 3.10 W8 — R2 assurance and administration
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| R2-01 | Reports and exports | Backend / Frontend | P0-02 | Todo | RPT-01/02, DB-23 |
+| R2-02 | Audit viewer and export | Backend / Frontend | P0-02 | Todo | AUD-02/05, DB-24 |
+| R2-03 | Users, roles and configuration | Backend / Frontend | P0-02 | Todo | IAM-03/04/05, DB-25/26 |
+| R2-04 | Import UI | Frontend / Backend | MST-08 | Todo | DB-27 |
+| R2-05 | Notifications and push | Backend / Android | PD-11 | Blocked (PD-11) | NTF-02/03/05, DB-29, AND-25 |
+| R2-06 | Retention and DPDP | Backend / Security | PD-12 | Blocked (PD-12) | DOC-04 |
+| R2-07 | Voice and address | Backend / Android | PD-11 | Blocked (PD-11) | SUB-04/06, AND-05/06 |
+| R2-08 | Equipment history and merge | Backend / Android / Frontend | D-02 | Blocked (D-02) | MST-07, DB-09, AND-24 |
+| R2-09 | R2 UAT and gate | QA / PO | R2-01…R2-08 | Todo | Gate C evidence |
+
+## 3.11 W9 — R3 catalogue and optional
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| R3-01 | Catalogue portal | Frontend / Backend | D-06 | Blocked (D-06) | WEB-01…WEB-12, WEB-14 |
+| R3-02 | Billing | Backend / Frontend | D-06, PD-14 | Blocked (D-06, PD-14) | DB-30, COM-07 |
+| R3-03 | Decision support | Backend / Frontend | OQ-29 | Blocked (OQ-29) | RPT-05 |
+| R3-04 | CMS decision | Frontend / PO | D-06, OQ-13 | Blocked (D-06, OQ-13) | WEB-13 |
+| R3-05 | R3 gate | QA / PO | R3-01…R3-04 | Todo | Gate D evidence |
+
+## 3.12 W10 — Governance and readiness
+
+| ID | Todo | Owner | Depends on | Status | Evidence / next action |
+|---|---|---|---|---|---|
+| G-01 | Weekly Architecture Review Board | Architect | — | Ongoing | Decisions, contracts, risks, dependencies |
+| G-02 | Security and privacy gate | Security | — | Todo | Per release; threat/DPIA evidence |
+| G-03 | Release gate scorecard | PO / QA | — | Todo | Gate 0/A/B/C/D evidence |
+| G-04 | Risk and dependency review | Delivery Lead | — | Ongoing | Top 10 risks; decision ageing |
+| G-05 | Pilot plan and readiness | QA / PO | P0-30 | Todo | 10 devices; 200 tickets; exit metrics |
+| G-06 | Change control | PO | — | Ongoing | BRD first, then build BRD, then backlog |
+| G-07 | Production readiness review | PO / SRE / Security | G-03 | Todo | Go/no-go; control-book scorecard |
+
+---
+
+# 4. Line-item rollup
+
+The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_Backlog_v1.0.md) §4. This rollup is updated from it.
+
+| Surface | Items | Retained | R1.1 | R1.2 | R2 | R3 | Decision | Todo | Blocked |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dashboard | 30 | 8 | 6 | 6 | 8 | 1 | 1 | 13 | 9 |
+| Backend | 75 | 16 | 29 | 14 | 12 | 2 | 2 | 31 | 28 |
+| Android | 30 | 4 | 17 | 5 | 4 | 0 | 0 | 14 | 12 |
+| Website | 14 | 0 | 0 | 0 | 0 | 13 | 1 | 0 | 14 |
+| **Total** | **149** | **28** | **52** | **25** | **24** | **16** | **4** | **58** | **63** |
+
+## 4.1 Planning artifact status
+
+| Artifact | Status | Evidence |
+|---|---|---|
+| Doc 07 — WIP Tracker | Done | This document |
+| Doc 08 — Production Decision ADR Pack | Done | `08_Production_Decision_ADR_Pack_v1.0.md` |
+| Doc 09 — Business Decision Briefs | Done | `09_Business_Decision_Briefs_v1.0.md` |
+| Doc 10 — Delivery Backlog | Done | `10_Delivery_Backlog_v1.0.md`; 149 rows |
+| Doc 11 — Phase 0 Plan | Done | `11_Phase_0_Plan_and_Estimates_v1.0.md` |
+| DOCX builds 07–11 | Done | W0-04; footer/TOC/A4 validated |
+| README and index links | Done | W0-06; four entry points linked |
+
+---
+
+# 5. Decision queue
+
+## 5.1 Business decisions
+
+| ID | Decision | Owner | Gate | Status | Blocks |
+|---|---|---|---|---|---|
+| D-01 | Ticket-type catalogue and PMS/AMC mapping | Service head | R1.1 | Open | TKT-01, AND-11, AND-12 |
+| D-02 | Identifier hierarchy, formats, uniqueness and display | Service head / IT | R1.1 | **Open — blocking** | TKT-02, MST-02, MST-04, DB-09, AND-09/11, CMP-02 |
+| D-03 | GST quotation, PO and service-report templates | Finance / service head | R1.1–R1.2 | **Open — blocking** | CMP-02/03, COM-01–04, DB-17/18/20/21, AND-18/20 |
+| D-04 | Customer-held code generation and delivery | Service operations | R1.1 | Open | CMP-01, NTF-04, AND-21 |
+| D-05 | Part master, prices, barcode and image source | Stores / finance | R1.2 | Open | INV-01/02, DB-15, AND-16/29 |
+| D-06 | Website catalogue and billing funding | Business owner | R3 | Open | All R3 and billing items |
+| D-07 | Job-status and incompletion labels | Service head | R1.1 | Open | TKT-03/06, CMP-03/06, DB-13/21, AND-14/22 |
+| D-08 | WhatsApp outbound delivery and consent | Business owner / IT | R1.2 | Open | COM-03, NTF-02 |
+
+## 5.2 Production decisions
+
+All 14 are **Proposed** in [Doc 08](08_Production_Decision_ADR_Pack_v1.0.md). None is signed.
+
+| ID | Decision | Owner | Needed by |
+|---|---|---|---|
+| PD-01 | Tenancy model | Business owner / architect | Before R1.1 |
+| PD-02 | Data residency | Anita IT / legal | Before R1.1 |
+| PD-03 | Identity provider | Anita IT | R1.1 |
+| PD-04 | Service identity | Architect / IT | R1.1 |
+| PD-05 | Event platform | Architect | R1.1 |
+| PD-06 | Orchestration | Anita IT | R1.1 |
+| PD-07 | Data stores | Architect | R1.1 |
+| PD-08 | Secrets | Security / IT | R1.1 |
+| PD-09 | Observability | IT / SRE | R1.1 |
+| PD-10 | Service count | Architect / delivery | R1.1 |
+| PD-11 | Providers | Anita IT / legal | R1.1–R1.2 |
+| PD-12 | Retention | Legal / service head | Before pilot |
+| PD-13 | Verification policy | Service head / security | R1.1 |
+| PD-14 | Billing | Business owner | R3 |
+
+---
+
+# 6. Discovery register
+
+These are items found during planning or code review that were not explicit line items. They are recorded here so they cannot be lost.
+
+| ID | Discovery | Impact | Action | Status |
+|---|---|---|---|---|
+| DISC-001 | Control book requires AV/CDR, but DOC-02 only enforces MIME allow-list and size. | Uploaded evidence could carry malware. | P0-16; add scan status to DOC-02 evidence | Captured |
+| DISC-002 | Static service key is documented as a pilot fallback but nothing prevents it in production. | Service impersonation if promoted. | P0-18; IAM-02/GW-04 config guard and test | Captured |
+| DISC-003 | Legacy Android card/visit screens and Room/WorkManager path are compiled but unreachable. | Tester confusion and dead-code risk. | Remove after v1 queue parity; R11-11 checklist | Captured |
+| DISC-004 | INV-03 is Implemented but needs part serial and price snapshot for the commercial flow. | Quote/PO lines lack traceable price basis. | R12-01 extension; keep original status | Captured |
+| DISC-005 | CMP-05 is Implemented but needs report/quote/PO links in equipment history. | History is incomplete for commercial traceability. | R12-04 extension | Captured |
+| DISC-006 | Service-report reissue/version behaviour has no explicit test. | Duplicate or lost report numbers. | CMP-02 test: same number, new version | Captured |
+| DISC-007 | D-01 also blocks R1.1 and was missing from the initial freeze list. | Ticket types cannot be built or migrated. | Added to Doc 09 and W2; client sign-off | Closed |
+| DISC-008 | 598 dev-days excludes programme overhead and vendor costs. | Understated funding ask. | Backlog §1.2 adds 30–35% overhead | Closed |
+| DISC-009 | Identifier migration rehearsal and rollback are not separately estimated. | Uniqueness enforcement could fail on production data. | P0-20/P0-22; R11-01 migration test | Captured |
+| DISC-010 | Old ticket-type seeds need an explicit mapping to the D-01 catalogue. | Historical tickets could be mislabelled. | R11-02 migration map and snapshot | Captured |
+| DISC-011 | Dashboard has no ESLint, Zod, Vitest or Playwright baseline. | Regressions and unsafe input handling. | P0-13 baseline | Captured |
+| DISC-012 | PII redaction is manual; no automated repository or log scan. | Customer data could enter git or logs. | P0-17 pre-commit and CI scan | Captured |
+| DISC-013 | Notification templates could leak phone/address or the code. | Privacy and verification bypass. | NTF-04 test: no code/PII in payload/log | Captured |
+| DISC-014 | Tenant isolation is not tested because the deployment is single-tenant. | A future shared model would be unsafe. | P0-14/P0-15 guardrail; PD-01 decision | Captured |
+| DISC-015 | No load or performance baseline for lists, OCR or report generation. | SLOs cannot be validated. | P0-25 load baseline | Captured |
+| DISC-016 | Android device matrix and camera/OCR quality are undefined. | Pilot failure on low-end devices. | P0-30 device matrix | Captured |
+| DISC-017 | Backup and restore are not tested. | DR claim is unproven. | P0-26 restore exercise | Captured |
+| DISC-018 | No authoritative service-report template or clean PDF/Word source. | Cannot build a compliant report. | D-03/OQ-09 decision | Blocked (D-03) |
+| DISC-019 | Customer-code delivery channel is undecided. | Engineer could still self-verify. | D-04 decision; NTF-04 | Blocked (D-04) |
+| DISC-020 | Website CMS versus headless/static rendering is undecided. | R3 cannot be estimated. | D-06/OQ-13 | Blocked (D-06) |
+| DISC-021 | Approval rules evaluate ticket type only. | Material/quote thresholds are uncontrolled. | TKT-04 | Closed |
+| DISC-022 | No per-service OpenAPI or contract tests. | Independent services would drift. | GW-01/P0-02/P0-06 | Closed |
+| DISC-023 | Notification outbox is write-only; no dispatcher. | No customer or engineer notification. | NTF-01–NTF-04 | Closed |
+| DISC-024 | Dashboard lists cap at 100 rows and ignore cursor. | Operational views are incomplete. | DB-10 | Closed |
+| DISC-025 | Nameplate evidence is stored on the submission, not the equipment. | Equipment history cannot retrieve it. | DOC-05/MST-06/AND-09 | Closed |
+| DISC-026 | No push/FCM channel exists. | Approvals and parts waits are invisible. | AND-25 | Closed |
+
+**Discovery summary:** 26 items — 8 closed (already covered or documented), 15 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+
+---
+
+# 7. Next actions
+
+| # | Action | Owner | Target | Depends |
+|---|---|---|---|---|
+| 1 | Circulate the planning pack and book ADR/estimate reviews | PO | 27 Nov 2026 | W0-04/06 |
+| 2 | Technical and security/legal review of the 14 ADRs | Architect / Security | 1 Dec 2026 | W1-02/03 |
+| 3 | Run the production decision workshop | PO | 5 Dec 2026 | W1-04 |
+| 4 | Client sign-off on D-01, D-02, D-04, D-07 | Service head | 10 Dec 2026 | W2-06 |
+| 5 | Client sign-off on D-03 templates | Finance | 10 Dec 2026 | W2-06 |
+| 6 | Tech-lead estimate review and sprint 0 baseline | Tech leads | 5 Dec 2026 | W3-04/06 |
+| 7 | Confirm Phase 0 squad, environments and UAT calendar | Delivery Lead / PO | 10 Dec 2026 | W4-04/05 |
+| 8 | Start Phase 0 only after ADRs and D-01/D-02/D-04/D-07 are signed | Delivery Lead | 15 Dec 2026 | Gate 0 start |
+
+---
+
+# 8. Update log
+
+| Date | Version | Update | By |
+|---|---|---|---|
+| 26 Nov 2026 | 1.0 | Tracker created; baseline commit `24a74bc`; Docs 07–11 added; 99 tasks and 26 discoveries registered; 15 tasks done | PO |
+| 26 Nov 2026 | 1.0 | Post-build update: DOCX 07–11 built and linked; W0-04/W0-06 done; snapshot 17 done / 61 todo | PO |
+
+## 8.1 Update protocol
+
+1. Update the task status and evidence in §3.
+2. Update the line-item status in Doc 10 §4.
+3. Add any new discovery to §6 with a `DISC-###` ID.
+4. Update §2 snapshot counts and §8 log.
+5. At the weekly ARB, review blocked items by age and decision owner; anything blocked more than 10 working days escalates to the Product Owner.
+
+## 8.2 WIP rules
+
+- No task moves to `In progress` without a named owner and a testable output.
+- No line item moves to `Done` without gate/test evidence; “code merged” is not done.
+- No release gate is passed with an open Wrong item in its scope.
+- No production decision is implied by a document recommendation; only the named owner can sign it.

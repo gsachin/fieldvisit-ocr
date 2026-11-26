@@ -13,6 +13,9 @@
 > [`docs/hld.md`](docs/hld.md), [`docs/lld.md`](docs/lld.md),
 > [`docs/brd-traceability.md`](docs/brd-traceability.md),
 > [BRD version archive](docs/archive/brd/README.md).
+> Execution: [WIP tracker](docs/build-brds/delta/07_Delivery_WIP_Tracker_v1.0.md)
+> · [149-item delivery backlog](docs/build-brds/delta/10_Delivery_Backlog_v1.0.md)
+> · [Phase 0 plan](docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)

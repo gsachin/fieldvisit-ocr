@@ -25,7 +25,7 @@ lang: en-IN
 
 | Version | Date | Author | Change |
 |---|---|---|---|
-| 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Initial delta review and HLD/LLD pack |
+| 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Initial delta review and HLD/LLD pack; execution pack (Docs 07–11) added |
 
 ---
 
@@ -167,6 +167,11 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 04 Website Delta LLD | `04_Website_Delta_LLD_v1.0.md` | `04_Website_Delta_LLD_v1.0.docx` |
 | 05 Production Architecture Addendum | `05_Production_Architecture_Addendum_v1.0.md` | `05_Production_Architecture_Addendum_v1.0.docx` |
 | 06 Production Readiness Control Book | `06_Production_Readiness_Control_Book_v1.0.md` | `06_Production_Readiness_Control_Book_v1.0.docx` |
+| 07 Delivery WIP Tracker | `07_Delivery_WIP_Tracker_v1.0.md` | `07_Delivery_WIP_Tracker_v1.0.docx` |
+| 08 Production Decision ADR Pack | `08_Production_Decision_ADR_Pack_v1.0.md` | `08_Production_Decision_ADR_Pack_v1.0.docx` |
+| 09 Business Decision Briefs | `09_Business_Decision_Briefs_v1.0.md` | `09_Business_Decision_Briefs_v1.0.docx` |
+| 10 Delivery Backlog | `10_Delivery_Backlog_v1.0.md` | `10_Delivery_Backlog_v1.0.docx` |
+| 11 Phase 0 Plan and Estimates | `11_Phase_0_Plan_and_Estimates_v1.0.md` | `11_Phase_0_Plan_and_Estimates_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -179,6 +184,20 @@ The delta HLD/LLD define the functional and technical changes. The [Production A
 A surface is not ready for build until its HLD/LLD includes the module map, dependency rule and production checklist evidence.
 
 The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.0.md) is normative for production decisions, numbers, threat model, SLOs, DR, CI/CD and release gates. It makes the controls enforceable: decisions, threat model, identity/secrets, DPDP, verification-code controls, event contracts, SoR/rollback, sagas/outbox/DLQ, resilience, SLOs, capacity, DR, progressive delivery, Android/dashboard controls, CI/CD, incident response and the go/no-go scorecard.
+
+# 7A. Execution pack
+
+The review and design are complete. Execution is controlled by five documents:
+
+| Document | Purpose |
+|---|---|
+| [07 Delivery WIP Tracker](07_Delivery_WIP_Tracker_v1.0.md) | Living task board, WIP limits, decision queue, discovery register and status updates |
+| [08 Production Decision ADR Pack](08_Production_Decision_ADR_Pack_v1.0.md) | 14 proposed ADRs for PD-01–PD-14 with recommendations and sign-off record |
+| [09 Business Decision Briefs](09_Business_Decision_Briefs_v1.0.md) | D-01–D-08 options, recommendations, impact and acceptance criteria |
+| [10 Delivery Backlog](10_Delivery_Backlog_v1.0.md) | All 149 line items with release, module, owner, estimate, gate and execution status |
+| [11 Phase 0 Plan](11_Phase_0_Plan_and_Estimates_v1.0.md) | Four-week foundation, 160 person-days, Gate 0 and handoff to R1.1 |
+
+The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 
 # 8. Decisions and risks
 
