@@ -2,7 +2,7 @@
 
 This folder preserves every issued version of the Anita Medical Field Service BRD so the document history is visible in the repository. Archived files are **immutable**: corrections and new scope go into a new version folder, never into an existing file.
 
-**Current baseline:** [`docs/Anita_Medical_Field_Service_BRD_v2.2.docx`](../../Anita_Medical_Field_Service_BRD_v2.2.docx) and its [Markdown source](../../Anita_Medical_Field_Service_BRD_v2.2.md). The v2.2 annexure images are in [`docs/brd-assets/`](../../brd-assets/).
+**Current baseline:** [`docs/Anita_Medical_Field_Service_BRD_v2.2.docx`](../../Anita_Medical_Field_Service_BRD_v2.2.docx) and its [Markdown source](../../Anita_Medical_Field_Service_BRD_v2.2.md). The v2.2 annexure images are in [`docs/brd-assets/`](../../brd-assets/). Build-level BRDs derived from v2.2 are in [`docs/build-brds/`](../../build-brds/README.md).
 
 ## Version lineage
 

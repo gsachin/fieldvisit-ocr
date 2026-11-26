@@ -8,6 +8,7 @@
 > [`android/`](android/), the API is in [`backend/`](backend/), and the operations console is in
 > [`dashboard/`](dashboard/).
 > Design documents: [BRD v2.2](docs/Anita_Medical_Field_Service_BRD_v2.2.md),
+> [build BRD pack](docs/build-brds/README.md),
 > [`docs/hld.md`](docs/hld.md), [`docs/lld.md`](docs/lld.md),
 > [`docs/brd-traceability.md`](docs/brd-traceability.md),
 > [BRD version archive](docs/archive/brd/README.md).

@@ -1,0 +1,47 @@
+# Build BRD pack
+
+Build-level split of the consolidated **BRD v2.2** into four surface BRDs plus a program index.
+
+| Document | Markdown | Word |
+|---|---|---|
+| 00 Program Index — allocation, contracts, sequencing | [`00_Program_Index_v1.0.md`](00_Program_Index_v1.0.md) | [`00_Program_Index_v1.0.docx`](00_Program_Index_v1.0.docx) |
+| 01 Dashboard — operations console | [`01_Dashboard_BRD_v1.0.md`](01_Dashboard_BRD_v1.0.md) | [`01_Dashboard_BRD_v1.0.docx`](01_Dashboard_BRD_v1.0.docx) |
+| 02 Backend Microservices — APIs, services, data ownership | [`02_Backend_Microservices_BRD_v1.0.md`](02_Backend_Microservices_BRD_v1.0.md) | [`02_Backend_Microservices_BRD_v1.0.docx`](02_Backend_Microservices_BRD_v1.0.docx) |
+| 03 Android App — field application | [`03_Android_App_BRD_v1.0.md`](03_Android_App_BRD_v1.0.md) | [`03_Android_App_BRD_v1.0.docx`](03_Android_App_BRD_v1.0.docx) |
+| 04 Website / Catalogue Portal — public catalogue (R3, optional) | [`04_Website_Catalogue_Portal_BRD_v1.0.md`](04_Website_Catalogue_Portal_BRD_v1.0.md) | [`04_Website_Catalogue_Portal_BRD_v1.0.docx`](04_Website_Catalogue_Portal_BRD_v1.0.docx) |
+
+**Source baseline:** [`docs/Anita_Medical_Field_Service_BRD_v2.2.docx`](../Anita_Medical_Field_Service_BRD_v2.2.docx) and its [Markdown source](../Anita_Medical_Field_Service_BRD_v2.2.md). The consolidated BRD remains the business source of truth; the build BRDs are delivery contracts and add no new scope.
+
+## Surface split
+
+| Surface | Primary consolidated FRs | Count |
+|---|---|---:|
+| Android app | FR-001, 004, 006, 007, 010, 013–015, 017, 018, 023, 024, 028, 029, 040, 041, 043–048, 050, 052, 053, 055, 062, 064, 066 | 29 |
+| Backend | FR-002, 003, 005, 008, 009, 011, 012, 019, 021, 022, 025, 027, 032–034, 037, 042, 056, 058, 060, 063, 067, 068 | 23 |
+| Dashboard | FR-016, 020, 026, 030, 035, 036, 038, 039, 049, 051, 054, 057, 059, 061, 065 | 15 |
+| Website / Catalogue | FR-031 | 1 |
+| **Total** | **FR-001–FR-068** | **68** |
+
+Every requirement has one primary surface and zero or more supporting surfaces. The full 68-row matrix is Appendix A of the Program Index.
+
+## Other portals
+
+- **Website / Catalogue Portal** — build in R3, subject to D-06 and OQ-13.
+- **Customer / Owner Verification Portal** — not needed now; the customer receives a six-digit code and has no login.
+- **Dealer / Partner Portal** — out of scope.
+- **Admin / Configuration Console** — part of the Dashboard.
+- **Billing / Finance Portal** — part of the Dashboard if FR-061 is approved.
+
+## Build order
+
+1. Contracts and identity.
+2. Master data.
+3. Ticket and field execution.
+4. Inventory and commercial.
+5. Completion and service report.
+6. Assurance and administration.
+7. Catalogue (R3).
+
+## Change control
+
+A new or changed business requirement goes to the consolidated v2.2 first, then to the affected build BRD(s) and this index. Do not resolve business decisions inside a build BRD. The full decision and open-question list is in the Program Index and v2.2 Chapter 17.
