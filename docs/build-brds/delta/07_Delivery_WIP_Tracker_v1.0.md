@@ -31,7 +31,7 @@ lang: en-IN
 
 # 1. How to use this tracker
 
-1. **Every todo lives here.** A task is either `Done`, `Todo`, `Blocked`, `Ongoing` or `In progress`. There is no untracked work.
+1. **Every todo lives here.** A task is either `Done`, `Todo`, `Blocked`, `Ongoing`, `In progress` or `Parked`. Parked tasks are external blockers, listed at the end of this document and excluded from the active WIP count.
 2. **One owner per task.** The owner is a role, not a committee. The Product Owner is accountable for the release.
 3. **Done needs evidence.** A task is `Done` only when the evidence column names the document, commit, test or signed decision.
 4. **Blocked is explicit.** The blocker is named in the status. A blocked task is not “in progress” and is not counted as delivery progress.
@@ -48,6 +48,7 @@ lang: en-IN
 | **In progress** | Actively being worked; WIP limit applies |
 | **Blocked (reason)** | Cannot start or finish until the named decision or dependency is resolved |
 | **Ongoing** | Standing governance activity; reviewed weekly, never “finished” |
+| **Parked (external)** | Waiting on a client, legal or stakeholder action; listed in §9, not counted in the active WIP |
 
 ---
 
@@ -56,17 +57,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Planning artifacts | Docs 07–16 created; DOCX built and linked |
-| Build work started | **No** |
+| Planning artifacts | Docs 07–17 created; DOCX built and linked |
+| Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
-| Phase 0 gate | **Not started** |
+| Phase 0 gate | **In progress — Sprint 0** |
 | WBS tasks | **102** |
-| Done / Ongoing / Blocked / Todo | **24 / 3 / 18 / 57** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **25 / 2 / 3 / 18 / 45 / 9** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Read this correctly:** the programme has completed its **planning baseline**, not its build. No feature code, schema migration or production control has been implemented in this cycle. The 24 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline and the kickoff pack.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 25 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack and the service boundary map. Nine external blockers are parked at §9 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -74,20 +75,20 @@ lang: en-IN
 
 ## 3.1 Workstream summary
 
-| Workstream | Tasks | Done | Ongoing | Blocked | Todo |
-|---|---:|---:|---:|---:|---:|
-| **W0** — Baseline, WIP and pack | 7 | 6 | 0 | 0 | 1 |
-| **W1** — Production decisions (PD-01–PD-14) | 7 | 3 | 0 | 0 | 4 |
-| **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 2 |
-| **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 |
-| **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 30 | 0 | 0 | 0 | 30 |
-| **W6** — R1.1 process parity | 11 | 0 | 0 | 6 | 5 |
-| **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 4 | 3 |
-| **W8** — R2 assurance and administration | 9 | 0 | 0 | 4 | 5 |
-| **W9** — R3 catalogue and optional | 5 | 0 | 0 | 4 | 1 |
-| **W10** — Governance and readiness | 7 | 0 | 3 | 0 | 4 |
-| **Total** | **102** | **24** | **3** | **18** | **57** |
+| Workstream | Tasks | Done | In progress | Ongoing | Blocked | Todo | Parked |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **W0** — Baseline, WIP and pack | 7 | 6 | 0 | 0 | 0 | 0 | 1 |
+| **W1** — Production decisions (PD-01–PD-14) | 7 | 3 | 0 | 0 | 0 | 0 | 4 |
+| **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
+| **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
+| **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
+| **W5** — Phase 0 execution (P0) | 30 | 1 | 2 | 0 | 0 | 27 | 0 |
+| **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
+| **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
+| **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
+| **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
+| **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
+| **Total** | **102** | **25** | **2** | **3** | **18** | **45** | **9** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -99,7 +100,6 @@ lang: en-IN
 | W0-04 | Build DOCX for planning pack 07–12 | PO | W0-01 | Done | DOCX built; footer/TOC/A4 validated |
 | W0-05 | Tag the reviewed baseline | PO / DevOps | W0-03 | Done | Annotated tag `brd-delta-v1.0` at `026ba23`; local only, no push |
 | W0-06 | Update README and delta index links | PO | W0-04 | Done | Linked from root README, build-BRD README, delta README and Doc 00 |
-| W0-07 | Circulate the reviewed baseline to stakeholders | PO | W0-05 | Todo | Send tag/repo link and decision-pack index; no public publication |
 
 ## 3.3 W1 — Production decisions (PD-01–PD-14)
 
@@ -108,10 +108,6 @@ lang: en-IN
 | W1-01 | Draft ADR pack for PD-01–PD-14 | Architect / PO | W0-03 | Done | Doc 08 — 14 proposed ADRs |
 | W1-02 | Technical review of ADRs | Architect / tech leads | W1-01 | Done | Doc 12 — conditional pass; 2 amendments, 7 conditions, 5 consistent |
 | W1-03A | Security review of ADRs | Security | W1-01 | Done | Doc 13 — 14 findings; 5 high, 7 medium, 2 low |
-| W1-03B | Legal review of ADRs | Legal / DPO | W1-03A | Todo | Doc 13 §4 — 10 issues; client counsel sign-off |
-| W1-04 | Run the production decision workshop | PO | W1-02, W1-03A, W1-03B | Todo | One decision per ADR; record owner/date |
-| W1-05 | Sign the ADRs | Decision owners | W1-04 | Todo | Accepted/rejected with conditions |
-| W1-06 | Update control book and addendum | Architect | W1-05 | Todo | No orphan decisions; link ADR IDs |
 
 ## 3.4 W2 — Business decisions (D-01–D-08)
 
@@ -122,8 +118,6 @@ lang: en-IN
 | W2-03 | D-03 template decision brief | PO | W0-03 | Done | Doc 09 §4 |
 | W2-04 | D-04 customer-code delivery brief | PO | W0-03 | Done | Doc 09 §5 |
 | W2-05 | D-07 job-status decision brief | PO | W0-03 | Done | Doc 09 §6 |
-| W2-06 | Client sign-off on D-01, D-02, D-03, D-04, D-07 | Service head / finance | W2-01…W2-05 | Todo | Signed decision record |
-| W2-07 | BRD v2.3 change set after sign-off | PO | W2-06 | Todo | Only if a decision changes v2.2 wording |
 
 ## 3.5 W3 — Delivery backlog and sizing
 
@@ -144,17 +138,15 @@ lang: en-IN
 | W4-02 | Phase 0 exit criteria and RACI | PO | W4-01 | Done | Doc 11 §4–§5 |
 | W4-03 | Team topology and resource plan | Delivery Lead | W4-01 | Done | Doc 11 §3 |
 | W4-04A | Prepare Phase 0 kickoff pack | Delivery Lead | W4-01 | Done | Doc 16 — agenda, roles, board, decisions, checklist |
-| W4-04B | Run Phase 0 kickoff | Delivery Lead | W4-04A | Todo | Needs date, attendees and squad confirmation |
-| W4-05 | Confirm client SMEs and UAT calendar | PO | W4-01 | Todo | Named SMEs; dates for D-01–D-08 and UAT |
 
 ## 3.7 W5 — Phase 0 execution (P0)
 
 | ID | Todo | Owner | Depends on | Status | Evidence / next action |
 |---|---|---|---|---|---|
 | P0-01 | Sign ADRs and open the decision log | Architect / PO | W1-05 | Todo | All 14 ADRs dispositioned |
-| P0-02 | API contract baseline and registry | Backend lead | P0-01 | Todo | OpenAPI per planned service; lint and diff |
-| P0-03 | Event catalogue and schema registry | Backend | P0-02 | Todo | 22-event matrix; compatibility policy |
-| P0-04 | Service boundary and module map | Architect | P0-02 | Todo | 9-deployable cut; data ownership |
+| P0-02 | API contract baseline and registry | Backend lead | P0-01 | **In progress** | Doc 17 §3–§5; OpenAPI files pending |
+| P0-03 | Event catalogue and schema registry | Backend | P0-02 | **In progress** | Doc 17 §4; 22 events; registry pending |
+| P0-04 | Service boundary and module map | Architect | P0-02 | Done | Doc 17 §2–§3; 9 first-cut + 3 later |
 | P0-05 | CI module-boundary checks | DevOps | P0-04 | Todo | Backend, Android and dashboard edges |
 | P0-06 | Contract test harness | QA / Backend | P0-02 | Todo | Consumer-driven tests in CI |
 | P0-07 | Observability baseline | SRE | P0-04 | Todo | OTel traces, metrics, logs, dashboards |
@@ -274,6 +266,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 14 — Estimate Review | Done | `14_Estimate_Review_v1.0.md`; 638 dev-days; 965 P50 / 1,110 P80 |
 | Doc 15 — Backlog Import and Sprint 0 | Done | `15_Backlog_Import_and_Sprint0_v1.0.md`; two CSVs, 149 + 30 rows |
 | Doc 16 — Phase 0 Kickoff Pack | Done | `16_Phase0_Kickoff_Pack_v1.0.md`; kickoff ready, meeting pending |
+| Doc 17 — Contract and Boundary Baseline | Done — P0-02/03 in progress | `17_Phase0_Contract_and_Boundary_Baseline_v1.0.md`; 9+3 services, 22 events |
 | DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
 | README and index links | Done | W0-06; four entry points linked |
 
@@ -359,14 +352,18 @@ These are items found during planning or code review that were not explicit line
 
 | # | Action | Owner | Target | Depends |
 |---|---|---|---|---|
-| 1 | Circulate the planning pack and book ADR/estimate reviews | PO | 27 Nov 2026 | W0-04/06 |
-| 2 | Legal/DPDP review of the ADRs (security review complete) | Legal / DPO | 1 Dec 2026 | W1-03B |
-| 3 | Run the production decision workshop | PO | 5 Dec 2026 | W1-04 |
-| 4 | Client sign-off on D-01, D-02, D-04, D-07 | Service head | 10 Dec 2026 | W2-06 |
-| 5 | Client sign-off on D-03 templates | Finance | 10 Dec 2026 | W2-06 |
-| 6 | Run Phase 0 kickoff and confirm squad/UAT calendar | Delivery Lead | 10 Dec 2026 | W4-04B/05 |
-| 7 | Confirm Phase 0 squad, environments and UAT calendar | Delivery Lead / PO | 10 Dec 2026 | W4-04/05 |
-| 8 | Start Phase 0 only after ADRs and D-01/D-02/D-04/D-07 are signed | Delivery Lead | 15 Dec 2026 | Gate 0 start |
+| 1 | Freeze IAM/GW/AUD contract skeleton | Backend lead | Sprint 0 W1 | P0-02/P0-04 |
+| 2 | Draft OpenAPI per first-cut service | Backend | Sprint 0 W2 | P0-02 |
+| 3 | Draft event schemas and registry entries | Backend / SRE | Sprint 0 W2 | P0-03 |
+| 4 | Build CI module-boundary checks | DevOps | Sprint 0 W2 | P0-05 |
+| 5 | Build contract test harness | QA / Backend | Sprint 0 W2 | P0-06 |
+| 6 | Scaffold Android modules | Android lead | Sprint 0 W2 | P0-08 |
+| 7 | Enforce Dashboard layer boundaries | Frontend lead | Sprint 0 W2 | P0-11 |
+| 8 | Complete threat model and DPIA | Security | Sprint 0 W1–W2 | P0-14/P0-15 |
+| 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
+| 10 | Unpark external blockers only when the §9 trigger is met | PO | Weekly ARB | §9 |
+
+**External blockers are parked in §9.** They are not active WIP and do not consume a WIP slot.
 
 ---
 
@@ -381,6 +378,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | W3-04 estimate review Doc 14; 638 dev-days; 965 P50 / 1,110 P80; snapshot 21 done / 59 todo | PO |
 | 26 Nov 2026 | 1.0 | W3-05/W3-06 import CSVs and Sprint 0 baseline; W3 complete; snapshot 23 done / 57 todo | PO |
 | 26 Nov 2026 | 1.0 | W4-04A kickoff pack Doc 16; W4-04 split; snapshot 24 done / 57 todo | PO |
+| 26 Nov 2026 | 1.0 | External blockers parked in §9; P0-04 done; P0-02/P0-03 in progress; snapshot 25 done / 45 todo / 9 parked | PO |
 
 ## 8.1 Update protocol
 
@@ -396,3 +394,24 @@ These are items found during planning or code review that were not explicit line
 - No line item moves to `Done` without gate/test evidence; “code merged” is not done.
 - No release gate is passed with an open Wrong item in its scope.
 - No production decision is implied by a document recommendation; only the named owner can sign it.
+- A `Parked (external)` task is not counted in the active WIP and does not consume a WIP slot.
+
+---
+
+# 9. Parked external blockers
+
+These tasks are waiting on a client, legal or stakeholder action. They are removed from the active workstream board so Sprint 0 can proceed. They are not cancelled; they reactivate when the trigger is met.
+
+| ID | Task | Owner | External dependency | Parked since | Reactivation trigger |
+|---|---|---|---|---|---|
+| W0-07 | Circulate the reviewed baseline to stakeholders | PO | Stakeholder availability | 26 Nov 2026 | Distribution list and channel confirmed |
+| W1-03B | Legal review of ADRs | Legal / DPO | Client counsel | 26 Nov 2026 | Legal decisions in Doc 13 §4 signed |
+| W1-04 | Run the production decision workshop | PO | W1-03B | 26 Nov 2026 | Legal review complete; decision owners available |
+| W1-05 | Sign the ADRs | Decision owners | W1-04 | 26 Nov 2026 | Workshop held; decisions recorded |
+| W1-06 | Update control book and addendum | Architect | W1-05 | 26 Nov 2026 | ADRs signed |
+| W2-06 | Client sign-off on D-01, D-02, D-03, D-04, D-07 | Service head / finance | Client decision owners | 26 Nov 2026 | Signed decision record |
+| W2-07 | BRD v2.3 change set after sign-off | PO | W2-06 | 26 Nov 2026 | A decision changes v2.2 wording |
+| W4-04B | Run Phase 0 kickoff | Delivery Lead | Client/squad date | 26 Nov 2026 | Date and attendee list confirmed |
+| W4-05 | Confirm client SMEs and UAT calendar | PO | Client | 26 Nov 2026 | Named SMEs and dates confirmed |
+
+**Parked count:** 9. **Active WIP:** 93 tasks — 25 Done, 2 In progress, 3 Ongoing, 18 Blocked, 45 Todo. The parked tasks remain in the total of 102 and are reviewed at the weekly ARB by ageing and owner.

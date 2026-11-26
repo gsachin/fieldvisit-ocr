@@ -1,0 +1,13 @@
+Service,Phase,Owns,APIs,Publishes,Consumes,Clients,Status,ADRs,Notes
+IAM,1,"users, roles, teams, sessions",/v1/auth/*; /v1/users; /v1/roles; /v1/teams; /v1/sessions,,,All,Draft,"ADR-003, ADR-008",Actor claim/token exchange pending
+DOC,1,"attachments, evidence objects, retention hooks",/v1/attachments; /v1/tickets/{id}/attachments; retention/delete,,report.generated,Android; Dashboard,Draft,"ADR-007, ADR-012",AV/CDR and retention pending
+NTF,1,"outbox, templates, provider delivery",internal dispatch/retry; provider webhooks,notification.delivered; notification.failed,notification.requested,All,Draft,"ADR-011, ADR-013",Providers pending PD-11
+AUD,1,"audit log, idempotency keys, imports",/v1/audit; /v1/audit/export; /v1/events/dlq,,audit.recorded; all domain events,Dashboard; all services,Draft,"ADR-008, ADR-009",Append-only store
+GW,0,none,rate-limit policy; protected docs; per-service OpenAPI,,,Android; Dashboard; Website,Draft,"ADR-004, ADR-006",No domain data
+SUB,2,"submissions, extraction, transcripts",/v1/submissions; /v1/transcriptions; provider health,submission.created; extraction.completed,,Android,Blocked (PD-11),ADR-011,OCR/LLM provider
+MST,2,"centres, addresses, models, equipment",/v1/centres; /v1/address/resolve; /v1/models; /v1/equipment; /v1/imports,centre.proposed; centre.approved; equipment.created,submission.created; extraction.completed,All,Blocked (D-02),ADR-007,CRM IDs
+TKT,3,"tickets, types, approval rules, observations",/v1/tickets; assignment; job-status; observations; /v1/ticket-types,ticket.created; ticket.approved; ticket.assigned; ticket.status_changed,centre.approved; material.decided; quotation.issued; parts.released; ticket.completed,Android; Dashboard,"Blocked (D-01, D-02, D-07)","ADR-007, ADR-010",Job status/ticket types
+INV,3,"materials, transactions, balances",/v1/materials; by-barcode; availability; inventory; variance,material.proposed; material.decided,po.received; parts.released,Android; Dashboard,Blocked (D-05),ADR-007,Signed adjustment
+COM,4,"quotations, POs, releases",/v1/quotations; send; pdf; /v1/purchase-orders; /v1/releases; register,quotation.issued; quotation.approved; po.received; parts.released,material.decided; ticket.approved,Android; Dashboard,Blocked (D-03),"ADR-010, ADR-014",GST/PDF
+CMP,4,"verification codes, service reports, feedback",/v1/tickets/{id}/verification; /v1/service-reports; /v1/tickets/{id}/close,report.generated; ticket.completed; feedback.recorded,equipment.created,Android; Dashboard,"Blocked (D-03, D-04, D-07)","ADR-012, ADR-013",Code/report
+RPT,5,"reports, exports, catalogue",/v1/reports; /v1/exports; /v1/catalogue/*,catalogue.published,all domain events,Dashboard; Website,Blocked (D-06),ADR-007,R3
