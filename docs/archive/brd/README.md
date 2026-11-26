@@ -29,9 +29,15 @@ v1.1 PMC demo + Appendix B ─────────────────�
 | v2.0 | 26 Nov 2026 | [`v2.0/Anita_Medical_Field_Service_BRD_v2.0.docx`](v2.0/Anita_Medical_Field_Service_BRD_v2.0.docx) | 74,994 | `docs` (moved into archive) | Superseded; consolidated BRD |
 | v2.0 source | 26 Nov 2026 | [`v2.0/Anita_Medical_Field_Service_BRD_v2.0.md`](v2.0/Anita_Medical_Field_Service_BRD_v2.0.md) | 134,892 | `docs` (moved into archive) | Markdown source of v2.0 |
 | v2.1 | 26 Nov 2026 | [`v2.1/Anita_Medical_Field_Service_BRD_v2.1_redacted.docx`](v2.1/Anita_Medical_Field_Service_BRD_v2.1_redacted.docx) | 704,387 | `Downloads/Anita_Medical_Field_Service_BRD_v2.1.docx` | Superseded; **redacted archival copy** of the client update |
-| v2.2 | 26 Nov 2026 | [`v2.2/Anita_Medical_Field_Service_BRD_v2.2.docx`](v2.2/Anita_Medical_Field_Service_BRD_v2.2.docx) | 663,106 | `docs/Anita_Medical_Field_Service_BRD_v2.2.docx` | **Current baseline**; redacted annexures |
+| v2.2 | 26 Nov 2026 | [`v2.2/Anita_Medical_Field_Service_BRD_v2.2.docx`](v2.2/Anita_Medical_Field_Service_BRD_v2.2.docx) | 663,114 | `docs/Anita_Medical_Field_Service_BRD_v2.2.docx` | **Current baseline**; redacted annexures |
 
 The current v2.2 Markdown source is kept live at [`../../Anita_Medical_Field_Service_BRD_v2.2.md`](../../Anita_Medical_Field_Service_BRD_v2.2.md) rather than duplicated here, because its image links resolve against the live `docs/brd-assets/` folder.
+
+## Supplementary evidence
+
+[`v1.1/screens/`](v1.1/screens/) contains the seven reference-app screenshots supplied with the v2.1 update: ticket creation by CRM ID and by city, ticket type, survey, new installation, observation/job status, and engineer reassignment. See the [screenshot index](v1.1/screens/README.md) for the original-to-archive filename mapping and requirement references. The screenshots are also embedded in the v1.1 and v2.2 DOCX files and reproduced in Appendix H of v2.2.
+
+These are process evidence, not a UI specification, and contain sample/demo names. They are internal reference material. Checksums are in [`SHA256SUMS`](SHA256SUMS).
 
 ## Redaction and provenance
 
@@ -63,8 +69,8 @@ shasum -a 256 -c SHA256SUMS
 
 For reference, the current v2.2 working files are:
 
-- `docs/Anita_Medical_Field_Service_BRD_v2.2.docx` — `f79b40cabed2a754e45669a53f28a879aafb98046769fc725373b00c995d8db1` (identical to the archived v2.2 copy)
-- `docs/Anita_Medical_Field_Service_BRD_v2.2.md` — `079d9696df21c07f3a0321187b4c7cc28fd0961990c44e74df9739f1c3f1363f`
+- `docs/Anita_Medical_Field_Service_BRD_v2.2.docx` — `68366dd25c919662ed6b62c6991f9304bafc39c4f8d66615eb5c050b718d93b9` (identical to the archived v2.2 copy)
+- `docs/Anita_Medical_Field_Service_BRD_v2.2.md` — `5b886a8da2e90323a92aa8e4cc6bb02665549c6b7bd76cc9de016050d78bd67c`
 
 ## Handling rules
 
