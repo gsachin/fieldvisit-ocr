@@ -1538,8 +1538,9 @@ Source: https://www.anitamedicalsystems.com/sitemap.html
 
 | Evidence | Location |
 |---|---|
-| Partial BRD (WhatsApp) with Appendix B | `docs/Anita_Medical_PMC_Demo_BRD.docx` |
-| Partial BRD (Android) | `docs/Anita_Medical_BRD_Android.docx` |
+| Original WhatsApp BRD v1.0 | `docs/archive/brd/v1.0/Anita_Medical_BRD_WhatsApp_2026-10-22.docx` |
+| Partial BRD (WhatsApp) with Appendix B | `docs/archive/brd/v1.1/Anita_Medical_PMC_Demo_BRD_2026-11-11.docx` |
+| Partial BRD (Android) | `docs/archive/brd/v1.0/Anita_Medical_BRD_Android_2026-10-22.docx` |
 | Reference app screenshots | `docs/WhatsApp Image 2026-11-25 at 20.53.09*.jpeg`, `20.53.10*.jpeg`, `20.53.11*.jpeg` |
 | High-level design | `docs/hld.md` |
 | Low-level design | `docs/lld.md` |
