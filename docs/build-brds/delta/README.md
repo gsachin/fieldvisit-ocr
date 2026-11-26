@@ -31,6 +31,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 20 Observability Baseline — request IDs, logs, metrics and trace context | [`20_Observability_Baseline_v1.0.md`](20_Observability_Baseline_v1.0.md) | [`20_Observability_Baseline_v1.0.docx`](20_Observability_Baseline_v1.0.docx) |
 | 21 Android Module Scaffold — 21 modules and strict rules | [`21_Android_Module_Scaffold_v1.0.md`](21_Android_Module_Scaffold_v1.0.md) | [`21_Android_Module_Scaffold_v1.0.docx`](21_Android_Module_Scaffold_v1.0.docx) |
 | 22 Android Secure Session — Keystore, 401 and pinning | [`22_Android_Secure_Session_v1.0.md`](22_Android_Secure_Session_v1.0.md) | [`22_Android_Secure_Session_v1.0.docx`](22_Android_Secure_Session_v1.0.docx) |
+| 23 Android Offline Action Graph — queue and dependency spike | [`23_Android_Offline_Action_Graph_v1.0.md`](23_Android_Offline_Action_Graph_v1.0.md) | [`23_Android_Offline_Action_Graph_v1.0.docx`](23_Android_Offline_Action_Graph_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

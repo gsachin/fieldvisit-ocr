@@ -25,7 +25,7 @@ lang: en-IN
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 30 discoveries registered; task count expanded to 103 after technical, security, estimate, kickoff, observability, module-scaffold and secure-session work |
+| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 30 discoveries registered; task count expanded to 108 after technical, security, estimate, kickoff, observability, module-scaffold, secure-session, offline-spike and parked follow-up work |
 
 ---
 
@@ -49,6 +49,7 @@ lang: en-IN
 | **Blocked (reason)** | Cannot start or finish until the named decision or dependency is resolved |
 | **Ongoing** | Standing governance activity; reviewed weekly, never “finished” |
 | **Parked (external)** | Waiting on a client, legal or stakeholder action; listed in §9, not counted in the active WIP |
+| **Parked (follow-up)** | Deferred internal work with a named trigger; listed in §10, not counted in the active WIP |
 
 ---
 
@@ -57,17 +58,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Planning artifacts | Docs 07–22 created; DOCX built and linked |
+| Planning artifacts | Docs 07–23 created; DOCX built and linked |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **In progress — Sprint 0** |
-| WBS tasks | **103** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **30 / 2 / 3 / 18 / 41 / 9** |
+| WBS tasks | **108** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **31 / 2 / 3 / 18 / 40 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 30 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold and the secure session baseline. Nine external blockers are parked at §9 so they do not mask Sprint 0 progress.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 31 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline and the offline action-graph spike. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -82,13 +83,14 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 6 | 2 | 0 | 0 | 23 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 7 | 2 | 0 | 0 | 22 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
-| **Total** | **103** | **30** | **2** | **3** | **18** | **41** | **9** |
+| **W11** — Parked follow-ups (see §10) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
+| **Total** | **108** | **31** | **2** | **3** | **18** | **40** | **14** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -153,7 +155,7 @@ lang: en-IN
 | P0-07B | OTel exporter, dashboards and SLO alerts | SRE | P0-07A, P0-23 | Todo | Collector/vendor, dashboards, alert routes |
 | P0-08 | Android module scaffold | Android lead | P0-04 | Done | Doc 21; 21 modules, theme moved, strict rules, app build + 30 tests |
 | P0-09 | Android secure session, endpoint and pinning | Android / Security | P0-08 | Done | Doc 22; Keystore cipher, 401 clear, allow-list, pinning hook, 35 tests |
-| P0-10 | Android offline action-graph spike | Android lead | P0-08 | Todo | Queue, dependency graph, replay, conflict |
+| P0-10 | Android offline action-graph spike | Android lead | P0-08 | Done | Doc 23; pure-Kotlin graph, retry, pause, conflict; 7 tests |
 | P0-11 | Dashboard layer boundaries | Frontend lead | P0-04 | Todo | Features → application/domain/ui; composition root |
 | P0-12 | Dashboard session and BFF spec | Frontend / Security | P0-11 | Todo | Workload identity; cookie/session; CSRF |
 | P0-13 | Dashboard validation and test baseline | Frontend / QA | P0-11 | Todo | ESLint, Zod, Vitest, Playwright, axe |
@@ -273,6 +275,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 20 — Observability Baseline | Done | `20_Observability_Baseline_v1.0.md`; metrics/logs/trace baseline |
 | Doc 21 — Android Module Scaffold | Done | `21_Android_Module_Scaffold_v1.0.md`; 21 modules, theme migrated |
 | Doc 22 — Android Secure Session | Done | `22_Android_Secure_Session_v1.0.md`; Keystore, 401, allow-list, pinning |
+| Doc 23 — Android Offline Action Graph | Done | `23_Android_Offline_Action_Graph_v1.0.md`; 7 tests |
 | DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
 | README and index links | Done | W0-06; four entry points linked |
 
@@ -366,7 +369,7 @@ These are items found during planning or code review that were not explicit line
 | 3 | Draft event schemas and registry entries | Backend / SRE | Sprint 0 W2 | P0-03 |
 | 4 | Expand consumer manifests to write operations | QA / Backend | Sprint 0 W2 | P0-06 follow-up |
 | 5 | Configure OTel exporter and dashboards | SRE | Sprint 0 W3–W4 | P0-07B |
-| 6 | Run offline action-graph spike | Android lead | Sprint 0 W3 | P0-10 |
+| 6 | Wire offline queue into Room/WorkManager | Android lead | R1.1 | P0-10 follow-up |
 | 7 | Enforce Dashboard layer boundaries | Frontend lead | Sprint 0 W2 | P0-11 |
 | 8 | Complete threat model and DPIA | Security | Sprint 0 W1–W2 | P0-14/P0-15 |
 | 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
@@ -393,6 +396,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-07A observability baseline Doc 20; P0-07 split; snapshot 28 done / 43 todo / 9 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-08 Android module scaffold Doc 21; 21 modules; snapshot 29 done / 42 todo / 9 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-09 secure session Doc 22; 31 app + 4 security tests; snapshot 30 done / 41 todo / 9 parked | PO |
+| 26 Nov 2026 | 1.0 | P0-10 offline action graph Doc 23; 7 tests; follow-ups parked in §10; snapshot 31 done / 40 todo / 14 parked | PO |
 
 ## 8.1 Update protocol
 
@@ -408,7 +412,7 @@ These are items found during planning or code review that were not explicit line
 - No line item moves to `Done` without gate/test evidence; “code merged” is not done.
 - No release gate is passed with an open Wrong item in its scope.
 - No production decision is implied by a document recommendation; only the named owner can sign it.
-- A `Parked (external)` task is not counted in the active WIP and does not consume a WIP slot.
+- A `Parked (external)` or `Parked (follow-up)` task is not counted in the active WIP and does not consume a WIP slot.
 
 ---
 
@@ -428,4 +432,20 @@ These tasks are waiting on a client, legal or stakeholder action. They are remov
 | W4-04B | Run Phase 0 kickoff | Delivery Lead | Client/squad date | 26 Nov 2026 | Date and attendee list confirmed |
 | W4-05 | Confirm client SMEs and UAT calendar | PO | Client | 26 Nov 2026 | Named SMEs and dates confirmed |
 
-**Parked count:** 9. **Active WIP:** 93 tasks — 25 Done, 2 In progress, 3 Ongoing, 18 Blocked, 45 Todo. The parked tasks remain in the total of 102 and are reviewed at the weekly ARB by ageing and owner.
+**Parked external count:** 9. **Active WIP:** 94 tasks — 31 Done, 2 In progress, 3 Ongoing, 18 Blocked, 40 Todo. The 9 external tasks remain in the total of 108 and are reviewed at the weekly ARB by ageing and owner.
+
+---
+
+# 10. Parked follow-ups
+
+These are internal items deliberately deferred from Sprint 0. They are not external blockers and they are not counted in the active WIP. Each has a release trigger.
+
+| ID | Follow-up | Owner | Trigger | Status |
+|---|---|---|---|---|
+| PARK-01 | Production certificate pins and approved host list | Security / DevOps | Release candidate; `ANITA_CERT_PIN_*` and `ANITA_ALLOWED_API_HOSTS` supplied | Parked (follow-up) |
+| PARK-02 | Token refresh/rotation and server-side revocation | IAM / Android | IAM-06 / R1.1 identity work | Parked (follow-up) |
+| PARK-03 | Room encryption, `FLAG_SECURE`, screenshot policy | Android / Security | R1.1 Android hardening | Parked (follow-up) |
+| PARK-04 | Offline queue Room/WorkManager adapter and UI | Android lead | R1.1 offline implementation | Parked (follow-up) |
+| PARK-05 | Instrumented Keystore/WorkManager tests | QA / Android | Device/emulator CI available | Parked (follow-up) |
+
+**Parked follow-up count:** 5. **Total parked:** 14 (9 external + 5 follow-ups).
