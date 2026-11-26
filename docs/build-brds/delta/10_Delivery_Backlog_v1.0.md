@@ -76,7 +76,7 @@ The estimate covers development, unit/contract tests and code review. It exclude
 - contingency and decision delay;
 - client data cleansing and UAT participant time.
 
-Add **30–35% programme overhead** for a funded plan. Estimates are **±50%** until D-01, D-02, D-03, D-04, D-05, D-07 and PD-03/04/05/10/11 are signed. They are planning ranges, not commitments.
+Add **30–35% programme overhead** for a funded plan. Estimates are **±50%** until D-01, D-02, D-03, D-04, D-05, D-07 and PD-03/04/05/10/11 are signed. The [Estimate Review](14_Estimate_Review_v1.0.md) narrows the reviewed development estimate to 638 days and recommends **965 P50 / 1,110 P80** for delivery. These are planning ranges, not commitments.
 
 ---
 
@@ -104,7 +104,9 @@ Add **30–35% programme overhead** for a funded plan. Estimates are **±50%** u
 | Decision | 4 | 56 | 9% | Decision gate — not committed |
 | **Total** | **149** | **598** | **100%** | |
 
-**Committed build (R1.1–R2):** 101 items, **490 person-days**. **Optional (R3 + decision):** 20 items, **108 person-days**. The optional estimate is not funded by this backlog.
+**Committed build (R1.1–R2):** 101 items, **490 baseline person-days**; **530 reviewed development days** (Doc 14). **Optional (R3 + decision):** 20 items, **108 person-days**. The optional estimate is not funded by this backlog.
+
+**Reviewed estimate (Doc 14):** 638 development days after 16 line-item adjustments (+40): R1.1 274, R1.2 138, R2 118, R3 52, Decision 56. A 12% delivery reserve gives 715 delivery days; 35% programme overhead gives **965 P50 / 1,110 P80**. The T-shirt rows in §4 remain the baseline; Doc 14 is the funding estimate.
 
 ## 2.3 Execution status
 
@@ -131,6 +133,8 @@ Add **30–35% programme overhead** for a funded plan. Estimates are **±50%** u
 | **Total** | **598** |
 
 The load is not a staffing plan. It shows where the estimate concentrates; Phase 0 and the release plan must smooth it across the team.
+
+**Reviewed owner load (Doc 14):** Backend 276, Frontend 150, Android 80, Backend lead 60, Android lead 48, Frontend lead 20, SRE 4 — **638 total**. The 35% programme overhead is additional and is not assigned to a line item.
 
 ---
 

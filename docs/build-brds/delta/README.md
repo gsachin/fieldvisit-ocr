@@ -22,6 +22,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 11 Phase 0 Plan — 160 person-days, Gate 0, handoff | [`11_Phase_0_Plan_and_Estimates_v1.0.md`](11_Phase_0_Plan_and_Estimates_v1.0.md) | [`11_Phase_0_Plan_and_Estimates_v1.0.docx`](11_Phase_0_Plan_and_Estimates_v1.0.docx) |
 | 12 ADR Technical Review — cross-module contracts and conditions | [`12_ADR_Technical_Review_v1.0.md`](12_ADR_Technical_Review_v1.0.md) | [`12_ADR_Technical_Review_v1.0.docx`](12_ADR_Technical_Review_v1.0.docx) |
 | 13 ADR Security and Legal Review — security conditions and DPDP issues | [`13_ADR_Security_Legal_Review_v1.0.md`](13_ADR_Security_Legal_Review_v1.0.md) | [`13_ADR_Security_Legal_Review_v1.0.docx`](13_ADR_Security_Legal_Review_v1.0.docx) |
+| 14 Estimate Review — 638 dev-days, 965 P50 / 1,110 P80 | [`14_Estimate_Review_v1.0.md`](14_Estimate_Review_v1.0.md) | [`14_Estimate_Review_v1.0.docx`](14_Estimate_Review_v1.0.docx) |
 
 ## Review result
 
@@ -50,6 +51,6 @@ Source baseline: BRD v2.2 and build BRDs 00–04 in `docs/build-brds/`. The prod
 
 The review is frozen at commit `24a74bc`; the execution pack is at `026ba23` and tagged locally as `brd-delta-v1.0`. Execution is tracked in the [WIP tracker](07_Delivery_WIP_Tracker_v1.0.md). No build work has started. The 149 line items are estimated at **598 dev-days** (490 committed for R1.1–R2, 108 optional for R3/decisions) and 63 are blocked on named decisions.
 
-The [ADR technical review](12_ADR_Technical_Review_v1.0.md) is a conditional pass: 2 ADRs amended, 7 conditions recorded and 5 consistent. It fixes the contract order between backend services and the Android/dashboard/website consumers. The [security and legal review](13_ADR_Security_Legal_Review_v1.0.md) records 14 security findings and 10 legal issues; the five high security findings must have Gate 0 evidence and legal sign-off precedes the pilot.
+The [ADR technical review](12_ADR_Technical_Review_v1.0.md) is a conditional pass: 2 ADRs amended, 7 conditions recorded and 5 consistent. It fixes the contract order between backend services and the Android/dashboard/website consumers. The [security and legal review](13_ADR_Security_Legal_Review_v1.0.md) records 14 security findings and 10 legal issues; the five high security findings must have Gate 0 evidence and legal sign-off precedes the pilot. The [estimate review](14_Estimate_Review_v1.0.md) sets the reviewed development baseline at **638 days** and the funding envelope at **965 P50 / 1,110 P80**.
 
 **Next step:** sign D-01, D-02, D-04 and D-07; ratify the critical ADRs; then pass Gate 0 in the [Phase 0 plan](11_Phase_0_Plan_and_Estimates_v1.0.md) before starting R1.1.
