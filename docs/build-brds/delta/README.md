@@ -28,6 +28,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 17 Phase 0 Contract and Boundary Baseline — services, APIs and events | [`17_Phase0_Contract_and_Boundary_Baseline_v1.0.md`](17_Phase0_Contract_and_Boundary_Baseline_v1.0.md) | [`17_Phase0_Contract_and_Boundary_Baseline_v1.0.docx`](17_Phase0_Contract_and_Boundary_Baseline_v1.0.docx) |
 | 18 CI Boundary Checks — enforceable module/layer ratchet | [`18_CI_Boundary_Checks_v1.0.md`](18_CI_Boundary_Checks_v1.0.md) | [`18_CI_Boundary_Checks_v1.0.docx`](18_CI_Boundary_Checks_v1.0.docx) |
 | 19 Contract Test Harness — OpenAPI snapshot and consumer manifests | [`19_Contract_Test_Harness_v1.0.md`](19_Contract_Test_Harness_v1.0.md) | [`19_Contract_Test_Harness_v1.0.docx`](19_Contract_Test_Harness_v1.0.docx) |
+| 20 Observability Baseline — request IDs, logs, metrics and trace context | [`20_Observability_Baseline_v1.0.md`](20_Observability_Baseline_v1.0.md) | [`20_Observability_Baseline_v1.0.docx`](20_Observability_Baseline_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

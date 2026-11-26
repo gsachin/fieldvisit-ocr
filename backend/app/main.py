@@ -10,7 +10,7 @@ from typing import Annotated
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.api.errors import AppError, problem_response
 from app.api.v1 import client_router as v1_client_router
@@ -27,6 +27,12 @@ from app.integrations.geocoding.factory import build_geocoder
 from app.integrations.ocr.factory import build_ocr_provider
 from app.integrations.storage.local import LocalStorage
 from app.llm import LLMClient, ModelOutputError, UpstreamError, UpstreamTimeout
+from app.observability import (
+    Metrics,
+    configure_logging,
+    trace_id_from_header,
+    valid_request_id,
+)
 from app.rate_limit import RateLimiter
 from app.schemas import (
     SCHEMA_VERSION,
@@ -42,9 +48,9 @@ from app.schemas import (
 )
 from app.storage import VisitStore
 
-logging.basicConfig(
-    level=os.getenv("LOG_LEVEL", "INFO").upper(),
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+configure_logging(
+    level=os.getenv("LOG_LEVEL", "INFO"),
+    json_logs=os.getenv("LOG_FORMAT", "text").lower() == "json",
 )
 logger = logging.getLogger("anita.api")
 
@@ -123,24 +129,58 @@ def create_app(
     app.state.storage = None
     app.state.ocr = None
     app.state.geocoder = None
+    app.state.metrics = Metrics()
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
-        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        request_id = valid_request_id(request.headers.get("X-Request-ID")) or str(uuid.uuid4())
+        trace_id = trace_id_from_header(request.headers.get("traceparent"))
         request.state.request_id = request_id
+        request.state.trace_id = trace_id
         started = time.perf_counter()
-        response = await call_next(request)
-        elapsed_ms = int((time.perf_counter() - started) * 1000)
-        response.headers["X-Request-ID"] = request_id
-        logger.info(
-            "%s %s -> %s %sms request_id=%s",
-            request.method,
-            request.url.path,
-            response.status_code,
-            elapsed_ms,
-            request_id,
-        )
-        return response
+        status_code = 500
+        is_metrics = request.url.path == "/metrics"
+        if not is_metrics:
+            request.app.state.metrics.increment_inflight()
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            if trace_id:
+                response.headers["X-Trace-ID"] = trace_id
+            return response
+        finally:
+            elapsed_seconds = time.perf_counter() - started
+            elapsed_ms = int(elapsed_seconds * 1000)
+            route = request.scope.get("route")
+            path = getattr(route, "path", None)
+            if not path:
+                path = "unmatched" if status_code == 404 else request.url.path
+            if not is_metrics:
+                request.app.state.metrics.observe(
+                    method=request.method,
+                    path=path,
+                    status_code=status_code,
+                    duration_seconds=elapsed_seconds,
+                )
+            logger.info(
+                "request.completed method=%s path=%s status=%s duration_ms=%s request_id=%s trace_id=%s",
+                request.method,
+                path,
+                status_code,
+                elapsed_ms,
+                request_id,
+                trace_id,
+                extra={
+                    "event": "request.completed",
+                    "request_id": request_id,
+                    "trace_id": trace_id,
+                    "method": request.method,
+                    "path": path,
+                    "status": status_code,
+                    "duration_ms": elapsed_ms,
+                },
+            )
 
     @app.exception_handler(UpstreamTimeout)
     async def timeout_handler(request: Request, exc: UpstreamTimeout):
@@ -205,6 +245,13 @@ def create_app(
             status="ready",
             model=settings.llm_model,
             upstream=detail,
+        )
+
+    @app.get("/metrics", include_in_schema=False)
+    async def metrics(request: Request):
+        return PlainTextResponse(
+            request.app.state.metrics.render(),
+            media_type="text/plain; version=0.0.4",
         )
 
     @app.get("/v1/config", response_model=ConfigResponse)

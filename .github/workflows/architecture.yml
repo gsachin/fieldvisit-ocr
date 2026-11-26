@@ -26,6 +26,26 @@ jobs:
       - name: Run architecture boundary check
         run: python3 scripts/check_architecture_boundaries.py
 
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Run backend tests
+        run: python -m pytest backend/tests -q
+
   contract-parity:
     name: API and Android contract parity
     runs-on: ubuntu-latest

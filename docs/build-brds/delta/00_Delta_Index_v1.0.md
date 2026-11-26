@@ -180,6 +180,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 17 Phase 0 Contract and Boundary Baseline | `17_Phase0_Contract_and_Boundary_Baseline_v1.0.md` | `17_Phase0_Contract_and_Boundary_Baseline_v1.0.docx` |
 | 18 CI Boundary Checks | `18_CI_Boundary_Checks_v1.0.md` | `18_CI_Boundary_Checks_v1.0.docx` |
 | 19 Contract Test Harness | `19_Contract_Test_Harness_v1.0.md` | `19_Contract_Test_Harness_v1.0.docx` |
+| 20 Observability Baseline | `20_Observability_Baseline_v1.0.md` | `20_Observability_Baseline_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -195,7 +196,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by thirteen documents:
+The review and design are complete. Execution is controlled by fourteen documents:
 
 | Document | Purpose |
 |---|---|
@@ -212,6 +213,7 @@ The review and design are complete. Execution is controlled by thirteen document
 | [17 Phase 0 Contract and Boundary Baseline](17_Phase0_Contract_and_Boundary_Baseline_v1.0.md) | Service ownership, API surface, 22 events and contract freeze order |
 | [18 CI Boundary Checks](18_CI_Boundary_Checks_v1.0.md) | Enforced module/layer ratchet, baseline exceptions and CI workflow |
 | [19 Contract Test Harness](19_Contract_Test_Harness_v1.0.md) | OpenAPI snapshot, breaking-change gate and consumer manifests |
+| [20 Observability Baseline](20_Observability_Baseline_v1.0.md) | Request IDs, structured logs, metrics and trace context |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 
