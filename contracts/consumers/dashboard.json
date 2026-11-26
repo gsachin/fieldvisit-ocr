@@ -1,0 +1,59 @@
+{
+  "consumer": "dashboard",
+  "owner": "Frontend lead",
+  "description": "Critical dashboard reads and login. Fields are the minimum the console renders; the producer may add optional fields.",
+  "operations": [
+    {
+      "method": "POST",
+      "path": "/v1/auth/login",
+      "required_fields": ["access_token", "token_type", "expires_in", "user"]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/centres",
+      "required_fields": ["items", "next_cursor"],
+      "item_fields": ["id", "centre_name", "status", "address"]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets",
+      "required_fields": ["items", "next_cursor"],
+      "item_fields": [
+        "id",
+        "code",
+        "centre_id",
+        "visitor_user_id",
+        "service_type_id",
+        "status",
+        "approval_state",
+        "events"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}",
+      "required_fields": [
+        "id",
+        "code",
+        "centre_id",
+        "visitor_user_id",
+        "service_type_id",
+        "status",
+        "approval_state",
+        "events"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inventory/balances",
+      "required_fields": ["items"],
+      "item_fields": ["material_id", "material_code", "on_hand", "proposed"]
+    },
+    {
+      "method": "GET",
+      "path": "/v1/change-requests",
+      "required_fields": ["items", "next_cursor"],
+      "item_fields": ["id", "centre_id", "status", "proposed_values", "created_at"]
+    }
+  ]
+}

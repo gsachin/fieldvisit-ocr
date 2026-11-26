@@ -57,17 +57,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Planning artifacts | Docs 07–18 created; DOCX built and linked |
+| Planning artifacts | Docs 07–19 created; DOCX built and linked |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **In progress — Sprint 0** |
 | WBS tasks | **102** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **26 / 2 / 3 / 18 / 44 / 9** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **27 / 2 / 3 / 18 / 43 / 9** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 26 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map and the CI boundary gate. Nine external blockers are parked at §9 so they do not mask Sprint 0 progress.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 27 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate and the contract harness. Nine external blockers are parked at §9 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -82,13 +82,13 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 30 | 2 | 2 | 0 | 0 | 26 | 0 |
+| **W5** — Phase 0 execution (P0) | 30 | 3 | 2 | 0 | 0 | 25 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
-| **Total** | **102** | **26** | **2** | **3** | **18** | **44** | **9** |
+| **Total** | **102** | **27** | **2** | **3** | **18** | **43** | **9** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -148,7 +148,7 @@ lang: en-IN
 | P0-03 | Event catalogue and schema registry | Backend | P0-02 | **In progress** | Doc 17 §4; 22 events; registry pending |
 | P0-04 | Service boundary and module map | Architect | P0-02 | Done | Doc 17 §2–§3; 9 first-cut + 3 later |
 | P0-05 | CI module-boundary checks | DevOps | P0-04 | Done | Doc 18; checker, baseline, 3 tests and GitHub Actions |
-| P0-06 | Contract test harness | QA / Backend | P0-02 | Todo | Consumer-driven tests in CI |
+| P0-06 | Contract test harness | QA / Backend | P0-02 | Done | Doc 19; OpenAPI snapshot, consumer manifest, Android parity, 11 tests |
 | P0-07 | Observability baseline | SRE | P0-04 | Todo | OTel traces, metrics, logs, dashboards |
 | P0-08 | Android module scaffold | Android lead | P0-04 | Todo | Core/feature modules; allowed edges |
 | P0-09 | Android secure session, endpoint and pinning | Android / Security | P0-08 | Todo | Encrypted store; 401; certificate pins |
@@ -268,6 +268,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 16 — Phase 0 Kickoff Pack | Done | `16_Phase0_Kickoff_Pack_v1.0.md`; kickoff ready, meeting pending |
 | Doc 17 — Contract and Boundary Baseline | Done — P0-02/03 in progress | `17_Phase0_Contract_and_Boundary_Baseline_v1.0.md`; 9+3 services, 22 events |
 | Doc 18 — CI Boundary Checks | Done | `18_CI_Boundary_Checks_v1.0.md`; checker + CI workflow |
+| Doc 19 — Contract Test Harness | Done | `19_Contract_Test_Harness_v1.0.md`; OpenAPI snapshot + consumer manifest |
 | DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
 | README and index links | Done | W0-06; four entry points linked |
 
@@ -357,7 +358,7 @@ These are items found during planning or code review that were not explicit line
 | 1 | Freeze IAM/GW/AUD contract skeleton | Backend lead | Sprint 0 W1 | P0-02/P0-04 |
 | 2 | Draft OpenAPI per first-cut service | Backend | Sprint 0 W2 | P0-02 |
 | 3 | Draft event schemas and registry entries | Backend / SRE | Sprint 0 W2 | P0-03 |
-| 4 | Build contract test harness | QA / Backend | Sprint 0 W2 | P0-06 |
+| 4 | Expand consumer manifests to write operations | QA / Backend | Sprint 0 W2 | P0-06 follow-up |
 | 5 | Build observability baseline | SRE | Sprint 0 W3 | P0-07 |
 | 6 | Scaffold Android modules | Android lead | Sprint 0 W2 | P0-08 |
 | 7 | Enforce Dashboard layer boundaries | Frontend lead | Sprint 0 W2 | P0-11 |
@@ -382,6 +383,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | W4-04A kickoff pack Doc 16; W4-04 split; snapshot 24 done / 57 todo | PO |
 | 26 Nov 2026 | 1.0 | External blockers parked in §9; P0-04 done; P0-02/P0-03 in progress; snapshot 25 done / 45 todo / 9 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-05 CI boundary checks done; snapshot 26 done / 44 todo / 9 parked | PO |
+| 26 Nov 2026 | 1.0 | P0-06 contract harness done; snapshot 27 done / 43 todo / 9 parked | PO |
 
 ## 8.1 Update protocol
 

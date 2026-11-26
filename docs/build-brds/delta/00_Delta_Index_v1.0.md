@@ -179,6 +179,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 16 Phase 0 Kickoff Pack | `16_Phase0_Kickoff_Pack_v1.0.md` | `16_Phase0_Kickoff_Pack_v1.0.docx` |
 | 17 Phase 0 Contract and Boundary Baseline | `17_Phase0_Contract_and_Boundary_Baseline_v1.0.md` | `17_Phase0_Contract_and_Boundary_Baseline_v1.0.docx` |
 | 18 CI Boundary Checks | `18_CI_Boundary_Checks_v1.0.md` | `18_CI_Boundary_Checks_v1.0.docx` |
+| 19 Contract Test Harness | `19_Contract_Test_Harness_v1.0.md` | `19_Contract_Test_Harness_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -194,7 +195,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by twelve documents:
+The review and design are complete. Execution is controlled by thirteen documents:
 
 | Document | Purpose |
 |---|---|
@@ -210,6 +211,7 @@ The review and design are complete. Execution is controlled by twelve documents:
 | [16 Phase 0 Kickoff Pack](16_Phase0_Kickoff_Pack_v1.0.md) | Agenda, roles, Sprint 0 board, decision escalation and kickoff checklist |
 | [17 Phase 0 Contract and Boundary Baseline](17_Phase0_Contract_and_Boundary_Baseline_v1.0.md) | Service ownership, API surface, 22 events and contract freeze order |
 | [18 CI Boundary Checks](18_CI_Boundary_Checks_v1.0.md) | Enforced module/layer ratchet, baseline exceptions and CI workflow |
+| [19 Contract Test Harness](19_Contract_Test_Harness_v1.0.md) | OpenAPI snapshot, breaking-change gate and consumer manifests |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 
