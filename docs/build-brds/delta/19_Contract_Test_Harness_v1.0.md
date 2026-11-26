@@ -38,7 +38,7 @@ P0-06 is implemented. The backend OpenAPI document is the producer contract; CI 
 | OpenAPI snapshot | Path, operation, parameter, request/response and schema compatibility | 46 paths, 56 operations, 81 schemas — PASS |
 | Android model parity | `ApiModels.kt` fields, shape and nullability | PASS |
 | Dashboard consumer manifest | Minimum fields the console renders | 6 operations — PASS |
-| Harness tests | Removed path/property, required field, type/enum and consumer-field detection | 11 tests — PASS |
+| Harness tests | Removed path/property, required field, type/enum, consumer-field and Android module-rule detection | 13 tests — PASS |
 | CI workflow | Runs on every PR and `main` | Active |
 
 **The snapshot is exact.** `--strict` fails if the current app differs at all, so an additive change requires `--update` and a reviewed snapshot diff. This prevents silent drift.
@@ -131,7 +131,7 @@ Expected results:
 OpenAPI contract PASSED
 Consumer contracts PASSED
 Contract parity OK
-11 passed
+13 passed
 ```
 
 ## 5.1 Updating the snapshot

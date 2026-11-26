@@ -184,7 +184,31 @@ ANDROID_IMPORT = re.compile(r"^import\s+([\w.]+)", re.MULTILINE)
 KOTLIN_PACKAGE = re.compile(r"^package\s+([\w.]+)", re.MULTILINE)
 
 
-def android_check(root: Path, cfg: dict, strict_modules: bool) -> tuple[list[str], list[str], list[str], int]:
+def android_module_violations(module_root: Path, rules: dict[str, list[str]]) -> tuple[list[str], int]:
+    violations: list[str] = []
+    build_files = [
+        path for path in sorted(module_root.glob("**/build.gradle.kts"))
+        if path.parent != module_root
+    ]
+    for path in build_files:
+        rel = path.parent.relative_to(module_root)
+        module = ":" + ":".join(rel.parts)
+        allowed = rules.get(module)
+        if allowed is None and module.startswith(":feature:"):
+            allowed = rules.get("feature:*")
+        if allowed is None:
+            violations.append(f"{module}: no module rule in architecture/boundaries.json")
+            continue
+        allowed_set = set(allowed)
+        for dependency in re.findall(r'project\("(:[^"]+)"\)', path.read_text(encoding="utf-8")):
+            if dependency not in allowed_set:
+                violations.append(
+                    f"{module} -> {dependency}: module dependency not allowed"
+                )
+    return violations, len(build_files)
+
+
+def android_check(root: Path, cfg: dict, strict_modules: bool) -> tuple[list[str], list[str], list[str], int, int]:
     files = sorted(root.rglob("*.kt"))
     allowed_pairs = {tuple(item) for item in cfg.get("allowed_cross_feature_edges", [])}
     forbidden_importers = set(cfg.get("forbidden_ui_importers", []))
@@ -224,6 +248,11 @@ def android_check(root: Path, cfg: dict, strict_modules: bool) -> tuple[list[str
                 f"{rel}: ui.{source_feature} -> ui.{target_feature} (cross-feature import)"
             )
 
+    module_violations, module_count = android_module_violations(
+        ROOT / "android", cfg.get("module_rules", {})
+    )
+    violations.extend(module_violations)
+
     settings = ROOT / "android" / "settings.gradle.kts"
     expected = set(cfg.get("expected_modules", []))
     present = set()
@@ -239,7 +268,7 @@ def android_check(root: Path, cfg: dict, strict_modules: bool) -> tuple[list[str
             violations.append(message)
         else:
             warnings.append(message)
-    return violations, warnings, sorted(set(allowed_used)), len(files)
+    return violations, warnings, sorted(set(allowed_used)), len(files), module_count
 
 
 DASHBOARD_IMPORT = re.compile(r"""from\s+['"](@/[^'"]+)['"]""")
@@ -314,10 +343,13 @@ def main() -> int:
         failures += len(new) + len(cycles)
 
     if args.scope in ("all", "android"):
-        violations, warnings, allowed, count = android_check(
+        violations, warnings, allowed, count, module_count = android_check(
             ROOT / "android" / "app" / "src" / "main" / "java", cfg["android"], args.strict_modules
         )
-        print(f"Android: {count} Kotlin files, {len(violations)} new violations")
+        print(
+            f"Android: {count} Kotlin files, {module_count} Gradle modules, "
+            f"{len(violations)} new violations"
+        )
         for warning in warnings:
             print(f"  WARN {warning}")
         for violation in violations:

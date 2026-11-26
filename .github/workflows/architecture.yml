@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run architecture boundary check
-        run: python3 scripts/check_architecture_boundaries.py
+        run: python3 scripts/check_architecture_boundaries.py --strict-modules
 
   backend-tests:
     name: Backend tests

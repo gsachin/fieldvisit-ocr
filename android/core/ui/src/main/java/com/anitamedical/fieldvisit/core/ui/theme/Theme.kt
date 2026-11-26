@@ -1,4 +1,4 @@
-package com.anitamedical.fieldvisit.ui.theme
+package com.anitamedical.fieldvisit.core.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme

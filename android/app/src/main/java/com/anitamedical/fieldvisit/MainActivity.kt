@@ -40,7 +40,7 @@ import com.anitamedical.fieldvisit.ui.service.TicketDetailScreen
 import com.anitamedical.fieldvisit.ui.service.TicketsScreen
 import com.anitamedical.fieldvisit.ui.service.rolesIncludeApprover
 import com.anitamedical.fieldvisit.ui.settings.SettingsScreen
-import com.anitamedical.fieldvisit.ui.theme.AnitaTheme
+import com.anitamedical.fieldvisit.core.ui.theme.AnitaTheme
 
 class MainActivity : ComponentActivity() {
     private val draftViewModel: CentreDraftViewModel by viewModels()

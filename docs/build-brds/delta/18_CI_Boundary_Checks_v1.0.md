@@ -138,7 +138,7 @@ The checker also has unit tests:
 backend/.venv/bin/pytest scripts/tests -q
 ```
 
-Expected: `3 passed`.
+Expected: all harness tests pass (`13 passed` at this baseline).
 
 ## 4.1 CI
 

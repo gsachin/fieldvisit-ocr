@@ -102,7 +102,31 @@
       ":feature:completion",
       ":feature:notifications",
       ":feature:history"
-    ]
+    ],
+    "module_rules": {
+      ":app": [
+        ":core:domain", ":core:data", ":core:network", ":core:database",
+        ":core:security", ":core:capture", ":core:session", ":core:navigation",
+        ":core:notifications", ":core:ui",
+        ":feature:home", ":feature:centre", ":feature:equipment", ":feature:ticket",
+        ":feature:observation", ":feature:material", ":feature:quote",
+        ":feature:completion", ":feature:notifications", ":feature:history"
+      ],
+      ":core:domain": [],
+      ":core:data": [":core:domain", ":core:network", ":core:database", ":core:security"],
+      ":core:network": [":core:domain"],
+      ":core:database": [":core:domain"],
+      ":core:security": [":core:domain"],
+      ":core:capture": [":core:domain", ":core:ui"],
+      ":core:session": [":core:domain", ":core:security"],
+      ":core:navigation": [":core:domain", ":core:ui"],
+      ":core:notifications": [":core:domain"],
+      ":core:ui": [":core:domain"],
+      "feature:*": [
+        ":core:domain", ":core:ui", ":core:navigation", ":core:session",
+        ":core:notifications", ":core:capture"
+      ]
+    }
   },
   "dashboard": {
     "baseline": [

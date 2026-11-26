@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anitamedical.fieldvisit.db.SyncState
 import com.anitamedical.fieldvisit.db.VisitEntity
-import com.anitamedical.fieldvisit.ui.theme.LocalAnitaColors
+import com.anitamedical.fieldvisit.core.ui.theme.LocalAnitaColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

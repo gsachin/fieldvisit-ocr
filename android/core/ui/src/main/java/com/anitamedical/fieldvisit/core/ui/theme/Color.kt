@@ -1,4 +1,4 @@
-package com.anitamedical.fieldvisit.ui.theme
+package com.anitamedical.fieldvisit.core.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
