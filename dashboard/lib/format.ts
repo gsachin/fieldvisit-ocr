@@ -1,4 +1,4 @@
-import type { AddressValues, CentreValues, ChangeRequest } from "./types";
+import type { AddressValues, CentreValues, ChangeRequest } from "../domain/types";
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "—";

@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { ApiError, apiPost } from "@/lib/api";
-import { APPROVER_ROLES, requireRole } from "@/lib/auth";
-import type { Ticket } from "@/lib/types";
+import { ApiError, apiPost } from "@/infrastructure/api";
+import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import type { Ticket } from "@/domain/types";
 
 export async function decideTicketAction(formData: FormData) {
   const session = await requireRole(APPROVER_ROLES);

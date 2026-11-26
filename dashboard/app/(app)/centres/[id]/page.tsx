@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
-import { ApiError, apiGet } from "@/lib/api";
-import { INTERNAL_ROLES, requireRole } from "@/lib/auth";
+import { ApiError, apiGet } from "@/infrastructure/api";
+import { INTERNAL_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, formatValue } from "@/lib/format";
-import type { Centre } from "@/lib/types";
+import type { Centre } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
 

@@ -1,17 +1,17 @@
 import Link from "next/link";
 
-import { EmptyState } from "@/components/EmptyState";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { KindBadge } from "@/components/KindBadge";
-import { PageHeader } from "@/components/PageHeader";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPill } from "@/components/StatusPill";
-import { apiGet } from "@/lib/api";
-import { APPROVER_ROLES, requireRole } from "@/lib/auth";
+import { apiGet } from "@/infrastructure/api";
+import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import {
   relativeAge,
   requestCentreName,
   requestDistrict,
 } from "@/lib/format";
-import type { ChangeRequestList } from "@/lib/types";
+import type { ChangeRequestList } from "@/domain/types";
 
 const STATUSES = ["pending", "approved", "returned", "rejected"] as const;
 type Status = (typeof STATUSES)[number];

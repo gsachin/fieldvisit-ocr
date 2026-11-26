@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { scorePercent } from "@/lib/format";
-import type { MatchCandidate } from "@/lib/types";
+import type { MatchCandidate } from "@/domain/types";
 
 export function MatchList({
   candidates,

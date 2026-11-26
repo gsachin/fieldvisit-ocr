@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/infrastructure/auth";
 
 import { loginAction } from "./actions";
 

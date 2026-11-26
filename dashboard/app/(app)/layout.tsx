@@ -1,5 +1,5 @@
 import { Sidebar } from "@/components/Sidebar";
-import { requireSession } from "@/lib/auth";
+import { requireSession } from "@/infrastructure/auth";
 
 export default async function AppLayout({
   children,

@@ -1,12 +1,12 @@
 import Link from "next/link";
 
-import { EmptyState } from "@/components/EmptyState";
-import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPill } from "@/components/StatusPill";
-import { apiGet } from "@/lib/api";
-import { APPROVER_ROLES, requireRole } from "@/lib/auth";
+import { apiGet } from "@/infrastructure/api";
+import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { relativeAge } from "@/lib/format";
-import type { TicketList } from "@/lib/types";
+import type { TicketList } from "@/domain/types";
 
 const STATUSES = [
   "pending_approval",

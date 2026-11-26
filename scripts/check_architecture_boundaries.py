@@ -272,10 +272,16 @@ def android_check(root: Path, cfg: dict, strict_modules: bool) -> tuple[list[str
 
 
 DASHBOARD_IMPORT = re.compile(r"""from\s+['"](@/[^'"]+)['"]""")
+DASHBOARD_DOMAIN_EXTERNAL = re.compile(r"""from\s+['"](react|next)(?:/[^'"]*)?['"]""")
 
 
 def dashboard_zone(rel: str) -> str:
     return rel.split("/")[0] if "/" in rel else rel
+
+
+def in_dir(path: str, prefix: str) -> bool:
+    clean = prefix.rstrip("/")
+    return path == clean or path.startswith(clean + "/")
 
 
 def dashboard_check(root: Path, cfg: dict) -> tuple[list[str], list[str], int]:
@@ -291,22 +297,37 @@ def dashboard_check(root: Path, cfg: dict) -> tuple[list[str], list[str], int]:
         zone = dashboard_zone(rel)
         text = path.read_text(encoding="utf-8")
         is_client = '"use client"' in text[:250]
+        if zone == "domain" and DASHBOARD_DOMAIN_EXTERNAL.search(text):
+            violations.append(f"{rel}: domain imports React/Next")
         for target in DASHBOARD_IMPORT.findall(text):
             imported = target[2:]
             target_zone = dashboard_zone(imported)
             reason = None
-            if zone == "components" and target_zone == "app":
+            for rule in cfg.get("layer_rules", []):
+                if (
+                    in_dir(rel, rule["source_prefix"])
+                    and not any(in_dir(rel, ex) for ex in rule.get("except_prefixes", []))
+                    and any(in_dir(imported, prefix) for prefix in rule.get("forbidden_prefixes", []))
+                ):
+                    reason = f"layer rule: {rule['source_prefix']} must not import {imported}"
+                    break
+            if reason is None and zone == "components" and target_zone == "app":
                 reason = "component importing an app action/page"
-            elif zone == "lib" and target_zone in ("app", "components"):
+            elif reason is None and zone == "lib" and target_zone in ("app", "components"):
                 reason = "lib importing an app/component"
-            elif zone == "app" and rel.startswith("app/(app)/") and imported.startswith("app/(app)/"):
+            elif reason is None and zone == "app" and rel.startswith("app/(app)/") and imported.startswith("app/(app)/"):
                 source_feature = rel.split("/")[2]
                 target_feature = imported.split("/")[2]
                 if source_feature != target_feature:
                     reason = "dashboard feature-to-feature import"
-            if is_client and imported.startswith(("lib/api", "lib/auth")):
+            elif reason is None and zone == "features" and imported.startswith("features/"):
+                source_feature = rel.split("/")[1]
+                target_feature = imported.split("/")[1]
+                if source_feature != target_feature:
+                    reason = "dashboard feature-to-feature import"
+            if reason is None and is_client and imported.startswith(("lib/api", "lib/auth")):
                 reason = "client component importing a server-only module"
-            if zone == "components" and imported.startswith(("lib/api", "lib/auth")):
+            if reason is None and zone == "components" and imported.startswith(("lib/api", "lib/auth")):
                 reason = "shared component importing a server-only module"
             if reason is None:
                 continue

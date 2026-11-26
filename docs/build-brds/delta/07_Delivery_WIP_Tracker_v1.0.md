@@ -25,7 +25,7 @@ lang: en-IN
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 30 discoveries registered; task count expanded to 108 after technical, security, estimate, kickoff, observability, module-scaffold, secure-session, offline-spike and parked follow-up work |
+| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 31 discoveries registered; task count expanded to 108 after technical, security, estimate, kickoff, observability, module-scaffold, secure-session, offline-spike, dashboard-layer and parked follow-up work |
 
 ---
 
@@ -58,17 +58,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Planning artifacts | Docs 07–23 created; DOCX built and linked |
+| Planning artifacts | Docs 07–24 created; DOCX built and linked |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **In progress — Sprint 0** |
 | WBS tasks | **108** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **31 / 2 / 3 / 18 / 40 / 14** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **32 / 2 / 3 / 18 / 39 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 31 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline and the offline action-graph spike. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 32 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike and the dashboard layer scaffold. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -83,14 +83,14 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 7 | 2 | 0 | 0 | 22 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 8 | 2 | 0 | 0 | 21 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
 | **W11** — Parked follow-ups (see §10) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **Total** | **108** | **31** | **2** | **3** | **18** | **40** | **14** |
+| **Total** | **108** | **32** | **2** | **3** | **18** | **39** | **14** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -156,7 +156,7 @@ lang: en-IN
 | P0-08 | Android module scaffold | Android lead | P0-04 | Done | Doc 21; 21 modules, theme moved, strict rules, app build + 30 tests |
 | P0-09 | Android secure session, endpoint and pinning | Android / Security | P0-08 | Done | Doc 22; Keystore cipher, 401 clear, allow-list, pinning hook, 35 tests |
 | P0-10 | Android offline action-graph spike | Android lead | P0-08 | Done | Doc 23; pure-Kotlin graph, retry, pause, conflict; 7 tests |
-| P0-11 | Dashboard layer boundaries | Frontend lead | P0-04 | Todo | Features → application/domain/ui; composition root |
+| P0-11 | Dashboard layer boundaries | Frontend lead | P0-04 | Done | Doc 24; domain/infrastructure/ui moved; 34-edge ratchet; Next build passes |
 | P0-12 | Dashboard session and BFF spec | Frontend / Security | P0-11 | Todo | Workload identity; cookie/session; CSRF |
 | P0-13 | Dashboard validation and test baseline | Frontend / QA | P0-11 | Todo | ESLint, Zod, Vitest, Playwright, axe |
 | P0-14 | Threat model | Security | P0-02 | Todo | STRIDE; trust boundaries; abuse cases |
@@ -276,6 +276,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 21 — Android Module Scaffold | Done | `21_Android_Module_Scaffold_v1.0.md`; 21 modules, theme migrated |
 | Doc 22 — Android Secure Session | Done | `22_Android_Secure_Session_v1.0.md`; Keystore, 401, allow-list, pinning |
 | Doc 23 — Android Offline Action Graph | Done | `23_Android_Offline_Action_Graph_v1.0.md`; 7 tests |
+| Doc 24 — Dashboard Layer Boundaries | Done | `24_Dashboard_Layer_Boundaries_v1.0.md`; Next build; 34 baseline edges |
 | DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
 | README and index links | Done | W0-06; four entry points linked |
 
@@ -355,8 +356,9 @@ These are items found during planning or code review that were not explicit line
 | DISC-028 | Android was a single `:app` module; module-level boundaries could not be enforced. | A package-level pass could hide module coupling. | P0-08 scaffold; 21 modules and strict rules | Closed |
 | DISC-029 | Feature screens still live in `:app`; the `:feature:*` modules are scaffolds. | A green module check does not mean the app is modularised. | Migrate session/auth first, then one feature slice per sprint | Captured |
 | DISC-030 | Production certificate pins and the approved host list are deployment inputs; no pins are stored in the repository. | A release could ship unpinned if the gate is bypassed. | Release gate: `ANITA_CERT_PIN_HOST`, `ANITA_CERT_PIN_SHA256`; Doc 22 §5 | Captured |
+| DISC-031 | Dashboard routes/actions still import infrastructure directly; feature pages remain in `app/`. | A green layer check does not mean the dashboard is cleanly layered. | P0-11 follow-up: application use cases and feature migration; burn down 34 baseline edges | Captured |
 
-**Discovery summary:** 30 items — 10 closed (already covered or documented), 17 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+**Discovery summary:** 31 items — 10 closed (already covered or documented), 18 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
 
 ---
 
@@ -370,7 +372,7 @@ These are items found during planning or code review that were not explicit line
 | 4 | Expand consumer manifests to write operations | QA / Backend | Sprint 0 W2 | P0-06 follow-up |
 | 5 | Configure OTel exporter and dashboards | SRE | Sprint 0 W3–W4 | P0-07B |
 | 6 | Wire offline queue into Room/WorkManager | Android lead | R1.1 | P0-10 follow-up |
-| 7 | Enforce Dashboard layer boundaries | Frontend lead | Sprint 0 W2 | P0-11 |
+| 7 | Migrate dashboard page data/actions into application use cases | Frontend lead | R1.1 | P0-11 follow-up |
 | 8 | Complete threat model and DPIA | Security | Sprint 0 W1–W2 | P0-14/P0-15 |
 | 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
 | 10 | Unpark external blockers only when the §9 trigger is met | PO | Weekly ARB | §9 |
@@ -397,6 +399,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-08 Android module scaffold Doc 21; 21 modules; snapshot 29 done / 42 todo / 9 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-09 secure session Doc 22; 31 app + 4 security tests; snapshot 30 done / 41 todo / 9 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-10 offline action graph Doc 23; 7 tests; follow-ups parked in §10; snapshot 31 done / 40 todo / 14 parked | PO |
+| 26 Nov 2026 | 1.0 | P0-11 dashboard layers Doc 24; Next build; 34-edge ratchet; snapshot 32 done / 39 todo / 14 parked | PO |
 
 ## 8.1 Update protocol
 

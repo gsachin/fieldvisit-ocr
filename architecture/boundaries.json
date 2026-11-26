@@ -129,7 +129,69 @@
     }
   },
   "dashboard": {
+    "layer_rules": [
+      {
+        "source_prefix": "app/",
+        "except_prefixes": ["app/api/"],
+        "forbidden_prefixes": ["infrastructure/"]
+      },
+      {
+        "source_prefix": "domain/",
+        "forbidden_prefixes": ["app/", "features/", "application/", "infrastructure/", "components/", "lib/"],
+        "forbidden_external_prefixes": ["react", "next"]
+      },
+      {
+        "source_prefix": "infrastructure/",
+        "forbidden_prefixes": ["app/", "features/", "application/", "components/"]
+      },
+      {
+        "source_prefix": "application/",
+        "forbidden_prefixes": ["app/", "features/", "components/", "infrastructure/"]
+      },
+      {
+        "source_prefix": "features/",
+        "forbidden_prefixes": ["app/", "infrastructure/"]
+      },
+      {
+        "source_prefix": "components/ui/",
+        "forbidden_prefixes": ["app/", "features/", "application/", "infrastructure/", "domain/"]
+      },
+      {
+        "source_prefix": "lib/",
+        "forbidden_prefixes": ["app/", "features/", "application/", "infrastructure/", "components/"]
+      }
+    ],
     "baseline": [
+      ["app/(app)/centres/[id]/page.tsx", "infrastructure/api"],
+      ["app/(app)/centres/[id]/page.tsx", "infrastructure/auth"],
+      ["app/(app)/centres/page.tsx", "infrastructure/api"],
+      ["app/(app)/centres/page.tsx", "infrastructure/auth"],
+      ["app/(app)/inventory/[id]/actions.ts", "infrastructure/api"],
+      ["app/(app)/inventory/[id]/actions.ts", "infrastructure/auth"],
+      ["app/(app)/inventory/[id]/page.tsx", "infrastructure/api"],
+      ["app/(app)/inventory/[id]/page.tsx", "infrastructure/auth"],
+      ["app/(app)/inventory/page.tsx", "infrastructure/api"],
+      ["app/(app)/inventory/page.tsx", "infrastructure/auth"],
+      ["app/(app)/layout.tsx", "infrastructure/auth"],
+      ["app/(app)/no-access/page.tsx", "infrastructure/auth"],
+      ["app/(app)/queue/[id]/actions.ts", "infrastructure/api"],
+      ["app/(app)/queue/[id]/actions.ts", "infrastructure/auth"],
+      ["app/(app)/queue/[id]/page.tsx", "infrastructure/api"],
+      ["app/(app)/queue/[id]/page.tsx", "infrastructure/auth"],
+      ["app/(app)/queue/page.tsx", "infrastructure/api"],
+      ["app/(app)/queue/page.tsx", "infrastructure/auth"],
+      ["app/(app)/submissions/[id]/page.tsx", "infrastructure/api"],
+      ["app/(app)/submissions/[id]/page.tsx", "infrastructure/auth"],
+      ["app/(app)/tickets/[id]/actions.ts", "infrastructure/api"],
+      ["app/(app)/tickets/[id]/actions.ts", "infrastructure/auth"],
+      ["app/(app)/tickets/[id]/page.tsx", "infrastructure/api"],
+      ["app/(app)/tickets/[id]/page.tsx", "infrastructure/auth"],
+      ["app/(app)/tickets/page.tsx", "infrastructure/api"],
+      ["app/(app)/tickets/page.tsx", "infrastructure/auth"],
+      ["app/login/actions.ts", "infrastructure/api"],
+      ["app/login/actions.ts", "infrastructure/auth"],
+      ["app/login/page.tsx", "infrastructure/auth"],
+      ["app/page.tsx", "infrastructure/auth"],
       ["components/DecisionForm.tsx", "app/(app)/queue/[id]/actions"],
       ["components/MaterialDecisionForm.tsx", "app/(app)/inventory/[id]/actions"],
       ["components/Sidebar.tsx", "app/login/actions"],

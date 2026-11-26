@@ -2,13 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { MaterialDecisionForm } from "@/components/MaterialDecisionForm";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
-import { ApiError, apiGet } from "@/lib/api";
-import { INVENTORY_ROLES, requireRole } from "@/lib/auth";
+import { ApiError, apiGet } from "@/infrastructure/api";
+import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
-import type { MaterialTransaction } from "@/lib/types";
+import type { MaterialTransaction } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
 

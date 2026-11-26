@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 import { logoutAction } from "@/app/login/actions";
-import type { Session } from "@/lib/types";
+import type { Session } from "@/domain/types";
 
-import { Brand } from "./Brand";
+import { Brand } from "@/components/ui/Brand";
 import { NavLinks } from "./NavLinks";
 
 const ROLE_LABELS: Record<string, string> = {

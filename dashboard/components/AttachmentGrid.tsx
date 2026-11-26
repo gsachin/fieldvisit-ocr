@@ -1,4 +1,4 @@
-import type { Attachment } from "@/lib/types";
+import type { Attachment } from "@/domain/types";
 
 const KIND_LABELS: Record<string, string> = {
   centre_photo: "Centre photo",

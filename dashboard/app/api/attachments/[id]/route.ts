@@ -1,5 +1,5 @@
-import { fetchAttachmentContent } from "@/lib/api";
-import { getSession } from "@/lib/auth";
+import { fetchAttachmentContent } from "@/infrastructure/api";
+import { getSession } from "@/infrastructure/auth";
 
 export const dynamic = "force-dynamic";
 

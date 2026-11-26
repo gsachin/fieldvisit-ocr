@@ -1,11 +1,11 @@
 import Link from "next/link";
 
-import { EmptyState } from "@/components/EmptyState";
-import { PageHeader } from "@/components/PageHeader";
-import { apiGet } from "@/lib/api";
-import { INTERNAL_ROLES, requireRole } from "@/lib/auth";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { apiGet } from "@/infrastructure/api";
+import { INTERNAL_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
-import type { CentreList } from "@/lib/types";
+import type { CentreList } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
 

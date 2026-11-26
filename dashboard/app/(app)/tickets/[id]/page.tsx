@@ -2,12 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AttachmentGrid } from "@/components/AttachmentGrid";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
 import { TicketDecisionForm } from "@/components/TicketDecisionForm";
-import { ApiError, apiGet } from "@/lib/api";
-import { APPROVER_ROLES, requireRole } from "@/lib/auth";
+import { ApiError, apiGet } from "@/infrastructure/api";
+import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, statusLabel } from "@/lib/format";
 import type {
   Attachment,
@@ -15,7 +15,7 @@ import type {
   MaterialTransactionList,
   Ticket,
   TicketEvent,
-} from "@/lib/types";
+} from "@/domain/types";
 
 const EVENT_LABELS: Record<string, string> = {
   "ticket.created": "Ticket created",

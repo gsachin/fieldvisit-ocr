@@ -3,9 +3,9 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ApiError, apiPost } from "@/lib/api";
-import { SESSION_COOKIE } from "@/lib/auth";
-import type { LoginResponse } from "@/lib/types";
+import { ApiError, apiPost } from "@/infrastructure/api";
+import { SESSION_COOKIE } from "@/infrastructure/auth";
+import type { LoginResponse } from "@/domain/types";
 
 export async function loginAction(formData: FormData) {
   const phone = String(formData.get("phone") ?? "").trim();

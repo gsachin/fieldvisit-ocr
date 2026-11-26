@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { jwtVerify } from "jose";
 
-import type { Session } from "./types";
+import type { Session } from "../domain/types";
 
 export const SESSION_COOKIE = process.env.SESSION_COOKIE ?? "anita_session";
 export const APPROVER_ROLES = [

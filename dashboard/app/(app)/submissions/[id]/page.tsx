@@ -2,18 +2,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AttachmentGrid } from "@/components/AttachmentGrid";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
-import { ApiError, apiGet } from "@/lib/api";
-import { INTERNAL_ROLES, requireRole } from "@/lib/auth";
+import { ApiError, apiGet } from "@/infrastructure/api";
+import { INTERNAL_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, formatValue } from "@/lib/format";
 import type {
   AddressValues,
   Attachment,
   CentreExtraction,
   Submission,
-} from "@/lib/types";
+} from "@/domain/types";
 
 const CENTRE_FIELDS: [keyof CentreExtraction & string, string][] = [
   ["centre_name", "Centre name"],

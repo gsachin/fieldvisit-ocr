@@ -5,11 +5,11 @@ import { AttachmentGrid } from "@/components/AttachmentGrid";
 import { DecisionForm } from "@/components/DecisionForm";
 import { DiffTable, type DiffRow } from "@/components/DiffTable";
 import { MatchList } from "@/components/MatchList";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
-import { ApiError, apiGet, apiPost } from "@/lib/api";
-import { APPROVER_ROLES, requireRole } from "@/lib/auth";
+import { ApiError, apiGet, apiPost } from "@/infrastructure/api";
+import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import {
   addressText,
   formatDateTime,
@@ -26,7 +26,7 @@ import type {
   ChangeRequest,
   MatchResponse,
   Submission,
-} from "@/lib/types";
+} from "@/domain/types";
 
 const CENTRE_LABELS: Record<string, string> = {
   centre_name: "Centre name",

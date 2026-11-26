@@ -1,18 +1,18 @@
 import Link from "next/link";
 
-import { EmptyState } from "@/components/EmptyState";
-import { PageHeader } from "@/components/PageHeader";
-import { Panel } from "@/components/Panel";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
-import { apiGet } from "@/lib/api";
-import { INVENTORY_ROLES, requireRole } from "@/lib/auth";
+import { apiGet } from "@/infrastructure/api";
+import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, relativeAge, statusLabel } from "@/lib/format";
 import type {
   InventoryBalance,
   InventoryBalanceList,
   MaterialTransaction,
   MaterialTransactionList,
-} from "@/lib/types";
+} from "@/domain/types";
 
 const DECIDED: Record<string, string> = {
   approve: "approved",
