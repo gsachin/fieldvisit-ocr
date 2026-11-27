@@ -249,3 +249,6 @@ jobs:
       - name: Run unit tests and assemble
         working-directory: android
         run: ./gradlew testDebugUnitTest assembleDebug --console=plain
+
+      - name: Check pilot plan and device matrix
+        run: python3 scripts/check_pilot_plan.py

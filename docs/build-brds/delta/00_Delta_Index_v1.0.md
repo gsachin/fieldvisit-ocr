@@ -205,6 +205,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 42 Phase 0 Gate 0 Review | `42_Phase_0_Gate_0_Review_v1.0.md` | `42_Phase_0_Gate_0_Review_v1.0.docx` |
 | 43 Phase 0 Gate 1 Review | `43_Phase_0_Gate_1_Review_v1.0.md` | `43_Phase_0_Gate_1_Review_v1.0.docx` |
 | 43 Backlog, RACI and Risk Register | `43_Backlog_RACI_and_Risk_Register_v1.0.md` | `43_Backlog_RACI_and_Risk_Register_v1.0.docx` |
+| 44 Pilot Plan and Device Matrix | `44_Pilot_Plan_and_Device_Matrix_v1.0.md` | `44_Pilot_Plan_and_Device_Matrix_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -220,7 +221,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by twenty-eight documents:
+The review and design are complete. Execution is controlled by twenty-nine documents:
 
 | Document | Purpose |
 |---|---|
@@ -262,6 +263,7 @@ The review and design are complete. Execution is controlled by twenty-eight docu
 | [42 Phase 0 Gate 0 Review](42_Phase_0_Gate_0_Review_v1.0.md) | 60% NO-GO scorecard, critical blockers and remediation/re-entry criteria |
 | 43 Phase 0 Gate 1 Review | `43_Phase_0_Gate_1_Review_v1.0.md` | `43_Phase_0_Gate_1_Review_v1.0.docx` |
 | [43 Backlog, RACI and Risk Register](43_Backlog_RACI_and_Risk_Register_v1.0.md) | 149-row governance, nine RACI workstreams and ten owned risks |
+| [44 Pilot Plan and Device Matrix](44_Pilot_Plan_and_Device_Matrix_v1.0.md) | 10 engineers, five device profiles, 200 tickets and exit/stop criteria |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

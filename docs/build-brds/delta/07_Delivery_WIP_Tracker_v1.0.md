@@ -58,24 +58,24 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | P0-29 committed locally — no push |
-| Working tree | Clean after the P0-29 local commit |
-| Last completed | P0-29 — Backlog, RACI and risk register |
-| Next task | P0-30 — Pilot plan and device matrix |
-| Last verification | 27 Nov 2026 at P0-29: 149 backlog rows; 9 RACI workstreams; 10 owned risks; 5 governance tests pass; Gate 0 remains NO-GO at 60% |
-| Planning artifacts | Docs 07–43 created; DOCX present for Docs 00–43; index and README links current |
+| Current HEAD | P0-30 committed locally — no push |
+| Working tree | Clean after the P0-30 local commit |
+| Last completed | P0-30 — Pilot plan and device matrix |
+| Next task | External Gate 0 re-entry — close critical decisions and staging activation |
+| Last verification | 27 Nov 2026 at P0-30: 10 engineers; 5 devices; 200 tickets; 9 exit metrics; 5 pilot-plan tests pass; pilot execution remains pending |
+| Planning artifacts | Docs 07–44 created; DOCX present for Docs 00–44; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **NO-GO — 60%; four critical blockers** |
 | WBS tasks | **108** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **51 / 2 / 3 / 18 / 20 / 14** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **52 / 2 / 3 / 18 / 19 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Handoff:** start the next session at **P0-30** in §3.7. P0-29 evidence is complete in Doc 43 and P0-28 remains NO-GO. Build the pilot plan and device matrix only after P0-29 evidence is recorded.
+**Handoff:** P0-30 evidence is complete in Doc 44. P0-28 remains NO-GO at 60% until unsigned decisions, contract freeze and live staging/restore evidence close. Do not start R1.1 feature work until Gate 0 re-entry is green.
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. Feature code remains bounded to the Sprint 0 spikes and controls. The 51 completed tasks include P0-29 backlog/RACI/risk governance in addition to the earlier implementation, validation and Gate 0 work. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
+**Read this correctly:** the planning baseline and all 30 Phase 0 tasks now have a recorded execution state, with P0-30 evidenced as a pilot plan rather than a pilot run. Feature code remains bounded to Sprint 0 spikes and controls. Gate 0 remains NO-GO until the external decisions and staging evidence close. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -90,14 +90,14 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 27 | 2 | 0 | 0 | 2 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 28 | 2 | 0 | 0 | 1 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
 | **W11** — Parked follow-ups (see §10) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **Total** | **108** | **51** | **2** | **3** | **18** | **20** | **14** |
+| **Total** | **108** | **52** | **2** | **3** | **18** | **19** | **14** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -182,7 +182,7 @@ lang: en-IN
 | P0-27 | Incident and DR runbooks | SRE / Security | P0-26 | Done | Doc 41; incident manifest; 11 service + 1 DR runbook; SEV1–4; escalation, restore, failback and evidence; 5 checker tests; next P0-28 |
 | P0-28 | Phase 0 gate review | PO / Architect | All P0 | Done | Doc 42; 60% NO-GO scorecard; four critical blockers: unsigned decisions/contracts/staging; evidence linked |
 | P0-29 | Backlog, RACI and risk register in the tracker | PO | W3-05 | Done | Doc 43; 149-row ownership check; 9 RACI workstreams; 10 owned risks; 5 checker tests |
-| P0-30 | Pilot plan and device matrix | QA / Android | P0-08 | Todo | 10 engineers; devices; exit metrics |
+| P0-30 | Pilot plan and device matrix | QA / Android | P0-08 | Done | Doc 44; 10 engineers; 5 devices; 200 tickets; 9 exit metrics; 5 checker tests; pilot execution pending |
 
 ## 3.8 W6 — R1.1 process parity
 
@@ -283,7 +283,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 21 — Android Module Scaffold | Done | `21_Android_Module_Scaffold_v1.0.md`; 21 modules, theme migrated |
 | Doc 22 — Android Secure Session | Done | `22_Android_Secure_Session_v1.0.md`; Keystore, 401, allow-list, pinning |
 | Doc 23 — Android Offline Action Graph | Done | `23_Android_Offline_Action_Graph_v1.0.md`; 7 tests |
-| Doc 24 — Dashboard Layer Boundaries | Done | `24_Dashboard_Layer_Boundaries_v1.0.md`; Next build; 35 baseline edges |
+| Doc 24 — Dashboard Layer Boundaries | Done | `24_Dashboard_Layer_Boundaries_v1.0.md`; Next build; 35-edge ratchet |
 | Doc 25 — Dashboard Session and BFF Spec | Done | `25_Dashboard_Session_BFF_Spec_v1.0.md`; session policy + BFF mode |
 | Doc 26 — Dashboard Validation and Test Baseline | Done | `26_Dashboard_Validation_Test_Baseline_v1.0.md`; 6 Vitest + 1 axe |
 | Doc 27 — Threat Model | Done | `27_Threat_Model_v1.0.md`; 25 threats + CSV register |
@@ -365,7 +365,7 @@ These are items found during planning or code review that were not explicit line
 | DISC-013 | Notification templates could leak phone/address or the code. | Privacy and verification bypass. | NTF-04 test: no code/PII in payload/log | Captured |
 | DISC-014 | Tenant isolation is not tested because the deployment is single-tenant. | A future shared model would be unsafe. | P0-14/P0-15 guardrail; PD-01 decision | Captured |
 | DISC-015 | No load or performance baseline for lists, OCR or report generation. | SLOs cannot be validated. | P0-25 load baseline | Captured |
-| DISC-016 | Android device matrix and camera/OCR quality are undefined. | Pilot failure on low-end devices. | P0-30 device matrix | Captured |
+| DISC-016 | Android device matrix and camera/OCR quality are undefined. | Pilot failure on low-end devices. | P0-30 Doc 44 now defines 5 profiles and an execution gate; hardware execution remains external | Closed |
 | DISC-017 | Backup and restore are not tested. | DR claim is unproven. | P0-26 restore exercise | Captured |
 | DISC-018 | No authoritative service-report template or clean PDF/Word source. | Cannot build a compliant report. | D-03/OQ-09 decision | Blocked (D-03) |
 | DISC-019 | Customer-code delivery channel is undecided. | Engineer could still self-verify. | D-04 decision; NTF-04 | Blocked (D-04) |
@@ -408,7 +408,7 @@ These are items found during planning or code review that were not explicit line
 | DISC-056 | The P0-26 drill used local Docker PostgreSQL and filesystem object versions, not managed RDS PITR, S3 versioning/object lock or cross-region replication. | Managed-cloud RPO/RTO, encryption custody and provider restore remain unproven. | Run the same drill against staging RDS/S3 after accounts exist; add AWS Backup/PITR and cross-region evidence | Captured |
 | DISC-057 | SLO alerts have runbook URLs and a response manifest, but no named live on-call rota or managed-cloud incident bridge. | Pages cannot be guaranteed to reach the approved responder until activation. | P0-27 runbooks/manifest define procedure; activate named rota and bridge before production | Captured |
 
-**Discovery summary:** 57 items — 22 closed (already covered or implemented), 32 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+**Discovery summary:** 57 items — 23 closed (planning included), 31 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean hardware execution or legal approval is complete; it means P0-30 planning is represented.
 
 ---
 
@@ -427,7 +427,7 @@ These are items found during planning or code review that were not explicit line
 | 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
 | 10 | Unpark external blockers only when the §9 trigger is met | PO | Weekly ARB | §9 |
 | 11 | Expand Playwright role/flow and component tests | Frontend / QA | R1.1 | P0-13 follow-up |
-| 12 | Build the pilot plan and device matrix with 10 engineers, devices and exit metrics | QA / Android | Sprint 0 W4 | P0-30 |
+| 12 | Close critical Gate 0 decisions/staging evidence, re-run scorecard and prepare R1.1 sprint after green Gate 0 | PO / Architect / SRE | External + Gate re-entry | P0-28 re-entry |
 
 **External blockers are parked in §9.** They are not active WIP and do not consume a WIP slot.
 
@@ -471,10 +471,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-25 SLO and alert baseline Doc 38; 12 services / 13 SLOs / 21 objectives; 9 recordings + 7 alerts; promtool 16 rules; checker + 6 tests; DISC-052/053 captured; next P0-07B | PO |
 | 26 Nov 2026 | 1.0 | P0-07B OTel/dashboards/alerts Doc 39; SLI metrics + OTLP exporter; 6-panel Grafana; PrometheusRule + Alertmanager; live metrics verified; 147 backend / 56 harness; DISC-052 closed, DISC-054/055 captured; next P0-26 | PO |
 | 26 Nov 2026 | 1.0 | P0-26 backup/restore drill Doc 40; PG16 PITR RTO 0.918 s / RPO 0.099 s; A=10/B=0; checksum match; object version restore; cleanup; 60 harness tests; DISC-056 captured; next P0-27 | PO |
-| 27 Nov 2026 | 1.0 | P0-29 backlog/RACI/risk register Doc 43; 149 rows; 9 RACI workstreams; 10 owned risks; 5 checker tests; next P0-30 | PO |
-| 26 Nov 2026 | 1.0 | P0-28 phase 0 gate review Doc 42; scorecard 60%; NO-GO; four open critical items: decisions, contracts, staging, governance evidence; next P0-29 | PO |
-| 26 Nov 2026 | 1.0 | P0-29 backlog/RACI/risk register in the tracker Doc 43; 149-row ownership check; 9 RACI workstreams; 10 owned risks; 5 checker tests; next P0-30 | PO |
-| 26 Nov 2026 | 1.0 | P0-30 pilot plan and device matrix Doc 44; 10 engineers; 5 devices; 200 tickets; exit metrics; next P1-01 | PO |
+| 27 Nov 2026 | 1.0 | P0-30 committed locally; Doc 44, 10 engineers, 5 devices, 200 tickets, 9 exit metrics and 5 tests; pilot execution external; next Gate 0 re-entry | PO |
 
 ## 8.1 Update protocol
 

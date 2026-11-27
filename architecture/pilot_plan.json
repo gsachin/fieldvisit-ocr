@@ -1,0 +1,57 @@
+{
+  "version": "1.0",
+  "pilot": {
+    "engineers": 10,
+    "tickets": 200,
+    "duration_days": 10,
+    "devices": 5,
+    "environment": "staging",
+    "status": "planned-not-executed",
+    "gate": "Gate A"
+  },
+  "device_matrix": [
+    {"id":"DEV-01","profile":"representative mid-range Android 15 device","api_level":35,"ram_gb":"8","network":"4G","role":"primary capture and sync","status":"to-provision"},
+    {"id":"DEV-02","profile":"representative mid-range Android 14 device","api_level":34,"ram_gb":"6","network":"4G/Wi-Fi","role":"camera, OCR and large evidence","status":"to-provision"},
+    {"id":"DEV-03","profile":"representative mid-range Android 13 device","api_level":33,"ram_gb":"6","network":"4G","role":"offline queue and retry","status":"to-provision"},
+    {"id":"DEV-04","profile":"representative mid-range Android 12 device","api_level":31,"ram_gb":"4","network":"4G/Wi-Fi","role":"low-storage and degraded-network","status":"to-provision"},
+    {"id":"DEV-05","profile":"minimum supported Android 8 device profile","api_level":26,"ram_gb":"3","network":"Wi-Fi/4G","role":"minimum-SDK compatibility and recovery","status":"to-provision"}
+  ],
+  "exit_metrics": {
+    "tickets_completed": {"target":200,"operator":"at_least","unit":"tickets"},
+    "service_report_compliance": {"target":98.0,"operator":"at_least","unit":"percent"},
+    "data_loss_tickets": {"target":0,"operator":"equal","unit":"tickets"},
+    "crash_free_sessions": {"target":99.5,"operator":"at_least","unit":"percent"},
+    "offline_sync_success": {"target":99.0,"operator":"at_least","unit":"percent"},
+    "p95_ticket_start_ms": {"target":2000,"operator":"at_most","unit":"milliseconds"},
+    "open_sev1_sev2_defects": {"target":0,"operator":"equal","unit":"defects"},
+    "owner_code_fraud_test_pass": {"target":true,"operator":"equal","unit":"boolean"},
+    "pii_findings": {"target":0,"operator":"equal","unit":"findings"}
+  },
+  "entry_gates": [
+    "Gate 0 re-entry criteria remain not satisfied until external decisions and staging activation are complete",
+    "D-01, D-02, D-04 and D-07 signed",
+    "Staging deployment and smoke pass",
+    "Managed RDS/S3 restore or dated remediation accepted",
+    "Customer-held verification delivery implemented",
+    "Device profiles provisioned and consent/privacy notices accepted",
+    "Support, incident bridge and rollback owner named"
+  ],
+  "scenarios": [
+    "centre capture, OCR and duplicate check",
+    "equipment capture and nameplate OCR",
+    "ticket creation, assignment and start visit",
+    "offline queue pause, retry and conflict",
+    "material proposal and approval",
+    "completion evidence and customer-held code",
+    "service report and feedback",
+    "permission denial, low storage, camera failure and network loss",
+    "session expiry, 401 clear and re-login"
+  ],
+  "stop_rules": [
+    "Any PII or verification-code leak",
+    "Any unapproved customer or engineer self-verification path",
+    "Any data loss or untraceable ticket/evidence mutation",
+    "Open SEV1 or SEV2 defect",
+    "Pilot environment cannot be restored or rolled back"
+  ]
+}
