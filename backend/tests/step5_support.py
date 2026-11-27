@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from tests.conftest import ADMIN_PHONE
+from tests.image_fixtures import image_bytes
 
 
 def service_type(client, headers, code: str) -> dict[str, Any]:
@@ -162,7 +163,7 @@ def upload_ticket_evidence(
         files={
             "file": (
                 f"{kind}.png",
-                b"\x89PNG\r\n\x1a\n" + kind.encode("ascii"),
+                image_bytes("PNG"),
                 "image/png",
             )
         },

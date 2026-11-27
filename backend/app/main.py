@@ -34,6 +34,7 @@ from app.observability import (
     valid_request_id,
 )
 from app.rate_limit import RateLimiter
+from app.security.evidence import build_evidence_pipeline
 from app.schemas import (
     SCHEMA_VERSION,
     ConfigResponse,
@@ -130,6 +131,7 @@ def create_app(
     app.state.ocr = None
     app.state.geocoder = None
     app.state.metrics = Metrics()
+    app.state.evidence_pipeline = build_evidence_pipeline(settings)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

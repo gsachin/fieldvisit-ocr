@@ -13,6 +13,7 @@ from app.api.errors import AppError, conflict, forbidden, not_found, validation_
 from app.db.models import Attachment, Submission, SubmissionStatus, Ticket, User, UserStatus
 from app.db.models.enums import AttachmentKind, SubmissionKind
 from app.api_schemas.submissions import SubmissionCreate
+from app.security.evidence import EvidenceError, EvidencePipeline
 from app.services import audit, identity
 
 ALLOWED_UPLOADS = {
@@ -209,6 +210,7 @@ def add_attachment(
     filename: str | None,
     mime: str,
     storage,
+    evidence_pipeline: EvidencePipeline | None = None,
     max_bytes: int,
     actor: User,
     request_id: str | None = None,
@@ -232,7 +234,28 @@ def add_attachment(
     if not content:
         raise validation_error("The uploaded file is empty.")
 
-    sha = hashlib.sha256(content).hexdigest()
+    original_sha = hashlib.sha256(content).hexdigest()
+    stored_content = content
+    stored_mime = mime
+    extension = ALLOWED_UPLOADS[mime]
+    scan = None
+    cdr_applied = False
+    if evidence_pipeline is not None:
+        try:
+            evidence = evidence_pipeline.process(content, mime)
+        except EvidenceError as exc:
+            raise AppError(
+                exc.status_code,
+                exc.code,
+                exc.detail,
+                title="Evidence rejected",
+            ) from exc
+        stored_content = evidence.content
+        stored_mime = evidence.mime
+        extension = evidence.extension
+        scan = evidence.scan
+        cdr_applied = evidence.cdr_applied
+    sha = hashlib.sha256(stored_content).hexdigest()
     owner_filter = (
         Attachment.submission_id == submission.id
         if submission is not None
@@ -247,15 +270,15 @@ def add_attachment(
     if existing is not None:
         return existing, True
 
-    key = storage.save(content, sha, ALLOWED_UPLOADS[mime])
+    key = storage.save(stored_content, sha, extension)
     attachment = Attachment(
         submission_id=submission.id if submission is not None else None,
         ticket_id=ticket.id if ticket is not None else None,
         kind=kind,
         storage_key=key,
         sha256=sha,
-        mime=mime,
-        size_bytes=len(content),
+        mime=stored_mime,
+        size_bytes=len(stored_content),
         original_filename=filename,
     )
     db.add(attachment)
@@ -271,8 +294,13 @@ def add_attachment(
             "ticket_id": str(ticket.id) if ticket is not None else None,
             "kind": kind.value,
             "mime": mime,
-            "size_bytes": len(content),
+            "size_bytes": len(stored_content),
             "sha256": sha,
+            "original_sha256": original_sha,
+            "stored_sha256": sha,
+            "av_verdict": scan.verdict.value if scan else "not_scanned",
+            "av_engine": scan.engine if scan else None,
+            "cdr_applied": cdr_applied,
         },
         request_id=request_id,
     )

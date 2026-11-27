@@ -4,6 +4,7 @@ from typing import Any
 
 from app.extraction.nameplate_validation import normalize_nameplate
 from tests.conftest import MOBILE_PHONE, NAMEPLATE_TEXT, OCR_TEXT
+from tests.image_fixtures import image_bytes
 
 
 def _create_submission(
@@ -39,7 +40,7 @@ def test_serial_photo_is_stored_against_an_equipment_submission(client, mobile_h
     response = client.post(
         f"/v1/submissions/{submission['id']}/attachments",
         data={"kind": "serial_photo"},
-        files={"file": ("nameplate.png", b"\x89PNG\r\n\x1a\nserial", "image/png")},
+        files={"file": ("nameplate.png", image_bytes("PNG"), "image/png")},
         headers={**mobile_headers, "Idempotency-Key": "serial-photo-upload"},
     )
     assert response.status_code == 201, response.text

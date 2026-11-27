@@ -205,6 +205,7 @@ async def upload_attachment(
         filename=file.filename,
         mime=file.content_type or "application/octet-stream",
         storage=request.app.state.storage,
+        evidence_pipeline=request.app.state.evidence_pipeline,
         max_bytes=settings.ocr_max_bytes,
         actor=actor,
         request_id=getattr(request.state, "request_id", None),

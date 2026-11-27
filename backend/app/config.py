@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     geocoder_user_agent: str = "anita-field-service"
 
     attachment_dir: str = "data/attachments"
+    clamav_host: str | None = None
+    clamav_port: int = 3310
+    av_required: bool = True
+    cdr_max_pixels: int = 40_000_000
     idempotency_ttl_hours: int = 72
     match_threshold: float = 0.55
     match_limit: int = 5
