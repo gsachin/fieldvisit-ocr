@@ -1,0 +1,32 @@
+{
+  "version": "1.0",
+  "review_cadence": "weekly ARB",
+  "backlog": {
+    "source": "docs/build-brds/delta/import/backlog_import_v1.0.csv",
+    "required_rows": 149,
+    "execution_statuses": ["Retained", "Todo", "Blocked", "Done"]
+  },
+  "raci": {
+    "Decisions and scope": {"responsible": ["Product Owner"], "accountable": "Product Owner", "consulted": ["Architect", "Security", "Client"], "informed": ["SRE", "QA"]},
+    "API and event contracts": {"responsible": ["Backend lead"], "accountable": "Architect", "consulted": ["Security", "QA"], "informed": ["SRE", "Client"]},
+    "Backend boundaries": {"responsible": ["Backend lead", "QA"], "accountable": "Architect", "consulted": ["Security", "SRE"], "informed": ["Product Owner", "Client"]},
+    "Android foundations": {"responsible": ["Android lead", "QA"], "accountable": "Android lead", "consulted": ["Security", "Architect"], "informed": ["Product Owner", "Client"]},
+    "Dashboard foundations": {"responsible": ["Frontend lead", "QA"], "accountable": "Frontend lead", "consulted": ["Security", "Architect"], "informed": ["Product Owner", "Client"]},
+    "Threat model and DPIA": {"responsible": ["Security"], "accountable": "Security", "consulted": ["Architect", "Legal", "QA"], "informed": ["Product Owner", "Client"]},
+    "Data migration": {"responsible": ["Data lead", "Backend lead", "QA"], "accountable": "Architect", "consulted": ["Security"], "informed": ["Product Owner", "Client"]},
+    "Environments and CI/CD": {"responsible": ["SRE", "DevOps"], "accountable": "SRE", "consulted": ["Security", "Architect", "QA"], "informed": ["Product Owner", "Client"]},
+    "Gate 0": {"responsible": ["Architect", "Security", "SRE", "QA"], "accountable": "Product Owner", "consulted": ["Client"], "informed": ["Delivery Lead"]}
+  },
+  "risks": [
+    {"id":"RISK-01","risk":"Production and business decisions remain unsigned","likelihood":"high","impact":"high","score":20,"rating":"critical","owner":"Product Owner","treatment":"Escalate at weekly ARB; obtain dated decision owners; Gate 0 remains NO-GO","review":"weekly"},
+    {"id":"RISK-02","risk":"API and event contracts are not frozen","likelihood":"high","impact":"high","score":20,"rating":"critical","owner":"Architect / Backend lead","treatment":"Close P0-02/P0-03; enforce breaking-change and consumer checks","review":"weekly"},
+    {"id":"RISK-03","risk":"Live staging deploy and managed-cloud restore are unproven","likelihood":"high","impact":"high","score":20,"rating":"critical","owner":"SRE","treatment":"Obtain accounts, state bucket, cluster, DNS/certs and run staging restore","review":"weekly"},
+    {"id":"RISK-04","risk":"Real client production-like data is unavailable","likelihood":"medium","impact":"high","score":15,"rating":"high","owner":"Data lead / Client","treatment":"Request redacted extract; rerun import and reconciliation before Gate 0 re-entry","review":"weekly"},
+    {"id":"RISK-05","risk":"Customer-code delivery and self-verification remain unsafe","likelihood":"medium","impact":"high","score":15,"rating":"high","owner":"Service head / Security","treatment":"Sign D-04 and implement customer-held delivery in R1.1","review":"weekly"},
+    {"id":"RISK-06","risk":"Security/privacy decisions, legal/DPO approval or provider residency remain open","likelihood":"medium","impact":"high","score":15,"rating":"high","owner":"Security / Legal","treatment":"Close legal sign-off, provider DPA/residency and remaining critical treatments","review":"weekly"},
+    {"id":"RISK-07","risk":"Live on-call routing and incident bridge are not activated","likelihood":"medium","impact":"high","score":15,"rating":"high","owner":"SRE / Security","treatment":"Name on-call rota, bridge/status-page URLs and tabletop exercise","review":"weekly"},
+    {"id":"RISK-08","risk":"Scope creep bypasses change control","likelihood":"high","impact":"medium","score":12,"rating":"high","owner":"Product Owner","treatment":"BRD first, build-BRD/backlog second, and discovery registration","review":"weekly"},
+    {"id":"RISK-09","risk":"Key-person or role concentration blocks delivery","likelihood":"medium","impact":"medium","score":9,"rating":"medium","owner":"Delivery Lead","treatment":"Pair responsibilities, document handoffs and named deputies","review":"weekly"},
+    {"id":"RISK-10","risk":"Pilot device and UAT readiness is undefined","likelihood":"medium","impact":"medium","score":9,"rating":"medium","owner":"QA / Android lead","treatment":"Complete P0-30 after P0-29; freeze device matrix and exit metrics","review":"weekly"}
+  ]
+}

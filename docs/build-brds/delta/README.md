@@ -51,6 +51,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 40 Backup and Restore Test — PostgreSQL PITR, object versions and evidence | [`40_Backup_and_Restore_Test_v1.0.md`](40_Backup_and_Restore_Test_v1.0.md) | [`40_Backup_and_Restore_Test_v1.0.docx`](40_Backup_and_Restore_Test_v1.0.docx) |
 | 41 Incident Response and DR Runbooks — severity, escalation, failover, restore and communications | [`41_Incident_Response_and_DR_Runbooks_v1.0.md`](41_Incident_Response_and_DR_Runbooks_v1.0.md) | [`41_Incident_Response_and_DR_Runbooks_v1.0.docx`](41_Incident_Response_and_DR_Runbooks_v1.0.docx) |
 | 42 Phase 0 Gate 0 Review — evidence scorecard and NO-GO decision | [`42_Phase_0_Gate_0_Review_v1.0.md`](42_Phase_0_Gate_0_Review_v1.0.md) | [`42_Phase_0_Gate_0_Review_v1.0.docx`](42_Phase_0_Gate_0_Review_v1.0.docx) |
+| 43 Backlog, RACI and Risk Register — 149-row governance, 9 RACI workstreams and 10 owned risks | [`43_Backlog_RACI_and_Risk_Register_v1.0.md`](43_Backlog_RACI_and_Risk_Register_v1.0.md) | [`43_Backlog_RACI_and_Risk_Register_v1.0.docx`](43_Backlog_RACI_and_Risk_Register_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 
