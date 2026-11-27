@@ -1,0 +1,355 @@
+{
+  "version": "1.0",
+  "baseline": "ce374c7",
+  "services": {
+    "GW": {
+      "name": "API gateway",
+      "phase": 0,
+      "owner": "Platform lead",
+      "no_domain_data": true
+    },
+    "IAM": {
+      "name": "Identity and access",
+      "phase": 1,
+      "owner": "IAM lead / Security"
+    },
+    "DOC": {
+      "name": "Documents and evidence",
+      "phase": 1,
+      "owner": "Document lead / Security"
+    },
+    "NTF": {
+      "name": "Notifications",
+      "phase": 1,
+      "owner": "Platform / Notifications"
+    },
+    "AUD": {
+      "name": "Audit and idempotency",
+      "phase": 1,
+      "owner": "Security / Audit lead"
+    },
+    "SUB": {
+      "name": "Submissions and extraction",
+      "phase": 2,
+      "owner": "Backend / Extraction"
+    },
+    "MST": {
+      "name": "Master data",
+      "phase": 2,
+      "owner": "Master-data lead / Backend"
+    },
+    "TKT": {
+      "name": "Tickets and service workflow",
+      "phase": 3,
+      "owner": "Backend / Service operations"
+    },
+    "INV": {
+      "name": "Inventory",
+      "phase": 3,
+      "owner": "Inventory lead / Backend"
+    },
+    "COM": {
+      "name": "Commercial",
+      "phase": 4,
+      "owner": "Finance / Backend"
+    },
+    "CMP": {
+      "name": "Verification, reports and feedback",
+      "phase": 4,
+      "owner": "Service operations / Backend"
+    },
+    "RPT": {
+      "name": "Reporting and catalogue projection",
+      "phase": 5,
+      "owner": "Reporting / Backend"
+    }
+  },
+  "tables": [
+    {
+      "table": "addresses",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Confidential",
+      "retention": "Life of centre + 8 years",
+      "write_path": "MST",
+      "notes": "Centre address master; no other service writes."
+    },
+    {
+      "table": "approval_rules",
+      "service": "TKT",
+      "steward": "Service operations",
+      "classification": "Internal",
+      "retention": "8 years (configuration history)",
+      "write_path": "TKT",
+      "notes": "Rule evaluation configuration; version with the ticket type."
+    },
+    {
+      "table": "attachments",
+      "service": "DOC",
+      "steward": "Service operations / Security",
+      "classification": "Restricted",
+      "retention": "7 years",
+      "write_path": "DOC",
+      "notes": "Metadata in DOC; bytes in object storage; AV/CDR before availability."
+    },
+    {
+      "table": "audit_log",
+      "service": "AUD",
+      "steward": "Security / audit",
+      "classification": "Restricted",
+      "retention": "8 years",
+      "write_path": "AUD",
+      "notes": "Append-only; no delete API; may contain before/after customer data."
+    },
+    {
+      "table": "centre_change_requests",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "MST",
+      "notes": "Centre approval workflow; writes through MST."
+    },
+    {
+      "table": "centres",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Confidential",
+      "retention": "Life of centre + 8 years",
+      "write_path": "MST",
+      "notes": "Centre CRM ID master; status, merge and contract fields."
+    },
+    {
+      "table": "equipment",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Confidential",
+      "retention": "Life of equipment + 8 years",
+      "write_path": "MST",
+      "notes": "Equipment CRM ID and serial; contract/software fields later."
+    },
+    {
+      "table": "idempotency_keys",
+      "service": "AUD",
+      "steward": "Platform",
+      "classification": "Confidential",
+      "retention": "72 hours (TTL)",
+      "write_path": "AUD",
+      "notes": "Shared replay store; scoped by actor and operation."
+    },
+    {
+      "table": "inventory_transactions",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "INV",
+      "notes": "Append-only ledger; balances are derived and never dual-written."
+    },
+    {
+      "table": "materials",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "Life of material",
+      "write_path": "INV",
+      "notes": "Part master; price, media and barcode fields arrive in R1.2."
+    },
+    {
+      "table": "models",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Public",
+      "retention": "Life of product",
+      "write_path": "MST",
+      "notes": "Public only when website_published; otherwise internal master data."
+    },
+    {
+      "table": "notifications_outbox",
+      "service": "NTF",
+      "steward": "Platform / notifications",
+      "classification": "Confidential",
+      "retention": "90 days",
+      "write_path": "NTF",
+      "notes": "Phone and payload are PII; no verification codes; dispatcher and receipts pending."
+    },
+    {
+      "table": "roles",
+      "service": "IAM",
+      "steward": "IAM admin",
+      "classification": "Internal",
+      "retention": "Life of platform",
+      "write_path": "IAM",
+      "notes": "Reference data for role codes."
+    },
+    {
+      "table": "service_types",
+      "service": "TKT",
+      "steward": "Service operations",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "TKT",
+      "notes": "Seeded catalogue; tickets retain the historical type snapshot."
+    },
+    {
+      "table": "submissions",
+      "service": "SUB",
+      "steward": "Service operations",
+      "classification": "Confidential",
+      "retention": "Life of linked ticket + 8 years",
+      "write_path": "SUB",
+      "notes": "OCR text may contain PII; linked attachments are owned by DOC."
+    },
+    {
+      "table": "team_members",
+      "service": "IAM",
+      "steward": "IAM admin",
+      "classification": "Internal",
+      "retention": "Life of team",
+      "write_path": "IAM",
+      "notes": "Team membership."
+    },
+    {
+      "table": "teams",
+      "service": "IAM",
+      "steward": "IAM admin",
+      "classification": "Internal",
+      "retention": "Life of platform",
+      "write_path": "IAM",
+      "notes": "Team definitions and scope."
+    },
+    {
+      "table": "ticket_events",
+      "service": "TKT",
+      "steward": "Service operations",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "TKT",
+      "notes": "Append-only ticket timeline; no verification code in payloads."
+    },
+    {
+      "table": "tickets",
+      "service": "TKT",
+      "steward": "Service operations",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "TKT",
+      "notes": "Primary operational record; feedback fields are CMP-owned pending extraction (DISC-043)."
+    },
+    {
+      "table": "user_roles",
+      "service": "IAM",
+      "steward": "IAM admin",
+      "classification": "Internal",
+      "retention": "Life of user",
+      "write_path": "IAM",
+      "notes": "Role assignment; changes are audited."
+    },
+    {
+      "table": "users",
+      "service": "IAM",
+      "steward": "IAM admin",
+      "classification": "Confidential",
+      "retention": "Life of account + 8 years",
+      "write_path": "IAM",
+      "notes": "Phone, name and password hash; account status."
+    },
+    {
+      "table": "verification_codes",
+      "service": "CMP",
+      "steward": "Service operations / Security",
+      "classification": "Restricted",
+      "retention": "90 days after expiry or verification",
+      "write_path": "CMP",
+      "notes": "HMAC hash and non-secret key ID only; never plaintext or the code."
+    }
+  ],
+  "planned_tables": [
+    {
+      "table": "quotations",
+      "service": "COM",
+      "release": "R1.2",
+      "notes": "Quotation header with GST and status."
+    },
+    {
+      "table": "quotation_lines",
+      "service": "COM",
+      "release": "R1.2",
+      "notes": "Lines with price snapshot."
+    },
+    {
+      "table": "purchase_orders",
+      "service": "COM",
+      "release": "R1.2",
+      "notes": "PO number, PAN, GSTIN and document."
+    },
+    {
+      "table": "po_lines",
+      "service": "COM",
+      "release": "R1.2",
+      "notes": "PO line quantities and prices."
+    },
+    {
+      "table": "delivery_events",
+      "service": "COM",
+      "release": "R1.2",
+      "notes": "Quote/PO delivery log and resend."
+    },
+    {
+      "table": "service_reports",
+      "service": "CMP",
+      "release": "R1.1",
+      "notes": "Report number, version, template, PDF and replacement photos."
+    },
+    {
+      "table": "notification_templates",
+      "service": "NTF",
+      "release": "R1.1",
+      "notes": "Allow-listed template keys and content versions."
+    },
+    {
+      "table": "delivery_receipts",
+      "service": "NTF",
+      "release": "R1.1",
+      "notes": "Provider receipt, channel and status without the verification code."
+    },
+    {
+      "table": "inventory_holds",
+      "service": "INV",
+      "release": "R1.2",
+      "notes": "Holds for proposed materials with expiry and release events."
+    },
+    {
+      "table": "import_batches",
+      "service": "AUD",
+      "release": "R2",
+      "notes": "Master-data import batch, counts, errors and rollback."
+    },
+    {
+      "table": "report_jobs",
+      "service": "RPT",
+      "release": "R2",
+      "notes": "Asynchronous report generation and freshness."
+    },
+    {
+      "table": "export_jobs",
+      "service": "RPT",
+      "release": "R2",
+      "notes": "Allow-listed exports with download audit."
+    },
+    {
+      "table": "catalogue_sync_events",
+      "service": "RPT",
+      "release": "R3",
+      "notes": "Catalogue projection sync and publication."
+    }
+  ],
+  "derived": [
+    {
+      "name": "inventory_balances",
+      "service": "INV",
+      "source": "inventory_transactions",
+      "notes": "Computed from the ledger; materialise only if scale requires and never dual-write."
+    }
+  ]
+}

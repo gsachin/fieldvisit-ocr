@@ -41,6 +41,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 30 PII Scan and Redaction Controls — repository, credentials and logs | [`30_PII_Scan_and_Redaction_Controls_v1.0.md`](30_PII_Scan_and_Redaction_Controls_v1.0.md) | [`30_PII_Scan_and_Redaction_Controls_v1.0.docx`](30_PII_Scan_and_Redaction_Controls_v1.0.docx) |
 | 31 Secrets and KMS Design — managed store, workload identity and HMAC rotation | [`31_Secrets_and_KMS_Design_v1.0.md`](31_Secrets_and_KMS_Design_v1.0.md) | [`31_Secrets_and_KMS_Design_v1.0.docx`](31_Secrets_and_KMS_Design_v1.0.docx) |
 | 32 Verification-Code Control Design — attempts, rate limits, audit and delivery | [`32_Verification_Code_Control_Design_v1.0.md`](32_Verification_Code_Control_Design_v1.0.md) | [`32_Verification_Code_Control_Design_v1.0.docx`](32_Verification_Code_Control_Design_v1.0.docx) |
+| 33 System-of-Record and Migration Matrix — table ownership, extraction and rollback | [`33_System_of_Record_and_Migration_Matrix_v1.0.md`](33_System_of_Record_and_Migration_Matrix_v1.0.md) | [`33_System_of_Record_and_Migration_Matrix_v1.0.docx`](33_System_of_Record_and_Migration_Matrix_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

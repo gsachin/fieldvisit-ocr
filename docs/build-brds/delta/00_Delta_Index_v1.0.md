@@ -193,6 +193,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 30 PII Scan and Redaction Controls | `30_PII_Scan_and_Redaction_Controls_v1.0.md` | `30_PII_Scan_and_Redaction_Controls_v1.0.docx` |
 | 31 Secrets and KMS Design | `31_Secrets_and_KMS_Design_v1.0.md` | `31_Secrets_and_KMS_Design_v1.0.docx` |
 | 32 Verification-Code Control Design | `32_Verification_Code_Control_Design_v1.0.md` | `32_Verification_Code_Control_Design_v1.0.docx` |
+| 33 System-of-Record and Migration Matrix | `33_System_of_Record_and_Migration_Matrix_v1.0.md` | `33_System_of_Record_and_Migration_Matrix_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -238,6 +239,7 @@ The review and design are complete. Execution is controlled by twenty-five docum
 | [30 PII Scan and Redaction Controls](30_PII_Scan_and_Redaction_Controls_v1.0.md) | PII/credential scanner, synthetic-fixture policy, pre-commit, CI and log controls |
 | [31 Secrets and KMS Design](31_Secrets_and_KMS_Design_v1.0.md) | Managed secret-store contract, workload identity, key IDs/rotation and production guards |
 | [32 Verification-Code Control Design](32_Verification_Code_Control_Design_v1.0.md) | Attempts, ticket/actor/IP rate limits, audit key ID, cutover and customer-held delivery target |
+| [33 System-of-Record and Migration Matrix](33_System_of_Record_and_Migration_Matrix_v1.0.md) | 22-table ownership manifest, checker, extraction phases and migration rollback evidence |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

@@ -17,7 +17,8 @@
 > · [149-item delivery backlog](docs/build-brds/delta/10_Delivery_Backlog_v1.0.md)
 > · [Phase 0 plan](docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md)
 > · [Secrets and KMS design](docs/build-brds/delta/31_Secrets_and_KMS_Design_v1.0.md)
-> · [Verification-code control design](docs/build-brds/delta/32_Verification_Code_Control_Design_v1.0.md).
+> · [Verification-code control design](docs/build-brds/delta/32_Verification_Code_Control_Design_v1.0.md)
+> · [System-of-record and migration matrix](docs/build-brds/delta/33_System_of_Record_and_Migration_Matrix_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)

@@ -66,6 +66,9 @@ jobs:
       - name: Test architecture and contract harnesses
         run: python -m pytest scripts/tests -q
 
+      - name: Check table ownership matrix
+        run: python3 scripts/check_table_ownership.py
+
       - name: Check backend OpenAPI snapshot
         run: python3 scripts/check_openapi_contract.py --strict
 
