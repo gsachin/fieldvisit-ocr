@@ -1,5 +1,8 @@
 .DS_Store
 
+# Local demo data created when the app runs from the repository root
+/data/
+
 # Backend
 backend/.venv/
 backend/__pycache__/

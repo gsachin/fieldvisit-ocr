@@ -131,6 +131,9 @@ jobs:
       - name: Validate Prometheus rules
         run: docker run --rm --entrypoint promtool -v "$PWD/deploy/observability:/rules:ro" prom/prometheus:v2.55.0 check rules /rules/prometheus-rules.yaml
 
+      - name: Validate Alertmanager config
+        run: docker run --rm --entrypoint amtool -v "$PWD/deploy/observability:/config:ro" prom/alertmanager:v0.27.0 check-config /config/alertmanager-config.yaml
+
   dashboard:
     name: Dashboard lint, types, unit and build
     runs-on: ubuntu-latest

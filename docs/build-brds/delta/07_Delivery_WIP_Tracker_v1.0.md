@@ -58,24 +58,24 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | P0-25 committed locally — no push (follows `43ebd65`) |
-| Working tree | Clean after the P0-25 local commit |
-| Last completed | P0-25 — SLO and alert baseline |
-| Next task | P0-07B — OTel exporter, dashboards and SLO alerts |
-| Last verification | 26 Nov 2026 at P0-25: 138 backend tests, 53 harness tests (incl. 6 SLO tests), 12 services / 13 SLOs / 21 objectives, 16 Prometheus rules (9 recordings / 7 alerts) with promtool success, 4 workflows, 2 images built, Helm lint/render, Android tests + assemble, 4 infrastructure environments, 18,050-row dry run, 6 templates, ownership 22/22, migration rehearsal + Alembic no-drift, 6 dashboard Vitest, 1 axe smoke; PII scan 593 files / 0 findings; architecture, OpenAPI, consumer and parity checks pass |
-| Planning artifacts | Docs 07–38 created; DOCX present for Docs 00–38; index and README links current |
+| Current HEAD | P0-07B committed locally — no push (follows `12a3d55`) |
+| Working tree | Clean after the P0-07B local commit |
+| Last completed | P0-07B — OTel exporter, dashboards and SLO alerts |
+| Next task | P0-26 — Backup and restore test |
+| Last verification | 26 Nov 2026 at P0-07B: 147 backend tests, 56 harness tests (incl. 9 SLO tests), 12 services / 13 SLOs / 21 objectives, 16 Prometheus rules with promtool success, amtool Alertmanager success, 6-panel Grafana dashboard, SLI metrics verified in a live backend container, 4 workflows, 2 images, Helm lint/render, Android tests + assemble, 4 infrastructure environments, 18,050-row dry run, 6 templates, ownership 22/22, migration rehearsal + Alembic no-drift, 6 dashboard Vitest, 1 axe smoke; PII scan 603 files / 0 findings; architecture, OpenAPI, consumer and parity checks pass |
+| Planning artifacts | Docs 07–39 created; DOCX present for Docs 00–39; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **In progress — Sprint 0** |
 | WBS tasks | **108** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **46 / 2 / 3 / 18 / 25 / 14** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **47 / 2 / 3 / 18 / 24 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Handoff:** start the next session at **P0-07B** in §3.7. Read Doc 38 (SLO baseline), Doc 20 (observability), Doc 36/37 (environments and pipeline) and ADR-009. Implement the OTel exporter, SLI/target metrics, Grafana dashboards, Alertmanager routes and deploy the Prometheus rules. Do not start P0-26 until P0-07B has evidence in this tracker.
+**Handoff:** start the next session at **P0-26** in §3.7. Read Doc 39, Doc 36 (environments), Doc 33 (migration/rollback), Control Book §6.7 and Doc 37 (pipeline). Define and rehearse the PostgreSQL PITR and object-storage backup/restore test with evidence. Do not start P0-27 until P0-26 has evidence in this tracker.
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. Feature code remains bounded to the Sprint 0 spikes and controls. The 46 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline, the threat model, the DPIA, the AV/CDR pipeline, the PII/credential scan, P0-18 secrets/KMS controls, P0-19 verification-code controls, P0-20 table ownership/migration controls, P0-21 master-data templates, the P0-22 production-like dry run, the P0-23 infrastructure baseline, the P0-24 CI/CD pipeline and the P0-25 SLO baseline. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. Feature code remains bounded to the Sprint 0 spikes and controls. The 47 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline, the threat model, the DPIA, the AV/CDR pipeline, the PII/credential scan, P0-18 secrets/KMS controls, P0-19 verification-code controls, P0-20 table ownership/migration controls, P0-21 master-data templates, the P0-22 production-like dry run, the P0-23 infrastructure baseline, the P0-24 CI/CD pipeline, the P0-25 SLO baseline and the P0-07B OTel/dashboard/alert implementation. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -90,14 +90,14 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 22 | 2 | 0 | 0 | 7 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 23 | 2 | 0 | 0 | 6 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
 | **W11** — Parked follow-ups (see §10) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **Total** | **108** | **46** | **2** | **3** | **18** | **25** | **14** |
+| **Total** | **108** | **47** | **2** | **3** | **18** | **24** | **14** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -159,7 +159,7 @@ lang: en-IN
 | P0-05 | CI module-boundary checks | DevOps | P0-04 | Done | Doc 18; checker, baseline, 3 tests and GitHub Actions |
 | P0-06 | Contract test harness | QA / Backend | P0-02 | Done | Doc 19; OpenAPI snapshot, consumer manifest, Android parity, 11 tests |
 | P0-07A | Observability baseline | SRE | P0-04 | Done | Doc 20; request ID, JSON logs, `/metrics`, trace context |
-| P0-07B | OTel exporter, dashboards and SLO alerts | SRE | P0-07A, P0-23, P0-25 | Todo | Doc 38 SLO policy; exporter, dashboards, Alertmanager routes and rule deployment pending |
+| P0-07B | OTel exporter, dashboards and SLO alerts | SRE | P0-07A, P0-23, P0-25 | Done | Doc 39; SLI metrics + OTLP exporter; 6-panel Grafana; PrometheusRule + Alertmanager; live metrics verified; 147 backend / 56 harness |
 | P0-08 | Android module scaffold | Android lead | P0-04 | Done | Doc 21; 21 modules, theme moved, strict rules, app build + 30 tests |
 | P0-09 | Android secure session, endpoint and pinning | Android / Security | P0-08 | Done | Doc 22; Keystore cipher, 401 clear, allow-list, pinning hook, 35 tests |
 | P0-10 | Android offline action-graph spike | Android lead | P0-08 | Done | Doc 23; pure-Kotlin graph, retry, pause, conflict; 7 tests |
@@ -298,7 +298,8 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 36 — Infrastructure as Code and Environments | Done | `36_Infrastructure_as_Code_and_Environments_v1.0.md`; 4 environments, Terraform modules, policy checker and CI validation |
 | Doc 37 — CI/CD Pipeline and Gates | Done | `37_CICD_Pipeline_and_Gates_v1.0.md`; image SBOM/scan/sign, Helm/OIDC deploy, migration hook, rollback and Android CI |
 | Doc 38 — SLO and Alert Baseline | Done | `38_SLO_and_Alert_Baseline_v1.0.md`; 12 services, error budgets, Prometheus rules and checker |
-| DOCX builds 00–38 | Done | DOCX present for Docs 00–38; footer/TOC/A4 pattern per W0-04 |
+| Doc 39 — OTel Exporter, Dashboards and SLO Alerts | Done | `39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md`; SLI metrics, OTLP traces, Grafana, PrometheusRule and Alertmanager |
+| DOCX builds 00–39 | Done | DOCX present for Docs 00–39; footer/TOC/A4 pattern per W0-04 |
 | README and index links | Done | W0-06; four entry points linked |
 
 ---
@@ -398,10 +399,12 @@ These are items found during planning or code review that were not explicit line
 | DISC-049 | No client AWS accounts, DNS, VPN, certificates or Terraform state buckets exist, and PD-02/06/07/09/11 are unsigned. | The validated IaC baseline cannot be planned or applied; P0-24/P0-26 have no live environment. | Obtain accounts, state buckets, admin CIDR and decision sign-off; run a dev plan/apply before Gate 0 | Captured |
 | DISC-050 | The backend container failed to import because `pypdf` was installed only in the local virtual environment, not `requirements.txt`. | The image would have crashed before serving traffic. | Added `pypdf>=6,<7`; rebuilt image imports 14 routes | Closed |
 | DISC-051 | Deploy, migration and rollback jobs are dormant until `DEPLOY_ENABLED`, AWS OIDC roles, an EKS cluster, namespace secrets, environment protection, a GHCR pull secret, canary and signature admission exist. | No end-to-end deployment or rollback has run. | Activate environments; run a dev deploy/rollback rehearsal; add canary/admission before production | Captured |
-| DISC-052 | Current `/metrics` exposes method/path/status counters and a duration summary, with no service/SLI/result labels or histogram buckets. | The per-service SLOs and burn alerts cannot be evaluated today. | P0-07B adds the SLI exporter, histogram buckets and target gauges | Captured |
-| DISC-053 | The SLO rules are validated but not deployed; no Grafana dashboards, Alertmanager routes, runbook files or on-call rota exist. | Page/ticket alerts have no delivery path or response procedure. | P0-07B deploys rules/dashboards/routes; P0-27 creates runbooks and on-call | Captured |
+| DISC-052 | Current `/metrics` exposes method/path/status counters and a duration summary, with no service/SLI/result labels or histogram buckets. | The per-service SLOs and burn alerts cannot be evaluated today. | P0-07B adds SLI counters/histograms, freshness and target gauges; verified in a live container | Closed |
+| DISC-053 | The SLO rules, dashboard and Alertmanager assets exist after P0-07B but are not applied; runbook files and an on-call rota do not exist. | Page/ticket alerts have no live delivery path or response procedure. | Apply via P0-24 activation; P0-27 creates runbooks and on-call | Captured |
+| DISC-054 | RPT catalogue-sync freshness has a target gauge but no emitter until the reporting projection exists. | That freshness objective is silent. | Add the emitter with the RPT build | Captured |
+| DISC-055 | No OTLP collector or trace backend is deployed; the backend exporter is a no-op until `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Alert webhook URLs are placeholders. | Traces and pages do not leave the cluster. | Deploy collector and alert bridge; complete P0-24 activation | Captured |
 
-**Discovery summary:** 53 items — 21 closed (already covered or implemented), 29 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+**Discovery summary:** 55 items — 22 closed (already covered or implemented), 30 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
 
 ---
 
@@ -413,14 +416,14 @@ These are items found during planning or code review that were not explicit line
 | 2 | Draft OpenAPI per first-cut service | Backend | Sprint 0 W2 | P0-02 |
 | 3 | Draft event schemas and registry entries | Backend / SRE | Sprint 0 W2 | P0-03 |
 | 4 | Expand consumer manifests to write operations | QA / Backend | Sprint 0 W2 | P0-06 follow-up |
-| 5 | Configure OTel exporter and dashboards | SRE | Sprint 0 W3–W4 | P0-07B |
+| 5 | Deploy the OTLP collector, SLO dashboards and alert routes | SRE | Environment activation | P0-07B/P0-24 |
 | 6 | Wire offline queue into Room/WorkManager | Android lead | R1.1 | P0-10 follow-up |
 | 7 | Migrate dashboard page data/actions into application use cases | Frontend lead | R1.1 | P0-11 follow-up |
 | 8 | Obtain DPO/legal sign-off on DPIA, notices and DPA templates | Legal / DPO | Before pilot | P0-15 |
 | 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
 | 10 | Unpark external blockers only when the §9 trigger is met | PO | Weekly ARB | §9 |
 | 11 | Expand Playwright role/flow and component tests | Frontend / QA | R1.1 | P0-13 follow-up |
-| 12 | Implement the OTel exporter, SLI metrics, dashboards, Alertmanager routes and deploy the Prometheus rules | SRE | Sprint 0 W3 | P0-25 |
+| 12 | Design and rehearse the PostgreSQL PITR and object-storage backup/restore test with evidence | SRE / DBA | Sprint 0 W3 | P0-23 |
 
 **External blockers are parked in §9.** They are not active WIP and do not consume a WIP slot.
 
@@ -462,6 +465,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-23 infrastructure baseline Doc 36; 4 envs / 5 modules + bootstrap; manifest checker + 6 tests; Terraform fmt/validate; CI infrastructure job; no apply; DISC-049 captured; next P0-24 | PO |
 | 26 Nov 2026 | 1.0 | P0-24 CI/CD pipeline Doc 37; 4 workflows; 2 images built; SBOM/Trivy/cosign; Helm/OIDC deploy; migration hook; rollback; Android CI; policy + 6 tests; DISC-039/050 closed, DISC-051 captured; next P0-25 | PO |
 | 26 Nov 2026 | 1.0 | P0-25 SLO and alert baseline Doc 38; 12 services / 13 SLOs / 21 objectives; 9 recordings + 7 alerts; promtool 16 rules; checker + 6 tests; DISC-052/053 captured; next P0-07B | PO |
+| 26 Nov 2026 | 1.0 | P0-07B OTel/dashboards/alerts Doc 39; SLI metrics + OTLP exporter; 6-panel Grafana; PrometheusRule + Alertmanager; live metrics verified; 147 backend / 56 harness; DISC-052 closed, DISC-054/055 captured; next P0-26 | PO |
 
 ## 8.1 Update protocol
 
@@ -497,7 +501,7 @@ These tasks are waiting on a client, legal or stakeholder action. They are remov
 | W4-04B | Run Phase 0 kickoff | Delivery Lead | Client/squad date | 26 Nov 2026 | Date and attendee list confirmed |
 | W4-05 | Confirm client SMEs and UAT calendar | PO | Client | 26 Nov 2026 | Named SMEs and dates confirmed |
 
-**Parked external count:** 9. **Active WIP:** 94 tasks — 46 Done, 2 In progress, 3 Ongoing, 18 Blocked, 25 Todo. The 9 external tasks remain in the total of 108 and are reviewed at the weekly ARB by ageing and owner.
+**Parked external count:** 9. **Active WIP:** 94 tasks — 47 Done, 2 In progress, 3 Ongoing, 18 Blocked, 24 Todo. The 9 external tasks remain in the total of 108 and are reviewed at the weekly ARB by ageing and owner.
 
 ---
 

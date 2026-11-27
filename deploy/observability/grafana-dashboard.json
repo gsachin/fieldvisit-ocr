@@ -1,0 +1,268 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "anita:sli_burn_rate:rate1h",
+          "legendFormat": "{{service}} / {{sli}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SLO burn rate (1h)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "anita:sli_burn_rate:rate6h",
+          "legendFormat": "{{service}} / {{sli}}",
+          "refId": "A"
+        },
+        {
+          "expr": "anita:sli_burn_rate:rate3d",
+          "legendFormat": "{{service}} / {{sli}} (3d)",
+          "refId": "B"
+        }
+      ],
+      "title": "SLO burn rate (6h and 3d)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 3,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "anita:sli_latency_p95:rate5m",
+          "legendFormat": "{{service}} / {{sli}}",
+          "refId": "A"
+        },
+        {
+          "expr": "anita_slo_latency_target_seconds",
+          "legendFormat": "{{service}} / {{sli}} target",
+          "refId": "B"
+        }
+      ],
+      "title": "P95 latency vs objective",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "id": 4,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "anita_sli_freshness_seconds",
+          "legendFormat": "{{service}} / {{sli}}",
+          "refId": "A"
+        },
+        {
+          "expr": "anita_slo_freshness_target_seconds",
+          "legendFormat": "{{service}} / {{sli}} target",
+          "refId": "B"
+        },
+        {
+          "expr": "anita:sli_freshness:max",
+          "legendFormat": "{{service}} / {{sli}} max",
+          "refId": "C"
+        }
+      ],
+      "title": "Freshness vs objective",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 5,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (service, sli, result) (rate(anita_sli_requests_total[5m]))",
+          "legendFormat": "{{service}} / {{sli}} / {{result}}",
+          "refId": "A"
+        }
+      ],
+      "title": "SLI request rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "anita_slo_target_ratio",
+          "legendFormat": "{{service}} / {{sli}}",
+          "refId": "A"
+        },
+        {
+          "expr": "anita:sli_error_budget:ratio",
+          "legendFormat": "{{service}} / {{sli}} allowed error ratio",
+          "refId": "B"
+        }
+      ],
+      "title": "SLO target and allowed error budget",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["anita", "slo"],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "label": "Prometheus",
+        "name": "DS_PROMETHEUS",
+        "options": [],
+        "query": "prometheus",
+        "refresh": 1,
+        "type": "datasource"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "title": "Anita SLOs",
+  "uid": "anita-slo",
+  "version": 1
+}

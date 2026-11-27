@@ -8,6 +8,8 @@ import json
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
     "slo_baseline", ROOT / "scripts" / "check_slo_baseline.py"
@@ -75,3 +77,45 @@ def test_missing_runbook_is_reported() -> None:
     errors = slo.validate_manifest(data)
 
     assert any("runbook must be a docs/runbooks" in error for error in errors)
+
+
+def test_dashboard_missing_expression_is_reported() -> None:
+    path = ROOT / "deploy" / "observability" / "grafana-dashboard.json"
+    dashboard = json.loads(path.read_text(encoding="utf-8"))
+    for panel in dashboard["panels"]:
+        panel["targets"] = [
+            target
+            for target in panel.get("targets", [])
+            if target.get("expr") != "anita:sli_freshness:max"
+        ]
+
+    errors = slo.validate_dashboard(dashboard)
+
+    assert any("missing expression anita:sli_freshness:max" in error for error in errors)
+
+
+def test_prometheus_rule_drift_is_reported() -> None:
+    rules = slo.load_rules(ROOT / "deploy" / "observability" / "prometheus-rules.yaml")
+    wrapper = yaml.safe_load(
+        (ROOT / "deploy" / "observability" / "prometheus-rule.yaml").read_text(encoding="utf-8")
+    )
+    wrapper["spec"]["groups"] = []
+
+    errors = slo.validate_prometheus_rule(wrapper, rules)
+
+    assert any("drifted from prometheus-rules.yaml" in error for error in errors)
+
+
+def test_alertmanager_missing_ticket_route_is_reported() -> None:
+    config = yaml.safe_load(
+        (ROOT / "deploy" / "observability" / "alertmanager-config.yaml").read_text(encoding="utf-8")
+    )
+    config["route"]["routes"] = [
+        route
+        for route in config["route"]["routes"]
+        if 'severity="ticket"' not in str(route.get("matchers", []))
+    ]
+
+    errors = slo.validate_alertmanager(config)
+
+    assert any("missing ticket route" in error for error in errors)

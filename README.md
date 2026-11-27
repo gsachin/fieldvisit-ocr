@@ -23,7 +23,8 @@
 > · [Import dry-run report](docs/build-brds/delta/35_Import_Dry_Run_Report_v1.0.md)
 > · [Infrastructure as code and environments](docs/build-brds/delta/36_Infrastructure_as_Code_and_Environments_v1.0.md)
 > · [CI/CD pipeline and gates](docs/build-brds/delta/37_CICD_Pipeline_and_Gates_v1.0.md)
-> · [SLO and alert baseline](docs/build-brds/delta/38_SLO_and_Alert_Baseline_v1.0.md).
+> · [SLO and alert baseline](docs/build-brds/delta/38_SLO_and_Alert_Baseline_v1.0.md)
+> · [OTel exporter, dashboards and SLO alerts](docs/build-brds/delta/39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)

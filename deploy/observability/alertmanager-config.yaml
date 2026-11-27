@@ -1,0 +1,39 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: on-call
+  group_by: [alertname, service, sli]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - 'severity="page"'
+      receiver: on-call
+      group_wait: 10s
+      repeat_interval: 1h
+      continue: false
+    - matchers:
+        - 'severity="ticket"'
+      receiver: service-queue
+      group_wait: 1m
+      repeat_interval: 12h
+      continue: false
+
+inhibit_rules:
+  - source_matchers:
+      - 'severity="page"'
+    target_matchers:
+      - 'severity="ticket"'
+    equal: [alertname, service, sli]
+
+receivers:
+  - name: on-call
+    webhook_configs:
+      - url: "http://alertmanager-bridge.anita.local/hooks/on-call"
+        send_resolved: true
+  - name: service-queue
+    webhook_configs:
+      - url: "http://alertmanager-bridge.anita.local/hooks/service-queue"
+        send_resolved: true

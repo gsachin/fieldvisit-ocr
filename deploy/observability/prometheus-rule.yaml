@@ -1,0 +1,127 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: anita-slo
+  labels:
+    release: kube-prometheus-stack
+    app.kubernetes.io/part-of: anita-field-service
+spec:
+  groups:
+  - name: anita-slo-recording
+    interval: 30s
+    rules:
+    - record: anita:sli_error_ratio:rate1h
+      expr: 'sum by (service, sli) (rate(anita_sli_requests_total{result="failure"}[1h]))
+
+        /
+
+        clamp_min(sum by (service, sli) (rate(anita_sli_requests_total[1h])), 1e-9)
+
+        '
+    - record: anita:sli_error_ratio:rate6h
+      expr: 'sum by (service, sli) (rate(anita_sli_requests_total{result="failure"}[6h]))
+
+        /
+
+        clamp_min(sum by (service, sli) (rate(anita_sli_requests_total[6h])), 1e-9)
+
+        '
+    - record: anita:sli_error_ratio:rate3d
+      expr: 'sum by (service, sli) (rate(anita_sli_requests_total{result="failure"}[3d]))
+
+        /
+
+        clamp_min(sum by (service, sli) (rate(anita_sli_requests_total[3d])), 1e-9)
+
+        '
+    - record: anita:sli_error_budget:ratio
+      expr: 1 - anita_slo_target_ratio
+    - record: anita:sli_burn_rate:rate1h
+      expr: anita:sli_error_ratio:rate1h / anita:sli_error_budget:ratio
+    - record: anita:sli_burn_rate:rate6h
+      expr: anita:sli_error_ratio:rate6h / anita:sli_error_budget:ratio
+    - record: anita:sli_burn_rate:rate3d
+      expr: anita:sli_error_ratio:rate3d / anita:sli_error_budget:ratio
+    - record: anita:sli_latency_p95:rate5m
+      expr: "histogram_quantile(\n  0.95,\n  sum by (service, sli, le) (rate(anita_sli_duration_seconds_bucket[5m]))\n\
+        )\n"
+    - record: anita:sli_freshness:max
+      expr: max by (service, sli) (anita_sli_freshness_seconds)
+  - name: anita-slo-alerts
+    rules:
+    - alert: AnitaaSloPageFastBurn
+      expr: anita:sli_burn_rate:rate1h > 14.4
+      for: 2m
+      labels:
+        severity: page
+        component: slo
+      annotations:
+        summary: 'SLO fast burn: {{ $labels.service }}/{{ $labels.sli }}'
+        description: The 1-hour burn rate exceeds 14.4x the error budget. Page the
+          service owner.
+        runbook_url: https://runbooks.anita.local/{{ $labels.service | toLower }}
+    - alert: AnitaaSloPageSlowBurn
+      expr: anita:sli_burn_rate:rate6h > 6
+      for: 15m
+      labels:
+        severity: page
+        component: slo
+      annotations:
+        summary: 'SLO slow burn: {{ $labels.service }}/{{ $labels.sli }}'
+        description: The 6-hour burn rate exceeds 6x the error budget. Page the service
+          owner.
+        runbook_url: https://runbooks.anita.local/{{ $labels.service | toLower }}
+    - alert: AnitaaSloTicketBurn
+      expr: anita:sli_burn_rate:rate3d > 1
+      for: 1h
+      labels:
+        severity: ticket
+        component: slo
+      annotations:
+        summary: 'SLO budget burn: {{ $labels.service }}/{{ $labels.sli }}'
+        description: The 3-day burn rate exceeds the error budget. Open a ticket and
+          review the release plan.
+        runbook_url: https://runbooks.anita.local/{{ $labels.service | toLower }}
+    - alert: AnitaaSloLatencyP95
+      expr: anita:sli_latency_p95:rate5m > on(service, sli) anita_slo_latency_target_seconds
+      for: 10m
+      labels:
+        severity: ticket
+        component: slo
+      annotations:
+        summary: 'Latency objective breached: {{ $labels.service }}/{{ $labels.sli
+          }}'
+        description: P95 latency is above the objective for 10 minutes.
+        runbook_url: https://runbooks.anita.local/{{ $labels.service | toLower }}
+    - alert: AnitaaSloFreshness
+      expr: anita:sli_freshness:max > on(service, sli) anita_slo_freshness_target_seconds
+      for: 5m
+      labels:
+        severity: ticket
+        component: slo
+      annotations:
+        summary: 'Freshness objective breached: {{ $labels.service }}/{{ $labels.sli
+          }}'
+        description: The freshness gauge is above its target for 5 minutes.
+        runbook_url: https://runbooks.anita.local/{{ $labels.service | toLower }}
+    - alert: AnitaaSloNoData
+      expr: absent(anita_sli_requests_total{service=~".+"})
+      for: 15m
+      labels:
+        severity: page
+        component: slo
+      annotations:
+        summary: No SLI request data
+        description: The SLI request counter has been absent for 15 minutes. Check
+          the exporter and scrape target.
+        runbook_url: https://runbooks.anita.local/observability
+    - alert: AnitaaSloTargetMissing
+      expr: absent(anita_slo_target_ratio{service=~".+"})
+      for: 15m
+      labels:
+        severity: page
+        component: slo
+      annotations:
+        summary: SLO target metric missing
+        description: No SLO target ratio is exported. Burn-rate alerts cannot evaluate.
+        runbook_url: https://runbooks.anita.local/observability

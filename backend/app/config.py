@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     data_dir: str = "data"
     log_level: str = "INFO"
 
+    # OTLP trace export. Empty endpoint keeps tracing disabled.
+    otel_exporter_otlp_endpoint: str | None = None
+    otel_service_name: str = "anita-backend"
+    otel_trace_sample_ratio: float = 1.0
+    otel_timeout_seconds: float = 5.0
+
     # --- Field service platform (steps 1-2) ---
     database_url: str = "sqlite:///./data/anita.db"
     auto_create_tables: bool = True

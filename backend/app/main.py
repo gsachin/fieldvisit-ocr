@@ -11,6 +11,7 @@ from typing import Annotated
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import JSONResponse, PlainTextResponse
+from opentelemetry.propagate import extract as extract_trace_context
 
 from app.api.errors import AppError, problem_response
 from app.api.v1 import client_router as v1_client_router
@@ -35,6 +36,8 @@ from app.observability import (
 )
 from app.rate_limit import RateLimiter, SyncRateLimiter
 from app.security.evidence import build_evidence_pipeline
+from app.services import notifications as notification_service
+from app.telemetry import configure_telemetry, shutdown_telemetry
 from app.schemas import (
     SCHEMA_VERSION,
     ConfigResponse,
@@ -96,6 +99,7 @@ async def lifespan(app: FastAPI):
         settings.verification_actor_limit_per_hour,
         3600,
     )
+    configure_telemetry(app, settings)
     logger.info(
         "starting %s model=%s upstream=%s db=%s",
         settings.app_name,
@@ -115,6 +119,7 @@ async def lifespan(app: FastAPI):
         warmup_task = getattr(app.state, "warmup_task", None)
         if warmup_task is not None:
             warmup_task.cancel()
+        shutdown_telemetry(getattr(app.state, "tracer_provider", None))
         await app.state.llm.aclose()
         app.state.store.close()
         if owned_engine:
@@ -157,7 +162,22 @@ def create_app(
         if not is_metrics:
             request.app.state.metrics.increment_inflight()
         try:
-            response = await call_next(request)
+            tracer = None if is_metrics else getattr(request.app.state, "tracer", None)
+            if tracer is None:
+                response = await call_next(request)
+            else:
+                with tracer.start_as_current_span(
+                    "http.request",
+                    context=extract_trace_context(request.headers),
+                ) as span:
+                    span.set_attribute("http.request.method", request.method)
+                    span.set_attribute("url.path", request.url.path)
+                    response = await call_next(request)
+                    route = request.scope.get("route")
+                    route_path = getattr(route, "path", None)
+                    if route_path:
+                        span.set_attribute("http.route", route_path)
+                    span.set_attribute("http.response.status_code", response.status_code)
             status_code = response.status_code
             response.headers["X-Request-ID"] = request_id
             if trace_id:
@@ -176,6 +196,7 @@ def create_app(
                     path=path,
                     status_code=status_code,
                     duration_seconds=elapsed_seconds,
+                    sli_path=request.url.path,
                 )
             logger.info(
                 "request.completed method=%s path=%s status=%s duration_ms=%s request_id=%s trace_id=%s",
@@ -263,6 +284,12 @@ def create_app(
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics(request: Request):
+        try:
+            with request.app.state.session_factory() as db:
+                age = notification_service.outbox_age_seconds(db)
+            request.app.state.metrics.set_sli_freshness("NTF", "outbox_age", age)
+        except Exception:
+            logger.debug("notification freshness unavailable", exc_info=True)
         return PlainTextResponse(
             request.app.state.metrics.render(),
             media_type="text/plain; version=0.0.4",

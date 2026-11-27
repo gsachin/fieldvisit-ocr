@@ -9,6 +9,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any
 
+from app.slo import SliMetrics, route_sli
+
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 TRACEPARENT_RE = re.compile(r"^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
 _SECRET_PATTERNS = (
@@ -45,8 +47,9 @@ class Metrics:
     Never use a raw URL path for a 404; the caller passes ``unmatched``.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, sli: SliMetrics | None = None) -> None:
         self._lock = threading.Lock()
+        self._sli = sli or SliMetrics()
         self._requests: dict[tuple[str, str, str], int] = defaultdict(int)
         self._duration_sum: dict[tuple[str, str], float] = defaultdict(float)
         self._duration_count: dict[tuple[str, str], int] = defaultdict(int)
@@ -65,6 +68,7 @@ class Metrics:
         path: str,
         status_code: int,
         duration_seconds: float,
+        sli_path: str | None = None,
     ) -> None:
         status = str(status_code)
         with self._lock:
@@ -74,6 +78,20 @@ class Metrics:
             self._duration_count[(method, path)] += 1
             if status_code >= 500:
                 self._errors[status] += 1
+
+        target = route_sli(method, sli_path or path)
+        if target is not None:
+            service, success_sli, latency_sli = target
+            self._sli.observe(
+                service,
+                success_sli,
+                latency_sli,
+                status_code,
+                duration_seconds,
+            )
+
+    def set_sli_freshness(self, service: str, sli: str, seconds: float) -> None:
+        self._sli.set_freshness(service, sli, seconds)
 
     def render(self) -> str:
         with self._lock:
@@ -115,8 +133,9 @@ class Metrics:
             "# HELP anita_process_uptime_seconds Process uptime.",
             "# TYPE anita_process_uptime_seconds gauge",
             f"anita_process_uptime_seconds {uptime:.3f}",
-            "",
         ]
+        lines += self._sli.render_lines()
+        lines.append("")
         return "\n".join(lines)
 
 

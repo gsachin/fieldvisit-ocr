@@ -73,6 +73,13 @@ ALLOWED_METRICS = {
     "anita_slo_freshness_target_seconds",
 }
 ALLOWED_LABELS = {"service", "sli", "le", "result"}
+REQUIRED_DASHBOARD_EXPRESSIONS = {
+    "anita:sli_burn_rate:rate1h",
+    "anita:sli_latency_p95:rate5m",
+    "anita:sli_freshness:max",
+    "anita_slo_target_ratio",
+    "anita_sli_requests_total",
+}
 METRIC_RE = re.compile(r"\banita_(?:sli|slo)_[a-z_]+")
 LABEL_GROUP_RE = re.compile(r"\b(?:by|on)\s*\(([^)]*)\)")
 
@@ -273,14 +280,120 @@ def validate_rules(rules: dict[str, Any]) -> list[str]:
     return errors
 
 
-def validate_files(root: Path) -> list[str]:
+def validate_dashboard(dashboard: dict[str, Any]) -> list[str]:
     errors: list[str] = []
-    if not (root / "architecture" / "slo_baseline.json").is_file():
-        errors.append("missing architecture/slo_baseline.json")
-    if not (root / "deploy" / "observability" / "prometheus-rules.yaml").is_file():
-        errors.append("missing deploy/observability/prometheus-rules.yaml")
-    if not (root / "deploy" / "observability" / "README.md").is_file():
-        errors.append("missing deploy/observability/README.md")
+    if not dashboard.get("title"):
+        errors.append("dashboard: title is required")
+    panels = dashboard.get("panels")
+    if not isinstance(panels, list) or not panels:
+        return errors + ["dashboard: at least one panel is required"]
+    expressions = [
+        str(target.get("expr", ""))
+        for panel in panels
+        if isinstance(panel, dict)
+        for target in panel.get("targets", [])
+        if isinstance(target, dict)
+    ]
+    combined = "\n".join(expressions)
+    for required in sorted(REQUIRED_DASHBOARD_EXPRESSIONS):
+        if required not in combined:
+            errors.append(f"dashboard: missing expression {required}")
+    templating = dashboard.get("templating", {}).get("list", [])
+    if not any(item.get("type") == "datasource" for item in templating):
+        errors.append("dashboard: Prometheus datasource variable is required")
+    return errors
+
+
+def validate_alertmanager(config: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    receivers = {
+        receiver.get("name")
+        for receiver in config.get("receivers", [])
+        if isinstance(receiver, dict)
+    }
+    for name in ("on-call", "service-queue"):
+        if name not in receivers:
+            errors.append(f"alertmanager: missing receiver {name}")
+    route = config.get("route", {})
+    if route.get("receiver") not in receivers:
+        errors.append("alertmanager: default route receiver is not defined")
+    routes = route.get("routes", [])
+    route_text = str(routes)
+    if 'severity="page"' not in route_text:
+        errors.append("alertmanager: missing page route")
+    if 'severity="ticket"' not in route_text:
+        errors.append("alertmanager: missing ticket route")
+    if not config.get("inhibit_rules"):
+        errors.append("alertmanager: page-to-ticket inhibition is required")
+    return errors
+
+
+def validate_prometheus_rule(wrapper: dict[str, Any], rules: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    if wrapper.get("apiVersion") != "monitoring.coreos.com/v1":
+        errors.append("prometheus-rule: apiVersion must be monitoring.coreos.com/v1")
+    if wrapper.get("kind") != "PrometheusRule":
+        errors.append("prometheus-rule: kind must be PrometheusRule")
+    if wrapper.get("spec", {}).get("groups") != rules.get("groups"):
+        errors.append("prometheus-rule: spec.groups drifted from prometheus-rules.yaml")
+    return errors
+
+
+def validate_files(root: Path, rules: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    observability = root / "deploy" / "observability"
+    for filename in (
+        "prometheus-rules.yaml",
+        "prometheus-rule.yaml",
+        "grafana-dashboard.json",
+        "grafana-dashboard.yaml",
+        "alertmanager-config.yaml",
+        "README.md",
+    ):
+        if not (observability / filename).is_file():
+            errors.append(f"missing deploy/observability/{filename}")
+    if not (root / "backend" / "app" / "slo.py").is_file():
+        errors.append("missing backend/app/slo.py")
+    if not (root / "backend" / "app" / "telemetry.py").is_file():
+        errors.append("missing backend/app/telemetry.py")
+
+    dashboard_path = observability / "grafana-dashboard.json"
+    dashboard: dict[str, Any] | None = None
+    if dashboard_path.is_file():
+        try:
+            dashboard = json.loads(dashboard_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"dashboard: invalid JSON: {exc}")
+        else:
+            errors.extend(validate_dashboard(dashboard))
+    dashboard_config = observability / "grafana-dashboard.yaml"
+    if dashboard_config.is_file() and dashboard is not None:
+        config = yaml.safe_load(dashboard_config.read_text(encoding="utf-8")) or {}
+        embedded = config.get("data", {}).get("anita-slo.json")
+        try:
+            embedded_dashboard = json.loads(embedded or "")
+        except json.JSONDecodeError:
+            errors.append("grafana-dashboard.yaml: embedded JSON is invalid")
+        else:
+            if embedded_dashboard != dashboard:
+                errors.append("grafana-dashboard.yaml drifted from grafana-dashboard.json")
+
+    alertmanager_path = observability / "alertmanager-config.yaml"
+    if alertmanager_path.is_file():
+        errors.extend(
+            validate_alertmanager(
+                yaml.safe_load(alertmanager_path.read_text(encoding="utf-8")) or {}
+            )
+        )
+    rule_path = observability / "prometheus-rule.yaml"
+    if rule_path.is_file():
+        errors.extend(
+            validate_prometheus_rule(
+                yaml.safe_load(rule_path.read_text(encoding="utf-8")) or {},
+                rules,
+            )
+        )
+
     architecture_path = root / ".github" / "workflows" / "architecture.yml"
     if architecture_path.is_file():
         text = architecture_path.read_text(encoding="utf-8")
@@ -288,13 +401,19 @@ def validate_files(root: Path) -> list[str]:
             errors.append("architecture: contract-parity must run the SLO baseline check")
         if "promtool" not in text or "check rules" not in text:
             errors.append("architecture: infrastructure must validate Prometheus rules")
+        if "amtool" not in text or "check-config" not in text:
+            errors.append("architecture: infrastructure must validate Alertmanager config")
     return errors
 
 
 def validate(root: Path) -> list[str]:
     manifest = load_manifest(root / "architecture" / "slo_baseline.json")
     rules = load_rules(root / "deploy" / "observability" / "prometheus-rules.yaml")
-    return validate_manifest(manifest) + validate_rules(rules) + validate_files(root)
+    return (
+        validate_manifest(manifest)
+        + validate_rules(rules)
+        + validate_files(root, rules)
+    )
 
 
 def main() -> int:

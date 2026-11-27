@@ -47,6 +47,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 36 Infrastructure as Code and Environments — four environments in India, Terraform baseline | [`36_Infrastructure_as_Code_and_Environments_v1.0.md`](36_Infrastructure_as_Code_and_Environments_v1.0.md) | [`36_Infrastructure_as_Code_and_Environments_v1.0.docx`](36_Infrastructure_as_Code_and_Environments_v1.0.docx) |
 | 37 CI/CD Pipeline and Gates — build, scan, sign, deploy, migrate and roll back | [`37_CICD_Pipeline_and_Gates_v1.0.md`](37_CICD_Pipeline_and_Gates_v1.0.md) | [`37_CICD_Pipeline_and_Gates_v1.0.docx`](37_CICD_Pipeline_and_Gates_v1.0.docx) |
 | 38 SLO and Alert Baseline — per-service SLIs, error budgets and burn alerts | [`38_SLO_and_Alert_Baseline_v1.0.md`](38_SLO_and_Alert_Baseline_v1.0.md) | [`38_SLO_and_Alert_Baseline_v1.0.docx`](38_SLO_and_Alert_Baseline_v1.0.docx) |
+| 39 OTel Exporter, Dashboards and SLO Alerts — SLI metrics, traces, Grafana and Alertmanager | [`39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md`](39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md) | [`39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.docx`](39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

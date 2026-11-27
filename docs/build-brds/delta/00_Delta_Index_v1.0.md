@@ -199,6 +199,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 36 Infrastructure as Code and Environments | `36_Infrastructure_as_Code_and_Environments_v1.0.md` | `36_Infrastructure_as_Code_and_Environments_v1.0.docx` |
 | 37 CI/CD Pipeline and Gates | `37_CICD_Pipeline_and_Gates_v1.0.md` | `37_CICD_Pipeline_and_Gates_v1.0.docx` |
 | 38 SLO and Alert Baseline | `38_SLO_and_Alert_Baseline_v1.0.md` | `38_SLO_and_Alert_Baseline_v1.0.docx` |
+| 39 OTel Exporter, Dashboards and SLO Alerts | `39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md` | `39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -250,6 +251,7 @@ The review and design are complete. Execution is controlled by twenty-five docum
 | [36 Infrastructure as Code and Environments](36_Infrastructure_as_Code_and_Environments_v1.0.md) | Four-environment Terraform baseline in India, state, safeguards, CI validation and apply gates |
 | [37 CI/CD Pipeline and Gates](37_CICD_Pipeline_and_Gates_v1.0.md) | Image SBOM/scan/sign, OIDC Helm deploy, migration hook, environment promotion and rollback |
 | [38 SLO and Alert Baseline](38_SLO_and_Alert_Baseline_v1.0.md) | 12-service SLIs, 28-day error budgets, burn/latency/freshness alerts and metric contract |
+| [39 OTel Exporter, Dashboards and SLO Alerts](39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md) | SLI metric exporter, OTLP traces, Grafana dashboard, PrometheusRule and Alertmanager routes |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 
