@@ -93,6 +93,9 @@ jobs:
       - name: Check incident and DR runbooks
         run: python3 scripts/check_incident_runbooks.py
 
+      - name: Check Gate 0 scorecard
+        run: python3 scripts/check_gate0_scorecard.py
+
   infrastructure:
     name: Infrastructure baseline and Terraform
     runs-on: ubuntu-latest

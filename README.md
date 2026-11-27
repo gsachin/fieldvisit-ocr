@@ -26,7 +26,8 @@
 > · [SLO and alert baseline](docs/build-brds/delta/38_SLO_and_Alert_Baseline_v1.0.md)
 > · [OTel exporter, dashboards and SLO alerts](docs/build-brds/delta/39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md)
 > · [Backup and restore test](docs/build-brds/delta/40_Backup_and_Restore_Test_v1.0.md)
-> · [Incident and DR runbooks](docs/build-brds/delta/41_Incident_Response_and_DR_Runbooks_v1.0.md).
+> · [Incident and DR runbooks](docs/build-brds/delta/41_Incident_Response_and_DR_Runbooks_v1.0.md)
+> · [Phase 0 Gate 0 review](docs/build-brds/delta/42_Phase_0_Gate_0_Review_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)

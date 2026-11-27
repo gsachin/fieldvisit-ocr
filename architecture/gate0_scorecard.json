@@ -1,0 +1,32 @@
+{
+  "version": "1.0",
+  "gate": "Gate 0",
+  "review_date": "2026-11-26",
+  "thresholds": {
+    "go_percent": 90,
+    "conditional_percent": 75
+  },
+  "areas": {
+    "decisions": {"weight": 15, "score": 0, "status": "red", "evidence": "All 14 production ADRs remain proposed; D-01/D-02/D-04/D-07 remain unsigned"},
+    "contracts": {"weight": 15, "score": 10, "status": "amber", "evidence": "OpenAPI snapshot and 22-event design exist; P0-02/P0-03 remain in progress"},
+    "architecture": {"weight": 15, "score": 15, "status": "green", "evidence": "Module boundaries enforced; architecture checker passes with zero new violations"},
+    "security_privacy": {"weight": 20, "score": 14, "status": "amber", "evidence": "Threat/DPIA/AV/CDR/PII/secrets/code controls exist; critical legal sign-off and live controls remain open"},
+    "data": {"weight": 10, "score": 8, "status": "green", "evidence": "SoR ownership, migration rehearsal, templates and synthetic dry-run are verified"},
+    "delivery": {"weight": 15, "score": 8, "status": "red", "evidence": "IaC/pipeline/SLI/backup procedures pass locally; staging deploy and managed-cloud restore are not live"},
+    "governance": {"weight": 10, "score": 5, "status": "amber", "evidence": "Backlog exists; P0-29 RACI/risk register and P0-30 pilot plan are not recorded yet"}
+  },
+  "critical_items": [
+    {"id": "PD-SIGNOFF", "status": "open", "reason": "Production decisions PD-01-PD-14 are unsigned"},
+    {"id": "BUSINESS-SIGNOFF", "status": "open", "reason": "Critical business decisions D-01/D-02/D-04/D-07 are unsigned"},
+    {"id": "STAGING-DEPLOY", "status": "open", "reason": "No live staging deployment or managed-cloud restore evidence"},
+    {"id": "CONTRACT-FREEZE", "status": "open", "reason": "P0-02/P0-03 remain in progress"}
+  ],
+  "decision": "NO-GO",
+  "remediation": [
+    "Obtain signed production and business decisions",
+    "Complete API/event contract freeze and breaking-change evidence",
+    "Obtain client accounts and demonstrate staging deploy plus managed-cloud restore",
+    "Complete P0-29 RACI/risk register and P0-30 pilot plan",
+    "Re-run Gate 0 after the four critical items are closed"
+  ]
+}
