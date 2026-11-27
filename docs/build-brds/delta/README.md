@@ -53,6 +53,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 42 Phase 0 Gate 0 Review — evidence scorecard and NO-GO decision | [`42_Phase_0_Gate_0_Review_v1.0.md`](42_Phase_0_Gate_0_Review_v1.0.md) | [`42_Phase_0_Gate_0_Review_v1.0.docx`](42_Phase_0_Gate_0_Review_v1.0.docx) |
 | 43 Backlog, RACI and Risk Register — 149-row governance, 9 RACI workstreams and 10 owned risks | [`43_Backlog_RACI_and_Risk_Register_v1.0.md`](43_Backlog_RACI_and_Risk_Register_v1.0.md) | [`43_Backlog_RACI_and_Risk_Register_v1.0.docx`](43_Backlog_RACI_and_Risk_Register_v1.0.docx) |
 | 44 Pilot Plan and Device Matrix — 10 engineers, 5 devices, 200 tickets and exit metrics | [`44_Pilot_Plan_and_Device_Matrix_v1.0.md`](44_Pilot_Plan_and_Device_Matrix_v1.0.md) | [`44_Pilot_Plan_and_Device_Matrix_v1.0.docx`](44_Pilot_Plan_and_Device_Matrix_v1.0.docx) |
+| 45 Phase 0 Code Completeness Audit — task-level DOD versus code evidence, bounded scope and Gate 0 | [`45_Phase_0_Code_Completeness_Audit_v1.0.md`](45_Phase_0_Code_Completeness_Audit_v1.0.md) | [`45_Phase_0_Code_Completeness_Audit_v1.0.docx`](45_Phase_0_Code_Completeness_Audit_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

@@ -58,12 +58,13 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | P0-30 committed locally — no push |
-| Working tree | Clean after the P0-30 local commit |
+| Current HEAD | Doc 45 committed locally — no push |
+| Working tree | Clean after the Doc 45 local commit |
 | Last completed | P0-30 — Pilot plan and device matrix |
 | Next task | External Gate 0 re-entry — close critical decisions and staging activation |
 | Last verification | 27 Nov 2026 at P0-30: 10 engineers; 5 devices; 200 tickets; 9 exit metrics; 5 pilot-plan tests pass; pilot execution remains pending |
-| Planning artifacts | Docs 07–44 created; DOCX present for Docs 00–44; index and README links current |
+| Code audit | Doc 45 at `1d3e7f0`: 28/31 Phase 0 rows Done, 14 code-verified, 14 design/spike/scaffold/baseline, 3 open; Gate 0 NO-GO |
+| Planning artifacts | Docs 07–45 created; DOCX present for Docs 00–45; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
@@ -159,9 +160,9 @@ lang: en-IN
 | P0-05 | CI module-boundary checks | DevOps | P0-04 | Done | Doc 18; checker, baseline, 3 tests and GitHub Actions |
 | P0-06 | Contract test harness | QA / Backend | P0-02 | Done | Doc 19; OpenAPI snapshot, consumer manifest, Android parity, 11 tests |
 | P0-07A | Observability baseline | SRE | P0-04 | Done | Doc 20; request ID, JSON logs, `/metrics`, trace context |
-| P0-07B | OTel exporter, dashboards and SLO alerts | SRE | P0-07A, P0-23, P0-25 | Done | Doc 39; SLI metrics + OTLP exporter; 6-panel Grafana; PrometheusRule + Alertmanager; live metrics verified; 147 backend / 56 harness |
-| P0-08 | Android module scaffold | Android lead | P0-04 | Done | Doc 21; 21 modules, theme moved, strict rules, app build + 30 tests |
-| P0-09 | Android secure session, endpoint and pinning | Android / Security | P0-08 | Done | Doc 22; Keystore cipher, 401 clear, allow-list, pinning hook, 35 tests |
+| P0-07B | OTel exporter, dashboards and SLO alerts | SRE | P0-07A, P0-23, P0-25 | Done | Doc 39; SLI metrics + OTLP exporter; 6-panel Grafana; PrometheusRule + Alertmanager; live metrics verified; 147 backend / 80 harness |
+| P0-08 | Android module scaffold | Android lead | P0-04 | Done | Doc 21; 21 modules, theme moved, strict rules, app build + 42 tests (feature migration pending) |
+| P0-09 | Android secure session, endpoint and pinning | Android / Security | P0-08 | Done | Doc 22; Keystore cipher, 401 clear, allow-list, pinning hook, 42 Android tests |
 | P0-10 | Android offline action-graph spike | Android lead | P0-08 | Done | Doc 23; pure-Kotlin graph, retry, pause, conflict; 7 tests |
 | P0-11 | Dashboard layer boundaries | Frontend lead | P0-04 | Done | Doc 24; domain/infrastructure/ui moved; 34-edge ratchet; Next build passes |
 | P0-12 | Dashboard session and BFF spec | Frontend / Security | P0-11 | Done | Doc 25; cookie policy, BFF identity mode, proxy headers |
@@ -171,7 +172,7 @@ lang: en-IN
 | P0-16 | AV/CDR pipeline design and spike | Security / Backend | P0-14 | Done | Doc 29; scan, image/PDF CDR, audit; 127 backend tests |
 | P0-17 | PII log and repository scan | Security / DevOps | P0-14 | Done | Doc 30; scanner over 475 files / 0 findings; pre-commit + CI; 4 scanner tests |
 | P0-18 | Secrets and KMS design | Security / SRE | P0-14 | Done | Doc 31; commit `5e2e04f`; provider contract; production guard; migration 0002; HMAC key ID/rotation; 11 focused tests; 133 backend tests pass |
-| P0-19 | Verification-code control design | Security / Backend | P0-14 | Done | Doc 32; five-attempt policy; ticket/actor/IP rate limits; audit key ID; unknown-key cutover test; 138 backend tests |
+| P0-19 | Verification-code control design | Security / Backend | P0-14 | Done | Doc 32; five-attempt policy; ticket/actor/IP rate limits; audit key ID; unknown-key cutover test; 147 backend tests |
 | P0-20 | System-of-record and migration matrix | Architect / Data | P0-02 | Done | Doc 33; `architecture/table_ownership.json`; 22/22 owned; 13 planned; checker + 5 tests; 0001→0002→base→head rehearsal; Alembic no drift |
 | P0-21 | Master-data templates | Data / BA | P0-20 | Done | Doc 34; 6 datasets / 14 synthetic rows; field manifest; validator + 5 tests; CI; gates D-02/D-05/R1.2/INV-06 |
 | P0-22 | Import dry run on production-like data | Data / Backend | P0-21 | Done | Doc 35; 18,050 rows; 205 intentional rejects/210 errors; 0 unexplained; clean 0 rejects; staging/rollback removed; harness + 5 tests |
@@ -472,6 +473,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-07B OTel/dashboards/alerts Doc 39; SLI metrics + OTLP exporter; 6-panel Grafana; PrometheusRule + Alertmanager; live metrics verified; 147 backend / 56 harness; DISC-052 closed, DISC-054/055 captured; next P0-26 | PO |
 | 26 Nov 2026 | 1.0 | P0-26 backup/restore drill Doc 40; PG16 PITR RTO 0.918 s / RPO 0.099 s; A=10/B=0; checksum match; object version restore; cleanup; 60 harness tests; DISC-056 captured; next P0-27 | PO |
 | 27 Nov 2026 | 1.0 | P0-30 committed locally; Doc 44, 10 engineers, 5 devices, 200 tickets, 9 exit metrics and 5 tests; pilot execution external; next Gate 0 re-entry | PO |
+| 27 Nov 2026 | 1.0 | Doc 45 code completeness audit at `1d3e7f0`; 28/31 Phase 0 rows Done; 14 code-verified and 14 design/spike/scaffold/baseline; Gate 0 NO-GO; stale test counts refreshed; next Gate 0 re-entry | PO |
 
 ## 8.1 Update protocol
 

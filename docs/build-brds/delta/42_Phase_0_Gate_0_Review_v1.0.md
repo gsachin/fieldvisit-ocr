@@ -95,3 +95,11 @@ Gate 0 may be reconsidered when:
 - `python3 scripts/check_gate0_scorecard.py` — 60% — NO-GO.
 - `pytest scripts/tests/test_gate0_scorecard.py` — 5 tests.
 - Repeated scorecard validation does not convert a missing external decision into a pass.
+
+# 9. Post-review update (27 November 2026)
+
+P0-29 and P0-30 were completed after this review. Their evidence is now recorded in [Doc 43](43_Backlog_RACI_and_Risk_Register_v1.0.md) and [Doc 44](44_Pilot_Plan_and_Device_Matrix_v1.0.md), and [Doc 45](45_Phase_0_Code_Completeness_Audit_v1.0.md) records a code-level completeness audit at `1d3e7f0`.
+
+This addendum does not retroactively re-score the review. The 60% score and the **NO-GO** decision stand. The governance evidence string in `architecture/gate0_scorecard.json` records that P0-29/P0-30 are now evidenced; the area score remains 5 until the re-entry review.
+
+Re-entry condition 3 (P0-29/P0-30 completed) is satisfied. Conditions 1, 2 and 4 remain open: signed decisions, contract freeze and a staging deployment with managed-cloud restore. Condition 5 (score at least 90% with no open critical item) is assessed only at re-entry.

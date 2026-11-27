@@ -203,9 +203,9 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 40 Backup and Restore Test | `40_Backup_and_Restore_Test_v1.0.md` | `40_Backup_and_Restore_Test_v1.0.docx` |
 | 41 Incident Response and DR Runbooks | `41_Incident_Response_and_DR_Runbooks_v1.0.md` | `41_Incident_Response_and_DR_Runbooks_v1.0.docx` |
 | 42 Phase 0 Gate 0 Review | `42_Phase_0_Gate_0_Review_v1.0.md` | `42_Phase_0_Gate_0_Review_v1.0.docx` |
-| 43 Phase 0 Gate 1 Review | `43_Phase_0_Gate_1_Review_v1.0.md` | `43_Phase_0_Gate_1_Review_v1.0.docx` |
 | 43 Backlog, RACI and Risk Register | `43_Backlog_RACI_and_Risk_Register_v1.0.md` | `43_Backlog_RACI_and_Risk_Register_v1.0.docx` |
 | 44 Pilot Plan and Device Matrix | `44_Pilot_Plan_and_Device_Matrix_v1.0.md` | `44_Pilot_Plan_and_Device_Matrix_v1.0.docx` |
+| 45 Phase 0 Code Completeness Audit | `45_Phase_0_Code_Completeness_Audit_v1.0.md` | `45_Phase_0_Code_Completeness_Audit_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -221,7 +221,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by twenty-nine documents:
+The review and design are complete. Execution is controlled by thirty documents:
 
 | Document | Purpose |
 |---|---|
@@ -261,9 +261,9 @@ The review and design are complete. Execution is controlled by twenty-nine docum
 | [40 Backup and Restore Test](40_Backup_and_Restore_Test_v1.0.md) | Local PostgreSQL PITR (0.918 s RTO), object version restore, checksums and cleanup evidence |
 | [41 Incident Response and DR Runbooks](41_Incident_Response_and_DR_Runbooks_v1.0.md) | Severity, incident roles, communications, 11 service runbooks and tiered DR/failback |
 | [42 Phase 0 Gate 0 Review](42_Phase_0_Gate_0_Review_v1.0.md) | 60% NO-GO scorecard, critical blockers and remediation/re-entry criteria |
-| 43 Phase 0 Gate 1 Review | `43_Phase_0_Gate_1_Review_v1.0.md` | `43_Phase_0_Gate_1_Review_v1.0.docx` |
 | [43 Backlog, RACI and Risk Register](43_Backlog_RACI_and_Risk_Register_v1.0.md) | 149-row governance, nine RACI workstreams and ten owned risks |
 | [44 Pilot Plan and Device Matrix](44_Pilot_Plan_and_Device_Matrix_v1.0.md) | 10 engineers, five device profiles, 200 tickets and exit/stop criteria |
+| [45 Phase 0 Code Completeness Audit](45_Phase_0_Code_Completeness_Audit_v1.0.md) | Code-level DOD audit: 28/31 Done, 14 code-verified, 14 bounded; Gate 0 NO-GO |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 
