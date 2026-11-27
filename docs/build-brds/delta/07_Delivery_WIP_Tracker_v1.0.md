@@ -58,24 +58,24 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | P0-23 committed locally — no push (follows `6864709`) |
-| Working tree | Clean after the P0-23 local commit |
-| Last completed | P0-23 — Infrastructure as code and environments |
-| Next task | P0-24 — CI/CD pipeline and gates |
-| Last verification | 26 Nov 2026 at P0-23: 138 backend tests, 41 harness tests (incl. 6 infrastructure tests), 4 environment roots / 5 Terraform modules, Terraform fmt and validate for bootstrap and all environments, 18,050-row dry run (205 intentional rejects / 0 unexplained), 6 template datasets, ownership 22/22, migration rehearsal + Alembic no-drift, 6 dashboard Vitest, 1 axe smoke, 35 Android unit tests; PII scan 558 files / 0 findings; architecture, OpenAPI, consumer and parity checks and dashboard lint/typecheck/build pass |
-| Planning artifacts | Docs 07–36 created; DOCX present for Docs 00–36; index and README links current |
+| Current HEAD | P0-24 committed locally — no push (follows `2277c6f`) |
+| Working tree | Clean after the P0-24 local commit |
+| Last completed | P0-24 — CI/CD pipeline and gates |
+| Next task | P0-25 — SLO and alert baseline |
+| Last verification | 26 Nov 2026 at P0-24: 138 backend tests, 47 harness tests (incl. 6 release-pipeline tests), 4 workflows / 2 images / 1 Helm chart, backend and dashboard images built, Helm lint + 391-line render, Android unit tests + debug assemble, 4 infrastructure environments, 18,050-row dry run, 6 template datasets, ownership 22/22, migration rehearsal + Alembic no-drift, 6 dashboard Vitest, 1 axe smoke, 35 Android unit tests; PII scan 586 files / 0 findings; architecture, OpenAPI, consumer and parity checks and dashboard lint/typecheck/build pass |
+| Planning artifacts | Docs 07–37 created; DOCX present for Docs 00–37; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **In progress — Sprint 0** |
 | WBS tasks | **108** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **44 / 2 / 3 / 18 / 27 / 14** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **45 / 2 / 3 / 18 / 26 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Handoff:** start the next session at **P0-24** in §3.7. Read Doc 36 (environments and Terraform), Doc 06 §9.1 (CI/CD gates), Doc 20 (observability), Doc 33 and the existing `.github/workflows/architecture.yml`. Build the CI/CD pipeline and gates with OIDC, signed images, migration jobs, environment promotion and rollback. Do not start P0-25 until P0-24 has evidence in this tracker.
+**Handoff:** start the next session at **P0-25** in §3.7. Read Doc 37 (pipeline), Doc 36 (environments), Doc 06 §6.5/§6.11, Doc 20 (observability) and Doc 08 ADR-009. Define per-service SLIs/SLOs, error budgets, dashboards and alert routes. Do not start P0-26 until P0-25 has evidence in this tracker.
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. Feature code remains bounded to the Sprint 0 spikes and controls. The 44 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline, the threat model, the DPIA, the AV/CDR pipeline, the PII/credential scan, P0-18 secrets/KMS controls, P0-19 verification-code controls, P0-20 table ownership/migration controls, P0-21 master-data templates, the P0-22 production-like dry run and the P0-23 infrastructure baseline. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. Feature code remains bounded to the Sprint 0 spikes and controls. The 45 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline, the threat model, the DPIA, the AV/CDR pipeline, the PII/credential scan, P0-18 secrets/KMS controls, P0-19 verification-code controls, P0-20 table ownership/migration controls, P0-21 master-data templates, the P0-22 production-like dry run, the P0-23 infrastructure baseline and the P0-24 CI/CD pipeline. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -90,14 +90,14 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 20 | 2 | 0 | 0 | 9 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 21 | 2 | 0 | 0 | 8 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
 | **W11** — Parked follow-ups (see §10) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **Total** | **108** | **44** | **2** | **3** | **18** | **27** | **14** |
+| **Total** | **108** | **45** | **2** | **3** | **18** | **26** | **14** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -176,7 +176,7 @@ lang: en-IN
 | P0-21 | Master-data templates | Data / BA | P0-20 | Done | Doc 34; 6 datasets / 14 synthetic rows; field manifest; validator + 5 tests; CI; gates D-02/D-05/R1.2/INV-06 |
 | P0-22 | Import dry run on production-like data | Data / Backend | P0-21 | Done | Doc 35; 18,050 rows; 205 intentional rejects/210 errors; 0 unexplained; clean 0 rejects; staging/rollback removed; harness + 5 tests |
 | P0-23 | Infrastructure as code and environments | SRE | P0-04 | Done | Doc 36; 4 envs; 5 modules + bootstrap; manifest/checker + 6 tests; Terraform fmt/validate; CI infrastructure job; no cloud apply |
-| P0-24 | CI/CD pipeline and gates | SRE | P0-23 | Todo | Build, test, scan, sign, deploy, rollback |
+| P0-24 | CI/CD pipeline and gates | SRE | P0-23 | Done | Doc 37; 4 workflows; 2 images built; SBOM/Trivy/cosign; Helm/OIDC deploy; migration hook; rollback; Android CI; policy checker + 6 tests |
 | P0-25 | SLO and alert baseline | SRE | P0-07 | Todo | Per-service SLI/SLO; error-budget alerts |
 | P0-26 | Backup and restore test | SRE / DBA | P0-23 | Todo | PITR; object storage; evidence |
 | P0-27 | Incident and DR runbooks | SRE / Security | P0-26 | Todo | Severity, escalation, failover, comms |
@@ -296,7 +296,8 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 34 — Master-Data Templates and Import Spec | Done | `34_Master_Data_Templates_and_Import_Spec_v1.0.md`; 6 datasets, field manifest, validator and decision gates |
 | Doc 35 — Import Dry-Run Report | Done | `35_Import_Dry_Run_Report_v1.0.md`; 18,050-row production-like run, reconciliation, timing and rollback |
 | Doc 36 — Infrastructure as Code and Environments | Done | `36_Infrastructure_as_Code_and_Environments_v1.0.md`; 4 environments, Terraform modules, policy checker and CI validation |
-| DOCX builds 00–36 | Done | DOCX present for Docs 00–36; footer/TOC/A4 pattern per W0-04 |
+| Doc 37 — CI/CD Pipeline and Gates | Done | `37_CICD_Pipeline_and_Gates_v1.0.md`; image SBOM/scan/sign, Helm/OIDC deploy, migration hook, rollback and Android CI |
+| DOCX builds 00–37 | Done | DOCX present for Docs 00–37; footer/TOC/A4 pattern per W0-04 |
 | README and index links | Done | W0-06; four entry points linked |
 
 ---
@@ -383,7 +384,7 @@ These are items found during planning or code review that were not explicit line
 | DISC-036 | Existing attachments are not scanned or status-tagged; only new uploads pass the AV/CDR pipeline. | Legacy evidence could still carry malware or active content. | R1.1 backfill/quarantine; add scan_status and original evidence vault | Captured |
 | DISC-037 | The root README still reported 114 backend and 30 Android tests while the actual suites are 133 and 35; the WIP snapshot also carried the pre-P0-18 127-test baseline. | Stale evidence can misstate gate coverage. | README verified counts and this tracker refreshed at `5e2e04f` | Closed |
 | DISC-038 | Migration 0002 stamps `dev-hmac-v1` on legacy verification rows whose hashes were created with the former JWT-secret scheme; an unexpired pre-migration code cannot verify under the HMAC key ring and consumes an attempt. | A short cutover window can produce failed verifications and support questions. | P0-19 documents the cutover and adds a rollover/reissue test; the 15-minute TTL bounds exposure | Closed |
-| DISC-039 | Android unit tests and the Android app build are not wired into CI; only the boundary checker inspects Android. | Android regressions rely on local evidence and can merge unseen. | Add an Android build/test job to CI as part of P0-24 | Captured |
+| DISC-039 | Android unit tests and the Android app build are not wired into CI; only the boundary checker inspects Android. | Android regressions rely on local evidence and can merge unseen. | P0-24 adds an Android job running unit tests and debug assemble | Closed |
 | DISC-040 | The verification attempt limit defaults to 3 in `config.py`, the model and the API schema, while the Control Book §5 and ADR-013 specify 5 attempts. | The validation and lockout policy would not match the approved design. | P0-19 reconciles the default and updates the verification tests | Closed |
 | DISC-041 | Doc 31 §8 states that audit records the HMAC key ID, but the verification issue/verify audit payloads do not include `hmac_key_id`. | Key-rotation forensics cannot map an audit event to the key used. | P0-19 adds the non-secret key ID to verification audit metadata and tests it | Closed |
 | DISC-042 | Verification rate limits are in-memory and per process; a multi-worker or multi-replica deployment multiplies the effective limits, and the IP window uses the direct client address rather than a trusted-proxy value. | A production deployment could allow more attempts than the design states or mis-key the IP window. | Move counters to Redis or enforce at the API gateway and define trusted-proxy handling in P0-23/P0-24 | Captured |
@@ -394,8 +395,10 @@ These are items found during planning or code review that were not explicit line
 | DISC-047 | Opening stock has no ledger representation: `inventory_transactions` has no opening type or batch, and INV-06 signed adjustments are not built. | The template validates but opening balances cannot be committed through the product path. | Add an approved opening/signed-increase batch under INV-06 before P0-22 commit; template-only until then | Captured |
 | DISC-048 | P0-22 used a synthetic production-like extract because the real client extract is unavailable; the product import path (MST-08/AUD-05) and opening-stock commit (INV-06) were not exercised. | Real-data quality, transactional commit and rollback remain unproven. | Obtain the client extract and rerun; build MST-08/INV-06 before Gate 0 closure | Captured |
 | DISC-049 | No client AWS accounts, DNS, VPN, certificates or Terraform state buckets exist, and PD-02/06/07/09/11 are unsigned. | The validated IaC baseline cannot be planned or applied; P0-24/P0-26 have no live environment. | Obtain accounts, state buckets, admin CIDR and decision sign-off; run a dev plan/apply before Gate 0 | Captured |
+| DISC-050 | The backend container failed to import because `pypdf` was installed only in the local virtual environment, not `requirements.txt`. | The image would have crashed before serving traffic. | Added `pypdf>=6,<7`; rebuilt image imports 14 routes | Closed |
+| DISC-051 | Deploy, migration and rollback jobs are dormant until `DEPLOY_ENABLED`, AWS OIDC roles, an EKS cluster, namespace secrets, environment protection, a GHCR pull secret, canary and signature admission exist. | No end-to-end deployment or rollback has run. | Activate environments; run a dev deploy/rollback rehearsal; add canary/admission before production | Captured |
 
-**Discovery summary:** 49 items — 19 closed (already covered or implemented), 27 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+**Discovery summary:** 51 items — 21 closed (already covered or implemented), 27 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
 
 ---
 
@@ -414,7 +417,7 @@ These are items found during planning or code review that were not explicit line
 | 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
 | 10 | Unpark external blockers only when the §9 trigger is met | PO | Weekly ARB | §9 |
 | 11 | Expand Playwright role/flow and component tests | Frontend / QA | R1.1 | P0-13 follow-up |
-| 12 | Build the CI/CD pipeline and gates with OIDC, signed images, migration jobs and rollback | SRE / QA | Sprint 0 W3 | P0-23 |
+| 12 | Define per-service SLIs/SLOs, error budgets, dashboards and alert routes | SRE / QA | Sprint 0 W3 | P0-07 |
 
 **External blockers are parked in §9.** They are not active WIP and do not consume a WIP slot.
 
@@ -454,6 +457,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-21 master-data templates Doc 34; 6 datasets/14 synthetic rows; field manifest + validator + 5 tests in CI; gates D-02/D-05/R1.2/INV-06; DISC-047 captured; next P0-22 | PO |
 | 26 Nov 2026 | 1.0 | P0-22 production-like dry run Doc 35; 18,050 rows; 205 intentional rejects/210 errors; 0 unexplained; clean run 0 rejects; staging/rollback removed; harness + 5 tests; DISC-048 captured; next P0-23 | PO |
 | 26 Nov 2026 | 1.0 | P0-23 infrastructure baseline Doc 36; 4 envs / 5 modules + bootstrap; manifest checker + 6 tests; Terraform fmt/validate; CI infrastructure job; no apply; DISC-049 captured; next P0-24 | PO |
+| 26 Nov 2026 | 1.0 | P0-24 CI/CD pipeline Doc 37; 4 workflows; 2 images built; SBOM/Trivy/cosign; Helm/OIDC deploy; migration hook; rollback; Android CI; policy + 6 tests; DISC-039/050 closed, DISC-051 captured; next P0-25 | PO |
 
 ## 8.1 Update protocol
 
@@ -489,7 +493,7 @@ These tasks are waiting on a client, legal or stakeholder action. They are remov
 | W4-04B | Run Phase 0 kickoff | Delivery Lead | Client/squad date | 26 Nov 2026 | Date and attendee list confirmed |
 | W4-05 | Confirm client SMEs and UAT calendar | PO | Client | 26 Nov 2026 | Named SMEs and dates confirmed |
 
-**Parked external count:** 9. **Active WIP:** 94 tasks — 44 Done, 2 In progress, 3 Ongoing, 18 Blocked, 27 Todo. The 9 external tasks remain in the total of 108 and are reviewed at the weekly ARB by ageing and owner.
+**Parked external count:** 9. **Active WIP:** 94 tasks — 45 Done, 2 In progress, 3 Ongoing, 18 Blocked, 26 Todo. The 9 external tasks remain in the total of 108 and are reviewed at the weekly ARB by ageing and owner.
 
 ---
 

@@ -1,0 +1,16 @@
+Anita platform released as {{ .Release.Name }} in the {{ .Release.Namespace }} namespace.
+
+Before the first release, create these secrets in the namespace:
+  - {{ .Values.backend.secretName }} (DATABASE_URL, JWT_SECRET, SERVICE_API_KEY,
+    HMAC_ACTIVE_KEY_ID, HMAC_ACTIVE_SECRET, LLM_API_KEY and provider credentials)
+  - {{ .Values.dashboard.secretName }} (JWT_SECRET, SERVICE_API_KEY and
+    WORKLOAD_IDENTITY_TOKEN where used)
+
+The pre-install/pre-upgrade hook runs `{{ join " " .Values.backend.migration.command }}`
+with the backend image. A failed migration aborts the release.
+
+{{- if .Values.ingress.enabled }}
+Ingress host: {{ .Values.ingress.host }}
+{{- else }}
+Ingress is disabled. Use kubectl port-forward or enable ingress with a host.
+{{- end }}

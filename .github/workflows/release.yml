@@ -1,0 +1,165 @@
+name: Release pipeline
+
+on:
+  workflow_run:
+    workflows: ["Architecture boundaries"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Release guard
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show release source
+        run: echo "Release source ${{ github.event.workflow_run.head_sha || github.sha }}"
+
+  backend-image:
+    name: Backend image
+    needs: guard
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      component: backend
+      context: backend
+      dockerfile: backend/Dockerfile
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+  dashboard-image:
+    name: Dashboard image
+    needs: guard
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      component: dashboard
+      context: dashboard
+      dockerfile: dashboard/Dockerfile
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+  deploy-dev:
+    name: Deploy dev
+    needs: [backend-image, dashboard-image]
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    environment: dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Deploy
+        uses: ./.github/actions/deploy
+        with:
+          environment: dev
+          role_arn: ${{ vars.AWS_ROLE_ARN }}
+          cluster_name: ${{ vars.EKS_CLUSTER_NAME }}
+          region: ${{ vars.AWS_REGION }}
+          namespace: ${{ vars.K8S_NAMESPACE }}
+          release: anita
+          chart_path: deploy/helm/anita-platform
+          backend_repository: ${{ needs.backend-image.outputs.image }}
+          backend_digest: ${{ needs.backend-image.outputs.digest }}
+          dashboard_repository: ${{ needs.dashboard-image.outputs.image }}
+          dashboard_digest: ${{ needs.dashboard-image.outputs.digest }}
+          smoke_url: ${{ vars.SMOKE_URL }}
+
+  deploy-test:
+    name: Deploy test
+    needs: deploy-dev
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    environment: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Deploy
+        uses: ./.github/actions/deploy
+        with:
+          environment: test
+          role_arn: ${{ vars.AWS_ROLE_ARN }}
+          cluster_name: ${{ vars.EKS_CLUSTER_NAME }}
+          region: ${{ vars.AWS_REGION }}
+          namespace: ${{ vars.K8S_NAMESPACE }}
+          release: anita
+          chart_path: deploy/helm/anita-platform
+          backend_repository: ${{ needs.backend-image.outputs.image }}
+          backend_digest: ${{ needs.backend-image.outputs.digest }}
+          dashboard_repository: ${{ needs.dashboard-image.outputs.image }}
+          dashboard_digest: ${{ needs.dashboard-image.outputs.digest }}
+          smoke_url: ${{ vars.SMOKE_URL }}
+
+  deploy-staging:
+    name: Deploy staging
+    needs: deploy-test
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Deploy
+        uses: ./.github/actions/deploy
+        with:
+          environment: staging
+          role_arn: ${{ vars.AWS_ROLE_ARN }}
+          cluster_name: ${{ vars.EKS_CLUSTER_NAME }}
+          region: ${{ vars.AWS_REGION }}
+          namespace: ${{ vars.K8S_NAMESPACE }}
+          release: anita
+          chart_path: deploy/helm/anita-platform
+          backend_repository: ${{ needs.backend-image.outputs.image }}
+          backend_digest: ${{ needs.backend-image.outputs.digest }}
+          dashboard_repository: ${{ needs.dashboard-image.outputs.image }}
+          dashboard_digest: ${{ needs.dashboard-image.outputs.digest }}
+          smoke_url: ${{ vars.SMOKE_URL }}
+
+  deploy-prod:
+    name: Deploy production
+    needs: deploy-staging
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    environment: prod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Deploy
+        uses: ./.github/actions/deploy
+        with:
+          environment: prod
+          role_arn: ${{ vars.AWS_ROLE_ARN }}
+          cluster_name: ${{ vars.EKS_CLUSTER_NAME }}
+          region: ${{ vars.AWS_REGION }}
+          namespace: ${{ vars.K8S_NAMESPACE }}
+          release: anita
+          chart_path: deploy/helm/anita-platform
+          backend_repository: ${{ needs.backend-image.outputs.image }}
+          backend_digest: ${{ needs.backend-image.outputs.digest }}
+          dashboard_repository: ${{ needs.dashboard-image.outputs.image }}
+          dashboard_digest: ${{ needs.dashboard-image.outputs.digest }}
+          smoke_url: ${{ vars.SMOKE_URL }}

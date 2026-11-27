@@ -72,6 +72,9 @@ jobs:
       - name: Check master-data templates
         run: python3 scripts/check_master_data_templates.py
 
+      - name: Check release pipeline policy
+        run: python3 scripts/check_release_pipeline.py
+
       - name: Check backend OpenAPI snapshot
         run: python3 scripts/check_openapi_contract.py --strict
 
@@ -110,6 +113,17 @@ jobs:
             terraform -chdir=infra/terraform/envs/$env init -backend=false -input=false
             terraform -chdir=infra/terraform/envs/$env validate
           done
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "3.16.4"
+
+      - name: Lint Helm chart
+        run: helm lint deploy/helm/anita-platform
+
+      - name: Render Helm chart
+        run: helm template anita deploy/helm/anita-platform --namespace anita > /tmp/anita-rendered.yaml
 
   dashboard:
     name: Dashboard lint, types, unit and build
@@ -191,3 +205,26 @@ jobs:
 
       - name: Run PII scan
         run: python3 scripts/check_pii.py --all
+
+  android:
+    name: Android build and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Run unit tests and assemble
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug --console=plain

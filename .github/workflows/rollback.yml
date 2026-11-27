@@ -1,0 +1,115 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to roll back
+        required: true
+        type: choice
+        options:
+          - dev
+          - test
+          - staging
+          - prod
+      revision:
+        description: Helm revision (blank uses the previous revision)
+        required: false
+        default: ""
+      reason:
+        description: Incident or change reason
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: rollback-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  rollback-dev:
+    name: Roll back dev
+    if: ${{ inputs.environment == 'dev' }}
+    environment: dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Roll back
+        uses: ./.github/actions/rollback
+        with:
+          environment: dev
+          role_arn: ${{ vars.AWS_ROLE_ARN }}
+          cluster_name: ${{ vars.EKS_CLUSTER_NAME }}
+          region: ${{ vars.AWS_REGION }}
+          namespace: ${{ vars.K8S_NAMESPACE }}
+          release: anita
+          revision: ${{ inputs.revision }}
+          reason: ${{ inputs.reason }}
+
+  rollback-test:
+    name: Roll back test
+    if: ${{ inputs.environment == 'test' }}
+    environment: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Roll back
+        uses: ./.github/actions/rollback
+        with:
+          environment: test
+          role_arn: ${{ vars.AWS_ROLE_ARN }}
+          cluster_name: ${{ vars.EKS_CLUSTER_NAME }}
+          region: ${{ vars.AWS_REGION }}
+          namespace: ${{ vars.K8S_NAMESPACE }}
+          release: anita
+          revision: ${{ inputs.revision }}
+          reason: ${{ inputs.reason }}
+
+  rollback-staging:
+    name: Roll back staging
+    if: ${{ inputs.environment == 'staging' }}
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Roll back
+        uses: ./.github/actions/rollback
+        with:
+          environment: staging
+          role_arn: ${{ vars.AWS_ROLE_ARN }}
+          cluster_name: ${{ vars.EKS_CLUSTER_NAME }}
+          region: ${{ vars.AWS_REGION }}
+          namespace: ${{ vars.K8S_NAMESPACE }}
+          release: anita
+          revision: ${{ inputs.revision }}
+          reason: ${{ inputs.reason }}
+
+  rollback-prod:
+    name: Roll back production
+    if: ${{ inputs.environment == 'prod' }}
+    environment: prod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Roll back
+        uses: ./.github/actions/rollback
+        with:
+          environment: prod
+          role_arn: ${{ vars.AWS_ROLE_ARN }}
+          cluster_name: ${{ vars.EKS_CLUSTER_NAME }}
+          region: ${{ vars.AWS_REGION }}
+          namespace: ${{ vars.K8S_NAMESPACE }}
+          release: anita
+          revision: ${{ inputs.revision }}
+          reason: ${{ inputs.reason }}

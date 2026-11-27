@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "anita.fullname" . }}-backend-config
+  labels:
+    {{- include "anita.labels" . | nindent 4 }}
+data:
+  ENVIRONMENT: {{ .Values.environment | quote }}
+  DATA_DIR: "/app/data"
+  ATTACHMENT_DIR: "/app/data/attachments"
+  AUTO_CREATE_TABLES: "false"
+  PYTHONDONTWRITEBYTECODE: "1"
+  {{- range $key, $value := .Values.backend.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

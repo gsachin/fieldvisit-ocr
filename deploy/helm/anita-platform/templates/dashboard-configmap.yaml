@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "anita.fullname" . }}-dashboard-config
+  labels:
+    {{- include "anita.labels" . | nindent 4 }}
+data:
+  API_BASE_URL: {{ printf "http://%s-backend:%v" (include "anita.fullname" .) .Values.backend.port | quote }}
+  JWT_ISSUER: {{ .Values.dashboard.jwtIssuer | quote }}
+  BFF_IDENTITY_MODE: {{ .Values.dashboard.identityMode | quote }}
+  SESSION_COOKIE: {{ .Values.dashboard.sessionCookie | quote }}
+  NODE_ENV: "production"
+  PORT: {{ .Values.dashboard.port | quote }}
+  HOSTNAME: "0.0.0.0"
+  {{- range $key, $value := .Values.dashboard.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}

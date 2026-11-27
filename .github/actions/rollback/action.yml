@@ -1,0 +1,76 @@
+name: Roll back Anita platform
+description: Roll back a Helm release to a previous revision
+
+inputs:
+  environment:
+    description: Environment name
+    required: true
+  role_arn:
+    description: AWS OIDC deploy role
+    required: true
+  cluster_name:
+    description: EKS cluster name
+    required: true
+  region:
+    description: AWS region
+    required: true
+  namespace:
+    description: Kubernetes namespace
+    required: true
+  release:
+    description: Helm release name
+    required: true
+  revision:
+    description: Target Helm revision; blank uses the previous revision
+    required: false
+    default: ""
+  reason:
+    description: Incident or change reason
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ inputs.role_arn }}
+        aws-region: ${{ inputs.region }}
+        role-session-name: anita-${{ inputs.environment }}-rollback
+
+    - name: Set up kubectl
+      uses: azure/setup-kubectl@v4
+      with:
+        version: v1.30.5
+
+    - name: Set up Helm
+      uses: azure/setup-helm@v4
+      with:
+        version: "3.16.4"
+
+    - name: Update kubeconfig
+      shell: bash
+      env:
+        CLUSTER_NAME: ${{ inputs.cluster_name }}
+        REGION: ${{ inputs.region }}
+      run: aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$REGION"
+
+    - name: Roll back with Helm
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        NAMESPACE: ${{ inputs.namespace }}
+        RELEASE: ${{ inputs.release }}
+        REVISION: ${{ inputs.revision }}
+        REASON: ${{ inputs.reason }}
+      run: |
+        set -euo pipefail
+        if [ -n "$REVISION" ]; then
+          target="$REVISION"
+        else
+          target="0"
+        fi
+        echo "Rolling back ${RELEASE} in ${ENVIRONMENT} to revision ${target}. Reason: ${REASON}"
+        helm rollback "$RELEASE" "$target" --namespace "$NAMESPACE" --wait --timeout 10m
+        kubectl rollout status "deployment/${RELEASE}-backend" --namespace "$NAMESPACE" --timeout=10m
+        kubectl rollout status "deployment/${RELEASE}-dashboard" --namespace "$NAMESPACE" --timeout=10m

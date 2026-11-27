@@ -1,0 +1,27 @@
+{{- if .Values.backend.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "anita.fullname" . }}-backend
+  labels:
+    {{- include "anita.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.backend.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "anita.backend.selectorLabels" . | nindent 6 }}
+{{- end }}
+---
+{{- if .Values.dashboard.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "anita.fullname" . }}-dashboard
+  labels:
+    {{- include "anita.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.dashboard.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "anita.dashboard.selectorLabels" . | nindent 6 }}
+{{- end }}
