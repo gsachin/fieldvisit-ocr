@@ -25,7 +25,7 @@ lang: en-IN
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 33 discoveries registered; task count expanded to 108 after technical, security, estimate, kickoff, observability, module-scaffold, secure-session, offline-spike, dashboard-layer, BFF and parked follow-up work |
+| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 34 discoveries registered; task count expanded to 108 after technical, security, estimate, kickoff, observability, module-scaffold, secure-session, offline-spike, dashboard-layer, BFF and parked follow-up work |
 
 ---
 
@@ -58,17 +58,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Planning artifacts | Docs 07–26 created; DOCX built and linked |
+| Planning artifacts | Docs 07–27 created; DOCX built and linked |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **In progress — Sprint 0** |
 | WBS tasks | **108** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **34 / 2 / 3 / 18 / 37 / 14** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **35 / 2 / 3 / 18 / 36 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 34 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec and the dashboard test baseline. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 35 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline and the threat model. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -83,14 +83,14 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 10 | 2 | 0 | 0 | 19 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 11 | 2 | 0 | 0 | 18 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
 | **W11** — Parked follow-ups (see §10) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **Total** | **108** | **34** | **2** | **3** | **18** | **37** | **14** |
+| **Total** | **108** | **35** | **2** | **3** | **18** | **36** | **14** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -159,7 +159,7 @@ lang: en-IN
 | P0-11 | Dashboard layer boundaries | Frontend lead | P0-04 | Done | Doc 24; domain/infrastructure/ui moved; 34-edge ratchet; Next build passes |
 | P0-12 | Dashboard session and BFF spec | Frontend / Security | P0-11 | Done | Doc 25; cookie policy, BFF identity mode, proxy headers |
 | P0-13 | Dashboard validation and test baseline | Frontend / QA | P0-11 | Done | Doc 26; Zod, Vitest, Playwright axe, ESLint; CI gates |
-| P0-14 | Threat model | Security | P0-02 | Todo | STRIDE; trust boundaries; abuse cases |
+| P0-14 | Threat model | Security | P0-02 | Done | Doc 27; 25 threats (1 critical, 16 high), register CSV |
 | P0-15 | DPIA and DPDP assessment | Security / Legal | P0-14 | Todo | Purpose, minimisation, retention, DSR |
 | P0-16 | AV/CDR pipeline design and spike | Security / Backend | P0-14 | Todo | Quarantine, scan, clean, reject, audit |
 | P0-17 | PII log and repository scan | Security / DevOps | P0-14 | Todo | Pre-commit and CI checks; no customer data |
@@ -279,6 +279,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 24 — Dashboard Layer Boundaries | Done | `24_Dashboard_Layer_Boundaries_v1.0.md`; Next build; 35 baseline edges |
 | Doc 25 — Dashboard Session and BFF Spec | Done | `25_Dashboard_Session_BFF_Spec_v1.0.md`; session policy + BFF mode |
 | Doc 26 — Dashboard Validation and Test Baseline | Done | `26_Dashboard_Validation_Test_Baseline_v1.0.md`; 6 Vitest + 1 axe |
+| Doc 27 — Threat Model | Done | `27_Threat_Model_v1.0.md`; 25 threats + CSV register |
 | DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
 | README and index links | Done | W0-06; four entry points linked |
 
@@ -361,8 +362,9 @@ These are items found during planning or code review that were not explicit line
 | DISC-031 | Dashboard routes/actions still import infrastructure directly; feature pages remain in `app/`. | A green layer check does not mean the dashboard is cleanly layered. | P0-11 follow-up: application use cases and feature migration; burn down 35 baseline edges | Captured |
 | DISC-032 | Dashboard BFF still defaults to the static service key and lacks idle timeout, revocation, CSRF token and record-level attachment authorization. | The pilot posture could be mistaken for production. | P0-12 follow-up; IAM/GW-04; R1.1 | Captured |
 | DISC-033 | Axe covers only the login page; component/role-flow tests are still missing, and ESLint 8 dev tooling has advisories. | A green baseline could be mistaken for full UI coverage. | P0-13 follow-up: RTL/MSW, role Playwright flows, ESLint 9 | Captured |
+| DISC-034 | Threat model records 25 threats: 1 critical, 16 high, 8 medium; 24 open. | The critical T-01 self-verification path remains until R1.1. | Doc 27 register; Gate 0/R1.1 treatments | Captured |
 
-**Discovery summary:** 33 items — 11 closed (already covered or documented), 19 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+**Discovery summary:** 34 items — 11 closed (already covered or documented), 20 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
 
 ---
 
@@ -377,7 +379,7 @@ These are items found during planning or code review that were not explicit line
 | 5 | Configure OTel exporter and dashboards | SRE | Sprint 0 W3–W4 | P0-07B |
 | 6 | Wire offline queue into Room/WorkManager | Android lead | R1.1 | P0-10 follow-up |
 | 7 | Migrate dashboard page data/actions into application use cases | Frontend lead | R1.1 | P0-11 follow-up |
-| 8 | Complete threat model and DPIA | Security | Sprint 0 W1–W2 | P0-14/P0-15 |
+| 8 | Complete DPIA and data-flow map | Security / Legal | Sprint 0 W2 | P0-15 |
 | 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
 | 10 | Unpark external blockers only when the §9 trigger is met | PO | Weekly ARB | §9 |
 | 11 | Expand Playwright role/flow and component tests | Frontend / QA | R1.1 | P0-13 follow-up |
@@ -407,6 +409,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-11 dashboard layers Doc 24; Next build; 35-edge ratchet; snapshot 32 done / 39 todo / 14 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-12 dashboard session/BFF Doc 25; Next build; snapshot 33 done / 38 todo / 14 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-13 dashboard validation/test baseline Doc 26; snapshot 34 done / 37 todo / 14 parked | PO |
+| 26 Nov 2026 | 1.0 | P0-14 threat model Doc 27; 25 threats; snapshot 35 done / 36 todo / 14 parked | PO |
 
 ## 8.1 Update protocol
 

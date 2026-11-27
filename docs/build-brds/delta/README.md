@@ -35,6 +35,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 24 Dashboard Layer Boundaries — domain/infrastructure/UI ratchet | [`24_Dashboard_Layer_Boundaries_v1.0.md`](24_Dashboard_Layer_Boundaries_v1.0.md) | [`24_Dashboard_Layer_Boundaries_v1.0.docx`](24_Dashboard_Layer_Boundaries_v1.0.docx) |
 | 25 Dashboard Session and BFF Spec — cookie, identity, CSRF | [`25_Dashboard_Session_BFF_Spec_v1.0.md`](25_Dashboard_Session_BFF_Spec_v1.0.md) | [`25_Dashboard_Session_BFF_Spec_v1.0.docx`](25_Dashboard_Session_BFF_Spec_v1.0.docx) |
 | 26 Dashboard Validation and Test Baseline — Zod/Vitest/axe/ESLint | [`26_Dashboard_Validation_Test_Baseline_v1.0.md`](26_Dashboard_Validation_Test_Baseline_v1.0.md) | [`26_Dashboard_Validation_Test_Baseline_v1.0.docx`](26_Dashboard_Validation_Test_Baseline_v1.0.docx) |
+| 27 Threat Model — STRIDE, abuse cases and risk register | [`27_Threat_Model_v1.0.md`](27_Threat_Model_v1.0.md) | [`27_Threat_Model_v1.0.docx`](27_Threat_Model_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 
