@@ -5,17 +5,20 @@ import { redirect } from "next/navigation";
 
 import { ApiError, apiPost } from "@/infrastructure/api";
 import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import { decisionSchema } from "@/domain/schemas";
 import type { Ticket } from "@/domain/types";
 
 export async function decideTicketAction(formData: FormData) {
   const session = await requireRole(APPROVER_ROLES);
   const ticketId = String(formData.get("ticketId") ?? "");
-  const decision = String(formData.get("decision") ?? "");
-  const comment = String(formData.get("comment") ?? "").trim();
-
-  if (!ticketId || !["approve", "reject", "return"].includes(decision)) {
+  const parsed = decisionSchema.safeParse({
+    decision: String(formData.get("decision") ?? ""),
+    comment: String(formData.get("comment") ?? ""),
+  });
+  if (!ticketId || !parsed.success) {
     redirect("/tickets?error=The%20decision%20was%20not%20valid.");
   }
+  const { decision, comment } = parsed.data;
   if (decision === "return" && !comment) {
     redirect(
       `/tickets/${ticketId}?error=${encodeURIComponent("Add a note explaining what needs correction.")}`,

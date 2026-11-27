@@ -186,6 +186,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 23 Android Offline Action Graph | `23_Android_Offline_Action_Graph_v1.0.md` | `23_Android_Offline_Action_Graph_v1.0.docx` |
 | 24 Dashboard Layer Boundaries | `24_Dashboard_Layer_Boundaries_v1.0.md` | `24_Dashboard_Layer_Boundaries_v1.0.docx` |
 | 25 Dashboard Session and BFF Specification | `25_Dashboard_Session_BFF_Spec_v1.0.md` | `25_Dashboard_Session_BFF_Spec_v1.0.docx` |
+| 26 Dashboard Validation and Test Baseline | `26_Dashboard_Validation_Test_Baseline_v1.0.md` | `26_Dashboard_Validation_Test_Baseline_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -201,7 +202,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by nineteen documents:
+The review and design are complete. Execution is controlled by twenty documents:
 
 | Document | Purpose |
 |---|---|
@@ -224,6 +225,7 @@ The review and design are complete. Execution is controlled by nineteen document
 | [23 Android Offline Action Graph](23_Android_Offline_Action_Graph_v1.0.md) | Queue, dependency graph, retry, pause and conflict spike |
 | [24 Dashboard Layer Boundaries](24_Dashboard_Layer_Boundaries_v1.0.md) | Domain/infrastructure/UI scaffold and 35-edge CI ratchet |
 | [25 Dashboard Session and BFF Spec](25_Dashboard_Session_BFF_Spec_v1.0.md) | Cookie policy, BFF identity, CSRF, attachment proxy and revocation |
+| [26 Dashboard Validation and Test Baseline](26_Dashboard_Validation_Test_Baseline_v1.0.md) | Zod schemas, Vitest, Playwright axe, ESLint and CI gates |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

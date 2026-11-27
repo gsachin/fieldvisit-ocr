@@ -74,3 +74,69 @@ jobs:
 
       - name: Check backend OpenAPI and Android models
         run: python3 scripts/check_contract_parity.py
+
+  dashboard:
+    name: Dashboard lint, types, unit and build
+    runs-on: ubuntu-latest
+    env:
+      JWT_SECRET: ci-only-dashboard-secret
+      JWT_ISSUER: anita-field-service
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Install dashboard dependencies
+        working-directory: dashboard
+        run: npm ci
+
+      - name: Lint
+        working-directory: dashboard
+        run: npm run lint
+
+      - name: Typecheck
+        working-directory: dashboard
+        run: npm run typecheck
+
+      - name: Unit tests
+        working-directory: dashboard
+        run: npm test
+
+      - name: Build
+        working-directory: dashboard
+        run: npm run build
+
+  dashboard-a11y:
+    name: Dashboard axe smoke
+    runs-on: ubuntu-latest
+    env:
+      JWT_SECRET: ci-only-dashboard-secret
+      JWT_ISSUER: anita-field-service
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Install dashboard dependencies
+        working-directory: dashboard
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: dashboard
+        run: npx playwright install --with-deps chromium
+
+      - name: Run axe smoke
+        working-directory: dashboard
+        run: npm run test:e2e

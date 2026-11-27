@@ -6,15 +6,11 @@ import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
 import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { relativeAge } from "@/lib/format";
+import { TICKET_STATUSES, listQuerySchema } from "@/domain/schemas";
 import type { TicketList } from "@/domain/types";
 
-const STATUSES = [
-  "pending_approval",
-  "approved",
-  "in_progress",
-  "completed",
-] as const;
-type Status = (typeof STATUSES)[number] | "all";
+const STATUSES = TICKET_STATUSES;
+type Status = (typeof TICKET_STATUSES)[number] | "all";
 
 const FILTERS: { value: Status; label: string }[] = [
   { value: "pending_approval", label: "Pending approval" },
@@ -39,18 +35,16 @@ export default async function TicketsPage({
 }) {
   const session = await requireRole(APPROVER_ROLES);
   const params = await searchParams;
-  const requested = params.status ?? "pending_approval";
-  const status: Status =
-    requested === "all" || (STATUSES as readonly string[]).includes(requested)
-      ? (requested as Status)
-      : "pending_approval";
+  const query = listQuerySchema.safeParse(params);
+  const status: Status = query.success ? query.data.status : "pending_approval";
+  const limit = query.success ? query.data.limit : 100;
 
   let data: TicketList | null = null;
   let error: string | null = null;
   try {
     const filter = status === "all" ? "" : `&status=${status}`;
     data = await apiGet<TicketList>(
-      `/v1/tickets?limit=100${filter}`,
+      `/v1/tickets?limit=${limit}${filter}`,
       session.phone,
     );
   } catch (err) {

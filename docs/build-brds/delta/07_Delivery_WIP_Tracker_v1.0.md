@@ -25,7 +25,7 @@ lang: en-IN
 
 | Version | Date | Change |
 |---|---|---|
-| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 32 discoveries registered; task count expanded to 108 after technical, security, estimate, kickoff, observability, module-scaffold, secure-session, offline-spike, dashboard-layer, BFF and parked follow-up work |
+| 1.0 | 26 Nov 2026 | Created; baseline committed; ADR, decision, backlog and Phase 0 artifacts added; 33 discoveries registered; task count expanded to 108 after technical, security, estimate, kickoff, observability, module-scaffold, secure-session, offline-spike, dashboard-layer, BFF and parked follow-up work |
 
 ---
 
@@ -58,17 +58,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Planning artifacts | Docs 07–25 created; DOCX built and linked |
+| Planning artifacts | Docs 07–26 created; DOCX built and linked |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **In progress — Sprint 0** |
 | WBS tasks | **108** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **33 / 2 / 3 / 18 / 38 / 14** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **34 / 2 / 3 / 18 / 37 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 33 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold and the dashboard session/BFF spec. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 34 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec and the dashboard test baseline. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -83,14 +83,14 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 9 | 2 | 0 | 0 | 20 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 10 | 2 | 0 | 0 | 19 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
 | **W11** — Parked follow-ups (see §10) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **Total** | **108** | **33** | **2** | **3** | **18** | **38** | **14** |
+| **Total** | **108** | **34** | **2** | **3** | **18** | **37** | **14** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -158,7 +158,7 @@ lang: en-IN
 | P0-10 | Android offline action-graph spike | Android lead | P0-08 | Done | Doc 23; pure-Kotlin graph, retry, pause, conflict; 7 tests |
 | P0-11 | Dashboard layer boundaries | Frontend lead | P0-04 | Done | Doc 24; domain/infrastructure/ui moved; 34-edge ratchet; Next build passes |
 | P0-12 | Dashboard session and BFF spec | Frontend / Security | P0-11 | Done | Doc 25; cookie policy, BFF identity mode, proxy headers |
-| P0-13 | Dashboard validation and test baseline | Frontend / QA | P0-11 | Todo | ESLint, Zod, Vitest, Playwright, axe |
+| P0-13 | Dashboard validation and test baseline | Frontend / QA | P0-11 | Done | Doc 26; Zod, Vitest, Playwright axe, ESLint; CI gates |
 | P0-14 | Threat model | Security | P0-02 | Todo | STRIDE; trust boundaries; abuse cases |
 | P0-15 | DPIA and DPDP assessment | Security / Legal | P0-14 | Todo | Purpose, minimisation, retention, DSR |
 | P0-16 | AV/CDR pipeline design and spike | Security / Backend | P0-14 | Todo | Quarantine, scan, clean, reject, audit |
@@ -278,6 +278,7 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 23 — Android Offline Action Graph | Done | `23_Android_Offline_Action_Graph_v1.0.md`; 7 tests |
 | Doc 24 — Dashboard Layer Boundaries | Done | `24_Dashboard_Layer_Boundaries_v1.0.md`; Next build; 35 baseline edges |
 | Doc 25 — Dashboard Session and BFF Spec | Done | `25_Dashboard_Session_BFF_Spec_v1.0.md`; session policy + BFF mode |
+| Doc 26 — Dashboard Validation and Test Baseline | Done | `26_Dashboard_Validation_Test_Baseline_v1.0.md`; 6 Vitest + 1 axe |
 | DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
 | README and index links | Done | W0-06; four entry points linked |
 
@@ -337,7 +338,7 @@ These are items found during planning or code review that were not explicit line
 | DISC-008 | 598 dev-days excludes programme overhead and vendor costs. | Understated funding ask. | Backlog §1.2 adds 30–35% overhead | Closed |
 | DISC-009 | Identifier migration rehearsal and rollback are not separately estimated. | Uniqueness enforcement could fail on production data. | P0-20/P0-22; R11-01 migration test | Captured |
 | DISC-010 | Old ticket-type seeds need an explicit mapping to the D-01 catalogue. | Historical tickets could be mislabelled. | R11-02 migration map and snapshot | Captured |
-| DISC-011 | Dashboard has no ESLint, Zod, Vitest or Playwright baseline. | Regressions and unsafe input handling. | P0-13 baseline | Captured |
+| DISC-011 | Dashboard has no ESLint, Zod, Vitest or Playwright baseline. | Regressions and unsafe input handling. | P0-13 baseline | Closed |
 | DISC-012 | PII redaction is manual; no automated repository or log scan. | Customer data could enter git or logs. | P0-17 pre-commit and CI scan | Captured |
 | DISC-013 | Notification templates could leak phone/address or the code. | Privacy and verification bypass. | NTF-04 test: no code/PII in payload/log | Captured |
 | DISC-014 | Tenant isolation is not tested because the deployment is single-tenant. | A future shared model would be unsafe. | P0-14/P0-15 guardrail; PD-01 decision | Captured |
@@ -359,8 +360,9 @@ These are items found during planning or code review that were not explicit line
 | DISC-030 | Production certificate pins and the approved host list are deployment inputs; no pins are stored in the repository. | A release could ship unpinned if the gate is bypassed. | Release gate: `ANITA_CERT_PIN_HOST`, `ANITA_CERT_PIN_SHA256`; Doc 22 §5 | Captured |
 | DISC-031 | Dashboard routes/actions still import infrastructure directly; feature pages remain in `app/`. | A green layer check does not mean the dashboard is cleanly layered. | P0-11 follow-up: application use cases and feature migration; burn down 35 baseline edges | Captured |
 | DISC-032 | Dashboard BFF still defaults to the static service key and lacks idle timeout, revocation, CSRF token and record-level attachment authorization. | The pilot posture could be mistaken for production. | P0-12 follow-up; IAM/GW-04; R1.1 | Captured |
+| DISC-033 | Axe covers only the login page; component/role-flow tests are still missing, and ESLint 8 dev tooling has advisories. | A green baseline could be mistaken for full UI coverage. | P0-13 follow-up: RTL/MSW, role Playwright flows, ESLint 9 | Captured |
 
-**Discovery summary:** 32 items — 10 closed (already covered or documented), 19 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+**Discovery summary:** 33 items — 11 closed (already covered or documented), 19 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
 
 ---
 
@@ -378,7 +380,7 @@ These are items found during planning or code review that were not explicit line
 | 8 | Complete threat model and DPIA | Security | Sprint 0 W1–W2 | P0-14/P0-15 |
 | 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
 | 10 | Unpark external blockers only when the §9 trigger is met | PO | Weekly ARB | §9 |
-| 11 | Add dashboard Vitest/Zod/Playwright baseline | Frontend / QA | Sprint 0 W3 | P0-13 |
+| 11 | Expand Playwright role/flow and component tests | Frontend / QA | R1.1 | P0-13 follow-up |
 
 **External blockers are parked in §9.** They are not active WIP and do not consume a WIP slot.
 
@@ -404,6 +406,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-10 offline action graph Doc 23; 7 tests; follow-ups parked in §10; snapshot 31 done / 40 todo / 14 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-11 dashboard layers Doc 24; Next build; 35-edge ratchet; snapshot 32 done / 39 todo / 14 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-12 dashboard session/BFF Doc 25; Next build; snapshot 33 done / 38 todo / 14 parked | PO |
+| 26 Nov 2026 | 1.0 | P0-13 dashboard validation/test baseline Doc 26; snapshot 34 done / 37 todo / 14 parked | PO |
 
 ## 8.1 Update protocol
 

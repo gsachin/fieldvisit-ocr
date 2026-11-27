@@ -6,15 +6,19 @@ import { redirect } from "next/navigation";
 import { ApiError, apiPost } from "@/infrastructure/api";
 import { SESSION_COOKIE } from "@/infrastructure/auth";
 import { SESSION_ABSOLUTE_SECONDS, sessionCookieOptions } from "@/infrastructure/session-policy";
+import { loginSchema } from "@/domain/schemas";
 import type { LoginResponse } from "@/domain/types";
 
 export async function loginAction(formData: FormData) {
-  const phone = String(formData.get("phone") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-
-  if (!phone || !password) {
-    redirect("/login?error=Enter%20your%20phone%20number%20and%20password.");
+  const parsed = loginSchema.safeParse({
+    phone: String(formData.get("phone") ?? ""),
+    password: String(formData.get("password") ?? ""),
+  });
+  if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message ?? "Enter your phone number and password.";
+    redirect(`/login?error=${encodeURIComponent(message)}`);
   }
+  const { phone, password } = parsed.data;
 
   let data: LoginResponse | null = null;
   try {
