@@ -188,6 +188,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 25 Dashboard Session and BFF Specification | `25_Dashboard_Session_BFF_Spec_v1.0.md` | `25_Dashboard_Session_BFF_Spec_v1.0.docx` |
 | 26 Dashboard Validation and Test Baseline | `26_Dashboard_Validation_Test_Baseline_v1.0.md` | `26_Dashboard_Validation_Test_Baseline_v1.0.docx` |
 | 27 Threat Model | `27_Threat_Model_v1.0.md` | `27_Threat_Model_v1.0.docx` |
+| 28 DPIA and DPDP Assessment | `28_DPIA_and_DPDP_Assessment_v1.0.md` | `28_DPIA_and_DPDP_Assessment_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -203,7 +204,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by twenty-one documents:
+The review and design are complete. Execution is controlled by twenty-two documents:
 
 | Document | Purpose |
 |---|---|
@@ -228,6 +229,7 @@ The review and design are complete. Execution is controlled by twenty-one docume
 | [25 Dashboard Session and BFF Spec](25_Dashboard_Session_BFF_Spec_v1.0.md) | Cookie policy, BFF identity, CSRF, attachment proxy and revocation |
 | [26 Dashboard Validation and Test Baseline](26_Dashboard_Validation_Test_Baseline_v1.0.md) | Zod schemas, Vitest, Playwright axe, ESLint and CI gates |
 | [27 Threat Model](27_Threat_Model_v1.0.md) | 25-threat STRIDE register, abuse cases and treatments |
+| [28 DPIA and DPDP Assessment](28_DPIA_and_DPDP_Assessment_v1.0.md) | 14 processing activities, 14 privacy risks, DSR/breach/retention |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

@@ -1,0 +1,15 @@
+ID,Risk,Data Subjects,Impact,Likelihood,Score,Rating,Control,Treatment,Owner,Gate,Status
+P-01,"Over-collection of photos, GPS and voice beyond the service need",Customers; engineers,4,3,12,High,Purpose/field-level data map; optional capture; consent,Minimise fields; default voice off; review at Gate 0,Security / Service,P0-15/P0-16,Open
+P-02,"Purpose creep, e.g. using service contacts for marketing",Customers,4,2,8,Medium,Notice/purpose tags; marketing opt-in separate,Purpose review; consent record; audit,Legal / Marketing,R2/R3,Open
+P-03,"Notice/consent not understandable, specific or withdrawable",Customers; engineers,4,3,12,High,Layered notice; consent capture; withdrawal path,DPO/legal notice; UI consent; tests,Legal / DPO,P0-15,Open
+P-04,Data-principal request handled late or incompletely,Customers,4,2,8,Medium,DSR workflow; identity verification; 30-day clock,Runbook; DSR test; audit,Legal / IT,P0-15/R2,Open
+P-05,"Retention beyond the schedule, including backups and events",Customers,3,3,9,Medium,Retention classes; legal hold; deletion audit,Deletion across DB/object/backup/event; test,Legal / Backend,P0-15/DOC-04,Open
+P-06,OCR/LLM provider retains or trains on customer data,Customers,5,3,15,High,"DPA, no-training, residency, output validation",Provider selection; contract; redaction test,IT / Legal / Security,PD-11,Open
+P-07,Verification code sent to the wrong contact or SIM-swapped phone,Customers,4,2,8,Medium,Verified contact; delivery receipt; manager reissue,Contact-change control; fraud alert,Service / Security,D-04/P0-19,Open
+P-08,Mass export or download of customer data,Customers,5,2,10,High,Role gate; export limits; DLP; download audit,Export/DLP tests; anomaly alert,Frontend / Security,R2,Open
+P-09,Breach detected late or notified late,Customers; Anita,5,2,10,High,CERT-In 6h; DPB/DPDP process; 180-day logs,Runbook; tabletop; contact list,Security / Legal,P0-15/P0-27,Open
+P-10,Cross-border processing without approval,Customers,5,2,10,High,India primary/backup; DPA; subprocessor list,Residency map; provider review,Legal / IT,PD-02/PD-11,Open
+P-11,"PII in logs, errors, analytics or URLs",Customers,4,3,12,High,Redaction; no body/token/code logs; PII scan,CI scan; log tests; URL lint,Security / Backend,P0-17,Open
+P-12,Consent fatigue or bundled consent for voice/GPS,Customers; engineers,3,2,6,Medium,Separate optional consent; default off,Consent UX test; withdrawal,Legal / Service,R2,Open
+P-13,Duplicate or inaccurate customer/equipment data,Customers,3,3,9,Medium,Duplicate matching; correction request; versioning,Merge workflow; DSR correction,Master data,MST-07/DB-07,Open
+P-14,Insider access beyond the role/record need,Customers,5,2,10,High,RBAC/ABAC; least privilege; audit; access review,Quarterly review; export alert; leaver test,Security / Service,P0-14/R2,Open

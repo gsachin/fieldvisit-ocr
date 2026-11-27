@@ -36,6 +36,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 25 Dashboard Session and BFF Spec — cookie, identity, CSRF | [`25_Dashboard_Session_BFF_Spec_v1.0.md`](25_Dashboard_Session_BFF_Spec_v1.0.md) | [`25_Dashboard_Session_BFF_Spec_v1.0.docx`](25_Dashboard_Session_BFF_Spec_v1.0.docx) |
 | 26 Dashboard Validation and Test Baseline — Zod/Vitest/axe/ESLint | [`26_Dashboard_Validation_Test_Baseline_v1.0.md`](26_Dashboard_Validation_Test_Baseline_v1.0.md) | [`26_Dashboard_Validation_Test_Baseline_v1.0.docx`](26_Dashboard_Validation_Test_Baseline_v1.0.docx) |
 | 27 Threat Model — STRIDE, abuse cases and risk register | [`27_Threat_Model_v1.0.md`](27_Threat_Model_v1.0.md) | [`27_Threat_Model_v1.0.docx`](27_Threat_Model_v1.0.docx) |
+| 28 DPIA and DPDP Assessment — processing register and privacy risks | [`28_DPIA_and_DPDP_Assessment_v1.0.md`](28_DPIA_and_DPDP_Assessment_v1.0.md) | [`28_DPIA_and_DPDP_Assessment_v1.0.docx`](28_DPIA_and_DPDP_Assessment_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 
