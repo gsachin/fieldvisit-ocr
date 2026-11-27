@@ -201,6 +201,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 38 SLO and Alert Baseline | `38_SLO_and_Alert_Baseline_v1.0.md` | `38_SLO_and_Alert_Baseline_v1.0.docx` |
 | 39 OTel Exporter, Dashboards and SLO Alerts | `39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md` | `39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.docx` |
 | 40 Backup and Restore Test | `40_Backup_and_Restore_Test_v1.0.md` | `40_Backup_and_Restore_Test_v1.0.docx` |
+| 41 Incident Response and DR Runbooks | `41_Incident_Response_and_DR_Runbooks_v1.0.md` | `41_Incident_Response_and_DR_Runbooks_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -216,7 +217,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by twenty-five documents:
+The review and design are complete. Execution is controlled by twenty-six documents:
 
 | Document | Purpose |
 |---|---|
@@ -254,6 +255,7 @@ The review and design are complete. Execution is controlled by twenty-five docum
 | [38 SLO and Alert Baseline](38_SLO_and_Alert_Baseline_v1.0.md) | 12-service SLIs, 28-day error budgets, burn/latency/freshness alerts and metric contract |
 | [39 OTel Exporter, Dashboards and SLO Alerts](39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md) | SLI metric exporter, OTLP traces, Grafana dashboard, PrometheusRule and Alertmanager routes |
 | [40 Backup and Restore Test](40_Backup_and_Restore_Test_v1.0.md) | Local PostgreSQL PITR (0.918 s RTO), object version restore, checksums and cleanup evidence |
+| [41 Incident Response and DR Runbooks](41_Incident_Response_and_DR_Runbooks_v1.0.md) | Severity, incident roles, communications, 11 service runbooks and tiered DR/failback |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

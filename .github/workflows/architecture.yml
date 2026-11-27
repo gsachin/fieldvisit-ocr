@@ -90,6 +90,9 @@ jobs:
       - name: Check backend OpenAPI and Android models
         run: python3 scripts/check_contract_parity.py
 
+      - name: Check incident and DR runbooks
+        run: python3 scripts/check_incident_runbooks.py
+
   infrastructure:
     name: Infrastructure baseline and Terraform
     runs-on: ubuntu-latest

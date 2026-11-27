@@ -1,0 +1,35 @@
+{
+  "version": "1.0",
+  "timezone": "UTC",
+  "communication": {
+    "incident_channel": "#anita-incidents",
+    "status_page": "https://status.anita.example",
+    "on_call_bridge": "https://bridge.anita.example/oncall",
+    "cadence": {"SEV1": "15m", "SEV2": "60m", "SEV3": "daily", "SEV4": "weekly"}
+  },
+  "severity": {
+    "SEV1": {"definition": "Customer or data outage with severe safety, financial or regulatory impact", "acknowledge_minutes": 15},
+    "SEV2": {"definition": "Major degradation affecting multiple users or workflows", "acknowledge_minutes": 60},
+    "SEV3": {"definition": "Limited impact or workaround available", "acknowledge_minutes": 240},
+    "SEV4": {"definition": "Minor issue with no material operational impact", "acknowledge_minutes": 1440}
+  },
+  "roles": ["incident_commander", "service_owner", "platform_on_call", "security", "communications", "business_owner"],
+  "regulatory": {
+    "cert_in_hours": 6,
+    "dpdp_notification": "lawful and as directed by counsel",
+    "security_log_retention_days": 180
+  },
+  "dr_tiers": {
+    "1": {"services": ["IAM", "GW", "SUB", "DOC", "MST", "TKT", "INV", "CMP", "NTF", "AUD"], "rpo_minutes": 5, "rto_minutes": 120},
+    "2": {"services": ["COM", "RPT"], "rpo_minutes": 60, "rto_minutes": 480},
+    "3": {"services": ["DOC"], "rpo_minutes": 15, "rto_minutes": 240}
+  },
+  "runbooks": {
+    "IAM": "docs/runbooks/iam.md", "GW": "docs/runbooks/gateway.md",
+    "SUB": "docs/runbooks/submissions.md", "DOC": "docs/runbooks/document.md",
+    "MST": "docs/runbooks/master-data.md", "TKT": "docs/runbooks/ticket.md",
+    "INV": "docs/runbooks/inventory.md", "COM": "docs/runbooks/commercial.md",
+    "CMP": "docs/runbooks/completion.md", "NTF": "docs/runbooks/notification.md",
+    "RPT": "docs/runbooks/reporting.md", "AUD": "docs/runbooks/audit.md"
+  }
+}
