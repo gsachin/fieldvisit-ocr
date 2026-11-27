@@ -11,6 +11,7 @@ from app.api.errors import AppError, conflict
 from app.db.models import Ticket, TicketEvent, User, VerificationCode
 from app.db.models.enums import TicketStatus
 from app.services import audit, notifications
+from app.security.secrets import build_hmac_keyring
 
 
 def _now() -> datetime:
@@ -92,12 +93,15 @@ def issue(
         if existing is not None
         else None
     )
+    keyring = build_hmac_keyring(settings)
+    active_secret = keyring.secret_for(keyring.active_key_id)
     if existing is None:
         row = VerificationCode(
             id=ticket.id,
             ticket_id=ticket.id,
             centre_id=ticket.centre_id,
-            code_hash=_hash_code(ticket.id, code, settings.jwt_secret),
+            code_hash=_hash_code(ticket.id, code, active_secret),
+            hmac_key_id=keyring.active_key_id,
             expires_at=expires_at,
             attempts=0,
             max_attempts=max_attempts,
@@ -106,7 +110,8 @@ def issue(
         db.add(row)
     else:
         row = existing
-        row.code_hash = _hash_code(ticket.id, code, settings.jwt_secret)
+        row.code_hash = _hash_code(ticket.id, code, active_secret)
+        row.hmac_key_id = keyring.active_key_id
         row.expires_at = expires_at
         row.attempts = 0
         row.max_attempts = max_attempts
@@ -218,7 +223,18 @@ def verify(
             "allowed_actions": ["issue_new_code"],
         }
 
-    expected = _hash_code(ticket.id, code, settings.jwt_secret)
+    keyring = build_hmac_keyring(settings)
+    try:
+        stored_secret = keyring.secret_for(row.hmac_key_id)
+    except RuntimeError:
+        raise AppError(
+            409,
+            "VERIFICATION_KEY_WINDOW_CLOSED",
+            "This verification code cannot be checked with the configured key window.",
+            title="Verification unavailable",
+            allowed_actions=["issue_new_code"],
+        )
+    expected = _hash_code(ticket.id, code, stored_secret)
     if hmac.compare_digest(expected, row.code_hash):
         row.verified_at = now
         row.result = "verified"

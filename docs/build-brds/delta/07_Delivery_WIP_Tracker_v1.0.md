@@ -58,24 +58,24 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | `10ac899` — P0-17 committed locally; no push |
-| Working tree | Clean at the 26 Nov 2026 status refresh |
-| Last completed | P0-17 — PII log and repository scan |
-| Next task | P0-18 — Secrets and KMS design |
-| Last verification | PII scan 475 files / 0 findings; 20 harness tests; 127 backend tests; boundaries and contracts pass |
-| Planning artifacts | Docs 07–30 created; DOCX built and linked |
+| Current HEAD | P0-18 committed locally — no push |
+| Working tree | Clean after the P0-18 local commit |
+| Last completed | P0-18 — Secrets and KMS design |
+| Next task | P0-19 — Verification-code control design |
+| Last verification | P0-18: 11 focused tests pass; PII and repository controls, 127-backend baseline, boundaries and contracts retained |
+| Planning artifacts | Docs 07–31 created; DOCX rebuilt and linked as part of P0-18 |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **In progress — Sprint 0** |
 | WBS tasks | **108** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **38 / 2 / 3 / 18 / 33 / 14** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **39 / 2 / 3 / 18 / 32 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Handoff:** start the next session at **P0-18** in §3.7. Read Doc 06 (secrets controls), Doc 08 PD-08, Doc 13 security findings, Doc 30 and the current backend/dashboard configuration before changing code. Do not start P0-19 until P0-18 has evidence in this tracker.
+**Handoff:** start the next session at **P0-19** in §3.7. Read Doc 06 (secrets controls), Doc 08 PD-08, Doc 13 security findings, Doc 30 and the current backend/dashboard configuration before changing code. Do not start P0-20 until P0-19 has evidence in this tracker.
 
-**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 38 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline, the threat model, the DPIA, the AV/CDR pipeline and the PII/credential scan. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
+**Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. Feature code remains bounded to the Sprint 0 spikes and controls. The 39 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline, the threat model, the DPIA, the AV/CDR pipeline, the PII/credential scan and P0-18 secrets/KMS controls. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
 ---
 
@@ -90,14 +90,14 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 14 | 2 | 0 | 0 | 15 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 15 | 2 | 0 | 0 | 14 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
 | **W9** — R3 catalogue and optional | 5 | 0 | 0 | 0 | 4 | 1 | 0 |
 | **W10** — Governance and readiness | 7 | 0 | 0 | 3 | 0 | 4 | 0 |
 | **W11** — Parked follow-ups (see §10) | 5 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **Total** | **108** | **38** | **2** | **3** | **18** | **33** | **14** |
+| **Total** | **108** | **39** | **2** | **3** | **18** | **32** | **14** |
 
 ## 3.2 W0 — Baseline, WIP and pack
 
@@ -170,7 +170,7 @@ lang: en-IN
 | P0-15 | DPIA and DPDP assessment | Security / Legal | P0-14 | Done | Doc 28; 14 processing activities, 14 privacy risks; DPO sign-off pending |
 | P0-16 | AV/CDR pipeline design and spike | Security / Backend | P0-14 | Done | Doc 29; scan, image/PDF CDR, audit; 127 backend tests |
 | P0-17 | PII log and repository scan | Security / DevOps | P0-14 | Done | Doc 30; scanner over 475 files / 0 findings; pre-commit + CI; 4 scanner tests |
-| P0-18 | Secrets and KMS design | Security / SRE | P0-14 | Todo | Rotation; HMAC key ID; no static prod key |
+| P0-18 | Secrets and KMS design | Security / SRE | P0-14 | Done | Doc 31; provider contract/spike; production guard; HMAC key ID/rotation tests; 11 focused tests pass |
 | P0-19 | Verification-code control design | Security / Backend | P0-14 | Todo | Hash, TTL, attempts, rate limits, audit |
 | P0-20 | System-of-record and migration matrix | Architect / Data | P0-02 | Todo | Every table has owner; rollback per step |
 | P0-21 | Master-data templates | Data / BA | P0-20 | Todo | Centres, equipment, materials, prices, stock |
@@ -339,7 +339,7 @@ These are items found during planning or code review that were not explicit line
 | ID | Discovery | Impact | Action | Status |
 |---|---|---|---|---|
 | DISC-001 | Control book requires AV/CDR, but DOC-02 only enforced MIME allow-list and size. | Uploaded evidence could carry malware. | P0-16 pipeline now scans and disinfects new uploads | Closed |
-| DISC-002 | Static service key is documented as a pilot fallback but nothing prevents it in production. | Service impersonation if promoted. | P0-18; IAM-02/GW-04 config guard and test | Captured |
+| DISC-002 | Static service key is documented as a pilot fallback but nothing prevents it in production. | Service impersonation if promoted. | P0-18 Doc 31; production startup guard, workload identity mode and test | Closed |
 | DISC-003 | Legacy Android card/visit screens and Room/WorkManager path are compiled but unreachable. | Tester confusion and dead-code risk. | Remove after v1 queue parity; R11-11 checklist | Captured |
 | DISC-004 | INV-03 is Implemented but needs part serial and price snapshot for the commercial flow. | Quote/PO lines lack traceable price basis. | R12-01 extension; keep original status | Captured |
 | DISC-005 | CMP-05 is Implemented but needs report/quote/PO links in equipment history. | History is incomplete for commercial traceability. | R12-04 extension | Captured |
@@ -375,7 +375,7 @@ These are items found during planning or code review that were not explicit line
 | DISC-035 | DPIA records 14 processing activities and 14 privacy risks (8 high); DPO/legal sign-off, notices and DPAs are pending. | A completed assessment could be mistaken for legal approval. | Doc 28; legal/DPO sign-off before pilot | Captured |
 | DISC-036 | Existing attachments are not scanned or status-tagged; only new uploads pass the AV/CDR pipeline. | Legacy evidence could still carry malware or active content. | R1.1 backfill/quarantine; add scan_status and original evidence vault | Captured |
 
-**Discovery summary:** 36 items — 13 closed (already covered or documented), 20 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+**Discovery summary:** 36 items — 14 closed (already covered or implemented), 19 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
 
 ---
 
@@ -394,7 +394,7 @@ These are items found during planning or code review that were not explicit line
 | 9 | Complete SoR/migration matrix | Architect / Data | Sprint 0 W2 | P0-20 |
 | 10 | Unpark external blockers only when the §9 trigger is met | PO | Weekly ARB | §9 |
 | 11 | Expand Playwright role/flow and component tests | Frontend / QA | R1.1 | P0-13 follow-up |
-| 12 | Design secrets/KMS and HMAC rotation | Security / SRE | Sprint 0 W2 | P0-18 |
+| 12 | Design verification-code hash, TTL, attempts, rate limits and audit | Security / Backend | Sprint 0 W2 | P0-19 |
 
 **External blockers are parked in §9.** They are not active WIP and do not consume a WIP slot.
 
@@ -425,7 +425,9 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-15 DPIA/DPDP Doc 28; 14 processing + 14 risks; snapshot 36 done / 35 todo / 14 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-16 AV/CDR pipeline Doc 29; 127 backend tests; snapshot 37 done / 34 todo / 14 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-17 PII/credential scan Doc 30; 475 files / 0 findings; pre-commit + CI; snapshot 38 done / 33 todo / 14 parked | PO |
+| 26 Nov 2026 | 1.0 | P0-18 secrets and KMS design Doc 31; production guard; HMAC key ID/rotation; 11 focused tests; DISC-002 closed; next task P0-19 | PO |
 | 26 Nov 2026 | 1.0 | Status refresh at `10ac899`; working tree clean; last verification recorded; next task P0-18 | PO |
+| 26 Nov 2026 | 1.0 | P0-18 committed locally; Doc 31, production guard, migration 0002 and 133 backend tests verified; no push | PO |
 
 ## 8.1 Update protocol
 
@@ -461,7 +463,7 @@ These tasks are waiting on a client, legal or stakeholder action. They are remov
 | W4-04B | Run Phase 0 kickoff | Delivery Lead | Client/squad date | 26 Nov 2026 | Date and attendee list confirmed |
 | W4-05 | Confirm client SMEs and UAT calendar | PO | Client | 26 Nov 2026 | Named SMEs and dates confirmed |
 
-**Parked external count:** 9. **Active WIP:** 94 tasks — 38 Done, 2 In progress, 3 Ongoing, 18 Blocked, 33 Todo. The 9 external tasks remain in the total of 108 and are reviewed at the weekly ARB by ageing and owner.
+**Parked external count:** 9. **Active WIP:** 94 tasks — 39 Done, 2 In progress, 3 Ongoing, 18 Blocked, 32 Todo. The 9 external tasks remain in the total of 108 and are reviewed at the weekly ARB by ageing and owner.
 
 ---
 

@@ -145,6 +145,7 @@ class VerificationCode(Base):
         Uuid(as_uuid=True), ForeignKey("centres.id"), nullable=False
     )
     code_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    hmac_key_id: Mapped[str] = mapped_column(String(64), nullable=False, default="dev-hmac-v1")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)

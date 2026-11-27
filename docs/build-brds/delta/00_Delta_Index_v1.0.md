@@ -191,6 +191,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 28 DPIA and DPDP Assessment | `28_DPIA_and_DPDP_Assessment_v1.0.md` | `28_DPIA_and_DPDP_Assessment_v1.0.docx` |
 | 29 AV/CDR Evidence Pipeline | `29_AV_CDR_Pipeline_v1.0.md` | `29_AV_CDR_Pipeline_v1.0.docx` |
 | 30 PII Scan and Redaction Controls | `30_PII_Scan_and_Redaction_Controls_v1.0.md` | `30_PII_Scan_and_Redaction_Controls_v1.0.docx` |
+| 31 Secrets and KMS Design | `31_Secrets_and_KMS_Design_v1.0.md` | `31_Secrets_and_KMS_Design_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -206,7 +207,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by twenty-four documents:
+The review and design are complete. Execution is controlled by twenty-five documents:
 
 | Document | Purpose |
 |---|---|
@@ -234,6 +235,7 @@ The review and design are complete. Execution is controlled by twenty-four docum
 | [28 DPIA and DPDP Assessment](28_DPIA_and_DPDP_Assessment_v1.0.md) | 14 processing activities, 14 privacy risks, DSR/breach/retention |
 | [29 AV/CDR Evidence Pipeline](29_AV_CDR_Pipeline_v1.0.md) | Malware scan, image re-encode, PDF sanitise and audit |
 | [30 PII Scan and Redaction Controls](30_PII_Scan_and_Redaction_Controls_v1.0.md) | PII/credential scanner, synthetic-fixture policy, pre-commit, CI and log controls |
+| [31 Secrets and KMS Design](31_Secrets_and_KMS_Design_v1.0.md) | Managed secret-store contract, workload identity, key IDs/rotation and production guards |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

@@ -2,7 +2,13 @@ from __future__ import annotations
 
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+_PRODUCTION_ENVIRONMENTS = {"production", "prod"}
+_STATIC_SERVICE_KEY = "dev-service-key-change-me"
+_STATIC_JWT_SECRET = "dev-jwt-secret-change-me-32-bytes-min"
 
 
 class Settings(BaseSettings):
@@ -52,6 +58,16 @@ class Settings(BaseSettings):
     service_api_key: str = "dev-service-key-change-me"
     require_service_auth: bool = True
     auto_activate_registration: bool = True
+
+    # Production secrets are obtained by a managed adapter; these names are
+    # references, never secret values. The local fallback remains test/dev only.
+    secrets_provider: Literal["dev", "managed"] = "dev"
+    secrets_configuration_uri: str | None = None
+    bff_identity_mode: Literal["service_key", "workload_identity"] = "service_key"
+    hmac_active_key_id: str = "dev-hmac-v1"
+    hmac_previous_key_ids: str = ""
+    hmac_active_secret: str = "dev-hmac-secret-change-me-32-bytes-min"
+    hmac_previous_secrets: str = ""
 
     # Optional first-run administrator. `python -m app.cli init-db` and run.ps1
     # create this account only when the phone is set and the user is missing.
@@ -103,3 +119,32 @@ class Settings(BaseSettings):
             for field in self.mandatory_centre_fields.split(",")
             if field.strip()
         }
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.environment.lower() not in _PRODUCTION_ENVIRONMENTS:
+            return self
+
+        if self.service_api_key == _STATIC_SERVICE_KEY:
+            raise ValueError("Static service key is forbidden in production.")
+        if self.jwt_secret == _STATIC_JWT_SECRET:
+            raise ValueError("Static JWT secret is forbidden in production.")
+        if self.bff_identity_mode != "workload_identity":
+            raise ValueError("Production dashboard identity must use workload_identity.")
+        if self.secrets_provider != "managed":
+            raise ValueError("Managed KMS/secret-provider configuration is required in production.")
+        if not self.secrets_configuration_uri:
+            raise ValueError("Managed secret configuration URI is required in production.")
+        if not self.hmac_active_key_id:
+            raise ValueError("HMAC active key ID is required in production.")
+        if self.hmac_active_secret == "dev-hmac-secret-change-me-32-bytes-min":
+            raise ValueError("Static HMAC secret is forbidden in production.")
+        return self
+
+    @property
+    def hmac_previous_key_id_set(self) -> tuple[str, ...]:
+        return tuple(
+            value.strip()
+            for value in self.hmac_previous_key_ids.split(",")
+            if value.strip()
+        )

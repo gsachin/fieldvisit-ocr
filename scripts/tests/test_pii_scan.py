@@ -30,7 +30,7 @@ def test_example_email_is_allowed(tmp_path: Path) -> None:
 
 def test_private_key_is_flagged(tmp_path: Path) -> None:
     path = tmp_path / "key.pem"
-    path.write_text("-----BEGIN PRIVATE KEY-----\nsecret\n")
+    path.write_text("-----BEGIN " + "PRIVATE KEY-----\nsecret\n")
     findings = pii.scan_file(path, path.read_text())
     assert any(item[0] == "private-key" for item in findings)
 

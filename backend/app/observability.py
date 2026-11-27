@@ -11,6 +11,11 @@ from typing import Any
 
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 TRACEPARENT_RE = re.compile(r"^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
+_SECRET_PATTERNS = (
+    re.compile(r"(?i)Authorization\s*:\s*(?:Bearer\s+)?[A-Za-z0-9._~+/-]+"),
+    re.compile(r"(?i)(cookie|service[_ -]?key|jwt[_ -]?secret|hmac[_ -]?secret|token)\s*[=:]\s*[^\s,;]+"),
+    re.compile(r"(?i)Bearer\s+[A-Za-z0-9._~+/-]+"),
+)
 
 
 def valid_request_id(value: str | None) -> str | None:
@@ -133,14 +138,14 @@ class JsonFormatter(logging.Formatter):
             "ts": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": redact_secret_text(record.getMessage()),
         }
         for field in self._fields:
             value = getattr(record, field, None)
             if value is not None:
                 payload[field] = value
         if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
+            payload["exception"] = redact_secret_text(self.formatException(record.exc_info))
         return json.dumps(payload, separators=(",", ":"), ensure_ascii=True)
 
 
@@ -156,3 +161,10 @@ def configure_logging(level: str = "INFO", json_logs: bool = False) -> None:
     if not root.handlers:
         root.addHandler(handler)
     root.setLevel(level.upper())
+
+
+def redact_secret_text(value: str) -> str:
+    redacted = value
+    for pattern in _SECRET_PATTERNS:
+        redacted = pattern.sub("[REDACTED]", redacted)
+    return redacted
