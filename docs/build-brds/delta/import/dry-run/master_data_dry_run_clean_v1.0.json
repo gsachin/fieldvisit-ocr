@@ -1,0 +1,136 @@
+{
+  "clean": true,
+  "datasets": {
+    "centres": {
+      "accepted": 3000,
+      "errors": 0,
+      "rejected": 0,
+      "rows": 3000
+    },
+    "equipment": {
+      "accepted": 6000,
+      "errors": 0,
+      "rejected": 0,
+      "rows": 6000
+    },
+    "materials": {
+      "accepted": 1500,
+      "errors": 0,
+      "rejected": 0,
+      "rows": 1500
+    },
+    "models": {
+      "accepted": 50,
+      "errors": 0,
+      "rejected": 0,
+      "rows": 50
+    },
+    "opening_stock": {
+      "accepted": 4500,
+      "errors": 0,
+      "rejected": 0,
+      "rows": 4500
+    },
+    "prices": {
+      "accepted": 3000,
+      "errors": 0,
+      "rejected": 0,
+      "rows": 3000
+    }
+  },
+  "error_categories": {
+    "cross_field": 0,
+    "date": 0,
+    "duplicate": 0,
+    "enum": 0,
+    "format": 0,
+    "header": 0,
+    "other": 0,
+    "reference": 0,
+    "required": 0
+  },
+  "files": {
+    "centres": {
+      "bytes": 626093,
+      "file": "centres_v1.0.csv",
+      "rows": 3000,
+      "sha256": "c140cc6c2e61381c1327e61121ee288c4b424bfe245b939ac36d98129116a8b0"
+    },
+    "equipment": {
+      "bytes": 600183,
+      "file": "equipment_v1.0.csv",
+      "rows": 6000,
+      "sha256": "c77cd30523ac9cd1835b4fd0310c431f4999b619e23858086824046b52807d2c"
+    },
+    "materials": {
+      "bytes": 222127,
+      "file": "materials_v1.0.csv",
+      "rows": 1500,
+      "sha256": "81dd9ca40ec5e90b613f1af47630da0f96adb59fc95f18dc0d1dcc886a26aac4"
+    },
+    "models": {
+      "bytes": 2575,
+      "file": "models_v1.0.csv",
+      "rows": 50,
+      "sha256": "b4a44f72f9ce1ecf89fdfa5cf326ab73e2b686f9d285d0ffc1c7c12ad516fe62"
+    },
+    "opening_stock": {
+      "bytes": 397590,
+      "file": "opening_stock_v1.0.csv",
+      "rows": 4500,
+      "sha256": "00b4b485c015bac1639fb824339e22a47acb03a1faa8ef34501cdabb2cc4bff1"
+    },
+    "prices": {
+      "bytes": 171088,
+      "file": "prices_v1.0.csv",
+      "rows": 3000,
+      "sha256": "5058e71d3865e865c6a5e99f9dc214acde2982055c9f387db3aa4e9e6cc5530d"
+    }
+  },
+  "generated_at": "2026-11-27T04:13:21.522026+00:00",
+  "limitations": [
+    "Synthetic values; real client extract still required.",
+    "No product import API or staging tables (MST-08/AUD-05).",
+    "Opening stock cannot be committed until INV-06.",
+    "No database writes were made."
+  ],
+  "max_rss_mb": 44.7,
+  "profile": "production-like",
+  "reconciliation": {
+    "counts_match": true,
+    "expected_match": true,
+    "expected_rejected": {
+      "centres": 0,
+      "equipment": 0,
+      "materials": 0,
+      "models": 0,
+      "opening_stock": 0,
+      "prices": 0
+    },
+    "ok": true
+  },
+  "report_version": "1.0",
+  "rollback": {
+    "batch_id": "production-like-clean-20261127T041321Z",
+    "duration_seconds": 0.001,
+    "staged_files": 6,
+    "staged_rows": 18050,
+    "staging_removed": true
+  },
+  "source": "synthetic",
+  "throughput_rows_per_second": 8031.9,
+  "timings_seconds": {
+    "rollback": 0.001,
+    "staging": 0.003,
+    "total": 2.254,
+    "validation": 2.247
+  },
+  "totals": {
+    "accepted": 18050,
+    "errors": 0,
+    "rejected": 0,
+    "rows": 18050,
+    "warnings": 0
+  },
+  "warnings": []
+}

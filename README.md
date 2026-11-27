@@ -19,7 +19,8 @@
 > · [Secrets and KMS design](docs/build-brds/delta/31_Secrets_and_KMS_Design_v1.0.md)
 > · [Verification-code control design](docs/build-brds/delta/32_Verification_Code_Control_Design_v1.0.md)
 > · [System-of-record and migration matrix](docs/build-brds/delta/33_System_of_Record_and_Migration_Matrix_v1.0.md)
-> · [Master-data templates](docs/build-brds/delta/34_Master_Data_Templates_and_Import_Spec_v1.0.md).
+> · [Master-data templates](docs/build-brds/delta/34_Master_Data_Templates_and_Import_Spec_v1.0.md)
+> · [Import dry-run report](docs/build-brds/delta/35_Import_Dry_Run_Report_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)

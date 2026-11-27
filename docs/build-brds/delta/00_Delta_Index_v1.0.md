@@ -195,6 +195,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 32 Verification-Code Control Design | `32_Verification_Code_Control_Design_v1.0.md` | `32_Verification_Code_Control_Design_v1.0.docx` |
 | 33 System-of-Record and Migration Matrix | `33_System_of_Record_and_Migration_Matrix_v1.0.md` | `33_System_of_Record_and_Migration_Matrix_v1.0.docx` |
 | 34 Master-Data Templates and Import Spec | `34_Master_Data_Templates_and_Import_Spec_v1.0.md` | `34_Master_Data_Templates_and_Import_Spec_v1.0.docx` |
+| 35 Import Dry-Run Report | `35_Import_Dry_Run_Report_v1.0.md` | `35_Import_Dry_Run_Report_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -242,6 +243,7 @@ The review and design are complete. Execution is controlled by twenty-five docum
 | [32 Verification-Code Control Design](32_Verification_Code_Control_Design_v1.0.md) | Attempts, ticket/actor/IP rate limits, audit key ID, cutover and customer-held delivery target |
 | [33 System-of-Record and Migration Matrix](33_System_of_Record_and_Migration_Matrix_v1.0.md) | 22-table ownership manifest, checker, extraction phases and migration rollback evidence |
 | [34 Master-Data Templates and Import Spec](34_Master_Data_Templates_and_Import_Spec_v1.0.md) | Six-dataset template pack, field dictionary, validation, decision gates and P0-22 dry-run contract |
+| [35 Import Dry-Run Report](35_Import_Dry_Run_Report_v1.0.md) | 18,050-row production-like run, 205 intentional rejects, reconciliation, timing and rollback |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

@@ -1,0 +1,211 @@
+dataset,file,row,column,category,message
+centres,centres_v1.0.csv,2947,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2948,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2949,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2950,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2951,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2952,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2953,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2954,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2955,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2956,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2957,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2958,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2959,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2960,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2961,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2962,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2963,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2964,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2965,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2966,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2967,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2968,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2969,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2970,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2971,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2972,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2973,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2974,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2975,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2976,pin,format,does not match the required pattern
+centres,centres_v1.0.csv,2977,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2978,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2979,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2980,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2981,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2982,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2983,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2984,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2985,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2986,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2987,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2988,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2989,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2990,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2991,centre_name,required,required value is missing
+centres,centres_v1.0.csv,2992,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,2993,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,2994,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,2995,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,2996,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,2997,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,2998,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,2999,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,3000,centre_code,duplicate,duplicate value 'C-000000'
+centres,centres_v1.0.csv,3001,centre_code,duplicate,duplicate value 'C-000000'
+materials,materials_v1.0.csv,1477,name,required,required value is missing
+materials,materials_v1.0.csv,1478,name,required,required value is missing
+materials,materials_v1.0.csv,1479,name,required,required value is missing
+materials,materials_v1.0.csv,1480,name,required,required value is missing
+materials,materials_v1.0.csv,1481,name,required,required value is missing
+materials,materials_v1.0.csv,1482,name,required,required value is missing
+materials,materials_v1.0.csv,1483,name,required,required value is missing
+materials,materials_v1.0.csv,1484,name,required,required value is missing
+materials,materials_v1.0.csv,1485,name,required,required value is missing
+materials,materials_v1.0.csv,1486,name,required,required value is missing
+materials,materials_v1.0.csv,1487,name,required,required value is missing
+materials,materials_v1.0.csv,1488,name,required,required value is missing
+materials,materials_v1.0.csv,1489,name,required,required value is missing
+materials,materials_v1.0.csv,1490,name,required,required value is missing
+materials,materials_v1.0.csv,1491,name,required,required value is missing
+materials,materials_v1.0.csv,1492,unit,required,required value is missing
+materials,materials_v1.0.csv,1493,unit,required,required value is missing
+materials,materials_v1.0.csv,1494,unit,required,required value is missing
+materials,materials_v1.0.csv,1495,unit,required,required value is missing
+materials,materials_v1.0.csv,1496,unit,required,required value is missing
+materials,materials_v1.0.csv,1497,unit,required,required value is missing
+materials,materials_v1.0.csv,1498,unit,required,required value is missing
+materials,materials_v1.0.csv,1499,unit,required,required value is missing
+materials,materials_v1.0.csv,1500,unit,required,required value is missing
+materials,materials_v1.0.csv,1501,unit,required,required value is missing
+prices,prices_v1.0.csv,2967,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2968,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2969,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2970,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2971,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2972,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2973,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2974,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2975,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2976,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2977,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2978,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2979,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2980,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2981,gst_rate_percent,enum,"must be one of 0, 5, 12, 18, 28"
+prices,prices_v1.0.csv,2982,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2983,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2984,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2985,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2986,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2987,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2988,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2989,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2990,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2991,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2993,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2995,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2997,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,2999,,duplicate,"duplicate combination of material_code, effective_from"
+prices,prices_v1.0.csv,3001,,duplicate,"duplicate combination of material_code, effective_from"
+opening_stock,opening_stock_v1.0.csv,4482,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4483,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4484,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4485,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4486,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4487,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4488,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4489,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4490,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4491,quantity,format,must be > 0
+opening_stock,opening_stock_v1.0.csv,4492,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4493,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4494,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4495,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4496,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4497,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4498,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4499,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4500,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+opening_stock,opening_stock_v1.0.csv,4501,opening_batch,duplicate,duplicate value 'OPEN-00000000'
+equipment,equipment_v1.0.csv,5947,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5948,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5949,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5950,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5951,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5952,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5953,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5954,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5955,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5956,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5957,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5958,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5959,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5960,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5961,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5962,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5963,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5964,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5965,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5966,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5967,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5968,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5969,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5970,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5971,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5972,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5973,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5974,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5975,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5976,centre_code,reference,reference 'C-MISSING' not found in centres.centre_code
+equipment,equipment_v1.0.csv,5977,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5978,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5979,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5980,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5981,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5982,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5983,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5984,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5985,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5986,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5987,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5988,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5989,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5990,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5991,,date,warranty_until is before install_date
+equipment,equipment_v1.0.csv,5992,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,5993,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,5994,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,5995,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,5996,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,5997,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,5998,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,5999,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,6000,,cross_field,model_product_code or model_text is required
+equipment,equipment_v1.0.csv,6001,,cross_field,model_product_code or model_text is required
+prices,prices_v1.0.csv,2992,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,2993,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,2994,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,2995,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,2996,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,2997,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,2998,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,2999,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,3000,,date,effective_to is before effective_from
+prices,prices_v1.0.csv,3001,,date,effective_to is before effective_from
+opening_stock,opening_stock_v1.0.csv,2,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,3,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,4,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,5,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,6,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,7,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,8,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,9,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,10,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,11,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,12,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,13,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,14,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,15,,cross_field,unit must match material unit 'pcs'
+opening_stock,opening_stock_v1.0.csv,16,,cross_field,unit must match material unit 'pcs'
