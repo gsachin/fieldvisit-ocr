@@ -24,7 +24,8 @@
 > · [Infrastructure as code and environments](docs/build-brds/delta/36_Infrastructure_as_Code_and_Environments_v1.0.md)
 > · [CI/CD pipeline and gates](docs/build-brds/delta/37_CICD_Pipeline_and_Gates_v1.0.md)
 > · [SLO and alert baseline](docs/build-brds/delta/38_SLO_and_Alert_Baseline_v1.0.md)
-> · [OTel exporter, dashboards and SLO alerts](docs/build-brds/delta/39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md).
+> · [OTel exporter, dashboards and SLO alerts](docs/build-brds/delta/39_OTel_Exporter_Dashboards_and_SLO_Alerts_v1.0.md)
+> · [Backup and restore test](docs/build-brds/delta/40_Backup_and_Restore_Test_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)

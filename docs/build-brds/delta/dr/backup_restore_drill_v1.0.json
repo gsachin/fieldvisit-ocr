@@ -1,0 +1,48 @@
+{
+  "drill_version": "1.0",
+  "generated_at": "2026-11-27T07:07:39.889722+00:00",
+  "limitations": [
+    "Local Docker PostgreSQL, not managed RDS PITR.",
+    "Filesystem object versions, not S3 versioning/object lock/cross-region replication.",
+    "No client data or cloud account involved."
+  ],
+  "object_storage": {
+    "deleted": true,
+    "deleted_sha256": "5e7015d9d1119b72f60616205c5fadbc0de72653c0b962b730472dc78bfb2794",
+    "expected_sha256": "7d68a0809fc5c793f036f0b63770b5fb51b7555a508844358a5952fb7be8d09c",
+    "match": true,
+    "restore_seconds": 0.0,
+    "restored_sha256": "7d68a0809fc5c793f036f0b63770b5fb51b7555a508844358a5952fb7be8d09c",
+    "versions": 2
+  },
+  "postgres": {
+    "archive_lag_seconds": 0.099,
+    "archive_wait_seconds": 0.153,
+    "base_backup_seconds": 1.948,
+    "batch_a_checksum_restored": "3c806fc0698bead1e65dd4dfcc58b4cd",
+    "batch_a_checksum_source": "3c806fc0698bead1e65dd4dfcc58b4cd",
+    "batch_a_rows": 10,
+    "batch_b_rows": 0,
+    "checksum_match": true,
+    "last_replay_timestamp": "2026-11-27 07:07:35.683929+00",
+    "promoted": true,
+    "recovered": true,
+    "restored_counts": [
+      "A=10",
+      "baseline=10"
+    ],
+    "rpo_seconds": 0.099,
+    "rto_seconds": 0.918,
+    "source_counts": [
+      "A=10",
+      "B=5",
+      "baseline=10"
+    ],
+    "switch_segment": "000000010000000000000004",
+    "target_time": "2026-11-27 07:07:35.798001+00"
+  },
+  "postgres_image": "postgres:16-alpine",
+  "rollback": {
+    "cleanup_ok": true
+  }
+}
