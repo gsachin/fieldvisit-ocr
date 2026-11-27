@@ -190,6 +190,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 27 Threat Model | `27_Threat_Model_v1.0.md` | `27_Threat_Model_v1.0.docx` |
 | 28 DPIA and DPDP Assessment | `28_DPIA_and_DPDP_Assessment_v1.0.md` | `28_DPIA_and_DPDP_Assessment_v1.0.docx` |
 | 29 AV/CDR Evidence Pipeline | `29_AV_CDR_Pipeline_v1.0.md` | `29_AV_CDR_Pipeline_v1.0.docx` |
+| 30 PII Scan and Redaction Controls | `30_PII_Scan_and_Redaction_Controls_v1.0.md` | `30_PII_Scan_and_Redaction_Controls_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -205,7 +206,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by twenty-three documents:
+The review and design are complete. Execution is controlled by twenty-four documents:
 
 | Document | Purpose |
 |---|---|
@@ -232,6 +233,7 @@ The review and design are complete. Execution is controlled by twenty-three docu
 | [27 Threat Model](27_Threat_Model_v1.0.md) | 25-threat STRIDE register, abuse cases and treatments |
 | [28 DPIA and DPDP Assessment](28_DPIA_and_DPDP_Assessment_v1.0.md) | 14 processing activities, 14 privacy risks, DSR/breach/retention |
 | [29 AV/CDR Evidence Pipeline](29_AV_CDR_Pipeline_v1.0.md) | Malware scan, image re-encode, PDF sanitise and audit |
+| [30 PII Scan and Redaction Controls](30_PII_Scan_and_Redaction_Controls_v1.0.md) | PII/credential scanner, synthetic-fixture policy, pre-commit, CI and log controls |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

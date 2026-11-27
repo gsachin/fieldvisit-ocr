@@ -140,3 +140,18 @@ jobs:
       - name: Run axe smoke
         working-directory: dashboard
         run: npm run test:e2e
+
+  pii-scan:
+    name: PII and credential scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run PII scan
+        run: python3 scripts/check_pii.py --all

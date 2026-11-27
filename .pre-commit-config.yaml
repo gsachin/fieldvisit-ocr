@@ -1,0 +1,8 @@
+repos:
+  - repo: local
+    hooks:
+      - id: anita-pii-scan
+        name: Anita PII and credential scan
+        entry: python3 scripts/check_pii.py --staged
+        language: system
+        pass_filenames: false
