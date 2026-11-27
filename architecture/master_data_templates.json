@@ -1,0 +1,466 @@
+{
+  "version": "1.0",
+  "template_dir": "docs/build-brds/delta/import/master-data",
+  "encoding": "UTF-8",
+  "delimiter": ",",
+  "date_format": "YYYY-MM-DD",
+  "array_separator": "|",
+  "import_order": [
+    "models",
+    "centres",
+    "equipment",
+    "materials",
+    "prices",
+    "opening_stock"
+  ],
+  "datasets": {
+    "models": {
+      "file": "models_v1.0.csv",
+      "description": "Equipment model master used by equipment rows.",
+      "gate": null,
+      "columns": [
+        {
+          "name": "product_code",
+          "required": true,
+          "type": "string",
+          "max_length": 80,
+          "unique": true,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "notes": "Internal model code; not a CRM ID."
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "string",
+          "max_length": 200
+        },
+        {
+          "name": "brand",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "family",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "active",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "website_published",
+          "required": true,
+          "type": "boolean",
+          "notes": "Only true for approved public catalogue fields."
+        },
+        {
+          "name": "public_description",
+          "type": "string",
+          "max_length": 2000
+        }
+      ]
+    },
+    "centres": {
+      "file": "centres_v1.0.csv",
+      "description": "Approved centre and address master.",
+      "gate": "D-02 for centre_crm_id",
+      "columns": [
+        {
+          "name": "centre_crm_id",
+          "type": "string",
+          "max_length": 60,
+          "unique": true,
+          "decision": "D-02",
+          "notes": "Leave blank until D-02 confirms the hierarchy and format."
+        },
+        {
+          "name": "centre_code",
+          "type": "string",
+          "max_length": 60,
+          "unique": true,
+          "notes": "At least one of centre_crm_id or centre_code is required."
+        },
+        {
+          "name": "centre_name",
+          "required": true,
+          "type": "string",
+          "max_length": 200
+        },
+        {
+          "name": "owner_name",
+          "type": "string",
+          "max_length": 200
+        },
+        {
+          "name": "contact_name",
+          "type": "string",
+          "max_length": 200
+        },
+        {
+          "name": "phones",
+          "required": true,
+          "type": "phone_list",
+          "min_items": 1,
+          "max_items": 10,
+          "notes": "E.164 India format, separated by |."
+        },
+        {
+          "name": "services",
+          "type": "string_list",
+          "max_items": 30,
+          "item_max_length": 120
+        },
+        {
+          "name": "working_hours",
+          "type": "string",
+          "max_length": 200
+        },
+        {
+          "name": "address_line1",
+          "required": true,
+          "type": "string",
+          "max_length": 255
+        },
+        {
+          "name": "address_line2",
+          "type": "string",
+          "max_length": 255
+        },
+        {
+          "name": "locality",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "district",
+          "required": true,
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "pin",
+          "required": true,
+          "type": "string",
+          "max_length": 6,
+          "pattern": "^\\d{6}$"
+        },
+        {
+          "name": "post_office",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "post_office_name",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "latitude",
+          "type": "decimal",
+          "ge": -90,
+          "le": 90,
+          "max_scale": 6
+        },
+        {
+          "name": "longitude",
+          "type": "decimal",
+          "ge": -180,
+          "le": 180,
+          "max_scale": 6
+        },
+        {
+          "name": "status",
+          "required": true,
+          "type": "enum",
+          "enum": ["active", "inactive", "merged"]
+        }
+      ]
+    },
+    "equipment": {
+      "file": "equipment_v1.0.csv",
+      "description": "Installed equipment linked to a centre and model.",
+      "gate": "D-02 for equipment_crm_id; R1.2 for contract fields",
+      "columns": [
+        {
+          "name": "equipment_crm_id",
+          "type": "string",
+          "max_length": 60,
+          "unique": true,
+          "decision": "D-02",
+          "notes": "Leave blank until D-02 confirms the format."
+        },
+        {
+          "name": "centre_crm_id",
+          "type": "string",
+          "max_length": 60,
+          "reference": "centres.centre_crm_id",
+          "decision": "D-02"
+        },
+        {
+          "name": "centre_code",
+          "type": "string",
+          "max_length": 60,
+          "reference": "centres.centre_code",
+          "notes": "At least one centre reference is required."
+        },
+        {
+          "name": "model_product_code",
+          "type": "string",
+          "max_length": 80,
+          "reference": "models.product_code",
+          "notes": "At least one of model_product_code or model_text is required."
+        },
+        {
+          "name": "make",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "model_text",
+          "type": "string",
+          "max_length": 200
+        },
+        {
+          "name": "serial_number",
+          "type": "string",
+          "max_length": 120,
+          "notes": "Duplicates are flagged, not rejected, until MST-07 merge exists."
+        },
+        {
+          "name": "asset_ref",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "status",
+          "required": true,
+          "type": "enum",
+          "enum": ["active", "inactive"]
+        },
+        {
+          "name": "install_date",
+          "type": "date"
+        },
+        {
+          "name": "warranty_until",
+          "type": "date",
+          "notes": "Must be on or after install_date."
+        },
+        {
+          "name": "contract_status",
+          "type": "enum",
+          "enum": ["warranty", "amc", "out_of_warranty"],
+          "decision": "R1.2/MST-06"
+        },
+        {
+          "name": "contract_ref",
+          "type": "string",
+          "max_length": 120,
+          "decision": "R1.2/MST-06"
+        },
+        {
+          "name": "software_version",
+          "type": "string",
+          "max_length": 60,
+          "decision": "R1.2/MST-06"
+        }
+      ]
+    },
+    "materials": {
+      "file": "materials_v1.0.csv",
+      "description": "Part master including the R1.2 planned commercial fields.",
+      "gate": "D-05 for part number, category, prices, barcode and image",
+      "columns": [
+        {
+          "name": "material_code",
+          "required": true,
+          "type": "string",
+          "max_length": 80,
+          "unique": true,
+          "pattern": "^[A-Za-z0-9._-]+$"
+        },
+        {
+          "name": "part_number",
+          "type": "string",
+          "max_length": 80,
+          "unique": true,
+          "decision": "D-05"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "string",
+          "max_length": 200
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "max_length": 1000
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "max_length": 80,
+          "decision": "D-05"
+        },
+        {
+          "name": "unit",
+          "required": true,
+          "type": "string",
+          "max_length": 20
+        },
+        {
+          "name": "active",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "default_stock_location",
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "minimum_level",
+          "type": "decimal",
+          "ge": 0,
+          "max_scale": 3,
+          "decision": "D-05"
+        },
+        {
+          "name": "barcode",
+          "type": "string",
+          "max_length": 80,
+          "unique": true,
+          "decision": "D-05"
+        },
+        {
+          "name": "image_ref",
+          "type": "string",
+          "max_length": 255,
+          "decision": "D-05",
+          "notes": "Client-supplied reference; no binary data in the CSV."
+        },
+        {
+          "name": "hsn_sac",
+          "type": "string",
+          "max_length": 8,
+          "pattern": "^\\d{4,8}$",
+          "decision": "D-05"
+        }
+      ]
+    },
+    "prices": {
+      "file": "prices_v1.0.csv",
+      "description": "Effective-dated sale price, currency and GST rate per material.",
+      "gate": "D-05",
+      "unique_together": [["material_code", "effective_from"]],
+      "columns": [
+        {
+          "name": "material_code",
+          "required": true,
+          "type": "string",
+          "max_length": 80,
+          "reference": "materials.material_code"
+        },
+        {
+          "name": "currency",
+          "required": true,
+          "type": "enum",
+          "enum": ["INR"]
+        },
+        {
+          "name": "sale_price_inr",
+          "required": true,
+          "type": "decimal",
+          "ge": 0,
+          "max_scale": 2
+        },
+        {
+          "name": "gst_rate_percent",
+          "required": true,
+          "type": "enum",
+          "enum": ["0", "5", "12", "18", "28"]
+        },
+        {
+          "name": "effective_from",
+          "required": true,
+          "type": "date"
+        },
+        {
+          "name": "effective_to",
+          "type": "date",
+          "notes": "Must be on or after effective_from; blank means open-ended."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "max_length": 200
+        }
+      ]
+    },
+    "opening_stock": {
+      "file": "opening_stock_v1.0.csv",
+      "description": "Opening balance per material and stock location for stores reconciliation.",
+      "gate": "INV-06 for a signed increase/opening batch",
+      "columns": [
+        {
+          "name": "opening_batch",
+          "required": true,
+          "type": "string",
+          "max_length": 80,
+          "unique": true
+        },
+        {
+          "name": "material_code",
+          "required": true,
+          "type": "string",
+          "max_length": 80,
+          "reference": "materials.material_code"
+        },
+        {
+          "name": "stock_location",
+          "required": true,
+          "type": "string",
+          "max_length": 120
+        },
+        {
+          "name": "quantity",
+          "required": true,
+          "type": "decimal",
+          "gt": 0,
+          "max_scale": 3
+        },
+        {
+          "name": "unit",
+          "required": true,
+          "type": "string",
+          "max_length": 20,
+          "notes": "Must match the material unit."
+        },
+        {
+          "name": "as_of_date",
+          "required": true,
+          "type": "date"
+        },
+        {
+          "name": "valuation_inr",
+          "type": "decimal",
+          "ge": 0,
+          "max_scale": 2
+        },
+        {
+          "name": "remarks",
+          "type": "string",
+          "max_length": 500
+        }
+      ]
+    }
+  }
+}

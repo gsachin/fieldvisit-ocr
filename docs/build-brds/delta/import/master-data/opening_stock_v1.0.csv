@@ -1,0 +1,4 @@
+opening_batch,material_code,stock_location,quantity,unit,as_of_date,valuation_inr,remarks
+OPEN-2026-11-PUNE-001,FILTER-CT-01,WH-PUNE,24.000,pcs,2026-11-01,30000.00,Stores physical count demo
+OPEN-2026-11-PUNE-002,OIL-XRAY-02,WH-PUNE,8.000,litre,2026-11-01,6804.00,Stores physical count demo
+OPEN-2026-11-PUNE-003,FILTER-CT-01,SITE-VAN-01,2.000,pcs,2026-11-01,2500.00,Engineer van demo

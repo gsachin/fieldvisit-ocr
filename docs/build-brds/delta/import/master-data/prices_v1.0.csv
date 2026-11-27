@@ -1,0 +1,4 @@
+material_code,currency,sale_price_inr,gst_rate_percent,effective_from,effective_to,note
+FILTER-CT-01,INR,1250.00,18,2026-04-01,2026-09-30,Initial demo price
+FILTER-CT-01,INR,1350.00,18,2026-10-01,,Revised demo price
+OIL-XRAY-02,INR,850.50,18,2026-04-01,,Demo price

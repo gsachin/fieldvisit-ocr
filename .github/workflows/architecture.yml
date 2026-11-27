@@ -69,6 +69,9 @@ jobs:
       - name: Check table ownership matrix
         run: python3 scripts/check_table_ownership.py
 
+      - name: Check master-data templates
+        run: python3 scripts/check_master_data_templates.py
+
       - name: Check backend OpenAPI snapshot
         run: python3 scripts/check_openapi_contract.py --strict
 

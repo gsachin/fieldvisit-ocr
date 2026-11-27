@@ -1,0 +1,3 @@
+material_code,part_number,name,description,category,unit,active,default_stock_location,minimum_level,barcode,image_ref,hsn_sac
+FILTER-CT-01,PN-FILTER-CT-01,CT filter,Demo replacement filter for CT injector,Consumables,pcs,true,WH-PUNE,5.000,8900000000011,demo://parts/filter-ct-01.png,90229090
+OIL-XRAY-02,PN-OIL-XRAY-02,X-ray tube oil,Demo dielectric oil,Consumables,litre,true,WH-PUNE,10.000,8900000000028,demo://parts/oil-xray-02.png,27101980

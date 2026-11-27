@@ -1,0 +1,3 @@
+equipment_crm_id,centre_crm_id,centre_code,model_product_code,make,model_text,serial_number,asset_ref,status,install_date,warranty_until,contract_status,contract_ref,software_version
+,,C-0001,AMS-CT-64,Anita,CT-64 Demo,SN-DEMO-0001,ASSET-DEMO-0001,active,2024-04-15,2027-04-14,warranty,,1.4.2
+,,C-0002,AMS-MRI-32,Anita,MRI-32 Demo,SN-DEMO-0002,ASSET-DEMO-0002,active,2022-01-10,2026-01-09,amc,AMC-DEMO-2026,2.0.0
