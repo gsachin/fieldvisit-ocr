@@ -44,6 +44,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 33 System-of-Record and Migration Matrix — table ownership, extraction and rollback | [`33_System_of_Record_and_Migration_Matrix_v1.0.md`](33_System_of_Record_and_Migration_Matrix_v1.0.md) | [`33_System_of_Record_and_Migration_Matrix_v1.0.docx`](33_System_of_Record_and_Migration_Matrix_v1.0.docx) |
 | 34 Master-Data Templates and Import Spec — centres, equipment, materials, prices, opening stock | [`34_Master_Data_Templates_and_Import_Spec_v1.0.md`](34_Master_Data_Templates_and_Import_Spec_v1.0.md) | [`34_Master_Data_Templates_and_Import_Spec_v1.0.docx`](34_Master_Data_Templates_and_Import_Spec_v1.0.docx) |
 | 35 Import Dry-Run Report — production-like validation, reconciliation and rollback | [`35_Import_Dry_Run_Report_v1.0.md`](35_Import_Dry_Run_Report_v1.0.md) | [`35_Import_Dry_Run_Report_v1.0.docx`](35_Import_Dry_Run_Report_v1.0.docx) |
+| 36 Infrastructure as Code and Environments — four environments in India, Terraform baseline | [`36_Infrastructure_as_Code_and_Environments_v1.0.md`](36_Infrastructure_as_Code_and_Environments_v1.0.md) | [`36_Infrastructure_as_Code_and_Environments_v1.0.docx`](36_Infrastructure_as_Code_and_Environments_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

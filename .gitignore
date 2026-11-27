@@ -26,3 +26,14 @@ dashboard/playwright-report/
 dashboard/test-results/
 dashboard/coverage/
 dashboard/tsconfig.tsbuildinfo
+
+# Terraform / infrastructure
+infra/terraform/**/.terraform/
+infra/terraform/**/*.tfstate
+infra/terraform/**/*.tfstate.*
+infra/terraform/**/*.tfplan
+infra/terraform/**/crash.log
+infra/terraform/**/.terraform.lock.hcl
+infra/terraform/**/backend.hcl
+infra/terraform/**/override.tf
+infra/terraform/**/override.tf.json

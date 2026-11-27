@@ -81,6 +81,36 @@ jobs:
       - name: Check backend OpenAPI and Android models
         run: python3 scripts/check_contract_parity.py
 
+  infrastructure:
+    name: Infrastructure baseline and Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Check environment policy and layout
+        run: python3 scripts/check_infrastructure_baseline.py
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive infra/terraform
+
+      - name: Validate bootstrap
+        run: |
+          terraform -chdir=infra/terraform/bootstrap init -backend=false -input=false
+          terraform -chdir=infra/terraform/bootstrap validate
+
+      - name: Validate environments
+        run: |
+          for env in dev test staging prod; do
+            terraform -chdir=infra/terraform/envs/$env init -backend=false -input=false
+            terraform -chdir=infra/terraform/envs/$env validate
+          done
+
   dashboard:
     name: Dashboard lint, types, unit and build
     runs-on: ubuntu-latest

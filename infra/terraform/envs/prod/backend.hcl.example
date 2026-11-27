@@ -1,0 +1,5 @@
+bucket         = "anita-tfstate-prod-CHANGE-ME"
+key            = "envs/prod/terraform.tfstate"
+region         = "ap-south-1"
+encrypt        = true
+dynamodb_table = "anita-tfstate-lock"
