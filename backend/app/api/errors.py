@@ -17,6 +17,7 @@ class AppError(Exception):
     fields: list[dict[str, str]] = field(default_factory=list)
     allowed_actions: list[str] = field(default_factory=list)
     missing_fields: list[str] = field(default_factory=list)
+    headers: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         super().__init__(self.detail)
@@ -37,12 +38,14 @@ def problem_response(request: Request, exc: AppError) -> JSONResponse:
         content["fields"] = exc.fields
     if exc.missing_fields:
         content["missing_fields"] = exc.missing_fields
-    headers = {"X-Request-ID": request_id} if request_id else None
+    headers = dict(exc.headers)
+    if request_id:
+        headers.setdefault("X-Request-ID", request_id)
     return JSONResponse(
         status_code=exc.status_code,
         content=content,
         media_type="application/problem+json",
-        headers=headers,
+        headers=headers or None,
     )
 
 

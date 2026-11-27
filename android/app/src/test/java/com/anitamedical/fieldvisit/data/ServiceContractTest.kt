@@ -112,7 +112,7 @@ class ServiceContractTest {
     @Test
     fun decodesVerificationAndMaterialResponses() {
         val issued = json.decodeFromString<VerificationIssueResponse>(
-            """{"ticket_id":"ticket-1","code":"123456","expires_at":"2026-11-01T10:00:00Z","max_attempts":3,"delivery":"show_to_owner"}""",
+            """{"ticket_id":"ticket-1","code":"123456","expires_at":"2026-11-01T10:00:00Z","max_attempts":5,"delivery":"show_to_owner"}""",
         )
         val material = json.decodeFromString<MaterialTxnOut>(
             """{"id":"txn-1","material_id":"material-1","material_code":"FILTER-CT-01","material_name":"CT filter","transaction_type":"used","quantity":2.0,"unit":"pcs","status":"approved","submitted_by_name":"Field User","created_at":"2026-11-01T09:00:00Z"}""",

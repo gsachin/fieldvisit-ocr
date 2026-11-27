@@ -86,8 +86,13 @@ class Settings(BaseSettings):
 
     # Owner/centre verification at completion. The code is stored only as an
     # HMAC and is returned once to the signed-in field user to show to the owner.
+    # Attempts, TTL and rate limits follow Control Book §5 and ADR-013.
     verification_ttl_minutes: int = 15
-    verification_max_attempts: int = 3
+    verification_max_attempts: int = 5
+    verification_rate_limit_per_ticket: int = 5
+    verification_rate_limit_window_minutes: int = 15
+    verification_ip_limit_per_hour: int = 20
+    verification_actor_limit_per_hour: int = 10
 
     ocr_provider: str = "passthrough"
     ocr_max_bytes: int = 10_485_760

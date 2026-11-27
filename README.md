@@ -16,7 +16,8 @@
 > Execution: [WIP tracker](docs/build-brds/delta/07_Delivery_WIP_Tracker_v1.0.md)
 > · [149-item delivery backlog](docs/build-brds/delta/10_Delivery_Backlog_v1.0.md)
 > · [Phase 0 plan](docs/build-brds/delta/11_Phase_0_Plan_and_Estimates_v1.0.md)
-> · [Secrets and KMS design](docs/build-brds/delta/31_Secrets_and_KMS_Design_v1.0.md).
+> · [Secrets and KMS design](docs/build-brds/delta/31_Secrets_and_KMS_Design_v1.0.md)
+> · [Verification-code control design](docs/build-brds/delta/32_Verification_Code_Control_Design_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)
@@ -40,7 +41,7 @@ Approved catalogue → website (step 6)
 | Path | What it is | Status |
 |---|---|---|
 | [`android/`](android/) | Native Kotlin/Compose field app | 0.9.0; centre, equipment, tickets, materials, completion and feedback; 35 unit tests |
-| [`backend/`](backend/) | FastAPI field-service API | 133 tests pass; centre, equipment, tickets, inventory, verification and completion backend done |
+| [`backend/`](backend/) | FastAPI field-service API | 138 tests pass; centre, equipment, tickets, inventory, verification and completion backend done |
 | [`dashboard/`](dashboard/) | Next.js operations console | Login, centre/ticket/inventory queues, decisions, centre master; browser smoke passes |
 | [`docs/`](docs/) | Design baseline and reuse assessment | HLD, LLD, BRD traceability, feasibility |
 | `anitamedical_v1.py` | Original Colab/Streamlit prototype | Reference only |
@@ -98,7 +99,7 @@ Open http://localhost:3000 and sign in with an operations account.
 
 ## Verified
 
-- **Backend:** 133 tests pass, covering identity, auth, submissions, idempotency,
+- **Backend:** 138 tests pass, covering identity, auth, submissions, idempotency,
   attachments, centre and nameplate extraction, matching, proposals, decisions,
   models, equipment, tickets, approvals, materials, inventory balances,
   owner-code verification, completion, feedback, audit and outbox.

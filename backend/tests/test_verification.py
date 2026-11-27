@@ -23,7 +23,7 @@ def test_issue_and_verify_owner_code(
     body = issued.json()
     assert len(body["code"]) == 6 and body["code"].isdigit()
     assert body["delivery"] == "show_to_owner"
-    assert body["max_attempts"] == 3
+    assert body["max_attempts"] == 5
 
     status = client.get(
         f"/v1/tickets/{ticket['id']}/verification", headers=mobile_headers
@@ -40,7 +40,7 @@ def test_issue_and_verify_owner_code(
     assert wrong.status_code == 200, wrong.text
     assert wrong.json()["verified"] is False
     assert wrong.json()["result"] == "failed"
-    assert wrong.json()["attempts_remaining"] == 2
+    assert wrong.json()["attempts_remaining"] == 4
 
     verified = client.post(
         f"/v1/tickets/{ticket['id']}/verify-code",
@@ -80,6 +80,11 @@ def test_code_is_hashed_and_not_stored_in_audit_or_outbox(
         ).all()
         assert audits
         assert all(code not in str(audit.after) for audit in audits)
+        assert all(
+            audit.after is not None
+            and audit.after.get("hmac_key_id") == "dev-hmac-v1"
+            for audit in audits
+        )
         outbox = db.scalars(
             select(NotificationOutbox).where(
                 NotificationOutbox.template_key == "verification_code_ready"
@@ -150,7 +155,7 @@ def test_failed_attempt_limit_locks_the_code(
     wrong = "000000" if code != "000000" else "999999"
 
     results = []
-    for _ in range(3):
+    for _ in range(5):
         response = client.post(
             f"/v1/tickets/{ticket['id']}/verify-code",
             json={"code": wrong},
@@ -158,18 +163,170 @@ def test_failed_attempt_limit_locks_the_code(
         )
         assert response.status_code == 200, response.text
         results.append(response.json())
-    assert [item["result"] for item in results] == ["failed", "failed", "locked"]
+    assert [item["result"] for item in results] == [
+        "failed",
+        "failed",
+        "failed",
+        "failed",
+        "locked",
+    ]
     assert results[-1]["attempts_remaining"] == 0
 
+    status = client.get(
+        f"/v1/tickets/{ticket['id']}/verification", headers=mobile_headers
+    )
+    assert status.status_code == 200, status.text
+    assert status.json()["status"] == "locked"
+
+    # The per-ticket window is also five attempts per 15 minutes, so the next
+    # request is rate-limited before the code can be checked.
     blocked = client.post(
         f"/v1/tickets/{ticket['id']}/verify-code",
         json={"code": code},
         headers=mobile_headers,
     )
-    assert blocked.status_code == 200, blocked.text
-    assert blocked.json()["verified"] is False
-    assert blocked.json()["result"] == "locked"
-    assert "issue_new_code" in blocked.json()["allowed_actions"]
+    assert blocked.status_code == 429, blocked.text
+    assert blocked.json()["code"] == "VERIFICATION_RATE_LIMITED"
+    assert int(blocked.headers["Retry-After"]) >= 1
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        failed_audits = db.scalars(
+            select(AuditLog).where(AuditLog.action == "verification.failed")
+        ).all()
+        assert len(failed_audits) == 5
+        assert all(
+            audit.after is not None
+            and audit.after.get("hmac_key_id") == "dev-hmac-v1"
+            for audit in failed_audits
+        )
+
+
+def test_reissue_invalidates_the_previous_code(
+    client, headers, approved_centre, mobile_headers
+):
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="reissue"
+    )
+    first = client.post(
+        f"/v1/tickets/{ticket['id']}/verification", headers=mobile_headers
+    )
+    assert first.status_code == 200, first.text
+    first_code = first.json()["code"]
+
+    second = client.post(
+        f"/v1/tickets/{ticket['id']}/verification", headers=mobile_headers
+    )
+    assert second.status_code == 200, second.text
+    second_code = second.json()["code"]
+
+    stale = client.post(
+        f"/v1/tickets/{ticket['id']}/verify-code",
+        json={"code": first_code},
+        headers=mobile_headers,
+    )
+    assert stale.status_code == 200, stale.text
+    assert stale.json()["verified"] is False
+    assert stale.json()["result"] == "failed"
+
+    verified = client.post(
+        f"/v1/tickets/{ticket['id']}/verify-code",
+        json={"code": second_code},
+        headers=mobile_headers,
+    )
+    assert verified.status_code == 200, verified.text
+    assert verified.json()["verified"] is True
+
+
+def test_unknown_hmac_key_fails_closed_and_reissue_recovers(
+    client, headers, approved_centre, mobile_headers
+):
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="key-window"
+    )
+    issued = client.post(
+        f"/v1/tickets/{ticket['id']}/verification", headers=mobile_headers
+    )
+    assert issued.status_code == 200, issued.text
+    code = issued.json()["code"]
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        row = db.get(VerificationCode, uuid.UUID(ticket["id"]))
+        assert row is not None
+        row.hmac_key_id = "retired-hmac-key"
+        db.commit()
+
+    closed = client.post(
+        f"/v1/tickets/{ticket['id']}/verify-code",
+        json={"code": code},
+        headers=mobile_headers,
+    )
+    assert closed.status_code == 409, closed.text
+    assert closed.json()["code"] == "VERIFICATION_KEY_WINDOW_CLOSED"
+    assert "issue_new_code" in closed.json()["allowed_actions"]
+
+    with factory() as db:
+        row = db.get(VerificationCode, uuid.UUID(ticket["id"]))
+        assert row is not None
+        assert row.attempts == 0
+        assert row.result == "pending"
+
+    reissued = client.post(
+        f"/v1/tickets/{ticket['id']}/verification", headers=mobile_headers
+    )
+    assert reissued.status_code == 200, reissued.text
+    verified = client.post(
+        f"/v1/tickets/{ticket['id']}/verify-code",
+        json={"code": reissued.json()["code"]},
+        headers=mobile_headers,
+    )
+    assert verified.status_code == 200, verified.text
+    assert verified.json()["verified"] is True
+
+
+def test_verification_rate_limit_per_actor(
+    client, headers, approved_centre, mobile_headers
+):
+    tickets = [
+        in_progress_ticket(
+            client,
+            headers,
+            approved_centre["id"],
+            mobile_headers,
+            key=f"actor-limit-{index}",
+        )
+        for index in range(3)
+    ]
+    codes = []
+    for ticket in tickets:
+        issued = client.post(
+            f"/v1/tickets/{ticket['id']}/verification", headers=mobile_headers
+        )
+        assert issued.status_code == 200, issued.text
+        codes.append(issued.json()["code"])
+
+    def wrong(code: str) -> str:
+        return "000000" if code != "000000" else "999999"
+
+    # Ten attempts across two tickets exhaust the per-actor hourly window.
+    for ticket, code in zip(tickets[:2], codes[:2]):
+        for _ in range(5):
+            response = client.post(
+                f"/v1/tickets/{ticket['id']}/verify-code",
+                json={"code": wrong(code)},
+                headers=mobile_headers,
+            )
+            assert response.status_code == 200, response.text
+
+    limited = client.post(
+        f"/v1/tickets/{tickets[2]['id']}/verify-code",
+        json={"code": wrong(codes[2])},
+        headers=mobile_headers,
+    )
+    assert limited.status_code == 429, limited.text
+    assert limited.json()["code"] == "VERIFICATION_RATE_LIMITED"
+    assert int(limited.headers["Retry-After"]) >= 1
 
 
 def test_code_cannot_be_issued_before_work_starts(

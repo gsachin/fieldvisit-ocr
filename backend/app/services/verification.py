@@ -36,7 +36,8 @@ def status_for(db: Session, ticket: Ticket) -> dict:
             "ticket_id": ticket.id,
             "status": "not_issued",
             "attempts": 0,
-            "max_attempts": 3,
+            # Matches the API schema default and ADR-013/Control Book §5.
+            "max_attempts": 5,
             "expires_at": None,
             "verified_at": None,
         }
@@ -139,6 +140,7 @@ def issue(
             "ticket_id": str(ticket.id),
             "expires_at": expires_at.isoformat(),
             "max_attempts": max_attempts,
+            "hmac_key_id": keyring.active_key_id,
         },
         request_id=request_id,
     )
@@ -198,7 +200,7 @@ def verify(
             action="verification.expired",
             actor_user_id=actor.id,
             before=before,
-            after={"result": "expired"},
+            after={"result": "expired", "hmac_key_id": row.hmac_key_id},
             request_id=request_id,
         )
         db.commit()
@@ -254,7 +256,11 @@ def verify(
             action="verification.verified",
             actor_user_id=actor.id,
             before={"result": "pending", "attempts": row.attempts},
-            after={"result": "verified", "verified_at": now.isoformat()},
+            after={
+                "result": "verified",
+                "verified_at": now.isoformat(),
+                "hmac_key_id": row.hmac_key_id,
+            },
             request_id=request_id,
         )
         db.commit()
@@ -285,7 +291,11 @@ def verify(
         action="verification.failed",
         actor_user_id=actor.id,
         before={"attempts": row.attempts - 1},
-        after={"attempts": row.attempts, "result": row.result},
+        after={
+            "attempts": row.attempts,
+            "result": row.result,
+            "hmac_key_id": row.hmac_key_id,
+        },
         request_id=request_id,
     )
     db.commit()

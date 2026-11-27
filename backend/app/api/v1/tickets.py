@@ -15,7 +15,7 @@ from app.api.deps import (
     require_client,
     resolve_actor,
 )
-from app.api.errors import validation_error
+from app.api.errors import AppError, validation_error
 from app.api_schemas.inventory import MaterialTxnCreate, MaterialTxnList, MaterialTxnOut
 from app.api_schemas.submissions import AttachmentOut
 from app.api_schemas.tickets import (
@@ -31,7 +31,7 @@ from app.api_schemas.tickets import (
     VerificationVerifyRequest,
     VerificationVerifyResponse,
 )
-from app.db.models import Attachment, Ticket
+from app.db.models import Attachment, Ticket, User
 from app.db.models.enums import AttachmentKind, TicketStatus
 from app.db.session import get_db
 from app.services import identity
@@ -47,6 +47,40 @@ TICKET_ATTACHMENT_KINDS = {
     AttachmentKind.COMPLETION_EVIDENCE,
     AttachmentKind.OTHER,
 }
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _enforce_verification_rate_limits(
+    request: Request,
+    ticket_id: uuid.UUID,
+    actor: User,
+) -> None:
+    """Apply Control Book §5 limits before a code is checked.
+
+    Order is most-specific first: ticket, actor, then IP. Each limiter is a
+    single-process in-memory window; the production design moves these counters
+    to Redis or the API gateway.
+    """
+
+    checks = (
+        (request.app.state.verification_ticket_limiter, f"ticket:{ticket_id}"),
+        (request.app.state.verification_actor_limiter, f"actor:{actor.id}"),
+        (request.app.state.verification_ip_limiter, f"ip:{_client_ip(request)}"),
+    )
+    for limiter, key in checks:
+        retry_after = limiter.hit(key)
+        if retry_after is not None:
+            raise AppError(
+                429,
+                "VERIFICATION_RATE_LIMITED",
+                "Too many verification attempts. Try again later.",
+                title="Too many attempts",
+                allowed_actions=["wait_and_retry"],
+                headers={"Retry-After": str(retry_after)},
+            )
 
 
 def _is_approver(db: Session, auth: ClientAuth) -> bool:
@@ -429,6 +463,7 @@ def verify_ticket_code(
     actor = resolve_actor(request, db)
     ticket = ticket_service.get_ticket(db, ticket_id)
     _ensure_update(db, auth, ticket)
+    _enforce_verification_rate_limits(request, ticket.id, actor)
     return verification_service.verify(
         db,
         ticket,

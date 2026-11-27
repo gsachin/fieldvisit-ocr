@@ -255,7 +255,7 @@ data class VerificationIssueResponse(
     @SerialName("ticket_id") val ticketId: String,
     val code: String,
     @SerialName("expires_at") val expiresAt: String = "",
-    @SerialName("max_attempts") val maxAttempts: Int = 3,
+    @SerialName("max_attempts") val maxAttempts: Int = 5,
     val delivery: String = "show_to_owner",
 )
 
@@ -264,7 +264,7 @@ data class VerificationStatusOut(
     @SerialName("ticket_id") val ticketId: String = "",
     val status: String = "not_issued",
     val attempts: Int = 0,
-    @SerialName("max_attempts") val maxAttempts: Int = 3,
+    @SerialName("max_attempts") val maxAttempts: Int = 5,
     @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("verified_at") val verifiedAt: String? = null,
 )

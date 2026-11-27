@@ -33,7 +33,7 @@ from app.observability import (
     trace_id_from_header,
     valid_request_id,
 )
-from app.rate_limit import RateLimiter
+from app.rate_limit import RateLimiter, SyncRateLimiter
 from app.security.evidence import build_evidence_pipeline
 from app.schemas import (
     SCHEMA_VERSION,
@@ -84,6 +84,18 @@ async def lifespan(app: FastAPI):
     app.state.semaphore = asyncio.Semaphore(settings.max_concurrent)
     app.state.rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.login_limiter = RateLimiter(settings.login_rate_limit_per_minute)
+    app.state.verification_ticket_limiter = SyncRateLimiter(
+        settings.verification_rate_limit_per_ticket,
+        settings.verification_rate_limit_window_minutes * 60,
+    )
+    app.state.verification_ip_limiter = SyncRateLimiter(
+        settings.verification_ip_limit_per_hour,
+        3600,
+    )
+    app.state.verification_actor_limiter = SyncRateLimiter(
+        settings.verification_actor_limit_per_hour,
+        3600,
+    )
     logger.info(
         "starting %s model=%s upstream=%s db=%s",
         settings.app_name,

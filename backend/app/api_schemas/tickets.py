@@ -61,7 +61,7 @@ class VerificationStatusOut(BaseModel):
     ticket_id: UUID
     status: str = "not_issued"
     attempts: int = 0
-    max_attempts: int = 3
+    max_attempts: int = 5
     expires_at: datetime | None = None
     verified_at: datetime | None = None
 
