@@ -39,8 +39,8 @@ Approved catalogue → website (step 6)
 
 | Path | What it is | Status |
 |---|---|---|
-| [`android/`](android/) | Native Kotlin/Compose field app | 0.9.0; centre, equipment, tickets, materials, completion and feedback; 30 unit tests |
-| [`backend/`](backend/) | FastAPI field-service API | 114 tests pass; centre, equipment, tickets, inventory, verification and completion backend done |
+| [`android/`](android/) | Native Kotlin/Compose field app | 0.9.0; centre, equipment, tickets, materials, completion and feedback; 35 unit tests |
+| [`backend/`](backend/) | FastAPI field-service API | 133 tests pass; centre, equipment, tickets, inventory, verification and completion backend done |
 | [`dashboard/`](dashboard/) | Next.js operations console | Login, centre/ticket/inventory queues, decisions, centre master; browser smoke passes |
 | [`docs/`](docs/) | Design baseline and reuse assessment | HLD, LLD, BRD traceability, feasibility |
 | `anitamedical_v1.py` | Original Colab/Streamlit prototype | Reference only |
@@ -98,7 +98,7 @@ Open http://localhost:3000 and sign in with an operations account.
 
 ## Verified
 
-- **Backend:** 114 tests pass, covering identity, auth, submissions, idempotency,
+- **Backend:** 133 tests pass, covering identity, auth, submissions, idempotency,
   attachments, centre and nameplate extraction, matching, proposals, decisions,
   models, equipment, tickets, approvals, materials, inventory balances,
   owner-code verification, completion, feedback, audit and outbox.
@@ -106,7 +106,7 @@ Open http://localhost:3000 and sign in with an operations account.
   reports no drift.
 - **Dashboard:** `npm run build` passes; `npm run smoke` signs in with Chrome,
   approves a centre proposal through the real API and checks the centre master.
-- **Android:** 0.9.0 builds; 30 unit tests pass. Emulator verification on
+- **Android:** 0.9.0 builds; 35 unit tests pass. Emulator verification on
   1 November 2026 covered sign-in, centre capture/review, centre and equipment
   search, ticket creation and approval, start visit, material proposal,
   completion evidence, owner-code verification, the completion gate and

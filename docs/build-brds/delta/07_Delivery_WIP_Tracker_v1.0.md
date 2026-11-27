@@ -58,12 +58,12 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | P0-18 committed locally — no push |
-| Working tree | Clean after the P0-18 local commit |
+| Current HEAD | `5e2e04f` — P0-18 committed locally; no push |
+| Working tree | Clean at verification; this status refresh (WIP tracker + README) is uncommitted |
 | Last completed | P0-18 — Secrets and KMS design |
 | Next task | P0-19 — Verification-code control design |
-| Last verification | P0-18: 11 focused tests pass; PII and repository controls, 127-backend baseline, boundaries and contracts retained |
-| Planning artifacts | Docs 07–31 created; DOCX rebuilt and linked as part of P0-18 |
+| Last verification | 26 Nov 2026 at `5e2e04f`: 133 backend tests (incl. 11 P0-18-focused), 20 harness tests, 6 dashboard Vitest, 1 axe smoke, 35 Android unit tests; PII scan 486 files / 0 findings; architecture, OpenAPI, consumer and parity checks and dashboard lint/typecheck/build pass |
+| Planning artifacts | Docs 07–31 created; DOCX present for Docs 00–31; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
@@ -73,7 +73,7 @@ lang: en-IN
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Handoff:** start the next session at **P0-19** in §3.7. Read Doc 06 (secrets controls), Doc 08 PD-08, Doc 13 security findings, Doc 30 and the current backend/dashboard configuration before changing code. Do not start P0-20 until P0-19 has evidence in this tracker.
+**Handoff:** start the next session at **P0-19** in §3.7. Read Doc 06 §5 (verification-code controls), Doc 08 ADR-013, Doc 13 SEC-06, Doc 27 T-01/T-02, Doc 31 (HMAC key IDs) and `backend/app/services/verification.py` with its tests before changing code. Do not start P0-20 until P0-19 has evidence in this tracker.
 
 **Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. Feature code remains bounded to the Sprint 0 spikes and controls. The 39 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline, the threat model, the DPIA, the AV/CDR pipeline, the PII/credential scan and P0-18 secrets/KMS controls. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
@@ -170,7 +170,7 @@ lang: en-IN
 | P0-15 | DPIA and DPDP assessment | Security / Legal | P0-14 | Done | Doc 28; 14 processing activities, 14 privacy risks; DPO sign-off pending |
 | P0-16 | AV/CDR pipeline design and spike | Security / Backend | P0-14 | Done | Doc 29; scan, image/PDF CDR, audit; 127 backend tests |
 | P0-17 | PII log and repository scan | Security / DevOps | P0-14 | Done | Doc 30; scanner over 475 files / 0 findings; pre-commit + CI; 4 scanner tests |
-| P0-18 | Secrets and KMS design | Security / SRE | P0-14 | Done | Doc 31; provider contract/spike; production guard; HMAC key ID/rotation tests; 11 focused tests pass |
+| P0-18 | Secrets and KMS design | Security / SRE | P0-14 | Done | Doc 31; commit `5e2e04f`; provider contract; production guard; migration 0002; HMAC key ID/rotation; 11 focused tests; 133 backend tests pass |
 | P0-19 | Verification-code control design | Security / Backend | P0-14 | Todo | Hash, TTL, attempts, rate limits, audit |
 | P0-20 | System-of-record and migration matrix | Architect / Data | P0-02 | Todo | Every table has owner; rollback per step |
 | P0-21 | Master-data templates | Data / BA | P0-20 | Todo | Centres, equipment, materials, prices, stock |
@@ -289,7 +289,9 @@ The authoritative row-level status is [Doc 10 — Delivery Backlog](10_Delivery_
 | Doc 27 — Threat Model | Done | `27_Threat_Model_v1.0.md`; 25 threats + CSV register |
 | Doc 28 — DPIA and DPDP Assessment | Done | `28_DPIA_and_DPDP_Assessment_v1.0.md`; 14 processing + 14 risks |
 | Doc 29 — AV/CDR Evidence Pipeline | Done | `29_AV_CDR_Pipeline_v1.0.md`; scan + image/PDF CDR |
-| DOCX builds 07–12 | Done | W0-04; footer/TOC/A4 validated |
+| Doc 30 — PII Scan and Redaction Controls | Done | `30_PII_Scan_and_Redaction_Controls_v1.0.md`; scanner, pre-commit and CI; 486 files / 0 findings |
+| Doc 31 — Secrets and KMS Design | Done | `31_Secrets_and_KMS_Design_v1.0.md`; provider contract, production guard, HMAC key ID migration |
+| DOCX builds 00–31 | Done | DOCX present for Docs 00–31; footer/TOC/A4 pattern per W0-04 |
 | README and index links | Done | W0-06; four entry points linked |
 
 ---
@@ -374,8 +376,13 @@ These are items found during planning or code review that were not explicit line
 | DISC-034 | Threat model records 25 threats: 1 critical, 16 high, 8 medium; 24 open. | The critical T-01 self-verification path remains until R1.1. | Doc 27 register; Gate 0/R1.1 treatments | Captured |
 | DISC-035 | DPIA records 14 processing activities and 14 privacy risks (8 high); DPO/legal sign-off, notices and DPAs are pending. | A completed assessment could be mistaken for legal approval. | Doc 28; legal/DPO sign-off before pilot | Captured |
 | DISC-036 | Existing attachments are not scanned or status-tagged; only new uploads pass the AV/CDR pipeline. | Legacy evidence could still carry malware or active content. | R1.1 backfill/quarantine; add scan_status and original evidence vault | Captured |
+| DISC-037 | The root README still reported 114 backend and 30 Android tests while the actual suites are 133 and 35; the WIP snapshot also carried the pre-P0-18 127-test baseline. | Stale evidence can misstate gate coverage. | README verified counts and this tracker refreshed at `5e2e04f` | Closed |
+| DISC-038 | Migration 0002 stamps `dev-hmac-v1` on legacy verification rows whose hashes were created with the former JWT-secret scheme; an unexpired pre-migration code cannot verify under the HMAC key ring and consumes an attempt. | A short cutover window can produce failed verifications and support questions. | P0-19 documents the cutover and adds a rollover/reissue test; the 15-minute TTL bounds exposure | Captured |
+| DISC-039 | Android unit tests and the Android app build are not wired into CI; only the boundary checker inspects Android. | Android regressions rely on local evidence and can merge unseen. | Add an Android build/test job to CI as part of P0-24 | Captured |
+| DISC-040 | The verification attempt limit defaults to 3 in `config.py`, the model and the API schema, while the Control Book §5 and ADR-013 specify 5 attempts. | The validation and lockout policy would not match the approved design. | P0-19 reconciles the default and updates the verification tests | Captured |
+| DISC-041 | Doc 31 §8 states that audit records the HMAC key ID, but the verification issue/verify audit payloads do not include `hmac_key_id`. | Key-rotation forensics cannot map an audit event to the key used. | P0-19 adds the non-secret key ID to verification audit metadata and tests it | Captured |
 
-**Discovery summary:** 36 items — 14 closed (already covered or implemented), 19 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
+**Discovery summary:** 41 items — 15 closed (already covered or implemented), 23 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean the work is done; it means the work is already represented by a line item or a Phase 0 task.
 
 ---
 
@@ -428,6 +435,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-18 secrets and KMS design Doc 31; production guard; HMAC key ID/rotation; 11 focused tests; DISC-002 closed; next task P0-19 | PO |
 | 26 Nov 2026 | 1.0 | Status refresh at `10ac899`; working tree clean; last verification recorded; next task P0-18 | PO |
 | 26 Nov 2026 | 1.0 | P0-18 committed locally; Doc 31, production guard, migration 0002 and 133 backend tests verified; no push | PO |
+| 26 Nov 2026 | 1.0 | Verification refresh at `5e2e04f`: 133 backend, 20 harness, 6 dashboard + 1 axe, 35 Android tests; PII 486/0; boundaries, contracts and builds pass; artifact table completed; DISC-037 closed, DISC-038–DISC-041 captured; next P0-19 | PO |
 
 ## 8.1 Update protocol
 
