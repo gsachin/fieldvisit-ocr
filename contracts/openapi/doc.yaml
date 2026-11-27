@@ -1,0 +1,320 @@
+openapi: 3.1.0
+info:
+  title: Anita DOC API
+  version: 1.0.0
+  description: Attachment metadata, evidence objects and retention hooks.
+  x-anita-service: DOC
+  x-anita-phase: 1
+  x-anita-extraction: first-cut
+  x-anita-owner: DOC lead / Security
+  x-anita-consumers:
+  - Android
+  - Dashboard
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - ADR-007
+  - ADR-012
+  - PD-12
+  x-anita-planned-surface:
+  - retention/delete
+  - signed URL issuance
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths:
+  /v1/attachments/{attachment_id}:
+    get:
+      tags:
+      - attachments
+      summary: Get Attachment
+      operationId: get_attachment_v1_attachments__attachment_id__get
+      parameters:
+      - name: attachment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Attachment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/attachments/{attachment_id}/content:
+    get:
+      tags:
+      - attachments
+      summary: Get Attachment Content
+      operationId: get_attachment_content_v1_attachments__attachment_id__content_get
+      parameters:
+      - name: attachment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Attachment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/submissions/{submission_id}/attachments:
+    get:
+      tags:
+      - submissions
+      summary: List Submission Attachments
+      operationId: list_submission_attachments_v1_submissions__submission_id__attachments_get
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Submission Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttachmentOut'
+                title: Response List Submission Attachments V1 Submissions  Submission Id  Attachments Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - submissions
+      summary: Upload Attachment
+      operationId: upload_attachment_v1_submissions__submission_id__attachments_post
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Submission Id
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_attachment_v1_submissions__submission_id__attachments_post'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tickets/{ticket_id}/attachments:
+    get:
+      tags:
+      - tickets
+      summary: List Ticket Attachments
+      operationId: list_ticket_attachments_v1_tickets__ticket_id__attachments_get
+      parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Ticket Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttachmentOut'
+                title: Response List Ticket Attachments V1 Tickets  Ticket Id  Attachments Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - tickets
+      summary: Upload Ticket Attachment
+      operationId: upload_ticket_attachment_v1_tickets__ticket_id__attachments_post
+      parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Ticket Id
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_ticket_attachment_v1_tickets__ticket_id__attachments_post'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AttachmentKind:
+      type: string
+      enum:
+      - centre_photo
+      - serial_photo
+      - material_slip
+      - completion_evidence
+      - other
+      title: AttachmentKind
+    AttachmentOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        submission_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Submission Id
+        ticket_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Ticket Id
+        kind:
+          type: string
+          title: Kind
+        mime:
+          type: string
+          title: Mime
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        sha256:
+          type: string
+          title: Sha256
+        original_filename:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Original Filename
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - kind
+      - mime
+      - size_bytes
+      - sha256
+      - created_at
+      title: AttachmentOut
+    Body_upload_attachment_v1_submissions__submission_id__attachments_post:
+      properties:
+        kind:
+          $ref: '#/components/schemas/AttachmentKind'
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - kind
+      - file
+      title: Body_upload_attachment_v1_submissions__submission_id__attachments_post
+    Body_upload_ticket_attachment_v1_tickets__ticket_id__attachments_post:
+      properties:
+        kind:
+          $ref: '#/components/schemas/AttachmentKind'
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - kind
+      - file
+      title: Body_upload_ticket_attachment_v1_tickets__ticket_id__attachments_post
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

@@ -1,0 +1,23 @@
+openapi: 3.1.0
+info:
+  title: Anita NTF API
+  version: 1.0.0
+  description: Notification outbox, templates and provider delivery.
+  x-anita-service: NTF
+  x-anita-phase: 1
+  x-anita-extraction: first-cut
+  x-anita-owner: NTF lead / Integrations
+  x-anita-consumers:
+  - All producers
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - ADR-011
+  - ADR-013
+  - PD-11
+  x-anita-planned-surface:
+  - internal dispatch/retry
+  - provider webhooks
+  - delivery receipts
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths: {}

@@ -1,0 +1,672 @@
+openapi: 3.1.0
+info:
+  title: Anita INV API
+  version: 1.0.0
+  description: Materials, transactions, balances and availability.
+  x-anita-service: INV
+  x-anita-phase: 3
+  x-anita-extraction: first-cut
+  x-anita-owner: Inventory lead
+  x-anita-consumers:
+  - Android
+  - Dashboard
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - D-05
+  - ADR-007
+  x-anita-planned-surface:
+  - /v1/materials/by-barcode/{code}
+  - /v1/availability
+  - /v1/inventory/variance
+  - signed adjustments
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths:
+  /v1/inventory/balances:
+    get:
+      tags:
+      - inventory
+      summary: Inventory Balances
+      operationId: inventory_balances_v1_inventory_balances_get
+      parameters:
+      - name: material_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Material Id
+      - name: stock_location
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Stock Location
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryBalanceList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/inventory/transactions:
+    get:
+      tags:
+      - inventory
+      summary: List Inventory Transactions
+      operationId: list_inventory_transactions_v1_inventory_transactions_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+          title: Status
+      - name: ticket_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Ticket Id
+      - name: material_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Material Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialTxnList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/inventory/transactions/{transaction_id}:
+    get:
+      tags:
+      - inventory
+      summary: Get Inventory Transaction
+      operationId: get_inventory_transaction_v1_inventory_transactions__transaction_id__get
+      parameters:
+      - name: transaction_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Transaction Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialTxnOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/inventory/transactions/{transaction_id}/decision:
+    post:
+      tags:
+      - inventory
+      summary: Decide Inventory Transaction
+      operationId: decide_inventory_transaction_v1_inventory_transactions__transaction_id__decision_post
+      parameters:
+      - name: transaction_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Transaction Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialTxnDecision'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialTxnOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/materials:
+    get:
+      tags:
+      - inventory
+      summary: List Materials
+      operationId: list_materials_v1_materials_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Q
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: include_inactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Include Inactive
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - inventory
+      summary: Create Material
+      operationId: create_material_v1_materials_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tickets/{ticket_id}/materials:
+    get:
+      tags:
+      - tickets
+      summary: List Ticket Materials
+      operationId: list_ticket_materials_v1_tickets__ticket_id__materials_get
+      parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Ticket Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialTxnList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - tickets
+      summary: Add Ticket Material
+      operationId: add_ticket_material_v1_tickets__ticket_id__materials_post
+      parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Ticket Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialTxnCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialTxnOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    InventoryBalanceList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/InventoryBalanceOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: InventoryBalanceList
+    InventoryBalanceOut:
+      properties:
+        material_id:
+          type: string
+          format: uuid
+          title: Material Id
+        material_code:
+          type: string
+          title: Material Code
+        material_name:
+          type: string
+          title: Material Name
+        unit:
+          type: string
+          title: Unit
+        stock_location:
+          type: string
+          title: Stock Location
+        on_hand:
+          type: number
+          title: On Hand
+        proposed:
+          type: number
+          title: Proposed
+        last_activity_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Activity At
+      type: object
+      required:
+      - material_id
+      - material_code
+      - material_name
+      - unit
+      - stock_location
+      - on_hand
+      - proposed
+      title: InventoryBalanceOut
+    InventoryTxnType:
+      type: string
+      enum:
+      - used
+      - damaged
+      - returned
+      - replaced
+      - adjustment
+      title: InventoryTxnType
+    MaterialCreate:
+      properties:
+        code:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Code
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        unit:
+          type: string
+          maxLength: 20
+          minLength: 1
+          title: Unit
+        active:
+          type: boolean
+          title: Active
+          default: true
+        default_stock_location:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Default Stock Location
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      - name
+      - unit
+      title: MaterialCreate
+    MaterialList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MaterialOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: MaterialList
+    MaterialOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        code:
+          type: string
+          title: Code
+        name:
+          type: string
+          title: Name
+        unit:
+          type: string
+          title: Unit
+        active:
+          type: boolean
+          title: Active
+        default_stock_location:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Default Stock Location
+      type: object
+      required:
+      - id
+      - code
+      - name
+      - unit
+      - active
+      title: MaterialOut
+    MaterialTxnCreate:
+      properties:
+        material_id:
+          type: string
+          format: uuid
+          title: Material Id
+        transaction_type:
+          $ref: '#/components/schemas/InventoryTxnType'
+        quantity:
+          type: number
+          maximum: 1000000.0
+          exclusiveMinimum: 0.0
+          title: Quantity
+        unit:
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+          title: Unit
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Reason
+        evidence_attachment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Evidence Attachment Id
+        stock_location:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Stock Location
+      additionalProperties: false
+      type: object
+      required:
+      - material_id
+      - transaction_type
+      - quantity
+      title: MaterialTxnCreate
+    MaterialTxnDecision:
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - reject
+          title: Decision
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Comment
+        reviewer_phone:
+          anyOf:
+          - type: string
+            maxLength: 24
+          - type: 'null'
+          title: Reviewer Phone
+      additionalProperties: false
+      type: object
+      required:
+      - decision
+      title: MaterialTxnDecision
+    MaterialTxnList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MaterialTxnOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      type: object
+      required:
+      - items
+      title: MaterialTxnList
+    MaterialTxnOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        ticket_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Ticket Id
+        ticket_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ticket Code
+        material_id:
+          type: string
+          format: uuid
+          title: Material Id
+        material_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Material Code
+        material_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Material Name
+        transaction_type:
+          type: string
+          title: Transaction Type
+        quantity:
+          type: number
+          title: Quantity
+        unit:
+          type: string
+          title: Unit
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        evidence_attachment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Evidence Attachment Id
+        status:
+          type: string
+          title: Status
+        submitted_by:
+          type: string
+          format: uuid
+          title: Submitted By
+        submitted_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Submitted By Name
+        approved_by:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Approved By
+        approved_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Approved By Name
+        approved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Approved At
+        stock_location:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Stock Location
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - material_id
+      - transaction_type
+      - quantity
+      - unit
+      - status
+      - submitted_by
+      - created_at
+      title: MaterialTxnOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

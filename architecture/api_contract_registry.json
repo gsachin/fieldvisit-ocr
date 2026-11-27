@@ -1,0 +1,312 @@
+{
+  "version": "1.0",
+  "source": {
+    "snapshot": "docs/openapi.json",
+    "sha256": "7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93",
+    "openapi": "3.1.0",
+    "operation_count": 56,
+    "path_count": 46,
+    "baseline_date": "2026-11-27"
+  },
+  "policy": {
+    "versioning": "/v1 additive; a breaking change creates /v2 with a deprecation and sunset window",
+    "breaking_change_policy": "The committed OpenAPI snapshot and its diff are the breaking-change evidence; additive changes require snapshot review",
+    "freeze_gate": "Gate 0",
+    "freeze_owner": "Architect / Backend lead",
+    "consumer_manifests": [
+      "contracts/consumers/dashboard.json"
+    ],
+    "source_doc": "docs/build-brds/delta/17_Phase0_Contract_and_Boundary_Baseline_v1.0.md",
+    "no_consumer_invention": true
+  },
+  "services": {
+    "IAM": {
+      "name": "Identity and access",
+      "description": "Users, roles, teams, sessions and authentication.",
+      "phase": 1,
+      "extraction": "first-cut",
+      "owner": "IAM lead / Security",
+      "consumers": ["Android", "Dashboard", "Website", "Services"],
+      "contract_file": "contracts/openapi/iam.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["ADR-003", "ADR-004", "ADR-008", "ADR-009", "ADR-010"],
+      "implemented_operations": [
+        "POST /v1/auth/login",
+        "GET /v1/auth/me",
+        "POST /v1/users/register",
+        "POST /v1/users/resolve",
+        "GET /v1/users/{user_id}"
+      ],
+      "planned_surface": ["/v1/roles", "/v1/teams", "/v1/sessions"]
+    },
+    "DOC": {
+      "name": "Documents and evidence",
+      "description": "Attachment metadata, evidence objects and retention hooks.",
+      "phase": 1,
+      "extraction": "first-cut",
+      "owner": "DOC lead / Security",
+      "consumers": ["Android", "Dashboard"],
+      "contract_file": "contracts/openapi/doc.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["ADR-007", "ADR-012", "PD-12"],
+      "implemented_operations": [
+        "GET /v1/attachments/{attachment_id}",
+        "GET /v1/attachments/{attachment_id}/content",
+        "GET /v1/submissions/{submission_id}/attachments",
+        "POST /v1/submissions/{submission_id}/attachments",
+        "GET /v1/tickets/{ticket_id}/attachments",
+        "POST /v1/tickets/{ticket_id}/attachments"
+      ],
+      "planned_surface": ["retention/delete", "signed URL issuance"]
+    },
+    "NTF": {
+      "name": "Notifications",
+      "description": "Notification outbox, templates and provider delivery.",
+      "phase": 1,
+      "extraction": "first-cut",
+      "owner": "NTF lead / Integrations",
+      "consumers": ["All producers"],
+      "contract_file": "contracts/openapi/ntf.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["ADR-011", "ADR-013", "PD-11"],
+      "implemented_operations": [],
+      "planned_surface": ["internal dispatch/retry", "provider webhooks", "delivery receipts"]
+    },
+    "AUD": {
+      "name": "Audit and idempotency",
+      "description": "Audit log, idempotency keys and import batches.",
+      "phase": 1,
+      "extraction": "first-cut",
+      "owner": "AUD lead / Security",
+      "consumers": ["Dashboard", "Services"],
+      "contract_file": "contracts/openapi/aud.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["ADR-008", "ADR-009"],
+      "implemented_operations": [],
+      "planned_surface": ["/v1/audit", "/v1/audit/export", "/v1/events/dlq"]
+    },
+    "GW": {
+      "name": "API gateway",
+      "description": "Edge authentication, rate limits, routing and versioning.",
+      "phase": 0,
+      "extraction": "first-cut",
+      "owner": "Platform / SRE",
+      "consumers": ["Android", "Dashboard", "Website"],
+      "contract_file": "contracts/openapi/gw.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["ADR-004", "ADR-006"],
+      "implemented_operations": [],
+      "planned_surface": ["rate-limit policy", "protected docs", "per-service OpenAPI"]
+    },
+    "SUB": {
+      "name": "Submissions and extraction",
+      "description": "Submissions, extraction, OCR/LLM calls and transcripts.",
+      "phase": 2,
+      "extraction": "later",
+      "owner": "Backend / Integrations",
+      "consumers": ["Android"],
+      "contract_file": "contracts/openapi/sub.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["ADR-011", "PD-11"],
+      "implemented_operations": [
+        "POST /v1/submissions",
+        "GET /v1/submissions/{submission_id}",
+        "PATCH /v1/submissions/{submission_id}",
+        "POST /v1/submissions/{submission_id}/extract"
+      ],
+      "planned_surface": ["/v1/transcriptions", "provider health", "extraction transcripts"]
+    },
+    "MST": {
+      "name": "Master data",
+      "description": "Centres, addresses, models, equipment and CRM identifiers.",
+      "phase": 2,
+      "extraction": "first-cut",
+      "owner": "Master data lead",
+      "consumers": ["Android", "Dashboard", "Website", "Services"],
+      "contract_file": "contracts/openapi/mst.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["D-02", "ADR-007"],
+      "implemented_operations": [
+        "POST /v1/address/resolve",
+        "GET /v1/centres",
+        "POST /v1/centres/match",
+        "POST /v1/centres/proposals",
+        "GET /v1/centres/{centre_id}",
+        "POST /v1/centres/{centre_id}/change-requests",
+        "GET /v1/change-requests",
+        "GET /v1/change-requests/{request_id}",
+        "POST /v1/change-requests/{request_id}/decision",
+        "GET /v1/equipment",
+        "POST /v1/equipment",
+        "GET /v1/equipment/{equipment_id}",
+        "GET /v1/equipment/{equipment_id}/history",
+        "GET /v1/models",
+        "POST /v1/models",
+        "GET /v1/service-types"
+      ],
+      "planned_surface": ["/v1/imports", "CRM identifier fields", "duplicate/merge"]
+    },
+    "TKT": {
+      "name": "Service tickets",
+      "description": "Tickets, types, approval, assignment and job status.",
+      "phase": 3,
+      "extraction": "first-cut",
+      "owner": "TKT lead",
+      "consumers": ["Android", "Dashboard"],
+      "contract_file": "contracts/openapi/tkt.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["D-01", "D-02", "D-07", "ADR-007", "ADR-010"],
+      "implemented_operations": [
+        "GET /v1/tickets",
+        "POST /v1/tickets",
+        "GET /v1/tickets/{ticket_id}",
+        "POST /v1/tickets/{ticket_id}/decision",
+        "PATCH /v1/tickets/{ticket_id}/status"
+      ],
+      "planned_surface": [
+        "/v1/tickets/{ticket_id}/assignment",
+        "/job-status",
+        "/observations",
+        "/v1/ticket-types"
+      ]
+    },
+    "INV": {
+      "name": "Inventory",
+      "description": "Materials, transactions, balances and availability.",
+      "phase": 3,
+      "extraction": "first-cut",
+      "owner": "Inventory lead",
+      "consumers": ["Android", "Dashboard"],
+      "contract_file": "contracts/openapi/inv.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["D-05", "ADR-007"],
+      "implemented_operations": [
+        "GET /v1/materials",
+        "POST /v1/materials",
+        "GET /v1/tickets/{ticket_id}/materials",
+        "POST /v1/tickets/{ticket_id}/materials",
+        "GET /v1/inventory/balances",
+        "GET /v1/inventory/transactions",
+        "GET /v1/inventory/transactions/{transaction_id}",
+        "POST /v1/inventory/transactions/{transaction_id}/decision"
+      ],
+      "planned_surface": [
+        "/v1/materials/by-barcode/{code}",
+        "/v1/availability",
+        "/v1/inventory/variance",
+        "signed adjustments"
+      ]
+    },
+    "COM": {
+      "name": "Commercial",
+      "description": "Quotations, purchase orders, releases and register.",
+      "phase": 4,
+      "extraction": "later",
+      "owner": "Commercial lead",
+      "consumers": ["Android", "Dashboard"],
+      "contract_file": "contracts/openapi/com.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["D-03", "ADR-010", "ADR-014"],
+      "implemented_operations": [],
+      "planned_surface": [
+        "/v1/quotations",
+        "/v1/quotations/{id}/send",
+        "/v1/quotations/{id}/pdf",
+        "/v1/purchase-orders",
+        "/v1/releases",
+        "/v1/commercial/register"
+      ]
+    },
+    "CMP": {
+      "name": "Completion and verification",
+      "description": "Verification codes, service reports and feedback.",
+      "phase": 4,
+      "extraction": "first-cut",
+      "owner": "Completion lead / Security",
+      "consumers": ["Android", "Dashboard"],
+      "contract_file": "contracts/openapi/cmp.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["D-03", "D-04", "D-07", "ADR-012", "ADR-013"],
+      "implemented_operations": [
+        "GET /v1/tickets/{ticket_id}/verification",
+        "POST /v1/tickets/{ticket_id}/verification",
+        "POST /v1/tickets/{ticket_id}/verify-code",
+        "POST /v1/tickets/{ticket_id}/complete",
+        "POST /v1/tickets/{ticket_id}/feedback"
+      ],
+      "planned_surface": [
+        "/v1/service-reports",
+        "/v1/tickets/{ticket_id}/close",
+        "customer-held delivery"
+      ]
+    },
+    "RPT": {
+      "name": "Reporting and catalogue",
+      "description": "Reports, exports and catalogue projection.",
+      "phase": 5,
+      "extraction": "later",
+      "owner": "Reporting lead",
+      "consumers": ["Dashboard", "Website"],
+      "contract_file": "contracts/openapi/rpt.yaml",
+      "contract_version": "1.0.0",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
+      "blocking_decisions": ["D-06", "ADR-007"],
+      "implemented_operations": [],
+      "planned_surface": ["/v1/reports", "/v1/exports", "/v1/catalogue/*"]
+    }
+  },
+  "platform_operations": [
+    "GET /health",
+    "GET /ready",
+    "GET /v1/config"
+  ],
+  "legacy_operations": [
+    {
+      "operation": "POST /v1/extract",
+      "status": "deprecated",
+      "successor": "POST /v1/submissions/{submission_id}/extract",
+      "reason": "Frozen prototype extract endpoint; the submission flow is the service contract."
+    },
+    {
+      "operation": "POST /v1/visits",
+      "status": "deprecated",
+      "successor": null,
+      "reason": "Legacy prototype visit store retained until the Android client migrates."
+    },
+    {
+      "operation": "GET /v1/visits",
+      "status": "deprecated",
+      "successor": null,
+      "reason": "Legacy prototype visit store retained until the Android client migrates."
+    },
+    {
+      "operation": "DELETE /v1/visits/{visit_id}",
+      "status": "deprecated",
+      "successor": null,
+      "reason": "Legacy prototype visit store retained until the Android client migrates."
+    }
+  ]
+}

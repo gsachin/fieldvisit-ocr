@@ -1,0 +1,23 @@
+openapi: 3.1.0
+info:
+  title: Anita AUD API
+  version: 1.0.0
+  description: Audit log, idempotency keys and import batches.
+  x-anita-service: AUD
+  x-anita-phase: 1
+  x-anita-extraction: first-cut
+  x-anita-owner: AUD lead / Security
+  x-anita-consumers:
+  - Dashboard
+  - Services
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - ADR-008
+  - ADR-009
+  x-anita-planned-surface:
+  - /v1/audit
+  - /v1/audit/export
+  - /v1/events/dlq
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths: {}

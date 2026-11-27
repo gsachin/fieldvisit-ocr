@@ -1,0 +1,316 @@
+openapi: 3.1.0
+info:
+  title: Anita IAM API
+  version: 1.0.0
+  description: Users, roles, teams, sessions and authentication.
+  x-anita-service: IAM
+  x-anita-phase: 1
+  x-anita-extraction: first-cut
+  x-anita-owner: IAM lead / Security
+  x-anita-consumers:
+  - Android
+  - Dashboard
+  - Website
+  - Services
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - ADR-003
+  - ADR-004
+  - ADR-008
+  - ADR-009
+  - ADR-010
+  x-anita-planned-surface:
+  - /v1/roles
+  - /v1/teams
+  - /v1/sessions
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths:
+  /v1/auth/login:
+    post:
+      tags:
+      - auth
+      summary: Login
+      operationId: login_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/auth/me:
+    get:
+      tags:
+      - auth
+      summary: Me
+      operationId: me_v1_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /v1/users/register:
+    post:
+      tags:
+      - identity
+      summary: Register User
+      operationId: register_user_v1_users_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolveResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/users/resolve:
+    post:
+      tags:
+      - identity
+      summary: Resolve User
+      operationId: resolve_user_v1_users_resolve_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolveResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/users/{user_id}:
+    get:
+      tags:
+      - identity
+      summary: Get User
+      operationId: get_user_v1_users__user_id__get
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LoginRequest:
+      properties:
+        phone:
+          type: string
+          maxLength: 24
+          minLength: 7
+          title: Phone
+        password:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Password
+      additionalProperties: false
+      type: object
+      required:
+      - phone
+      - password
+      title: LoginRequest
+    LoginResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        expires_in:
+          type: integer
+          title: Expires In
+        user:
+          $ref: '#/components/schemas/UserOut'
+      type: object
+      required:
+      - access_token
+      - expires_in
+      - user
+      title: LoginResponse
+    RegisterRequest:
+      properties:
+        phone:
+          type: string
+          maxLength: 24
+          minLength: 7
+          title: Phone
+        name:
+          type: string
+          maxLength: 200
+          minLength: 2
+          title: Name
+        employee_code:
+          anyOf:
+          - type: string
+            maxLength: 50
+          - type: 'null'
+          title: Employee Code
+      additionalProperties: false
+      type: object
+      required:
+      - phone
+      - name
+      title: RegisterRequest
+    ResolveRequest:
+      properties:
+        phone:
+          type: string
+          maxLength: 24
+          minLength: 7
+          title: Phone
+      additionalProperties: false
+      type: object
+      required:
+      - phone
+      title: ResolveRequest
+    ResolveResponse:
+      properties:
+        registered:
+          type: boolean
+          title: Registered
+        user:
+          anyOf:
+          - $ref: '#/components/schemas/UserOut'
+          - type: 'null'
+        allowed_actions:
+          items:
+            type: string
+          type: array
+          title: Allowed Actions
+      type: object
+      required:
+      - registered
+      title: ResolveResponse
+    TeamOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+      type: object
+      required:
+      - id
+      - name
+      title: TeamOut
+    UserOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        phone:
+          type: string
+          title: Phone
+        status:
+          type: string
+          title: Status
+        roles:
+          items:
+            type: string
+          type: array
+          title: Roles
+        team:
+          anyOf:
+          - $ref: '#/components/schemas/TeamOut'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - name
+      - phone
+      - status
+      title: UserOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

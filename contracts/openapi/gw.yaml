@@ -1,0 +1,24 @@
+openapi: 3.1.0
+info:
+  title: Anita GW API
+  version: 1.0.0
+  description: Edge authentication, rate limits, routing and versioning.
+  x-anita-service: GW
+  x-anita-phase: 0
+  x-anita-extraction: first-cut
+  x-anita-owner: Platform / SRE
+  x-anita-consumers:
+  - Android
+  - Dashboard
+  - Website
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - ADR-004
+  - ADR-006
+  x-anita-planned-surface:
+  - rate-limit policy
+  - protected docs
+  - per-service OpenAPI
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths: {}

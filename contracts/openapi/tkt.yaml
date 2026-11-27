@@ -1,0 +1,581 @@
+openapi: 3.1.0
+info:
+  title: Anita TKT API
+  version: 1.0.0
+  description: Tickets, types, approval, assignment and job status.
+  x-anita-service: TKT
+  x-anita-phase: 3
+  x-anita-extraction: first-cut
+  x-anita-owner: TKT lead
+  x-anita-consumers:
+  - Android
+  - Dashboard
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - D-01
+  - D-02
+  - D-07
+  - ADR-007
+  - ADR-010
+  x-anita-planned-surface:
+  - /v1/tickets/{ticket_id}/assignment
+  - /job-status
+  - /observations
+  - /v1/ticket-types
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths:
+  /v1/tickets:
+    get:
+      tags:
+      - tickets
+      summary: List Tickets
+      operationId: list_tickets_v1_tickets_get
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 30
+          - type: 'null'
+          title: Status
+      - name: centre_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Centre Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - tickets
+      summary: Create Ticket
+      operationId: create_ticket_v1_tickets_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tickets/{ticket_id}:
+    get:
+      tags:
+      - tickets
+      summary: Get Ticket
+      operationId: get_ticket_v1_tickets__ticket_id__get
+      parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Ticket Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tickets/{ticket_id}/decision:
+    post:
+      tags:
+      - tickets
+      summary: Decide Ticket
+      operationId: decide_ticket_v1_tickets__ticket_id__decision_post
+      parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Ticket Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketDecision'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/tickets/{ticket_id}/status:
+    patch:
+      tags:
+      - tickets
+      summary: Update Ticket Status
+      operationId: update_ticket_status_v1_tickets__ticket_id__status_patch
+      parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Ticket Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketStatusUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LocationIn:
+      properties:
+        latitude:
+          type: number
+          maximum: 90.0
+          minimum: -90.0
+          title: Latitude
+        longitude:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Longitude
+        accuracy:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Accuracy
+        shared_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Shared At
+      additionalProperties: false
+      type: object
+      required:
+      - latitude
+      - longitude
+      title: LocationIn
+    LocationOut:
+      properties:
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+        accuracy:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Accuracy
+        shared_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Shared At
+      type: object
+      title: LocationOut
+    TicketCreate:
+      properties:
+        centre_id:
+          type: string
+          format: uuid
+          title: Centre Id
+        equipment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Equipment Id
+        service_type_id:
+          type: string
+          format: uuid
+          title: Service Type Id
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Summary
+        visitor_phone:
+          anyOf:
+          - type: string
+            maxLength: 24
+          - type: 'null'
+          title: Visitor Phone
+        location:
+          anyOf:
+          - $ref: '#/components/schemas/LocationIn'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - centre_id
+      - service_type_id
+      title: TicketCreate
+    TicketDecision:
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - reject
+          - return
+          title: Decision
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Comment
+        reviewer_phone:
+          anyOf:
+          - type: string
+            maxLength: 24
+          - type: 'null'
+          title: Reviewer Phone
+      additionalProperties: false
+      type: object
+      required:
+      - decision
+      title: TicketDecision
+    TicketEventOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        event_type:
+          type: string
+          title: Event Type
+        from_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: From Status
+        to_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: To Status
+        actor_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Actor User Id
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comment
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - event_type
+      - created_at
+      title: TicketEventOut
+    TicketList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TicketOut'
+          type: array
+          title: Items
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      type: object
+      required:
+      - items
+      title: TicketList
+    TicketOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        code:
+          type: string
+          title: Code
+        centre_id:
+          type: string
+          format: uuid
+          title: Centre Id
+        centre_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Name
+        equipment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Equipment Id
+        equipment_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Equipment Label
+        visitor_user_id:
+          type: string
+          format: uuid
+          title: Visitor User Id
+        visitor_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Visitor Name
+        service_type_id:
+          type: string
+          format: uuid
+          title: Service Type Id
+        service_type_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Service Type Code
+        service_type_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Service Type Label
+        status:
+          type: string
+          title: Status
+        approval_state:
+          type: string
+          title: Approval State
+        manager_user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Manager User Id
+        summary:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Summary
+        completion_notes:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Completion Notes
+        feedback_rating:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Feedback Rating
+        feedback_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Feedback Text
+        verification_status:
+          type: string
+          title: Verification Status
+          default: not_issued
+        location:
+          anyOf:
+          - $ref: '#/components/schemas/LocationOut'
+          - type: 'null'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        submitted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Submitted At
+        approved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Approved At
+        started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Started At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+        cancelled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Cancelled At
+        events:
+          items:
+            $ref: '#/components/schemas/TicketEventOut'
+          type: array
+          title: Events
+      type: object
+      required:
+      - id
+      - code
+      - centre_id
+      - visitor_user_id
+      - service_type_id
+      - status
+      - approval_state
+      - created_at
+      title: TicketOut
+    TicketStatus:
+      type: string
+      enum:
+      - draft
+      - submitted
+      - pending_approval
+      - approved
+      - in_progress
+      - awaiting_information
+      - completed
+      - rejected
+      - cancelled
+      title: TicketStatus
+    TicketStatusUpdate:
+      properties:
+        status:
+          $ref: '#/components/schemas/TicketStatus'
+        note:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - status
+      title: TicketStatusUpdate
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

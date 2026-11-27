@@ -1,0 +1,389 @@
+openapi: 3.1.0
+info:
+  title: Anita SUB API
+  version: 1.0.0
+  description: Submissions, extraction, OCR/LLM calls and transcripts.
+  x-anita-service: SUB
+  x-anita-phase: 2
+  x-anita-extraction: later
+  x-anita-owner: Backend / Integrations
+  x-anita-consumers:
+  - Android
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - ADR-011
+  - PD-11
+  x-anita-planned-surface:
+  - /v1/transcriptions
+  - provider health
+  - extraction transcripts
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths:
+  /v1/submissions:
+    post:
+      tags:
+      - submissions
+      summary: Create Submission
+      operationId: create_submission_v1_submissions_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/submissions/{submission_id}:
+    get:
+      tags:
+      - submissions
+      summary: Get Submission
+      operationId: get_submission_v1_submissions__submission_id__get
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Submission Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - submissions
+      summary: Patch Submission
+      operationId: patch_submission_v1_submissions__submission_id__patch
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Submission Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/submissions/{submission_id}/extract:
+    post:
+      tags:
+      - submissions
+      summary: Extract Submission
+      operationId: extract_submission_v1_submissions__submission_id__extract_post
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Submission Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/CentreExtractRequest'
+              - type: 'null'
+              title: Extract Request
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    CentreExtractRequest:
+      properties:
+        document_type:
+          $ref: '#/components/schemas/DocumentType'
+          default: centre_card
+        locale:
+          type: string
+          title: Locale
+          default: en-IN
+      additionalProperties: false
+      type: object
+      title: CentreExtractRequest
+    DocumentType:
+      type: string
+      enum:
+      - centre_card
+      - nameplate
+      - material_slip
+      title: DocumentType
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    LocationIn:
+      properties:
+        latitude:
+          type: number
+          maximum: 90.0
+          minimum: -90.0
+          title: Latitude
+        longitude:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Longitude
+        accuracy:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Accuracy
+        shared_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Shared At
+      additionalProperties: false
+      type: object
+      required:
+      - latitude
+      - longitude
+      title: LocationIn
+    LocationOut:
+      properties:
+        latitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Longitude
+        accuracy:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Accuracy
+        shared_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Shared At
+      type: object
+      title: LocationOut
+    SubmissionCreate:
+      properties:
+        message_id:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Message Id
+        sender_phone:
+          type: string
+          maxLength: 24
+          minLength: 7
+          title: Sender Phone
+        kind:
+          $ref: '#/components/schemas/SubmissionKind'
+          default: centre
+        ocr_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ocr Text
+        location:
+          anyOf:
+          - $ref: '#/components/schemas/LocationIn'
+          - type: 'null'
+        captured_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Captured At
+      additionalProperties: false
+      type: object
+      required:
+      - message_id
+      - sender_phone
+      title: SubmissionCreate
+    SubmissionKind:
+      type: string
+      enum:
+      - centre
+      - equipment
+      - material
+      - feedback
+      title: SubmissionKind
+    SubmissionOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        message_id:
+          type: string
+          title: Message Id
+        sender_phone:
+          type: string
+          title: Sender Phone
+        user_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: User Id
+        kind:
+          type: string
+          title: Kind
+        status:
+          type: string
+          title: Status
+        raw_ocr:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Raw Ocr
+        extraction:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Extraction
+        warnings:
+          items:
+            type: string
+          type: array
+          title: Warnings
+        auto_fixes:
+          items:
+            type: string
+          type: array
+          title: Auto Fixes
+        missing_fields:
+          items:
+            type: string
+          type: array
+          title: Missing Fields
+        location:
+          anyOf:
+          - $ref: '#/components/schemas/LocationOut'
+          - type: 'null'
+        captured_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Captured At
+        received_at:
+          type: string
+          format: date-time
+          title: Received At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - message_id
+      - sender_phone
+      - kind
+      - status
+      - received_at
+      - updated_at
+      title: SubmissionOut
+    SubmissionPatch:
+      properties:
+        data:
+          additionalProperties: true
+          type: object
+          title: Data
+        warnings:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Warnings
+      additionalProperties: false
+      type: object
+      title: SubmissionPatch
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

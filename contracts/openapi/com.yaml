@@ -1,0 +1,27 @@
+openapi: 3.1.0
+info:
+  title: Anita COM API
+  version: 1.0.0
+  description: Quotations, purchase orders, releases and register.
+  x-anita-service: COM
+  x-anita-phase: 4
+  x-anita-extraction: later
+  x-anita-owner: Commercial lead
+  x-anita-consumers:
+  - Android
+  - Dashboard
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - D-03
+  - ADR-010
+  - ADR-014
+  x-anita-planned-surface:
+  - /v1/quotations
+  - /v1/quotations/{id}/send
+  - /v1/quotations/{id}/pdf
+  - /v1/purchase-orders
+  - /v1/releases
+  - /v1/commercial/register
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths: {}

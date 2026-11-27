@@ -2,7 +2,7 @@
 title: "Phase 0 Contract and Boundary Baseline"
 subtitle: "Anita Field Service Platform — service ownership, API surfaces, events and contract order"
 author: "Business Analysis / Product Owner"
-date: "Version 1.0 · 26 November 2026"
+date: "Version 1.1 · 27 November 2026"
 subject: "Sprint 0 contract baseline for the first-cut services and client projects"
 keywords: "Sprint 0, contracts, service boundaries, events, OpenAPI, microservices"
 lang: en-IN
@@ -13,18 +13,19 @@ lang: en-IN
 | Item | Detail |
 |---|---|
 | Document ID | DELTA-17-P0C |
-| Document version | 1.0 |
-| Status | **Draft Sprint 0 baseline — freeze at Gate 0** |
-| Date | 26 November 2026 |
+| Document version | 1.1 |
+| Status | **Baseline complete — signed freeze at Gate 0** |
+| Date | 27 November 2026 |
 | Scope | 9 first-cut deployables + 3 later services; Android, Dashboard and Website consumers |
 | Owner | Architect / Backend lead |
-| Related | [Control Book](06_Production_Readiness_Control_Book_v1.0.md), [Architecture Addendum](05_Production_Architecture_Addendum_v1.0.md), [Technical Review](12_ADR_Technical_Review_v1.0.md), [Backend LLD](02_Backend_Delta_LLD_v1.0.md) |
+| Related | [Control Book](06_Production_Readiness_Control_Book_v1.0.md), [Architecture Addendum](05_Production_Architecture_Addendum_v1.0.md), [Technical Review](12_ADR_Technical_Review_v1.0.md), [Backend LLD](02_Backend_Delta_LLD_v1.0.md), [API Contract Registry](46_API_Contract_Registry_v1.0.md) |
 
 ## Version history
 
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Service boundary, API surface, event catalogue, contract rules and freeze order |
+| 1.1 | 27 Nov 2026 | Architect / Backend lead | P0-02 API registry and 12 per-service OpenAPI contracts; operation partition and freeze blockers |
 
 ---
 
@@ -36,16 +37,17 @@ Sprint 0 has a working contract baseline:
 - **3 later deployables:** SUB, COM, RPT — functional ownership starts now; deployment extraction follows.
 - **22 event types** with producer/consumer pairs and ordering keys.
 - **API surfaces** for each service, drawn from the Backend LLD; no new endpoint is invented here.
+- **Per-service OpenAPI contracts** generated from the committed backend snapshot; the registry partitions all 56 snapshot operations exactly once.
 - **Contract rules** for auth, errors, pagination, idempotency, versioning, events, money, IDs and attachments.
 - **Freeze order** so Android and Dashboard build against producers, not guesses.
 
 | Task | Status | Evidence |
 |---|---|---|
 | P0-04 Service boundary and module map | **Done** | §2–§3 |
-| P0-02 API contract baseline and registry | **In progress** | §3–§5; OpenAPI files pending |
+| P0-02 API contract baseline and registry | **Done** | §3–§5; [Doc 46](46_API_Contract_Registry_v1.0.md); 12 service contracts; 56/56 operations partitioned; signed freeze pending |
 | P0-03 Event catalogue and schema registry | **In progress** | §4; schema registry pending |
 
-**Machine-readable copies:** [service_contract_matrix_v1.0.csv](contracts/service_contract_matrix_v1.0.csv) (12 services) and [event_contract_matrix_v1.0.csv](contracts/event_contract_matrix_v1.0.csv) (22 events). These are drafts; OpenAPI and registry entries remain P0-02/P0-03 work.
+**Machine-readable copies:** [service_contract_matrix_v1.0.csv](contracts/service_contract_matrix_v1.0.csv) (12 services) and [event_contract_matrix_v1.0.csv](contracts/event_contract_matrix_v1.0.csv) (22 events). The API registry is [`architecture/api_contract_registry.json`](../../../architecture/api_contract_registry.json), with per-service contracts under [`contracts/openapi/`](../../../contracts/openapi/). Event schema registry entries remain P0-03 work.
 
 ---
 
@@ -194,7 +196,7 @@ All events use CloudEvents 1.0. The producer owns the schema; the consumer owns 
 ## 6.1 What Sprint 0 can finish without client decisions
 
 - Service boundary and ownership map (P0-04) — **done**.
-- API surface catalogue (P0-02) — **draft in progress**.
+- API surface catalogue and registry (P0-02) — **done as an unsigned baseline**.
 - Event catalogue (P0-03) — **draft in progress**.
 - Threat model (P0-14) — can start from the trust boundaries.
 - SoR/migration matrix (P0-20) — can map tables to owners.
@@ -242,7 +244,7 @@ All events use CloudEvents 1.0. The producer owns the schema; the consumer owns 
 | 22 event types with producer/consumer/order key | §4 + event CSV | Done |
 | Contract rules published | §5 | Done |
 | Freeze order matches Doc 12 | §6 | Done |
-| OpenAPI files per service | `contracts/openapi/*.yaml` | Pending P0-02 |
+| OpenAPI files per service | `contracts/openapi/*.yaml` (12 files) + registry checker | Done — P0-02 |
 | Event schema registry entries | `contracts/events/*.json` | Pending P0-03 |
 | CI boundary checks | Architecture tests | Pending P0-05 |
 | Contract test harness | Pact/OpenAPI fixtures | Pending P0-06 |
@@ -256,7 +258,7 @@ All events use CloudEvents 1.0. The producer owns the schema; the consumer owns 
 
 | Task | Status | Evidence |
 |---|---|---|
-| P0-02 API contract baseline | **In progress** | §3–§5; OpenAPI pending |
+| P0-02 API contract baseline | **Done** | §3–§5; Doc 46; 12 contracts; 56/56 operations; signed freeze pending |
 | P0-03 Event catalogue | **In progress** | §4; schema registry pending |
 | P0-04 Service boundary and module map | **Done** | §2–§3 |
 

@@ -1,0 +1,23 @@
+openapi: 3.1.0
+info:
+  title: Anita RPT API
+  version: 1.0.0
+  description: Reports, exports and catalogue projection.
+  x-anita-service: RPT
+  x-anita-phase: 5
+  x-anita-extraction: later
+  x-anita-owner: Reporting lead
+  x-anita-consumers:
+  - Dashboard
+  - Website
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
+  x-anita-freeze-blockers:
+  - D-06
+  - ADR-007
+  x-anita-planned-surface:
+  - /v1/reports
+  - /v1/exports
+  - /v1/catalogue/*
+  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+paths: {}

@@ -81,6 +81,12 @@ jobs:
       - name: Check backup/restore evidence
         run: python3 scripts/run_backup_restore_drill.py --check-report docs/build-brds/delta/dr/backup_restore_drill_v1.0.json
 
+      - name: Check API contract registry
+        run: python3 scripts/check_api_contract_registry.py
+
+      - name: Check generated service OpenAPI contracts
+        run: python3 scripts/generate_service_openapi.py --check
+
       - name: Check backend OpenAPI snapshot
         run: python3 scripts/check_openapi_contract.py --strict
 

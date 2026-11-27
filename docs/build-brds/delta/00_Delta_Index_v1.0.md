@@ -206,6 +206,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 43 Backlog, RACI and Risk Register | `43_Backlog_RACI_and_Risk_Register_v1.0.md` | `43_Backlog_RACI_and_Risk_Register_v1.0.docx` |
 | 44 Pilot Plan and Device Matrix | `44_Pilot_Plan_and_Device_Matrix_v1.0.md` | `44_Pilot_Plan_and_Device_Matrix_v1.0.docx` |
 | 45 Phase 0 Code Completeness Audit | `45_Phase_0_Code_Completeness_Audit_v1.0.md` | `45_Phase_0_Code_Completeness_Audit_v1.0.docx` |
+| 46 API Contract Registry and Service OpenAPI | `46_API_Contract_Registry_v1.0.md` | `46_API_Contract_Registry_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -221,7 +222,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by thirty documents:
+The review and design are complete. Execution is controlled by thirty-one documents:
 
 | Document | Purpose |
 |---|---|
@@ -264,6 +265,7 @@ The review and design are complete. Execution is controlled by thirty documents:
 | [43 Backlog, RACI and Risk Register](43_Backlog_RACI_and_Risk_Register_v1.0.md) | 149-row governance, nine RACI workstreams and ten owned risks |
 | [44 Pilot Plan and Device Matrix](44_Pilot_Plan_and_Device_Matrix_v1.0.md) | 10 engineers, five device profiles, 200 tickets and exit/stop criteria |
 | [45 Phase 0 Code Completeness Audit](45_Phase_0_Code_Completeness_Audit_v1.0.md) | Code-level DOD audit: 28/31 Done, 14 code-verified, 14 bounded; Gate 0 NO-GO |
+| [46 API Contract Registry and Service OpenAPI](46_API_Contract_Registry_v1.0.md) | 12 service contracts, 56/56 operations partitioned, freeze blockers and CI drift checks |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 
