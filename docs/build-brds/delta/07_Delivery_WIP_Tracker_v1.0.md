@@ -58,6 +58,11 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
+| Current HEAD | `10ac899` — P0-17 committed locally; no push |
+| Working tree | Clean at the 26 Nov 2026 status refresh |
+| Last completed | P0-17 — PII log and repository scan |
+| Next task | P0-18 — Secrets and KMS design |
+| Last verification | PII scan 475 files / 0 findings; 20 harness tests; 127 backend tests; boundaries and contracts pass |
 | Planning artifacts | Docs 07–30 created; DOCX built and linked |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
@@ -67,6 +72,8 @@ lang: en-IN
 | Done / In progress / Ongoing / Blocked / Todo / Parked | **38 / 2 / 3 / 18 / 33 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
+
+**Handoff:** start the next session at **P0-18** in §3.7. Read Doc 06 (secrets controls), Doc 08 PD-08, Doc 13 security findings, Doc 30 and the current backend/dashboard configuration before changing code. Do not start P0-19 until P0-18 has evidence in this tracker.
 
 **Read this correctly:** the programme has completed its **planning baseline** and started **Sprint 0 design/contract work**. No feature code, schema migration or production control has been implemented. The 38 completed tasks are documents, validation, the baseline commit, the local tag, technical/security/estimate reviews, the import/Sprint 0 baseline, the kickoff pack, the service boundary map, the CI boundary gate, the contract harness, the observability baseline, the Android module scaffold, the secure session baseline, the offline action-graph spike, the dashboard layer scaffold, the dashboard session/BFF spec, the dashboard test baseline, the threat model, the DPIA, the AV/CDR pipeline and the PII/credential scan. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
@@ -418,6 +425,7 @@ These are items found during planning or code review that were not explicit line
 | 26 Nov 2026 | 1.0 | P0-15 DPIA/DPDP Doc 28; 14 processing + 14 risks; snapshot 36 done / 35 todo / 14 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-16 AV/CDR pipeline Doc 29; 127 backend tests; snapshot 37 done / 34 todo / 14 parked | PO |
 | 26 Nov 2026 | 1.0 | P0-17 PII/credential scan Doc 30; 475 files / 0 findings; pre-commit + CI; snapshot 38 done / 33 todo / 14 parked | PO |
+| 26 Nov 2026 | 1.0 | Status refresh at `10ac899`; working tree clean; last verification recorded; next task P0-18 | PO |
 
 ## 8.1 Update protocol
 
