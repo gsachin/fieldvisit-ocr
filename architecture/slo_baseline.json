@@ -1,0 +1,291 @@
+{
+  "version": "1.0",
+  "window_days": 28,
+  "timezone": "UTC",
+  "burn_rate_alerts": [
+    {
+      "id": "page_fast",
+      "window": "1h",
+      "multiplier": 14.4,
+      "severity": "page",
+      "for": "2m"
+    },
+    {
+      "id": "page_slow",
+      "window": "6h",
+      "multiplier": 6.0,
+      "severity": "page",
+      "for": "15m"
+    },
+    {
+      "id": "ticket",
+      "window": "3d",
+      "multiplier": 1.0,
+      "severity": "ticket",
+      "for": "1h"
+    }
+  ],
+  "measurement": {
+    "request_counter": "anita_sli_requests_total",
+    "duration_histogram": "anita_sli_duration_seconds_bucket",
+    "freshness_gauge": "anita_sli_freshness_seconds",
+    "target_ratio_gauge": "anita_slo_target_ratio",
+    "latency_target_gauge": "anita_slo_latency_target_seconds",
+    "freshness_target_gauge": "anita_slo_freshness_target_seconds",
+    "allowed_labels": ["service", "sli", "result", "le"]
+  },
+  "error_budget_policy": {
+    "freeze_non_critical_releases_when_exhausted": true,
+    "exception_approver": "CAB",
+    "review_cadence": "weekly ARB",
+    "notes": "An exhausted 28-day budget freezes non-critical releases until the budget recovers. Exceptions require CAB approval and a recorded risk acceptance."
+  },
+  "services": {
+    "IAM": {
+      "name": "Identity and access",
+      "tier": 1,
+      "owner": "IAM lead / Security",
+      "dashboard": "anita-iam",
+      "runbook": "docs/runbooks/iam.md",
+      "slis": [
+        {
+          "id": "login_success",
+          "type": "success",
+          "target": 0.999,
+          "metric": "login",
+          "description": "Login and access-token validation succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "login_latency", "p95_ms": 300, "description": "Login completes within 300 ms"},
+        {"id": "validate_latency", "p95_ms": 50, "description": "Token validation completes within 50 ms"}
+      ]
+    },
+    "GW": {
+      "name": "API gateway",
+      "tier": 1,
+      "owner": "Platform lead",
+      "dashboard": "anita-gateway",
+      "runbook": "docs/runbooks/gateway.md",
+      "slis": [
+        {
+          "id": "edge_availability",
+          "type": "success",
+          "target": 0.999,
+          "metric": "edge",
+          "description": "Edge requests complete without a gateway error"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "gateway_overhead", "p95_ms": 20, "description": "Gateway overhead stays within 20 ms"}
+      ]
+    },
+    "SUB": {
+      "name": "Submissions and extraction",
+      "tier": 1,
+      "owner": "Backend / Extraction",
+      "dashboard": "anita-sub",
+      "runbook": "docs/runbooks/submissions.md",
+      "slis": [
+        {
+          "id": "submit_success",
+          "type": "success",
+          "target": 0.995,
+          "metric": "submit",
+          "description": "Field submissions are accepted"
+        },
+        {
+          "id": "extraction_success",
+          "type": "success",
+          "target": 0.98,
+          "metric": "extraction",
+          "description": "OCR/LLM extraction succeeds"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "submit_latency", "p95_ms": 500, "description": "Submission acknowledgement within 500 ms"},
+        {"id": "extraction_latency", "p95_ms": 8000, "description": "Extraction completes within 8 s"}
+      ]
+    },
+    "DOC": {
+      "name": "Documents and evidence",
+      "tier": 1,
+      "owner": "Document lead / Security",
+      "dashboard": "anita-document",
+      "runbook": "docs/runbooks/document.md",
+      "slis": [
+        {
+          "id": "upload_success",
+          "type": "success",
+          "target": 0.995,
+          "metric": "upload",
+          "description": "Evidence upload and AV/CDR succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "upload_latency", "p95_ms": 5000, "description": "Upload completes within 5 s"},
+        {"id": "retrieval_latency", "p95_ms": 1000, "description": "Retrieval completes within 1 s"}
+      ]
+    },
+    "MST": {
+      "name": "Master data",
+      "tier": 1,
+      "owner": "Master-data lead / Backend",
+      "dashboard": "anita-master-data",
+      "runbook": "docs/runbooks/master-data.md",
+      "slis": [
+        {
+          "id": "read_success",
+          "type": "success",
+          "target": 0.995,
+          "metric": "read",
+          "description": "Centre, model and equipment reads succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "read_latency", "p95_ms": 300, "description": "Master reads complete within 300 ms"}
+      ]
+    },
+    "TKT": {
+      "name": "Tickets and workflow",
+      "tier": 1,
+      "owner": "Backend / Service operations",
+      "dashboard": "anita-ticket",
+      "runbook": "docs/runbooks/ticket.md",
+      "slis": [
+        {
+          "id": "request_success",
+          "type": "success",
+          "target": 0.995,
+          "metric": "request",
+          "description": "Ticket reads, writes and transitions succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "read_latency", "p95_ms": 300, "description": "Ticket reads complete within 300 ms"},
+        {"id": "write_latency", "p95_ms": 500, "description": "Ticket writes complete within 500 ms"}
+      ]
+    },
+    "INV": {
+      "name": "Inventory",
+      "tier": 1,
+      "owner": "Inventory lead / Backend",
+      "dashboard": "anita-inventory",
+      "runbook": "docs/runbooks/inventory.md",
+      "slis": [
+        {
+          "id": "movement_success",
+          "type": "success",
+          "target": 0.995,
+          "metric": "movement",
+          "description": "Material movements and balance reads succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "balance_read_latency", "p95_ms": 300, "description": "Balance reads complete within 300 ms"},
+        {"id": "movement_write_latency", "p95_ms": 500, "description": "Movement writes complete within 500 ms"}
+      ]
+    },
+    "COM": {
+      "name": "Commercial",
+      "tier": 2,
+      "owner": "Finance / Backend",
+      "dashboard": "anita-commercial",
+      "runbook": "docs/runbooks/commercial.md",
+      "slis": [
+        {
+          "id": "quote_success",
+          "type": "success",
+          "target": 0.995,
+          "metric": "quote",
+          "description": "Quote, PO and release operations succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "quote_create_latency", "p95_ms": 800, "description": "Quote creation within 800 ms"},
+        {"id": "pdf_latency", "p95_ms": 5000, "description": "Quote/PO PDF within 5 s"}
+      ]
+    },
+    "CMP": {
+      "name": "Completion, verification and reports",
+      "tier": 1,
+      "owner": "Service operations / Backend",
+      "dashboard": "anita-completion",
+      "runbook": "docs/runbooks/completion.md",
+      "slis": [
+        {
+          "id": "completion_success",
+          "type": "success",
+          "target": 0.995,
+          "metric": "completion",
+          "description": "Verification, completion and report operations succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "code_verify_latency", "p95_ms": 300, "description": "Code verification within 300 ms"},
+        {"id": "report_latency", "p95_ms": 10000, "description": "Service report within 10 s"}
+      ]
+    },
+    "NTF": {
+      "name": "Notifications",
+      "tier": 1,
+      "owner": "Platform / Notifications",
+      "dashboard": "anita-notification",
+      "runbook": "docs/runbooks/notification.md",
+      "slis": [
+        {
+          "id": "delivery_success",
+          "type": "success",
+          "target": 0.99,
+          "metric": "delivery",
+          "description": "Notifications are delivered within 5 minutes"
+        }
+      ],
+      "freshness_objectives": [
+        {"id": "outbox_age", "max_seconds": 60, "description": "Oldest pending outbox row is under 1 minute"}
+      ]
+    },
+    "RPT": {
+      "name": "Reporting and catalogue",
+      "tier": 2,
+      "owner": "Reporting / Backend",
+      "dashboard": "anita-reporting",
+      "runbook": "docs/runbooks/reporting.md",
+      "slis": [
+        {
+          "id": "report_success",
+          "type": "success",
+          "target": 0.99,
+          "metric": "report",
+          "description": "Reports and exports succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "report_latency", "p95_ms": 30000, "description": "Report completes within 30 s"}
+      ],
+      "freshness_objectives": [
+        {"id": "catalogue_sync", "max_seconds": 300, "description": "Catalogue projection syncs within 5 minutes"}
+      ]
+    },
+    "AUD": {
+      "name": "Audit and idempotency",
+      "tier": 1,
+      "owner": "Security / Audit lead",
+      "dashboard": "anita-audit",
+      "runbook": "docs/runbooks/audit.md",
+      "slis": [
+        {
+          "id": "audit_success",
+          "type": "success",
+          "target": 0.999,
+          "metric": "audit",
+          "description": "Audit writes and reads succeed"
+        }
+      ],
+      "latency_objectives": [
+        {"id": "audit_write_latency", "p95_ms": 100, "description": "Audit write within 100 ms"},
+        {"id": "audit_query_latency", "p95_ms": 1000, "description": "Audit query within 1 s"}
+      ]
+    }
+  }
+}

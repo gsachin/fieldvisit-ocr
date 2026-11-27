@@ -198,6 +198,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 35 Import Dry-Run Report | `35_Import_Dry_Run_Report_v1.0.md` | `35_Import_Dry_Run_Report_v1.0.docx` |
 | 36 Infrastructure as Code and Environments | `36_Infrastructure_as_Code_and_Environments_v1.0.md` | `36_Infrastructure_as_Code_and_Environments_v1.0.docx` |
 | 37 CI/CD Pipeline and Gates | `37_CICD_Pipeline_and_Gates_v1.0.md` | `37_CICD_Pipeline_and_Gates_v1.0.docx` |
+| 38 SLO and Alert Baseline | `38_SLO_and_Alert_Baseline_v1.0.md` | `38_SLO_and_Alert_Baseline_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -248,6 +249,7 @@ The review and design are complete. Execution is controlled by twenty-five docum
 | [35 Import Dry-Run Report](35_Import_Dry_Run_Report_v1.0.md) | 18,050-row production-like run, 205 intentional rejects, reconciliation, timing and rollback |
 | [36 Infrastructure as Code and Environments](36_Infrastructure_as_Code_and_Environments_v1.0.md) | Four-environment Terraform baseline in India, state, safeguards, CI validation and apply gates |
 | [37 CI/CD Pipeline and Gates](37_CICD_Pipeline_and_Gates_v1.0.md) | Image SBOM/scan/sign, OIDC Helm deploy, migration hook, environment promotion and rollback |
+| [38 SLO and Alert Baseline](38_SLO_and_Alert_Baseline_v1.0.md) | 12-service SLIs, 28-day error budgets, burn/latency/freshness alerts and metric contract |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

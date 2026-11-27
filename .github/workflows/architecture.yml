@@ -75,6 +75,9 @@ jobs:
       - name: Check release pipeline policy
         run: python3 scripts/check_release_pipeline.py
 
+      - name: Check SLO baseline
+        run: python3 scripts/check_slo_baseline.py
+
       - name: Check backend OpenAPI snapshot
         run: python3 scripts/check_openapi_contract.py --strict
 
@@ -124,6 +127,9 @@ jobs:
 
       - name: Render Helm chart
         run: helm template anita deploy/helm/anita-platform --namespace anita > /tmp/anita-rendered.yaml
+
+      - name: Validate Prometheus rules
+        run: docker run --rm --entrypoint promtool -v "$PWD/deploy/observability:/rules:ro" prom/prometheus:v2.55.0 check rules /rules/prometheus-rules.yaml
 
   dashboard:
     name: Dashboard lint, types, unit and build
