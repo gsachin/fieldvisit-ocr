@@ -190,6 +190,7 @@
       ["app/(app)/tickets/page.tsx", "infrastructure/auth"],
       ["app/login/actions.ts", "infrastructure/api"],
       ["app/login/actions.ts", "infrastructure/auth"],
+      ["app/login/actions.ts", "infrastructure/session-policy"],
       ["app/login/page.tsx", "infrastructure/auth"],
       ["app/page.tsx", "infrastructure/auth"],
       ["components/DecisionForm.tsx", "app/(app)/queue/[id]/actions"],

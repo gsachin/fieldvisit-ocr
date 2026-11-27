@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { jwtVerify } from "jose";
 
 import type { Session } from "../domain/types";
+import { SESSION_COOKIE } from "./session-policy";
 
-export const SESSION_COOKIE = process.env.SESSION_COOKIE ?? "anita_session";
+export { SESSION_COOKIE } from "./session-policy";
 export const APPROVER_ROLES = [
   "reporting_manager",
   "master_data_admin",

@@ -185,6 +185,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 22 Android Secure Session and Endpoint Hardening | `22_Android_Secure_Session_v1.0.md` | `22_Android_Secure_Session_v1.0.docx` |
 | 23 Android Offline Action Graph | `23_Android_Offline_Action_Graph_v1.0.md` | `23_Android_Offline_Action_Graph_v1.0.docx` |
 | 24 Dashboard Layer Boundaries | `24_Dashboard_Layer_Boundaries_v1.0.md` | `24_Dashboard_Layer_Boundaries_v1.0.docx` |
+| 25 Dashboard Session and BFF Specification | `25_Dashboard_Session_BFF_Spec_v1.0.md` | `25_Dashboard_Session_BFF_Spec_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -200,7 +201,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by eighteen documents:
+The review and design are complete. Execution is controlled by nineteen documents:
 
 | Document | Purpose |
 |---|---|
@@ -221,7 +222,8 @@ The review and design are complete. Execution is controlled by eighteen document
 | [21 Android Module Scaffold](21_Android_Module_Scaffold_v1.0.md) | 21 Gradle modules, theme migration and strict module rules |
 | [22 Android Secure Session](22_Android_Secure_Session_v1.0.md) | Keystore encryption, 401 policy, host allow-list and pinning |
 | [23 Android Offline Action Graph](23_Android_Offline_Action_Graph_v1.0.md) | Queue, dependency graph, retry, pause and conflict spike |
-| [24 Dashboard Layer Boundaries](24_Dashboard_Layer_Boundaries_v1.0.md) | Domain/infrastructure/UI scaffold and 34-edge CI ratchet |
+| [24 Dashboard Layer Boundaries](24_Dashboard_Layer_Boundaries_v1.0.md) | Domain/infrastructure/UI scaffold and 35-edge CI ratchet |
+| [25 Dashboard Session and BFF Spec](25_Dashboard_Session_BFF_Spec_v1.0.md) | Cookie policy, BFF identity, CSRF, attachment proxy and revocation |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

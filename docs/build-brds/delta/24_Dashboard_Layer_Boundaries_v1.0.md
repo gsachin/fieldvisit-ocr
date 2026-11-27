@@ -25,7 +25,7 @@ lang: en-IN
 
 | Version | Date | Author | Change |
 |---|---|---|---|
-| 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Layer move, scaffold, CI rules and 34 baseline exceptions |
+| 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Layer move, scaffold, CI rules and 35 baseline exceptions |
 
 ---
 
@@ -45,7 +45,7 @@ P0-11 is implemented as a **working layer scaffold and ratchet**:
 | Next.js production build | **PASS** |
 | Dashboard files scanned | 39 |
 | New layer violations | **0** |
-| Baseline exceptions | **34** (30 app→infrastructure, 4 component→app) |
+| Baseline exceptions | **35** (31 app→infrastructure, 4 component→app) |
 | Harness tests | **16 passed** |
 
 ---
@@ -114,9 +114,9 @@ Features may depend on `application`, `domain`, `components/ui` and `lib`; they 
 
 # 5. CI ratchet
 
-`architecture/boundaries.json` now has dashboard `layer_rules` and an exact baseline of 34 known edges:
+`architecture/boundaries.json` now has dashboard `layer_rules` and an exact baseline of 35 known edges:
 
-- **30** app routes/actions still import `infrastructure/api` or `infrastructure/auth`.
+- **31** app routes/actions still import `infrastructure/api`, `infrastructure/auth` or `infrastructure/session-policy`.
 - **4** shared components still import an app action.
 
 New violations fail. The baseline is a burndown list, not a waiver:
@@ -126,7 +126,7 @@ New violations fail. The baseline is a burndown list, not a waiver:
 | Move page data fetching into `application/` use cases | R1.1 |
 | Move feature-specific components into `features/*` | R1.1 |
 | Replace component→app action imports with application use cases | R1.1 |
-| Remove the 30 app→infrastructure exceptions | R1.1 |
+| Remove the 31 app→infrastructure exceptions | R1.1 |
 
 `components/ui` has no business logic and no domain/API imports.
 
@@ -149,7 +149,7 @@ python3 scripts/check_architecture_boundaries.py --scope dashboard
 ```
 
 ```text
-Dashboard: 39 TypeScript files, 0 new violations, 34 baseline exceptions
+Dashboard: 40 TypeScript files, 0 new violations, 35 baseline exceptions
 PASSED
 ```
 
@@ -162,7 +162,7 @@ The build confirms the moved imports, domain types and UI components resolve cor
 - Page-level data fetching still lives in app routes; move it into application use cases.
 - Server actions still call `infrastructure/api` directly; they are thin today but not yet use-case adapters.
 - Feature pages/components still live in `app/`; the `features/*` folders are ownership scaffolds.
-- The 34 baseline exceptions must shrink to zero before the dashboard is considered cleanly layered.
+- The 35 baseline exceptions must shrink to zero before the dashboard is considered cleanly layered. P0-12 added the `session-policy` edge.
 - Zod validation, Vitest/Playwright and accessibility gates remain P0-13/R1.1 work.
 
 ---

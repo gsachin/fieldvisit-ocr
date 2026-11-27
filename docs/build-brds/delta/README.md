@@ -33,6 +33,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 22 Android Secure Session — Keystore, 401 and pinning | [`22_Android_Secure_Session_v1.0.md`](22_Android_Secure_Session_v1.0.md) | [`22_Android_Secure_Session_v1.0.docx`](22_Android_Secure_Session_v1.0.docx) |
 | 23 Android Offline Action Graph — queue and dependency spike | [`23_Android_Offline_Action_Graph_v1.0.md`](23_Android_Offline_Action_Graph_v1.0.md) | [`23_Android_Offline_Action_Graph_v1.0.docx`](23_Android_Offline_Action_Graph_v1.0.docx) |
 | 24 Dashboard Layer Boundaries — domain/infrastructure/UI ratchet | [`24_Dashboard_Layer_Boundaries_v1.0.md`](24_Dashboard_Layer_Boundaries_v1.0.md) | [`24_Dashboard_Layer_Boundaries_v1.0.docx`](24_Dashboard_Layer_Boundaries_v1.0.docx) |
+| 25 Dashboard Session and BFF Spec — cookie, identity, CSRF | [`25_Dashboard_Session_BFF_Spec_v1.0.md`](25_Dashboard_Session_BFF_Spec_v1.0.md) | [`25_Dashboard_Session_BFF_Spec_v1.0.docx`](25_Dashboard_Session_BFF_Spec_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

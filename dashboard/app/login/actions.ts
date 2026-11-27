@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { ApiError, apiPost } from "@/infrastructure/api";
 import { SESSION_COOKIE } from "@/infrastructure/auth";
+import { SESSION_ABSOLUTE_SECONDS, sessionCookieOptions } from "@/infrastructure/session-policy";
 import type { LoginResponse } from "@/domain/types";
 
 export async function loginAction(formData: FormData) {
@@ -33,13 +34,11 @@ export async function loginAction(formData: FormData) {
   }
 
   const store = await cookies();
-  store.set(SESSION_COOKIE, data.access_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: data.expires_in,
-  });
+  store.set(
+    SESSION_COOKIE,
+    data.access_token,
+    sessionCookieOptions(Math.min(data.expires_in, SESSION_ABSOLUTE_SECONDS)),
+  );
   redirect("/queue");
 }
 
