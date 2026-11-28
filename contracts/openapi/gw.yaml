@@ -11,11 +11,17 @@ info:
   - Android
   - Dashboard
   - Website
-  x-anita-contract-state: baseline
-  x-anita-freeze-state: blocked
+  x-anita-contract-state: frozen
+  x-anita-freeze-state: frozen
   x-anita-freeze-blockers:
   - ADR-004
   - ADR-006
+  x-anita-signed-decisions:
+  - ADR-004
+  - ADR-006
+  x-anita-frozen-at: '2026-11-27'
+  x-anita-freeze-reference: chat-attestation-2026-11-27 + architecture/decision_log.json
+  x-anita-freeze-conditions: []
   x-anita-planned-surface:
   - rate-limit policy
   - protected docs

@@ -18,6 +18,10 @@ info:
   - D-07
   - ADR-012
   - ADR-013
+  x-anita-signed-decisions: []
+  x-anita-frozen-at: null
+  x-anita-freeze-reference: null
+  x-anita-freeze-conditions: []
   x-anita-planned-surface:
   - /v1/service-reports
   - /v1/tickets/{ticket_id}/close

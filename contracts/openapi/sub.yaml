@@ -9,11 +9,18 @@ info:
   x-anita-owner: Backend / Integrations
   x-anita-consumers:
   - Android
-  x-anita-contract-state: baseline
-  x-anita-freeze-state: blocked
+  x-anita-contract-state: frozen
+  x-anita-freeze-state: frozen
   x-anita-freeze-blockers:
   - ADR-011
   - PD-11
+  x-anita-signed-decisions:
+  - ADR-011
+  - PD-11
+  x-anita-frozen-at: '2026-11-27'
+  x-anita-freeze-reference: chat-attestation-2026-11-27 + architecture/decision_log.json
+  x-anita-freeze-conditions:
+  - PD-11/ADR-011 counsel sign-off
   x-anita-planned-surface:
   - /v1/transcriptions
   - provider health

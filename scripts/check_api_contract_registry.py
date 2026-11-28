@@ -29,23 +29,27 @@ from api_contract_registry import (  # noqa: E402
     snapshot_operations,
     validate,
 )
+from decision_log import DEFAULT_LOG, status_map  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY)
     parser.add_argument("--snapshot", type=Path, default=DEFAULT_SNAPSHOT)
+    parser.add_argument("--decision-log", type=Path, default=DEFAULT_LOG)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
     registry = load_json(args.registry)
     snapshot = load_json(args.snapshot)
+    decision_log = load_json(args.decision_log)
     errors = validate(
         registry,
         snapshot,
         args.root,
         snapshot_sha=sha256_file(args.snapshot),
+        decision_status=status_map(decision_log),
     )
 
     services = registry.get("services", {})
@@ -56,8 +60,14 @@ def main() -> int:
     )
     platform = len(registry.get("platform_operations", []))
     legacy = len(registry.get("legacy_operations", []))
+    frozen = sum(
+        1
+        for service in services.values()
+        if isinstance(service, dict) and service.get("freeze_state") == "frozen"
+    )
     summary = {
         "services": len(services),
+        "frozen_services": frozen,
         "snapshot_operations": len(snapshot_operations(snapshot)),
         "implemented_operations": implemented,
         "platform_operations": platform,
@@ -78,7 +88,7 @@ def main() -> int:
     else:
         print(
             "API contract registry PASSED: "
-            f"{len(services)} services, {implemented} implemented operations, "
+            f"{len(services)} services ({frozen} frozen), {implemented} implemented operations, "
             f"{platform} platform, {legacy} legacy, "
             f"{len(snapshot_operations(snapshot))} total"
         )

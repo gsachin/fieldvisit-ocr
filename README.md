@@ -33,7 +33,8 @@
 > · [Phase 0 code completeness audit](docs/build-brds/delta/45_Phase_0_Code_Completeness_Audit_v1.0.md)
 > · [API contract registry and service OpenAPI](docs/build-brds/delta/46_API_Contract_Registry_v1.0.md)
 > · [Event contract registry and CloudEvents schemas](docs/build-brds/delta/47_Event_Contract_Registry_v1.0.md)
-> · [Decision log and ADR sign-off pack](docs/build-brds/delta/48_Decision_Log_and_ADR_Signoff_v1.0.md).
+> · [Decision log and ADR sign-off pack](docs/build-brds/delta/48_Decision_Log_and_ADR_Signoff_v1.0.md)
+> · [Contract freeze record](docs/build-brds/delta/49_Contract_Freeze_Record_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)

@@ -2,7 +2,7 @@
 title: "API Contract Registry and Service OpenAPI"
 subtitle: "Anita Field Service Platform — 12 service contracts, operation partition and freeze blockers"
 author: "Architect / Backend lead"
-date: "Version 1.0 · 27 November 2026"
+date: "Version 1.1 · 27 November 2026"
 subject: "P0-02 API contract baseline, registry and per-service OpenAPI generation"
 keywords: "OpenAPI, contract registry, service boundary, breaking change, freeze, P0-02"
 lang: en-IN
@@ -13,8 +13,8 @@ lang: en-IN
 | Item | Detail |
 |---|---|
 | Document ID | DELTA-46-API |
-| Document version | 1.0 |
-| Status | **Baseline implemented — 12 service contracts; signed freeze pending P0-01 decisions** |
+| Document version | 1.1 |
+| Status | **Partially frozen — 7 of 12 service contracts frozen; 5 blocked by open decisions** |
 | Date | 27 November 2026 |
 | Owner | Architect / Backend lead |
 | Registry | `architecture/api_contract_registry.json` |
@@ -29,6 +29,7 @@ lang: en-IN
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 27 Nov 2026 | Architect / Backend lead | P0-02 registry, 12 service contracts, operation partition and CI checks |
+| 1.1 | 27 Nov 2026 | Architect / Backend lead | Freeze 7 service contracts against signed decisions; record 5 blockers |
 
 ---
 
@@ -46,7 +47,7 @@ architecture/api_contract_registry.json
 contracts/openapi/*.yaml (12 service contracts)
         │
         ▼
-generator --check + registry checker + 10 tests (CI)
+generator --check + registry checker + 12 tests (CI)
 ```
 
 | Measure | Result |
@@ -58,12 +59,13 @@ generator --check + registry checker + 10 tests (CI)
 | Platform operations | **3** |
 | Legacy/deprecated operations | **4** |
 | Operations unassigned or duplicated | **0** |
-| Contracts frozen | **0** — all blocked by unsigned decisions |
-| Registry tests | **10 passed** |
+| Contracts frozen | **7** — IAM, DOC, AUD, GW, SUB, MST, TKT |
+| Contracts blocked | **5** — NTF (D-08), INV (D-05), COM (D-03), CMP (D-03), RPT (D-06) |
+| Registry tests | **12 passed** |
 
-**Verdict:** the API contract baseline and registry are complete at task scope. No service is frozen: the freeze is a Gate 0 act that needs the ADR and business decisions signed and P0-03 completed. P0-02 is therefore Done as a baseline, while the Gate 0 `CONTRACT-FREEZE` critical item remains open.
+**Verdict:** the API contract baseline and registry are complete, and 7 of 12 services are now frozen against signed decisions. The freeze is conditional where a decision condition remains open (notably PD-08/PD-12/PD-11 counsel). Five services remain blocked by D-03/D-05/D-06/D-08. P0-02 is Done; the Gate 0 `CONTRACT-FREEZE` item remains open because the API freeze is partial and the event contracts are not frozen.
 
-Doc 45 recorded 28 of 31 Phase 0 rows Done at `1d3e7f0`. P0-02 raises the current count to **29 Done, 1 in progress (P0-03) and 1 todo (P0-01)**.
+Doc 45 recorded 28 of 31 Phase 0 rows Done at `1d3e7f0`. P0-02 was completed at 29 Done; with P0-01 and P0-03 complete, all 31 W5 rows are now Done.
 
 ---
 
@@ -129,7 +131,7 @@ The checker rejects unassigned operations, duplicates, unknown operations and un
 |---|---:|---|---:|---|---|---|
 | IAM | 1 | first-cut | 5 | Android, Dashboard, Website, Services | ADR-003/004/008/009/010 | `iam.yaml` |
 | DOC | 1 | first-cut | 6 | Android, Dashboard | ADR-007/012, PD-12 | `doc.yaml` |
-| NTF | 1 | first-cut | 0 | All producers | ADR-011/013, PD-11 | `ntf.yaml` |
+| NTF | 1 | first-cut | 0 | All producers | ADR-011/013, PD-11, D-08 | `ntf.yaml` |
 | AUD | 1 | first-cut | 0 | Dashboard, Services | ADR-008/009 | `aud.yaml` |
 | GW | 0 | first-cut | 0 | Android, Dashboard, Website | ADR-004/006 | `gw.yaml` |
 | SUB | 2 | later | 4 | Android | ADR-011, PD-11 | `sub.yaml` |
@@ -141,6 +143,15 @@ The checker rejects unassigned operations, duplicates, unknown operations and un
 | RPT | 5 | later | 0 | Dashboard, Website | D-06, ADR-007 | `rpt.yaml` |
 
 **Coverage:** seven services have implemented operations; NTF, AUD, GW, COM and RPT have empty contract documents with their planned surface recorded in `info.x-anita-planned-surface`. The empty documents are deliberate: they establish ownership and freeze state without inventing endpoints.
+
+## 4.1 Freeze status
+
+| State | Services | Reason |
+|---|---|---|
+| **Frozen (7)** | IAM, DOC, AUD, GW, SUB, MST, TKT | Every blocking decision is signed in the decision log; conditional review/legal conditions remain recorded |
+| **Blocked (5)** | NTF, INV, COM, CMP, RPT | NTF needs D-08; INV needs D-05; COM needs D-03; CMP needs D-03; RPT needs D-06 |
+
+The frozen contracts carry `x-anita-freeze-state: frozen`, the signed decision IDs, the freeze date/reference and any open conditions. NTF was additionally blocked by D-08 because its provider contract covers WhatsApp delivery.
 
 ---
 
@@ -193,19 +204,29 @@ Breaking changes remain governed by the existing `check_openapi_contract.py` sna
 
 | Freeze order | Contract set | Status |
 |---:|---|---|
-| 1 | IAM/session, gateway/error, audit/idempotency | Blocked — ADR-003/004/008/009/010 unsigned |
-| 2 | Master data + identifiers | Blocked — D-02 unsigned |
-| 3 | Ticket + job status | Blocked — D-01/D-02/D-07 unsigned |
-| 4 | Inventory + commercial | Blocked — D-03/D-05 unsigned |
-| 5 | Completion + notification | Blocked — D-03/D-04/D-07/PD-11 unsigned |
-| 6 | Reporting + catalogue | Deferred — D-06 unsigned |
+| 1 | IAM/session, gateway/error, audit/idempotency | **Frozen** — ADR-003/004/008/009/010 signed |
+| 2 | Master data + identifiers | **Frozen** — D-02 signed |
+| 3 | Ticket + job status | **Frozen** — D-01/D-02/D-07 signed |
+| 4 | Inventory + commercial | Blocked — INV needs D-05; COM needs D-03 |
+| 5 | Completion + notification | Blocked — CMP needs D-03; NTF needs D-08 |
+| 6 | Reporting + catalogue | Blocked — D-06 |
+| — | DOC retention/evidence; SUB submissions | **Frozen** — PD-12 and PD-11 signed |
 
-All 12 services are `contract_state: baseline` and `freeze_state: blocked`. This is intentional: P0-02 can complete the technical registry before P0-01 signs the decisions, but it must not declare a contract frozen without the signatures.
+Seven services are `contract_state: frozen`; five remain `baseline`/`blocked`. The frozen documents carry the signed decision IDs, the freeze date/reference and any open conditions:
 
-Gate 0's `CONTRACT-FREEZE` item therefore stays open for two reasons:
+| Frozen service | Open conditions |
+|---|---|
+| IAM | PD-08 counsel sign-off; ADR-003 token exchange/actor claim |
+| DOC | PD-12 counsel sign-off; ADR-012 event retention alignment |
+| AUD | PD-08 counsel sign-off |
+| SUB | PD-11 counsel sign-off |
+| GW, MST, TKT | No open legal condition beyond the recorded review conditions |
 
-1. The service contracts are not signed/frozen.
-2. P0-03's event schema registry is still in progress.
+Gate 0's `CONTRACT-FREEZE` item stays open for three reasons:
+
+1. Five service contracts remain blocked by D-03/D-05/D-06/D-08.
+2. The event contracts are not frozen.
+3. Conditions on the frozen contracts remain open.
 
 ---
 
@@ -213,10 +234,10 @@ Gate 0's `CONTRACT-FREEZE` item therefore stays open for two reasons:
 
 | Check | Result |
 |---|---|
-| Registry checker | **PASSED** — 12 services, 49 implemented, 3 platform, 4 legacy, 56 total |
+| Registry checker | **PASSED** — 12 services (7 frozen), 49 implemented, 3 platform, 4 legacy, 56 total |
 | Generated contracts | **12 current** — `--check` passes |
-| Registry tests | **10 passed** |
-| Full script harness | **90 passed** (80 existing + 10 new) |
+| Registry tests | **12 passed** |
+| Full script harness | **116 passed** (102 existing + 12 + 2 new) |
 | Backend tests | **147 passed** |
 | OpenAPI snapshot check | **PASSED** |
 | Consumer contracts | **PASSED** |
@@ -240,10 +261,10 @@ Gate 0's `CONTRACT-FREEZE` item therefore stays open for two reasons:
 
 | # | Action | Owner | Depends on |
 |---|---|---|---|
-| 1 | Sign ADR-003/004/008/009/010 and the D decisions in the freeze order | Architect / PO | P0-01 |
-| 2 | Complete the P0-03 event schema registry | Backend / Architect | P0-02 baseline |
-| 3 | Freeze contracts in order and record `signed_decisions` | Architect / Backend lead | Action 1 |
+| 1 | Sign D-03/D-05/D-06/D-08 to unblock INV, COM, CMP, NTF and RPT | Client decision owners | D-03/D-05/D-06/D-08 |
+| 2 | Freeze the remaining five service contracts and record `signed_decisions` | Architect / Backend lead | Action 1 |
+| 3 | Freeze the event contracts whose decisions are signed | Backend / Architect | P0-03 registry |
 | 4 | Add consumer manifests for Android and Website flows | QA / client leads | Contract freeze |
-| 5 | Re-run Gate 0 after the contract freeze and staging evidence | PO / Architect | Actions 1–3 |
+| 5 | Re-run Gate 0 after the full contract freeze and staging evidence | PO / Architect | Actions 1–4 |
 
-**Status:** P0-02 is complete as an unsigned baseline and registry. The signed contract freeze remains a Gate 0 re-entry condition, not a hidden assumption.
+**Status:** P0-02 is complete and 7 of 12 service contracts are frozen. Five services and the event contracts remain blocked; the full contract freeze remains a Gate 0 re-entry condition.

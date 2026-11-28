@@ -10,11 +10,18 @@ info:
   x-anita-consumers:
   - Dashboard
   - Services
-  x-anita-contract-state: baseline
-  x-anita-freeze-state: blocked
+  x-anita-contract-state: frozen
+  x-anita-freeze-state: frozen
   x-anita-freeze-blockers:
   - ADR-008
   - ADR-009
+  x-anita-signed-decisions:
+  - ADR-008
+  - ADR-009
+  x-anita-frozen-at: '2026-11-27'
+  x-anita-freeze-reference: chat-attestation-2026-11-27 + architecture/decision_log.json
+  x-anita-freeze-conditions:
+  - PD-08/ADR-008 counsel sign-off
   x-anita-planned-surface:
   - /v1/audit
   - /v1/audit/export

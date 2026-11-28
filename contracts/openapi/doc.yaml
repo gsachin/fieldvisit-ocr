@@ -10,12 +10,21 @@ info:
   x-anita-consumers:
   - Android
   - Dashboard
-  x-anita-contract-state: baseline
-  x-anita-freeze-state: blocked
+  x-anita-contract-state: frozen
+  x-anita-freeze-state: frozen
   x-anita-freeze-blockers:
   - ADR-007
   - ADR-012
   - PD-12
+  x-anita-signed-decisions:
+  - ADR-007
+  - ADR-012
+  - PD-12
+  x-anita-frozen-at: '2026-11-27'
+  x-anita-freeze-reference: chat-attestation-2026-11-27 + architecture/decision_log.json
+  x-anita-freeze-conditions:
+  - PD-12/ADR-012 counsel sign-off
+  - ADR-012 event retention alignment condition
   x-anita-planned-surface:
   - retention/delete
   - signed URL issuance

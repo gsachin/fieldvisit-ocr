@@ -165,6 +165,10 @@ def render_service_spec(
         "x-anita-contract-state": service["contract_state"],
         "x-anita-freeze-state": service["freeze_state"],
         "x-anita-freeze-blockers": service["blocking_decisions"],
+        "x-anita-signed-decisions": service.get("signed_decisions", []),
+        "x-anita-frozen-at": service.get("frozen_at"),
+        "x-anita-freeze-reference": service.get("freeze_reference"),
+        "x-anita-freeze-conditions": service.get("freeze_conditions", []),
         "x-anita-planned-surface": service["planned_surface"],
         "x-anita-source-sha256": registry["source"]["sha256"],
     }
@@ -213,6 +217,7 @@ def _validate_service(
     service_id: str,
     service: Any,
     snapshot_ops: set[str],
+    decision_status: dict[str, str] | None = None,
 ) -> None:
     if not isinstance(service, dict):
         errors.append(f"services.{service_id}: must be an object")
@@ -266,6 +271,21 @@ def _validate_service(
                 errors.append(
                     f"services.{service_id}: frozen contract is missing signed decisions {missing}"
                 )
+        _expect_string(errors, service.get("frozen_at"), f"services.{service_id}.frozen_at")
+        _expect_string(
+            errors,
+            service.get("freeze_reference"),
+            f"services.{service_id}.freeze_reference",
+        )
+        conditions = service.get("freeze_conditions")
+        if not isinstance(conditions, list):
+            errors.append(f"services.{service_id}.freeze_conditions must be a list")
+        if decision_status is not None:
+            for blocker in blockers:
+                if decision_status.get(blocker) != "signed":
+                    errors.append(
+                        f"services.{service_id}: blocker {blocker} is not signed in the decision log"
+                    )
         if contract_state != "frozen":
             errors.append(f"services.{service_id}.contract_state must be frozen when freeze_state is frozen")
 
@@ -294,6 +314,7 @@ def validate_metadata(
     snapshot: dict[str, Any],
     *,
     snapshot_sha: str | None = None,
+    decision_status: dict[str, str] | None = None,
 ) -> list[str]:
     """Validate registry structure, freeze state and operation partition."""
     errors: list[str] = []
@@ -351,7 +372,13 @@ def validate_metadata(
     snapshot_ops = snapshot_operations(snapshot)
     for service_id in sorted(services):
         if service_id in EXPECTED_SERVICES:
-            _validate_service(errors, service_id, services[service_id], snapshot_ops)
+            _validate_service(
+                errors,
+                service_id,
+                services[service_id],
+                snapshot_ops,
+                decision_status,
+            )
 
     assigned: dict[str, str] = {}
     for service_id, service in services.items():
@@ -448,6 +475,14 @@ def validate_contract_document(
         errors.append(f"{service_id}: info.x-anita-freeze-state is out of date")
     if info.get("x-anita-freeze-blockers") != service.get("blocking_decisions"):
         errors.append(f"{service_id}: info.x-anita-freeze-blockers is out of date")
+    if info.get("x-anita-signed-decisions") != service.get("signed_decisions", []):
+        errors.append(f"{service_id}: info.x-anita-signed-decisions is out of date")
+    if info.get("x-anita-frozen-at") != service.get("frozen_at"):
+        errors.append(f"{service_id}: info.x-anita-frozen-at is out of date")
+    if info.get("x-anita-freeze-reference") != service.get("freeze_reference"):
+        errors.append(f"{service_id}: info.x-anita-freeze-reference is out of date")
+    if info.get("x-anita-freeze-conditions") != service.get("freeze_conditions", []):
+        errors.append(f"{service_id}: info.x-anita-freeze-conditions is out of date")
     if info.get("x-anita-planned-surface") != service.get("planned_surface"):
         errors.append(f"{service_id}: info.x-anita-planned-surface is out of date")
     if info.get("x-anita-consumers") != service.get("consumers"):
@@ -515,7 +550,13 @@ def validate(
     root: Path = ROOT,
     *,
     snapshot_sha: str | None = None,
+    decision_status: dict[str, str] | None = None,
 ) -> list[str]:
-    errors = validate_metadata(registry, snapshot, snapshot_sha=snapshot_sha)
+    errors = validate_metadata(
+        registry,
+        snapshot,
+        snapshot_sha=snapshot_sha,
+        decision_status=decision_status,
+    )
     errors.extend(validate_contract_files(registry, snapshot, root))
     return errors

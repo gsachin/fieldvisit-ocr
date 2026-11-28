@@ -2,7 +2,7 @@
 title: "Phase 0 Contract and Boundary Baseline"
 subtitle: "Anita Field Service Platform — service ownership, API surfaces, events and contract order"
 author: "Business Analysis / Product Owner"
-date: "Version 1.2 · 27 November 2026"
+date: "Version 1.3 · 27 November 2026"
 subject: "Sprint 0 contract baseline for the first-cut services and client projects"
 keywords: "Sprint 0, contracts, service boundaries, events, OpenAPI, microservices"
 lang: en-IN
@@ -13,7 +13,7 @@ lang: en-IN
 | Item | Detail |
 |---|---|
 | Document ID | DELTA-17-P0C |
-| Document version | 1.2 |
+| Document version | 1.3 |
 | Status | **Baseline complete — signed freeze at Gate 0** |
 | Date | 27 November 2026 |
 | Scope | 9 first-cut deployables + 3 later services; Android, Dashboard and Website consumers |
@@ -27,6 +27,7 @@ lang: en-IN
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Service boundary, API surface, event catalogue, contract rules and freeze order |
 | 1.1 | 27 Nov 2026 | Architect / Backend lead | P0-02 API registry and 12 per-service OpenAPI contracts; operation partition and freeze blockers |
 | 1.2 | 27 Nov 2026 | Backend / Architect | P0-03 event registry and 23 CloudEvents JSON Schemas; 22 families; ordering and PII checks |
+| 1.3 | 27 Nov 2026 | Architect / Backend lead | Freeze 7 of 12 service contracts; record five decision blockers |
 
 ---
 
@@ -45,7 +46,7 @@ Sprint 0 has a working contract baseline:
 | Task | Status | Evidence |
 |---|---|---|
 | P0-04 Service boundary and module map | **Done** | §2–§3 |
-| P0-02 API contract baseline and registry | **Done** | §3–§5; [Doc 46](46_API_Contract_Registry_v1.0.md); 12 service contracts; 56/56 operations partitioned; signed freeze pending |
+| P0-02 API contract baseline and registry | **Done** | §3–§5; [Doc 46](46_API_Contract_Registry_v1.0.md); 12 service contracts; 7 frozen; 5 blocked |
 | P0-03 Event catalogue and schema registry | **Done** | §4; [Doc 47](47_Event_Contract_Registry_v1.0.md); 22 families; 23 concrete types |
 
 **Machine-readable copies:** [service_contract_matrix_v1.0.csv](contracts/service_contract_matrix_v1.0.csv) (12 services) and [event_contract_matrix_v1.0.csv](contracts/event_contract_matrix_v1.0.csv) (22 events). The API registry is [`architecture/api_contract_registry.json`](../../../architecture/api_contract_registry.json), with per-service contracts under [`contracts/openapi/`](../../../contracts/openapi/). The event registry is [`architecture/event_contract_registry.json`](../../../architecture/event_contract_registry.json), with CloudEvents JSON Schemas under [`contracts/events/`](../../../contracts/events/).
@@ -187,17 +188,18 @@ All events use CloudEvents 1.0. The producer owns the schema; the consumer owns 
 
 | Order | Contract set | Can freeze when | Current status |
 |---:|---|---|---|
-| 1 | IAM/session, gateway/error, audit/idempotency | ADR-003/004/008/009/010 signed | Draft; can start |
-| 2 | Master data + identifiers | D-02 signed | Blocked |
-| 3 | Ticket + job status | D-01/D-02/D-07 signed | Blocked |
-| 4 | Inventory + commercial | D-03/D-05 signed | Blocked |
-| 5 | Completion + notification | D-03/D-04/D-07/PD-11 signed | Blocked |
-| 6 | Reporting + catalogue | D-06 signed | Deferred R3 |
+| 1 | IAM/session, gateway/error, audit/idempotency | ADR-003/004/008/009/010 signed | **Frozen** (IAM/GW/AUD) |
+| 2 | Master data + identifiers | D-02 signed | **Frozen** (MST) |
+| 3 | Ticket + job status | D-01/D-02/D-07 signed | **Frozen** (TKT) |
+| 4 | Inventory + commercial | D-03/D-05 signed | Blocked (INV D-05; COM D-03) |
+| 5 | Completion + notification | D-03/D-04/D-07/PD-11 signed | Blocked (CMP D-03; NTF D-08) |
+| 6 | Reporting + catalogue | D-06 signed | Blocked (RPT D-06) |
+| — | DOC retention/evidence; SUB submissions | PD-12 / PD-11 signed | **Frozen** (DOC/SUB) |
 
 ## 6.1 What Sprint 0 can finish without client decisions
 
 - Service boundary and ownership map (P0-04) — **done**.
-- API surface catalogue and registry (P0-02) — **done as an unsigned baseline**.
+- API surface catalogue and registry (P0-02) — **done; 7 of 12 service contracts frozen**.
 - Event catalogue and schema registry (P0-03) — **done as an unsigned baseline**.
 - Threat model (P0-14) — can start from the trust boundaries.
 - SoR/migration matrix (P0-20) — can map tables to owners.
@@ -259,7 +261,7 @@ All events use CloudEvents 1.0. The producer owns the schema; the consumer owns 
 
 | Task | Status | Evidence |
 |---|---|---|
-| P0-02 API contract baseline | **Done** | §3–§5; Doc 46; 12 contracts; 56/56 operations; signed freeze pending |
+| P0-02 API contract baseline | **Done** | §3–§5; Doc 46; 12 contracts; 7 frozen and 5 blocked |
 | P0-03 Event catalogue | **Done** | §4; Doc 47; 22 families; 23 concrete types; signed freeze pending |
 | P0-04 Service boundary and module map | **Done** | §2–§3 |
 

@@ -26,12 +26,23 @@
       "phase": 1,
       "extraction": "first-cut",
       "owner": "IAM lead / Security",
-      "consumers": ["Android", "Dashboard", "Website", "Services"],
+      "consumers": [
+        "Android",
+        "Dashboard",
+        "Website",
+        "Services"
+      ],
       "contract_file": "contracts/openapi/iam.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
-      "blocking_decisions": ["ADR-003", "ADR-004", "ADR-008", "ADR-009", "ADR-010"],
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "ADR-003",
+        "ADR-004",
+        "ADR-008",
+        "ADR-009",
+        "ADR-010"
+      ],
       "implemented_operations": [
         "POST /v1/auth/login",
         "GET /v1/auth/me",
@@ -39,7 +50,24 @@
         "POST /v1/users/resolve",
         "GET /v1/users/{user_id}"
       ],
-      "planned_surface": ["/v1/roles", "/v1/teams", "/v1/sessions"]
+      "planned_surface": [
+        "/v1/roles",
+        "/v1/teams",
+        "/v1/sessions"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "ADR-003",
+        "ADR-004",
+        "ADR-008",
+        "ADR-009",
+        "ADR-010"
+      ],
+      "freeze_conditions": [
+        "PD-08/ADR-008 counsel sign-off",
+        "ADR-003 token exchange and actor claim condition"
+      ]
     },
     "DOC": {
       "name": "Documents and evidence",
@@ -47,12 +75,19 @@
       "phase": 1,
       "extraction": "first-cut",
       "owner": "DOC lead / Security",
-      "consumers": ["Android", "Dashboard"],
+      "consumers": [
+        "Android",
+        "Dashboard"
+      ],
       "contract_file": "contracts/openapi/doc.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
-      "blocking_decisions": ["ADR-007", "ADR-012", "PD-12"],
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "ADR-007",
+        "ADR-012",
+        "PD-12"
+      ],
       "implemented_operations": [
         "GET /v1/attachments/{attachment_id}",
         "GET /v1/attachments/{attachment_id}/content",
@@ -61,7 +96,21 @@
         "GET /v1/tickets/{ticket_id}/attachments",
         "POST /v1/tickets/{ticket_id}/attachments"
       ],
-      "planned_surface": ["retention/delete", "signed URL issuance"]
+      "planned_surface": [
+        "retention/delete",
+        "signed URL issuance"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "ADR-007",
+        "ADR-012",
+        "PD-12"
+      ],
+      "freeze_conditions": [
+        "PD-12/ADR-012 counsel sign-off",
+        "ADR-012 event retention alignment condition"
+      ]
     },
     "NTF": {
       "name": "Notifications",
@@ -69,14 +118,25 @@
       "phase": 1,
       "extraction": "first-cut",
       "owner": "NTF lead / Integrations",
-      "consumers": ["All producers"],
+      "consumers": [
+        "All producers"
+      ],
       "contract_file": "contracts/openapi/ntf.yaml",
       "contract_version": "1.0.0",
       "contract_state": "baseline",
       "freeze_state": "blocked",
-      "blocking_decisions": ["ADR-011", "ADR-013", "PD-11"],
+      "blocking_decisions": [
+        "ADR-011",
+        "ADR-013",
+        "PD-11",
+        "D-08"
+      ],
       "implemented_operations": [],
-      "planned_surface": ["internal dispatch/retry", "provider webhooks", "delivery receipts"]
+      "planned_surface": [
+        "internal dispatch/retry",
+        "provider webhooks",
+        "delivery receipts"
+      ]
     },
     "AUD": {
       "name": "Audit and idempotency",
@@ -84,14 +144,33 @@
       "phase": 1,
       "extraction": "first-cut",
       "owner": "AUD lead / Security",
-      "consumers": ["Dashboard", "Services"],
+      "consumers": [
+        "Dashboard",
+        "Services"
+      ],
       "contract_file": "contracts/openapi/aud.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
-      "blocking_decisions": ["ADR-008", "ADR-009"],
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "ADR-008",
+        "ADR-009"
+      ],
       "implemented_operations": [],
-      "planned_surface": ["/v1/audit", "/v1/audit/export", "/v1/events/dlq"]
+      "planned_surface": [
+        "/v1/audit",
+        "/v1/audit/export",
+        "/v1/events/dlq"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "ADR-008",
+        "ADR-009"
+      ],
+      "freeze_conditions": [
+        "PD-08/ADR-008 counsel sign-off"
+      ]
     },
     "GW": {
       "name": "API gateway",
@@ -99,14 +178,32 @@
       "phase": 0,
       "extraction": "first-cut",
       "owner": "Platform / SRE",
-      "consumers": ["Android", "Dashboard", "Website"],
+      "consumers": [
+        "Android",
+        "Dashboard",
+        "Website"
+      ],
       "contract_file": "contracts/openapi/gw.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
-      "blocking_decisions": ["ADR-004", "ADR-006"],
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "ADR-004",
+        "ADR-006"
+      ],
       "implemented_operations": [],
-      "planned_surface": ["rate-limit policy", "protected docs", "per-service OpenAPI"]
+      "planned_surface": [
+        "rate-limit policy",
+        "protected docs",
+        "per-service OpenAPI"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "ADR-004",
+        "ADR-006"
+      ],
+      "freeze_conditions": []
     },
     "SUB": {
       "name": "Submissions and extraction",
@@ -114,19 +211,37 @@
       "phase": 2,
       "extraction": "later",
       "owner": "Backend / Integrations",
-      "consumers": ["Android"],
+      "consumers": [
+        "Android"
+      ],
       "contract_file": "contracts/openapi/sub.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
-      "blocking_decisions": ["ADR-011", "PD-11"],
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "ADR-011",
+        "PD-11"
+      ],
       "implemented_operations": [
         "POST /v1/submissions",
         "GET /v1/submissions/{submission_id}",
         "PATCH /v1/submissions/{submission_id}",
         "POST /v1/submissions/{submission_id}/extract"
       ],
-      "planned_surface": ["/v1/transcriptions", "provider health", "extraction transcripts"]
+      "planned_surface": [
+        "/v1/transcriptions",
+        "provider health",
+        "extraction transcripts"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "ADR-011",
+        "PD-11"
+      ],
+      "freeze_conditions": [
+        "PD-11/ADR-011 counsel sign-off"
+      ]
     },
     "MST": {
       "name": "Master data",
@@ -134,12 +249,20 @@
       "phase": 2,
       "extraction": "first-cut",
       "owner": "Master data lead",
-      "consumers": ["Android", "Dashboard", "Website", "Services"],
+      "consumers": [
+        "Android",
+        "Dashboard",
+        "Website",
+        "Services"
+      ],
       "contract_file": "contracts/openapi/mst.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
-      "blocking_decisions": ["D-02", "ADR-007"],
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-02",
+        "ADR-007"
+      ],
       "implemented_operations": [
         "POST /v1/address/resolve",
         "GET /v1/centres",
@@ -158,7 +281,18 @@
         "POST /v1/models",
         "GET /v1/service-types"
       ],
-      "planned_surface": ["/v1/imports", "CRM identifier fields", "duplicate/merge"]
+      "planned_surface": [
+        "/v1/imports",
+        "CRM identifier fields",
+        "duplicate/merge"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "D-02",
+        "ADR-007"
+      ],
+      "freeze_conditions": []
     },
     "TKT": {
       "name": "Service tickets",
@@ -166,12 +300,21 @@
       "phase": 3,
       "extraction": "first-cut",
       "owner": "TKT lead",
-      "consumers": ["Android", "Dashboard"],
+      "consumers": [
+        "Android",
+        "Dashboard"
+      ],
       "contract_file": "contracts/openapi/tkt.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
-      "blocking_decisions": ["D-01", "D-02", "D-07", "ADR-007", "ADR-010"],
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-01",
+        "D-02",
+        "D-07",
+        "ADR-007",
+        "ADR-010"
+      ],
       "implemented_operations": [
         "GET /v1/tickets",
         "POST /v1/tickets",
@@ -184,7 +327,17 @@
         "/job-status",
         "/observations",
         "/v1/ticket-types"
-      ]
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "D-01",
+        "D-02",
+        "D-07",
+        "ADR-007",
+        "ADR-010"
+      ],
+      "freeze_conditions": []
     },
     "INV": {
       "name": "Inventory",
@@ -192,12 +345,18 @@
       "phase": 3,
       "extraction": "first-cut",
       "owner": "Inventory lead",
-      "consumers": ["Android", "Dashboard"],
+      "consumers": [
+        "Android",
+        "Dashboard"
+      ],
       "contract_file": "contracts/openapi/inv.yaml",
       "contract_version": "1.0.0",
       "contract_state": "baseline",
       "freeze_state": "blocked",
-      "blocking_decisions": ["D-05", "ADR-007"],
+      "blocking_decisions": [
+        "D-05",
+        "ADR-007"
+      ],
       "implemented_operations": [
         "GET /v1/materials",
         "POST /v1/materials",
@@ -221,12 +380,19 @@
       "phase": 4,
       "extraction": "later",
       "owner": "Commercial lead",
-      "consumers": ["Android", "Dashboard"],
+      "consumers": [
+        "Android",
+        "Dashboard"
+      ],
       "contract_file": "contracts/openapi/com.yaml",
       "contract_version": "1.0.0",
       "contract_state": "baseline",
       "freeze_state": "blocked",
-      "blocking_decisions": ["D-03", "ADR-010", "ADR-014"],
+      "blocking_decisions": [
+        "D-03",
+        "ADR-010",
+        "ADR-014"
+      ],
       "implemented_operations": [],
       "planned_surface": [
         "/v1/quotations",
@@ -243,12 +409,21 @@
       "phase": 4,
       "extraction": "first-cut",
       "owner": "Completion lead / Security",
-      "consumers": ["Android", "Dashboard"],
+      "consumers": [
+        "Android",
+        "Dashboard"
+      ],
       "contract_file": "contracts/openapi/cmp.yaml",
       "contract_version": "1.0.0",
       "contract_state": "baseline",
       "freeze_state": "blocked",
-      "blocking_decisions": ["D-03", "D-04", "D-07", "ADR-012", "ADR-013"],
+      "blocking_decisions": [
+        "D-03",
+        "D-04",
+        "D-07",
+        "ADR-012",
+        "ADR-013"
+      ],
       "implemented_operations": [
         "GET /v1/tickets/{ticket_id}/verification",
         "POST /v1/tickets/{ticket_id}/verification",
@@ -268,14 +443,24 @@
       "phase": 5,
       "extraction": "later",
       "owner": "Reporting lead",
-      "consumers": ["Dashboard", "Website"],
+      "consumers": [
+        "Dashboard",
+        "Website"
+      ],
       "contract_file": "contracts/openapi/rpt.yaml",
       "contract_version": "1.0.0",
       "contract_state": "baseline",
       "freeze_state": "blocked",
-      "blocking_decisions": ["D-06", "ADR-007"],
+      "blocking_decisions": [
+        "D-06",
+        "ADR-007"
+      ],
       "implemented_operations": [],
-      "planned_surface": ["/v1/reports", "/v1/exports", "/v1/catalogue/*"]
+      "planned_surface": [
+        "/v1/reports",
+        "/v1/exports",
+        "/v1/catalogue/*"
+      ]
     }
   },
   "platform_operations": [

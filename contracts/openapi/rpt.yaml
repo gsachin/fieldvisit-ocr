@@ -15,6 +15,10 @@ info:
   x-anita-freeze-blockers:
   - D-06
   - ADR-007
+  x-anita-signed-decisions: []
+  x-anita-frozen-at: null
+  x-anita-freeze-reference: null
+  x-anita-freeze-conditions: []
   x-anita-planned-surface:
   - /v1/reports
   - /v1/exports

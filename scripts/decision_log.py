@@ -118,6 +118,21 @@ def _validate_refs(
         errors.append(f"{label}.affected_events has unknown entries: {unknown_events}")
 
 
+def status_map(log: dict[str, Any]) -> dict[str, str]:
+    """Map PD IDs, ADR IDs and business decision IDs to their current state."""
+    result: dict[str, str] = {}
+    for entry in log.get("production_decisions", []):
+        if not isinstance(entry, dict):
+            continue
+        for key in (entry.get("id"), entry.get("adr")):
+            if isinstance(key, str) and key:
+                result[key] = entry.get("status", "")
+    for entry in log.get("business_decisions", []):
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+            result[entry["id"]] = entry.get("status", "")
+    return result
+
+
 def compute_summary(
     production: list[dict[str, Any]],
     business: list[dict[str, Any]],

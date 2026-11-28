@@ -19,6 +19,19 @@ model = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = model
 SPEC.loader.exec_module(model)
 
+DECISION_SPEC = importlib.util.spec_from_file_location(
+    "decision_log_model_for_api",
+    ROOT / "scripts" / "decision_log.py",
+)
+assert DECISION_SPEC and DECISION_SPEC.loader
+decisions = importlib.util.module_from_spec(DECISION_SPEC)
+sys.modules[DECISION_SPEC.name] = decisions
+DECISION_SPEC.loader.exec_module(decisions)
+
+
+def decision_status() -> dict[str, str]:
+    return decisions.status_map(decisions.load_json(decisions.DEFAULT_LOG))
+
 
 def registry() -> dict:
     return model.load_json(model.DEFAULT_REGISTRY)
@@ -33,7 +46,31 @@ def snapshot_sha() -> str:
 
 
 def test_repository_registry_passes() -> None:
-    assert model.validate(registry(), snapshot(), ROOT, snapshot_sha=snapshot_sha()) == []
+    assert (
+        model.validate(
+            registry(),
+            snapshot(),
+            ROOT,
+            snapshot_sha=snapshot_sha(),
+            decision_status=decision_status(),
+        )
+        == []
+    )
+
+
+def test_frozen_service_requires_signed_decision() -> None:
+    data = registry()
+    status = decision_status()
+    status["ADR-003"] = "proposed"
+    errors = model.validate_metadata(data, snapshot(), decision_status=status)
+    assert any("blocker ADR-003 is not signed" in error for error in errors)
+
+
+def test_frozen_service_requires_freeze_metadata() -> None:
+    data = registry()
+    del data["services"]["IAM"]["frozen_at"]
+    errors = model.validate_metadata(data, snapshot())
+    assert any("frozen_at is required" in error for error in errors)
 
 
 def test_partition_covers_every_snapshot_operation_once() -> None:

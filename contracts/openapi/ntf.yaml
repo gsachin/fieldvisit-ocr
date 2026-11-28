@@ -15,6 +15,11 @@ info:
   - ADR-011
   - ADR-013
   - PD-11
+  - D-08
+  x-anita-signed-decisions: []
+  x-anita-frozen-at: null
+  x-anita-freeze-reference: null
+  x-anita-freeze-conditions: []
   x-anita-planned-surface:
   - internal dispatch/retry
   - provider webhooks
