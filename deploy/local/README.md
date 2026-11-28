@@ -38,6 +38,27 @@ docker compose --env-file .env -f docker-compose.dev.yml logs -f backend
 docker compose --env-file .env -f docker-compose.dev.yml logs -f dashboard
 ```
 
+## Seed demo data
+
+```bash
+docker compose --env-file .env -f docker-compose.dev.yml exec backend \
+  python -m app.cli seed-demo
+```
+
+The command is idempotent and creates:
+
+- 3 centres with addresses, 2 equipment models and 2 equipment records;
+- 3 tickets: pending approval, in progress, and completed with feedback;
+- 3 materials and 5 inventory transactions (1 pending, 2 approved stock, 1 used, 1 rejected);
+- 2 pending centre change requests for the approval queue.
+
+Rerun it safely; use `--reset` to delete only the demo rows and recreate them:
+
+```bash
+docker compose --env-file .env -f docker-compose.dev.yml exec backend \
+  python -m app.cli seed-demo --reset
+```
+
 ## Smoke test
 
 ```bash

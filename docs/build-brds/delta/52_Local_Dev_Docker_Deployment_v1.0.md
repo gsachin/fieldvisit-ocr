@@ -14,7 +14,7 @@ lang: en-IN
 |---|---|
 | Document ID | DELTA-52-LOCAL |
 | Document version | 1.0 |
-| Status | **Local Docker stack running — API and browser smoke pass** |
+| Status | **Local Docker stack running with demo data — API and browser smoke pass** |
 | Date | 27 November 2026 |
 | Owner | SRE / Backend |
 | Compose | `deploy/local/docker-compose.dev.yml` |
@@ -47,6 +47,7 @@ Docker Desktop
 | PostgreSQL migrations | **0001 → 0002 applied** |
 | Seed data | 6 roles, 6 service types |
 | Admin account | `+919812345678`, `system_admin`, created by `init-db` |
+| Demo data | 3 centres, 2 equipment, 3 tickets, 3 materials, 5 inventory transactions, 2 pending change requests |
 | Backend `/health` | **200 ok** |
 | Backend `/ready` | **200 ready** (host Ollama on `qwen2.5:1.5b-instruct`) |
 | Admin login | **JWT issued** |
@@ -117,6 +118,27 @@ python -m app.cli init-db && uvicorn app.main:app --host 0.0.0.0 --port 8010
 
 `init-db` is idempotent: it applies migrations only when the schema is missing, seeds missing reference rows, and leaves an existing admin password unchanged.
 
+## 3.3 Demo data
+
+```bash
+docker compose --env-file .env -f docker-compose.dev.yml exec backend \
+  python -m app.cli seed-demo
+```
+
+`seed-demo` uses fixed UUIDs and demo codes, so reruns fill only missing rows:
+
+| Dataset | Rows |
+|---|---:|
+| Centres + addresses | 3 + 3 |
+| Equipment models + equipment | 2 + 2 |
+| Tickets (pending, in progress, completed) | 3 |
+| Ticket events | 8 |
+| Materials | 3 |
+| Inventory transactions (pending/approved/rejected) | 5 |
+| Pending centre change requests | 2 |
+
+`seed-demo --reset` deletes only the demo rows and recreates them. It does not touch the admin or reference data. Verified counts after a rerun and after `--reset`: centres 3, tickets 3, materials 3, inventory transactions 5, pending change requests 2.
+
 ## 3.2 Dashboard environment
 
 | Variable | Local value |
@@ -167,6 +189,7 @@ docker compose --env-file .env -f docker-compose.dev.yml logs -f backend
 - Alembic: `Running upgrade -> 0001`, `Running upgrade 0001 -> 0002`, “Applied Alembic migrations”.
 - Seed: “Seed data ready: 6 roles, 6 service types.”
 - Admin: “Created admin user +919812345678 (Local Admin) with roles: system_admin.”
+- Demo seed: “Demo data ready: 3 addresses, 3 centres, 2 equipment, 3 tickets, 3 materials, 5 inventory transactions, 2 pending change requests.”
 - Backend: “Application startup complete. Uvicorn running on http://0.0.0.0:8010.”
 - Dashboard: “Ready in 116ms.”
 
@@ -199,6 +222,21 @@ LOCAL DASHBOARD SMOKE PASSED
 
 Screenshots are written to `deploy/local/screenshots/` and are gitignored.
 
+## 5.4 Seeded data readback
+
+Authenticated API reads after the seed:
+
+| Endpoint | Items |
+|---|---:|
+| `/v1/centres` | 3 |
+| `/v1/tickets` | 3 |
+| `/v1/inventory/transactions?status=proposed` | 1 |
+| `/v1/inventory/balances` | 2 |
+| `/v1/change-requests?status=pending` | 2 |
+
+The browser smoke renders the approval queue, centre master, ticket queue and
+inventory with the seeded data.
+
 ---
 
 # 6. Security and scope
@@ -208,7 +246,7 @@ Screenshots are written to `deploy/local/screenshots/` and are gitignored.
 - HTTP and `SESSION_COOKIE_SECURE=false` are local-only; production keeps Secure cookies and TLS.
 - The development scanner is not ClamAV; uploads are not a production AV test.
 - The LLM is the host Ollama; if it is stopped, `/ready` returns 503 while `/health` stays 200.
-- No client data is loaded; the database contains only reference data and the local admin.
+- No client data is loaded; the database contains reference data, the local admin and the synthetic demo rows.
 
 ---
 
@@ -231,7 +269,7 @@ Gate 0 remains **NO-GO** with staging/restore as the open critical item. This do
 |---|---|---|
 | 1 | Local Docker only | Run the same stack against staging EKS/RDS/S3 |
 | 2 | No ClamAV | Deploy a scanning service or managed AV |
-| 3 | No seeded business data | Create centres/tickets/inventory through the app or API |
+| 3 | Demo data only | Use the app/API for real flows; `seed-demo --reset` refreshes the synthetic set |
 | 4 | Host Ollama dependency | Point `LLM_BASE_URL` at a shared dev model or mock |
 | 5 | No TLS | Use a local proxy or staging ingress for HTTPS cookie testing |
 | 6 | No managed DR | Repeat Doc 40 against RDS/S3 after accounts exist |

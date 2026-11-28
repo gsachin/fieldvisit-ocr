@@ -4,15 +4,36 @@ import argparse
 import getpass
 import os
 import sys
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import inspect, select
+from sqlalchemy import delete, inspect, or_, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.db.models import Role, ServiceType, UserStatus
-from app.db.models.enums import RoleCode
+from app.db.models import Role, ServiceType, User, UserRole, UserStatus
+from app.db.models.enums import (
+    AddressVerification,
+    ApprovalState,
+    ChangeRequestKind,
+    ChangeRequestStatus,
+    InventoryTxnStatus,
+    InventoryTxnType,
+    RoleCode,
+    TicketStatus,
+)
+from app.db.models.inventory import InventoryTransaction, Material
+from app.db.models.master import (
+    Address,
+    Centre,
+    CentreChangeRequest,
+    Equipment,
+    EquipmentModel,
+)
+from app.db.models.service import Ticket, TicketEvent
 from app.db.session import (
     build_engine,
     build_session_factory,
@@ -209,6 +230,474 @@ def _init_db(args: argparse.Namespace) -> int:
         engine.dispose()
 
 
+def _demo_uuid(key: str) -> uuid.UUID:
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"anita.demo/{key}")
+
+
+def _delete_demo_rows(db: Session) -> None:
+    """Delete only the rows created by seed-demo, in FK-safe order."""
+
+    centre_codes = ["CTR-DEMO-001", "CTR-DEMO-002", "CTR-DEMO-003"]
+    ticket_codes = ["TKT-DEMO-0001", "TKT-DEMO-0002", "TKT-DEMO-0003"]
+    material_codes = ["MAT-DEMO-001", "MAT-DEMO-002", "MAT-DEMO-003"]
+    model_codes = ["MDL-DEMO-001", "MDL-DEMO-002"]
+    serials = ["SN-DEMO-1001", "SN-DEMO-1002"]
+    change_ids = [_demo_uuid("change-create"), _demo_uuid("change-update")]
+    address_ids = [_demo_uuid("address-1"), _demo_uuid("address-2"), _demo_uuid("address-3")]
+
+    ticket_ids = list(db.scalars(select(Ticket.id).where(Ticket.code.in_(ticket_codes))).all())
+    material_ids = list(
+        db.scalars(select(Material.id).where(Material.code.in_(material_codes))).all()
+    )
+    db.execute(
+        delete(InventoryTransaction).where(
+            or_(
+                InventoryTransaction.ticket_id.in_(ticket_ids),
+                InventoryTransaction.material_id.in_(material_ids),
+            )
+        )
+    )
+    db.execute(delete(TicketEvent).where(TicketEvent.ticket_id.in_(ticket_ids)))
+    db.execute(delete(Ticket).where(Ticket.id.in_(ticket_ids)))
+    db.execute(delete(Equipment).where(Equipment.serial_number.in_(serials)))
+    db.execute(delete(CentreChangeRequest).where(CentreChangeRequest.id.in_(change_ids)))
+    db.execute(delete(Centre).where(Centre.centre_code.in_(centre_codes)))
+    db.execute(delete(Address).where(Address.id.in_(address_ids)))
+    db.execute(delete(Material).where(Material.code.in_(material_codes)))
+    db.execute(delete(EquipmentModel).where(EquipmentModel.product_code.in_(model_codes)))
+    db.commit()
+
+
+def _seed_demo(args: argparse.Namespace) -> int:
+    """Create deterministic local-development data.
+
+    The dataset is idempotent: rows are keyed by fixed UUID or demo code, so a
+    rerun fills missing rows without duplicating them. ``--reset`` deletes only
+    the demo rows first.
+    """
+
+    settings = Settings()
+    engine = build_engine(settings)
+    try:
+        _ensure_schema(settings, engine)
+        factory = build_session_factory(engine)
+        with factory() as db:
+            seed_reference_data(db)
+            admin = None
+            seed_phone = (settings.seed_admin_phone or "").strip()
+            if seed_phone:
+                admin = identity.get_user_by_phone(db, identity.normalize_phone(seed_phone))
+            if admin is None:
+                admin = db.scalar(
+                    select(User)
+                    .join(UserRole, UserRole.user_id == User.id)
+                    .join(Role, Role.id == UserRole.role_id)
+                    .where(
+                        Role.code == RoleCode.SYSTEM_ADMIN.value,
+                        User.status == UserStatus.ACTIVE,
+                    )
+                    .limit(1)
+                )
+            if admin is None:
+                print(
+                    "No active system_admin user. Run `python -m app.cli init-db` first.",
+                    file=sys.stderr,
+                )
+                return 2
+
+            if args.reset:
+                _delete_demo_rows(db)
+                print("Deleted existing demo rows.")
+
+            now = datetime.now(timezone.utc)
+            services = {
+                row.code: row for row in db.scalars(select(ServiceType)).all()
+            }
+            missing_types = sorted({"amc", "preventive", "breakdown"} - set(services))
+            if missing_types:
+                print(f"Missing service types: {missing_types}", file=sys.stderr)
+                return 2
+
+            addresses = [
+                Address(
+                    id=_demo_uuid("address-1"),
+                    line1="14 Sunrise Road",
+                    line2="Near Metro Station",
+                    locality="Andheri East",
+                    district="Mumbai Suburban",
+                    state="Maharashtra",
+                    pin="400069",
+                    verification_status=AddressVerification.CONFIRMED,
+                ),
+                Address(
+                    id=_demo_uuid("address-2"),
+                    line1="88 Green Park",
+                    line2="Opposite Bus Depot",
+                    locality="Kothrud",
+                    district="Pune",
+                    state="Maharashtra",
+                    pin="411038",
+                    verification_status=AddressVerification.CONFIRMED,
+                ),
+                Address(
+                    id=_demo_uuid("address-3"),
+                    line1="5 City Care Lane",
+                    locality="College Road",
+                    district="Nashik",
+                    state="Maharashtra",
+                    pin="422005",
+                    verification_status=AddressVerification.UNVERIFIED,
+                ),
+            ]
+            for address in addresses:
+                if db.get(Address, address.id) is None:
+                    db.add(address)
+            db.flush()
+
+            for centre in [
+                Centre(
+                    id=_demo_uuid("centre-1"),
+                    centre_code="CTR-DEMO-001",
+                    centre_name="Sunrise Multispeciality Clinic",
+                    owner_name="Dr. A. Rao",
+                    contact_name="Front desk",
+                    phones=["+919812345678"],
+                    address_id=_demo_uuid("address-1"),
+                    services=["amc", "breakdown", "preventive"],
+                    working_hours="9:00-18:00",
+                    approved_by=admin.id,
+                    approved_at=now,
+                ),
+                Centre(
+                    id=_demo_uuid("centre-2"),
+                    centre_code="CTR-DEMO-002",
+                    centre_name="Green Valley Diagnostics",
+                    owner_name="Dr. S. Kulkarni",
+                    contact_name="Lab manager",
+                    phones=["+919876543210"],
+                    address_id=_demo_uuid("address-2"),
+                    services=["amc", "preventive"],
+                    working_hours="8:00-20:00",
+                    approved_by=admin.id,
+                    approved_at=now,
+                ),
+                Centre(
+                    id=_demo_uuid("centre-3"),
+                    centre_code="CTR-DEMO-003",
+                    centre_name="CityCare Hospital",
+                    owner_name="Dr. P. Deshmukh",
+                    contact_name="Biomedical desk",
+                    phones=["+919700000001"],
+                    address_id=_demo_uuid("address-3"),
+                    services=["breakdown", "other"],
+                    working_hours="24x7",
+                    approved_by=admin.id,
+                    approved_at=now,
+                ),
+            ]:
+                if db.scalar(select(Centre).where(Centre.centre_code == centre.centre_code)) is None:
+                    db.add(centre)
+            db.flush()
+
+            models = [
+                EquipmentModel(
+                    id=_demo_uuid("model-1"),
+                    product_code="MDL-DEMO-001",
+                    name="Anita XRay 500",
+                    brand="Anita Medical",
+                    family="Imaging",
+                    public_description="Demo X-ray system.",
+                ),
+                EquipmentModel(
+                    id=_demo_uuid("model-2"),
+                    product_code="MDL-DEMO-002",
+                    name="Anita Ultrasound U7",
+                    brand="Anita Medical",
+                    family="Imaging",
+                    public_description="Demo ultrasound system.",
+                ),
+            ]
+            for model in models:
+                if db.scalar(
+                    select(EquipmentModel).where(
+                        EquipmentModel.product_code == model.product_code
+                    )
+                ) is None:
+                    db.add(model)
+            db.flush()
+
+            equipment_rows = [
+                Equipment(
+                    id=_demo_uuid("equipment-1"),
+                    centre_id=_demo_uuid("centre-1"),
+                    make="Anita Medical",
+                    model_id=_demo_uuid("model-1"),
+                    model_text="Anita XRay 500",
+                    serial_number="SN-DEMO-1001",
+                    asset_ref="AST-DEMO-001",
+                    status="active",
+                ),
+                Equipment(
+                    id=_demo_uuid("equipment-2"),
+                    centre_id=_demo_uuid("centre-2"),
+                    make="Anita Medical",
+                    model_id=_demo_uuid("model-2"),
+                    model_text="Anita Ultrasound U7",
+                    serial_number="SN-DEMO-1002",
+                    asset_ref="AST-DEMO-002",
+                    status="active",
+                ),
+            ]
+            for equipment in equipment_rows:
+                if db.scalar(
+                    select(Equipment).where(
+                        Equipment.serial_number == equipment.serial_number
+                    )
+                ) is None:
+                    db.add(equipment)
+            db.flush()
+
+            tickets = [
+                Ticket(
+                    id=_demo_uuid("ticket-1"),
+                    code="TKT-DEMO-0001",
+                    centre_id=_demo_uuid("centre-1"),
+                    equipment_id=_demo_uuid("equipment-1"),
+                    visitor_user_id=admin.id,
+                    service_type_id=services["breakdown"].id,
+                    status=TicketStatus.PENDING_APPROVAL,
+                    approval_state=ApprovalState.PENDING,
+                    manager_user_id=admin.id,
+                    summary="X-ray tube fails during exposure; centre reports intermittent error.",
+                    submitted_at=now,
+                ),
+                Ticket(
+                    id=_demo_uuid("ticket-2"),
+                    code="TKT-DEMO-0002",
+                    centre_id=_demo_uuid("centre-2"),
+                    equipment_id=_demo_uuid("equipment-2"),
+                    visitor_user_id=admin.id,
+                    service_type_id=services["preventive"].id,
+                    status=TicketStatus.IN_PROGRESS,
+                    approval_state=ApprovalState.APPROVED,
+                    manager_user_id=admin.id,
+                    summary="Annual preventive service and probe check.",
+                    submitted_at=now,
+                    approved_at=now,
+                    started_at=now,
+                ),
+                Ticket(
+                    id=_demo_uuid("ticket-3"),
+                    code="TKT-DEMO-0003",
+                    centre_id=_demo_uuid("centre-1"),
+                    equipment_id=_demo_uuid("equipment-1"),
+                    visitor_user_id=admin.id,
+                    service_type_id=services["amc"].id,
+                    status=TicketStatus.COMPLETED,
+                    approval_state=ApprovalState.APPROVED,
+                    manager_user_id=admin.id,
+                    summary="AMC calibration visit.",
+                    completion_notes="Calibration completed; tube alignment checked.",
+                    feedback_rating=5,
+                    feedback_text="Quick and clear service.",
+                    submitted_at=now,
+                    approved_at=now,
+                    started_at=now,
+                    completed_at=now,
+                ),
+            ]
+            for ticket in tickets:
+                if db.scalar(select(Ticket).where(Ticket.code == ticket.code)) is None:
+                    db.add(ticket)
+            db.flush()
+
+            events = [
+                ("ticket-1", "ticket.created", None, "pending_approval", "Created from demo seed."),
+                ("ticket-2", "ticket.created", None, "pending_approval", "Created from demo seed."),
+                ("ticket-2", "ticket.approved", "pending_approval", "approved", "Approved for the visit."),
+                ("ticket-2", "ticket.started", "approved", "in_progress", "Engineer started the visit."),
+                ("ticket-3", "ticket.created", None, "pending_approval", "Created from demo seed."),
+                ("ticket-3", "ticket.approved", "pending_approval", "approved", "Approved for the visit."),
+                ("ticket-3", "ticket.started", "approved", "in_progress", "Engineer started the visit."),
+                ("ticket-3", "ticket.completed", "in_progress", "completed", "Completion recorded."),
+            ]
+            for index, (ticket_key, event_type, from_status, to_status, comment) in enumerate(
+                events, start=1
+            ):
+                event_id = _demo_uuid(f"event-{index}")
+                if db.get(TicketEvent, event_id) is None:
+                    db.add(
+                        TicketEvent(
+                            id=event_id,
+                            ticket_id=_demo_uuid(ticket_key),
+                            event_type=event_type,
+                            from_status=from_status,
+                            to_status=to_status,
+                            actor_user_id=admin.id,
+                            comment=comment,
+                            created_at=now,
+                        )
+                    )
+            db.flush()
+
+            materials = [
+                Material(
+                    id=_demo_uuid("material-1"),
+                    code="MAT-DEMO-001",
+                    name="X-ray tube fuse 5A",
+                    unit="pcs",
+                    default_stock_location="Central store",
+                ),
+                Material(
+                    id=_demo_uuid("material-2"),
+                    code="MAT-DEMO-002",
+                    name="Ultrasound probe gel",
+                    unit="bottle",
+                    default_stock_location="Central store",
+                ),
+                Material(
+                    id=_demo_uuid("material-3"),
+                    code="MAT-DEMO-003",
+                    name="Cooling fan assembly",
+                    unit="pcs",
+                    default_stock_location="Central store",
+                ),
+            ]
+            for material in materials:
+                if db.scalar(select(Material).where(Material.code == material.code)) is None:
+                    db.add(material)
+            db.flush()
+
+            transactions = [
+                InventoryTransaction(
+                    id=_demo_uuid("txn-1"),
+                    material_id=_demo_uuid("material-1"),
+                    transaction_type=InventoryTxnType.RETURNED,
+                    quantity=Decimal("10"),
+                    unit="pcs",
+                    status=InventoryTxnStatus.APPROVED,
+                    submitted_by=admin.id,
+                    approved_by=admin.id,
+                    approved_at=now,
+                    stock_location="Central store",
+                    reason="Opening demo stock.",
+                ),
+                InventoryTransaction(
+                    id=_demo_uuid("txn-2"),
+                    material_id=_demo_uuid("material-1"),
+                    ticket_id=_demo_uuid("ticket-2"),
+                    transaction_type=InventoryTxnType.USED,
+                    quantity=Decimal("2"),
+                    unit="pcs",
+                    status=InventoryTxnStatus.PROPOSED,
+                    submitted_by=admin.id,
+                    stock_location="Central store",
+                    reason="Two fuses used during preventive service.",
+                ),
+                InventoryTransaction(
+                    id=_demo_uuid("txn-3"),
+                    material_id=_demo_uuid("material-2"),
+                    transaction_type=InventoryTxnType.RETURNED,
+                    quantity=Decimal("5"),
+                    unit="bottle",
+                    status=InventoryTxnStatus.APPROVED,
+                    submitted_by=admin.id,
+                    approved_by=admin.id,
+                    approved_at=now,
+                    stock_location="Central store",
+                    reason="Opening demo stock.",
+                ),
+                InventoryTransaction(
+                    id=_demo_uuid("txn-4"),
+                    material_id=_demo_uuid("material-2"),
+                    ticket_id=_demo_uuid("ticket-3"),
+                    transaction_type=InventoryTxnType.USED,
+                    quantity=Decimal("1"),
+                    unit="bottle",
+                    status=InventoryTxnStatus.APPROVED,
+                    submitted_by=admin.id,
+                    approved_by=admin.id,
+                    approved_at=now,
+                    stock_location="Central store",
+                    reason="Probe gel used during calibration.",
+                ),
+                InventoryTransaction(
+                    id=_demo_uuid("txn-5"),
+                    material_id=_demo_uuid("material-3"),
+                    ticket_id=_demo_uuid("ticket-2"),
+                    transaction_type=InventoryTxnType.DAMAGED,
+                    quantity=Decimal("1"),
+                    unit="pcs",
+                    status=InventoryTxnStatus.REJECTED,
+                    submitted_by=admin.id,
+                    approved_by=admin.id,
+                    approved_at=now,
+                    stock_location="Central store",
+                    reason="Damaged fan assembly; rejected in demo.",
+                ),
+            ]
+            for transaction in transactions:
+                if db.get(InventoryTransaction, transaction.id) is None:
+                    db.add(transaction)
+
+            change_requests = [
+                CentreChangeRequest(
+                    id=_demo_uuid("change-create"),
+                    kind=ChangeRequestKind.CREATE,
+                    proposed_values={
+                        "centre": {
+                            "centre_name": "Lakeview Polyclinic",
+                            "centre_code": None,
+                            "owner_name": "Dr. N. Shah",
+                            "contact_name": "Reception",
+                            "phones": ["+919812345678"],
+                            "services": ["amc", "preventive"],
+                            "working_hours": "9:00-18:00",
+                        },
+                        "address": {
+                            "line1": "12 Lake Road",
+                            "line2": "Near Bus Depot",
+                            "locality": "Andheri East",
+                            "district": "Mumbai Suburban",
+                            "state": "Maharashtra",
+                            "pin": "400069",
+                            "verification_status": "unverified",
+                        },
+                        "location": {"latitude": 19.1136, "longitude": 72.8697},
+                    },
+                    reason="New centre captured during a demo field visit.",
+                    requester_user_id=admin.id,
+                    status=ChangeRequestStatus.PENDING,
+                ),
+                CentreChangeRequest(
+                    id=_demo_uuid("change-update"),
+                    centre_id=_demo_uuid("centre-1"),
+                    kind=ChangeRequestKind.UPDATE,
+                    previous_values={
+                        "centre": {"working_hours": "9:00-18:00"},
+                        "address": {"line1": "14 Sunrise Road", "district": "Mumbai Suburban"},
+                    },
+                    proposed_values={"changes": {"working_hours": "8:00-20:00"}},
+                    reason="Centre requested extended working hours.",
+                    requester_user_id=admin.id,
+                    status=ChangeRequestStatus.PENDING,
+                ),
+            ]
+            for request in change_requests:
+                if db.get(CentreChangeRequest, request.id) is None:
+                    db.add(request)
+
+            db.commit()
+            print(
+                "Demo data ready: "
+                f"{len(addresses)} addresses, 3 centres, 2 equipment, 3 tickets, "
+                "3 materials, 5 inventory transactions, 2 pending change requests."
+            )
+        return 0
+    finally:
+        engine.dispose()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Anita field service administration")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -260,6 +749,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Repeat for multiple roles; defaults to SEED_ADMIN_ROLES.",
     )
     init_db.set_defaults(func=_init_db)
+
+    seed = subparsers.add_parser(
+        "seed-demo",
+        help="Create idempotent demo centres, equipment, tickets, materials and queues.",
+    )
+    seed.add_argument(
+        "--reset",
+        action="store_true",
+        help="Delete the demo rows before recreating them (demo rows only).",
+    )
+    seed.set_defaults(func=_seed_demo)
 
     return parser
 

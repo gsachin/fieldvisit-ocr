@@ -125,6 +125,7 @@ Run PostgreSQL 16, the backend and the dashboard together on Docker Desktop:
 cd deploy/local
 cp .env.example .env
 docker compose --env-file .env -f docker-compose.dev.yml up -d --build
+docker compose --env-file .env -f docker-compose.dev.yml exec backend python -m app.cli seed-demo
 ./smoke.sh
 ```
 

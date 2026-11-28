@@ -67,7 +67,7 @@ lang: en-IN
 | Contract baseline | P0-02: 12 service contracts, 56/56 operations partitioned; 12 frozen; 12 tests |
 | Event baseline | P0-03: 22 event families, 23 CloudEvents type names, 23 schemas; 22 frozen; 15 tests |
 | Re-entry pack | Doc 51: 3 met, 0 partial, 2 open; NOT READY, NO-GO; blocker staging |
-| Local dev stack | Doc 52: Docker Desktop PostgreSQL 16 + backend + dashboard; 3/3 healthy; API + browser smoke pass |
+| Local dev stack | Doc 52: Docker Desktop PostgreSQL 16 + backend + dashboard; 3/3 healthy; 3 centres, 3 tickets, 5 inventory movements, 2 pending queues; API + browser smoke pass |
 | Decision log | P0-01: 14/14 ADRs + 8/8 business decisions signed; D-06 catalogue-only (R2 attestation); PD/BUSINESS-SIGNOFF closed; 12 tests |
 | Planning artifacts | Docs 07–52 created; DOCX present for Docs 00–52; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
@@ -491,6 +491,7 @@ These are items found during planning or code review that were not explicit line
 | 27 Nov 2026 | 1.0 | Gate 0 re-entry pack Doc 51 + `architecture/gate0_reentry.json`; 2 met, 1 partial, 2 open; NOT READY/NO-GO; blocker D-06/R2 + staging; 12 tests | PO |
 | 27 Nov 2026 | 1.0 | D-06 re-decided catalogue-only (R2 attestation); 8/8 business decisions; RPT and catalogue.published frozen (12/12 API, 22/22 events); re-entry 3 met/0 partial/2 open; blocker staging | PO |
 | 27 Nov 2026 | 1.0 | Local Docker stack Doc 52; PostgreSQL 16 migrations/admin seed; backend + dashboard healthy; API and browser smoke pass; psycopg driver fix DISC-058; next staging | PO |
+| 27 Nov 2026 | 1.0 | Local demo seed `seed-demo`; 3 centres/2 equipment/3 tickets/3 materials/5 inventory movements/2 pending queues; idempotent and `--reset` verified; API/browser readback pass | PO |
 
 ## 8.1 Update protocol
 
