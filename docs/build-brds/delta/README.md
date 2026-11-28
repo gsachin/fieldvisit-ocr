@@ -56,6 +56,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 45 Phase 0 Code Completeness Audit — task-level DOD versus code evidence, bounded scope and Gate 0 | [`45_Phase_0_Code_Completeness_Audit_v1.0.md`](45_Phase_0_Code_Completeness_Audit_v1.0.md) | [`45_Phase_0_Code_Completeness_Audit_v1.0.docx`](45_Phase_0_Code_Completeness_Audit_v1.0.docx) |
 | 46 API Contract Registry and Service OpenAPI — 12 service contracts, 56/56 operation partition and freeze blockers | [`46_API_Contract_Registry_v1.0.md`](46_API_Contract_Registry_v1.0.md) | [`46_API_Contract_Registry_v1.0.docx`](46_API_Contract_Registry_v1.0.docx) |
 | 47 Event Contract Registry and CloudEvents Schemas — 22 families, 23 types and PII-safe payloads | [`47_Event_Contract_Registry_v1.0.md`](47_Event_Contract_Registry_v1.0.md) | [`47_Event_Contract_Registry_v1.0.docx`](47_Event_Contract_Registry_v1.0.docx) |
+| 48 Decision Log and ADR Sign-off Pack — 14 ADRs, 8 business decisions and signature state | [`48_Decision_Log_and_ADR_Signoff_v1.0.md`](48_Decision_Log_and_ADR_Signoff_v1.0.md) | [`48_Decision_Log_and_ADR_Signoff_v1.0.docx`](48_Decision_Log_and_ADR_Signoff_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

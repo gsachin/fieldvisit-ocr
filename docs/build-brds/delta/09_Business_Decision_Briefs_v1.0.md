@@ -19,7 +19,7 @@ lang: en-IN
 | Source | BRD v2.2 Chapter 17; build BRDs; delta LLDs |
 | Owner | Product Owner |
 | Decision owners | Service head, finance, IT, business owner (per brief) |
-| Related | [WIP Tracker](07_Delivery_WIP_Tracker_v1.0.md), [ADR Pack](08_Production_Decision_ADR_Pack_v1.0.md), [Delivery Backlog](10_Delivery_Backlog_v1.0.md) |
+| Related | [WIP Tracker](07_Delivery_WIP_Tracker_v1.0.md), [ADR Pack](08_Production_Decision_ADR_Pack_v1.0.md), [Delivery Backlog](10_Delivery_Backlog_v1.0.md), [Decision Log](48_Decision_Log_and_ADR_Signoff_v1.0.md) |
 
 ## Version history
 

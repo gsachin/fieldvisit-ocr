@@ -208,6 +208,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 45 Phase 0 Code Completeness Audit | `45_Phase_0_Code_Completeness_Audit_v1.0.md` | `45_Phase_0_Code_Completeness_Audit_v1.0.docx` |
 | 46 API Contract Registry and Service OpenAPI | `46_API_Contract_Registry_v1.0.md` | `46_API_Contract_Registry_v1.0.docx` |
 | 47 Event Contract Registry and CloudEvents Schemas | `47_Event_Contract_Registry_v1.0.md` | `47_Event_Contract_Registry_v1.0.docx` |
+| 48 Decision Log and ADR Sign-off Pack | `48_Decision_Log_and_ADR_Signoff_v1.0.md` | `48_Decision_Log_and_ADR_Signoff_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -223,7 +224,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by thirty-two documents:
+The review and design are complete. Execution is controlled by thirty-three documents:
 
 | Document | Purpose |
 |---|---|
@@ -268,6 +269,7 @@ The review and design are complete. Execution is controlled by thirty-two docume
 | [45 Phase 0 Code Completeness Audit](45_Phase_0_Code_Completeness_Audit_v1.0.md) | Code-level DOD audit: 28/31 Done, 14 code-verified, 14 bounded; Gate 0 NO-GO |
 | [46 API Contract Registry and Service OpenAPI](46_API_Contract_Registry_v1.0.md) | 12 service contracts, 56/56 operations partitioned, freeze blockers and CI drift checks |
 | [47 Event Contract Registry and CloudEvents Schemas](47_Event_Contract_Registry_v1.0.md) | 22 event families, 23 CloudEvents types, PII-safe payloads and freeze blockers |
+| [48 Decision Log and ADR Sign-off Pack](48_Decision_Log_and_ADR_Signoff_v1.0.md) | 14 ADRs and 8 business decisions with signature state; 0/14 dispositioned |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

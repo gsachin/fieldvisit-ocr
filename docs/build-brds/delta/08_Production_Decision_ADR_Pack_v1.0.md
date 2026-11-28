@@ -21,7 +21,7 @@ lang: en-IN
 | Approval | Named decision owner per ADR; Architecture Review Board records the outcome |
 | Technical review | [Doc 12](12_ADR_Technical_Review_v1.0.md) — conditional pass; 2 amendments, 7 conditions, 5 consistent |
 | Security/legal review | [Doc 13](13_ADR_Security_Legal_Review_v1.0.md) — security conditional pass; legal pending counsel |
-| Related | [Control Book](06_Production_Readiness_Control_Book_v1.0.md), [Architecture Addendum](05_Production_Architecture_Addendum_v1.0.md), [WIP Tracker](07_Delivery_WIP_Tracker_v1.0.md) |
+| Related | [Control Book](06_Production_Readiness_Control_Book_v1.0.md), [Architecture Addendum](05_Production_Architecture_Addendum_v1.0.md), [WIP Tracker](07_Delivery_WIP_Tracker_v1.0.md), [Decision Log](48_Decision_Log_and_ADR_Signoff_v1.0.md) |
 
 ## Version history
 
