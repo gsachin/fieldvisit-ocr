@@ -123,8 +123,8 @@
       ],
       "contract_file": "contracts/openapi/ntf.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
       "blocking_decisions": [
         "ADR-011",
         "ADR-013",
@@ -136,6 +136,18 @@
         "internal dispatch/retry",
         "provider webhooks",
         "delivery receipts"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "ADR-011",
+        "ADR-013",
+        "PD-11",
+        "D-08"
+      ],
+      "freeze_conditions": [
+        "PD-11/ADR-011 counsel sign-off",
+        "D-08 opt-in, approved template, provider DPA and delivery-log controls"
       ]
     },
     "AUD": {
@@ -351,8 +363,8 @@
       ],
       "contract_file": "contracts/openapi/inv.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
       "blocking_decisions": [
         "D-05",
         "ADR-007"
@@ -372,6 +384,15 @@
         "/v1/availability",
         "/v1/inventory/variance",
         "signed adjustments"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "D-05",
+        "ADR-007"
+      ],
+      "freeze_conditions": [
+        "D-05 item-master, barcode and opening-stock acceptance criteria"
       ]
     },
     "COM": {
@@ -386,8 +407,8 @@
       ],
       "contract_file": "contracts/openapi/com.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
       "blocking_decisions": [
         "D-03",
         "ADR-010",
@@ -401,6 +422,16 @@
         "/v1/purchase-orders",
         "/v1/releases",
         "/v1/commercial/register"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "D-03",
+        "ADR-010",
+        "ADR-014"
+      ],
+      "freeze_conditions": [
+        "D-03 finance/legal GST and template sign-off"
       ]
     },
     "CMP": {
@@ -415,8 +446,8 @@
       ],
       "contract_file": "contracts/openapi/cmp.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
       "blocking_decisions": [
         "D-03",
         "D-04",
@@ -435,6 +466,20 @@
         "/v1/service-reports",
         "/v1/tickets/{ticket_id}/close",
         "customer-held delivery"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "signed_decisions": [
+        "D-03",
+        "D-04",
+        "D-07",
+        "ADR-012",
+        "ADR-013"
+      ],
+      "freeze_conditions": [
+        "D-03 finance/legal GST and report-template sign-off",
+        "PD-12/ADR-012 counsel sign-off",
+        "D-04 delivery-receipt and fraud-test conditions"
       ]
     },
     "RPT": {
@@ -460,7 +505,8 @@
         "/v1/reports",
         "/v1/exports",
         "/v1/catalogue/*"
-      ]
+      ],
+      "freeze_note": "D-06 was signed as a deferral to the R2 gate; the RPT catalogue/billing contract remains deferred, not frozen."
     }
   },
   "platform_operations": [

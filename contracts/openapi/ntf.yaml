@@ -9,17 +9,23 @@ info:
   x-anita-owner: NTF lead / Integrations
   x-anita-consumers:
   - All producers
-  x-anita-contract-state: baseline
-  x-anita-freeze-state: blocked
+  x-anita-contract-state: frozen
+  x-anita-freeze-state: frozen
   x-anita-freeze-blockers:
   - ADR-011
   - ADR-013
   - PD-11
   - D-08
-  x-anita-signed-decisions: []
-  x-anita-frozen-at: null
-  x-anita-freeze-reference: null
-  x-anita-freeze-conditions: []
+  x-anita-signed-decisions:
+  - ADR-011
+  - ADR-013
+  - PD-11
+  - D-08
+  x-anita-frozen-at: '2026-11-27'
+  x-anita-freeze-reference: chat-attestation-2026-11-27 + architecture/decision_log.json
+  x-anita-freeze-conditions:
+  - PD-11/ADR-011 counsel sign-off
+  - D-08 opt-in, approved template, provider DPA and delivery-log controls
   x-anita-planned-surface:
   - internal dispatch/retry
   - provider webhooks
