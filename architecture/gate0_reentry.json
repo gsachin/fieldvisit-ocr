@@ -1,0 +1,107 @@
+{
+  "version": "1.0",
+  "gate": "Gate 0 re-entry",
+  "prepared_date": "2026-11-27",
+  "review_date": null,
+  "scorecard": "architecture/gate0_scorecard.json",
+  "reentry_ready": false,
+  "decision": "NO-GO",
+  "criteria": [
+    {
+      "id": "RE-01",
+      "text": "Critical production and business decisions signed",
+      "status": "met",
+      "owner": "PO / Architect",
+      "evidence": [
+        "architecture/decision_log.json",
+        "docs/build-brds/delta/48_Decision_Log_and_ADR_Signoff_v1.0.md"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "RE-02",
+      "text": "P0-02/P0-03 complete and the full API/event contract freeze evidenced",
+      "status": "partial",
+      "owner": "Architect / Backend lead",
+      "evidence": [
+        "architecture/api_contract_registry.json",
+        "architecture/event_contract_registry.json",
+        "docs/build-brds/delta/49_Contract_Freeze_Record_v1.0.md",
+        "docs/build-brds/delta/50_Event_Contract_Freeze_Record_v1.0.md"
+      ],
+      "blockers": ["D-06"],
+      "next_action": "Re-decide D-06 at the R2 gate; freeze RPT and catalogue.published."
+    },
+    {
+      "id": "RE-03",
+      "text": "P0-29/P0-30 governance and pilot plan complete",
+      "status": "met",
+      "owner": "PO / QA",
+      "evidence": [
+        "architecture/governance_register.json",
+        "architecture/pilot_plan.json",
+        "docs/build-brds/delta/43_Backlog_RACI_and_Risk_Register_v1.0.md",
+        "docs/build-brds/delta/44_Pilot_Plan_and_Device_Matrix_v1.0.md"
+      ],
+      "blockers": []
+    },
+    {
+      "id": "RE-04",
+      "text": "Staging deployment and managed-cloud restore demonstrated",
+      "status": "open",
+      "owner": "SRE / DBA",
+      "evidence": [],
+      "blockers": ["STAGING-DEPLOY", "DISC-049", "DISC-056"],
+      "next_action": "Obtain client accounts; deploy staging; run RDS PITR and S3 version restore with evidence."
+    },
+    {
+      "id": "RE-05",
+      "text": "Gate 0 scorecard re-run at 90% or higher with no open critical item",
+      "status": "open",
+      "owner": "PO / Architect",
+      "evidence": [
+        "architecture/gate0_scorecard.json"
+      ],
+      "blockers": ["RE-02", "RE-04"],
+      "next_action": "Re-score after RE-02 and RE-04 close; record the re-entry scorecard."
+    }
+  ],
+  "conditions": [
+    {
+      "id": "COND-01",
+      "text": "Client counsel/DPO sign-off for the PD-02/08/11/12 conditions",
+      "owner": "Legal / DPO",
+      "status": "open",
+      "evidence": [
+        "docs/build-brds/delta/48_Decision_Log_and_ADR_Signoff_v1.0.md"
+      ]
+    },
+    {
+      "id": "COND-02",
+      "text": "D-06 re-decision at the R2 gate",
+      "owner": "Business owner",
+      "status": "open",
+      "evidence": []
+    },
+    {
+      "id": "COND-03",
+      "text": "Formal signed records replace the chat attestations",
+      "owner": "PO / Architect",
+      "status": "open",
+      "evidence": []
+    },
+    {
+      "id": "COND-04",
+      "text": "Android and Website consumer manifests signed",
+      "owner": "QA / client leads",
+      "status": "open",
+      "evidence": []
+    }
+  ],
+  "reentry_evidence": {
+    "staging_deploy": "",
+    "managed_restore": "",
+    "scorecard": "",
+    "score_percent": null
+  }
+}

@@ -96,6 +96,9 @@ jobs:
       - name: Check decision log
         run: python3 scripts/check_decision_log.py
 
+      - name: Check Gate 0 re-entry pack
+        run: python3 scripts/check_gate0_reentry.py
+
       - name: Check backend OpenAPI snapshot
         run: python3 scripts/check_openapi_contract.py --strict
 

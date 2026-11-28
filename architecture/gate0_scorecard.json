@@ -51,6 +51,9 @@
     "staging_deploy": "open",
     "open_critical_items": 2,
     "gate_decision": "NO-GO",
-    "note": "Conditional ADR and 7/8 business-decision signatures recorded via chat-attestation-2026-11-27; D-06 is deferred to R2. Eleven service contracts (Doc 49) and 21 event families (Doc 50) are frozen; RPT and catalogue.published remain deferred. The point-in-time areas and critical items above are retained unchanged; re-score at Gate 0 re-entry."
+    "reentry_ready": false,
+    "reentry_pack": "docs/build-brds/delta/51_Gate_0_Reentry_Pack_v1.0.md",
+    "reentry_decision": "NO-GO",
+    "note": "Conditional ADR and 7/8 business-decision signatures recorded via chat-attestation-2026-11-27; D-06 is deferred to R2. Eleven service contracts (Doc 49) and 21 event families (Doc 50) are frozen; RPT and catalogue.published remain deferred. The re-entry pack (Doc 51) is NOT READY: 2 met, 1 partial, 2 open. The point-in-time areas and critical items above are retained unchanged; re-score at Gate 0 re-entry."
   }
 }

@@ -58,16 +58,17 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | P0-03 event contract freeze committed locally — no push |
-| Working tree | Clean after the event freeze commit |
+| Current HEAD | Gate 0 re-entry pack committed locally — no push |
+| Working tree | Clean after the re-entry pack commit |
 | Last completed | P0-01 — ADR sign-off and decision log |
-| Next task | D-06 re-decision at R2 (RPT + catalogue.published); staging activation |
+| Next task | D-06 re-decision at R2; staging deploy and managed restore; then re-run Gate 0 |
 | Last verification | 27 Nov 2026 at P0-30: 10 engineers; 5 devices; 200 tickets; 9 exit metrics; 5 pilot-plan tests pass; pilot execution remains pending |
 | Code audit | Doc 45 at `1d3e7f0`: 28/31 Phase 0 rows Done, 14 code-verified, 14 design/spike/scaffold/baseline, 3 open; Gate 0 NO-GO |
 | Contract baseline | P0-02: 12 service contracts, 56/56 operations partitioned; 11 frozen, RPT deferred by D-06; 12 tests |
 | Event baseline | P0-03: 22 event families, 23 CloudEvents type names, 23 schemas; 21 frozen, catalogue.published deferred; 15 tests |
+| Re-entry pack | Doc 51: 2 met, 1 partial, 2 open; NOT READY, NO-GO; blockers D-06 and staging |
 | Decision log | P0-01: 14/14 ADRs + 7/8 business decisions signed, D-06 deferred (chat attestation 27 Nov); PD/BUSINESS-SIGNOFF closed; 12 tests |
-| Planning artifacts | Docs 07–48 created; DOCX present for Docs 00–48; index and README links current |
+| Planning artifacts | Docs 07–51 created; DOCX present for Docs 00–51; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **7 of 8** (D-01/D-02/D-03/D-04/D-05/D-07/D-08, conditional); D-06 deferred |
 | Production decisions signed | **14 of 14** (PD-01–PD-14, conditional) |
@@ -77,7 +78,7 @@ lang: en-IN
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Handoff:** P0-30 evidence is complete in Doc 44. P0-01 is complete in Doc 48: all 14 production ADRs and seven of eight business decisions are conditionally accepted; D-06 is deferred to R2; PD-SIGNOFF and BUSINESS-SIGNOFF are closed. P0-02 and P0-03 are near-complete in Docs 49 and 50: 11 of 12 service contracts and 21 of 22 event families are frozen; RPT and catalogue.published remain deferred by D-06. Staging/managed restore is not live. There are no remaining internal Phase 0 engineering tasks. P0-28 is NO-GO at its point-in-time 60%. Do not start R1.1 feature work until Gate 0 re-entry is green.
+**Handoff:** P0-30 evidence is complete in Doc 44. P0-01 is complete in Doc 48: all 14 production ADRs and seven of eight business decisions are conditionally accepted; D-06 is deferred to R2; PD-SIGNOFF and BUSINESS-SIGNOFF are closed. P0-02 and P0-03 are near-complete in Docs 49 and 50: 11 of 12 service contracts and 21 of 22 event families are frozen; RPT and catalogue.published remain deferred by D-06. The Gate 0 re-entry pack is Doc 51 and `architecture/gate0_reentry.json`: **NOT READY** (2 met, 1 partial, 2 open; decision NO-GO). The remaining blockers are D-06/R2 and staging plus managed restore; no re-entry score exists yet. P0-28 is NO-GO at its point-in-time 60%. Do not start R1.1 feature work until Gate 0 re-entry is green.
 
 **Read this correctly:** the planning baseline and all 30 Phase 0 tasks now have a recorded execution state, with P0-30 evidenced as a pilot plan rather than a pilot run. Feature code remains bounded to Sprint 0 spikes and controls. Gate 0 remains NO-GO until the external decisions and staging evidence close. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
@@ -485,6 +486,7 @@ These are items found during planning or code review that were not explicit line
 | 27 Nov 2026 | 1.0 | P0-02 partial freeze Doc 49; IAM/DOC/AUD/GW/SUB/MST/TKT frozen (7/12); NTF/INV/COM/CMP/RPT blocked by D-03/D-05/D-06/D-08; events not frozen; next remaining decisions/event freeze/staging | PO |
 | 27 Nov 2026 | 1.0 | D-03/D-05/D-08 signed; D-06 deferred to R2; INV/COM/CMP/NTF frozen (11/12); RPT deferred; events not frozen; next R2 D-06/event freeze/staging | PO |
 | 27 Nov 2026 | 1.0 | P0-03 event freeze Doc 50; 21/22 families frozen; catalogue.published deferred by D-06; event checker + 15 tests; next R2 D-06/staging | PO |
+| 27 Nov 2026 | 1.0 | Gate 0 re-entry pack Doc 51 + `architecture/gate0_reentry.json`; 2 met, 1 partial, 2 open; NOT READY/NO-GO; blocker D-06/R2 + staging; 12 tests | PO |
 
 ## 8.1 Update protocol
 

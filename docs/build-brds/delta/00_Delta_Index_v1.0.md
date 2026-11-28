@@ -211,6 +211,7 @@ The delta reuses these paths and changes only what the build BRDs require.
 | 48 Decision Log and ADR Sign-off Pack | `48_Decision_Log_and_ADR_Signoff_v1.0.md` | `48_Decision_Log_and_ADR_Signoff_v1.0.docx` |
 | 49 Contract Freeze Record | `49_Contract_Freeze_Record_v1.0.md` | `49_Contract_Freeze_Record_v1.0.docx` |
 | 50 Event Contract Freeze Record | `50_Event_Contract_Freeze_Record_v1.0.md` | `50_Event_Contract_Freeze_Record_v1.0.docx` |
+| 51 Gate 0 Re-entry Pack | `51_Gate_0_Reentry_Pack_v1.0.md` | `51_Gate_0_Reentry_Pack_v1.0.docx` |
 
 # 7. Production architecture standard
 
@@ -226,7 +227,7 @@ The [Production Readiness Control Book](06_Production_Readiness_Control_Book_v1.
 
 # 7A. Execution pack
 
-The review and design are complete. Execution is controlled by thirty-five documents:
+The review and design are complete. Execution is controlled by thirty-six documents:
 
 | Document | Purpose |
 |---|---|
@@ -274,6 +275,7 @@ The review and design are complete. Execution is controlled by thirty-five docum
 | [48 Decision Log and ADR Sign-off Pack](48_Decision_Log_and_ADR_Signoff_v1.0.md) | 14 ADRs and D-01/02/04/07 signed; PD and business sign-off closed |
 | [49 Contract Freeze Record](49_Contract_Freeze_Record_v1.0.md) | 11/12 service contracts frozen; RPT deferred by D-06 |
 | [50 Event Contract Freeze Record](50_Event_Contract_Freeze_Record_v1.0.md) | 21/22 event families frozen; catalogue.published deferred by D-06 |
+| [51 Gate 0 Re-entry Pack](51_Gate_0_Reentry_Pack_v1.0.md) | Re-entry criteria, evidence and blocker plan; NOT READY, NO-GO |
 
 The execution pack adds no business scope. It converts the reviewed delta into an owned, estimated and gate-controlled plan.
 

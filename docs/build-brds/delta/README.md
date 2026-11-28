@@ -59,6 +59,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 48 Decision Log and ADR Sign-off Pack — 14 ADRs, 8 business decisions and signature state | [`48_Decision_Log_and_ADR_Signoff_v1.0.md`](48_Decision_Log_and_ADR_Signoff_v1.0.md) | [`48_Decision_Log_and_ADR_Signoff_v1.0.docx`](48_Decision_Log_and_ADR_Signoff_v1.0.docx) |
 | 49 Contract Freeze Record — 11 frozen service contracts and RPT deferred by D-06 | [`49_Contract_Freeze_Record_v1.0.md`](49_Contract_Freeze_Record_v1.0.md) | [`49_Contract_Freeze_Record_v1.0.docx`](49_Contract_Freeze_Record_v1.0.docx) |
 | 50 Event Contract Freeze Record — 21 frozen event families and catalogue.published deferred | [`50_Event_Contract_Freeze_Record_v1.0.md`](50_Event_Contract_Freeze_Record_v1.0.md) | [`50_Event_Contract_Freeze_Record_v1.0.docx`](50_Event_Contract_Freeze_Record_v1.0.docx) |
+| 51 Gate 0 Re-entry Pack — criteria, evidence and NOT-READY blocker plan | [`51_Gate_0_Reentry_Pack_v1.0.md`](51_Gate_0_Reentry_Pack_v1.0.md) | [`51_Gate_0_Reentry_Pack_v1.0.docx`](51_Gate_0_Reentry_Pack_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

@@ -108,4 +108,6 @@ P0-01 was completed after this review: all 14 production ADRs and seven of the e
 
 Eleven service contracts (all except RPT) were subsequently frozen against those decisions (Doc 49), and 21 of 22 event families were frozen (Doc 50). RPT and `catalogue.published` remain deferred by D-06, and staging evidence is absent, so re-entry condition 2 remains open. The point-in-time scorecard retains its 60% score; the current status block records two open critical items: partial contract freeze and staging.
 
+The Gate 0 re-entry pack is Doc 51 and `architecture/gate0_reentry.json`. It reports **NOT READY**: 2 criteria met, 1 partial (contract freeze/D-06), 2 open (staging/restore and the re-entry re-score), decision **NO-GO**. Re-entry should be scheduled only after D-06 and staging evidence close.
+
 Re-entry condition 3 (P0-29/P0-30 completed) is satisfied. Conditions 1, 2 and 4 remain open: signed decisions, the signed contract/event freeze, and a staging deployment with managed-cloud restore. Condition 5 (score at least 90% with no open critical item) is assessed only at re-entry.
