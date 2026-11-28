@@ -7,7 +7,9 @@
     "row_count": 22,
     "family_count": 22,
     "concrete_type_count": 23,
-    "envelope": "CloudEvents 1.0"
+    "envelope": "CloudEvents 1.0",
+    "frozen_family_count": 21,
+    "blocked_family_count": 1
   },
   "policy": {
     "compatibility": "backward-transitive",
@@ -20,14 +22,21 @@
     "envelope_schema": "contracts/events/_envelope.schema.json",
     "schema_dialect": "https://json-schema.org/draft/2020-12/schema"
   },
-  "freeze_state": "blocked",
-  "blocking_decisions": ["D-01", "D-02", "D-03", "D-04", "D-06", "D-07"],
+  "freeze_state": "partial",
+  "blocking_decisions": [
+    "D-06"
+  ],
   "events": {
     "submission.created": {
       "catalogue_event": "submission.created",
-      "types": ["submission.created"],
+      "types": [
+        "submission.created"
+      ],
       "producer": "SUB",
-      "consumers": ["MST", "AUD"],
+      "consumers": [
+        "MST",
+        "AUD"
+      ],
       "ordering_key": "submission_id",
       "phase": 2,
       "status": "draft",
@@ -36,20 +45,52 @@
       "schema_version": "1.0.0",
       "description": "A field submission was created and is available for extraction.",
       "data": {
-        "required": ["submission_id", "kind", "actor_user_id", "occurred_at"],
+        "required": [
+          "submission_id",
+          "kind",
+          "actor_user_id",
+          "occurred_at"
+        ],
         "properties": {
-          "submission_id": {"type": "string", "format": "uuid"},
-          "kind": {"type": "string", "enum": ["centre", "equipment", "material", "feedback"]},
-          "actor_user_id": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "submission_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "centre",
+              "equipment",
+              "material",
+              "feedback"
+            ]
+          },
+          "actor_user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": []
     },
     "extraction.completed": {
       "catalogue_event": "extraction.completed",
-      "types": ["extraction.completed"],
+      "types": [
+        "extraction.completed"
+      ],
       "producer": "SUB",
-      "consumers": ["MST", "Dashboard"],
+      "consumers": [
+        "MST",
+        "Dashboard"
+      ],
       "ordering_key": "submission_id",
       "phase": 2,
       "status": "draft",
@@ -58,133 +99,333 @@
       "schema_version": "1.0.0",
       "description": "Extraction finished for a submission.",
       "data": {
-        "required": ["submission_id", "status", "occurred_at"],
+        "required": [
+          "submission_id",
+          "status",
+          "occurred_at"
+        ],
         "properties": {
-          "submission_id": {"type": "string", "format": "uuid"},
-          "status": {"const": "extracted"},
-          "provider": {"type": "string"},
-          "model": {"type": "string"},
-          "latency_ms": {"type": "integer", "minimum": 0},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "submission_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "const": "extracted"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": []
     },
     "centre.proposed": {
       "catalogue_event": "centre.proposed",
-      "types": ["centre.proposed"],
+      "types": [
+        "centre.proposed"
+      ],
       "producer": "MST",
-      "consumers": ["NTF", "Dashboard"],
+      "consumers": [
+        "NTF",
+        "Dashboard"
+      ],
       "ordering_key": "centre_id",
       "phase": 2,
       "status": "blocked",
-      "blocking_decisions": ["D-02"],
+      "blocking_decisions": [
+        "D-02"
+      ],
       "schema_file": "contracts/events/centre.proposed.schema.json",
       "schema_version": "1.0.0",
       "description": "A centre change proposal is awaiting a decision.",
       "data": {
-        "required": ["centre_id", "change_request_id", "proposed_by", "occurred_at"],
+        "required": [
+          "centre_id",
+          "change_request_id",
+          "proposed_by",
+          "occurred_at"
+        ],
         "properties": {
-          "centre_id": {"type": "string", "format": "uuid"},
-          "change_request_id": {"type": "string", "format": "uuid"},
-          "proposed_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "change_request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-02"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-02 identifier dictionary conditions"
+      ]
     },
     "centre.approved": {
       "catalogue_event": "centre.approved",
-      "types": ["centre.approved"],
+      "types": [
+        "centre.approved"
+      ],
       "producer": "MST",
-      "consumers": ["TKT", "NTF", "RPT"],
+      "consumers": [
+        "TKT",
+        "NTF",
+        "RPT"
+      ],
       "ordering_key": "centre_id",
       "phase": 2,
       "status": "blocked",
-      "blocking_decisions": ["D-02"],
+      "blocking_decisions": [
+        "D-02"
+      ],
       "schema_file": "contracts/events/centre.approved.schema.json",
       "schema_version": "1.0.0",
       "description": "A centre proposal was approved and the master data changed.",
       "data": {
-        "required": ["centre_id", "approved_by", "occurred_at"],
+        "required": [
+          "centre_id",
+          "approved_by",
+          "occurred_at"
+        ],
         "properties": {
-          "centre_id": {"type": "string", "format": "uuid"},
-          "approved_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-02"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-02 identifier dictionary conditions"
+      ]
     },
     "equipment.created": {
       "catalogue_event": "equipment.created",
-      "types": ["equipment.created"],
+      "types": [
+        "equipment.created"
+      ],
       "producer": "MST",
-      "consumers": ["TKT", "CMP", "RPT"],
+      "consumers": [
+        "TKT",
+        "CMP",
+        "RPT"
+      ],
       "ordering_key": "equipment_id",
       "phase": 2,
       "status": "blocked",
-      "blocking_decisions": ["D-02"],
+      "blocking_decisions": [
+        "D-02"
+      ],
       "schema_file": "contracts/events/equipment.created.schema.json",
       "schema_version": "1.0.0",
       "description": "Installed equipment was registered against a centre.",
       "data": {
-        "required": ["equipment_id", "centre_id", "model_id", "occurred_at"],
+        "required": [
+          "equipment_id",
+          "centre_id",
+          "model_id",
+          "occurred_at"
+        ],
         "properties": {
-          "equipment_id": {"type": "string", "format": "uuid"},
-          "centre_id": {"type": "string", "format": "uuid"},
-          "model_id": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "model_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-02"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-02 identifier dictionary conditions"
+      ]
     },
     "ticket.created": {
       "catalogue_event": "ticket.created",
-      "types": ["ticket.created"],
+      "types": [
+        "ticket.created"
+      ],
       "producer": "TKT",
-      "consumers": ["NTF", "RPT"],
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 3,
       "status": "blocked",
-      "blocking_decisions": ["D-01", "D-02"],
+      "blocking_decisions": [
+        "D-01",
+        "D-02"
+      ],
       "schema_file": "contracts/events/ticket.created.schema.json",
       "schema_version": "1.0.0",
       "description": "A service ticket was created.",
       "data": {
-        "required": ["ticket_id", "ticket_code", "centre_id", "service_type_id", "created_by", "occurred_at"],
+        "required": [
+          "ticket_id",
+          "ticket_code",
+          "centre_id",
+          "service_type_id",
+          "created_by",
+          "occurred_at"
+        ],
         "properties": {
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "ticket_code": {"type": "string"},
-          "centre_id": {"type": "string", "format": "uuid"},
-          "equipment_id": {"type": "string", "format": "uuid"},
-          "service_type_id": {"type": "string", "format": "uuid"},
-          "created_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticket_code": {
+            "type": "string"
+          },
+          "centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "service_type_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-01",
+        "D-02"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-01 ticket-type matrix conditions",
+        "D-02 identifier dictionary conditions"
+      ]
     },
     "ticket.approved": {
       "catalogue_event": "ticket.approved",
-      "types": ["ticket.approved"],
+      "types": [
+        "ticket.approved"
+      ],
       "producer": "TKT",
-      "consumers": ["NTF", "RPT"],
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 3,
       "status": "blocked",
-      "blocking_decisions": ["D-01"],
+      "blocking_decisions": [
+        "D-01"
+      ],
       "schema_file": "contracts/events/ticket.approved.schema.json",
       "schema_version": "1.0.0",
       "description": "A service ticket passed approval.",
       "data": {
-        "required": ["ticket_id", "approved_by", "occurred_at"],
+        "required": [
+          "ticket_id",
+          "approved_by",
+          "occurred_at"
+        ],
         "properties": {
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "approved_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-01"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-01 ticket-type matrix conditions"
+      ]
     },
     "ticket.assigned": {
       "catalogue_event": "ticket.assigned",
-      "types": ["ticket.assigned"],
+      "types": [
+        "ticket.assigned"
+      ],
       "producer": "TKT",
-      "consumers": ["NTF"],
+      "consumers": [
+        "NTF"
+      ],
       "ordering_key": "ticket_id",
       "phase": 3,
       "status": "draft",
@@ -193,44 +434,108 @@
       "schema_version": "1.0.0",
       "description": "A service ticket was assigned to a field user.",
       "data": {
-        "required": ["ticket_id", "assignee_user_id", "assigned_by", "occurred_at"],
+        "required": [
+          "ticket_id",
+          "assignee_user_id",
+          "assigned_by",
+          "occurred_at"
+        ],
         "properties": {
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "assignee_user_id": {"type": "string", "format": "uuid"},
-          "assigned_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignee_user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assigned_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": []
     },
     "ticket.status_changed": {
       "catalogue_event": "ticket.status_changed",
-      "types": ["ticket.status_changed"],
+      "types": [
+        "ticket.status_changed"
+      ],
       "producer": "TKT",
-      "consumers": ["NTF", "RPT"],
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 3,
       "status": "blocked",
-      "blocking_decisions": ["D-07"],
+      "blocking_decisions": [
+        "D-07"
+      ],
       "schema_file": "contracts/events/ticket.status_changed.schema.json",
       "schema_version": "1.0.0",
       "description": "A ticket or job status changed.",
       "data": {
-        "required": ["ticket_id", "from_status", "to_status", "changed_by", "occurred_at"],
+        "required": [
+          "ticket_id",
+          "from_status",
+          "to_status",
+          "changed_by",
+          "occurred_at"
+        ],
         "properties": {
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "from_status": {"type": "string"},
-          "to_status": {"type": "string"},
-          "reason": {"type": "string"},
-          "changed_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from_status": {
+            "type": "string"
+          },
+          "to_status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "changed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-07"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-07 label matrix conditions"
+      ]
     },
     "material.proposed": {
       "catalogue_event": "material.proposed",
-      "types": ["material.proposed"],
+      "types": [
+        "material.proposed"
+      ],
       "producer": "INV",
-      "consumers": ["NTF", "Dashboard"],
+      "consumers": [
+        "NTF",
+        "Dashboard"
+      ],
       "ordering_key": "ticket_id",
       "phase": 3,
       "status": "draft",
@@ -239,22 +544,58 @@
       "schema_version": "1.0.0",
       "description": "A material movement was proposed against a ticket.",
       "data": {
-        "required": ["ticket_id", "transaction_id", "material_id", "quantity", "proposed_by", "occurred_at"],
+        "required": [
+          "ticket_id",
+          "transaction_id",
+          "material_id",
+          "quantity",
+          "proposed_by",
+          "occurred_at"
+        ],
         "properties": {
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "transaction_id": {"type": "string", "format": "uuid"},
-          "material_id": {"type": "string", "format": "uuid"},
-          "quantity": {"type": "integer", "minimum": 1},
-          "proposed_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transaction_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "material_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "proposed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": []
     },
     "material.decided": {
       "catalogue_event": "material.decided",
-      "types": ["material.decided"],
+      "types": [
+        "material.decided"
+      ],
       "producer": "INV",
-      "consumers": ["TKT", "NTF", "RPT"],
+      "consumers": [
+        "TKT",
+        "NTF",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 3,
       "status": "draft",
@@ -263,158 +604,419 @@
       "schema_version": "1.0.0",
       "description": "A material movement proposal was decided.",
       "data": {
-        "required": ["ticket_id", "transaction_id", "decision", "decided_by", "occurred_at"],
+        "required": [
+          "ticket_id",
+          "transaction_id",
+          "decision",
+          "decided_by",
+          "occurred_at"
+        ],
         "properties": {
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "transaction_id": {"type": "string", "format": "uuid"},
-          "decision": {"type": "string", "enum": ["approved", "rejected"]},
-          "decided_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transaction_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "decided_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": []
     },
     "quotation.issued": {
       "catalogue_event": "quotation.issued",
-      "types": ["quotation.issued"],
+      "types": [
+        "quotation.issued"
+      ],
       "producer": "COM",
-      "consumers": ["NTF", "TKT", "RPT"],
+      "consumers": [
+        "NTF",
+        "TKT",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 4,
       "status": "blocked",
-      "blocking_decisions": ["D-03"],
+      "blocking_decisions": [
+        "D-03"
+      ],
       "schema_file": "contracts/events/quotation.issued.schema.json",
       "schema_version": "1.0.0",
       "description": "A quotation was issued for a ticket.",
       "data": {
-        "required": ["quotation_id", "ticket_id", "total_minor", "currency", "issued_by", "occurred_at"],
+        "required": [
+          "quotation_id",
+          "ticket_id",
+          "total_minor",
+          "currency",
+          "issued_by",
+          "occurred_at"
+        ],
         "properties": {
-          "quotation_id": {"type": "string", "format": "uuid"},
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "total_minor": {"type": "integer", "minimum": 0},
-          "currency": {"const": "INR"},
-          "issued_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "quotation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "total_minor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "const": "INR"
+          },
+          "issued_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-03"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-03 finance/legal GST and template conditions"
+      ]
     },
     "quotation.approved": {
       "catalogue_event": "quotation.approved",
-      "types": ["quotation.approved"],
+      "types": [
+        "quotation.approved"
+      ],
       "producer": "COM",
-      "consumers": ["NTF", "RPT"],
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 4,
       "status": "blocked",
-      "blocking_decisions": ["D-03"],
+      "blocking_decisions": [
+        "D-03"
+      ],
       "schema_file": "contracts/events/quotation.approved.schema.json",
       "schema_version": "1.0.0",
       "description": "A quotation was approved.",
       "data": {
-        "required": ["quotation_id", "ticket_id", "approved_by", "occurred_at"],
+        "required": [
+          "quotation_id",
+          "ticket_id",
+          "approved_by",
+          "occurred_at"
+        ],
         "properties": {
-          "quotation_id": {"type": "string", "format": "uuid"},
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "approved_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "quotation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-03"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-03 finance/legal GST and template conditions"
+      ]
     },
     "po.received": {
       "catalogue_event": "po.received",
-      "types": ["po.received"],
+      "types": [
+        "po.received"
+      ],
       "producer": "COM",
-      "consumers": ["INV", "NTF", "RPT"],
+      "consumers": [
+        "INV",
+        "NTF",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 4,
       "status": "blocked",
-      "blocking_decisions": ["D-03"],
+      "blocking_decisions": [
+        "D-03"
+      ],
       "schema_file": "contracts/events/po.received.schema.json",
       "schema_version": "1.0.0",
       "description": "A purchase order was received for a ticket.",
       "data": {
-        "required": ["purchase_order_id", "ticket_id", "po_number", "received_by", "occurred_at"],
+        "required": [
+          "purchase_order_id",
+          "ticket_id",
+          "po_number",
+          "received_by",
+          "occurred_at"
+        ],
         "properties": {
-          "purchase_order_id": {"type": "string", "format": "uuid"},
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "po_number": {"type": "string"},
-          "received_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "purchase_order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "po_number": {
+            "type": "string"
+          },
+          "received_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-03"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-03 finance/legal GST and template conditions"
+      ]
     },
     "parts.released": {
       "catalogue_event": "parts.released",
-      "types": ["parts.released"],
+      "types": [
+        "parts.released"
+      ],
       "producer": "COM",
-      "consumers": ["INV", "TKT", "RPT"],
+      "consumers": [
+        "INV",
+        "TKT",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 4,
       "status": "blocked",
-      "blocking_decisions": ["D-03"],
+      "blocking_decisions": [
+        "D-03"
+      ],
       "schema_file": "contracts/events/parts.released.schema.json",
       "schema_version": "1.0.0",
       "description": "Parts were released against a ticket.",
       "data": {
-        "required": ["release_id", "ticket_id", "released_by", "occurred_at"],
+        "required": [
+          "release_id",
+          "ticket_id",
+          "released_by",
+          "occurred_at"
+        ],
         "properties": {
-          "release_id": {"type": "string", "format": "uuid"},
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "purchase_order_id": {"type": "string", "format": "uuid"},
-          "released_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "release_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purchase_order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "released_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-03"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-03 finance/legal GST and template conditions"
+      ]
     },
     "report.generated": {
       "catalogue_event": "report.generated",
-      "types": ["report.generated"],
+      "types": [
+        "report.generated"
+      ],
       "producer": "CMP",
-      "consumers": ["DOC", "Dashboard", "RPT"],
+      "consumers": [
+        "DOC",
+        "Dashboard",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 4,
       "status": "blocked",
-      "blocking_decisions": ["D-03"],
+      "blocking_decisions": [
+        "D-03"
+      ],
       "schema_file": "contracts/events/report.generated.schema.json",
       "schema_version": "1.0.0",
       "description": "A service report document was generated.",
       "data": {
-        "required": ["service_report_no", "ticket_id", "version", "generated_by", "occurred_at"],
+        "required": [
+          "service_report_no",
+          "ticket_id",
+          "version",
+          "generated_by",
+          "occurred_at"
+        ],
         "properties": {
-          "service_report_no": {"type": "string"},
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "version": {"type": "integer", "minimum": 1},
-          "generated_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "service_report_no": {
+            "type": "string"
+          },
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "generated_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-03"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-03 finance/legal GST and report-template conditions"
+      ]
     },
     "ticket.completed": {
       "catalogue_event": "ticket.completed",
-      "types": ["ticket.completed"],
+      "types": [
+        "ticket.completed"
+      ],
       "producer": "CMP",
-      "consumers": ["NTF", "RPT", "TKT"],
+      "consumers": [
+        "NTF",
+        "RPT",
+        "TKT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 4,
       "status": "blocked",
-      "blocking_decisions": ["D-03", "D-04", "D-07"],
+      "blocking_decisions": [
+        "D-03",
+        "D-04",
+        "D-07"
+      ],
       "schema_file": "contracts/events/ticket.completed.schema.json",
       "schema_version": "1.0.0",
       "description": "A ticket passed the completion gate.",
       "data": {
-        "required": ["ticket_id", "completed_by", "verification_result", "occurred_at"],
+        "required": [
+          "ticket_id",
+          "completed_by",
+          "verification_result",
+          "occurred_at"
+        ],
         "properties": {
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "completed_by": {"type": "string", "format": "uuid"},
-          "verification_result": {"type": "string", "enum": ["verified"]},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "completed_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "verification_result": {
+            "type": "string",
+            "enum": [
+              "verified"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-03",
+        "D-04",
+        "D-07"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-03 finance/legal report-template conditions",
+        "D-04 delivery-receipt conditions",
+        "D-07 label matrix conditions"
+      ]
     },
     "feedback.recorded": {
       "catalogue_event": "feedback.recorded",
-      "types": ["feedback.recorded"],
+      "types": [
+        "feedback.recorded"
+      ],
       "producer": "CMP",
-      "consumers": ["NTF", "RPT"],
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
       "ordering_key": "ticket_id",
       "phase": 4,
       "status": "draft",
@@ -423,20 +1025,45 @@
       "schema_version": "1.0.0",
       "description": "Customer feedback was recorded against a ticket.",
       "data": {
-        "required": ["ticket_id", "rating", "occurred_at"],
+        "required": [
+          "ticket_id",
+          "rating",
+          "occurred_at"
+        ],
         "properties": {
-          "ticket_id": {"type": "string", "format": "uuid"},
-          "rating": {"type": "integer", "minimum": 1, "maximum": 5},
-          "feedback_present": {"type": "boolean"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "ticket_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "feedback_present": {
+            "type": "boolean"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": []
     },
     "notification.requested": {
       "catalogue_event": "notification.requested",
-      "types": ["notification.requested"],
+      "types": [
+        "notification.requested"
+      ],
       "producer": "All producers",
-      "consumers": ["NTF"],
+      "consumers": [
+        "NTF"
+      ],
       "ordering_key": "notification_id",
       "phase": 1,
       "status": "draft",
@@ -445,21 +1072,54 @@
       "schema_version": "1.0.0",
       "description": "A producer asked NTF to deliver a notification.",
       "data": {
-        "required": ["notification_id", "template_key", "recipient_ref", "occurred_at"],
+        "required": [
+          "notification_id",
+          "template_key",
+          "recipient_ref",
+          "occurred_at"
+        ],
         "properties": {
-          "notification_id": {"type": "string", "format": "uuid"},
-          "template_key": {"type": "string"},
-          "recipient_ref": {"type": "string"},
-          "payload_keys": {"type": "array", "items": {"type": "string"}},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "notification_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "template_key": {
+            "type": "string"
+          },
+          "recipient_ref": {
+            "type": "string"
+          },
+          "payload_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-08 WhatsApp controls where WhatsApp is used"
+      ]
     },
     "notification.delivery_result": {
       "catalogue_event": "notification.delivered / failed",
-      "types": ["notification.delivered", "notification.failed"],
+      "types": [
+        "notification.delivered",
+        "notification.failed"
+      ],
       "producer": "NTF",
-      "consumers": ["AUD", "Dashboard"],
+      "consumers": [
+        "AUD",
+        "Dashboard"
+      ],
       "ordering_key": "notification_id",
       "phase": 1,
       "status": "draft",
@@ -468,22 +1128,58 @@
       "schema_version": "1.0.0",
       "description": "A notification delivery attempt succeeded or failed.",
       "data": {
-        "required": ["notification_id", "provider", "result", "attempt", "occurred_at"],
+        "required": [
+          "notification_id",
+          "provider",
+          "result",
+          "attempt",
+          "occurred_at"
+        ],
         "properties": {
-          "notification_id": {"type": "string", "format": "uuid"},
-          "provider": {"type": "string"},
-          "result": {"type": "string", "enum": ["delivered", "failed"]},
-          "attempt": {"type": "integer", "minimum": 1},
-          "failure_code": {"type": "string"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "notification_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "delivered",
+              "failed"
+            ]
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "failure_code": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": [
+        "D-08 WhatsApp controls where WhatsApp is used"
+      ]
     },
     "audit.recorded": {
       "catalogue_event": "audit.recorded",
-      "types": ["audit.recorded"],
+      "types": [
+        "audit.recorded"
+      ],
       "producer": "All producers",
-      "consumers": ["AUD"],
+      "consumers": [
+        "AUD"
+      ],
       "ordering_key": "audit_id",
       "phase": 1,
       "status": "draft",
@@ -492,40 +1188,107 @@
       "schema_version": "1.0.0",
       "description": "A governed action was recorded in the audit log.",
       "data": {
-        "required": ["audit_id", "entity", "entity_id", "action", "occurred_at"],
+        "required": [
+          "audit_id",
+          "entity",
+          "entity_id",
+          "action",
+          "occurred_at"
+        ],
         "properties": {
-          "audit_id": {"type": "string", "format": "uuid"},
-          "entity": {"type": "string"},
-          "entity_id": {"type": "string", "format": "uuid"},
-          "action": {"type": "string"},
-          "actor_user_id": {"type": "string", "format": "uuid"},
-          "request_id": {"type": "string"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "audit_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity": {
+            "type": "string"
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string"
+          },
+          "actor_user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "frozen",
+      "signed_decisions": [],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_conditions": []
     },
     "catalogue.published": {
       "catalogue_event": "catalogue.published",
-      "types": ["catalogue.published"],
+      "types": [
+        "catalogue.published"
+      ],
       "producer": "RPT",
-      "consumers": ["Website", "Dashboard"],
+      "consumers": [
+        "Website",
+        "Dashboard"
+      ],
       "ordering_key": "product_code",
       "phase": 5,
       "status": "blocked",
-      "blocking_decisions": ["D-06"],
+      "blocking_decisions": [
+        "D-06"
+      ],
       "schema_file": "contracts/events/catalogue.published.schema.json",
       "schema_version": "1.0.0",
       "description": "An approved catalogue product was published.",
       "data": {
-        "required": ["product_code", "catalogue_version", "product_count", "published_by", "occurred_at"],
+        "required": [
+          "product_code",
+          "catalogue_version",
+          "product_count",
+          "published_by",
+          "occurred_at"
+        ],
         "properties": {
-          "product_code": {"type": "string"},
-          "catalogue_version": {"type": "string"},
-          "product_count": {"type": "integer", "minimum": 0},
-          "published_by": {"type": "string", "format": "uuid"},
-          "occurred_at": {"type": "string", "format": "date-time"}
+          "product_code": {
+            "type": "string"
+          },
+          "catalogue_version": {
+            "type": "string"
+          },
+          "product_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "published_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
         }
-      }
+      },
+      "freeze_state": "blocked",
+      "signed_decisions": [],
+      "frozen_at": null,
+      "freeze_reference": null,
+      "freeze_conditions": [
+        "D-06 deferred to the R2 gate"
+      ]
     }
-  }
+  },
+  "frozen_at": "2026-11-27",
+  "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+  "freeze_conditions": [
+    "D-06 defers catalogue.published to R2; frozen events carry D-01/D-02/D-03/D-04/D-07 conditions."
+  ]
 }

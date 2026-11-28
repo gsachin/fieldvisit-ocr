@@ -161,7 +161,7 @@ The freeze reduces the contract risk but does not close Gate 0. The remaining bl
 | Generated contracts | **12 current** — `--check` passes |
 | API registry tests | **12 passed** |
 | Decision log strict check | **PASSED** — 14/14 ADRs, 7/8 business decisions, D-06 deferred |
-| Full script harness | **116 passed** |
+| Full script harness | **119 passed** |
 | Backend tests | **147 passed** |
 | PII scan | **0 findings** |
 

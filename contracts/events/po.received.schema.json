@@ -90,8 +90,17 @@
   "x-anita-event-types": [
     "po.received"
   ],
+  "x-anita-freeze-conditions": [
+    "D-03 finance/legal GST and template conditions"
+  ],
+  "x-anita-freeze-reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+  "x-anita-freeze-state": "frozen",
+  "x-anita-frozen-at": "2026-11-27",
   "x-anita-phase": 4,
   "x-anita-producer": "COM",
   "x-anita-schema-version": "1.0.0",
+  "x-anita-signed-decisions": [
+    "D-03"
+  ],
   "x-anita-status": "blocked"
 }

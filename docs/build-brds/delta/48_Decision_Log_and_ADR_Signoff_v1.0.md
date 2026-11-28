@@ -202,7 +202,7 @@ Recording the signatures completes P0-01 and closes PD-SIGNOFF and BUSINESS-SIGN
 | Structural checker | **PASSED** — log complete, 14/14 ADRs and 7/8 business decisions signed; D-06 deferred |
 | P0-01 completion check | **PASSED** — 14/14 ADRs dispositioned |
 | Gate 0 decision blockers | **PASSED** — D-01/D-02/D-04/D-07 signed |
-| Full script harness | **114 passed** (102 existing + 12 new) |
+| Full script harness | **119 passed** |
 | Backend tests | **147 passed** |
 | Gate 0 scorecard | **60% — NO-GO** |
 | PII scan | **0 findings** |

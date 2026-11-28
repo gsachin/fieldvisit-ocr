@@ -88,8 +88,15 @@
   "x-anita-event-types": [
     "catalogue.published"
   ],
+  "x-anita-freeze-conditions": [
+    "D-06 deferred to the R2 gate"
+  ],
+  "x-anita-freeze-reference": null,
+  "x-anita-freeze-state": "blocked",
+  "x-anita-frozen-at": null,
   "x-anita-phase": 5,
   "x-anita-producer": "RPT",
   "x-anita-schema-version": "1.0.0",
+  "x-anita-signed-decisions": [],
   "x-anita-status": "blocked"
 }

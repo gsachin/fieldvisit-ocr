@@ -2,7 +2,7 @@
 title: "Event Contract Registry and CloudEvents Schemas"
 subtitle: "Anita Field Service Platform — 22 event families, 23 type names and PII-safe payloads"
 author: "Backend lead / Architect"
-date: "Version 1.0 · 27 November 2026"
+date: "Version 1.1 · 27 November 2026"
 subject: "P0-03 event catalogue registry, CloudEvents JSON Schemas and freeze blockers"
 keywords: "events, CloudEvents, JSON Schema, registry, event catalogue, P0-03"
 lang: en-IN
@@ -13,8 +13,8 @@ lang: en-IN
 | Item | Detail |
 |---|---|
 | Document ID | DELTA-47-EVT |
-| Document version | 1.0 |
-| Status | **Baseline implemented — 22 event families / 23 CloudEvents types; signed freeze pending decisions** |
+| Document version | 1.1 |
+| Status | **Near-complete freeze — 21 of 22 event families frozen; catalogue.published deferred by D-06** |
 | Date | 27 November 2026 |
 | Owner | Backend lead / Architect |
 | Registry | `architecture/event_contract_registry.json` |
@@ -29,6 +29,7 @@ lang: en-IN
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 27 Nov 2026 | Backend lead / Architect | P0-03 registry, 23 CloudEvents schemas, catalogue parity and CI checks |
+| 1.1 | 27 Nov 2026 | Backend lead / Architect | Freeze 21 families; defer catalogue.published by D-06 |
 
 ---
 
@@ -57,12 +58,13 @@ generator --check + registry checker + 12 tests (CI)
 | Draft events | **9** |
 | Blocked events | **13** |
 | Schema files | **23** (1 envelope + 22 families) |
-| Events frozen | **0** — signed freeze pending decisions |
-| Registry tests | **12 passed** |
+| Events frozen | **21** — all except catalogue.published |
+| Events deferred | **1** — catalogue.published (D-06) |
+| Registry tests | **15 passed** |
 
-**Verdict:** the event catalogue and schema registry are complete at task scope. The registry is a faithful machine-readable copy of the committed CSV, and every family has a generated CloudEvents JSON Schema. The event contracts are **not signed/frozen**: 13 events are blocked by D-01/D-02/D-03/D-04/D-06/D-07, and the live broker schema registry does not exist until the event platform is deployed (ADR-005).
+**Verdict:** the event catalogue and schema registry are complete at task scope. The registry is a faithful machine-readable copy of the committed CSV, and every family has a generated CloudEvents JSON Schema. Twenty-one families are frozen against signed decisions; `catalogue.published` is deferred because D-06 defers catalogue/billing to the R2 gate. The live broker schema registry does not exist until the event platform is deployed (ADR-005).
 
-P0-03 is therefore Done as an unsigned baseline. Gate 0's `CONTRACT-FREEZE` critical item remains open for the signed freeze, even though the technical P0-02/P0-03 baselines now exist.
+P0-03 is Done. Gate 0's `CONTRACT-FREEZE` critical item remains open on `catalogue.published` and the RPT API contract, plus the open conditions.
 
 Doc 45 recorded 28 of 31 Phase 0 rows Done at `1d3e7f0`. With P0-02 and P0-03 complete, the current count is **30 Done and 1 todo (P0-01)**.
 
@@ -211,11 +213,12 @@ The registry is `freeze_state: blocked` with `blocking_decisions` D-01, D-02, D-
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Draft | 9 | Contract shape is usable, but the platform is not frozen |
-| Blocked | 13 | Payload/flow depends on an unsigned business decision |
-| Frozen | 0 | No signed event freeze exists |
+| Draft, frozen | 9 | No decision blocker; frozen at schema v1.0.0 |
+| Blocked, frozen | 12 | Decision blocker signed; conditions recorded |
+| Blocked, deferred | 1 | `catalogue.published`; D-06 deferred to R2 |
+| **Frozen total** | **21** | Event freeze near-complete |
 
-P0-03 completes the technical catalogue and registry. The signed freeze remains part of Gate 0's `CONTRACT-FREEZE` item, together with the P0-02 service contracts. Gate 0 is still **NO-GO**; the baseline does not substitute for the signatures.
+The top-level registry is `freeze_state: partial` with D-06 as the only remaining blocker. P0-03 completes the technical catalogue and registry; the freeze is recorded in [Doc 50](50_Event_Contract_Freeze_Record_v1.0.md). Gate 0 is still **NO-GO** because `catalogue.published` and the RPT API contract wait on D-06, and staging is absent.
 
 ---
 
@@ -223,10 +226,10 @@ P0-03 completes the technical catalogue and registry. The signed freeze remains 
 
 | Check | Result |
 |---|---|
-| Event registry checker | **PASSED** — 22 families, 23 types, 9 draft, 13 blocked, 22 rows |
+| Event registry checker | **PASSED** — 22 families (21 frozen), 23 types, 22 rows |
 | Generated schemas | **23 current** — `--check` passes |
-| Event registry tests | **12 passed** |
-| Full script harness | **102 passed** (90 existing + 12 new) |
+| Event registry tests | **15 passed** |
+| Full script harness | **119 passed** |
 | Backend tests | **147 passed** |
 | API contract registry | **PASSED** |
 | OpenAPI/consumer/parity checks | **PASSED** |
@@ -238,9 +241,9 @@ P0-03 completes the technical catalogue and registry. The signed freeze remains 
 
 1. **Repository registry, not a running schema registry.** No Kafka/Apicurio/Confluent registry is deployed; runtime compatibility enforcement is pending the event platform (ADR-005).
 2. **No event bus or producer/consumer runtime.** Schemas are not yet enforced on live messages.
-3. **Draft payloads can change.** The 13 blocked events depend on unsigned decisions; field names may change before freeze.
+3. **Conditions remain open.** Frozen families carry D-01/D-02/D-03/D-04/D-07/D-08 acceptance/legal conditions; a condition can force a v2 event.
 4. **`notification.delivered / failed` is one family with two type names.** This is a deliberate reading of the catalogue row; consumers must handle both types.
-5. **No signed freeze.** Gate 0 still needs the D decisions and a signed contract freeze.
+5. **One family is deferred.** `catalogue.published` cannot freeze until D-06 is re-decided at R2.
 6. **Payload schemas are v1.** They describe identifiers and status fields, not full business documents; later releases may add optional fields compatibility-safely.
 
 ---
@@ -249,10 +252,10 @@ P0-03 completes the technical catalogue and registry. The signed freeze remains 
 
 | # | Action | Owner | Depends on |
 |---|---|---|---|
-| 1 | Sign D-01/D-02/D-03/D-04/D-06/D-07 in the freeze order | PO / Architect | P0-01 |
-| 2 | Freeze the event contracts and record signed decisions | Backend lead / Architect | Action 1 |
-| 3 | Register the schemas in the live event platform when ADR-005 is signed | Backend / SRE | Action 1, event platform |
+| 1 | Re-decide D-06 at the R2 gate; no catalogue/billing build before then | Business owner | R2 gate |
+| 2 | Freeze `catalogue.published` and the RPT API contract after D-06 | Backend lead / Architect | Action 1 |
+| 3 | Register the schemas in the live event platform when ADR-005 is signed | Backend / SRE | Event platform |
 | 4 | Add producer/consumer contract tests against the schemas | QA / Backend | Schema freeze |
-| 5 | Re-run Gate 0 with the signed API and event freezes | PO / Architect | Actions 1–3 |
+| 5 | Re-run Gate 0 with the full API/event freeze and staging evidence | PO / Architect | Actions 1–4 |
 
-**Status:** P0-03 is complete as an unsigned event baseline. The signed freeze and live schema-registry registration remain Gate 0 and event-platform work.
+**Status:** P0-03 is complete and 21 of 22 event families are frozen. `catalogue.published` is deferred by D-06; the live schema-registry registration remains event-platform work.

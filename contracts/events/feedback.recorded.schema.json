@@ -84,8 +84,13 @@
   "x-anita-event-types": [
     "feedback.recorded"
   ],
+  "x-anita-freeze-conditions": [],
+  "x-anita-freeze-reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+  "x-anita-freeze-state": "frozen",
+  "x-anita-frozen-at": "2026-11-27",
   "x-anita-phase": 4,
   "x-anita-producer": "CMP",
   "x-anita-schema-version": "1.0.0",
+  "x-anita-signed-decisions": [],
   "x-anita-status": "draft"
 }

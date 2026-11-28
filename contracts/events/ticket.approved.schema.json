@@ -80,8 +80,17 @@
   "x-anita-event-types": [
     "ticket.approved"
   ],
+  "x-anita-freeze-conditions": [
+    "D-01 ticket-type matrix conditions"
+  ],
+  "x-anita-freeze-reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+  "x-anita-freeze-state": "frozen",
+  "x-anita-frozen-at": "2026-11-27",
   "x-anita-phase": 3,
   "x-anita-producer": "TKT",
   "x-anita-schema-version": "1.0.0",
+  "x-anita-signed-decisions": [
+    "D-01"
+  ],
   "x-anita-status": "blocked"
 }

@@ -19,6 +19,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 
+from decision_log import DEFAULT_LOG, status_map  # noqa: E402
 from event_contract_registry import (  # noqa: E402
     DEFAULT_CATALOGUE,
     DEFAULT_REGISTRY,
@@ -34,6 +35,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY)
     parser.add_argument("--catalogue", type=Path, default=DEFAULT_CATALOGUE)
+    parser.add_argument("--decision-log", type=Path, default=DEFAULT_LOG)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
@@ -45,6 +47,7 @@ def main() -> int:
         rows,
         sha256_file(args.catalogue),
         args.root,
+        decision_status=status_map(load_json(args.decision_log)),
     )
 
     events = registry.get("events", {})
@@ -59,8 +62,14 @@ def main() -> int:
     blocked = sum(
         1 for entry in events.values() if isinstance(entry, dict) and entry.get("status") == "blocked"
     )
+    frozen = sum(
+        1
+        for entry in events.values()
+        if isinstance(entry, dict) and entry.get("freeze_state") == "frozen"
+    )
     summary = {
         "families": len(events),
+        "frozen_families": frozen,
         "concrete_types": type_count,
         "draft": draft,
         "blocked": blocked,
@@ -81,7 +90,7 @@ def main() -> int:
     else:
         print(
             "Event contract registry PASSED: "
-            f"{len(events)} families, {type_count} concrete types, "
+            f"{len(events)} families ({frozen} frozen), {type_count} concrete types, "
             f"{draft} draft, {blocked} blocked, {len(rows)} catalogue rows"
         )
     return 1 if errors else 0

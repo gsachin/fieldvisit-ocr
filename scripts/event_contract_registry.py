@@ -42,7 +42,8 @@ SERVICE_IDS = {
 ALLOWED_CONSUMERS = SERVICE_IDS | {"Dashboard", "Website"}
 ALLOWED_PRODUCERS = SERVICE_IDS | {"All producers"}
 STATUSES = {"draft", "blocked"}
-FREEZE_STATES = {"blocked", "frozen"}
+EVENT_FREEZE_STATES = {"blocked", "frozen"}
+TOP_FREEZE_STATES = {"blocked", "partial", "frozen"}
 
 TYPE_PATTERN = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 SEMVER_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
@@ -201,6 +202,7 @@ def validate_registry(
     registry: dict[str, Any],
     rows: list[dict[str, str]],
     catalogue_sha: str,
+    decision_status: dict[str, str] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     if registry.get("version") != "1.0":
@@ -259,22 +261,19 @@ def validate_registry(
             )
 
     freeze_state = registry.get("freeze_state")
-    if freeze_state not in FREEZE_STATES:
-        errors.append(f"freeze_state must be one of {sorted(FREEZE_STATES)}")
+    if freeze_state not in TOP_FREEZE_STATES:
+        errors.append(f"freeze_state must be one of {sorted(TOP_FREEZE_STATES)}")
     freeze_blockers = registry.get("blocking_decisions")
     if not isinstance(freeze_blockers, list):
         errors.append("blocking_decisions must be a list")
         freeze_blockers = []
-    if freeze_state == "blocked" and not freeze_blockers:
-        errors.append("blocking_decisions is required while freeze_state is blocked")
-    if freeze_state == "frozen":
-        signed = registry.get("signed_decisions")
-        if not isinstance(signed, list) or not signed:
-            errors.append("signed_decisions is required when freeze_state is frozen")
-        else:
-            missing = sorted(set(freeze_blockers) - set(signed))
-            if missing:
-                errors.append(f"frozen registry is missing signed decisions {missing}")
+    if freeze_state in {"blocked", "partial"} and not freeze_blockers:
+        errors.append(f"blocking_decisions is required while freeze_state is {freeze_state}")
+    if freeze_state in {"partial", "frozen"}:
+        _expect_string(errors, registry.get("frozen_at"), "frozen_at")
+        _expect_string(errors, registry.get("freeze_reference"), "freeze_reference")
+        if not isinstance(registry.get("freeze_conditions"), list):
+            errors.append("freeze_conditions must be a list")
 
     events = registry.get("events")
     if not isinstance(events, dict):
@@ -354,6 +353,40 @@ def validate_registry(
         if status == "draft" and blockers:
             errors.append(f"events.{family}.blocking_decisions must be empty while draft")
 
+        event_freeze = entry.get("freeze_state")
+        if event_freeze not in EVENT_FREEZE_STATES:
+            errors.append(
+                f"events.{family}.freeze_state must be one of {sorted(EVENT_FREEZE_STATES)}"
+            )
+        elif event_freeze == "frozen":
+            _expect_string(errors, entry.get("frozen_at"), f"events.{family}.frozen_at")
+            _expect_string(
+                errors,
+                entry.get("freeze_reference"),
+                f"events.{family}.freeze_reference",
+            )
+            if not isinstance(entry.get("freeze_conditions"), list):
+                errors.append(f"events.{family}.freeze_conditions must be a list")
+            signed = entry.get("signed_decisions")
+            if not isinstance(signed, list):
+                errors.append(f"events.{family}.signed_decisions must be a list")
+                signed = []
+            missing = sorted(set(blockers) - set(signed))
+            if missing:
+                errors.append(
+                    f"events.{family}: frozen event is missing signed decisions {missing}"
+                )
+            if decision_status is not None:
+                for blocker in blockers:
+                    if decision_status.get(blocker) != "signed":
+                        errors.append(
+                            f"events.{family}: blocker {blocker} is not signed in the decision log"
+                        )
+        elif event_freeze == "blocked" and not blockers:
+            errors.append(
+                f"events.{family}.blocking_decisions is required while event freeze_state is blocked"
+            )
+
         data = entry.get("data")
         if not isinstance(data, dict):
             errors.append(f"events.{family}.data must be an object")
@@ -380,6 +413,18 @@ def validate_registry(
                 )
         _scan_pii(properties, f"events.{family}.data", errors)
 
+    frozen_count = sum(
+        1
+        for entry in events.values()
+        if isinstance(entry, dict) and entry.get("freeze_state") == "frozen"
+    )
+    if isinstance(catalogue, dict):
+        if catalogue.get("frozen_family_count") != frozen_count:
+            errors.append(f"catalogue.frozen_family_count must be {frozen_count}")
+        if catalogue.get("blocked_family_count") != len(events) - frozen_count:
+            errors.append(
+                f"catalogue.blocked_family_count must be {len(events) - frozen_count}"
+            )
     return errors
 
 
@@ -471,6 +516,11 @@ def render_event_schema(
         "x-anita-phase": entry["phase"],
         "x-anita-status": entry["status"],
         "x-anita-schema-version": entry["schema_version"],
+        "x-anita-freeze-state": entry.get("freeze_state"),
+        "x-anita-signed-decisions": entry.get("signed_decisions", []),
+        "x-anita-frozen-at": entry.get("frozen_at"),
+        "x-anita-freeze-reference": entry.get("freeze_reference"),
+        "x-anita-freeze-conditions": entry.get("freeze_conditions", []),
     }
 
 
@@ -548,6 +598,16 @@ def validate_schema_files(
             errors.append(f"{family}: x-anita-status is out of date")
         if spec.get("x-anita-schema-version") != entry.get("schema_version"):
             errors.append(f"{family}: x-anita-schema-version is out of date")
+        if spec.get("x-anita-freeze-state") != entry.get("freeze_state"):
+            errors.append(f"{family}: x-anita-freeze-state is out of date")
+        if spec.get("x-anita-signed-decisions") != entry.get("signed_decisions", []):
+            errors.append(f"{family}: x-anita-signed-decisions is out of date")
+        if spec.get("x-anita-frozen-at") != entry.get("frozen_at"):
+            errors.append(f"{family}: x-anita-frozen-at is out of date")
+        if spec.get("x-anita-freeze-reference") != entry.get("freeze_reference"):
+            errors.append(f"{family}: x-anita-freeze-reference is out of date")
+        if spec.get("x-anita-freeze-conditions") != entry.get("freeze_conditions", []):
+            errors.append(f"{family}: x-anita-freeze-conditions is out of date")
         properties = spec.get("properties", {})
         if properties.get("type") != _type_schema(entry):
             errors.append(f"{family}: envelope type constraint is out of date")
@@ -576,8 +636,15 @@ def validate(
     rows: list[dict[str, str]],
     catalogue_sha: str,
     root: Path = ROOT,
+    *,
+    decision_status: dict[str, str] | None = None,
 ) -> list[str]:
-    errors = validate_registry(registry, rows, catalogue_sha)
+    errors = validate_registry(
+        registry,
+        rows,
+        catalogue_sha,
+        decision_status=decision_status,
+    )
     errors.extend(validate_catalogue(registry, rows))
     errors.extend(validate_schema_files(registry, root))
     return errors

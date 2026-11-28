@@ -106,6 +106,6 @@ P0-02 and P0-03 were also completed after this review as unsigned baselines: 12 
 
 P0-01 was completed after this review: all 14 production ADRs and seven of the eight business decisions were conditionally accepted by the Anita business owner on 27 November 2026 (chat attestation, Doc 48); D-06 was deferred to the R2 gate. PD-SIGNOFF and BUSINESS-SIGNOFF are closed in the decision log; re-entry condition 1 is satisfied.
 
-Eleven service contracts (all except RPT) were subsequently frozen against those decisions (Doc 49). RPT remains deferred by D-06, the event contracts are not frozen, and staging evidence is absent, so re-entry condition 2 remains open. The point-in-time scorecard retains its 60% score; the current status block records two open critical items: partial contract freeze and staging.
+Eleven service contracts (all except RPT) were subsequently frozen against those decisions (Doc 49), and 21 of 22 event families were frozen (Doc 50). RPT and `catalogue.published` remain deferred by D-06, and staging evidence is absent, so re-entry condition 2 remains open. The point-in-time scorecard retains its 60% score; the current status block records two open critical items: partial contract freeze and staging.
 
 Re-entry condition 3 (P0-29/P0-30 completed) is satisfied. Conditions 1, 2 and 4 remain open: signed decisions, the signed contract/event freeze, and a staging deployment with managed-cloud restore. Condition 5 (score at least 90% with no open critical item) is assessed only at re-entry.

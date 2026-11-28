@@ -19,6 +19,19 @@ model = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = model
 SPEC.loader.exec_module(model)
 
+DECISION_SPEC = importlib.util.spec_from_file_location(
+    "decision_log_model_for_events",
+    ROOT / "scripts" / "decision_log.py",
+)
+assert DECISION_SPEC and DECISION_SPEC.loader
+decisions = importlib.util.module_from_spec(DECISION_SPEC)
+sys.modules[DECISION_SPEC.name] = decisions
+DECISION_SPEC.loader.exec_module(decisions)
+
+
+def decision_status() -> dict[str, str]:
+    return decisions.status_map(decisions.load_json(decisions.DEFAULT_LOG))
+
 
 def registry() -> dict:
     return model.load_json(model.DEFAULT_REGISTRY)
@@ -33,7 +46,37 @@ def catalogue_sha() -> str:
 
 
 def test_repository_registry_passes() -> None:
-    assert model.validate(registry(), rows(), catalogue_sha(), ROOT) == []
+    assert (
+        model.validate(
+            registry(),
+            rows(),
+            catalogue_sha(),
+            ROOT,
+            decision_status=decision_status(),
+        )
+        == []
+    )
+
+
+def test_frozen_event_requires_signed_blocker() -> None:
+    data = registry()
+    status = decision_status()
+    status["D-03"] = "proposed"
+    errors = model.validate_registry(data, rows(), catalogue_sha(), decision_status=status)
+    assert any("blocker D-03 is not signed" in error for error in errors)
+
+
+def test_catalogue_published_remains_deferred() -> None:
+    entry = registry()["events"]["catalogue.published"]
+    assert entry["freeze_state"] == "blocked"
+    assert entry["blocking_decisions"] == ["D-06"]
+    assert entry["signed_decisions"] == []
+
+
+def test_twenty_one_families_are_frozen() -> None:
+    events = registry()["events"]
+    assert sum(1 for entry in events.values() if entry["freeze_state"] == "frozen") == 21
+    assert sum(1 for entry in events.values() if entry["freeze_state"] == "blocked") == 1
 
 
 def test_catalogue_has_22_families_and_23_types() -> None:

@@ -238,7 +238,7 @@ Gate 0's `CONTRACT-FREEZE` item stays open for three reasons:
 | Registry checker | **PASSED** — 12 services (11 frozen), 49 implemented, 3 platform, 4 legacy, 56 total |
 | Generated contracts | **12 current** — `--check` passes |
 | Registry tests | **12 passed** |
-| Full script harness | **116 passed** (102 existing + 12 + 2 new) |
+| Full script harness | **119 passed** |
 | Backend tests | **147 passed** |
 | OpenAPI snapshot check | **PASSED** |
 | Consumer contracts | **PASSED** |
