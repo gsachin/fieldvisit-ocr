@@ -113,6 +113,9 @@ def test_unknown_event_reference_is_rejected() -> None:
 
 def test_signed_decision_before_dependency_is_rejected() -> None:
     data = log()
+    for index, item in enumerate(data["business_decisions"]):
+        if item["id"] == "D-02":
+            data["business_decisions"][index] = unsigned(item)
     d03 = next(item for item in data["business_decisions"] if item["id"] == "D-03")
     sign(d03)
     assert any("signed before dependency D-02" in error for error in errors(data))

@@ -2,7 +2,7 @@
 title: "Business Decision Briefs"
 subtitle: "Anita Field Service Platform — D-01 to D-08, recommendations and sign-off"
 author: "Business Analysis / Product Owner"
-date: "Version 1.0 · 26 November 2026"
+date: "Version 1.1 · 27 November 2026"
 subject: "Business decisions required before R1.1, R1.2 and R3 build"
 keywords: "decision brief, identifiers, GST, service report, job status, customer code, field service"
 lang: en-IN
@@ -13,9 +13,9 @@ lang: en-IN
 | Item | Detail |
 |---|---|
 | Document ID | DELTA-09-DB |
-| Document version | 1.0 |
-| Status | **For client decision — recommendations are not approvals** |
-| Date | 26 November 2026 |
+| Document version | 1.1 |
+| Status | **Partially signed — D-01/D-02/D-04/D-07 conditionally accepted; D-03/D-05/D-06/D-08 proposed** |
+| Date | 27 November 2026 |
 | Source | BRD v2.2 Chapter 17; build BRDs; delta LLDs |
 | Owner | Product Owner |
 | Decision owners | Service head, finance, IT, business owner (per brief) |
@@ -26,6 +26,7 @@ lang: en-IN
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Eight decision briefs with recommendations, impact and acceptance criteria |
+| 1.1 | 27 Nov 2026 | Anita business owner | D-01/D-02/D-04/D-07 conditionally accepted; sign-off recorded in Doc 48 |
 
 ---
 
@@ -409,14 +410,16 @@ Confirm whether quotations and service reports are delivered by WhatsApp as well
 
 | Decision | Decision owner | Outcome (approve / reject / condition) | Date | Conditions / reason |
 |---|---|---|---|---|
-| D-01 ticket types | Service head |  |  |  |
-| D-02 identifiers | Service head / IT |  |  |  |
+| D-01 ticket types | Service head | Accept with conditions | 2026-11-27 | Doc 09 §2.5 acceptance criteria; Doc 48 chat attestation |
+| D-02 identifiers | Service head / IT | Accept with conditions | 2026-11-27 | Doc 09 §3.6 acceptance criteria; Doc 48 chat attestation |
 | D-03 templates | Finance / service head |  |  |  |
-| D-04 customer code | Service operations |  |  |  |
+| D-04 customer code | Service operations | Accept with conditions | 2026-11-27 | Doc 09 §5.4 acceptance criteria; Doc 48 chat attestation |
 | D-05 part master | Stores / finance |  |  |  |
 | D-06 catalogue/billing | Business owner |  |  |  |
-| D-07 job status | Service head |  |  |  |
+| D-07 job status | Service head | Accept with conditions | 2026-11-27 | Doc 09 §6.4 acceptance criteria; Doc 48 chat attestation |
 | D-08 WhatsApp | Business owner / IT |  |  |  |
+
+**Signature record (27 Nov 2026):** D-01, D-02, D-04 and D-07 were conditionally accepted by the Anita business owner via chat attestation. The machine-readable record is `architecture/decision_log.json`; see Doc 48. D-03, D-05, D-06 and D-08 remain proposed.
 
 **Recording rule:** the signed outcome updates BRD v2.2 (or creates v2.3), the build BRD, the WIP tracker and the backlog on the same day. A rejected recommendation must name the chosen alternative; a conditional approval must name the condition and the owner who will close it.
 
