@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start -p 3000",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:local": "node scripts/smoke-local.mjs",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

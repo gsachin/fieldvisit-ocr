@@ -30,6 +30,10 @@ dashboard/test-results/
 dashboard/coverage/
 dashboard/tsconfig.tsbuildinfo
 
+# Local Docker dev stack
+deploy/local/.env
+deploy/local/screenshots/
+
 # Terraform / infrastructure
 infra/terraform/**/.terraform/
 infra/terraform/**/*.tfstate

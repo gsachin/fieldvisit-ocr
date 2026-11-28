@@ -60,6 +60,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 49 Contract Freeze Record — 11 frozen service contracts and RPT deferred by D-06 | [`49_Contract_Freeze_Record_v1.0.md`](49_Contract_Freeze_Record_v1.0.md) | [`49_Contract_Freeze_Record_v1.0.docx`](49_Contract_Freeze_Record_v1.0.docx) |
 | 50 Event Contract Freeze Record — 21 frozen event families and catalogue.published deferred | [`50_Event_Contract_Freeze_Record_v1.0.md`](50_Event_Contract_Freeze_Record_v1.0.md) | [`50_Event_Contract_Freeze_Record_v1.0.docx`](50_Event_Contract_Freeze_Record_v1.0.docx) |
 | 51 Gate 0 Re-entry Pack — criteria, evidence and NOT-READY blocker plan | [`51_Gate_0_Reentry_Pack_v1.0.md`](51_Gate_0_Reentry_Pack_v1.0.md) | [`51_Gate_0_Reentry_Pack_v1.0.docx`](51_Gate_0_Reentry_Pack_v1.0.docx) |
+| 52 Local Dev Docker Deployment — PostgreSQL/backend/dashboard stack and smoke evidence | [`52_Local_Dev_Docker_Deployment_v1.0.md`](52_Local_Dev_Docker_Deployment_v1.0.md) | [`52_Local_Dev_Docker_Deployment_v1.0.docx`](52_Local_Dev_Docker_Deployment_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

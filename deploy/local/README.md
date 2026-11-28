@@ -1,0 +1,81 @@
+# Local Docker development stack
+
+Runs PostgreSQL 16, the FastAPI backend and the Next.js dashboard on Docker
+Desktop for local development and smoke testing.
+
+This stack is **development only**: HTTP, dev credentials, no ClamAV, no
+managed LLM and no production secrets.
+
+## Ports
+
+| Service | Host URL | Container |
+|---|---|---|
+| Dashboard | http://127.0.0.1:3000 | 3000 |
+| Backend | http://127.0.0.1:18010 | 8010 |
+| PostgreSQL | `127.0.0.1:55432` | 5432 |
+
+Host ports 18010 and 55432 avoid the common local 8010/5432 listeners.
+
+## First run
+
+```bash
+cd deploy/local
+cp .env.example .env        # then change the dev credentials if you wish
+docker compose --env-file .env -f docker-compose.dev.yml up -d --build
+docker compose --env-file .env -f docker-compose.dev.yml ps
+```
+
+The backend entrypoint runs `python -m app.cli init-db` before uvicorn:
+
+- applies Alembic migrations (`AUTO_CREATE_TABLES=false`);
+- seeds roles and service types;
+- creates the `SEED_ADMIN_*` dashboard account if it does not exist.
+
+Logs:
+
+```bash
+docker compose --env-file .env -f docker-compose.dev.yml logs -f backend
+docker compose --env-file .env -f docker-compose.dev.yml logs -f dashboard
+```
+
+## Smoke test
+
+```bash
+./smoke.sh
+```
+
+It checks `/health`, login, a JWT-authenticated read, the SLI metric endpoint
+and the dashboard login page. For the browser smoke:
+
+```bash
+cd ../../dashboard
+npm run smoke:local
+```
+
+The browser test logs in with `SEED_ADMIN_PHONE`/`SEED_ADMIN_PASSWORD`, verifies
+that the local session cookie is not `Secure`, and visits the queue, centres,
+tickets and inventory pages.
+
+## Restart and reset
+
+```bash
+# restart
+docker compose --env-file .env -f docker-compose.dev.yml restart
+
+# delete containers and the local database/attachment volumes
+docker compose --env-file .env -f docker-compose.dev.yml down -v
+```
+
+`down -v` is destructive and removes the local Postgres data and uploaded
+attachments.
+
+## Known limitations
+
+- `/ready` still calls the configured LLM; without Ollama on
+  `host.docker.internal:11434`, `/ready` returns 503. `/health` is the stack
+  health check.
+- The development signature scanner is used; ClamAV is not started.
+- The dashboard uses `SESSION_COOKIE_SECURE=false` because the stack is HTTP.
+  Do not copy that setting to production.
+- Business data is not seeded beyond reference roles/service types and the
+  admin. Use the app or API to create centres, tickets and inventory movements.

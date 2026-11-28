@@ -36,7 +36,8 @@
 > · [Decision log and ADR sign-off pack](docs/build-brds/delta/48_Decision_Log_and_ADR_Signoff_v1.0.md)
 > · [Contract freeze record](docs/build-brds/delta/49_Contract_Freeze_Record_v1.0.md)
 > · [Event contract freeze record](docs/build-brds/delta/50_Event_Contract_Freeze_Record_v1.0.md)
-> · [Gate 0 re-entry pack](docs/build-brds/delta/51_Gate_0_Reentry_Pack_v1.0.md).
+> · [Gate 0 re-entry pack](docs/build-brds/delta/51_Gate_0_Reentry_Pack_v1.0.md)
+> · [Local dev Docker deployment](docs/build-brds/delta/52_Local_Dev_Docker_Deployment_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)
@@ -115,6 +116,22 @@ npm run dev
 ```
 
 Open http://localhost:3000 and sign in with an operations account.
+
+## Local Docker dev stack
+
+Run PostgreSQL 16, the backend and the dashboard together on Docker Desktop:
+
+```bash
+cd deploy/local
+cp .env.example .env
+docker compose --env-file .env -f docker-compose.dev.yml up -d --build
+./smoke.sh
+```
+
+Dashboard: http://127.0.0.1:3000 · Backend: http://127.0.0.1:18010.
+The stack is development-only (HTTP, dev credentials, no ClamAV). See
+[deploy/local/README.md](deploy/local/README.md) and
+[Doc 52](docs/build-brds/delta/52_Local_Dev_Docker_Deployment_v1.0.md).
 
 ## Verified
 

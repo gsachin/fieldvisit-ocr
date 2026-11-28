@@ -58,8 +58,8 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | D-06 R2 re-decision committed locally — no push |
-| Working tree | Clean after the D-06 re-decision commit |
+| Current HEAD | Local Docker dev stack committed locally — no push |
+| Working tree | Clean after the local dev stack commit |
 | Last completed | P0-01 — ADR sign-off and decision log |
 | Next task | Staging deploy and managed restore; then re-score and re-run Gate 0 |
 | Last verification | 27 Nov 2026 at P0-30: 10 engineers; 5 devices; 200 tickets; 9 exit metrics; 5 pilot-plan tests pass; pilot execution remains pending |
@@ -67,8 +67,9 @@ lang: en-IN
 | Contract baseline | P0-02: 12 service contracts, 56/56 operations partitioned; 12 frozen; 12 tests |
 | Event baseline | P0-03: 22 event families, 23 CloudEvents type names, 23 schemas; 22 frozen; 15 tests |
 | Re-entry pack | Doc 51: 3 met, 0 partial, 2 open; NOT READY, NO-GO; blocker staging |
+| Local dev stack | Doc 52: Docker Desktop PostgreSQL 16 + backend + dashboard; 3/3 healthy; API + browser smoke pass |
 | Decision log | P0-01: 14/14 ADRs + 8/8 business decisions signed; D-06 catalogue-only (R2 attestation); PD/BUSINESS-SIGNOFF closed; 12 tests |
-| Planning artifacts | Docs 07–51 created; DOCX present for Docs 00–51; index and README links current |
+| Planning artifacts | Docs 07–52 created; DOCX present for Docs 00–52; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **8 of 8** (all conditional; D-06 catalogue-only) |
 | Production decisions signed | **14 of 14** (PD-01–PD-14, conditional) |
@@ -78,7 +79,7 @@ lang: en-IN
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Handoff:** P0-30 evidence is complete in Doc 44. P0-01 is complete in Doc 48: all 14 production ADRs and all eight business decisions are conditionally accepted; D-06 was re-decided as catalogue-only, with billing excluded under ADR-014. PD-SIGNOFF and BUSINESS-SIGNOFF are closed. P0-02 and P0-03 are complete in Docs 49 and 50: all 12 service contracts and all 22 event families are frozen. The Gate 0 re-entry pack is Doc 51 and `architecture/gate0_reentry.json`: **NOT READY** (3 met, 0 partial, 2 open; decision NO-GO). The remaining blocker is staging plus managed restore; no re-entry score exists yet. P0-28 is NO-GO at its point-in-time 60%. Do not start R1.1 feature work until Gate 0 re-entry is green.
+**Handoff:** P0-30 evidence is complete in Doc 44. P0-01 is complete in Doc 48: all 14 production ADRs and all eight business decisions are conditionally accepted; D-06 was re-decided as catalogue-only, with billing excluded under ADR-014. PD-SIGNOFF and BUSINESS-SIGNOFF are closed. P0-02 and P0-03 are complete in Docs 49 and 50: all 12 service contracts and all 22 event families are frozen. Doc 52 records a working Docker Desktop stack (PostgreSQL 16, backend, dashboard) with API and browser smoke passing; it is local evidence, not staging. The Gate 0 re-entry pack is Doc 51 and `architecture/gate0_reentry.json`: **NOT READY** (3 met, 0 partial, 2 open; decision NO-GO). The remaining blocker is staging plus managed restore; no re-entry score exists yet. P0-28 is NO-GO at its point-in-time 60%. Do not start R1.1 feature work until Gate 0 re-entry is green.
 
 **Read this correctly:** the planning baseline and all 30 Phase 0 tasks now have a recorded execution state, with P0-30 evidenced as a pilot plan rather than a pilot run. Feature code remains bounded to Sprint 0 spikes and controls. Gate 0 remains NO-GO until the external decisions and staging evidence close. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
@@ -412,8 +413,9 @@ These are items found during planning or code review that were not explicit line
 | DISC-055 | No OTLP collector or trace backend is deployed; the backend exporter is a no-op until `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Alert webhook URLs are placeholders. | Traces and pages do not leave the cluster. | Deploy collector and alert bridge; complete P0-24 activation | Captured |
 | DISC-056 | The P0-26 drill used local Docker PostgreSQL and filesystem object versions, not managed RDS PITR, S3 versioning/object lock or cross-region replication. | Managed-cloud RPO/RTO, encryption custody and provider restore remain unproven. | Run the same drill against staging RDS/S3 after accounts exist; add AWS Backup/PITR and cross-region evidence | Captured |
 | DISC-057 | SLO alerts have runbook URLs and a response manifest, but no named live on-call rota or managed-cloud incident bridge. | Pages cannot be guaranteed to reach the approved responder until activation. | P0-27 runbooks/manifest define procedure; activate named rota and bridge before production | Captured |
+| DISC-058 | `backend/requirements.txt` omitted a PostgreSQL driver, so SQLAlchemy could not open `postgresql+psycopg://`; the Postgres deployment path would fail at startup. | Production/staging Postgres could not run; only SQLite had been exercised. | Added `psycopg[binary]>=3.2,<4`; local Docker stack applied 0001→0002 and seeded the admin | Closed |
 
-**Discovery summary:** 57 items — 23 closed (planning included), 31 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean hardware execution or legal approval is complete; it means P0-30 planning is represented.
+**Discovery summary:** 58 items — 24 closed (planning included), 31 captured into Phase 0/release work, 3 blocked on a decision. A closed discovery does not mean hardware execution or legal approval is complete; it means P0-30 planning is represented.
 
 ---
 
@@ -488,6 +490,7 @@ These are items found during planning or code review that were not explicit line
 | 27 Nov 2026 | 1.0 | P0-03 event freeze Doc 50; 21/22 families frozen; catalogue.published deferred by D-06; event checker + 15 tests; next R2 D-06/staging | PO |
 | 27 Nov 2026 | 1.0 | Gate 0 re-entry pack Doc 51 + `architecture/gate0_reentry.json`; 2 met, 1 partial, 2 open; NOT READY/NO-GO; blocker D-06/R2 + staging; 12 tests | PO |
 | 27 Nov 2026 | 1.0 | D-06 re-decided catalogue-only (R2 attestation); 8/8 business decisions; RPT and catalogue.published frozen (12/12 API, 22/22 events); re-entry 3 met/0 partial/2 open; blocker staging | PO |
+| 27 Nov 2026 | 1.0 | Local Docker stack Doc 52; PostgreSQL 16 migrations/admin seed; backend + dashboard healthy; API and browser smoke pass; psycopg driver fix DISC-058; next staging | PO |
 
 ## 8.1 Update protocol
 

@@ -6,6 +6,7 @@ pydantic-settings>=2.7,<3
 pycountry>=24.6,<26
 sqlalchemy>=2.0,<3
 alembic>=1.14,<2
+psycopg[binary]>=3.2,<4
 python-multipart>=0.0.20,<1
 argon2-cffi>=23.1,<26
 PyJWT>=2.9,<3

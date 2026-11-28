@@ -1,0 +1,102 @@
+name: anita-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: anita
+      POSTGRES_USER: anita
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/local/.env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - anita_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anita -d anita"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    image: anita-backend:dev-local
+    init: true
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg://anita:${POSTGRES_PASSWORD}@postgres:5432/anita
+      AUTO_CREATE_TABLES: "false"
+      REQUIRE_AUTH: "true"
+      REQUIRE_SERVICE_AUTH: "true"
+      SERVICE_API_KEY: ${SERVICE_API_KEY:?set SERVICE_API_KEY in deploy/local/.env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in deploy/local/.env}
+      JWT_ISSUER: anita-field-service
+      SEED_ADMIN_PHONE: ${SEED_ADMIN_PHONE:?set SEED_ADMIN_PHONE in deploy/local/.env}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Local Admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in deploy/local/.env}
+      SEED_ADMIN_ROLES: ${SEED_ADMIN_ROLES:-system_admin}
+      DATA_DIR: /app/data
+      ATTACHMENT_DIR: /app/data/attachments
+      WARMUP_ON_START: "false"
+      LLM_BASE_URL: http://host.docker.internal:11434/v1
+      LLM_MODEL: qwen2.5:1.5b-instruct
+      OCR_PROVIDER: passthrough
+      GEOCODER_PROVIDER: "null"
+      AV_REQUIRED: "false"
+      LOG_LEVEL: INFO
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command:
+      - sh
+      - -c
+      - python -m app.cli init-db && exec uvicorn app.main:app --host 0.0.0.0 --port 8010
+    ports:
+      - "127.0.0.1:18010:8010"
+    volumes:
+      - anita_backend_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: ../../dashboard
+      dockerfile: Dockerfile
+    image: anita-dashboard:dev-local
+    init: true
+    environment:
+      API_BASE_URL: http://backend:8010
+      SERVICE_API_KEY: ${SERVICE_API_KEY:?set SERVICE_API_KEY in deploy/local/.env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in deploy/local/.env}
+      JWT_ISSUER: anita-field-service
+      BFF_IDENTITY_MODE: service_key
+      SESSION_COOKIE: anita_session
+      # Local HTTP only; the production image keeps Secure cookies.
+      SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  anita_pgdata:
+    name: anita_dev_pgdata
+  anita_backend_data:
+    name: anita_dev_backend_data

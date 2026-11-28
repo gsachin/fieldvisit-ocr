@@ -13,10 +13,13 @@ export type SessionCookieOptions = {
 export function sessionCookieOptions(
   maxAgeSeconds = SESSION_ABSOLUTE_SECONDS,
 ): SessionCookieOptions {
+  const secureOverride = process.env.SESSION_COOKIE_SECURE;
   return {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: secureOverride
+      ? secureOverride.toLowerCase() === "true"
+      : process.env.NODE_ENV === "production",
     path: "/",
     maxAge: Math.max(0, Math.min(maxAgeSeconds, SESSION_ABSOLUTE_SECONDS)),
   };
