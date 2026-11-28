@@ -134,6 +134,10 @@ The stack is development-only (HTTP, dev credentials, no ClamAV). See
 [deploy/local/README.md](deploy/local/README.md) and
 [Doc 52](docs/build-brds/delta/52_Local_Dev_Docker_Deployment_v1.0.md).
 
+For a one-command machine setup (prerequisites, Docker, databases, dev users,
+Android SDK and Gradle), see
+[deploy/local/DEV_SETUP.md](deploy/local/DEV_SETUP.md).
+
 ## Verified
 
 - **Backend:** 138 tests pass, covering identity, auth, submissions, idempotency,
