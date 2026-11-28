@@ -43,6 +43,24 @@ def sign(entry: dict, outcome: str = "accept") -> None:
     entry["signature_ref"] = "signed-record-001"
 
 
+def unsigned(entry: dict) -> dict:
+    result = copy.deepcopy(entry)
+    result.update(
+        {
+            "status": "proposed",
+            "decision": None,
+            "outcome": None,
+            "decided_by": None,
+            "decision_date": None,
+            "signature_ref": None,
+            "decision_conditions": [],
+            "deferred_until": None,
+            "superseded_by": None,
+        }
+    )
+    return result
+
+
 def test_repository_log_passes() -> None:
     assert errors(log()) == []
 
@@ -57,16 +75,18 @@ def test_log_has_fourteen_adrs_and_eight_business_decisions() -> None:
 
 def test_proposed_entry_cannot_have_signature() -> None:
     data = log()
+    data["production_decisions"][0] = unsigned(data["production_decisions"][0])
     data["production_decisions"][0]["signature_ref"] = "signed-record-001"
     assert any("signature_ref must be null while proposed" in error for error in errors(data))
 
 
 def test_signed_entry_requires_signature_fields() -> None:
     data = log()
-    entry = data["production_decisions"][0]
+    entry = unsigned(data["production_decisions"][0])
     entry["status"] = "signed"
     entry["outcome"] = "accept"
     entry["decision"] = "Approved."
+    data["production_decisions"][0] = entry
     assert any("decided_by is required" in error for error in errors(data))
     assert any("signature_ref is required" in error for error in errors(data))
 
@@ -105,8 +125,10 @@ def test_summary_drift_is_rejected() -> None:
 
 
 def test_require_dispositioned_fails_while_proposed() -> None:
+    data = log()
+    data["production_decisions"][0] = unsigned(data["production_decisions"][0])
     assert any(
-        "P0-01 is not complete" in error for error in errors(log(), require=True)
+        "P0-01 is not complete" in error for error in errors(data, require=True)
     )
 
 

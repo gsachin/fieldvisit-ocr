@@ -2,7 +2,7 @@
 title: "Production Decision ADR Pack"
 subtitle: "Anita Field Service Platform — 14 production decisions for the architecture review board"
 author: "Business Analysis / Product Owner"
-date: "Version 1.0 · 26 November 2026"
+date: "Version 1.1 · 27 November 2026"
 subject: "Architecture decision records for production identity, data, events, deployment, retention and verification"
 keywords: "ADR, production architecture, microservices, security, DPDP, SLO, field service"
 lang: en-IN
@@ -13,9 +13,9 @@ lang: en-IN
 | Item | Detail |
 |---|---|
 | Document ID | DELTA-08-ADR |
-| Document version | 1.0 |
-| Status | **Proposed — technical review complete; no decision is effective until signed** |
-| Date | 26 November 2026 |
+| Document version | 1.1 |
+| Status | **Signed conditionally — 14/14 ADRs accepted with review conditions on 27 November 2026** |
+| Date | 27 November 2026 |
 | Source | Production Readiness Control Book v1.0, PD-01–PD-14 |
 | Owner | Product Owner / Architect |
 | Approval | Named decision owner per ADR; Architecture Review Board records the outcome |
@@ -30,6 +30,7 @@ lang: en-IN
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Initial 14 ADRs, recommended decisions and sign-off record |
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Technical review: ADR-001 and ADR-010 amended; conditions added to ADR-002/003/005/006/011/012 (Doc 12) |
 | 1.0 | 26 Nov 2026 | Business Analysis / Product Owner | Security/legal review: 14 security findings and 10 legal issues recorded (Doc 13); no ADR rejected |
+| 1.1 | 27 Nov 2026 | Anita business owner | All 14 ADRs accepted with conditions; sign-off recorded in Doc 48 |
 
 ---
 
@@ -66,22 +67,22 @@ An ADR is ready to sign only when:
 
 | ADR | Decision | Recommended decision | Owner | Gate | Status |
 |---|---|---|---|---|---|
-| ADR-001 | Tenancy model | Single-tenant deployment per Anita; optional `tenant_id` only if shared SaaS is funded | Business owner / architect | Before R1.1 | Proposed |
-| ADR-002 | Data residency | India primary and backup; no offshore processing without DPIA and DPA | Anita IT / legal | Before R1.1 | Proposed |
-| ADR-003 | Identity provider and tokens | Managed OIDC; RS256/ES256; 15-min access, 8-h refresh; admin MFA | Anita IT | R1.1 | Proposed |
-| ADR-004 | Service identity | mTLS/SPIFFE workload identity; short-lived tokens; no static shared key in production | Architect / IT | R1.1 | Proposed |
-| ADR-005 | Event platform | Kafka with schema registry; SNS/SQS fallback only if Phase 0 proves no Kafka operating capacity | Architect | R1.1 | Proposed |
-| ADR-006 | Orchestration | Managed Kubernetes with GitOps; one deployable per service | Anita IT | R1.1 | Proposed |
-| ADR-007 | Data stores | PostgreSQL per service; object storage for evidence/reports; Redis only on measured need | Architect | R1.1 | Proposed |
-| ADR-008 | Secrets and keys | Cloud KMS/Vault; rotation; HMAC key ID for verification codes | Security / IT | R1.1 | Proposed |
-| ADR-009 | Observability | OpenTelemetry traces/metrics/logs; managed backend; 90-day hot logs, 180-day security logs | IT / SRE | R1.1 | Proposed |
-| ADR-010 | Service count | First cut: IAM, DOC, MST, TKT, INV, CMP, NTF, AUD, GW; add SUB, COM, RPT later | Architect / delivery | R1.1 | Proposed |
-| ADR-011 | External providers | Approved OCR/LLM, geocoder, SMS, email, WhatsApp and push providers with DPA, residency, SLA and exit plan | Anita IT / legal | R1.1–R1.2 | Proposed |
-| ADR-012 | Retention | Audit 8 y; tickets/reports 8 y; evidence 7 y; transcripts 90 d; audio 30 d; GPS 1 y; app logs 90 d; security logs 180 d | Legal / service head | Before pilot | Proposed |
-| ADR-013 | Verification policy | 6 digits, 15-min TTL, 5 attempts, one active code, manager reissue, per-ticket/IP limits | Service head / security | R1.1 | Proposed |
-| ADR-014 | Billing scope | Deferred unless D-06 funds it | Business owner | R3 | Proposed |
+| ADR-001 | Tenancy model | Single-tenant deployment per Anita; optional `tenant_id` only if shared SaaS is funded | Business owner / architect | Before R1.1 | Signed (condition) |
+| ADR-002 | Data residency | India primary and backup; no offshore processing without DPIA and DPA | Anita IT / legal | Before R1.1 | Signed (condition) |
+| ADR-003 | Identity provider and tokens | Managed OIDC; RS256/ES256; 15-min access, 8-h refresh; admin MFA | Anita IT | R1.1 | Signed (condition) |
+| ADR-004 | Service identity | mTLS/SPIFFE workload identity; short-lived tokens; no static shared key in production | Architect / IT | R1.1 | Signed (condition) |
+| ADR-005 | Event platform | Kafka with schema registry; SNS/SQS fallback only if Phase 0 proves no Kafka operating capacity | Architect | R1.1 | Signed (condition) |
+| ADR-006 | Orchestration | Managed Kubernetes with GitOps; one deployable per service | Anita IT | R1.1 | Signed (condition) |
+| ADR-007 | Data stores | PostgreSQL per service; object storage for evidence/reports; Redis only on measured need | Architect | R1.1 | Signed (condition) |
+| ADR-008 | Secrets and keys | Cloud KMS/Vault; rotation; HMAC key ID for verification codes | Security / IT | R1.1 | Signed (condition) |
+| ADR-009 | Observability | OpenTelemetry traces/metrics/logs; managed backend; 90-day hot logs, 180-day security logs | IT / SRE | R1.1 | Signed (condition) |
+| ADR-010 | Service count | First cut: IAM, DOC, MST, TKT, INV, CMP, NTF, AUD, GW; add SUB, COM, RPT later | Architect / delivery | R1.1 | Signed (condition) |
+| ADR-011 | External providers | Approved OCR/LLM, geocoder, SMS, email, WhatsApp and push providers with DPA, residency, SLA and exit plan | Anita IT / legal | R1.1–R1.2 | Signed (condition) |
+| ADR-012 | Retention | Audit 8 y; tickets/reports 8 y; evidence 7 y; transcripts 90 d; audio 30 d; GPS 1 y; app logs 90 d; security logs 180 d | Legal / service head | Before pilot | Signed (condition) |
+| ADR-013 | Verification policy | 6 digits, 15-min TTL, 5 attempts, one active code, manager reissue, per-ticket/IP limits | Service head / security | R1.1 | Signed (condition) |
+| ADR-014 | Billing scope | Deferred unless D-06 funds it | Business owner | R3 | Signed (condition) |
 
-**Status count:** 14 proposed, 0 accepted, 0 rejected.
+**Status count:** 0 proposed, 14 conditionally accepted, 0 rejected, 0 deferred.
 
 ---
 
@@ -91,7 +92,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Business owner / architect |
 | Needed by | Before R1.1 |
 | Decision | Single-tenant deployment per Anita; no `tenant_id` in the v1 schema. Document the tenant boundary; revisit only if a shared SaaS model is funded. |
@@ -106,7 +107,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Anita IT / legal |
 | Needed by | Before R1.1 |
 | Decision | Primary and backup data remain in an India region; no offshore processing without a DPIA and DPA. |
@@ -121,7 +122,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Anita IT |
 | Needed by | R1.1 |
 | Decision | Use a managed OIDC identity provider; sign access tokens with RS256 or ES256; 15-minute access token, 8-hour refresh token; MFA for administrators. |
@@ -136,7 +137,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Architect / IT |
 | Needed by | R1.1 |
 | Decision | Use mTLS with SPIFFE workload identity and short-lived service tokens; the static service key is a development/pilot fallback only and cannot be enabled in production. |
@@ -151,7 +152,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Architect |
 | Needed by | R1.1 |
 | Decision | Use Kafka with a schema registry for integration events; use SNS/SQS only if Phase 0 proves the team cannot operate Kafka. |
@@ -166,7 +167,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Anita IT |
 | Needed by | R1.1 |
 | Decision | Use managed Kubernetes with GitOps; one deployable per service; no shared deployment unit for independent services. |
@@ -181,7 +182,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Architect |
 | Needed by | R1.1 |
 | Decision | PostgreSQL per service; object storage for evidence and reports; Redis only when a measured need is proven. |
@@ -196,7 +197,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Security / IT |
 | Needed by | R1.1 |
 | Decision | Use cloud KMS or Vault for secrets; rotate; use a key ID with the verification-code HMAC so keys can rotate without invalidating active codes. |
@@ -211,7 +212,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | IT / SRE |
 | Needed by | R1.1 |
 | Decision | Use OpenTelemetry for traces, metrics and logs; a managed observability backend; 90-day hot logs and 180-day security logs. |
@@ -226,7 +227,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Architect / delivery |
 | Needed by | R1.1 |
 | Decision | Start with 9 deployables: IAM, DOC, MST, TKT, INV, CMP, NTF, AUD, GW. Add SUB, COM and RPT when contracts and cadence justify them. |
@@ -241,7 +242,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Anita IT / legal |
 | Needed by | R1.1–R1.2 |
 | Decision | Use approved providers for OCR/LLM, geocoder, SMS, email, WhatsApp and push, each with DPA, India residency, SLA, failover and exit plan. |
@@ -256,7 +257,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Legal / service head |
 | Needed by | Before pilot |
 | Decision | Retain audit 8 years; tickets and reports 8 years; evidence 7 years; transcripts 90 days; audio 30 days; GPS 1 year; app logs 90 days; security logs 180 days. |
@@ -271,7 +272,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Service head / security |
 | Needed by | R1.1 |
 | Decision | Use a 6-digit code, 15-minute TTL, 5 attempts, one active code per ticket, manager reissue, and per-ticket/IP rate limits; the engineer never sees the code. |
@@ -286,7 +287,7 @@ An ADR is ready to sign only when:
 
 | Field | Detail |
 |---|---|
-| Status | Proposed |
+| Status | Signed (condition) |
 | Owner | Business owner |
 | Needed by | R3 |
 | Decision | Defer invoicing, payments and credit notes unless D-06 funds the module. |
@@ -303,22 +304,24 @@ An ADR is ready to sign only when:
 
 | ADR | Decision owner | Decision (accept / reject / condition) | Date | Conditions / reason |
 |---|---|---|---|---|
-| ADR-001 | Business owner / architect |  |  |  |
-| ADR-002 | Anita IT / legal |  |  |  |
-| ADR-003 | Anita IT |  |  |  |
-| ADR-004 | Architect / IT |  |  |  |
-| ADR-005 | Architect |  |  |  |
-| ADR-006 | Anita IT |  |  |  |
-| ADR-007 | Architect |  |  |  |
-| ADR-008 | Security / IT |  |  |  |
-| ADR-009 | IT / SRE |  |  |  |
-| ADR-010 | Architect / delivery |  |  |  |
-| ADR-011 | Anita IT / legal |  |  |  |
-| ADR-012 | Legal / service head |  |  |  |
-| ADR-013 | Service head / security |  |  |  |
-| ADR-014 | Business owner |  |  |  |
+| ADR-001 | Business owner / architect | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-002 | Anita IT / legal | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-003 | Anita IT | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-004 | Architect / IT | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-005 | Architect | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-006 | Anita IT | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-007 | Architect | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-008 | Security / IT | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-009 | IT / SRE | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-010 | Architect / delivery | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-011 | Anita IT / legal | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-012 | Legal / service head | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-013 | Service head / security | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
+| ADR-014 | Business owner | Accept with conditions | 2026-11-27 | Doc 12 conditions; Doc 48 chat attestation |
 
 **Recording rule:** an accepted ADR updates the control book and the WIP tracker on the same day. A rejected ADR must name the replacement decision; a deferred ADR must name an owner and a date.
+
+**Signature record (27 Nov 2026):** all 14 ADRs were accepted with conditions by the Anita business owner via chat attestation. The machine-readable record is `architecture/decision_log.json`; see Doc 48. PD-02, PD-08, PD-11 and PD-12 remain subject to client counsel/DPO sign-off.
 
 ---
 

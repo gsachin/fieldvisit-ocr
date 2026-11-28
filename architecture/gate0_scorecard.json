@@ -32,6 +32,20 @@
   "post_review_update": {
     "date": "2026-11-27",
     "source": "docs/build-brds/delta/45_Phase_0_Code_Completeness_Audit_v1.0.md",
-    "note": "P0-29, P0-30, P0-02 (Doc 46) and P0-03 (Doc 47) were completed and the P0-01 decision log opened (Doc 48) after the review. The 60% score and NO-GO decision are retained; the critical decision items and the signed contract freeze remain open."
+    "note": "P0-29, P0-30, P0-02 (Doc 46) and P0-03 (Doc 47) were completed after the review. P0-01 opened the decision log and then recorded 14/14 conditional ADR signatures via chat attestation (Doc 48). The 60% score and NO-GO decision are retained; the business sign-off, signed contract freeze and staging evidence remain open."
+  },
+  "current_status": {
+    "date": "2026-11-27",
+    "production_decisions_signed": 14,
+    "production_decisions_total": 14,
+    "business_decisions_signed": 0,
+    "business_decisions_total": 8,
+    "pd_signoff": "closed",
+    "business_signoff": "open",
+    "contract_freeze": "open",
+    "staging_deploy": "open",
+    "open_critical_items": 3,
+    "gate_decision": "NO-GO",
+    "note": "Conditional ADR signatures recorded by the Anita business owner via chat-attestation-2026-11-27. The point-in-time areas and critical items above are retained unchanged; re-score at Gate 0 re-entry."
   }
 }
