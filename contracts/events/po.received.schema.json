@@ -1,0 +1,97 @@
+{
+  "$id": "https://contracts.anita.local/events/po.received.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A purchase order was received for a ticket.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "po_number": {
+          "type": "string"
+        },
+        "purchase_order_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "received_by": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "ticket_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "purchase_order_id",
+        "ticket_id",
+        "po_number",
+        "received_by",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "po.received"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "po.received",
+  "type": "object",
+  "x-anita-consumers": [
+    "INV",
+    "NTF",
+    "RPT"
+  ],
+  "x-anita-event-family": "po.received",
+  "x-anita-event-types": [
+    "po.received"
+  ],
+  "x-anita-phase": 4,
+  "x-anita-producer": "COM",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "blocked"
+}

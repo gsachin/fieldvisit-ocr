@@ -58,24 +58,25 @@ lang: en-IN
 | Measure | Value |
 |---|---|
 | Baseline commit | `24a74bc` |
-| Current HEAD | P0-02 committed locally — no push |
-| Working tree | Clean after the P0-02 local commit |
-| Last completed | P0-02 — API contract baseline and registry |
-| Next task | P0-03 — Event catalogue and schema registry |
+| Current HEAD | P0-03 committed locally — no push |
+| Working tree | Clean after the P0-03 local commit |
+| Last completed | P0-03 — Event catalogue and schema registry |
+| Next task | External Gate 0 re-entry — sign decisions, freeze contracts and activate staging |
 | Last verification | 27 Nov 2026 at P0-30: 10 engineers; 5 devices; 200 tickets; 9 exit metrics; 5 pilot-plan tests pass; pilot execution remains pending |
 | Code audit | Doc 45 at `1d3e7f0`: 28/31 Phase 0 rows Done, 14 code-verified, 14 design/spike/scaffold/baseline, 3 open; Gate 0 NO-GO |
 | Contract baseline | P0-02: 12 service contracts, 56/56 operations partitioned, 10 tests; signed freeze pending decisions |
-| Planning artifacts | Docs 07–46 created; DOCX present for Docs 00–46; index and README links current |
+| Event baseline | P0-03: 22 event families, 23 CloudEvents type names, 23 schemas, 12 tests; 13 blocked; signed freeze pending |
+| Planning artifacts | Docs 07–47 created; DOCX present for Docs 00–47; index and README links current |
 | Build work started | **Sprint 0 design/contract work started; no feature code** |
 | Business decisions signed | **0 of 8** (D-01–D-08) |
 | Production decisions signed | **0 of 14** (PD-01–PD-14) |
 | Phase 0 gate | **NO-GO — 60%; four critical blockers** |
 | WBS tasks | **108** |
-| Done / In progress / Ongoing / Blocked / Todo / Parked | **53 / 1 / 3 / 18 / 19 / 14** |
+| Done / In progress / Ongoing / Blocked / Todo / Parked | **54 / 0 / 3 / 18 / 19 / 14** |
 | Delivery line items | **149** — 28 retained, 58 todo, 63 blocked |
 | Estimate | **598 baseline / 638 reviewed dev-days**; **490 baseline / 530 reviewed committed** (R1.1–R2), **108 optional**; **965 P50 / 1,110 P80** programme |
 
-**Handoff:** P0-30 evidence is complete in Doc 44. P0-02 is complete as an unsigned contract baseline in Doc 46; P0-03 is the next internal task. P0-28 remains NO-GO at 60% until unsigned decisions, the signed contract freeze and live staging/restore evidence close. Do not start R1.1 feature work until Gate 0 re-entry is green.
+**Handoff:** P0-30 evidence is complete in Doc 44. P0-02 and P0-03 are complete as unsigned contract baselines in Docs 46 and 47; there are no remaining internal Phase 0 engineering tasks. P0-01 (signed decisions), the signed contract/event freeze and live staging/restore evidence remain. P0-28 is NO-GO at 60%. Do not start R1.1 feature work until Gate 0 re-entry is green.
 
 **Read this correctly:** the planning baseline and all 30 Phase 0 tasks now have a recorded execution state, with P0-30 evidenced as a pilot plan rather than a pilot run. Feature code remains bounded to Sprint 0 spikes and controls. Gate 0 remains NO-GO until the external decisions and staging evidence close. Nine external blockers are parked at §9 and five follow-ups at §10 so they do not mask Sprint 0 progress.
 
@@ -92,7 +93,7 @@ lang: en-IN
 | **W2** — Business decisions (D-01–D-08) | 7 | 5 | 0 | 0 | 0 | 0 | 2 |
 | **W3** — Delivery backlog and sizing | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | **W4** — Phase 0 planning | 6 | 4 | 0 | 0 | 0 | 0 | 2 |
-| **W5** — Phase 0 execution (P0) | 31 | 29 | 1 | 0 | 0 | 1 | 0 |
+| **W5** — Phase 0 execution (P0) | 31 | 30 | 0 | 0 | 0 | 1 | 0 |
 | **W6** — R1.1 process parity | 11 | 0 | 0 | 0 | 6 | 5 | 0 |
 | **W7** — R1.2 inventory and commercial | 7 | 0 | 0 | 0 | 4 | 3 | 0 |
 | **W8** — R2 assurance and administration | 9 | 0 | 0 | 0 | 4 | 5 | 0 |
@@ -156,7 +157,7 @@ lang: en-IN
 |---|---|---|---|---|---|
 | P0-01 | Sign ADRs and open the decision log | Architect / PO | W1-05 | Todo | All 14 ADRs dispositioned |
 | P0-02 | API contract baseline and registry | Backend lead | P0-01 | Done | Doc 46; 12 service contracts; 56/56 operations partitioned; registry checker + 10 tests; signed freeze pending decisions |
-| P0-03 | Event catalogue and schema registry | Backend | P0-02 | **In progress** | Doc 17 §4; 22 events; registry pending |
+| P0-03 | Event catalogue and schema registry | Backend | P0-02 | Done | Doc 47; 22 families / 23 CloudEvents types; 23 schemas; registry checker + 12 tests; signed freeze pending decisions |
 | P0-04 | Service boundary and module map | Architect | P0-02 | Done | Doc 17 §2–§3; 9 first-cut + 3 later |
 | P0-05 | CI module-boundary checks | DevOps | P0-04 | Done | Doc 18; checker, baseline, 3 tests and GitHub Actions |
 | P0-06 | Contract test harness | QA / Backend | P0-02 | Done | Doc 19; OpenAPI snapshot, consumer manifest, Android parity, 11 tests |
@@ -476,6 +477,7 @@ These are items found during planning or code review that were not explicit line
 | 27 Nov 2026 | 1.0 | P0-30 committed locally; Doc 44, 10 engineers, 5 devices, 200 tickets, 9 exit metrics and 5 tests; pilot execution external; next Gate 0 re-entry | PO |
 | 27 Nov 2026 | 1.0 | Doc 45 code completeness audit at `1d3e7f0`; 28/31 Phase 0 rows Done; 14 code-verified and 14 design/spike/scaffold/baseline; Gate 0 NO-GO; stale test counts refreshed; next Gate 0 re-entry | PO |
 | 27 Nov 2026 | 1.0 | P0-02 API contract baseline Doc 46; 12 service contracts; 56/56 operations partitioned (49 service, 3 platform, 4 legacy); registry + generator + 10 tests in CI; signed freeze pending decisions; next P0-03 | PO |
+| 27 Nov 2026 | 1.0 | P0-03 event contract baseline Doc 47; 22 families / 23 CloudEvents types; 23 JSON Schemas; registry + generator + 12 tests in CI; 9 draft / 13 blocked; signed freeze pending decisions; next Gate 0 re-entry | PO |
 
 ## 8.1 Update protocol
 

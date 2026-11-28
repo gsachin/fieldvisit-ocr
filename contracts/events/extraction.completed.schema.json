@@ -1,0 +1,96 @@
+{
+  "$id": "https://contracts.anita.local/events/extraction.completed.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Extraction finished for a submission.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "latency_ms": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "status": {
+          "const": "extracted"
+        },
+        "submission_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "submission_id",
+        "status",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "extraction.completed"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "extraction.completed",
+  "type": "object",
+  "x-anita-consumers": [
+    "MST",
+    "Dashboard"
+  ],
+  "x-anita-event-family": "extraction.completed",
+  "x-anita-event-types": [
+    "extraction.completed"
+  ],
+  "x-anita-phase": 2,
+  "x-anita-producer": "SUB",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "draft"
+}

@@ -31,7 +31,8 @@
 > · [Backlog, RACI and risk register](docs/build-brds/delta/43_Backlog_RACI_and_Risk_Register_v1.0.md)
 > · [Pilot plan and device matrix](docs/build-brds/delta/44_Pilot_Plan_and_Device_Matrix_v1.0.md)
 > · [Phase 0 code completeness audit](docs/build-brds/delta/45_Phase_0_Code_Completeness_Audit_v1.0.md)
-> · [API contract registry and service OpenAPI](docs/build-brds/delta/46_API_Contract_Registry_v1.0.md).
+> · [API contract registry and service OpenAPI](docs/build-brds/delta/46_API_Contract_Registry_v1.0.md)
+> · [Event contract registry and CloudEvents schemas](docs/build-brds/delta/47_Event_Contract_Registry_v1.0.md).
 
 ```
 Android app (CameraX, ML Kit, Room, WorkManager, user JWT)

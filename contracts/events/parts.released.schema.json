@@ -1,0 +1,97 @@
+{
+  "$id": "https://contracts.anita.local/events/parts.released.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Parts were released against a ticket.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "purchase_order_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "release_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "released_by": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "ticket_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release_id",
+        "ticket_id",
+        "released_by",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "parts.released"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "parts.released",
+  "type": "object",
+  "x-anita-consumers": [
+    "INV",
+    "TKT",
+    "RPT"
+  ],
+  "x-anita-event-family": "parts.released",
+  "x-anita-event-types": [
+    "parts.released"
+  ],
+  "x-anita-phase": 4,
+  "x-anita-producer": "COM",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "blocked"
+}

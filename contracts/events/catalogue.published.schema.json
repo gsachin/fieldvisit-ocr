@@ -1,0 +1,95 @@
+{
+  "$id": "https://contracts.anita.local/events/catalogue.published.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An approved catalogue product was published.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "catalogue_version": {
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "product_code": {
+          "type": "string"
+        },
+        "product_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "published_by": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_code",
+        "catalogue_version",
+        "product_count",
+        "published_by",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "catalogue.published"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "catalogue.published",
+  "type": "object",
+  "x-anita-consumers": [
+    "Website",
+    "Dashboard"
+  ],
+  "x-anita-event-family": "catalogue.published",
+  "x-anita-event-types": [
+    "catalogue.published"
+  ],
+  "x-anita-phase": 5,
+  "x-anita-producer": "RPT",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "blocked"
+}

@@ -1,0 +1,101 @@
+{
+  "$id": "https://contracts.anita.local/events/audit.recorded.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A governed action was recorded in the audit log.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "actor_user_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "audit_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "entity": {
+          "type": "string"
+        },
+        "entity_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "audit_id",
+        "entity",
+        "entity_id",
+        "action",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "audit.recorded"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "audit.recorded",
+  "type": "object",
+  "x-anita-consumers": [
+    "AUD"
+  ],
+  "x-anita-event-family": "audit.recorded",
+  "x-anita-event-types": [
+    "audit.recorded"
+  ],
+  "x-anita-phase": 1,
+  "x-anita-producer": "All producers",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "draft"
+}

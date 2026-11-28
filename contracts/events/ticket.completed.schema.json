@@ -1,0 +1,95 @@
+{
+  "$id": "https://contracts.anita.local/events/ticket.completed.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A ticket passed the completion gate.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "completed_by": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "ticket_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "verification_result": {
+          "enum": [
+            "verified"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "completed_by",
+        "verification_result",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "ticket.completed"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "ticket.completed",
+  "type": "object",
+  "x-anita-consumers": [
+    "NTF",
+    "RPT",
+    "TKT"
+  ],
+  "x-anita-event-family": "ticket.completed",
+  "x-anita-event-types": [
+    "ticket.completed"
+  ],
+  "x-anita-phase": 4,
+  "x-anita-producer": "CMP",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "blocked"
+}

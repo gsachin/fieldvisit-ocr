@@ -87,6 +87,12 @@ jobs:
       - name: Check generated service OpenAPI contracts
         run: python3 scripts/generate_service_openapi.py --check
 
+      - name: Check event contract registry
+        run: python3 scripts/check_event_contract_registry.py
+
+      - name: Check generated event schemas
+        run: python3 scripts/generate_event_schemas.py --check
+
       - name: Check backend OpenAPI snapshot
         run: python3 scripts/check_openapi_contract.py --strict
 

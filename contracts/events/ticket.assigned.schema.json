@@ -1,0 +1,91 @@
+{
+  "$id": "https://contracts.anita.local/events/ticket.assigned.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A service ticket was assigned to a field user.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "assigned_by": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "assignee_user_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "ticket_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "assignee_user_id",
+        "assigned_by",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "ticket.assigned"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "ticket.assigned",
+  "type": "object",
+  "x-anita-consumers": [
+    "NTF"
+  ],
+  "x-anita-event-family": "ticket.assigned",
+  "x-anita-event-types": [
+    "ticket.assigned"
+  ],
+  "x-anita-phase": 3,
+  "x-anita-producer": "TKT",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "draft"
+}

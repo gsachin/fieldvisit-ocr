@@ -102,6 +102,6 @@ P0-29 and P0-30 were completed after this review. Their evidence is now recorded
 
 This addendum does not retroactively re-score the review. The 60% score and the **NO-GO** decision stand. The governance evidence string in `architecture/gate0_scorecard.json` records that P0-29/P0-30 are now evidenced; the area score remains 5 until the re-entry review.
 
-P0-02 was also completed after this review as an unsigned baseline: 12 service contracts and a 56/56 operation partition (Doc 46). The `CONTRACT-FREEZE` critical item remains open because the contracts are not signed/frozen and P0-03 is still in progress. Re-entry condition 2 therefore remains open.
+P0-02 and P0-03 were also completed after this review as unsigned baselines: 12 service contracts with a 56/56 operation partition (Doc 46) and 22 event families / 23 CloudEvents schemas (Doc 47). The `CONTRACT-FREEZE` critical item remains open because the API and event contracts are not signed/frozen. Re-entry condition 2 therefore remains open for the signatures.
 
-Re-entry condition 3 (P0-29/P0-30 completed) is satisfied. Conditions 1, 2 and 4 remain open: signed decisions, signed contract freeze plus P0-03, and a staging deployment with managed-cloud restore. Condition 5 (score at least 90% with no open critical item) is assessed only at re-entry.
+Re-entry condition 3 (P0-29/P0-30 completed) is satisfied. Conditions 1, 2 and 4 remain open: signed decisions, the signed contract/event freeze, and a staging deployment with managed-cloud restore. Condition 5 (score at least 90% with no open critical item) is assessed only at re-entry.

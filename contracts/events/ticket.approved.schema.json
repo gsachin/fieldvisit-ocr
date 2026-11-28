@@ -1,0 +1,87 @@
+{
+  "$id": "https://contracts.anita.local/events/ticket.approved.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A service ticket passed approval.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "approved_by": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "ticket_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "approved_by",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "ticket.approved"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "ticket.approved",
+  "type": "object",
+  "x-anita-consumers": [
+    "NTF",
+    "RPT"
+  ],
+  "x-anita-event-family": "ticket.approved",
+  "x-anita-event-types": [
+    "ticket.approved"
+  ],
+  "x-anita-phase": 3,
+  "x-anita-producer": "TKT",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "blocked"
+}

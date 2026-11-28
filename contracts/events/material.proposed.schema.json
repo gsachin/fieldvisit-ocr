@@ -1,0 +1,102 @@
+{
+  "$id": "https://contracts.anita.local/events/material.proposed.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A material movement was proposed against a ticket.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "material_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "proposed_by": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "quantity": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ticket_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "transaction_id": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "transaction_id",
+        "material_id",
+        "quantity",
+        "proposed_by",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "material.proposed"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "material.proposed",
+  "type": "object",
+  "x-anita-consumers": [
+    "NTF",
+    "Dashboard"
+  ],
+  "x-anita-event-family": "material.proposed",
+  "x-anita-event-types": [
+    "material.proposed"
+  ],
+  "x-anita-phase": 3,
+  "x-anita-producer": "INV",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "draft"
+}

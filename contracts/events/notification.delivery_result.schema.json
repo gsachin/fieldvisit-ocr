@@ -1,0 +1,106 @@
+{
+  "$id": "https://contracts.anita.local/events/notification.delivery_result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A notification delivery attempt succeeded or failed.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "failure_code": {
+          "type": "string"
+        },
+        "notification_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "delivered",
+            "failed"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "notification_id",
+        "provider",
+        "result",
+        "attempt",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "notification.delivered",
+        "notification.failed"
+      ]
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "notification.delivery_result",
+  "type": "object",
+  "x-anita-consumers": [
+    "AUD",
+    "Dashboard"
+  ],
+  "x-anita-event-family": "notification.delivery_result",
+  "x-anita-event-types": [
+    "notification.delivered",
+    "notification.failed"
+  ],
+  "x-anita-phase": 1,
+  "x-anita-producer": "NTF",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "draft"
+}

@@ -1,0 +1,93 @@
+{
+  "$id": "https://contracts.anita.local/events/equipment.created.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Installed equipment was registered against a centre.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "centre_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "equipment_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "model_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "equipment_id",
+        "centre_id",
+        "model_id",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "equipment.created"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "equipment.created",
+  "type": "object",
+  "x-anita-consumers": [
+    "TKT",
+    "CMP",
+    "RPT"
+  ],
+  "x-anita-event-family": "equipment.created",
+  "x-anita-event-types": [
+    "equipment.created"
+  ],
+  "x-anita-phase": 2,
+  "x-anita-producer": "MST",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "blocked"
+}

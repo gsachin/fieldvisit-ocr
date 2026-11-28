@@ -1,0 +1,92 @@
+{
+  "$id": "https://contracts.anita.local/events/centre.proposed.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A centre change proposal is awaiting a decision.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "centre_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "change_request_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "proposed_by": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "centre_id",
+        "change_request_id",
+        "proposed_by",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "centre.proposed"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "centre.proposed",
+  "type": "object",
+  "x-anita-consumers": [
+    "NTF",
+    "Dashboard"
+  ],
+  "x-anita-event-family": "centre.proposed",
+  "x-anita-event-types": [
+    "centre.proposed"
+  ],
+  "x-anita-phase": 2,
+  "x-anita-producer": "MST",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "blocked"
+}

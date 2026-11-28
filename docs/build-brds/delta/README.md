@@ -55,6 +55,7 @@ Delta architecture and low-level design for the four build BRDs, based on a line
 | 44 Pilot Plan and Device Matrix — 10 engineers, 5 devices, 200 tickets and exit metrics | [`44_Pilot_Plan_and_Device_Matrix_v1.0.md`](44_Pilot_Plan_and_Device_Matrix_v1.0.md) | [`44_Pilot_Plan_and_Device_Matrix_v1.0.docx`](44_Pilot_Plan_and_Device_Matrix_v1.0.docx) |
 | 45 Phase 0 Code Completeness Audit — task-level DOD versus code evidence, bounded scope and Gate 0 | [`45_Phase_0_Code_Completeness_Audit_v1.0.md`](45_Phase_0_Code_Completeness_Audit_v1.0.md) | [`45_Phase_0_Code_Completeness_Audit_v1.0.docx`](45_Phase_0_Code_Completeness_Audit_v1.0.docx) |
 | 46 API Contract Registry and Service OpenAPI — 12 service contracts, 56/56 operation partition and freeze blockers | [`46_API_Contract_Registry_v1.0.md`](46_API_Contract_Registry_v1.0.md) | [`46_API_Contract_Registry_v1.0.docx`](46_API_Contract_Registry_v1.0.docx) |
+| 47 Event Contract Registry and CloudEvents Schemas — 22 families, 23 types and PII-safe payloads | [`47_Event_Contract_Registry_v1.0.md`](47_Event_Contract_Registry_v1.0.md) | [`47_Event_Contract_Registry_v1.0.docx`](47_Event_Contract_Registry_v1.0.docx) |
 
 **Import files:** [`backlog_import_v1.0.csv`](import/backlog_import_v1.0.csv) (149 rows) and [`phase0_import_v1.0.csv`](import/phase0_import_v1.0.csv) (30 rows).
 

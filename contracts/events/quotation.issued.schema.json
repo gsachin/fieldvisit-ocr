@@ -1,0 +1,102 @@
+{
+  "$id": "https://contracts.anita.local/events/quotation.issued.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A quotation was issued for a ticket.",
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "const": "INR"
+        },
+        "issued_by": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "quotation_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "ticket_id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "total_minor": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quotation_id",
+        "ticket_id",
+        "total_minor",
+        "currency",
+        "issued_by",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0"
+    },
+    "subject": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "time": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "traceparent": {
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "type": "string"
+    },
+    "type": {
+      "const": "quotation.issued"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "datacontenttype",
+    "data"
+  ],
+  "title": "quotation.issued",
+  "type": "object",
+  "x-anita-consumers": [
+    "NTF",
+    "TKT",
+    "RPT"
+  ],
+  "x-anita-event-family": "quotation.issued",
+  "x-anita-event-types": [
+    "quotation.issued"
+  ],
+  "x-anita-phase": 4,
+  "x-anita-producer": "COM",
+  "x-anita-schema-version": "1.0.0",
+  "x-anita-status": "blocked"
+}
