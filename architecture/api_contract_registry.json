@@ -494,8 +494,8 @@
       ],
       "contract_file": "contracts/openapi/rpt.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "baseline",
-      "freeze_state": "blocked",
+      "contract_state": "frozen",
+      "freeze_state": "frozen",
       "blocking_decisions": [
         "D-06",
         "ADR-007"
@@ -506,7 +506,16 @@
         "/v1/exports",
         "/v1/catalogue/*"
       ],
-      "freeze_note": "D-06 was signed as a deferral to the R2 gate; the RPT catalogue/billing contract remains deferred, not frozen."
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27-r2 + architecture/decision_log.json",
+      "signed_decisions": [
+        "D-06",
+        "ADR-007"
+      ],
+      "freeze_conditions": [
+        "Catalogue-only approval; approved projection and headless/static site with no operational data.",
+        "Billing remains out of committed scope under ADR-014."
+      ]
     }
   },
   "platform_operations": [

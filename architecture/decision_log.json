@@ -26,7 +26,7 @@
     "production_dispositioned": 14,
     "production_signed": 14,
     "business_total": 8,
-    "business_signed": 7,
+    "business_signed": 8,
     "p0_01_complete": true,
     "gate0_decision_blockers_signed": true
   },
@@ -652,16 +652,18 @@
       "recommended_decision": "Catalogue/billing scope and funding; deferred if not funded.",
       "owner": "Business owner",
       "needed_by": "Before R3",
-      "status": "deferred",
-      "decision": "Deferred per recommendation: catalogue and billing remain out of committed scope until the R2 gate.",
-      "outcome": "defer",
+      "status": "signed",
+      "decision": "Catalogue funded only; billing remains out of committed scope under ADR-014.",
+      "outcome": "condition",
       "decided_by": "Anita business owner",
       "decision_date": "2026-11-27",
-      "signature_ref": "chat-attestation-2026-11-27",
+      "signature_ref": "chat-attestation-2026-11-27-r2",
       "decision_conditions": [
-        "Re-decide D-06 at the R2 gate; no catalogue or billing build before then."
+        "Catalogue uses an approved projection and a headless/static site; no operational data is exposed.",
+        "Catalogue budget and business owner are named.",
+        "Billing remains out of committed scope under ADR-014; no invoice or payment fields in COM."
       ],
-      "deferred_until": "R2 gate after the R1.1 pilot",
+      "deferred_until": null,
       "superseded_by": null,
       "depends_on": [],
       "affected_services": [

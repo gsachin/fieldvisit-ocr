@@ -8,8 +8,8 @@
     "family_count": 22,
     "concrete_type_count": 23,
     "envelope": "CloudEvents 1.0",
-    "frozen_family_count": 21,
-    "blocked_family_count": 1
+    "frozen_family_count": 22,
+    "blocked_family_count": 0
   },
   "policy": {
     "compatibility": "backward-transitive",
@@ -22,10 +22,8 @@
     "envelope_schema": "contracts/events/_envelope.schema.json",
     "schema_dialect": "https://json-schema.org/draft/2020-12/schema"
   },
-  "freeze_state": "partial",
-  "blocking_decisions": [
-    "D-06"
-  ],
+  "freeze_state": "frozen",
+  "blocking_decisions": [],
   "events": {
     "submission.created": {
       "catalogue_event": "submission.created",
@@ -1277,18 +1275,21 @@
           }
         }
       },
-      "freeze_state": "blocked",
-      "signed_decisions": [],
-      "frozen_at": null,
-      "freeze_reference": null,
+      "freeze_state": "frozen",
+      "signed_decisions": [
+        "D-06"
+      ],
+      "frozen_at": "2026-11-27",
+      "freeze_reference": "chat-attestation-2026-11-27-r2 + architecture/decision_log.json",
       "freeze_conditions": [
-        "D-06 deferred to the R2 gate"
+        "Catalogue-only approval; approved projection and no operational data.",
+        "Billing remains out of committed scope under ADR-014."
       ]
     }
   },
   "frozen_at": "2026-11-27",
-  "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+  "freeze_reference": "chat-attestation-2026-11-27-r2 + architecture/decision_log.json",
   "freeze_conditions": [
-    "D-06 defers catalogue.published to R2; frozen events carry D-01/D-02/D-03/D-04/D-07 conditions."
+    "All 22 families frozen; catalogue is catalogue-only and billing is out of scope."
   ]
 }

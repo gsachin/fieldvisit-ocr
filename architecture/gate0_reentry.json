@@ -21,7 +21,7 @@
     {
       "id": "RE-02",
       "text": "P0-02/P0-03 complete and the full API/event contract freeze evidenced",
-      "status": "partial",
+      "status": "met",
       "owner": "Architect / Backend lead",
       "evidence": [
         "architecture/api_contract_registry.json",
@@ -29,8 +29,7 @@
         "docs/build-brds/delta/49_Contract_Freeze_Record_v1.0.md",
         "docs/build-brds/delta/50_Event_Contract_Freeze_Record_v1.0.md"
       ],
-      "blockers": ["D-06"],
-      "next_action": "Re-decide D-06 at the R2 gate; freeze RPT and catalogue.published."
+      "blockers": []
     },
     {
       "id": "RE-03",
@@ -51,7 +50,11 @@
       "status": "open",
       "owner": "SRE / DBA",
       "evidence": [],
-      "blockers": ["STAGING-DEPLOY", "DISC-049", "DISC-056"],
+      "blockers": [
+        "STAGING-DEPLOY",
+        "DISC-049",
+        "DISC-056"
+      ],
       "next_action": "Obtain client accounts; deploy staging; run RDS PITR and S3 version restore with evidence."
     },
     {
@@ -62,8 +65,10 @@
       "evidence": [
         "architecture/gate0_scorecard.json"
       ],
-      "blockers": ["RE-02", "RE-04"],
-      "next_action": "Re-score after RE-02 and RE-04 close; record the re-entry scorecard."
+      "blockers": [
+        "RE-04"
+      ],
+      "next_action": "Re-score after RE-04 (staging + managed restore) closes; record the re-entry scorecard."
     }
   ],
   "conditions": [
@@ -80,8 +85,11 @@
       "id": "COND-02",
       "text": "D-06 re-decision at the R2 gate",
       "owner": "Business owner",
-      "status": "open",
-      "evidence": []
+      "status": "met",
+      "evidence": [
+        "architecture/decision_log.json",
+        "docs/build-brds/delta/48_Decision_Log_and_ADR_Signoff_v1.0.md"
+      ]
     },
     {
       "id": "COND-03",

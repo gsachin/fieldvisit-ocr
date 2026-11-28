@@ -2,7 +2,7 @@
 title: "Decision Log and ADR Sign-off Pack"
 subtitle: "Anita Field Service Platform — 14 production ADRs, 8 business decisions and signature control"
 author: "PO / Architect"
-date: "Version 1.3 · 27 November 2026"
+date: "Version 1.4 · 27 November 2026"
 subject: "P0-01 decision log, sign-off rules and Gate 0 decision blockers"
 keywords: "decision log, ADR, sign-off, Gate 0, P0-01, governance"
 lang: en-IN
@@ -13,8 +13,8 @@ lang: en-IN
 | Item | Detail |
 |---|---|
 | Document ID | DELTA-48-DEC |
-| Document version | 1.3 |
-| Status | **All decisions dispositioned — 14/14 ADRs, 7/8 business decisions signed, D-06 deferred** |
+| Document version | 1.4 |
+| Status | **All decisions signed — 14/14 ADRs and 8/8 business decisions conditionally accepted** |
 | Date | 27 November 2026 |
 | Owner | PO / Architect |
 | Log | `architecture/decision_log.json` |
@@ -31,6 +31,7 @@ lang: en-IN
 | 1.1 | 27 Nov 2026 | Anita business owner | All 14 production ADRs conditionally accepted; chat attestation recorded |
 | 1.2 | 27 Nov 2026 | Anita business owner | D-01/D-02/D-04/D-07 conditionally accepted; BUSINESS-SIGNOFF closed |
 | 1.3 | 27 Nov 2026 | Anita business owner | D-03/D-05/D-08 conditionally accepted; D-06 deferred to R2 |
+| 1.4 | 27 Nov 2026 | Anita business owner | D-06 re-decided: catalogue only; billing out of scope under ADR-014 |
 
 ---
 
@@ -54,14 +55,14 @@ check → 14/14 ADRs, 4/8 business decisions signed, P0-01 complete
 | Production ADRs dispositioned | **14** |
 | Production ADRs signed | **14** |
 | Business decisions tracked | **8** |
-| Business decisions signed | **7** |
-| Business decisions deferred | **1** — D-06 to the R2 gate |
+| Business decisions signed | **8** |
+| Business decisions deferred | **0** |
 | Legal reviews pending counsel | **4** (PD-02, PD-08, PD-11, PD-12) |
 | Decision-log tests | **12 passed** |
 | P0-01 complete | **Yes** — 14/14 dispositioned |
 | Gate 0 decision blockers signed | **Yes** — D-01/D-02/D-04/D-07 signed |
 
-**Verdict:** P0-01 is complete. All 14 production ADRs and seven of the eight business decisions are conditionally accepted by the Anita business owner on 27 November 2026, recorded as a chat attestation; D-06 is signed as a deferral to the R2 gate. PD-SIGNOFF and BUSINESS-SIGNOFF are closed. RPT remains deferred, the event contracts are not frozen and staging evidence is absent, so Gate 0 is still NO-GO.
+**Verdict:** P0-01 is complete. All 14 production ADRs and all eight business decisions are conditionally accepted by the Anita business owner on 27 November 2026. D-06 was re-decided at R2 as catalogue-only; billing remains out of scope under ADR-014. PD-SIGNOFF and BUSINESS-SIGNOFF are closed, and both the API and event contracts are fully frozen. Staging evidence is absent, so Gate 0 is still NO-GO.
 
 ---
 
@@ -139,13 +140,13 @@ An accepted ADR updates the Control Book, Doc 08, the WIP tracker and this log o
 | D-03 | GST quotation/PO/report templates | Finance / service head | Before R1.1 report | Signed (condition) | COM/CMP/DOC; commercial and report events (depends on D-02) |
 | D-04 | Customer code delivery | Service operations | Before R1.1 completion | Signed (condition) | CMP/NTF; `ticket.completed`, `notification.requested` |
 | D-05 | Part master/prices/barcode | Stores / finance | Before R1.2 inventory | Signed (condition) | INV/COM; material and release events |
-| D-06 | Catalogue/billing funding | Business owner | Before R3 | **Deferred to R2** | RPT/COM; `catalogue.published` |
+| D-06 | Catalogue/billing funding | Business owner | Before R3 | Signed (condition) | RPT/COM; `catalogue.published` (catalogue only; billing excluded) |
 | D-07 | Job-status labels | Service head | Before R1.1 completion | Signed (condition) | TKT/CMP; status and completion events |
 | D-08 | WhatsApp delivery | Business owner / IT | Before R1.2 delivery | Signed (condition) | NTF/COM; notification events |
 
-**Business count:** 7 signed conditionally (D-01/D-02/D-03/D-04/D-05/D-07/D-08), 1 deferred (D-06).
+**Business count:** 8 signed conditionally (D-01–D-08); 0 deferred.
 
-**Signature record:** all eight business decisions were dispositioned by the Anita business owner on 2026-11-27, reference `chat-attestation-2026-11-27`. The seven accepted decisions carry the Doc 09 acceptance criteria; D-06 is deferred to the R2 gate with no catalogue or billing build before then.
+**Signature record:** all eight business decisions were conditionally accepted by the Anita business owner on 2026-11-27. D-06 was re-decided at R2 as catalogue-only, reference `chat-attestation-2026-11-27-r2`; billing remains out of committed scope under ADR-014. The accepted decisions carry the Doc 09 acceptance criteria.
 
 ## 5.1 Dependency rules
 
@@ -186,11 +187,11 @@ The first command must stay green in CI. The second fails until all 14 productio
 |---|---|
 | PD-SIGNOFF | Closed — 14/14 ADRs conditionally accepted on 27 Nov 2026 |
 | BUSINESS-SIGNOFF | Closed — D-01/D-02/D-04/D-07 conditionally accepted on 27 Nov 2026 |
-| CONTRACT-FREEZE | Open — 11/12 service contracts frozen; RPT deferred by D-06; events not frozen |
+| CONTRACT-FREEZE | Closed — 12/12 service contracts and 22/22 event families frozen |
 | STAGING-DEPLOY | Open — no live staging or managed restore |
 | Decision area score | Point-in-time 0 of 15; re-score at Gate 0 re-entry |
 
-Recording the signatures completes P0-01 and closes PD-SIGNOFF and BUSINESS-SIGNOFF. It does not pass Gate 0: the point-in-time scorecard remains 60% until re-scored, and RPT, the event contracts and staging evidence remain open.
+Recording the signatures completes P0-01 and closes PD-SIGNOFF, BUSINESS-SIGNOFF and the contract freeze. It does not pass Gate 0: the point-in-time scorecard remains 60% until re-scored, and staging evidence is absent.
 
 ---
 
@@ -199,7 +200,7 @@ Recording the signatures completes P0-01 and closes PD-SIGNOFF and BUSINESS-SIGN
 | Check | Result |
 |---|---|
 | Decision-log tests | **12 passed** |
-| Structural checker | **PASSED** — log complete, 14/14 ADRs and 7/8 business decisions signed; D-06 deferred |
+| Structural checker | **PASSED** — log complete, 14/14 ADRs and 8/8 business decisions signed |
 | P0-01 completion check | **PASSED** — 14/14 ADRs dispositioned |
 | Gate 0 decision blockers | **PASSED** — D-01/D-02/D-04/D-07 signed |
 | Full script harness | **119 passed** |
@@ -211,13 +212,13 @@ Recording the signatures completes P0-01 and closes PD-SIGNOFF and BUSINESS-SIGN
 
 # 9. Limitations and residual risk
 
-1. **The current reference is a chat attestation, not a signed PDF.** `chat-attestation-2026-11-27` records the owner's in-session approval; replace it with a formal signed record before audit reliance.
+1. **The current references are chat attestations, not signed PDFs.** `chat-attestation-2026-11-27` and `chat-attestation-2026-11-27-r2` record in-session approvals; replace them with formal signed records before audit reliance.
 2. **Legal review is still a condition.** PD-02, PD-08, PD-11 and PD-12 were accepted subject to client counsel/DPO sign-off; the condition remains open.
-3. **Gate 0 remains NO-GO.** PD-SIGNOFF is closed, but business decisions, the signed contract freeze and staging evidence are open.
-4. **The log is only as good as its evidence.** A later formal signature must replace, not merely supplement, the chat reference.
+3. **Gate 0 remains NO-GO.** PD-SIGNOFF, BUSINESS-SIGNOFF and the contract freeze are closed, but staging/managed restore and the re-entry score remain open.
+4. **The log is only as good as its evidence.** A later formal signature must replace, not merely supplement, the chat references.
 5. **Decisions may change the contracts.** Signed outcomes may add/remove fields in Docs 46 and 47; the registries must be regenerated and rechecked after a change.
 6. **No live decision workflow.** The JSON log and checker are repository controls, not an e-signature system.
-7. **D-06 is deferred, not approved.** Catalogue and billing remain out of committed scope until the R2 gate; RPT is not frozen on the strength of a deferral.
+7. **D-06 is catalogue-only.** Billing remains out of committed scope under ADR-014; no invoice or payment fields are authorized.
 
 ---
 
@@ -225,10 +226,10 @@ Recording the signatures completes P0-01 and closes PD-SIGNOFF and BUSINESS-SIGN
 
 | # | Action | Owner | Depends on |
 |---|---|---|---|
-| 1 | Replace the chat attestation with formal signed records for all 14 ADRs | PO / Architect | Owner/ARB availability |
+| 1 | Replace the chat attestations with formal signed records for the ADRs and business decisions | PO / Architect | Owner/ARB availability |
 | 2 | Obtain client counsel/DPO sign-off for the PD-02/08/11/12 conditions | Legal / DPO | Client counsel |
-| 3 | Re-decide D-06 at the R2 gate; no catalogue/billing build before then | Business owner | R2 gate |
-| 4 | Freeze RPT after D-06, and freeze the event families | Architect / Backend lead | Action 3 |
-| 5 | Demonstrate staging deploy and managed-cloud restore, then re-run Gate 0 | SRE / PO | Actions 1–4 |
+| 3 | Build only the funded catalogue scope; keep billing out under ADR-014 | Business / Backend | D-06 |
+| 4 | Demonstrate staging deploy and managed-cloud restore | SRE / DBA | Client accounts |
+| 5 | Re-score and re-run Gate 0 after Actions 1–4 | PO / Architect | Actions 1–4 |
 
-**Status:** P0-01 is complete: all 14 production ADRs and seven business decisions are conditionally accepted, D-06 is deferred, and PD-SIGNOFF/BUSINESS-SIGNOFF are closed. RPT, the event contracts, formal signature evidence and staging evidence remain open; Gate 0 is still NO-GO.
+**Status:** P0-01 is complete: all 14 production ADRs and all eight business decisions are conditionally accepted, and PD-SIGNOFF/BUSINESS-SIGNOFF are closed. The API and event contracts are fully frozen. Formal signature evidence, the open legal conditions and staging evidence remain; Gate 0 is still NO-GO.

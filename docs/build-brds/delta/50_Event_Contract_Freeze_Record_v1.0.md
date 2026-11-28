@@ -1,8 +1,8 @@
 ---
 title: "Event Contract Freeze Record"
-subtitle: "Anita Field Service Platform — 21 frozen event families and one deferred catalogue event"
+subtitle: "Anita Field Service Platform — all 22 event families frozen"
 author: "Backend lead / Architect"
-date: "Version 1.0 · 27 November 2026"
+date: "Version 1.1 · 27 November 2026"
 subject: "P0-03 event contract freeze against the signed decision log"
 keywords: "event freeze, CloudEvents, JSON Schema, decision log, Gate 0"
 lang: en-IN
@@ -13,8 +13,8 @@ lang: en-IN
 | Item | Detail |
 |---|---|
 | Document ID | DELTA-50-EVTFREEZE |
-| Document version | 1.0 |
-| Status | **Near-complete freeze — 21 of 22 event families frozen; catalogue.published deferred by D-06** |
+| Document version | 1.1 |
+| Status | **Complete event freeze — 22 of 22 event families frozen; catalogue is catalogue-only** |
 | Date | 27 November 2026 |
 | Owner | Backend lead / Architect |
 | Registry | `architecture/event_contract_registry.json` |
@@ -28,6 +28,7 @@ lang: en-IN
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 27 Nov 2026 | Backend lead / Architect | Freeze 21 families against signed decisions; defer catalogue.published by D-06 |
+| 1.1 | 27 Nov 2026 | Backend lead / Architect | Freeze catalogue.published after D-06 catalogue-only re-decision |
 
 ---
 
@@ -51,15 +52,15 @@ checker: every frozen blocker must be signed
 | Measure | Result |
 |---|---:|
 | Event families | **22** |
-| Frozen | **21** |
-| Blocked/deferred | **1** — `catalogue.published` (D-06) |
+| Frozen | **22** |
+| Blocked/deferred | **0** |
 | Concrete CloudEvents types | **23** |
 | Schema files | **23** (1 envelope + 22 families) |
-| Open decision blocker | D-06 (deferred to R2) |
+| Open decision blocker | None |
 | Event registry tests | **15 passed** |
-| Event checker | **PASSED** — 21 frozen |
+| Event checker | **PASSED** — 22 frozen |
 
-**Verdict:** the event freeze is near-complete. Twenty-one families have every blocking decision signed and carry the signed decision IDs, freeze date/reference and any conditions. `catalogue.published` remains blocked because D-06 defers catalogue/billing to the R2 gate. Gate 0's `CONTRACT-FREEZE` item remains open on RPT (API) and `catalogue.published` (event), plus the open conditions.
+**Verdict:** the event freeze is complete. All 22 families have every blocking decision signed and carry the signed decision IDs, freeze date/reference and any conditions. `catalogue.published` was frozen after D-06 was re-decided as catalogue-only; billing remains out of scope under ADR-014. Gate 0's `CONTRACT-FREEZE` item is closed; staging remains open.
 
 ---
 
@@ -89,11 +90,7 @@ The generated schema carries the same values as `x-anita-*` extensions.
 
 # 3. Deferred family
 
-| Family | Blocker | Why it is not frozen |
-|---|---|---|
-| `catalogue.published` | D-06 deferred to R2 | Catalogue and billing are out of committed scope; a deferral is not an approval |
-
-The family remains `status: blocked`, `freeze_state: blocked`, with `signed_decisions: []`. The schema file remains generated and valid, but it is not a frozen contract.
+**None.** `catalogue.published` was the last deferred family; D-06 was re-decided at R2 as catalogue-only and the event is now frozen with billing excluded under ADR-014.
 
 ---
 
@@ -126,10 +123,10 @@ backend/.venv/bin/python scripts/check_decision_log.py --require-dispositioned
 
 | Surface | Frozen | Deferred/blocked | Reason |
 |---|---:|---|---|
-| API service contracts | **11/12** | RPT | D-06 deferred |
-| Event families | **21/22** | `catalogue.published` | D-06 deferred |
+| API service contracts | **12/12** | None | D-06 re-decided catalogue-only |
+| Event families | **22/22** | None | D-06 re-decided catalogue-only |
 
-Both freezes converge on the same open decision. Re-deciding D-06 at R2 is the single action that unblocks RPT and `catalogue.published`.
+Both freezes are complete. Billing remains out of scope under ADR-014.
 
 ---
 
@@ -139,16 +136,16 @@ Both freezes converge on the same open decision. Re-deciding D-06 at R2 is the s
 |---|---|
 | PD-SIGNOFF | Closed |
 | BUSINESS-SIGNOFF | Closed |
-| CONTRACT-FREEZE | **Open** — 11/12 API, 21/22 events; D-06 defers RPT and catalogue.published; conditions open |
+| CONTRACT-FREEZE | **Closed** — 12/12 API and 22/22 events frozen |
 | STAGING-DEPLOY | Open |
 | Point-in-time score | 60% — NO-GO (retained) |
-| Current open critical items | **2** — contract freeze, staging |
+| Current open critical items | **1** — staging |
 
-The freeze reduces contract risk but does not close Gate 0:
+The event freeze is complete but does not close Gate 0:
 
-1. D-06 must be re-decided at R2 before RPT and `catalogue.published` can freeze.
-2. The open legal/acceptance conditions on frozen contracts must be tracked to closure.
-3. Staging deploy and managed restore remain external.
+1. The open legal/acceptance conditions on frozen contracts must be tracked to closure.
+2. Staging deploy and managed restore remain external.
+3. The scorecard must be re-run after staging.
 
 ---
 
@@ -156,12 +153,12 @@ The freeze reduces contract risk but does not close Gate 0:
 
 | Check | Result |
 |---|---|
-| Event checker | **PASSED** — 22 families (21 frozen), 23 types, 22 rows |
+| Event checker | **PASSED** — 22 families (22 frozen), 23 types, 22 rows |
 | Generated schemas | **23 current** — `--check` passes |
 | Event registry tests | **15 passed** |
-| API registry checker | **PASSED** — 11 frozen |
-| Decision log strict check | **PASSED** — 14/14 ADRs, 7/8 business decisions, D-06 deferred |
-| Full script harness | **119 passed** |
+| API registry checker | **PASSED** — 12 frozen |
+| Decision log strict check | **PASSED** — 14/14 ADRs, 8/8 business decisions |
+| Full script harness | **131 passed** |
 | Backend tests | **147 passed** |
 | PII scan | **0 findings** |
 
@@ -169,12 +166,12 @@ The freeze reduces contract risk but does not close Gate 0:
 
 # 8. Limitations and residual risk
 
-1. **One deferred family.** `catalogue.published` is not frozen until D-06 is re-decided at R2.
-2. **Conditional freeze.** D-01/D-02/D-03/D-04/D-07/D-08 conditions remain open; a condition can force a v2 event.
+1. **Catalogue-only D-06.** `catalogue.published` is frozen for catalogue scope; billing remains out of scope under ADR-014.
+2. **Conditional freeze.** D-01/D-02/D-03/D-04/D-06/D-07/D-08 conditions remain open; a condition can force a v2 event.
 3. **Chat attestation.** The signatures are in-session owner attestations, not signed PDFs.
 4. **Repository-level freeze only.** No live schema registry or broker enforcement exists; the schemas are the review baseline, not runtime policy.
 5. **No producer/consumer runtime tests.** The schemas are not yet enforced on live messages.
-6. **API RPT also deferred.** Both contract surfaces wait on D-06.
+6. **No live event platform.** All 22 schemas are frozen but not registered in a running broker.
 
 ---
 
@@ -182,10 +179,10 @@ The freeze reduces contract risk but does not close Gate 0:
 
 | # | Action | Owner | Depends on |
 |---|---|---|---|
-| 1 | Re-decide D-06 at the R2 gate; no catalogue/billing build before then | Business owner | R2 gate |
-| 2 | Freeze `catalogue.published` and the RPT API contract after D-06 | Backend / Architect | Action 1 |
-| 3 | Track the open event conditions to closure | Security / Legal | Counsel/ARB |
-| 4 | Replace the chat attestations with formal signed records | PO / Architect | Owner/ARB |
-| 5 | Staging deploy and managed restore, then re-run Gate 0 | SRE / PO | Actions 1–4 |
+| 1 | Build only the funded catalogue scope; keep billing out under ADR-014 | Business / Backend | D-06 |
+| 2 | Track the open event conditions to closure | Security / Legal | Counsel/ARB |
+| 3 | Replace the chat attestations with formal signed records | PO / Architect | Owner/ARB |
+| 4 | Staging deploy and managed restore | SRE / DBA | Client accounts |
+| 5 | Re-score and re-run Gate 0 | PO / Architect | Actions 1–4 |
 
-**Status:** 21 of 22 event families are frozen; `catalogue.published` is deferred by D-06. The event freeze is near-complete but not closed.
+**Status:** all 22 event families are frozen. The event freeze is complete; staging and the re-entry score remain open.

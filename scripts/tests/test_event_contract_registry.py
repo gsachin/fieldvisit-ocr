@@ -66,17 +66,17 @@ def test_frozen_event_requires_signed_blocker() -> None:
     assert any("blocker D-03 is not signed" in error for error in errors)
 
 
-def test_catalogue_published_remains_deferred() -> None:
+def test_catalogue_published_is_frozen() -> None:
     entry = registry()["events"]["catalogue.published"]
-    assert entry["freeze_state"] == "blocked"
+    assert entry["freeze_state"] == "frozen"
     assert entry["blocking_decisions"] == ["D-06"]
-    assert entry["signed_decisions"] == []
+    assert entry["signed_decisions"] == ["D-06"]
 
 
-def test_twenty_one_families_are_frozen() -> None:
+def test_all_families_are_frozen() -> None:
     events = registry()["events"]
-    assert sum(1 for entry in events.values() if entry["freeze_state"] == "frozen") == 21
-    assert sum(1 for entry in events.values() if entry["freeze_state"] == "blocked") == 1
+    assert sum(1 for entry in events.values() if entry["freeze_state"] == "frozen") == 22
+    assert sum(1 for entry in events.values() if entry["freeze_state"] == "blocked") == 0
 
 
 def test_catalogue_has_22_families_and_23_types() -> None:

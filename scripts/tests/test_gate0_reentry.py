@@ -61,7 +61,7 @@ def test_pack_has_five_criteria_and_not_ready() -> None:
     assert data["decision"] == "NO-GO"
     assert [item["status"] for item in data["criteria"]] == [
         "met",
-        "partial",
+        "met",
         "met",
         "open",
         "open",
@@ -74,10 +74,10 @@ def test_met_criterion_requires_evidence() -> None:
     assert any("a met criterion requires evidence" in error for error in errors(data))
 
 
-def test_partial_criterion_requires_blockers() -> None:
+def test_open_criterion_requires_blockers() -> None:
     data = manifest()
-    data["criteria"][1]["blockers"] = []
-    assert any("a partial criterion requires blockers" in error for error in errors(data))
+    data["criteria"][3]["blockers"] = []
+    assert any("criterion requires blockers" in error for error in errors(data))
 
 
 def test_ready_flag_must_match_criteria() -> None:
@@ -99,10 +99,11 @@ def test_re01_met_requires_complete_decision_log() -> None:
     assert any("RE-01" in error for error in errors(data, decision_log=decision_log))
 
 
-def test_re02_met_requires_all_contracts_frozen() -> None:
+def test_re02_partial_rejected_when_contracts_are_complete() -> None:
     data = manifest()
-    data["criteria"][1]["status"] = "met"
-    data["criteria"][1]["blockers"] = []
+    data["criteria"][1]["status"] = "partial"
+    data["criteria"][1]["blockers"] = ["D-06"]
+    data["criteria"][1]["next_action"] = "Re-decide D-06."
     assert any("RE-02" in error for error in errors(data))
 
 

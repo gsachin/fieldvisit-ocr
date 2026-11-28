@@ -89,14 +89,17 @@
     "catalogue.published"
   ],
   "x-anita-freeze-conditions": [
-    "D-06 deferred to the R2 gate"
+    "Catalogue-only approval; approved projection and no operational data.",
+    "Billing remains out of committed scope under ADR-014."
   ],
-  "x-anita-freeze-reference": null,
-  "x-anita-freeze-state": "blocked",
-  "x-anita-frozen-at": null,
+  "x-anita-freeze-reference": "chat-attestation-2026-11-27-r2 + architecture/decision_log.json",
+  "x-anita-freeze-state": "frozen",
+  "x-anita-frozen-at": "2026-11-27",
   "x-anita-phase": 5,
   "x-anita-producer": "RPT",
   "x-anita-schema-version": "1.0.0",
-  "x-anita-signed-decisions": [],
+  "x-anita-signed-decisions": [
+    "D-06"
+  ],
   "x-anita-status": "blocked"
 }

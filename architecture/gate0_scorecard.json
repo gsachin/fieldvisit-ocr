@@ -32,28 +32,29 @@
   "post_review_update": {
     "date": "2026-11-27",
     "source": "docs/build-brds/delta/45_Phase_0_Code_Completeness_Audit_v1.0.md",
-    "note": "P0-29, P0-30, P0-02 (Doc 46) and P0-03 (Doc 47) were completed after the review. P0-01 recorded 14/14 conditional ADR signatures and 7/8 business decisions (D-06 deferred) via chat attestation (Doc 48). Eleven service contracts (Doc 49) and 21 event families (Doc 50) were then frozen. The 60% score and NO-GO decision are retained; RPT, catalogue.published and staging evidence remain open."
+    "note": "P0-29, P0-30, P0-02 (Doc 46) and P0-03 (Doc 47) were completed after the review. P0-01 recorded 14/14 conditional ADR signatures and 8/8 business decisions via chat attestation (Doc 48); D-06 was re-decided at R2 as catalogue-only. All 12 service contracts (Doc 49) and 22 event families (Doc 50) were then frozen. The 60% score and NO-GO decision are retained; staging evidence and the re-entry score remain open."
   },
   "current_status": {
     "date": "2026-11-27",
     "production_decisions_signed": 14,
     "production_decisions_total": 14,
-    "business_decisions_signed": 7,
-    "business_decisions_deferred": 1,
+    "business_decisions_signed": 8,
+    "business_decisions_deferred": 0,
     "business_decisions_total": 8,
     "pd_signoff": "closed",
     "business_signoff": "closed",
-    "contract_freeze": "partial",
-    "frozen_service_contracts": 11,
-    "blocked_service_contracts": 1,
-    "frozen_event_families": 21,
-    "blocked_event_families": 1,
+    "contract_freeze": "closed",
+    "frozen_service_contracts": 12,
+    "blocked_service_contracts": 0,
+    "frozen_event_families": 22,
+    "blocked_event_families": 0,
     "staging_deploy": "open",
-    "open_critical_items": 2,
+    "open_critical_items": 1,
     "gate_decision": "NO-GO",
     "reentry_ready": false,
     "reentry_pack": "docs/build-brds/delta/51_Gate_0_Reentry_Pack_v1.0.md",
     "reentry_decision": "NO-GO",
-    "note": "Conditional ADR and 7/8 business-decision signatures recorded via chat-attestation-2026-11-27; D-06 is deferred to R2. Eleven service contracts (Doc 49) and 21 event families (Doc 50) are frozen; RPT and catalogue.published remain deferred. The re-entry pack (Doc 51) is NOT READY: 2 met, 1 partial, 2 open. The point-in-time areas and critical items above are retained unchanged; re-score at Gate 0 re-entry."
+    "reentry_criteria": "3 met, 0 partial, 2 open",
+    "note": "All 14 ADRs and 8/8 business decisions are conditionally accepted; D-06 was re-decided at R2 as catalogue-only. All 12 service contracts and 22 event families are frozen. The re-entry pack (Doc 51) is NOT READY: 3 met, 0 partial, 2 open; staging and the re-entry score remain. The point-in-time areas and critical items above are retained unchanged; re-score at Gate 0 re-entry."
   }
 }
