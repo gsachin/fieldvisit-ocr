@@ -424,6 +424,19 @@ function Ensure-Docker {
     Write-Info "Docker Compose available"
 }
 
+function Test-DockerImage([string]$Image) {
+    # Windows PowerShell 5.1 turns a native command's stderr into a terminating
+    # error when $ErrorActionPreference is Stop, so relax it for this check.
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & docker image inspect $Image *> $null
+        return ($LASTEXITCODE -eq 0)
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
+
 function Validate-Docker {
     Write-Section "Validate Docker"
     & docker info *> $null
@@ -431,8 +444,7 @@ function Validate-Docker {
     $compose = (& docker compose version 2>&1 | Select-Object -First 1)
     if (-not $compose) { Fail "Docker Compose check failed after setup." }
     Write-Info $compose
-    & docker image inspect postgres:16-alpine *> $null
-    if ($LASTEXITCODE -eq 0) { Write-Info "postgres:16-alpine image present" }
+    if (Test-DockerImage "postgres:16-alpine") { Write-Info "postgres:16-alpine image present" }
     else { Write-Warn "postgres:16-alpine not present yet; the stack build will pull it." }
 }
 
@@ -723,8 +735,7 @@ function Wait-Healthy([string]$Service) {
 
 function Install-DockerStack {
     Write-Section "Docker images and stack"
-    & docker image inspect postgres:16-alpine *> $null
-    if (($LASTEXITCODE -eq 0) -and (-not $Upgrade)) {
+    if ((Test-DockerImage "postgres:16-alpine") -and (-not $Upgrade)) {
         Write-Info "postgres:16-alpine already present; skipping pull"
     } else {
         $code = Invoke-DcSoft @("pull", "postgres")
@@ -749,8 +760,7 @@ function Validate-Stack {
         Write-Info "${service}: healthy"
     }
     foreach ($image in @("anita-backend:dev-local", "anita-dashboard:dev-local")) {
-        & docker image inspect $image *> $null
-        if ($LASTEXITCODE -ne 0) { Fail "Image $image is missing." }
+        if (-not (Test-DockerImage $image)) { Fail "Image $image is missing." }
     }
     Write-Info "Application images present"
 
