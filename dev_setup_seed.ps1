@@ -132,7 +132,7 @@ function Get-ToolVersion([string]$Name) {
             "python" { return ((& python --version) 2>&1 | Select-Object -First 1) }
             "node" { return ((& node --version) 2>&1 | Select-Object -First 1) }
             "npm" { return ("v" + ((& npm --version) 2>&1 | Select-Object -First 1)) }
-            "java" { return ((& java -version) 2>&1 | Select-Object -First 1) }
+            "java" { return (& $env:ComSpec /d /c "java -version 2>&1" | Select-Object -First 1) }
             "docker" { return ((& docker --version) 2>&1 | Select-Object -First 1) }
             "adb" { return ((& adb version) 2>&1 | Select-Object -First 1) }
             "psql" { return ((& psql --version) 2>&1 | Select-Object -First 1) }
@@ -329,7 +329,7 @@ function Validate-BasePrereqs {
 
 function Get-JavaMajor {
     if (-not (Test-Command "java")) { return 0 }
-    $text = (& java -version 2>&1 | Out-String)
+    $text = (& $env:ComSpec /d /c "java -version 2>&1" | Out-String)
     if ($text -match 'version "(\d+)(?:\.(\d+))?') {
         $first = [int]$matches[1]
         if ($first -eq 1 -and $matches[2]) { return [int]$matches[2] }
@@ -656,6 +656,7 @@ function Validate-AndroidBuild {
 
 function Invoke-Dc {
     param([string[]]$DcArgs)
+    $ErrorActionPreference = "Continue"
     & docker compose --env-file $EnvFile -f $ComposeFile @DcArgs
     if ($LASTEXITCODE -ne 0) {
         Fail ("docker compose failed: " + ($DcArgs -join " "))
@@ -664,12 +665,14 @@ function Invoke-Dc {
 
 function Invoke-DcSoft {
     param([string[]]$DcArgs)
+    $ErrorActionPreference = "Continue"
     $null = & docker compose --env-file $EnvFile -f $ComposeFile @DcArgs 2>&1
     return $LASTEXITCODE
 }
 
 function Get-DcOutput {
     param([string[]]$DcArgs)
+    $ErrorActionPreference = "Continue"
     $output = (& docker compose --env-file $EnvFile -f $ComposeFile @DcArgs 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
         Fail ("docker compose failed: " + ($DcArgs -join " "))
@@ -743,7 +746,7 @@ function Validate-Stack {
         if (-not $id) { Fail "Service $service has no container." }
         $status = (& docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' $id 2>$null | Out-String).Trim()
         if ($status -ne "healthy") { Fail "Service $service is not healthy (status: $status)." }
-        Write-Info "$service: healthy"
+        Write-Info "${service}: healthy"
     }
     foreach ($image in @("anita-backend:dev-local", "anita-dashboard:dev-local")) {
         & docker image inspect $image *> $null
