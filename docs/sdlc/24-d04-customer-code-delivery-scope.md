@@ -1,4 +1,4 @@
-> **Lens:** PO (scope/value) · TPO (acceptance) · Architect + Security (HLD/LLD) · **Inputs:** `architecture/decision_log.json` D-04, `docs/build-brds/delta/09_Business_Decision_Briefs_v1.0.md` §5, `08_Production_Decision_ADR_Pack_v1.0.md` ADR-011/ADR-013, `32_Verification_Code_Control_Design_v1.0.md`, `modules/MOD-05-completion-reports.md` TRD-25, `stories/US-013-close-job-verification.md`, `23-defect-register.md` #11/#16 · **Engagement:** Brownfield · **Status:** PHASE 0 IMPLEMENTED + TESTED — REAL SMS PROVIDER (PHASE 1) PENDING PD-11 · **Date:** 2026-12-06
+> **Lens:** PO (scope/value) · TPO (acceptance) · Architect + Security (HLD/LLD) · **Inputs:** `architecture/decision_log.json` D-04, `docs/build-brds/delta/09_Business_Decision_Briefs_v1.0.md` §5, `08_Production_Decision_ADR_Pack_v1.0.md` ADR-011/ADR-013, `32_Verification_Code_Control_Design_v1.0.md`, `modules/MOD-05-completion-reports.md` TRD-25, `stories/US-013-close-job-verification.md`, `23-defect-register.md` #11/#16 · **Engagement:** Brownfield · **Status:** PHASES 0–1 IMPLEMENTED + TESTED — PD-11 VENDOR/DLT + PHASE 2 PENDING (see §9–§10) · **Date:** 2026-12-06
 
 # D-04 — Customer-Code Delivery Scope
 
@@ -120,3 +120,17 @@ Implemented exactly the Phase 0 rows above; Phase 1/2 items remain open.
 **Verification 2026-12-06:** backend **221 passed** (216 prior + 5 new in `tests/test_verification_delivery.py` covering exact-code delivery to the customer phone, custody/no-plaintext assertions, no-contact, supersede, bounded failure/purge, crypto binding/tamper); `scripts/tests` **131 passed**; OpenAPI strict PASS 0/0 after snapshot update; API/event registries, consumer contracts and contract parity PASS; Android `:app:testDebugUnitTest` BUILD SUCCESSFUL; dashboard boundary check PASS. Backend boundary check still reports 4 violations that pre-date this work (`commercial` service ×3 from the #13 pass, `tickets→identity` from the high-fix pass) — left untouched here, not introduced by D-04.
 
 **Still open (Phase 1/2):** PD-11 SMS provider + DLT/consent (D-08 if WhatsApp), receipt webhook/`delivered` state, dashboard/service-desk manager-issue path and the #16 pilot-default flip, UAT-26 evidence.
+
+## 10. Phase 1 implementation record — 2026-12-06 (provider scaffolding)
+
+Implemented per the §4 Phase 1 plan, vendor-neutrally (PD-11 still owns vendor/DLT selection):
+
+| Area | Change |
+|---|---|
+| SMS adapter | `integrations/notifications/sms.py`: `HttpSmsNotificationProvider` speaks a generic JSON gateway contract (`POST {SMS_PROVIDER_URL}`, Bearer key, `{to, sender?, template_key, message, variables{code,ticket_code,expires_at}}`); message templates are an explicit registry (unknown keys raise); provider message ID parsed from `id/message_id/provider_id/sms_id` (local fallback otherwise); non-2xx raises without leaking response bodies (which may echo the code) into errors/logs. Transport injectable for tests; stdlib urllib default with configurable timeout |
+| Wiring | `build_notification_provider(channel=sms)` now constructs the adapter from `SMS_PROVIDER_URL/API_KEY/SENDER_ID/TIMEOUT_SECONDS` settings instead of raising the Phase-0 stub error; dispatcher retry/backoff/purge semantics unchanged |
+| Production guard | `VERIFICATION_DELIVERY_CHANNEL=sms` in production now requires `SMS_PROVIDER_URL` (HTTPS outside localhost) + `SMS_PROVIDER_API_KEY`; `log` remains forbidden in production, so prod delivery is end-to-end real once a gateway is configured |
+
+**Verification 2026-12-06:** backend **261 passed** (256 prior + 5 new: provider render/headers/message-id parsing, HTTP-error hygiene (code never in exception text), unknown-template rejection, factory URL-required + instance wiring, dispatcher end-to-end via fake transport (exact code in variables+message, ciphertext purged, provider receipt stored) and SMS prod-guard rejections); `scripts/tests` **131 passed**; OpenAPI unchanged (83 ops); backend boundary unchanged (same 4 pre-existing; adapter lives in `integrations/`, no service edges added).
+
+**Still open (Phase 2 / PD-11):** vendor selection + DLT template registration, consent capture source, receipt webhook → `delivered` state, dashboard/service-desk manager-issue path + #16 pilot flip, UAT-26 evidence.

@@ -118,15 +118,23 @@ class LogNotificationProvider:
         return message_id
 
 
-def build_notification_provider(settings, *, echo: bool = False) -> NotificationProvider | None:
+def build_notification_provider(
+    settings, *, echo: bool = False, transport=None
+) -> NotificationProvider | None:
     channel = getattr(settings, "verification_delivery_channel", "none")
     if channel == "none":
         return None
     if channel == "log":
         return LogNotificationProvider(echo=echo)
     if channel == "sms":
-        raise RuntimeError(
-            "SMS provider is not implemented yet (D-04 Phase 1, PD-11 pending)."
+        from app.integrations.notifications.sms import HttpSmsNotificationProvider
+
+        return HttpSmsNotificationProvider(
+            getattr(settings, "sms_provider_url", None) or "",
+            api_key=getattr(settings, "sms_provider_api_key", None),
+            sender_id=getattr(settings, "sms_sender_id", "") or "",
+            timeout_seconds=int(getattr(settings, "sms_provider_timeout_seconds", 10) or 10),
+            transport=transport,
         )
     raise RuntimeError(f"Unknown verification delivery channel: {channel!r}")
 

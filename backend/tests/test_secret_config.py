@@ -56,6 +56,8 @@ def test_production_accepts_managed_contract_configuration():
         verification_issue_requires_manager=True,
         verification_expose_code=False,
         verification_delivery_channel="sms",
+        sms_provider_url="https://sms-gateway.example.com/send",
+        sms_provider_api_key="test-sms-gateway-key-32chars-xx",
         verification_delivery_secret="non-static-delivery-secret-32chars",
         storage_backend="s3",
         s3_bucket="anita-prod-evidence", s3_kms_key_id="12345678-1234-1234-1234-123456789012",
@@ -106,6 +108,8 @@ def test_production_rejects_static_token_inside_a_token_list():
             verification_issue_requires_manager=True,
             verification_expose_code=False,
         verification_delivery_channel="sms",
+        sms_provider_url="https://sms-gateway.example.com/send",
+        sms_provider_api_key="test-sms-gateway-key-32chars-xx",
         verification_delivery_secret="non-static-delivery-secret-32chars",
         )
     except ValidationError as exc:
@@ -150,6 +154,8 @@ def test_production_rejects_sqlite_database():
             verification_issue_requires_manager=True,
             verification_expose_code=False,
         verification_delivery_channel="sms",
+        sms_provider_url="https://sms-gateway.example.com/send",
+        sms_provider_api_key="test-sms-gateway-key-32chars-xx",
         verification_delivery_secret="non-static-delivery-secret-32chars",
             storage_backend="s3",
             s3_bucket="anita-prod-evidence", s3_kms_key_id="12345678-1234-1234-1234-123456789012",
@@ -175,6 +181,8 @@ def test_production_rejects_local_evidence_storage():
             verification_issue_requires_manager=True,
             verification_expose_code=False,
         verification_delivery_channel="sms",
+        sms_provider_url="https://sms-gateway.example.com/send",
+        sms_provider_api_key="test-sms-gateway-key-32chars-xx",
         verification_delivery_secret="non-static-delivery-secret-32chars",
         )
     except ValidationError as exc:
@@ -198,6 +206,8 @@ def test_production_rejects_disabled_malware_scanning():
             verification_issue_requires_manager=True,
             verification_expose_code=False,
         verification_delivery_channel="sms",
+        sms_provider_url="https://sms-gateway.example.com/send",
+        sms_provider_api_key="test-sms-gateway-key-32chars-xx",
         verification_delivery_secret="non-static-delivery-secret-32chars",
             av_required=False,
         )
@@ -278,6 +288,8 @@ def test_environment_is_normalized_and_whitespace_variants_are_production():
         verification_issue_requires_manager=True,
         verification_expose_code=False,
         verification_delivery_channel="sms",
+        sms_provider_url="https://sms-gateway.example.com/send",
+        sms_provider_api_key="test-sms-gateway-key-32chars-xx",
         verification_delivery_secret="non-static-delivery-secret-32chars",
         storage_backend="s3",
         s3_bucket="anita-prod-evidence", s3_kms_key_id="12345678-1234-1234-1234-123456789012",
@@ -316,6 +328,8 @@ def _prod_kwargs(**overrides):
         verification_issue_requires_manager=True,
         verification_expose_code=False,
         verification_delivery_channel="sms",
+        sms_provider_url="https://sms-gateway.example.com/send",
+        sms_provider_api_key="test-sms-gateway-key-32chars-xx",
         verification_delivery_secret="non-static-delivery-secret-32chars",
         storage_backend="s3",
         s3_bucket="anita-prod-evidence", s3_kms_key_id="12345678-1234-1234-1234-123456789012",
@@ -392,6 +406,24 @@ def test_production_requires_jwks_for_workload_identity():
         assert "HTTPS" in str(exc)
     else:
         raise AssertionError("production accepted http JWKS URL")
+
+
+def test_production_requires_sms_gateway_when_channel_sms():
+    # D-04 Phase 1: sms channel in production must name a gateway + key.
+    for overrides, needle in (
+        ({"sms_provider_url": None}, "SMS_PROVIDER_URL is required"),
+        ({"sms_provider_api_key": ""}, "SMS_PROVIDER_API_KEY is required"),
+        (
+            {"sms_provider_url": "http://sms.example.com/send"},
+            "SMS_PROVIDER_URL must use HTTPS",
+        ),
+    ):
+        try:
+            Settings(environment="production", **_prod_kwargs(**overrides))
+        except ValidationError as exc:
+            assert needle in str(exc), (overrides, str(exc))
+        else:
+            raise AssertionError(f"production accepted sms overrides {overrides}")
 
 
 def test_production_rejects_whitespace_only_uri_and_bucket():

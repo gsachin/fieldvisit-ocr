@@ -561,6 +561,8 @@ def test_production_app_hides_docs_and_openapi():
         verification_issue_requires_manager=True,
         verification_expose_code=False,
         verification_delivery_channel="sms",
+        sms_provider_url="https://sms-gateway.example.com/send",
+        sms_provider_api_key="test-sms-gateway-key-32chars-xx",
         verification_delivery_secret="non-static-delivery-secret-32chars",
         storage_backend="s3",
         s3_bucket="anita-prod-evidence", s3_kms_key_id="12345678-1234-1234-1234-123456789012",

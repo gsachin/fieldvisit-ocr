@@ -164,6 +164,11 @@ class Settings(BaseSettings):
     # outbox rows queued, "log" is the local/staging fake provider, "sms" is
     # the Phase 1 provider slot. Production requires a real channel.
     verification_delivery_channel: Literal["none", "log", "sms"] = "none"
+    # D-04 Phase 1 generic SMS gateway (PD-11 vendor behind this contract).
+    sms_provider_url: str | None = None
+    sms_provider_api_key: str | None = None
+    sms_sender_id: str = ""
+    sms_provider_timeout_seconds: int = 10
     verification_delivery_key_id: str = "dev-delivery-v1"
     verification_delivery_previous_secrets: str = ""
     verification_delivery_secret: str = "dev-delivery-secret-change-me-32-bytes-min"
@@ -358,6 +363,24 @@ class Settings(BaseSettings):
             raise ValueError(
                 "VERIFICATION_DELIVERY_CHANNEL=log is a local/staging fake and is forbidden in production."
             )
+        if self.verification_delivery_channel == "sms":
+            if not (self.sms_provider_url or "").strip():
+                raise ValueError(
+                    "SMS_PROVIDER_URL is required in production when VERIFICATION_DELIVERY_CHANNEL=sms."
+                )
+            if not (self.sms_provider_api_key or "").strip():
+                raise ValueError(
+                    "SMS_PROVIDER_API_KEY is required in production when VERIFICATION_DELIVERY_CHANNEL=sms."
+                )
+            from urllib.parse import urlparse as _sms_urlparse
+
+            _parsed_sms = _sms_urlparse(self.sms_provider_url.strip())
+            if _parsed_sms.scheme != "https" and _parsed_sms.hostname not in {
+                "localhost",
+                "127.0.0.1",
+                "::1",
+            }:
+                raise ValueError("SMS_PROVIDER_URL must use HTTPS in production.")
         # ADR-003 Phase 2 cutover (last, preserves earlier guards' precedence):
         # production user auth must be OIDC; inhouse password login is
         # dev/pilot only. Break-glass remains the documented exception path.
