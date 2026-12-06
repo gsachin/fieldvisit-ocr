@@ -132,3 +132,23 @@ class TicketOut(BaseModel):
 class TicketList(BaseModel):
     items: list[TicketOut]
     next_cursor: str | None = None
+
+
+class ServiceReportOut(BaseModel):
+    id: UUID
+    report_number: str
+    ticket_id: UUID
+    version: int
+    status: str
+    pdf_status: str = "not_generated"
+    pdf_template_version: str | None = None
+    pdf_generated_at: datetime | None = None
+    signed_uploaded_at: datetime | None = None
+    generated_at: datetime
+    created_at: datetime
+
+
+class ServiceReportPdfGenerateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    force: bool = False

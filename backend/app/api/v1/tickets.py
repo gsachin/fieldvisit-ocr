@@ -4,6 +4,7 @@ import hashlib
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,10 +16,12 @@ from app.api.deps import (
     require_client,
     resolve_actor,
 )
-from app.api.errors import AppError, forbidden, validation_error
+from app.api.errors import AppError, forbidden, not_found, validation_error
 from app.api_schemas.inventory import MaterialTxnCreate, MaterialTxnList, MaterialTxnOut
 from app.api_schemas.submissions import AttachmentOut
 from app.api_schemas.tickets import (
+    ServiceReportOut,
+    ServiceReportPdfGenerateRequest,
     TicketCompleteRequest,
     TicketCreate,
     TicketDecision,
@@ -536,6 +539,15 @@ def complete_ticket(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
+    # US-012: best-effort PDF at completion; failure leaves the report
+    # pdf_status=pending for retry and never fails the completion.
+    report = ticket_service.get_service_report(db, ticket.id)
+    if report is not None:
+        ticket_service.try_generate_service_report_pdf(
+            db, report, settings=settings, actor=actor,
+            request_id=getattr(request.state, "request_id", None),
+        )
+        db.refresh(ticket)
     result = ticket_service.serialize_ticket(db, ticket, include_events=True)
     idempotency.save_result(
         db,
@@ -548,6 +560,145 @@ def complete_ticket(
     )
     db.commit()
     return result
+
+
+def _report_or_404(db: Session, ticket_id: uuid.UUID):
+    report = ticket_service.get_service_report(db, ticket_id)
+    if report is None:
+        raise not_found("Service report")
+    return report
+
+
+def _pdf_response(target):
+    if target[0] == "redirect":
+        return RedirectResponse(url=target[1], status_code=307)
+    _, content, filename = target
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{ticket_id}/service-report", response_model=ServiceReportOut)
+def get_ticket_service_report(
+    ticket_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_view(db, auth, ticket)
+    report = _report_or_404(db, ticket_id)
+    return ticket_service.serialize_service_report(report)
+
+
+@router.post("/{ticket_id}/service-report/pdf", response_model=ServiceReportOut)
+def generate_ticket_service_report_pdf(
+    ticket_id: uuid.UUID,
+    payload: ServiceReportPdfGenerateRequest,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, auth, ticket)
+    body = {"ticket_id": str(ticket_id), **payload.model_dump(mode="json")}
+    key = idempotency.idempotency_key(request)
+    replay = idempotency.get_replay(
+        db, "reports.pdf_generate", key, body, settings.idempotency_ttl_hours, request=request
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+    report = _report_or_404(db, ticket_id)
+    report = ticket_service.generate_service_report_pdf(
+        db, report, settings=settings, actor=actor, force=payload.force,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = ticket_service.serialize_service_report(report)
+    idempotency.save_result(
+        db, "reports.pdf_generate", key, body, 200, result, settings.idempotency_ttl_hours
+    )
+    db.commit()
+    return result
+
+
+@router.get("/{ticket_id}/service-report/pdf")
+def download_ticket_service_report_pdf(
+    ticket_id: uuid.UUID,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_view(db, auth, ticket)
+    report = _report_or_404(db, ticket_id)
+    return _pdf_response(ticket_service.service_report_pdf_download(db, report, settings))
+
+
+@router.post("/{ticket_id}/service-report/signed-copy", response_model=ServiceReportOut, status_code=201)
+async def upload_signed_report_copy(
+    ticket_id: uuid.UUID,
+    request: Request,
+    file: UploadFile = File(...),
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, auth, ticket)
+    report = _report_or_404(db, ticket_id)
+    content = await read_upload_limited(file, settings.ocr_max_bytes)
+    sha = hashlib.sha256(content).hexdigest()
+    key = idempotency.idempotency_key(request)
+    body = {"ticket_id": str(ticket_id), "sha256": sha}
+    replay = idempotency.get_replay(
+        db, "reports.signed_copy", key, body, settings.idempotency_ttl_hours, request=request
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+    attachment, _duplicate = submission_service.add_attachment(
+        db,
+        None,
+        ticket=ticket,
+        kind=AttachmentKind.OTHER,
+        content=content,
+        filename=file.filename,
+        mime=file.content_type or "application/octet-stream",
+        storage=request.app.state.storage,
+        evidence_pipeline=request.app.state.evidence_pipeline,
+        max_bytes=settings.ocr_max_bytes,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+        allow_completed_ticket=True,
+    )
+    report = ticket_service.store_signed_copy(
+        db, report, attachment, actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = ticket_service.serialize_service_report(report)
+    idempotency.save_result(
+        db, "reports.signed_copy", key, body, 201, result, settings.idempotency_ttl_hours
+    )
+    db.commit()
+    return result
+
+
+@router.get("/{ticket_id}/service-report/signed-copy")
+def download_signed_report_copy(
+    ticket_id: uuid.UUID,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_view(db, auth, ticket)
+    report = _report_or_404(db, ticket_id)
+    return _pdf_response(ticket_service.signed_copy_download(db, report, settings))
 
 
 @router.post("/{ticket_id}/feedback", response_model=TicketOut)

@@ -31,10 +31,9 @@ info:
   - PD-12/ADR-012 counsel sign-off
   - D-04 delivery-receipt and fraud-test conditions
   x-anita-planned-surface:
-  - /v1/service-reports
   - /v1/tickets/{ticket_id}/close
   - customer-held delivery
-  x-anita-source-sha256: 9080a823a5dda4dcd4416767e505cce840c28c5c73c4f96400828bd64b2008b7
+  x-anita-source-sha256: 42d46ef8d993980cb276f36d6cfef69af64f47ba936f0485146895d6b0edf700
 paths:
   /v1/tickets/{ticket_id}/complete:
     post:
@@ -100,6 +99,149 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Submit Ticket Feedback
+      tags:
+      - tickets
+  /v1/tickets/{ticket_id}/service-report:
+    get:
+      operationId: get_ticket_service_report_v1_tickets__ticket_id__service_report_get
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceReportOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Ticket Service Report
+      tags:
+      - tickets
+  /v1/tickets/{ticket_id}/service-report/pdf:
+    get:
+      operationId: download_ticket_service_report_pdf_v1_tickets__ticket_id__service_report_pdf_get
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download Ticket Service Report Pdf
+      tags:
+      - tickets
+    post:
+      operationId: generate_ticket_service_report_pdf_v1_tickets__ticket_id__service_report_pdf_post
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceReportPdfGenerateRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceReportOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Generate Ticket Service Report Pdf
+      tags:
+      - tickets
+  /v1/tickets/{ticket_id}/service-report/signed-copy:
+    get:
+      operationId: download_signed_report_copy_v1_tickets__ticket_id__service_report_signed_copy_get
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download Signed Report Copy
+      tags:
+      - tickets
+    post:
+      operationId: upload_signed_report_copy_v1_tickets__ticket_id__service_report_signed_copy_post
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_signed_report_copy_v1_tickets__ticket_id__service_report_signed_copy_post'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceReportOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Upload Signed Report Copy
       tags:
       - tickets
   /v1/tickets/{ticket_id}/verification:
@@ -190,6 +332,16 @@ paths:
       - tickets
 components:
   schemas:
+    Body_upload_signed_report_copy_v1_tickets__ticket_id__service_report_signed_copy_post:
+      properties:
+        file:
+          contentMediaType: application/octet-stream
+          title: File
+          type: string
+      required:
+      - file
+      title: Body_upload_signed_report_copy_v1_tickets__ticket_id__service_report_signed_copy_post
+      type: object
     HTTPValidationError:
       properties:
         detail:
@@ -223,6 +375,73 @@ components:
           - type: 'null'
           title: Shared At
       title: LocationOut
+      type: object
+    ServiceReportOut:
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        generated_at:
+          format: date-time
+          title: Generated At
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        pdf_generated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Pdf Generated At
+        pdf_status:
+          default: not_generated
+          title: Pdf Status
+          type: string
+        pdf_template_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pdf Template Version
+        report_number:
+          title: Report Number
+          type: string
+        signed_uploaded_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Signed Uploaded At
+        status:
+          title: Status
+          type: string
+        ticket_id:
+          format: uuid
+          title: Ticket Id
+          type: string
+        version:
+          title: Version
+          type: integer
+      required:
+      - id
+      - report_number
+      - ticket_id
+      - version
+      - status
+      - generated_at
+      - created_at
+      title: ServiceReportOut
+      type: object
+    ServiceReportPdfGenerateRequest:
+      additionalProperties: false
+      properties:
+        force:
+          default: false
+          title: Force
+          type: boolean
+      title: ServiceReportPdfGenerateRequest
       type: object
     TicketCompleteRequest:
       additionalProperties: false

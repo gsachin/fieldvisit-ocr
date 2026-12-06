@@ -160,6 +160,24 @@ class ServiceReport(Base):
     generated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False, index=True
     )
+    # US-012 PDF lifecycle: not_generated -> pending -> ready (failed renders
+    # stay pending with an error code for retry; the report itself is issued
+    # at completion regardless). Signed customer copy is stored separately
+    # and never replaces the generated system PDF.
+    pdf_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="not_generated", index=True
+    )
+    pdf_storage_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    pdf_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pdf_template_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    pdf_error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    pdf_generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    signed_storage_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    signed_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    signed_uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    signed_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class VerificationCode(Base):

@@ -302,3 +302,17 @@ export interface CommercialRegisterList {
   items: CommercialRegisterItem[];
   next_cursor: string | null;
 }
+
+export interface ServiceReport {
+  id: string;
+  report_number: string;
+  ticket_id: string;
+  version: number;
+  status: string;
+  pdf_status: string;
+  pdf_template_version: string | null;
+  pdf_generated_at: string | null;
+  signed_uploaded_at: string | null;
+  generated_at: string;
+  created_at: string;
+}

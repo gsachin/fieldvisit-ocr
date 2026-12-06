@@ -202,3 +202,39 @@ export async function fetchAttachmentContent(id: string): Promise<Response> {
   if (!response.ok) throw await toApiError(response);
   return response;
 }
+
+export async function fetchServiceReportFile(path: string): Promise<Response> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: await headers(),
+    cache: "no-store",
+  });
+  if (!response.ok) throw await toApiError(response);
+  return response;
+}
+
+export async function apiUploadForm<T>(
+  path: string,
+  formData: FormData,
+  actorId?: string,
+  idempotencyKey?: string,
+): Promise<T> {
+  const extra: Record<string, string> = {};
+  if (idempotencyKey) extra["Idempotency-Key"] = idempotencyKey;
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: { ...(await headers(actorId, false)), ...extra },
+      body: formData,
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(
+      "The API could not be reached. Check that the backend is running.",
+      0,
+      "NETWORK_ERROR",
+    );
+  }
+  if (!response.ok) throw await toApiError(response);
+  return (await response.json()) as T;
+}

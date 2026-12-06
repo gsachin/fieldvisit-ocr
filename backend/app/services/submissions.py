@@ -237,14 +237,20 @@ def add_attachment(
     max_bytes: int,
     actor: User,
     request_id: str | None = None,
+    allow_completed_ticket: bool = False,
 ) -> tuple[Attachment, bool]:
     if submission is None and ticket is None:
         raise validation_error("Attach the evidence to a submission or a ticket.")
-    if ticket is not None and ticket.status in {
-        TicketStatus.COMPLETED,
-        TicketStatus.CANCELLED,
-        TicketStatus.REJECTED,
-    }:
+    if (
+        ticket is not None
+        and not allow_completed_ticket
+        and ticket.status
+        in {
+            TicketStatus.COMPLETED,
+            TicketStatus.CANCELLED,
+            TicketStatus.REJECTED,
+        }
+    ):
         raise conflict(
             "TICKET_EVIDENCE_CLOSED",
             "Evidence cannot be added after the ticket is completed, cancelled or rejected.",

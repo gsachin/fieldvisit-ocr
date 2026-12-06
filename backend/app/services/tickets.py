@@ -16,6 +16,7 @@ from app.db.models import (
     Centre,
     Equipment,
     InventoryTransaction,
+    Material,
     ServiceReport,
     ServiceType,
     Team,
@@ -722,22 +723,61 @@ def _ensure_service_report(
         if centre is not None
         else "Customer"
     )
+    service_type_row = db.get(ServiceType, ticket.service_type_id)
+    visitor = db.get(User, ticket.visitor_user_id)
+    centre_address: list[str] = []
+    if centre is not None and centre.address is not None:
+        address = centre.address
+        for part in (address.line1, address.line2, address.locality):
+            if part:
+                centre_address.append(part)
+        tail = " ".join(p for p in (address.district, address.state, address.pin) if p)
+        if tail:
+            centre_address.append(tail)
+    enriched_materials = []
+    for row in materials:
+        material_row = db.get(Material, row.material_id)
+        enriched_materials.append(
+            {
+                "id": str(row.id),
+                "material_id": str(row.material_id),
+                "material_code": material_row.code if material_row else None,
+                "material_name": material_row.name if material_row else None,
+                "transaction_type": row.transaction_type.value,
+                "quantity": float(row.quantity),
+                "unit": row.unit,
+                "status": row.status.value,
+                "stock_location": row.stock_location,
+            }
+        )
     snapshot = {
         "ticket_id": str(ticket.id),
         "ticket_code": ticket.code,
         "centre_id": str(ticket.centre_id),
         "centre_name": centre.centre_name if centre is not None else None,
+        "centre_code": centre.centre_code if centre is not None else None,
+        "centre_gstin": centre.gstin if centre is not None else None,
+        "centre_address": centre_address,
         "equipment_id": str(ticket.equipment_id) if ticket.equipment_id else None,
         "equipment_label": (
             (equipment.serial_number or equipment.model_text)
             if equipment is not None
             else None
         ),
-        "service_type": (
-            db.get(ServiceType, ticket.service_type_id).code
-            if db.get(ServiceType, ticket.service_type_id) is not None
-            else None
+        "equipment_serial_number": equipment.serial_number if equipment else None,
+        "equipment_model_text": equipment.model_text if equipment else None,
+        "equipment_make": equipment.make if equipment else None,
+        "equipment_asset_ref": equipment.asset_ref if equipment else None,
+        "equipment_warranty_until": (
+            equipment.warranty_until.isoformat() if equipment and equipment.warranty_until else None
         ),
+        "service_type": service_type_row.code if service_type_row else None,
+        "service_type_label": service_type_row.label if service_type_row else None,
+        "checklist": list(service_type_row.checklist or []) if service_type_row else [],
+        "problem": ticket.summary,
+        "job_status": "complete",
+        "started_at": ticket.started_at.isoformat() if ticket.started_at else None,
+        "engineer_name": visitor.name if visitor else None,
         "completion_notes": ticket.completion_notes,
         "completed_at": _now().isoformat(),
         "verification": {
@@ -748,18 +788,7 @@ def _ensure_service_report(
                 else None
             ),
         },
-        "materials": [
-            {
-                "id": str(row.id),
-                "material_id": str(row.material_id),
-                "transaction_type": row.transaction_type.value,
-                "quantity": float(row.quantity),
-                "unit": row.unit,
-                "status": row.status.value,
-                "stock_location": row.stock_location,
-            }
-            for row in materials
-        ],
+        "materials": enriched_materials,
         "signature": {
             "method": "customer_verification_code",
             "name": signature_name,
@@ -904,6 +933,240 @@ def complete_ticket(
     db.commit()
     db.refresh(ticket)
     return ticket
+
+
+def get_service_report(db: Session, ticket_id: uuid.UUID) -> ServiceReport | None:
+    return db.scalar(
+        select(ServiceReport).where(ServiceReport.ticket_id == ticket_id)
+    )
+
+
+def get_service_report_by_id(db: Session, report_id: uuid.UUID) -> ServiceReport:
+    row = db.get(ServiceReport, report_id)
+    if row is None:
+        raise not_found("Service report")
+    return row
+
+
+def serialize_service_report(row: ServiceReport) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "report_number": row.report_number,
+        "ticket_id": row.ticket_id,
+        "version": row.version,
+        "status": row.status,
+        "pdf_status": row.pdf_status,
+        "pdf_template_version": row.pdf_template_version,
+        "pdf_generated_at": row.pdf_generated_at,
+        "signed_uploaded_at": row.signed_uploaded_at,
+        "generated_at": row.generated_at,
+        "created_at": row.generated_at,
+    }
+
+
+def _build_report_pdf_data(db: Session, report: ServiceReport, settings) -> dict[str, Any]:
+    snapshot = report.snapshot or {}
+    centre = db.get(Centre, uuid.UUID(snapshot["centre_id"])) if snapshot.get("centre_id") else None
+    address_lines = list(snapshot.get("centre_address") or [])
+    if not address_lines and centre is not None and centre.address is not None:
+        address = centre.address
+        for part in (address.line1, address.line2, address.locality):
+            if part:
+                address_lines.append(part)
+        tail = " ".join(p for p in (address.district, address.state, address.pin) if p)
+        if tail:
+            address_lines.append(tail)
+    return {
+        "seller": {
+            "legal_name": getattr(settings, "company_legal_name", "") or "Anita Medical Systems",
+            "address": getattr(settings, "company_address", "") or None,
+            "gstin": getattr(settings, "company_gstin", None),
+        },
+        "report": {
+            "number": report.report_number,
+            "ticket_code": snapshot.get("ticket_code"),
+        },
+        "customer": {
+            "centre_name": snapshot.get("centre_name") or (centre.centre_name if centre else None),
+            "address_lines": address_lines,
+            "gstin": snapshot.get("centre_gstin") or (centre.gstin if centre else None),
+            "crm_id": snapshot.get("centre_code") or (centre.centre_code if centre else None),
+        },
+        "equipment": {
+            "label": snapshot.get("equipment_label"),
+            "serial_number": snapshot.get("equipment_serial_number"),
+            "model_text": snapshot.get("equipment_model_text"),
+            "make": snapshot.get("equipment_make"),
+            "asset_ref": snapshot.get("equipment_asset_ref"),
+            "warranty_until": snapshot.get("equipment_warranty_until"),
+        },
+        "visit": {
+            "problem": snapshot.get("problem"),
+            "checklist": snapshot.get("checklist") or [],
+            "action_notes": snapshot.get("completion_notes"),
+            "engineer_name": snapshot.get("engineer_name"),
+        },
+        "job": {
+            "status_label": "Complete",
+            "started_at": snapshot.get("started_at"),
+            "completed_at": snapshot.get("completed_at"),
+        },
+        "materials": snapshot.get("materials") or [],
+        "verification": snapshot.get("verification") or {},
+        "signature": {
+            "name": report.customer_signature_name,
+            "reference": report.customer_signature_ref,
+        },
+    }
+
+
+def _generate_report_pdf_strict(
+    db: Session,
+    report: ServiceReport,
+    *,
+    settings,
+    actor: User,
+    request_id: str | None = None,
+    force: bool = False,
+) -> ServiceReport:
+    if report.pdf_status == "ready" and not force:
+        return report
+    import hashlib
+
+    from app.integrations.pdf.service_report import (
+        TEMPLATE_VERSION,
+        render_service_report_pdf,
+    )
+    from app.integrations.storage.factory import build_storage
+
+    try:
+        content = render_service_report_pdf(_build_report_pdf_data(db, report, settings))
+        sha256 = hashlib.sha256(content).hexdigest()
+        storage_key = build_storage(settings).save(content, sha256, ".pdf")
+    except Exception as exc:
+        report.pdf_status = "pending"
+        report.pdf_error_code = type(exc).__name__[:80]
+        db.flush()
+        audit.record(
+            db, entity="service_report", entity_id=report.id, action="report.pdf_failed",
+            actor_user_id=actor.id,
+            after={"pdf_status": "pending", "pdf_error_code": report.pdf_error_code},
+            request_id=request_id,
+        )
+        db.commit()
+        db.refresh(report)
+        raise AppError(
+            502, "PDF_FAILED", "Service report PDF generation failed; it can be regenerated.",
+            title="PDF generation failed", allowed_actions=["regenerate_pdf"],
+        ) from None
+    report.pdf_status = "ready"
+    report.pdf_storage_key = storage_key
+    report.pdf_sha256 = sha256
+    report.pdf_template_version = TEMPLATE_VERSION
+    report.pdf_error_code = None
+    report.pdf_generated_at = _now()
+    db.flush()
+    audit.record(
+        db, entity="service_report", entity_id=report.id, action="report.pdf_generated",
+        actor_user_id=actor.id,
+        after={
+            "pdf_status": "ready",
+            "pdf_sha256": sha256,
+            "pdf_template_version": TEMPLATE_VERSION,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(report)
+    return report
+
+
+def generate_service_report_pdf(db, report, *, settings, actor, request_id=None, force=False):
+    return _generate_report_pdf_strict(
+        db, report, settings=settings, actor=actor, request_id=request_id, force=force
+    )
+
+
+def try_generate_service_report_pdf(db, report, *, settings, actor, request_id=None) -> ServiceReport:
+    """Best-effort at completion: failure leaves pdf_status=pending and
+    never fails the completion itself (US-012 degradation)."""
+    try:
+        return _generate_report_pdf_strict(
+            db, report, settings=settings, actor=actor, request_id=request_id
+        )
+    except Exception:
+        db.rollback()
+        db.refresh(report)
+        return report
+
+
+def _stored_file_download(settings, storage_key: str | None, filename: str):
+    from app.integrations.storage.factory import build_storage
+
+    if not storage_key:
+        raise conflict(
+            "PDF_NOT_READY",
+            "No file is stored for this service report yet.",
+            allowed_actions=["generate_pdf"],
+        )
+    storage = build_storage(settings)
+    expires = int(getattr(settings, "s3_presign_expires_seconds", 300) or 300)
+    try:
+        return ("redirect", storage.signed_url(storage_key, expires_in=expires))
+    except Exception:
+        pass
+    try:
+        return ("stream", storage.read(storage_key), filename)
+    except Exception:
+        raise AppError(
+            502, "PDF_FAILED", "The stored service report file could not be read.",
+            title="PDF download failed", allowed_actions=["regenerate_pdf"],
+        ) from None
+
+
+def service_report_pdf_download(db: Session, report: ServiceReport, settings):
+    if report.pdf_status != "ready" or not report.pdf_storage_key:
+        raise conflict(
+            "PDF_NOT_READY",
+            "The service report PDF is not ready yet. Generate it first.",
+            allowed_actions=["generate_pdf"],
+        )
+    return _stored_file_download(settings, report.pdf_storage_key, f"{report.report_number}.pdf")
+
+
+def signed_copy_download(db: Session, report: ServiceReport, settings):
+    if not report.signed_storage_key:
+        raise not_found("Signed report copy")
+    return _stored_file_download(settings, report.signed_storage_key, f"{report.report_number}-signed.pdf")
+
+
+def store_signed_copy(
+    db: Session,
+    report: ServiceReport,
+    attachment: Attachment,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> ServiceReport:
+    """Link an already-pipelined attachment as the signed customer copy.
+
+    The caller stores the upload through the normal attachment evidence
+    pipeline (size cap, AV/CDR, dedupe); this only records the link.
+    """
+    report.signed_storage_key = attachment.storage_key
+    report.signed_sha256 = attachment.sha256
+    report.signed_uploaded_by = actor.id
+    report.signed_uploaded_at = _now()
+    db.flush()
+    audit.record(
+        db, entity="service_report", entity_id=report.id, action="report.signed_copy_uploaded",
+        actor_user_id=actor.id,
+        after={"signed_sha256": attachment.sha256, "attachment_id": str(attachment.id)},
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(report)
+    return report
 
 
 def add_feedback(

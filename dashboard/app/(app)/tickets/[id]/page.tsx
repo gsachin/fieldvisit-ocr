@@ -13,9 +13,15 @@ import type {
   Attachment,
   MaterialTransaction,
   MaterialTransactionList,
+  ServiceReport,
   Ticket,
   TicketEvent,
 } from "@/domain/types";
+
+import {
+  regenerateServiceReportPdfAction,
+  uploadSignedReportCopyAction,
+} from "./actions";
 
 const EVENT_LABELS: Record<string, string> = {
   "ticket.created": "Ticket created",
@@ -86,7 +92,7 @@ export default async function TicketPage({
     );
   }
 
-  const [materials, attachments] = await Promise.all([
+  const [materials, attachments, serviceReport] = await Promise.all([
     apiGet<MaterialTransactionList>(
       `/v1/tickets/${ticket.id}/materials`,
       session.phone,
@@ -95,6 +101,10 @@ export default async function TicketPage({
       `/v1/tickets/${ticket.id}/attachments`,
       session.phone,
     ).catch(() => []),
+    apiGet<ServiceReport>(
+      `/v1/tickets/${ticket.id}/service-report`,
+      session.phone,
+    ).catch(() => null),
   ]);
 
   const lastDecision = [...ticket.events]
@@ -207,6 +217,83 @@ export default async function TicketPage({
           {ticket.completion_notes ? (
             <Panel title="Completion notes">
               <p className="decision-comment">{ticket.completion_notes}</p>
+            </Panel>
+          ) : null}
+
+          {serviceReport ? (
+            <Panel
+              title="Service report"
+              aside={
+                <span className="panel-aside">
+                  {serviceReport.report_number} · PDF{" "}
+                  {serviceReport.pdf_status.replaceAll("_", " ")}
+                </span>
+              }
+            >
+              <dl className="kv two-col">
+                <div>
+                  <dt>Service Report No.</dt>
+                  <dd>{serviceReport.report_number}</dd>
+                </div>
+                <div>
+                  <dt>PDF template</dt>
+                  <dd>{serviceReport.pdf_template_version ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt>PDF generated</dt>
+                  <dd>{formatDateTime(serviceReport.pdf_generated_at)}</dd>
+                </div>
+                <div>
+                  <dt>Signed copy</dt>
+                  <dd>
+                    {serviceReport.signed_uploaded_at
+                      ? formatDateTime(serviceReport.signed_uploaded_at)
+                      : "Not uploaded"}
+                  </dd>
+                </div>
+              </dl>
+              <div className="queue-toolbar">
+                {serviceReport.pdf_status === "ready" ? (
+                  <a
+                    className="btn"
+                    href={`/api/service-reports/${ticket.id}/pdf`}
+                  >
+                    Download PDF
+                  </a>
+                ) : null}
+                <form action={regenerateServiceReportPdfAction}>
+                  <input type="hidden" name="ticketId" value={ticket.id} />
+                  <button className="btn" type="submit">
+                    {serviceReport.pdf_status === "ready"
+                      ? "Regenerate PDF"
+                      : "Generate PDF"}
+                  </button>
+                </form>
+                {serviceReport.signed_uploaded_at ? (
+                  <a
+                    className="btn"
+                    href={`/api/service-reports/${ticket.id}/signed-copy`}
+                  >
+                    Download signed copy
+                  </a>
+                ) : null}
+              </div>
+              <form action={uploadSignedReportCopyAction} encType="multipart/form-data">
+                <input type="hidden" name="ticketId" value={ticket.id} />
+                <div className="field">
+                  <label htmlFor="signed-copy">Signed customer copy (scan/photo)</label>
+                  <input
+                    id="signed-copy"
+                    name="file"
+                    type="file"
+                    accept="image/*,application/pdf"
+                    required
+                  />
+                </div>
+                <button className="btn" type="submit">
+                  Upload signed copy
+                </button>
+              </form>
             </Panel>
           ) : null}
 

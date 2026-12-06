@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { ApiError, apiPost } from "@/infrastructure/api";
+import { ApiError, apiPost, apiUploadForm } from "@/infrastructure/api";
 import { TICKET_APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { decisionSchema } from "@/domain/schemas";
-import type { Ticket } from "@/domain/types";
+import type { ServiceReport, Ticket } from "@/domain/types";
 
 export async function decideTicketAction(formData: FormData) {
   const session = await requireRole(TICKET_APPROVER_ROLES);
@@ -51,4 +51,51 @@ export async function decideTicketAction(formData: FormData) {
   revalidatePath("/tickets");
   revalidatePath(`/tickets/${ticketId}`);
   redirect(`/tickets?decided=${decision}`);
+}
+
+export async function regenerateServiceReportPdfAction(formData: FormData) {
+  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  if (!ticketId) redirect("/tickets?error=The%20ticket%20was%20not%20valid.");
+  try {
+    await apiPost<ServiceReport>(
+      `/v1/tickets/${ticketId}/service-report/pdf`,
+      { force: true },
+      session.phone,
+      crypto.randomUUID(),
+    );
+  } catch (error) {
+    const message =
+      error instanceof ApiError ? error.message : "The service report PDF could not be generated.";
+    redirect(`/tickets/${ticketId}?error=${encodeURIComponent(message)}`);
+  }
+  revalidatePath(`/tickets/${ticketId}`);
+  redirect(`/tickets/${ticketId}`);
+}
+
+export async function uploadSignedReportCopyAction(formData: FormData) {
+  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  const file = formData.get("file");
+  if (!ticketId || !(file instanceof File) || file.size === 0) {
+    redirect(
+      `/tickets/${ticketId}?error=${encodeURIComponent("Choose the signed report scan to upload.")}`,
+    );
+  }
+  const upload = new FormData();
+  upload.set("file", file);
+  try {
+    await apiUploadForm<ServiceReport>(
+      `/v1/tickets/${ticketId}/service-report/signed-copy`,
+      upload,
+      session.phone,
+      crypto.randomUUID(),
+    );
+  } catch (error) {
+    const message =
+      error instanceof ApiError ? error.message : "The signed copy could not be uploaded.";
+    redirect(`/tickets/${ticketId}?error=${encodeURIComponent(message)}`);
+  }
+  revalidatePath(`/tickets/${ticketId}`);
+  redirect(`/tickets/${ticketId}`);
 }
