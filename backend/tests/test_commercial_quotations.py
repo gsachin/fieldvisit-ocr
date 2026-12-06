@@ -1,0 +1,595 @@
+"""MOD-04 Slice A: GST quotations, customer POs, parts releases.
+
+Evidence for docs/sdlc/25-mod04-commercial-scope.md Slice A acceptance:
+server-side GST totals (intra/inter), Draft-only edits, FY numbering,
+PO validation/mismatch-exception, release gating of chargeable parts.
+"""
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import select
+
+from app.db.models import Centre, InventoryTransaction, User
+from app.db.models.enums import InventoryTxnStatus, InventoryTxnType
+from app.finance.gst import calculate_quotation_tax
+from tests.conftest import ADMIN_PHONE
+from tests.step5_support import add_material, in_progress_ticket, upload_ticket_evidence
+
+SELLER_GSTIN = "27ABCDE1234F1Z5"
+MH_GSTIN = "27ABCDE1234F1Z5"
+KA_GSTIN = "29ABCDE1234F1Z5"
+
+
+def _configure_seller(client):
+    settings = client.app.state.settings
+    settings.company_gstin = SELLER_GSTIN
+    settings.company_state_code = "27"
+    settings.company_legal_name = "Anita Medical Systems Pvt Ltd"
+
+
+def _set_centre_tax(client, centre_id: str, *, gstin: str | None, state: str | None):
+    factory = client.app.state.session_factory
+    with factory() as db:
+        centre = db.get(Centre, uuid.UUID(centre_id))
+        centre.gstin = gstin
+        if state is not None:
+            centre.address.state = state
+        db.commit()
+
+
+def _create_material(client, headers, *, code: str, price: int, key: str, location="Central store"):
+    response = client.post(
+        "/v1/materials",
+        json={
+            "code": code,
+            "name": code,
+            "unit": "pcs",
+            "unit_price_minor": price,
+            "default_stock_location": location,
+            "hsn_sac": "8481",
+            "gst_rate_bp": 1800,
+            "part_number": f"PN-{code}",
+            "barcode": f"BC-{code}",
+        },
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE, "Idempotency-Key": key},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _seed_stock_db(client, material_id: str, quantity: int, location="Central store"):
+    factory = client.app.state.session_factory
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.phone == ADMIN_PHONE))
+        db.add(
+            InventoryTransaction(
+                material_id=uuid.UUID(material_id),
+                ticket_id=None,
+                transaction_type=InventoryTxnType.RETURNED,
+                quantity=Decimal(quantity),
+                unit="pcs",
+                status=InventoryTxnStatus.APPROVED,
+                submitted_by=admin.id,
+                approved_by=admin.id,
+                stock_location=location,
+            )
+        )
+        db.commit()
+
+
+def _lines(material_id: str):
+    return [
+        {
+            "kind": "part",
+            "material_id": material_id,
+            "description": "CT filter",
+            "hsn_sac": "8481",
+            "quantity": 2,
+            "unit": "pcs",
+            "rate_paise": 10000,
+            "discount_paise": 1000,
+            "gst_rate_bp": 1800,
+        },
+        {
+            "kind": "service",
+            "description": "Installation service",
+            "hsn_sac": "9987",
+            "quantity": 1,
+            "unit": "job",
+            "rate_paise": 5000,
+            "discount_paise": 0,
+            "gst_rate_bp": 1800,
+        },
+    ]
+
+
+def _create_quote(client, mobile_headers, ticket_id: str, lines, key: str, **extra):
+    return client.post(
+        "/v1/quotations",
+        json={"ticket_id": ticket_id, "lines": lines, **extra},
+        headers={**mobile_headers, "Idempotency-Key": key},
+    )
+
+
+def test_gst_calculator_intra_inter_and_allocation():
+    lines = [
+        {"quantity": 2, "rate_paise": 10000, "discount_paise": 1000, "gst_rate_bp": 1800},
+        {"quantity": 1, "rate_paise": 5000, "discount_paise": 0, "gst_rate_bp": 1800},
+        {"quantity": 3, "rate_paise": 333, "discount_paise": 0, "gst_rate_bp": 1200},
+    ]
+    intra = calculate_quotation_tax(
+        lines, seller_state_code="27", place_of_supply_state_code="27"
+    )
+    # taxable: 19000 + 5000 + 999 = 24999; tax groups: 24000@18%=4320, 999@12%=120 (119.88 -> 120)
+    assert intra["taxable_paise"] == 24999
+    assert intra["tax_paise"] == 4440
+    assert intra["cgst_paise"] + intra["sgst_paise"] == 4440
+    assert abs(intra["cgst_paise"] - intra["sgst_paise"]) <= 1
+    assert sum(line["tax_paise"] for line in intra["lines"]) == 4440
+    assert sum(line["cgst_paise"] for line in intra["lines"]) == intra["cgst_paise"]
+    assert sum(line["sgst_paise"] for line in intra["lines"]) == intra["sgst_paise"]
+
+    inter = calculate_quotation_tax(
+        lines, seller_state_code="27", place_of_supply_state_code="29"
+    )
+    assert inter["igst_paise"] == 4440
+    assert inter["cgst_paise"] == inter["sgst_paise"] == 0
+    assert inter["total_paise"] == intra["total_paise"]
+
+    with pytest.raises(ValueError):
+        calculate_quotation_tax(
+            [{"quantity": 1, "rate_paise": 100, "discount_paise": 200, "gst_rate_bp": 1800}],
+            seller_state_code="27",
+            place_of_supply_state_code="27",
+        )
+
+
+def test_draft_issue_intra_state_numbering_and_edit_guards(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="q-intra"
+    )
+    material = _create_material(client, headers, code="Q-FILTER-01", price=10000, key="q-mat-1")
+    assert material["hsn_sac"] == "8481"
+    assert material["gst_rate_bp"] == 1800
+    assert material["barcode"] == "BC-Q-FILTER-01"
+
+    created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-1")
+    assert created.status_code == 201, created.text
+    quote = created.json()
+    assert quote["status"] == "draft"
+    assert quote["number"] is None
+    assert quote["total_paise"] == 28320
+    assert quote["cgst_paise"] == 2160 and quote["sgst_paise"] == 2160
+
+    issued = client.post(
+        f"/v1/quotations/{quote['id']}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-issue-1"},
+    )
+    assert issued.status_code == 200, issued.text
+    issued_body = issued.json()
+    assert issued_body["status"] == "issued"
+    assert issued_body["number"].startswith("QTN-")
+    assert issued_body["number"].endswith("-0001")
+    assert issued_body["place_of_supply_state_code"] == "27"
+
+    again = client.post(
+        f"/v1/quotations/{quote['id']}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-issue-2"},
+    )
+    assert again.status_code == 409
+    assert again.json()["code"] == "QUOTE_NOT_DRAFT"
+
+    patched = client.patch(
+        f"/v1/quotations/{quote['id']}",
+        json={"terms": "new terms"},
+        headers={**mobile_headers, "Idempotency-Key": "q-patch-issued"},
+    )
+    assert patched.status_code == 409
+    assert patched.json()["code"] == "QUOTE_NOT_DRAFT"
+
+    second = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-2")
+    second_issued = client.post(
+        f"/v1/quotations/{second.json()['id']}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-issue-second"},
+    )
+    assert second_issued.status_code == 200, second_issued.text
+    assert second_issued.json()["number"].endswith("-0002")
+
+
+def test_issue_inter_state_uses_igst(client, headers, approved_centre, mobile_headers):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=KA_GSTIN, state="Karnataka")
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="q-inter"
+    )
+    material = _create_material(client, headers, code="Q-FILTER-02", price=10000, key="q-mat-2")
+    created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-inter-1")
+    assert created.status_code == 201, created.text
+    issued = client.post(
+        f"/v1/quotations/{created.json()['id']}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-inter-issue"},
+    )
+    assert issued.status_code == 200, issued.text
+    body = issued.json()
+    assert body["place_of_supply_state_code"] == "29"
+    assert body["igst_paise"] == 4320
+    assert body["cgst_paise"] == 0 and body["sgst_paise"] == 0
+    assert body["total_paise"] == 28320
+
+
+def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=None, state=None)
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="q-guards"
+    )
+    material = _create_material(client, headers, code="Q-FILTER-03", price=10000, key="q-mat-3")
+
+    # Invalid GSTIN: draft saves, issue refuses with GSTIN_INVALID.
+    bad = _create_quote(
+        client, mobile_headers, ticket["id"], _lines(material["id"]), "q-bad-gstin",
+        customer_gstin="INVALID",
+    )
+    assert bad.status_code == 201, bad.text
+    refused = client.post(
+        f"/v1/quotations/{bad.json()['id']}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-bad-issue"},
+    )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "GSTIN_INVALID"
+
+    # No GSTIN and no centre state: place of supply cannot be determined.
+    factory = client.app.state.session_factory
+    with factory() as db:
+        centre = db.get(Centre, uuid.UUID(approved_centre["id"]))
+        centre.address.state = None
+        db.commit()
+    no_pos = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-nopos")
+    refused = client.post(
+        f"/v1/quotations/{no_pos.json()['id']}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-nopos-issue"},
+    )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "PLACE_OF_SUPPLY_MISMATCH"
+
+    # Taxable line without HSN/SAC.
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    lines = _lines(material["id"])
+    lines[1]["hsn_sac"] = None
+    no_hsn = _create_quote(client, mobile_headers, ticket["id"], lines, "q-nohsn")
+    refused = client.post(
+        f"/v1/quotations/{no_hsn.json()['id']}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-nohsn-issue"},
+    )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "HSN_REQUIRED"
+
+
+def _accepted_quote_with_po(client, headers, approved_centre, mobile_headers, *, key: str, po_lines=None):
+    ticket = in_progress_ticket(client, headers, approved_centre["id"], mobile_headers, key=key)
+    material = _create_material(client, headers, code=f"{key.upper()}-MAT", price=10000, key=f"{key}-mat")
+    created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), f"{key}-q")
+    assert created.status_code == 201, created.text
+    quote_id = created.json()["id"]
+    issued = client.post(
+        f"/v1/quotations/{quote_id}/issue",
+        headers={**mobile_headers, "Idempotency-Key": f"{key}-issue"},
+    )
+    assert issued.status_code == 200, issued.text
+    accepted = client.post(
+        f"/v1/quotations/{quote_id}/accept",
+        headers={**mobile_headers, "Idempotency-Key": f"{key}-accept"},
+    )
+    assert accepted.status_code == 200, accepted.text
+    return ticket, material, quote_id
+
+
+def test_po_capture_mismatch_exception_and_duplicate(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    ticket, material, quote_id = _accepted_quote_with_po(
+        client, headers, approved_centre, mobile_headers, key="po-main"
+    )
+
+    attachment = upload_ticket_evidence(
+        client, mobile_headers, ticket["id"], kind="other", key="po-doc-1"
+    )
+    po_payload = {
+        "quotation_id": quote_id,
+        "po_number": "PO-2026-001",
+        "po_date": "2026-12-01",
+        "pan": "ABCDE1234F",
+        "gstin": MH_GSTIN,
+        "document_attachment_id": attachment["id"],
+        "lines": [
+            {
+                "description": "CT filter",
+                "hsn_sac": "8481",
+                "quantity": 2,
+                "rate_paise": 10000,
+                "gst_rate_bp": 1800,
+            }
+        ],
+    }
+    # PO total (23600) intentionally differs from quote total (28320).
+    created = client.post(
+        "/v1/purchase-orders",
+        json=po_payload,
+        headers={**mobile_headers, "Idempotency-Key": "po-create-1"},
+    )
+    assert created.status_code == 201, created.text
+    po = created.json()
+    assert po["status"] == "draft"
+    assert po["value_paise"] == 23600
+    assert po["mismatch_paise"] == 23600 - 28320
+    assert po["pan_masked"] is not None and "ABCDE1234F" not in po["pan_masked"]
+    po_id = po["id"]
+
+    duplicate = client.post(
+        "/v1/purchase-orders",
+        json=po_payload,
+        headers={**mobile_headers, "Idempotency-Key": "po-create-dup"},
+    )
+    assert duplicate.status_code == 409, duplicate.text
+    assert duplicate.json()["code"] == "PO_DUPLICATE"
+
+    # Creator cannot approve their own PO (separation of duties).
+    self_approve = client.post(
+        f"/v1/purchase-orders/{po_id}/approve",
+        json={"exception_reason": "Customer confirmed revised scope."},
+        headers={**mobile_headers, "Idempotency-Key": "po-self-approve"},
+    )
+    assert self_approve.status_code == 403, self_approve.text
+
+    admin_headers = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    refused = client.post(
+        f"/v1/purchase-orders/{po_id}/approve",
+        json={},
+        headers={**admin_headers, "Idempotency-Key": "po-approve-noexc"},
+    )
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["code"] == "PO_MISMATCH"
+
+    approved = client.post(
+        f"/v1/purchase-orders/{po_id}/approve",
+        json={"exception_reason": "Customer confirmed revised scope on call."},
+        headers={**admin_headers, "Idempotency-Key": "po-approve-exc"},
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+    assert approved.json()["exception_reason"] is not None
+
+
+def test_parts_release_gates_chargeable_material(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    ticket, material, quote_id = _accepted_quote_with_po(
+        client, headers, approved_centre, mobile_headers, key="rel-main"
+    )
+    _seed_stock_db(client, material["id"], 10)
+
+    # Before any release, the chargeable part is still blocked.
+    blocked = add_material(
+        client, mobile_headers, ticket["id"], material["id"], quantity=1,
+        key="rel-before-release",
+    )
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["code"] == "COMMERCIAL_RELEASE_REQUIRED"
+
+    po_lines = [
+        {
+            "description": "CT filter",
+            "hsn_sac": "8481",
+            "quantity": 2,
+            "rate_paise": 10000,
+            "discount_paise": 1000,
+            "gst_rate_bp": 1800,
+        },
+        {
+            "description": "Installation service",
+            "hsn_sac": "9987",
+            "quantity": 1,
+            "rate_paise": 5000,
+            "gst_rate_bp": 1800,
+        },
+    ]
+    po = client.post(
+        "/v1/purchase-orders",
+        json={
+            "quotation_id": quote_id,
+            "po_number": "PO-REL-001",
+            "gstin": MH_GSTIN,
+            "lines": po_lines,
+        },
+        headers={**mobile_headers, "Idempotency-Key": "rel-po-create"},
+    )
+    assert po.status_code == 201, po.text
+    po_id = po.json()["id"]
+    admin_headers = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    approved = client.post(
+        f"/v1/purchase-orders/{po_id}/approve",
+        json={},
+        headers={**admin_headers, "Idempotency-Key": "rel-po-approve"},
+    )
+    assert approved.status_code == 200, approved.text
+
+    # Releasing more than the quoted quantity is refused.
+    too_much = client.post(
+        "/v1/releases",
+        json={
+            "quotation_id": quote_id,
+            "purchase_order_id": po_id,
+            "lines": [{"line_no": 1, "quantity": 3}],
+        },
+        headers={**admin_headers, "Idempotency-Key": "rel-too-much"},
+    )
+    assert too_much.status_code == 409, too_much.text
+    assert too_much.json()["code"] == "RELEASE_EXCEEDS_QUOTE"
+
+    released = client.post(
+        "/v1/releases",
+        json={
+            "quotation_id": quote_id,
+            "purchase_order_id": po_id,
+            "lines": [{"line_no": 1, "quantity": 2}],
+        },
+        headers={**admin_headers, "Idempotency-Key": "rel-release-1"},
+    )
+    assert released.status_code == 201, released.text
+    items = released.json()["items"]
+    assert len(items) == 1
+    assert items[0]["material_id"] == material["id"]
+    assert items[0]["status"] == "approved"
+
+    # Replay with the same idempotency key returns the stored response.
+    replay = client.post(
+        "/v1/releases",
+        json={
+            "quotation_id": quote_id,
+            "purchase_order_id": po_id,
+            "lines": [{"line_no": 1, "quantity": 2}],
+        },
+        headers={**admin_headers, "Idempotency-Key": "rel-release-1"},
+    )
+    assert replay.status_code == 201, replay.text
+    assert replay.json()["items"][0]["id"] == items[0]["id"]
+
+    # The chargeable part is now allowed through the inventory guard.
+    allowed = add_material(
+        client, mobile_headers, ticket["id"], material["id"], quantity=1,
+        key="rel-after-release",
+    )
+    assert allowed.status_code == 201, allowed.text
+
+
+def test_release_blocked_on_insufficient_stock_and_exception_path(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    ticket, material, quote_id = _accepted_quote_with_po(
+        client, headers, approved_centre, mobile_headers, key="rel-stock"
+    )
+    admin_headers = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+
+    # No stock seeded and no PO: exception reason is required first.
+    no_exc = client.post(
+        "/v1/releases",
+        json={"quotation_id": quote_id, "lines": [{"line_no": 1, "quantity": 1}]},
+        headers={**admin_headers, "Idempotency-Key": "rel-noexc"},
+    )
+    assert no_exc.status_code == 409, no_exc.text
+    assert no_exc.json()["code"] == "PO_REQUIRED"
+
+    blocked = client.post(
+        "/v1/releases",
+        json={
+            "quotation_id": quote_id,
+            "exception_type": "warranty",
+            "exception_reason": "Covered under AMC contract.",
+            "lines": [{"line_no": 1, "quantity": 1}],
+        },
+        headers={**admin_headers, "Idempotency-Key": "rel-blocked"},
+    )
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["code"] == "RELEASE_BLOCKED"
+
+    _seed_stock_db(client, material["id"], 5)
+    released = client.post(
+        "/v1/releases",
+        json={
+            "quotation_id": quote_id,
+            "exception_type": "warranty",
+            "exception_reason": "Covered under AMC contract.",
+            "lines": [{"line_no": 1, "quantity": 1}],
+        },
+        headers={**admin_headers, "Idempotency-Key": "rel-exc-ok"},
+    )
+    assert released.status_code == 201, released.text
+    item = released.json()["items"][0]
+    assert item["exception_type"] == "warranty"
+    assert item["purchase_order_id"] is None
+
+
+def test_centre_tax_ids_validated_and_pan_masked(
+    client, headers, approved_centre, mobile_headers
+):
+    # Approved centre starts without tax ids; serialize exposes gstin and a
+    # masked PAN only.
+    bad_update = client.post(
+        f"/v1/centres/{approved_centre['id']}/change-requests",
+        json={"changes": {"pan": "not-a-pan"}},
+        headers={**mobile_headers, "Idempotency-Key": "centre-bad-pan"},
+    )
+    assert bad_update.status_code == 422, bad_update.text
+
+    good_update = client.post(
+        f"/v1/centres/{approved_centre['id']}/change-requests",
+        json={"changes": {"gstin": MH_GSTIN, "pan": "PQRST6789K"}},
+        headers={**mobile_headers, "Idempotency-Key": "centre-good-tax"},
+    )
+    assert good_update.status_code == 201, good_update.text
+    # The pending request serialization must not leak the raw PAN either.
+    assert "PQRST6789K" not in good_update.text
+
+    decided = client.post(
+        f"/v1/change-requests/{good_update.json()['id']}/decision",
+        json={
+            "decision": "approve",
+            "comment": "Tax ids verified on letterhead.",
+            "reviewer_phone": ADMIN_PHONE,
+        },
+        headers={**headers, "Idempotency-Key": "centre-tax-decide"},
+    )
+    assert decided.status_code == 200, decided.text
+
+    fetched = client.get(f"/v1/centres/{approved_centre['id']}", headers=headers)
+    assert fetched.status_code == 200, fetched.text
+    body = fetched.json()
+    assert body["gstin"] == MH_GSTIN
+    assert body["pan_masked"] == "PQR•••9K"
+    assert "pan" not in body
+    assert "PQRST6789K" not in fetched.text
+
+
+def test_amend_issued_creates_new_draft_version(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="q-amend"
+    )
+    material = _create_material(client, headers, code="Q-AMEND-01", price=10000, key="q-amend-mat")
+    created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-amend-1")
+    quote_id = created.json()["id"]
+    issued = client.post(
+        f"/v1/quotations/{quote_id}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-amend-issue"},
+    )
+    assert issued.status_code == 200, issued.text
+
+    amended = client.post(
+        f"/v1/quotations/{quote_id}/amend",
+        headers={**mobile_headers, "Idempotency-Key": "q-amend-do"},
+    )
+    assert amended.status_code == 201, amended.text
+    body = amended.json()
+    assert body["status"] == "draft"
+    assert body["version"] == 2
+    assert body["number"] is None
+    assert body["total_paise"] == 28320
+    assert body["id"] != quote_id

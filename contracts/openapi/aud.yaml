@@ -26,5 +26,30 @@ info:
   - /v1/audit
   - /v1/audit/export
   - /v1/events/dlq
-  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+  x-anita-source-sha256: 9080a823a5dda4dcd4416767e505cce840c28c5c73c4f96400828bd64b2008b7
 paths: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: User session JWT issued by /v1/auth/login, or the legacy pilot token for /v1/extract and /v1/visits.
+      scheme: bearer
+      type: http
+    serviceKey:
+      description: Dashboard BFF service credential. Local/pilot only; ADR-004 requires workload identity in production.
+      in: header
+      name: X-Service-Key
+      type: apiKey
+security:
+- bearerAuth: []
+- serviceKey: []
+x-anita-security-notes:
+  model: role-based access; roles are resolved from the user record
+  roles:
+  - field_visitor
+  - reporting_manager
+  - master_data_admin
+  - inventory_user
+  - website_admin
+  - system_admin
+  target: OIDC authorization code + PKCE for dashboard, JWT bearer for Android, OAuth2 client credentials/mTLS for services; scopes are defined in ADR-015.

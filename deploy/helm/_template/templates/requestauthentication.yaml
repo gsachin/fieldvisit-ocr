@@ -1,0 +1,16 @@
+{{- if .Values.istio.enabled }}
+apiVersion: security.istio.io/v1beta1
+kind: RequestAuthentication
+metadata:
+  name: {{ include "anita-template.fullname" . }}
+  labels:
+    {{- include "anita-template.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "anita-template.selectorLabels" . | nindent 6 }}
+  jwtRules:
+    - issuer: {{ .Values.istio.jwt.issuer | quote }}
+      jwksUri: {{ .Values.istio.jwt.jwksUri | quote }}
+      forwardOriginalToken: true
+{{- end }}

@@ -1,0 +1,24 @@
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ .Values.gateway.name }}
+  namespace: {{ .Values.service.namespace }}
+spec:
+  hosts:
+    {{- toYaml .Values.gateway.hosts | nindent 4 }}
+  gateways:
+    - {{ .Values.gateway.namespace }}/{{ .Values.gateway.name }}
+  http:
+    - match:
+        - uri:
+            prefix: {{ .Values.route.prefix }}
+      route:
+        - destination:
+            host: {{ .Values.service.name }}.{{ .Values.service.namespace }}.svc.cluster.local
+            port:
+              number: {{ .Values.service.port }}
+      timeout: 10s
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+        retryOn: 5xx,reset,connect-failure

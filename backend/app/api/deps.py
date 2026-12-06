@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import secrets
+import uuid
 from dataclasses import dataclass
 
 from fastapi import Depends, Request
@@ -16,6 +17,13 @@ from app.services import identity as identity_service
 APPROVER_ROLES = {
     RoleCode.REPORTING_MANAGER.value,
     RoleCode.MASTER_DATA_ADMIN.value,
+    RoleCode.SYSTEM_ADMIN.value,
+}
+
+# Ticket decisions are a reporting-manager function. Master-data admins approve
+# centres/models, not field work.
+TICKET_APPROVER_ROLES = {
+    RoleCode.REPORTING_MANAGER.value,
     RoleCode.SYSTEM_ADMIN.value,
 }
 
@@ -35,10 +43,25 @@ class ClientAuth:
     phone: str | None = None
 
 
+def _workload_claims(request: Request, token: str) -> dict | None:
+    cached = getattr(request.state, "workload_claims", None)
+    if cached is not None:
+        return cached
+    verifier = getattr(request.app.state, "workload_identity", None)
+    if verifier is None:
+        return None
+    claims = verifier.verify(token)
+    if claims is not None:
+        request.state.workload_claims = claims
+    return claims
+
+
 async def require_service(request: Request) -> str:
     settings = request.app.state.settings
     if not settings.require_service_auth:
         return "dev"
+    if not settings.service_key_auth_enabled:
+        raise unauthorized("Service-key auth is disabled in this environment.")
 
     supplied = request.headers.get("X-Service-Key", "")
     expected = settings.service_api_key
@@ -51,29 +74,39 @@ async def require_client(
     request: Request,
     db: Session = Depends(get_db),
 ) -> ClientAuth:
-    """Accept either the dashboard service key or an app user JWT."""
+    """Accept an app user JWT, a verified BFF workload JWT, or (when enabled) the service key."""
 
     settings = request.app.state.settings
     if not settings.require_service_auth:
         return ClientAuth(kind="service")
 
     supplied = request.headers.get("X-Service-Key", "")
-    if supplied and secrets.compare_digest(supplied, settings.service_api_key):
+    if (
+        settings.service_key_auth_enabled
+        and supplied
+        and secrets.compare_digest(supplied, settings.service_api_key)
+    ):
         return ClientAuth(kind="service")
 
     header = request.headers.get("Authorization", "")
     if header.lower().startswith("bearer "):
         token = header.split(" ", 1)[1].strip()
-        user = auth_service.user_from_token(db, token, settings)
-        if user is None:
-            raise AppError(
-                401,
-                "SESSION_INVALID",
-                "The session token is invalid or expired.",
-                title="Session invalid",
-                allowed_actions=["login"],
-            )
-        return ClientAuth(kind="user", user=user, phone=user.phone)
+        user = auth_service.user_from_token(
+            db, token, settings, oidc_verifier=getattr(request.app.state, "user_oidc", None)
+        )
+        if user is not None:
+            return ClientAuth(kind="user", user=user, phone=user.phone)
+        if _workload_claims(request, token) is not None:
+            # The BFF is authenticated as a workload; resolve_actor() supplies
+            # the acting user from X-Actor-Id/X-Actor-Phone.
+            return ClientAuth(kind="service")
+        raise AppError(
+            401,
+            "SESSION_INVALID",
+            "The session token is invalid or expired.",
+            title="Session invalid",
+            allowed_actions=["login"],
+        )
 
     raise unauthorized("A service key or user session is required.")
 
@@ -138,12 +171,41 @@ def resolve_actor(
 
     settings = request.app.state.settings
     header_phone = request.headers.get("X-Actor-Phone")
+    header_actor = request.headers.get("X-Actor-Id")
     authorization = request.headers.get("Authorization", "")
+
+    def _ensure_actor_matches(resolved: User) -> None:
+        if phone and _normalize(phone) != resolved.phone:
+            raise forbidden("The request phone does not match the signed-in user.")
+        if header_phone and _normalize(header_phone) != resolved.phone:
+            raise forbidden("The actor header does not match the signed-in user.")
+        if header_actor:
+            # X-Actor-Id may carry a UUID (workload/BFF) or, from the
+            # dashboard, the actor's phone (cleanup ex-#36): compare
+            # UUIDs as ids, everything else as a normalized phone.
+            try:
+                actor_uuid = uuid.UUID(header_actor)
+            except ValueError:
+                actor_uuid = None
+            if actor_uuid is not None:
+                if actor_uuid != resolved.id:
+                    raise forbidden(
+                        "The actor header does not match the signed-in user."
+                    )
+            elif _normalize(header_actor) != resolved.phone:
+                raise forbidden("The actor header does not match the signed-in user.")
+        if resolved.status != UserStatus.ACTIVE:
+            raise forbidden("The actor account is not active.")
 
     if authorization.lower().startswith("bearer "):
         token = authorization.split(" ", 1)[1].strip()
-        user = auth_service.user_from_token(db, token, settings)
-        if user is None:
+        user = auth_service.user_from_token(
+            db, token, settings, oidc_verifier=getattr(request.app.state, "user_oidc", None)
+        )
+        if user is not None:
+            _ensure_actor_matches(user)
+            return user
+        if _workload_claims(request, token) is None:
             raise AppError(
                 401,
                 "SESSION_INVALID",
@@ -151,15 +213,34 @@ def resolve_actor(
                 title="Session invalid",
                 allowed_actions=["login"],
             )
-        if phone and _normalize(phone) != user.phone:
-            raise forbidden("The request phone does not match the signed-in user.")
-        if header_phone and _normalize(header_phone) != user.phone:
-            raise forbidden("The actor header does not match the signed-in user.")
-        if user.status != UserStatus.ACTIVE:
-            raise forbidden("The actor account is not active.")
-        return user
+        # Present-both BFF flow (ADR-003 Phase 1): a workload-authenticated
+        # caller may present the end user's IdP token in X-User-Token; the
+        # actor is then derived from verified claims, never from headers.
+        # A presented-but-invalid user token fails closed (no header-trust
+        # fallback), and actor headers are only cross-checked.
+        user_token = request.headers.get("X-User-Token")
+        if user_token and getattr(settings, "user_auth_mode", "inhouse") == "oidc":
+            user = auth_service.user_from_oidc_token(
+                db,
+                user_token,
+                settings,
+                oidc_verifier=getattr(request.app.state, "user_oidc", None),
+            )
+            if user is None:
+                raise AppError(
+                    401,
+                    "SESSION_INVALID",
+                    "The presented user token is invalid or expired.",
+                    title="Session invalid",
+                    allowed_actions=["login"],
+                )
+            _ensure_actor_matches(user)
+            return user
 
-    chosen = phone or header_phone
+    if not settings.service_key_auth_enabled and not authorization.lower().startswith("bearer "):
+        raise unauthorized("Service-key auth is disabled in this environment.")
+
+    chosen = phone or header_phone or header_actor
     if not chosen:
         raise AppError(
             401,
@@ -170,7 +251,7 @@ def resolve_actor(
         )
 
     normalized = _normalize(chosen)
-    if header_phone and phone and _normalize(header_phone) != normalized:
+    if phone and header_phone and _normalize(header_phone) != normalized:
         raise AppError(
             400,
             "ACTOR_MISMATCH",

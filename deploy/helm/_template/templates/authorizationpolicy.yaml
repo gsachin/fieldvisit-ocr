@@ -1,0 +1,40 @@
+{{- if .Values.istio.enabled }}
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ include "anita-template.fullname" . }}
+  labels:
+    {{- include "anita-template.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "anita-template.selectorLabels" . | nindent 6 }}
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            paths:
+              - /health
+              - /ready
+              - /metrics
+    - from:
+        - source:
+            serviceAccounts:
+              - {{ .Values.istio.ingressServiceAccount }}
+      to:
+        - operation:
+            paths:
+              - /v1/*
+      when:
+        - key: request.auth.principal
+          values:
+            - "*"
+    - from:
+        - source:
+            serviceAccounts:
+              {{- toYaml .Values.istio.internalServiceAccounts | nindent 14 }}
+      to:
+        - operation:
+            paths:
+              - /internal/*
+{{- end }}

@@ -19,6 +19,9 @@ interface FieldApi {
     @GET("v1/auth/me")
     suspend fun me(): AuthUser
 
+    @GET("v1/auth/me")
+    suspend fun meWithToken(@Header("Authorization") authorization: String): AuthUser
+
     @POST("v1/submissions")
     suspend fun createSubmission(
         @Header("Idempotency-Key") idempotencyKey: String,
@@ -179,4 +182,88 @@ interface FieldApi {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: TicketFeedbackRequest,
     ): TicketOut
+
+    @POST("v1/quotations")
+    suspend fun createQuotation(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: QuotationCreateRequest,
+    ): QuotationOut
+
+    @GET("v1/quotations/{id}")
+    suspend fun quotation(@Path("id") quotationId: String): QuotationOut
+
+    @POST("v1/quotations/{id}/issue")
+    suspend fun issueQuotation(
+        @Path("id") quotationId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+    ): QuotationOut
+
+    @POST("v1/quotations/{id}/accept")
+    suspend fun acceptQuotation(
+        @Path("id") quotationId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+    ): QuotationOut
+
+    @POST("v1/purchase-orders")
+    suspend fun createPurchaseOrder(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: PurchaseOrderCreateRequest,
+    ): PurchaseOrderOut
+
+    @GET("v1/purchase-orders/{id}")
+    suspend fun purchaseOrder(@Path("id") poId: String): PurchaseOrderOut
+
+    @POST("v1/purchase-orders/{id}/approve")
+    suspend fun approvePurchaseOrder(
+        @Path("id") poId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: PurchaseOrderApproveRequest,
+    ): PurchaseOrderOut
+
+    @POST("v1/releases")
+    suspend fun createReleases(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: ReleaseCreateRequest,
+    ): PartsReleaseList
+
+    @GET("v1/approval-rules")
+    suspend fun approvalRules(
+        @Query("scope") scope: String? = null,
+        @Query("active_only") activeOnly: Boolean = false,
+    ): List<ApprovalRuleOut>
+
+    @POST("v1/approval-rules")
+    suspend fun createApprovalRule(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: ApprovalRuleCreateRequest,
+    ): ApprovalRuleOut
+
+    @POST("v1/approval-delegations")
+    suspend fun createApprovalDelegation(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: ApprovalDelegationCreateRequest,
+    ): ApprovalDelegationOut
+
+    @GET("v1/approval-delegations")
+    suspend fun approvalDelegations(): List<ApprovalDelegationOut>
+
+    @POST("v1/approval-decisions/{id}/decision")
+    suspend fun decideApproval(
+        @Path("id") decisionId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: ApprovalDecisionRequest,
+    ): ApprovalDecisionOut
+
+    @GET("v1/quotations/{id}/approvals")
+    suspend fun quotationApprovals(@Path("id") quotationId: String): ApprovalChainOut
+
+    @GET("v1/purchase-orders/{id}/approvals")
+    suspend fun purchaseOrderApprovals(@Path("id") poId: String): ApprovalChainOut
+
+    @POST("v1/releases/{id}/reverse")
+    suspend fun reverseRelease(
+        @Path("id") releaseId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: ReleaseReverseRequest,
+    ): PartsReleaseOut
 }

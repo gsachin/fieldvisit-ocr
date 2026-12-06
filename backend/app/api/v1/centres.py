@@ -48,7 +48,7 @@ def create_proposal(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "centres.proposals", key, body, settings.idempotency_ttl_hours
+        db, "centres.proposals", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -123,7 +123,7 @@ def create_change_request(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "centres.update_request", key, body, settings.idempotency_ttl_hours
+        db, "centres.update_request", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -134,6 +134,7 @@ def create_change_request(
         centre,
         payload,
         actor,
+        settings.mandatory_centre_field_set,
         request_id=getattr(request.state, "request_id", None),
     )
     result = centre_service.serialize_request(change_request, db)

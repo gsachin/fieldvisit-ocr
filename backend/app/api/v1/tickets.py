@@ -8,14 +8,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
+from app.api.uploads import read_upload_limited
 from app.api.deps import (
-    APPROVER_ROLES,
+    TICKET_APPROVER_ROLES,
     ClientAuth,
-    require_approver_or_service,
     require_client,
     resolve_actor,
 )
-from app.api.errors import AppError, validation_error
+from app.api.errors import AppError, forbidden, validation_error
 from app.api_schemas.inventory import MaterialTxnCreate, MaterialTxnList, MaterialTxnOut
 from app.api_schemas.submissions import AttachmentOut
 from app.api_schemas.tickets import (
@@ -32,7 +32,7 @@ from app.api_schemas.tickets import (
     VerificationVerifyResponse,
 )
 from app.db.models import Attachment, Ticket, User
-from app.db.models.enums import AttachmentKind, TicketStatus
+from app.db.models.enums import AttachmentKind, RoleCode, TicketStatus
 from app.db.session import get_db
 from app.services import identity
 from app.services import inventory as inventory_service
@@ -83,21 +83,33 @@ def _enforce_verification_rate_limits(
             )
 
 
-def _is_approver(db: Session, auth: ClientAuth) -> bool:
+def _scope(
+    db: Session, auth: ClientAuth
+) -> tuple[bool, bool, set[uuid.UUID]]:
+    """Return (is_ticket_approver, is_admin, managed_team_user_ids)."""
+
     if auth.kind == "service":
-        return True
+        return True, True, set()
     assert auth.user is not None
-    return bool(set(identity.role_codes(db, auth.user.id)) & APPROVER_ROLES)
+    roles = set(identity.role_codes(db, auth.user.id))
+    return (
+        bool(roles & TICKET_APPROVER_ROLES),
+        RoleCode.SYSTEM_ADMIN.value in roles,
+        identity.team_user_ids_for_manager(db, auth.user.id),
+    )
 
 
 def _ensure_view(db: Session, auth: ClientAuth, ticket: Ticket) -> None:
     if auth.kind == "service":
         return
     assert auth.user is not None
+    is_approver, is_admin, team_user_ids = _scope(db, auth)
     ticket_service.ensure_can_view(
         ticket,
         actor=auth.user,
-        is_approver=_is_approver(db, auth),
+        is_approver=is_approver,
+        is_admin=is_admin,
+        team_user_ids=team_user_ids,
     )
 
 
@@ -105,10 +117,12 @@ def _ensure_update(db: Session, auth: ClientAuth, ticket: Ticket) -> None:
     if auth.kind == "service":
         return
     assert auth.user is not None
+    is_approver, is_admin, _ = _scope(db, auth)
     ticket_service.ensure_can_update(
         ticket,
         actor=auth.user,
-        is_approver=_is_approver(db, auth),
+        is_approver=is_approver,
+        is_admin=is_admin,
     )
 
 
@@ -124,7 +138,7 @@ def create_ticket(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "tickets.create", key, body, settings.idempotency_ttl_hours
+        db, "tickets.create", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -167,10 +181,13 @@ def list_tickets(
                 fields=[{"field": "status", "message": "Use a valid ticket status."}],
             ) from exc
 
+    is_approver, is_admin, team_user_ids = _scope(db, auth)
     items, next_cursor = ticket_service.list_tickets(
         db,
         actor=auth.user,
-        is_approver=_is_approver(db, auth),
+        is_approver=is_approver,
+        is_admin=is_admin,
+        team_user_ids=team_user_ids,
         status=status,
         centre_id=centre_id,
         limit=limit,
@@ -186,13 +203,7 @@ def get_ticket(
     db: Session = Depends(get_db),
 ):
     ticket = ticket_service.get_ticket(db, ticket_id)
-    assert auth.user is not None or auth.kind == "service"
-    if auth.kind == "user":
-        ticket_service.ensure_can_view(
-            ticket,
-            actor=auth.user,
-            is_approver=_is_approver(db, auth),
-        )
+    _ensure_view(db, auth, ticket)
     return ticket_service.serialize_ticket(db, ticket, include_events=True)
 
 
@@ -209,17 +220,13 @@ def update_ticket_status(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "tickets.status", key, body, settings.idempotency_ttl_hours
+        db, "tickets.status", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
 
     ticket = ticket_service.get_ticket(db, ticket_id)
-    ticket_service.ensure_can_update(
-        ticket,
-        actor=actor,
-        is_approver=_is_approver(db, auth),
-    )
+    _ensure_update(db, auth, ticket)
     ticket = ticket_service.update_status(
         db,
         ticket,
@@ -247,7 +254,7 @@ def decide_ticket(
     ticket_id: uuid.UUID,
     payload: TicketDecision,
     request: Request,
-    _auth: ClientAuth = Depends(require_approver_or_service),
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -255,12 +262,23 @@ def decide_ticket(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "tickets.decision", key, body, settings.idempotency_ttl_hours
+        db, "tickets.decision", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
 
     ticket = ticket_service.get_ticket(db, ticket_id)
+    if auth.kind == "user":
+        roles = set(identity.role_codes(db, reviewer.id))
+        required = ticket_service.required_approver_roles(db, ticket.service_type_id)
+        if not (roles & required) and RoleCode.SYSTEM_ADMIN.value not in roles:
+            raise forbidden("Your role is not an approver for this ticket type.")
+        if (
+            ticket.manager_user_id is not None
+            and ticket.manager_user_id != reviewer.id
+            and RoleCode.SYSTEM_ADMIN.value not in roles
+        ):
+            raise forbidden("Only the assigned manager can decide this ticket.")
     ticket = ticket_service.decide(
         db,
         ticket,
@@ -323,12 +341,12 @@ async def upload_ticket_attachment(
             ],
         )
 
-    content = await file.read()
+    content = await read_upload_limited(file, settings.ocr_max_bytes)
     sha = hashlib.sha256(content).hexdigest()
     key = idempotency.idempotency_key(request)
     body = {"ticket_id": str(ticket_id), "kind": kind.value, "sha256": sha}
     replay = idempotency.get_replay(
-        db, "tickets.attachments", key, body, settings.idempotency_ttl_hours
+        db, "tickets.attachments", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -388,7 +406,7 @@ def add_ticket_material(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "tickets.materials", key, body, settings.idempotency_ttl_hours
+        db, "tickets.materials", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -436,6 +454,17 @@ def issue_ticket_verification(
     actor = resolve_actor(request, db)
     ticket = ticket_service.get_ticket(db, ticket_id)
     _ensure_update(db, auth, ticket)
+    if settings.verification_issue_requires_manager and auth.kind == "user":
+        assert auth.user is not None
+        roles = set(identity.role_codes(db, auth.user.id))
+        if not (roles & TICKET_APPROVER_ROLES):
+            raise forbidden("Only a manager or the service desk can issue the code.")
+        if (
+            ticket.manager_user_id is not None
+            and ticket.manager_user_id != auth.user.id
+            and RoleCode.SYSTEM_ADMIN.value not in roles
+        ):
+            raise forbidden("Only the assigned manager can issue this ticket's code.")
     row, code = verification_service.issue(
         db,
         ticket,
@@ -445,10 +474,16 @@ def issue_ticket_verification(
     )
     return {
         "ticket_id": ticket.id,
-        "code": code,
+        "code": code if settings.verification_expose_code else None,
         "expires_at": row.expires_at,
         "max_attempts": row.max_attempts,
-        "delivery": "show_to_owner",
+        "delivery": (
+            "show_to_owner"
+            if settings.verification_expose_code
+            else "customer_sms"
+        ),
+        "delivery_status": row.delivery_status or "not_applicable",
+        "masked_recipient": row.masked_recipient,
     }
 
 
@@ -489,7 +524,7 @@ def complete_ticket(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "tickets.complete", key, body, settings.idempotency_ttl_hours
+        db, "tickets.complete", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -530,7 +565,7 @@ def submit_ticket_feedback(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "tickets.feedback", key, body, settings.idempotency_ttl_hours
+        db, "tickets.feedback", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)

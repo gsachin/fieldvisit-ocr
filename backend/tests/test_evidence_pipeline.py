@@ -1,10 +1,18 @@
 from __future__ import annotations
 
 from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import (
+    ArrayObject,
+    DictionaryObject,
+    FloatObject,
+    NameObject,
+    TextStringObject,
+)
 
 from app.security.evidence import (
     EICAR_MARKER,
@@ -13,6 +21,7 @@ from app.security.evidence import (
     EvidencePipeline,
     ScanVerdict,
     SignatureScanner,
+    build_evidence_pipeline,
 )
 from tests.conftest import FIELD_PHONE, SERVICE_KEY
 from tests.image_fixtures import image_bytes
@@ -51,6 +60,95 @@ def test_pdf_cdr_rebuilds_pages():
     assert mime == "application/pdf"
     assert extension == ".pdf"
     assert len(reader.pages) == 1
+
+
+def test_pdf_cdr_removes_page_level_active_content():
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=72, height=72)
+    action = DictionaryObject(
+        {
+            NameObject("/S"): NameObject("/JavaScript"),
+            NameObject("/JS"): TextStringObject("app.alert(1)"),
+        }
+    )
+    page[NameObject("/AA")] = DictionaryObject({NameObject("/O"): action})
+    source = BytesIO()
+    writer.write(source)
+
+    clean, _, _ = BasicDisarmer().disarm(source.getvalue(), "application/pdf")
+    reopened = PdfReader(BytesIO(clean)).pages[0]
+
+    assert "/AA" not in reopened
+
+
+def test_pdf_cdr_output_bytes_contain_no_active_content_objects():
+    # Cleanup (ex-#17): deleting references in pass 1 still serialized the
+    # cloned-but-unreferenced objects. The two-pass rebuild must leave no
+    # active-content object anywhere in the output bytes.
+    marker = "CDR-CLEANUP-MARKER"
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=72, height=72)
+    action = DictionaryObject(
+        {
+            NameObject("/S"): NameObject("/JavaScript"),
+            NameObject("/JS"): TextStringObject(f"app.alert('{marker}')"),
+        }
+    )
+    page[NameObject("/AA")] = DictionaryObject({NameObject("/O"): action})
+    annot = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Annot"),
+            NameObject("/Subtype"): NameObject("/Link"),
+            NameObject("/Rect"): ArrayObject(
+                [FloatObject(0), FloatObject(0), FloatObject(10), FloatObject(10)]
+            ),
+            NameObject("/A"): action,
+        }
+    )
+    page[NameObject("/Annots")] = ArrayObject([writer._add_object(annot)])
+    writer.root_object[NameObject("/OpenAction")] = action
+    names = DictionaryObject(
+        {
+            NameObject("/JavaScript"): DictionaryObject(
+                {NameObject("/Names"): ArrayObject([TextStringObject("evil"), action])}
+            )
+        }
+    )
+    writer.root_object[NameObject("/Names")] = names
+    writer.add_attachment("evil.txt", f"payload {marker}".encode())
+    source = BytesIO()
+    writer.write(source)
+
+    clean, _, _ = BasicDisarmer().disarm(source.getvalue(), "application/pdf")
+
+    assert marker.encode() not in clean
+    assert b"/JavaScript" not in clean
+    assert b"/OpenAction" not in clean
+    assert b"/EmbeddedFiles" not in clean
+    assert len(PdfReader(BytesIO(clean)).pages) == 1
+
+
+def test_prod_alias_requires_clamav():
+    settings = SimpleNamespace(
+        clamav_host=None,
+        environment="prod",
+        av_required=True,
+        cdr_max_pixels=40_000_000,
+    )
+    with pytest.raises(RuntimeError, match="CLAMAV_HOST"):
+        build_evidence_pipeline(settings)
+
+
+def test_whitespace_production_environment_requires_clamav():
+    # Cleanup (ex-#26): "production " must not fall back to the dev scanner.
+    settings = SimpleNamespace(
+        clamav_host=None,
+        environment=" production ",
+        av_required=True,
+        cdr_max_pixels=40_000_000,
+    )
+    with pytest.raises(RuntimeError, match="CLAMAV_HOST"):
+        build_evidence_pipeline(settings)
 
 
 def test_pipeline_rejects_eicar():

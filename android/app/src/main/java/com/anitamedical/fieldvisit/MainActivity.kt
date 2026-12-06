@@ -1,5 +1,7 @@
 package com.anitamedical.fieldvisit
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -49,10 +51,27 @@ class MainActivity : ComponentActivity() {
     private val materialViewModel: MaterialViewModel by viewModels()
     private val completionViewModel: CompletionViewModel by viewModels()
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOidcRedirect(intent)
+    }
+
+    /** OIDC browser-flow return: anita://auth/callback?code=...&state=... */
+    private fun handleOidcRedirect(intent: Intent?) {
+        val uri: Uri = intent?.data ?: return
+        if (uri.scheme != "anita" || uri.host != "auth") return
+        val code = uri.getQueryParameter("code").orEmpty()
+        val state = uri.getQueryParameter("state").orEmpty()
+        val container = (application as AnitaApp).container
+        container.oidcRedirects.tryEmit(code to state)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as AnitaApp).container
+        handleOidcRedirect(intent)
         setContent {
             AnitaTheme {
                 Surface(

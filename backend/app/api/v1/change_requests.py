@@ -102,7 +102,7 @@ def decide_change_request(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "change_requests.decision", key, body, settings.idempotency_ttl_hours
+        db, "change_requests.decision", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)

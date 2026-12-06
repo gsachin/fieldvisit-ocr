@@ -16,7 +16,9 @@ class SubmissionCreate(BaseModel):
     message_id: str = Field(min_length=1, max_length=128)
     sender_phone: str = Field(min_length=7, max_length=24)
     kind: SubmissionKind = SubmissionKind.CENTRE
-    ocr_text: str | None = None
+    # Defect #30: bound OCR text (matches the legacy extraction input cap) so
+    # it cannot be stored or prompted unbounded.
+    ocr_text: str | None = Field(default=None, max_length=8000)
     location: LocationIn | None = None
     captured_at: datetime | None = None
 

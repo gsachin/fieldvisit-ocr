@@ -1,0 +1,44 @@
+WP,Workstream,Phase,Deliverable,Owner,Effort,Start,Due,Depends,Acceptance,Traceability
+WP-01,WS0 Governance,M0,OQ-08 system-of-record matrix signed,PO + Finance,S,2026-12-07,2026-12-11,—,All 10 domains have owner/sync/conflict; decision-log entry,OQ-08; 06 §7.3
+WP-02,WS0 Governance,M0,D-06 billing/catalogue funding decision,Business owner + Finance,S,2026-12-07,2026-12-11,—,Billing in/out; e-invoice scope if in; decision-log,D-06; FR-061
+WP-03,WS0 Governance,M0,OQ-ERP-01 finance estate inventory,Anita IT/Finance,S,2026-12-07,2026-12-11,—,Vendor/version/API/residency/contract documented,OQ-ERP-01; IN-09
+WP-04,WS0 Governance,M1,Gate 0 staging deploy + restore + re-score,SRE + TPO,M,2026-12-07,2026-12-22,cloud accounts,Gate 0 GO or NO-GO with remediation owner/date,DR-14; Gate 0
+WP-05,WS0 Governance,M1,"Platform ADRs: gateway, broker, mesh, DB-per-service, realtime, observability, CI/CD",Architect,M,2026-12-07,2026-12-18,—,Signed/conditional ADRs in decision log,DR-01…DR-16; 09 §5–6
+WP-06,WS0 Governance,M1,"Team, budget and RACI approved",Business owner,S,2026-12-07,2026-12-18,"WP-01, WP-02","Named squads, budget, on-call, RACI signed",10 §7–8
+WP-07,WS1 Platform,Phase 0,Gateway + OIDC/JWT/scope policy,Platform,M,2027-01-04,2027-02-12,"WP-05, WP-06",External routes through gateway; auth tests pass,DR-02; DR-04
+WP-08,WS1 Platform,Phase 0,mTLS/SPIFFE service identity,Platform,M,2027-01-04,2027-02-26,WP-05,mTLS enforced; no static production key,DR-03; ADR-004
+WP-09,WS1 Platform,Phase 0,Kafka/MSK + schema registry,Platform/SRE,M,2027-01-04,2027-02-26,"WP-05, WP-13","Topics, schemas, ACLs, DLQ; replay test",DR-08; ADR-005
+WP-10,WS1 Platform,Phase 0,"Redis/ElastiCache for cache, quotas, realtime",SRE,S,2027-01-04,2027-02-05,WP-05,Distributed rate-limit test across replicas,DR-12
+WP-11,WS1 Platform,Phase 0,S3 storage adapter + signed URLs + lifecycle,Backend,M,2027-01-04,2027-02-19,—,Evidence survives pod restart; local fallback kept,DR-10
+WP-12,WS1 Platform,Phase 0,"Service template: Helm, probes, PDB, HPA, outbox, SLO, CI",Platform,M,2027-01-04,2027-03-12,WP-07…WP-11,Hello-world service deploys/rolls back alone,DR-01; 09 §9
+WP-13,WS1 Platform,Phase 0,Per-service DB/schema + migration job + roles,Platform/Backend,M,2027-01-04,2027-02-26,WP-05,No cross-service DB grants; expand/contract migration,DR-09; ADR-007
+WP-14,WS1 Platform,Phase 0,"Observability: OTel collector, Prometheus, Grafana, Tempo, Loki",SRE,M,2027-01-04,2027-03-12,WP-12,Per-service RED + trace + SLO alerts,DR-13; NFR-13
+WP-15,WS1 Platform,Phase 0,OpenAPI security schemes across 12 contracts,Architect/Backend,M,2026-12-14,2027-01-15,WP-07,0/12 → 12/12 contracts declare auth; CI green,DR-04
+WP-16,WS1 Platform,Phase 0,Per-service CI/CD + image signing + SBOM,Platform,M,2027-01-18,2027-03-12,WP-12,One-command deploy/rollback; signed images,09 §9; 09 §6
+WP-17,WS2 INV,R1.2,Part master commercial fields: price/GST/HSN/category/image/barcode/min-level,Backend lead,M,2027-01-18,2027-02-19,WP-01,Migration + API + validation tests,FR-051; GAP-01
+WP-18,WS2 INV,R1.2,"Stock locations, serials, holds, adjustments, negative-stock override",Backend lead,M,2027-02-01,2027-03-05,WP-17,Ledger + override + serial tests,FR-024/025; GAP-02/04
+WP-19,WS2 INV,R1.2,Availability views + barcode lookup API,Backend lead,M,2027-02-15,2027-03-19,"WP-17, WP-18",Barcode ≤1s; availability matches ledger,FR-050/053; GAP-03/10
+WP-20,WS2 INV,R1.2,"Inventory import/dry-run incl. prices, GST, opening stock",Backend lead,M,2027-03-01,2027-03-26,WP-17,Dry-run report + error rows + audit,FR-068; GAP-11
+WP-21,WS3 COM,R1.2,"Quotation model, numbering, status machine",Backend lead,M,2027-02-01,2027-03-05,WP-01,Draft→Issued→Accepted/Rejected/Expired,FR-055; GAP-05
+WP-22,WS3 COM,R1.2,"GST calculation: CGST/SGST/IGST, place of supply, rounding",Backend lead,M,2027-02-08,2027-03-19,WP-21,GST golden tests; totals in paise,FR-055/058; GAP-14
+WP-23,WS3 COM,R1.2,Quotation PDF + delivery log,Backend lead,M,2027-03-01,2027-03-26,"WP-21, WP-22",PDF snapshot; send/resend log,FR-056/058; GAP-05
+WP-24,WS3 COM,R1.2,"Customer PO capture, approval, parts release",Backend lead,L,2027-03-08,2027-04-09,"WP-18, WP-21",PO-linked release E2E; no PO exception path,FR-057; GAP-06
+WP-25,WS3 COM,R1.2,Quotation/PO register with filters,Backend lead,S,2027-04-05,2027-04-16,"WP-21, WP-24",Register matches filters; export ready,FR-059
+WP-26,WS4 CMP,R1.2,Service report PDF + close-job flow,Backend lead,M,2027-03-01,2027-04-16,WP-21,Report PDF + completion gate E2E,FR-063/064; GAP-08
+WP-27,WS4 CMP,R1.2,Verification delivery channel + acknowledgement,Backend lead,S,2027-03-15,2027-04-09,WP-26,Code delivered out-of-band; delivery status recorded,FR-027/067; GAP-15
+WP-28,WS5 Contracts,R1.2,Contract/snapshot/event additions and unblock D-03 events,Architect,M,2027-01-04,2027-04-16,"WP-15, WP-21",All contract CI checks pass,FR-055…FR-059; event registry
+WP-29,WS5 Contracts,R1.2,Consumer-driven contract tests per service,Architect/QA,M,2027-02-01,2027-04-16,WP-28,Pact/schema compatibility report per release,DR-15
+WP-30,WS6 Clients,R1.2,"Dashboard commercial register, inventory view, report download",Dashboard lead,M,2027-02-15,2027-04-09,"WP-17, WP-21, WP-26",Role-gated pages + browser smoke,FR-030/054/059
+WP-31,WS6 Clients,R1.2,"Android quote, barcode, availability, PO capture, offline queue",Android lead,L,2027-02-15,2027-04-23,"WP-19, WP-21, WP-24",Offline replay on device; no lost drafts,FR-053/055/066; GAP-10
+WP-32,WS7 Data,R1.2,Master-data/import dry-run with real client extract,BA/TPO,M,2027-03-01,2027-04-16,WP-20,0 unexplained rows; error rows owned,FR-068; GAP-11
+WP-33,WS7 Data,R1.2,Reconciliation + cutover playbook,TPO,M,2027-03-15,2027-04-23,"WP-24, WP-32",Dual-run/reconciliation criteria signed,OQ-08; 09 §7.3
+WP-34,WS8 Quality,R1.2,"GST/PDF golden tests, negative stock, offline replay",QA,M,2027-02-01,2027-04-30,"WP-22, WP-31",All release-gate tests green,NFR-03/04; 08 §2
+WP-35,WS8 Quality,R1.2,"Security review, DPDP/DPIA update, GPL/legal opinion",Security/Legal,M,2027-02-01,2027-04-30,"WP-11, WP-15",No open high findings; legal sign-off,NFR-01/02; ADR-002/008
+WP-36,WS9 Extraction,Phase 1,"Extract AUD, DOC, NTF services",Platform/Backend,L,2027-04-01,2027-05-28,"WP-12, WP-16",Services own tables; monolith calls via gateway; reconciled,09 §12 Phase 1
+WP-37,WS9 Extraction,Phase 2,"Extract IAM, SUB, MST services",Platform/Backend,L,2027-06-01,2027-07-30,WP-36,Auth/masters served by services; data reconciled,09 §12 Phase 2
+WP-38,WS9 Extraction,Phase 3,"Extract TKT, INV, COM, CMP services",Platform/Backend,XL,2027-08-02,2027-10-29,WP-37,Core flows run as services; saga verified,09 §12 Phase 3
+WP-39,WS9 Extraction,Phase 4,Extract RPT and ERP-CONN,Platform/Backend,L,2027-11-01,2027-12-31,WP-38,Read models fresh; connector idempotent,09 §12 Phase 4
+WP-40,WS10 ERP,Conditional,ERP/finance connector design,Architect/Finance,M,2027-01-04,2027-02-26,"WP-02, WP-03",Signed interface/mapping/reconciliation design,D-06; OQ-08; 09 §7.4
+WP-41,WS10 ERP,Conditional,ERP/finance connector build + reconciliation,Backend/Platform,L,2027-11-01,2027-12-31,"WP-39, WP-40",Invoice exactly-once; reconciliation report,FR-061; 09 §7.4
+WP-42,WS11 Pilot,M4,"Pilot, training, UAT, cutover",PO/QA,M,2027-04-01,2027-04-30,"WP-30, WP-31, WP-34",Pilot exit metrics met; training complete,BRD §13; 08 §6
+WP-43,WS11 Pilot,M4,Hypercare and post-pilot stabilization,TPO/QA,M,2027-05-03,2027-05-28,WP-42,No P1/P2 in 2 weeks; variance <3%,10 §14

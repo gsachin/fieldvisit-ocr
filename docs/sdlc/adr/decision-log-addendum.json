@@ -1,0 +1,98 @@
+{
+  "version": "1.0",
+  "source": "docs/sdlc/adr/README.md",
+  "status": "proposed",
+  "note": "Platform ADRs are outside the P0-01 decision log (14/14 production, 8/8 business) until the ARB signs them. Adding them to architecture/decision_log.json now would change the P0-01 summary; record them separately after sign-off.",
+  "quorum": [
+    "Product Owner",
+    "Architect",
+    "Security lead",
+    "Anita IT representative"
+  ],
+  "decisions": [
+    {
+      "id": "ADR-015",
+      "title": "API Gateway and Edge Security",
+      "status": "proposed",
+      "owner": "Architect, Platform/SRE",
+      "date": "2026-12-05",
+      "file": "docs/sdlc/adr/ADR-015-api-gateway-and-edge-security.md",
+      "decision": "Istio ingress gateway (Gateway API) + AWS WAF; OIDC/JWT, scopes/roles, rate limits, trace propagation; OpenAPI bearerAuth/serviceKey schemes now, OIDC scheme when the IdP lands.",
+      "affected_services": ["GW", "RT", "All services"],
+      "related_findings": ["DR-02", "DR-04"],
+      "acceptance": "All external routes through the gateway; 401/403/429 tests; p95 < 50 ms; signed contracts."
+    },
+    {
+      "id": "ADR-016",
+      "title": "Service Identity and Service Mesh",
+      "status": "proposed",
+      "owner": "Architect, Security, Platform/SRE",
+      "date": "2026-12-05",
+      "file": "docs/sdlc/adr/ADR-016-service-identity-and-mesh.md",
+      "decision": "Istio ambient mesh; SPIFFE identities, automatic mTLS, deny-by-default AuthorizationPolicy, egress allow-list; no static production keys.",
+      "affected_services": ["All services"],
+      "related_findings": ["DR-03", "DR-07"],
+      "acceptance": "mTLS enforced; deny-by-default; no static secret in production; egress allow-list."
+    },
+    {
+      "id": "ADR-017",
+      "title": "Event Backbone and Schema Registry",
+      "status": "proposed",
+      "owner": "Architect, Platform/SRE",
+      "date": "2026-12-05",
+      "file": "docs/sdlc/adr/ADR-017-event-backbone-and-schema-registry.md",
+      "decision": "Amazon MSK Serverless + AWS Glue Schema Registry; CloudEvents 1.0; transactional outbox, DLQ, replay 7 days; backward-transitive schemas.",
+      "affected_services": ["SUB", "MST", "TKT", "INV", "COM", "CMP", "NTF", "AUD", "RPT", "ERP-CONN"],
+      "related_findings": ["DR-08"],
+      "acceptance": "Outbox/replay/DLQ tests; no PII in events; 2x load; schema compatibility enforced."
+    },
+    {
+      "id": "ADR-018",
+      "title": "Database per Service",
+      "status": "proposed",
+      "owner": "Architect, DBA/Platform, Security",
+      "date": "2026-12-05",
+      "file": "docs/sdlc/adr/ADR-018-database-per-service.md",
+      "decision": "Aurora PostgreSQL with a schema + role per service first; physical cluster split on measured triggers (saturation, size, compliance, noisy neighbour); no cross-schema grants or joins.",
+      "affected_services": ["IAM", "MST", "TKT", "INV", "COM", "CMP", "SUB", "DOC", "NTF", "AUD", "RPT", "ERP-CONN"],
+      "related_findings": ["DR-09"],
+      "acceptance": "Private schema/role/migrations per service; restore test; INV split rehearsal."
+    },
+    {
+      "id": "ADR-019",
+      "title": "Realtime Channel",
+      "status": "proposed",
+      "owner": "Architect, Android lead, Platform/SRE",
+      "date": "2026-12-05",
+      "file": "docs/sdlc/adr/ADR-019-realtime-channel.md",
+      "decision": "Centrifugo behind the gateway; short-lived JWT channel tokens, Kafka fan-out, Redis presence, SSE fallback, 5-minute resume.",
+      "affected_services": ["RT", "TKT", "NTF", "COM", "CMP"],
+      "related_findings": ["DR-05"],
+      "acceptance": "Channel ACL; p95 < 2 s; 10k connections; SSE fallback; polling degradation."
+    },
+    {
+      "id": "ADR-020",
+      "title": "Observability and SLO Telemetry",
+      "status": "proposed",
+      "owner": "Architect, SRE, Security",
+      "date": "2026-12-05",
+      "file": "docs/sdlc/adr/ADR-020-observability.md",
+      "decision": "OTel Collector to Amazon Managed Prometheus, Managed Grafana, X-Ray and CloudWatch Logs; RED/USE metrics, trace correlation, SLO burn alerts.",
+      "affected_services": ["All services"],
+      "related_findings": ["DR-13"],
+      "acceptance": "Per-service RED/traces/logs; SLO alerts; no PII; collector failure degradation."
+    },
+    {
+      "id": "ADR-021",
+      "title": "Deployment and CI/CD",
+      "status": "proposed",
+      "owner": "Architect, Platform/SRE",
+      "date": "2026-12-05",
+      "file": "docs/sdlc/adr/ADR-021-deployment-and-cicd.md",
+      "decision": "EKS + Helm + Argo CD + Argo Rollouts; one chart per service, signed images, canary/rollback, expand/contract migrations.",
+      "affected_services": ["All services"],
+      "related_findings": ["DR-01", "DR-11", "DR-15"],
+      "acceptance": "Standalone deploy/rollback per service; canary auto-rollback; contract/security gates."
+    }
+  ]
+}

@@ -293,7 +293,10 @@ def dashboard_check(root: Path, cfg: dict) -> tuple[list[str], list[str], int]:
     violations: list[str] = []
     baselined: list[str] = []
     for path in files:
-        rel = str(path.relative_to(root))
+        # POSIX separators on every platform: the zone/rule logic below is
+        # written in terms of "app/...", and str(Path) yields backslashes
+        # on Windows, which silently disabled every dashboard layer rule.
+        rel = path.relative_to(root).as_posix()
         zone = dashboard_zone(rel)
         text = path.read_text(encoding="utf-8")
         is_client = '"use client"' in text[:250]

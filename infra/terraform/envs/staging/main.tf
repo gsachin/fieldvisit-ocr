@@ -52,5 +52,6 @@ module "stack" {
   admin_cidrs                 = var.admin_cidrs
   log_retention_days          = var.log_retention_days
   security_log_retention_days = var.security_log_retention_days
+  enable_pod_identity         = var.enable_pod_identity
   tags                        = var.tags
 }

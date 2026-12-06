@@ -17,6 +17,13 @@ backend:
   port: 8010
   secretName: anita-backend-secrets
   env: {}
+  storage:
+    backend: local
+    s3Bucket: ""
+    s3Region: ap-south-1
+    s3Prefix: evidence
+    s3KmsKeyId: ""
+    s3PresignExpiresSeconds: 300
   migration:
     enabled: true
     command:

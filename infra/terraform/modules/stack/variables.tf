@@ -156,6 +156,54 @@ variable "security_log_retention_days" {
   type = number
 }
 
+variable "enable_eventing" {
+  description = "Create MSK Serverless and the Glue schema registry"
+  type        = bool
+  default     = false
+}
+
+variable "enable_cache" {
+  description = "Create ElastiCache Redis"
+  type        = bool
+  default     = false
+}
+
+variable "enable_pod_identity" {
+  description = "Install the EKS Pod Identity Agent and grant the backend access to the evidence bucket"
+  type        = bool
+  default     = false
+}
+
+variable "backend_namespace" {
+  description = "Kubernetes namespace of the backend service account"
+  type        = string
+  default     = "anita"
+}
+
+variable "backend_service_account" {
+  description = "Kubernetes service account used by the backend"
+  type        = string
+  default     = "anita"
+}
+
+variable "evidence_key_prefix" {
+  description = "S3 key prefix the backend may access (must match S3_PREFIX)"
+  type        = string
+  default     = "evidence"
+}
+
+variable "redis_node_type" {
+  description = "ElastiCache node type"
+  type        = string
+  default     = "cache.t4g.micro"
+}
+
+variable "redis_num_cache_clusters" {
+  description = "Redis cache clusters (2+ enables Multi-AZ)"
+  type        = number
+  default     = 2
+}
+
 variable "tags" {
   type = map(string)
 }

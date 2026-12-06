@@ -17,7 +17,18 @@ module "data" {
   name                     = var.name
   environment              = var.environment
   private_subnet_ids       = module.network.private_subnet_ids
+  vpc_id                   = module.network.vpc_id
+  app_security_group_id    = module.network.app_security_group_id
   db_security_group_id     = module.network.db_security_group_id
+  enable_eventing          = var.enable_eventing
+  enable_cache             = var.enable_cache
+  enable_evidence_access   = var.enable_pod_identity
+  eks_cluster_name         = module.platform.cluster_name
+  backend_namespace        = var.backend_namespace
+  backend_service_account  = var.backend_service_account
+  evidence_key_prefix      = var.evidence_key_prefix
+  redis_node_type          = var.redis_node_type
+  redis_num_cache_clusters = var.redis_num_cache_clusters
   db_instance_class        = var.db_instance_class
   db_allocated_storage     = var.db_allocated_storage
   db_max_allocated_storage = var.db_max_allocated_storage
@@ -48,6 +59,7 @@ module "platform" {
   node_max_size          = var.node_max_size
   endpoint_public_access = var.endpoint_public_access
   admin_cidrs            = var.admin_cidrs
+  enable_pod_identity    = var.enable_pod_identity
   tags                   = var.tags
 }
 

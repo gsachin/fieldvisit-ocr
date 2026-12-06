@@ -89,9 +89,18 @@ accounts should start in `pending_verification` instead of active.
 ## Owner verification
 
 `POST /v1/tickets/{id}/verification` returns a six-digit code once to the signed-in field user,
-who shows it to the centre owner and enters it back. Only an HMAC of the code is stored; it is
-never written to audit or the outbox. Codes expire after `VERIFICATION_TTL_MINUTES` and lock after
-`VERIFICATION_MAX_ATTEMPTS`. Replace the pilot delivery with SMS or push before production.
+who shows it to the centre owner and enters it back. Only an HMAC of the code is stored; the
+plaintext code is never written to audit, logs or the outbox. Codes expire after
+`VERIFICATION_TTL_MINUTES` and lock after `VERIFICATION_MAX_ATTEMPTS`.
+
+With `VERIFICATION_EXPOSE_CODE=false` (required in production) the code is instead delivered to
+the centre contact (D-04): it is AES-GCM-encrypted onto a `verification_code_customer` outbox
+row — ciphertext only, purged by the dispatcher on any terminal status — and the API returns
+`delivery="customer_sms"` plus a masked recipient and delivery status, never the code or the
+full phone number. Centres with no reachable phone get `409 NO_CUSTOMER_CONTACT` and no code is
+issued. Send due rows with `python -m app.cli dispatch-notifications`; the channel is selected
+by `VERIFICATION_DELIVERY_CHANNEL` (`none` queued-only, `log` local/staging fake, `sms` Phase 1
+provider). See `docs/sdlc/24-d04-customer-code-delivery-scope.md`.
 
 ## Legacy endpoints (frozen)
 
@@ -244,7 +253,7 @@ Copy `.env.example` to `.env`. The main values:
 | `MAX_CONCURRENT` | `2` | Model calls allowed at once |
 | `RATE_LIMIT_PER_MINUTE` | `30` | Per token/IP, in-memory for one worker |
 | `VERIFICATION_TTL_MINUTES` | `15` | Owner-code lifetime |
-| `VERIFICATION_MAX_ATTEMPTS` | `3` | Failed attempts before lockout |
+| `VERIFICATION_MAX_ATTEMPTS` | `5` | Failed attempts before lockout (ADR-013) |
 | `DATA_DIR` | `data` | SQLite visit store location |
 
 ## Pointing at a local model

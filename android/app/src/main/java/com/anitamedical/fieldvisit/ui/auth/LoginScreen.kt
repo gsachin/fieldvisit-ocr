@@ -13,13 +13,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import com.anitamedical.fieldvisit.ui.components.AnitaCard
 import com.anitamedical.fieldvisit.ui.components.AnitaTextField
 import com.anitamedical.fieldvisit.ui.components.BrandMark
@@ -30,6 +33,8 @@ import com.anitamedical.fieldvisit.ui.components.WarningBanner
 @Composable
 fun LoginScreen(viewModel: LoginViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -80,6 +85,26 @@ fun LoginScreen(viewModel: LoginViewModel = viewModel()) {
                     WarningBanner(state.error.orEmpty())
                 }
                 Spacer(Modifier.height(16.dp))
+                if (state.oidcEnabled) {
+                    PrimaryButton(
+                        text = "Sign in with identity provider",
+                        onClick = {
+                            scope.launch {
+                                val url = viewModel.prepareOidcLogin()
+                                if (url != null) {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(url),
+                                        ),
+                                    )
+                                }
+                            }
+                        },
+                        loading = state.loading,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
                 PrimaryButton(
                     text = "Sign in",
                     onClick = viewModel::signIn,

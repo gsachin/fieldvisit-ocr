@@ -5,7 +5,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.errors import AppError, conflict, forbidden, not_found, validation_error
@@ -27,6 +28,13 @@ from app.db.models.enums import (
     RoleCode,
 )
 from app.api_schemas.centres import ProposalCreate, UpdateRequestCreate
+from app.finance.gst import (
+    gstin_state_code,
+    is_valid_pan,
+    mask_pan,
+    normalize_gstin,
+    normalize_pan,
+)
 from app.services import audit, identity, notifications
 
 ALLOWED_UPDATE_FIELDS = {
@@ -37,7 +45,87 @@ ALLOWED_UPDATE_FIELDS = {
     "phones",
     "services",
     "working_hours",
+    "gstin",
+    "pan",
 }
+_STRING_LIMITS = {
+    "centre_name": 200,
+    "centre_code": 60,
+    "owner_name": 200,
+    "contact_name": 200,
+    "working_hours": 200,
+    "gstin": 15,
+    "pan": 10,
+}
+
+
+def _validate_update_changes(changes: dict[str, Any]) -> None:
+    errors: list[dict[str, str]] = []
+    for field, value in changes.items():
+        if field not in ALLOWED_UPDATE_FIELDS:
+            continue
+        if field in {"phones", "services"}:
+            if not isinstance(value, list) or any(
+                not isinstance(item, str) for item in value
+            ):
+                errors.append(
+                    {"field": field, "message": "Use a list of text values."}
+                )
+                continue
+            limit = 10 if field == "phones" else 100
+            if len(value) > limit:
+                errors.append(
+                    {"field": field, "message": f"Use at most {limit} values."}
+                )
+            elif any(not item.strip() for item in value):
+                errors.append(
+                    {"field": field, "message": "Values cannot be blank."}
+                )
+            elif any(len(item) > 120 for item in value):
+                errors.append(
+                    {"field": field, "message": "Each value must be 120 characters or fewer."}
+                )
+            continue
+        if value is not None and not isinstance(value, str):
+            errors.append({"field": field, "message": "Use a text value."})
+            continue
+        if field == "centre_name" and isinstance(value, str) and not value.strip():
+            errors.append({"field": field, "message": "Centre name cannot be blank."})
+            continue
+        limit = _STRING_LIMITS.get(field, 200)
+        if isinstance(value, str) and len(value.strip()) > limit:
+            errors.append(
+                {"field": field, "message": f"Use {limit} characters or fewer."}
+            )
+            continue
+        # MOD-04: customer tax identity is format-validated when supplied.
+        if field == "gstin" and isinstance(value, str) and value.strip():
+            if gstin_state_code(value) is None:
+                errors.append(
+                    {"field": field, "message": "Enter a valid 15-character GSTIN."}
+                )
+        if field == "pan" and isinstance(value, str) and value.strip():
+            if not is_valid_pan(value):
+                errors.append(
+                    {"field": field, "message": "Enter a valid 10-character PAN."}
+                )
+    if errors:
+        raise validation_error("Some fields have an invalid value.", fields=errors)
+
+
+def _required_missing_after_update(
+    centre: Centre,
+    changes: dict[str, Any],
+    address_changes: dict[str, Any],
+    mandatory_fields: set[str],
+) -> list[str]:
+    centre_values = {**_centre_values(centre), **changes}
+    address_values = {**_address_values(centre.address), **address_changes}
+    return _mandatory_missing(
+        {"centre": centre_values, "address": address_values}, mandatory_fields
+    )
+
+
 REVIEWER_ROLES = {
     RoleCode.MASTER_DATA_ADMIN.value,
     RoleCode.REPORTING_MANAGER.value,
@@ -63,12 +151,48 @@ def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         ) from exc
 
 
+def _mask_tax_ids(values: Any) -> Any:
+    """Deep-copy change-request payloads with PAN masked (MOD-04 §5).
+
+    Stored proposed values keep the raw PAN (needed to apply on approval),
+    but every API serialization and audit copy goes through here so the
+    full PAN never leaves via responses or audit_log.
+    """
+    if isinstance(values, dict):
+        masked: dict[str, Any] = {}
+        for key, value in values.items():
+            if key == "pan":
+                masked["pan_masked"] = mask_pan(value if isinstance(value, str) else None)
+                masked["pan_present"] = bool(value)
+            else:
+                masked[key] = _mask_tax_ids(value)
+        return masked
+    if isinstance(values, list):
+        return [_mask_tax_ids(item) for item in values]
+    return values
+
+
+def _validate_tax_ids(centre_data: dict[str, Any]) -> None:
+    errors: list[dict[str, str]] = []
+    gstin = centre_data.get("gstin")
+    if gstin and gstin_state_code(str(gstin)) is None:
+        errors.append({"field": "gstin", "message": "Enter a valid 15-character GSTIN."})
+    pan = centre_data.get("pan")
+    if pan and not is_valid_pan(str(pan)):
+        errors.append({"field": "pan", "message": "Enter a valid 10-character PAN."})
+    if errors:
+        raise validation_error("Some fields have an invalid value.", fields=errors)
+
+
 def _centre_values(centre: Centre) -> dict[str, Any]:
     return {
         "centre_name": centre.centre_name,
         "centre_code": centre.centre_code,
         "owner_name": centre.owner_name,
         "contact_name": centre.contact_name,
+        "gstin": centre.gstin,
+        "pan_masked": mask_pan(centre.pan),
+        "pan_present": centre.pan is not None,
         "phones": list(centre.phones or []),
         "services": list(centre.services or []),
         "working_hours": centre.working_hours,
@@ -100,6 +224,8 @@ def serialize_centre(centre: Centre) -> dict[str, Any]:
         "centre_code": centre.centre_code,
         "owner_name": centre.owner_name,
         "contact_name": centre.contact_name,
+        "gstin": centre.gstin,
+        "pan_masked": mask_pan(centre.pan),
         "phones": list(centre.phones or []),
         "services": list(centre.services or []),
         "working_hours": centre.working_hours,
@@ -137,8 +263,8 @@ def serialize_request(request: CentreChangeRequest, db: Session | None = None) -
         "centre_id": request.centre_id,
         "kind": request.kind.value,
         "status": request.status.value,
-        "previous_values": request.previous_values,
-        "proposed_values": request.proposed_values,
+        "previous_values": _mask_tax_ids(request.previous_values),
+        "proposed_values": _mask_tax_ids(request.proposed_values),
         "reason": request.reason,
         "requester_user_id": request.requester_user_id,
         "requester_name": requester.name if requester is not None else None,
@@ -185,8 +311,12 @@ def create_proposal(
             allowed_actions=["extract_submission"],
         )
 
+    _validate_tax_ids(payload.centre.model_dump(mode="json"))
+    proposed_centre = payload.centre.model_dump(mode="json")
+    proposed_centre["gstin"] = normalize_gstin(proposed_centre.get("gstin"))
+    proposed_centre["pan"] = normalize_pan(proposed_centre.get("pan"))
     proposed: dict[str, Any] = {
-        "centre": payload.centre.model_dump(mode="json"),
+        "centre": proposed_centre,
         "address": payload.address.model_dump(mode="json"),
     }
     if payload.location is not None:
@@ -216,7 +346,7 @@ def create_proposal(
         entity_id=request.id,
         action="change_request.created",
         actor_user_id=actor.id,
-        after={"kind": request.kind.value, "proposed_values": proposed},
+        after={"kind": request.kind.value, "proposed_values": _mask_tax_ids(proposed)},
         request_id=request_id,
     )
     db.commit()
@@ -280,11 +410,31 @@ def get_centre(db: Session, centre_id: uuid.UUID) -> Centre:
     return centre
 
 
+def resolve_customer_contact_phone(db: Session, centre_id: uuid.UUID) -> str | None:
+    """First reachable customer phone for a centre, normalized, or None.
+
+    Shared by feedback delivery (defect #15) and customer verification-code
+    delivery (D-04). Centre phones are unverified free-form data, so the
+    first value that normalizes wins; callers must not let the field
+    engineer override the recipient at completion time.
+    """
+    centre = db.get(Centre, centre_id)
+    if centre is None:
+        return None
+    for raw in centre.phones or []:
+        try:
+            return identity.normalize_phone(str(raw))
+        except ValueError:
+            continue
+    return None
+
+
 def create_update_request(
     db: Session,
     centre: Centre,
     payload: UpdateRequestCreate,
     actor: User,
+    mandatory_fields: set[str],
     request_id: str | None = None,
 ) -> CentreChangeRequest:
     unknown = sorted(set(payload.changes) - ALLOWED_UPDATE_FIELDS)
@@ -295,14 +445,29 @@ def create_update_request(
         )
     if not payload.changes and payload.address is None:
         raise validation_error("Provide at least one change or an address.")
+    _validate_update_changes(payload.changes)
+    # Only fields the caller actually provided participate (PATCH semantics):
+    # omitted address fields keep their current values instead of being
+    # merged/applied as nulls (cleanup ex-#4).
+    address_changes = (
+        payload.address.model_dump(mode="json", exclude_unset=True)
+        if payload.address is not None
+        else {}
+    )
+    missing = _required_missing_after_update(
+        centre, payload.changes, address_changes, mandatory_fields
+    )
+    if missing:
+        raise _mandatory_error(missing)
 
     previous = {
         "centre": _centre_values(centre),
         "address": _address_values(centre.address),
+        "centre_version": centre.version,
     }
     proposed: dict[str, Any] = {"changes": payload.changes}
     if payload.address is not None:
-        proposed["address"] = payload.address.model_dump(mode="json")
+        proposed["address"] = address_changes
 
     request = CentreChangeRequest(
         centre_id=centre.id,
@@ -321,7 +486,7 @@ def create_update_request(
         entity_id=request.id,
         action="change_request.created",
         actor_user_id=actor.id,
-        after={"kind": request.kind.value, "proposed_values": proposed},
+        after={"kind": request.kind.value, "proposed_values": _mask_tax_ids(proposed)},
         request_id=request_id,
     )
     db.commit()
@@ -399,9 +564,39 @@ def _apply_update(centre: Centre, changes: dict[str, Any]) -> None:
             continue
         if field in {"phones", "services"}:
             value = [str(item) for item in value] if isinstance(value, list) else []
-        if field == "centre_code" and not value:
-            value = None
+        if field == "centre_code":
+            value = value.strip() if isinstance(value, str) else value
+            if not value:
+                value = None
+        if field == "gstin":
+            value = normalize_gstin(value if isinstance(value, str) else None)
+        if field == "pan":
+            value = normalize_pan(value if isinstance(value, str) else None)
         setattr(centre, field, value)
+
+
+def _normalized_centre_code(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    return value.strip() or None
+
+
+def _assert_centre_code_available(
+    db: Session, code: str | None, *, exclude_centre_id: uuid.UUID | None = None
+) -> None:
+    """Reject a duplicate centre_code with a 409 instead of a DB 500 (#5)."""
+
+    if code is None:
+        return
+    stmt = select(Centre).where(func.lower(Centre.centre_code) == code.casefold())
+    if exclude_centre_id is not None:
+        stmt = stmt.where(Centre.id != exclude_centre_id)
+    if db.scalar(stmt) is not None:
+        raise conflict(
+            "CENTRE_CODE_EXISTS",
+            "A centre with this centre code already exists.",
+            allowed_actions=["correct_centre_code"],
+        )
 
 
 def decide(
@@ -415,6 +610,15 @@ def decide(
     request_id: str | None = None,
 ) -> tuple[CentreChangeRequest, uuid.UUID | None]:
     _assert_reviewer(db, reviewer)
+    # Defect #19: lock the request row so concurrent decisions serialize;
+    # the second caller re-reads PENDING only after the first commits.
+    locked = db.scalar(
+        select(CentreChangeRequest)
+        .where(CentreChangeRequest.id == request.id)
+        .with_for_update()
+    )
+    if locked is not None:
+        request = locked
     if request.status != ChangeRequestStatus.PENDING:
         raise conflict(
             "INVALID_STATE_TRANSITION",
@@ -437,8 +641,11 @@ def decide(
             if missing:
                 raise _mandatory_error(missing)
             centre_data = proposed.get("centre") or {}
+            _validate_tax_ids(centre_data)
             address_data = proposed.get("address") or {}
             location = proposed.get("location") or {}
+            centre_code = _normalized_centre_code(centre_data.get("centre_code"))
+            _assert_centre_code_available(db, centre_code)
 
             address = Address(
                 line1=address_data.get("line1") or "",
@@ -459,9 +666,11 @@ def decide(
 
             centre = Centre(
                 centre_name=centre_data.get("centre_name") or "",
-                centre_code=centre_data.get("centre_code"),
+                centre_code=centre_code,
                 owner_name=centre_data.get("owner_name"),
                 contact_name=centre_data.get("contact_name"),
+                gstin=normalize_gstin(centre_data.get("gstin")),
+                pan=normalize_pan(centre_data.get("pan")),
                 phones=centre_data.get("phones") or [],
                 address=address,
                 latitude=location.get("latitude"),
@@ -474,7 +683,15 @@ def decide(
                 approved_by=reviewer.id,
             )
             db.add(centre)
-            db.flush()
+            try:
+                db.flush()
+            except IntegrityError:
+                db.rollback()
+                raise conflict(
+                    "CENTRE_CODE_EXISTS",
+                    "A centre with this centre code already exists.",
+                    allowed_actions=["correct_centre_code"],
+                ) from None
             center_id = centre.id
             request.centre_id = centre.id
             audit.record(
@@ -487,9 +704,35 @@ def decide(
                 request_id=request_id,
             )
         elif request.kind == ChangeRequestKind.UPDATE:
-            centre = db.get(Centre, request.centre_id) if request.centre_id else None
+            centre = (
+                db.scalar(
+                    select(Centre)
+                    .where(Centre.id == request.centre_id)
+                    .with_for_update()
+                )
+                if request.centre_id
+                else None
+            )
             if centre is None:
                 raise not_found("Centre")
+            # Defect #29: a request created against an older centre version
+            # must not silently overwrite a later approved change.
+            expected_version = (request.previous_values or {}).get("centre_version")
+            if expected_version is not None and int(expected_version) != centre.version:
+                raise conflict(
+                    "STALE_CHANGE_REQUEST",
+                    "This centre has changed since the request was created. Review the current version and create a new request.",
+                    allowed_actions=["view_centre", "create_update_request"],
+                )
+            changes_preview = request.proposed_values.get("changes") or {}
+            effective_code = (
+                _normalized_centre_code(changes_preview.get("centre_code"))
+                if "centre_code" in changes_preview
+                else _normalized_centre_code(centre.centre_code)
+            )
+            _assert_centre_code_available(
+                db, effective_code, exclude_centre_id=centre.id
+            )
             before_snapshot = {
                 "centre": _centre_values(centre),
                 "address": _address_values(centre.address),
@@ -497,7 +740,7 @@ def decide(
             changes = request.proposed_values.get("changes") or {}
             _apply_update(centre, changes)
             address_data = request.proposed_values.get("address")
-            if isinstance(address_data, dict):
+            if isinstance(address_data, dict) and address_data:
                 for field in (
                     "line1",
                     "line2",
@@ -511,10 +754,23 @@ def decide(
                     if field in address_data:
                         setattr(centre.address, field, address_data.get(field))
                 centre.address.verification_status = AddressVerification.CONFIRMED
+            missing = _required_missing_after_update(
+                centre, {}, {}, mandatory_fields
+            )
+            if missing:
+                raise _mandatory_error(missing)
             centre.version += 1
             centre.approved_at = datetime.now(timezone.utc)
             centre.approved_by = reviewer.id
-            db.flush()
+            try:
+                db.flush()
+            except IntegrityError:
+                db.rollback()
+                raise conflict(
+                    "CENTRE_CODE_EXISTS",
+                    "A centre with this centre code already exists.",
+                    allowed_actions=["correct_centre_code"],
+                ) from None
             audit.record(
                 db,
                 entity="centre",

@@ -1,6 +1,19 @@
 """Import every model so SQLAlchemy metadata and Alembic autogenerate see them."""
 
+from app.db.models.commercial import (
+    CommercialDeliveryEvent,
+    CommercialOutboxEvent,
+    CommercialRelease,
+    PartsRelease,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    Quotation,
+    QuotationLine,
+    QuotationNumberCounter,
+)
 from app.db.models.control import (
+    ApprovalDecision,
+    ApprovalDelegation,
     ApprovalRule,
     AuditLog,
     IdempotencyKey,
@@ -34,7 +47,13 @@ from app.db.models.master import (
     Equipment,
     EquipmentModel,
 )
-from app.db.models.service import ServiceType, Ticket, TicketEvent, VerificationCode
+from app.db.models.service import (
+    ServiceReport,
+    ServiceType,
+    Ticket,
+    TicketEvent,
+    VerificationCode,
+)
 
 __all__ = [
     "AddressSource",
@@ -54,11 +73,22 @@ __all__ = [
     "SubmissionStatus",
     "TicketStatus",
     "UserStatus",
+    "ApprovalDecision",
+    "ApprovalDelegation",
     "ApprovalRule",
     "Attachment",
     "AuditLog",
     "Centre",
     "CentreChangeRequest",
+    "CommercialDeliveryEvent",
+    "CommercialOutboxEvent",
+    "CommercialRelease",
+    "PartsRelease",
+    "PurchaseOrder",
+    "PurchaseOrderLine",
+    "Quotation",
+    "QuotationLine",
+    "QuotationNumberCounter",
     "Equipment",
     "EquipmentModel",
     "IdempotencyKey",
@@ -66,6 +96,7 @@ __all__ = [
     "Material",
     "NotificationOutbox",
     "Role",
+    "ServiceReport",
     "ServiceType",
     "Submission",
     "Team",

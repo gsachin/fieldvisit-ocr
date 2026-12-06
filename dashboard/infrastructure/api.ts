@@ -1,7 +1,99 @@
+import { SignJWT } from "jose";
+import { cookies } from "next/headers";
+
+import { IDP_TOKEN_COOKIE } from "@/infrastructure/oidc";
+
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://127.0.0.1:8010";
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY ?? "";
 const BFF_IDENTITY_MODE = process.env.BFF_IDENTITY_MODE ?? "service_key";
-const WORKLOAD_IDENTITY_TOKEN = process.env.WORKLOAD_IDENTITY_TOKEN ?? "";
+const WORKLOAD_IDENTITY_SECRET = process.env.WORKLOAD_IDENTITY_SECRET ?? "";
+const WORKLOAD_IDENTITY_ISSUER = process.env.WORKLOAD_IDENTITY_ISSUER ?? "anita-bff";
+const WORKLOAD_IDENTITY_AUDIENCE = process.env.WORKLOAD_IDENTITY_AUDIENCE ?? "anita-api";
+const WORKLOAD_IDENTITY_SUBJECT = process.env.WORKLOAD_IDENTITY_SUBJECT ?? "dashboard-bff";
+
+const WORKLOAD_TOKEN_TTL_MS = 5 * 60_000;
+// OIDC/JWKS mode (ADR-004 step): when a token URL is configured the BFF
+// obtains IdP-issued client-credentials tokens instead of self-minting
+// HS256. The IdP access-token lifetime must be <= 15 minutes (backend cap).
+const WORKLOAD_OIDC_TOKEN_URL = process.env.WORKLOAD_OIDC_TOKEN_URL ?? "";
+const WORKLOAD_OIDC_CLIENT_ID = process.env.WORKLOAD_OIDC_CLIENT_ID ?? "";
+const WORKLOAD_OIDC_CLIENT_SECRET = process.env.WORKLOAD_OIDC_CLIENT_SECRET ?? "";
+const WORKLOAD_OIDC_AUDIENCE = process.env.WORKLOAD_OIDC_AUDIENCE ?? WORKLOAD_IDENTITY_AUDIENCE;
+let cachedWorkloadToken: { value: string; expiresAtMs: number } | null = null;
+
+async function fetchOidcToken(): Promise<string> {
+  if (!WORKLOAD_OIDC_CLIENT_ID || !WORKLOAD_OIDC_CLIENT_SECRET) {
+    throw new ApiError(
+      "The BFF OIDC client credentials are not available.",
+      503,
+      "BFF_IDENTITY_UNAVAILABLE",
+    );
+  }
+  const basic = Buffer.from(
+    `${WORKLOAD_OIDC_CLIENT_ID}:${WORKLOAD_OIDC_CLIENT_SECRET}`,
+  ).toString("base64");
+  const response = await fetch(WORKLOAD_OIDC_TOKEN_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${basic}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+    },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      audience: WORKLOAD_OIDC_AUDIENCE,
+    }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new ApiError(
+      "The identity provider did not issue a workload token.",
+      503,
+      "BFF_IDENTITY_UNAVAILABLE",
+    );
+  }
+  const data = (await response.json()) as { access_token?: string; expires_in?: number };
+  if (!data.access_token) {
+    throw new ApiError(
+      "The identity provider response had no access token.",
+      503,
+      "BFF_IDENTITY_UNAVAILABLE",
+    );
+  }
+  const ttlMs = Math.min((data.expires_in ?? 300) * 1000, WORKLOAD_TOKEN_TTL_MS);
+  cachedWorkloadToken = { value: data.access_token, expiresAtMs: Date.now() + ttlMs };
+  return data.access_token;
+}
+
+// Cleanup (ex-#36): mint a fresh short-lived workload JWT in-process instead
+// of presenting a static pre-minted token, so the credential rotates
+// automatically and never outlives the backend's 15-minute lifetime cap.
+async function workloadToken(): Promise<string> {
+  const now = Date.now();
+  if (cachedWorkloadToken && cachedWorkloadToken.expiresAtMs > now + 30_000) {
+    return cachedWorkloadToken.value;
+  }
+  if (WORKLOAD_OIDC_TOKEN_URL) {
+    return fetchOidcToken();
+  }
+  if (!WORKLOAD_IDENTITY_SECRET) {
+    throw new ApiError(
+      "The BFF workload identity secret is not available.",
+      503,
+      "BFF_IDENTITY_UNAVAILABLE",
+    );
+  }
+  const value = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setSubject(WORKLOAD_IDENTITY_SUBJECT)
+    .setIssuer(WORKLOAD_IDENTITY_ISSUER)
+    .setAudience(WORKLOAD_IDENTITY_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(new TextEncoder().encode(WORKLOAD_IDENTITY_SECRET));
+  cachedWorkloadToken = { value, expiresAtMs: now + WORKLOAD_TOKEN_TTL_MS };
+  return value;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -43,20 +135,17 @@ async function toApiError(response: Response): Promise<ApiError> {
   }
 }
 
-function headers(actorId?: string, json = false): HeadersInit {
+async function headers(actorId?: string, json = false): Promise<HeadersInit> {
   const result: Record<string, string> = {
     Accept: "application/json",
   };
   if (BFF_IDENTITY_MODE === "workload_identity") {
-    if (!WORKLOAD_IDENTITY_TOKEN) {
-      throw new ApiError(
-        "The BFF workload identity token is not available.",
-        503,
-        "BFF_IDENTITY_UNAVAILABLE",
-      );
-    }
-    result.Authorization = `Bearer ${WORKLOAD_IDENTITY_TOKEN}`;
+    result.Authorization = `Bearer ${await workloadToken()}`;
     if (actorId) result["X-Actor-Id"] = actorId;
+    // Present-both (ADR-003 Phase 1): forward the signed-in user's IdP
+    // access token so the backend derives the actor from verified claims.
+    const idpToken = (await cookies()).get(IDP_TOKEN_COOKIE)?.value;
+    if (idpToken) result["X-User-Token"] = idpToken;
   } else {
     result["X-Service-Key"] = SERVICE_API_KEY;
     if (actorId) result["X-Actor-Phone"] = actorId;
@@ -86,11 +175,11 @@ async function request<T>(
   return (await response.json()) as T;
 }
 
-export function apiGet<T>(path: string, actorId?: string): Promise<T> {
-  return request<T>(path, { method: "GET", headers: headers(actorId) });
+export async function apiGet<T>(path: string, actorId?: string): Promise<T> {
+  return request<T>(path, { method: "GET", headers: await headers(actorId) });
 }
 
-export function apiPost<T>(
+export async function apiPost<T>(
   path: string,
   body: unknown,
   actorId?: string,
@@ -100,14 +189,14 @@ export function apiPost<T>(
   if (idempotencyKey) extra["Idempotency-Key"] = idempotencyKey;
   return request<T>(path, {
     method: "POST",
-    headers: { ...headers(actorId, true), ...extra },
+    headers: { ...(await headers(actorId, true)), ...extra },
     body: JSON.stringify(body),
   });
 }
 
 export async function fetchAttachmentContent(id: string): Promise<Response> {
   const response = await fetch(`${API_BASE_URL}/v1/attachments/${id}/content`, {
-    headers: headers(),
+    headers: await headers(),
     cache: "no-store",
   });
   if (!response.ok) throw await toApiError(response);

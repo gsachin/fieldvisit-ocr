@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Integer,
     Numeric,
     String,
     Text,
@@ -41,11 +42,23 @@ class Material(TimestampMixin, Base):
     unit: Mapped[str] = mapped_column(String(20), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     default_stock_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    unit_price_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # MOD-04 master-data (D-05 extract fills these; nullable until then).
+    hsn_sac: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    gst_rate_bp: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    part_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    barcode: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
 
 class InventoryTransaction(TimestampMixin, Base):
     __tablename__ = "inventory_transactions"
-    __table_args__ = (CheckConstraint("quantity > 0", name="ck_inventory_quantity_positive"),)
+    # Signed ledger (#32): only adjustments may carry a negative quantity.
+    __table_args__ = (
+        CheckConstraint(
+            "quantity <> 0 AND (quantity > 0 OR transaction_type = 'adjustment')",
+            name="ck_inventory_quantity_positive",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     material_id: Mapped[uuid.UUID] = mapped_column(
@@ -77,3 +90,8 @@ class InventoryTransaction(TimestampMixin, Base):
     )
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     stock_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # MOD-04 Slice C: the approved parts release this consumption draws on
+    # (negative-signed quantities only; legacy-gate transactions stay NULL).
+    parts_release_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("parts_releases.id", ondelete="SET NULL"), nullable=True
+    )

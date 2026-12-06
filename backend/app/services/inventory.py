@@ -12,8 +12,10 @@ from app.api.errors import conflict, not_found, validation_error
 from app.api_schemas.inventory import MaterialCreate, MaterialTxnCreate
 from app.db.models import (
     Attachment,
+    CommercialRelease,
     InventoryTransaction,
     Material,
+    PartsRelease,
     Ticket,
     TicketEvent,
     User,
@@ -34,7 +36,7 @@ MATERIAL_TICKET_STATUSES = {
     TicketStatus.AWAITING_INFORMATION,
 }
 # Quantities are signed in the ledger. Used, damaged and replacement stock leave
-# the store; returns and positive adjustments add stock.
+# the store; returns add stock; adjustments carry their signed quantity (BR-15).
 NEGATIVE_TYPES = {
     InventoryTxnType.USED,
     InventoryTxnType.DAMAGED,
@@ -50,6 +52,11 @@ def serialize_material(row: Material) -> dict[str, Any]:
         "unit": row.unit,
         "active": row.active,
         "default_stock_location": row.default_stock_location,
+        "unit_price_minor": row.unit_price_minor,
+        "hsn_sac": row.hsn_sac,
+        "gst_rate_bp": row.gst_rate_bp,
+        "part_number": row.part_number,
+        "barcode": row.barcode,
     }
 
 
@@ -100,6 +107,11 @@ def create_material(
         unit=payload.unit.strip(),
         active=payload.active,
         default_stock_location=(payload.default_stock_location or "").strip() or None,
+        unit_price_minor=payload.unit_price_minor,
+        hsn_sac=(payload.hsn_sac or "").strip() or None,
+        gst_rate_bp=payload.gst_rate_bp,
+        part_number=(payload.part_number or "").strip() or None,
+        barcode=(payload.barcode or "").strip() or None,
     )
     db.add(row)
     db.flush()
@@ -141,6 +153,7 @@ def serialize_transaction(db: Session, row: InventoryTransaction) -> dict[str, A
         "approved_by_name": approver.name if approver is not None else None,
         "approved_at": row.approved_at,
         "stock_location": row.stock_location,
+        "parts_release_id": row.parts_release_id,
         "created_at": row.created_at,
     }
 
@@ -177,6 +190,56 @@ def create_ticket_material(
                 }
             ],
         )
+    covering_release = None
+    if material.unit_price_minor > 0:
+        # MOD-04 Slice A/C: a per-line parts release covering this material
+        # is the primary gate (net of reversals). The legacy free-text
+        # commercial release still unlocks its ticket (grandfathered) until
+        # a real release supersedes it; both are checked here so in-flight
+        # pilot tickets do not break.
+        candidates = db.scalars(
+            select(PartsRelease)
+            .where(
+                PartsRelease.ticket_id == ticket.id,
+                PartsRelease.material_id == material.id,
+                PartsRelease.status == "approved",
+            )
+            .order_by(PartsRelease.created_at, PartsRelease.id)
+        ).all()
+        reversed_by_original: dict = {}
+        if candidates:
+            reversals = db.scalars(
+                select(PartsRelease).where(
+                    PartsRelease.reversal_of_id.in_([c.id for c in candidates]),
+                    PartsRelease.status == "reversed",
+                )
+            ).all()
+            for reversal in reversals:
+                reversed_by_original[reversal.reversal_of_id] = (
+                    reversed_by_original.get(reversal.reversal_of_id, Decimal("0"))
+                    + reversal.quantity
+                )
+        for candidate in candidates:
+            remaining = candidate.quantity - reversed_by_original.get(
+                candidate.id, Decimal("0")
+            )
+            if remaining > 0:
+                covering_release = candidate
+                break
+        legacy_release = None
+        if covering_release is None:
+            legacy_release = db.scalar(
+                select(CommercialRelease).where(
+                    CommercialRelease.ticket_id == ticket.id,
+                    CommercialRelease.status == "approved",
+                )
+            )
+        if covering_release is None and legacy_release is None:
+            raise conflict(
+                "COMMERCIAL_RELEASE_REQUIRED",
+                "This chargeable part needs a recorded quotation and customer PO release.",
+                allowed_actions=["record_commercial_release"],
+            )
 
     unit = (payload.unit or material.unit).strip()
     if unit.casefold() != material.unit.casefold():
@@ -207,11 +270,18 @@ def create_ticket_material(
                 ],
             )
 
+    signed_quantity = Decimal(str(payload.quantity))
+    if (
+        payload.transaction_type is InventoryTxnType.ADJUSTMENT
+        and payload.direction == "decrease"
+    ):
+        signed_quantity = -signed_quantity
+
     row = InventoryTransaction(
         material_id=material.id,
         ticket_id=ticket.id,
         transaction_type=payload.transaction_type,
-        quantity=Decimal(str(payload.quantity)),
+        quantity=signed_quantity,
         unit=unit,
         reason=payload.reason,
         evidence_attachment_id=payload.evidence_attachment_id,
@@ -220,6 +290,13 @@ def create_ticket_material(
         stock_location=(
             (payload.stock_location or "").strip()
             or material.default_stock_location
+        ),
+        # Slice C linkage: consumption draws on the covering parts release.
+        parts_release_id=(
+            covering_release.id
+            if covering_release is not None
+            and (payload.transaction_type in NEGATIVE_TYPES or signed_quantity < 0)
+            else None
         ),
     )
     db.add(row)
@@ -317,6 +394,28 @@ def list_transactions(
     return [serialize_transaction(db, row) for row in page], next_cursor
 
 
+def _effective_location(row: InventoryTransaction, material: Material | None) -> str:
+    return (
+        row.stock_location
+        or (material.default_stock_location if material is not None else None)
+        or "Unassigned"
+    )
+
+
+def _on_hand(db: Session, material: Material, stock_location: str) -> Decimal:
+    rows = db.scalars(
+        select(InventoryTransaction).where(
+            InventoryTransaction.material_id == material.id,
+            InventoryTransaction.status == InventoryTxnStatus.APPROVED,
+        )
+    ).all()
+    total = Decimal("0")
+    for approved in rows:
+        if _effective_location(approved, material) == stock_location:
+            total += _signed(approved)
+    return total
+
+
 def decide_transaction(
     db: Session,
     row: InventoryTransaction,
@@ -326,12 +425,41 @@ def decide_transaction(
     reviewer: User,
     request_id: str | None = None,
 ) -> InventoryTransaction:
+    # Defect #20: lock the transaction row so concurrent decisions serialize;
+    # the second caller re-reads PROPOSED only after the first commits.
+    locked = db.scalar(
+        select(InventoryTransaction)
+        .where(InventoryTransaction.id == row.id)
+        .with_for_update()
+    )
+    if locked is not None:
+        row = locked
     if row.status != InventoryTxnStatus.PROPOSED:
         raise conflict(
             "INVENTORY_TXN_ALREADY_DECIDED",
             "This material transaction has already been decided.",
             allowed_actions=["view_ticket"],
         )
+    # Cleanup (ex-#3): lock the material row before computing on-hand so
+    # concurrent approvals of *different* transactions for the same material
+    # serialize - the second approver re-reads on-hand only after the first
+    # commits, closing the cross-transaction negative-stock race. Lock order
+    # is always transaction row -> material row, matching every caller.
+    material = db.scalar(
+        select(Material).where(Material.id == row.material_id).with_for_update()
+    )
+    if decision == "approve" and material is not None:
+        location = _effective_location(row, material)
+        projected = _on_hand(db, material, location) + _signed(row)
+        if _signed(row) < 0 and projected < 0:
+            raise conflict(
+                "NEGATIVE_STOCK_BLOCKED",
+                (
+                    f"This movement would take {material.code} below zero at "
+                    f"{location}. Record opening stock or reduce the quantity."
+                ),
+                allowed_actions=["record_opening_stock", "adjust_quantity"],
+            )
     before = {"status": row.status.value}
     row.status = (
         InventoryTxnStatus.APPROVED

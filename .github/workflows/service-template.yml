@@ -1,0 +1,72 @@
+name: service-template
+
+on:
+  pull_request:
+    paths:
+      - "services/_template/**"
+      - "deploy/helm/_template/**"
+      - "deploy/helm/istio-edge/**"
+      - "scripts/validate_service_template.py"
+      - ".github/workflows/service-template.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "services/_template/**"
+      - "deploy/helm/_template/**"
+      - "deploy/helm/istio-edge/**"
+      - "scripts/validate_service_template.py"
+      - ".github/workflows/service-template.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r services/_template/requirements-dev.txt
+      - name: Unit tests
+        working-directory: services/_template
+        run: python -m pytest -q
+      - name: Generated OpenAPI contract is current
+        working-directory: services/_template
+        run: python scripts/export_openapi.py --check
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Lint and render service template
+        run: |
+          helm lint deploy/helm/_template
+          helm template template-test deploy/helm/_template --namespace anita > /tmp/template.yaml
+      - name: Lint and render Istio edge
+        run: |
+          helm lint deploy/helm/istio-edge
+          helm template edge-test deploy/helm/istio-edge --namespace anita > /tmp/edge.yaml
+
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Install validation dependencies
+        run: python -m pip install pyyaml fastapi sqlalchemy pydantic-settings PyJWT httpx
+      - name: Validate template
+        env:
+          HELM_BIN: helm
+        run: python scripts/validate_service_template.py

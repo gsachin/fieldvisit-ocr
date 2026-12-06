@@ -25,6 +25,36 @@ async def login(
         rate_key = payload.phone
     await request.app.state.login_limiter.check(f"login:{rate_key}")
 
+    if getattr(settings, "user_auth_mode", "inhouse") == "oidc":
+        # Break-glass (ADR-003): flagged emergency admins may still use
+        # password login while explicitly enabled; everyone else is bounced
+        # to the IdP. The 409 is identical either way (no account oracle).
+        if getattr(settings, "break_glass_enabled", False):
+            bg_user = auth_service.authenticate(db, payload.phone, payload.password)
+            if bg_user is not None and bg_user.is_break_glass:
+                from app.services import audit
+
+                audit.record(
+                    db, entity="user", entity_id=bg_user.id, action="user.break_glass_login",
+                    actor_user_id=bg_user.id, after={"provider": "break_glass"},
+                )
+                db.commit()
+                roles = identity.role_codes(db, bg_user.id)
+                token = auth_service.create_access_token(bg_user, roles, settings)
+                return {
+                    "access_token": token,
+                    "token_type": "bearer",
+                    "expires_in": settings.jwt_ttl_minutes * 60,
+                    "user": identity.to_public(db, bg_user),
+                }
+        raise AppError(
+            409,
+            "USER_OIDC_REQUIRED",
+            "Password login is disabled in this environment. Sign in through the identity provider.",
+            title="OIDC sign-in required",
+            allowed_actions=["oidc_login"],
+        )
+
     user = auth_service.authenticate(db, payload.phone, payload.password)
     if user is None:
         raise AppError(
@@ -57,7 +87,9 @@ def me(request: Request, db: Session = Depends(get_db)):
             title="Session required",
         )
     token = header.split(" ", 1)[1].strip()
-    user = auth_service.user_from_token(db, token, settings)
+    user = auth_service.user_from_token(
+        db, token, settings, oidc_verifier=getattr(request.app.state, "user_oidc", None)
+    )
     if user is None:
         raise AppError(
             401,

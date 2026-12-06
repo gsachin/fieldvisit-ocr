@@ -54,6 +54,27 @@ def _read(db_path):
         engine.dispose()
 
 
+def test_break_glass_admin_create_and_disable(cli_env):
+    assert main(["init-db"]) == 0
+    assert main([
+        "break-glass-admin",
+        "--phone", "+919800000001",
+        "--password", "break-glass-password-1",
+    ]) == 0
+
+    _, _, users, user_roles = _read(cli_env)
+    bg = next(u for u in users if u.phone == "+919800000001")
+    assert bg.is_break_glass
+    assert bg.password_hash
+    assert ("+919800000001", "system_admin") in user_roles
+
+    assert main(["break-glass-admin", "--phone", "+919800000001", "--disable"]) == 0
+    _, _, users, _ = _read(cli_env)
+    bg = next(u for u in users if u.phone == "+919800000001")
+    assert not bg.is_break_glass
+    assert bg.password_hash is None
+
+
 def test_init_db_creates_database_and_seeds_reference_data(cli_env):
     assert main(["init-db"]) == 0
 

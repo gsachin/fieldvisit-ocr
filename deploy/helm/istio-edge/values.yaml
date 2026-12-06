@@ -1,0 +1,22 @@
+gateway:
+  name: anita-edge
+  namespace: istio-system
+  selector:
+    istio: ingressgateway
+  hosts:
+    - api.anita.example
+  tls:
+    enabled: true
+    credentialName: anita-edge-tls
+
+service:
+  name: anita-service-template
+  namespace: anita
+  port: 80
+
+jwt:
+  issuer: https://idp.example/realms/anita
+  jwksUri: https://idp.example/realms/anita/protocol/openid-connect/certs
+
+route:
+  prefix: /v1/example

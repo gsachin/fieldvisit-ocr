@@ -20,7 +20,6 @@ import hashlib
 import importlib.util
 import json
 import re
-import resource
 import shutil
 import sys
 import tempfile
@@ -28,6 +27,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+try:
+    import resource
+except ImportError:  # Windows has no getrusage; RSS reporting is best-effort.
+    resource = None  # type: ignore[assignment]
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "architecture" / "master_data_templates.json"
@@ -524,8 +528,13 @@ def run_dry_run(
     reconciliation_ok = counts_match and (expected_match if expected_total is not None else True)
 
     total_seconds = time.perf_counter() - started
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    max_rss_mb = round(rss / (1024 * 1024), 1) if sys.platform == "darwin" else round(rss / 1024, 1)
+    if resource is not None:
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        max_rss_mb = (
+            round(rss / (1024 * 1024), 1) if sys.platform == "darwin" else round(rss / 1024, 1)
+        )
+    else:
+        max_rss_mb = 0.0
 
     return {
         "report_version": "1.0",

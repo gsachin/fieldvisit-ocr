@@ -2,6 +2,7 @@ package com.anitamedical.fieldvisit.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class ServiceTypeOut(
@@ -253,10 +254,12 @@ data class TicketFeedbackRequest(
 @Serializable
 data class VerificationIssueResponse(
     @SerialName("ticket_id") val ticketId: String,
-    val code: String,
+    val code: String? = null,
     @SerialName("expires_at") val expiresAt: String = "",
     @SerialName("max_attempts") val maxAttempts: Int = 5,
     val delivery: String = "show_to_owner",
+    @SerialName("delivery_status") val deliveryStatus: String = "not_applicable",
+    @SerialName("masked_recipient") val maskedRecipient: String? = null,
 )
 
 @Serializable
@@ -267,6 +270,10 @@ data class VerificationStatusOut(
     @SerialName("max_attempts") val maxAttempts: Int = 5,
     @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("verified_at") val verifiedAt: String? = null,
+    @SerialName("delivery_channel") val deliveryChannel: String? = null,
+    @SerialName("delivery_status") val deliveryStatus: String = "not_applicable",
+    @SerialName("masked_recipient") val maskedRecipient: String? = null,
+    @SerialName("delivered_at") val deliveredAt: String? = null,
 )
 
 @Serializable
@@ -290,4 +297,268 @@ data class ProblemBody(
     val code: String? = null,
     val title: String? = null,
     @SerialName("missing_fields") val missingFields: List<String> = emptyList(),
+)
+
+// MOD-04 Slice A commercial DTOs (mirrors backend api_schemas/commercial.py).
+// Money is integer paise; totals are always server-computed.
+
+@Serializable
+data class QuotationLineIn(
+    val kind: String,
+    @SerialName("material_id") val materialId: String? = null,
+    val description: String,
+    @SerialName("hsn_sac") val hsnSac: String? = null,
+    val quantity: Double,
+    val unit: String? = null,
+    @SerialName("rate_paise") val ratePaise: Long,
+    @SerialName("discount_paise") val discountPaise: Long = 0,
+    @SerialName("gst_rate_bp") val gstRateBp: Int,
+)
+
+@Serializable
+data class QuotationCreateRequest(
+    @SerialName("ticket_id") val ticketId: String,
+    val lines: List<QuotationLineIn>,
+    @SerialName("valid_until") val validUntil: String? = null,
+    val terms: String? = null,
+    @SerialName("customer_gstin") val customerGstin: String? = null,
+)
+
+@Serializable
+data class QuotationLineOut(
+    val id: String,
+    @SerialName("line_no") val lineNo: Int,
+    val kind: String,
+    @SerialName("material_id") val materialId: String? = null,
+    val description: String,
+    @SerialName("hsn_sac") val hsnSac: String? = null,
+    val quantity: Double,
+    val unit: String? = null,
+    @SerialName("rate_paise") val ratePaise: Long,
+    @SerialName("discount_paise") val discountPaise: Long = 0,
+    @SerialName("gst_rate_bp") val gstRateBp: Int,
+    @SerialName("line_total_paise") val lineTotalPaise: Long,
+    @SerialName("tax_paise") val taxPaise: Long = 0,
+)
+
+@Serializable
+data class QuotationOut(
+    val id: String,
+    val number: String? = null,
+    @SerialName("ticket_id") val ticketId: String,
+    @SerialName("centre_id") val centreId: String,
+    @SerialName("crm_id") val crmId: String? = null,
+    @SerialName("engineer_id") val engineerId: String,
+    val status: String,
+    val currency: String = "INR",
+    @SerialName("subtotal_paise") val subtotalPaise: Long = 0,
+    @SerialName("discount_paise") val discountPaise: Long = 0,
+    @SerialName("taxable_paise") val taxablePaise: Long = 0,
+    @SerialName("cgst_paise") val cgstPaise: Long = 0,
+    @SerialName("sgst_paise") val sgstPaise: Long = 0,
+    @SerialName("igst_paise") val igstPaise: Long = 0,
+    @SerialName("tax_paise") val taxPaise: Long = 0,
+    @SerialName("total_paise") val totalPaise: Long = 0,
+    @SerialName("customer_gstin") val customerGstin: String? = null,
+    @SerialName("place_of_supply_state_code") val placeOfSupplyStateCode: String? = null,
+    val terms: String? = null,
+    @SerialName("valid_until") val validUntil: String? = null,
+    val version: Int = 1,
+    @SerialName("issued_at") val issuedAt: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+    val lines: List<QuotationLineOut> = emptyList(),
+)
+
+@Serializable
+data class PurchaseOrderLineIn(
+    val description: String,
+    @SerialName("hsn_sac") val hsnSac: String? = null,
+    val quantity: Double,
+    @SerialName("rate_paise") val ratePaise: Long,
+    @SerialName("discount_paise") val discountPaise: Long = 0,
+    @SerialName("gst_rate_bp") val gstRateBp: Int,
+)
+
+@Serializable
+data class PurchaseOrderCreateRequest(
+    @SerialName("quotation_id") val quotationId: String,
+    @SerialName("po_number") val poNumber: String,
+    @SerialName("po_date") val poDate: String? = null,
+    @SerialName("billing_address") val billingAddress: String? = null,
+    @SerialName("delivery_address") val deliveryAddress: String? = null,
+    val pan: String? = null,
+    val gstin: String? = null,
+    val contact: String? = null,
+    val terms: String? = null,
+    @SerialName("document_attachment_id") val documentAttachmentId: String? = null,
+    val lines: List<PurchaseOrderLineIn>,
+)
+
+@Serializable
+data class PurchaseOrderLineOut(
+    val id: String,
+    @SerialName("line_no") val lineNo: Int,
+    val description: String,
+    @SerialName("hsn_sac") val hsnSac: String? = null,
+    val quantity: Double,
+    @SerialName("rate_paise") val ratePaise: Long,
+    @SerialName("discount_paise") val discountPaise: Long = 0,
+    @SerialName("gst_rate_bp") val gstRateBp: Int,
+    @SerialName("taxable_paise") val taxablePaise: Long = 0,
+    @SerialName("tax_paise") val taxPaise: Long = 0,
+    @SerialName("total_paise") val totalPaise: Long = 0,
+)
+
+@Serializable
+data class PurchaseOrderOut(
+    val id: String,
+    @SerialName("quotation_id") val quotationId: String,
+    @SerialName("po_number") val poNumber: String,
+    @SerialName("po_date") val poDate: String? = null,
+    @SerialName("value_paise") val valuePaise: Long = 0,
+    @SerialName("quotation_total_paise") val quotationTotalPaise: Long = 0,
+    @SerialName("mismatch_paise") val mismatchPaise: Long = 0,
+    @SerialName("billing_address") val billingAddress: String? = null,
+    @SerialName("delivery_address") val deliveryAddress: String? = null,
+    @SerialName("pan_masked") val panMasked: String? = null,
+    val gstin: String? = null,
+    val contact: String? = null,
+    val terms: String? = null,
+    @SerialName("document_attachment_id") val documentAttachmentId: String? = null,
+    val status: String,
+    @SerialName("approved_by") val approvedBy: String? = null,
+    @SerialName("approved_at") val approvedAt: String? = null,
+    @SerialName("exception_reason") val exceptionReason: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+    val lines: List<PurchaseOrderLineOut> = emptyList(),
+)
+
+@Serializable
+data class PurchaseOrderApproveRequest(
+    @SerialName("exception_reason") val exceptionReason: String? = null,
+)
+
+@Serializable
+data class ReleaseLineIn(
+    @SerialName("line_no") val lineNo: Int,
+    val quantity: Double,
+)
+
+@Serializable
+data class ReleaseCreateRequest(
+    @SerialName("quotation_id") val quotationId: String,
+    @SerialName("purchase_order_id") val purchaseOrderId: String? = null,
+    @SerialName("exception_type") val exceptionType: String? = null,
+    @SerialName("exception_reason") val exceptionReason: String? = null,
+    val lines: List<ReleaseLineIn>,
+)
+
+@Serializable
+data class PartsReleaseOut(
+    val id: String,
+    @SerialName("quotation_id") val quotationId: String,
+    @SerialName("purchase_order_id") val purchaseOrderId: String? = null,
+    @SerialName("quotation_line_id") val quotationLineId: String,
+    @SerialName("ticket_id") val ticketId: String,
+    @SerialName("material_id") val materialId: String,
+    val quantity: Double,
+    val status: String,
+    @SerialName("exception_type") val exceptionType: String? = null,
+    @SerialName("exception_reason") val exceptionReason: String? = null,
+    @SerialName("blocked_reason") val blockedReason: String? = null,
+    @SerialName("reversal_of_id") val reversalOfId: String? = null,
+    @SerialName("reversal_reason") val reversalReason: String? = null,
+    @SerialName("released_by") val releasedBy: String,
+    @SerialName("released_at") val releasedAt: String = "",
+)
+
+@Serializable
+data class PartsReleaseList(
+    val items: List<PartsReleaseOut> = emptyList(),
+)
+
+// MOD-04 Slice C approval workflow DTOs.
+
+@Serializable
+data class ApprovalRuleOut(
+    val id: String,
+    val scope: String,
+    @SerialName("approver_role") val approverRole: String,
+    @SerialName("threshold_type") val thresholdType: String? = null,
+    @SerialName("threshold_value") val thresholdValue: Int? = null,
+    val sequence: Int = 1,
+    val priority: Int = 100,
+    val condition: JsonObject = JsonObject(emptyMap()),
+    val active: Boolean = true,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+)
+
+@Serializable
+data class ApprovalRuleCreateRequest(
+    val scope: String,
+    @SerialName("approver_role") val approverRole: String,
+    @SerialName("threshold_type") val thresholdType: String? = null,
+    @SerialName("threshold_value") val thresholdValue: Int? = null,
+    val sequence: Int = 1,
+    val priority: Int = 100,
+    val active: Boolean = true,
+)
+
+@Serializable
+data class ApprovalDecisionOut(
+    val id: String,
+    @SerialName("entity_type") val entityType: String,
+    @SerialName("entity_id") val entityId: String,
+    @SerialName("rule_id") val ruleId: String? = null,
+    val batch: Int = 1,
+    @SerialName("sequence_no") val sequenceNo: Int = 1,
+    @SerialName("approver_role") val approverRole: String,
+    val status: String,
+    @SerialName("decided_by") val decidedBy: String? = null,
+    @SerialName("on_behalf_of") val onBehalfOf: String? = null,
+    val reason: String? = null,
+    @SerialName("decided_at") val decidedAt: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class ApprovalChainOut(
+    @SerialName("entity_type") val entityType: String,
+    @SerialName("entity_id") val entityId: String,
+    @SerialName("entity_status") val entityStatus: String,
+    val batch: Int = 0,
+    val items: List<ApprovalDecisionOut> = emptyList(),
+)
+
+@Serializable
+data class ApprovalDecisionRequest(
+    val decision: String,
+    val reason: String? = null,
+)
+
+@Serializable
+data class ApprovalDelegationCreateRequest(
+    @SerialName("delegate_user_id") val delegateUserId: String,
+    @SerialName("approver_role") val approverRole: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+)
+
+@Serializable
+data class ApprovalDelegationOut(
+    val id: String,
+    @SerialName("delegator_user_id") val delegatorUserId: String,
+    @SerialName("delegate_user_id") val delegateUserId: String,
+    @SerialName("approver_role") val approverRole: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class ReleaseReverseRequest(
+    val reason: String? = null,
 )

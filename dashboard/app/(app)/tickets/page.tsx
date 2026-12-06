@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
-import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import { TICKET_APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { relativeAge } from "@/lib/format";
 import { TICKET_STATUSES, listQuerySchema } from "@/domain/schemas";
 import type { TicketList } from "@/domain/types";
@@ -33,7 +33,7 @@ export default async function TicketsPage({
 }: {
   searchParams: Promise<{ status?: string; decided?: string; error?: string }>;
 }) {
-  const session = await requireRole(APPROVER_ROLES);
+  const session = await requireRole(TICKET_APPROVER_ROLES);
   const params = await searchParams;
   const query = listQuerySchema.safeParse(params);
   const status: Status = query.success ? query.data.status : "pending_approval";

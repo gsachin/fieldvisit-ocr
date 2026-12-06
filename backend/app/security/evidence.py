@@ -12,6 +12,8 @@ from typing import Protocol
 from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader, PdfWriter
 
+from app.config import is_production_environment
+
 logger = logging.getLogger("anita.evidence")
 
 EICAR_MARKER = (
@@ -155,24 +157,42 @@ class BasicDisarmer:
         except (UnidentifiedImageError, OSError, ValueError) as exc:
             raise EvidenceError(422, "ATTACHMENT_INVALID_IMAGE", "The image could not be processed.") from exc
 
+    def _pdf_rebuild(self, content: bytes) -> bytes:
+        reader = PdfReader(io.BytesIO(content))
+        if reader.is_encrypted:
+            raise EvidenceError(422, "ATTACHMENT_ENCRYPTED_PDF", "Encrypted PDFs are not accepted.")
+        writer = PdfWriter()
+        for page in reader.pages:
+            writer.add_page(page)
+        root = writer.root_object
+        for key in (
+            "/OpenAction",
+            "/AA",
+            "/JavaScript",
+            "/Launch",
+            "/EmbeddedFiles",
+            "/AcroForm",
+            "/Names",
+        ):
+            if key in root:
+                del root[key]
+        for page in writer.pages:
+            for key in ("/Annots", "/AA"):
+                if key in page:
+                    del page[key]
+        output = io.BytesIO()
+        writer.write(output)
+        return output.getvalue()
+
     def _pdf(self, content: bytes) -> tuple[bytes, str, str]:
         try:
-            reader = PdfReader(io.BytesIO(content))
-            if reader.is_encrypted:
-                raise EvidenceError(422, "ATTACHMENT_ENCRYPTED_PDF", "Encrypted PDFs are not accepted.")
-            writer = PdfWriter()
-            for page in reader.pages:
-                writer.add_page(page)
-            root = writer.root_object
-            for key in ("/OpenAction", "/AA", "/JavaScript", "/Launch", "/EmbeddedFiles", "/AcroForm"):
-                if key in root:
-                    del root[key]
-            for page in writer.pages:
-                if "/Annots" in page:
-                    del page["/Annots"]
-            output = io.BytesIO()
-            writer.write(output)
-            return output.getvalue(), "application/pdf", ".pdf"
+            # Two rebuild passes (cleanup ex-#17): pass 1 clones objects
+            # reachable from the source pages (including active-content
+            # clones) and then unlinks them; pass 2 rebuilds from the
+            # sanitized output, so the unreferenced clones are never
+            # cloned again and no active-content object is serialized.
+            sanitized = self._pdf_rebuild(self._pdf_rebuild(content))
+            return sanitized, "application/pdf", ".pdf"
         except EvidenceError:
             raise
         except Exception as exc:  # pypdf exposes several parse exception types
@@ -223,7 +243,7 @@ def build_evidence_pipeline(settings) -> EvidencePipeline:
             settings.clamav_port,
         )
     else:
-        if settings.environment == "production" and settings.av_required:
+        if is_production_environment(settings.environment) and settings.av_required:
             raise RuntimeError("CLAMAV_HOST is required in production.")
         logger.warning("CLAMAV_HOST not set; using the development signature scanner")
         scanner = SignatureScanner()

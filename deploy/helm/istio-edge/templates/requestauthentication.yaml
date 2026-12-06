@@ -1,0 +1,12 @@
+apiVersion: security.istio.io/v1beta1
+kind: RequestAuthentication
+metadata:
+  name: {{ .Values.gateway.name }}
+  namespace: {{ .Values.gateway.namespace }}
+spec:
+  selector:
+    {{- toYaml .Values.gateway.selector | nindent 4 }}
+  jwtRules:
+    - issuer: {{ .Values.jwt.issuer | quote }}
+      jwksUri: {{ .Values.jwt.jwksUri | quote }}
+      forwardOriginalToken: true

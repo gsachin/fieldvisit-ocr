@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tests.conftest import ADMIN_PHONE
+from tests.conftest import ADMIN_PHONE, SERVICE_KEY
 from tests.image_fixtures import image_bytes
 
 
@@ -94,11 +94,17 @@ def create_material(
     code: str = "FILTER-CT-01",
     name: str = "CT filter",
     unit: str = "pcs",
+    unit_price_minor: int = 0,
     key: str = "step5-material",
 ) -> dict[str, Any]:
     response = client.post(
         "/v1/materials",
-        json={"code": code, "name": name, "unit": unit},
+        json={
+            "code": code,
+            "name": name,
+            "unit": unit,
+            "unit_price_minor": unit_price_minor,
+        },
         headers={
             **headers,
             "X-Actor-Phone": ADMIN_PHONE,
@@ -149,6 +155,37 @@ def approve_material(client, headers, transaction_id: str, *, key: str) -> dict[
     return response.json()
 
 
+def seed_stock(
+    client,
+    headers,
+    mobile_headers,
+    ticket_id: str,
+    material_id: str,
+    *,
+    quantity: float = 1,
+    key: str,
+) -> dict[str, Any]:
+    """Record and approve an opening receipt so later issues can be tested."""
+
+    proposed = add_material(
+        client,
+        mobile_headers,
+        ticket_id,
+        material_id,
+        transaction_type="returned",
+        quantity=quantity,
+        key=f"{key}-stock-in",
+    )
+    assert proposed.status_code == 201, proposed.text
+    approve_material(
+        client,
+        headers,
+        proposed.json()["id"],
+        key=f"{key}-stock-in-approve",
+    )
+    return proposed.json()
+
+
 def upload_ticket_evidence(
     client,
     mobile_headers,
@@ -180,7 +217,10 @@ def issue_and_verify_code(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     issued = client.post(
         f"/v1/tickets/{ticket_id}/verification",
-        headers=mobile_headers,
+        headers={
+            "X-Service-Key": SERVICE_KEY,
+            "X-Actor-Phone": ADMIN_PHONE,
+        },
     )
     assert issued.status_code == 200, issued.text
     issue_body = issued.json()

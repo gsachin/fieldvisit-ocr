@@ -1,0 +1,4 @@
+Table ownership: 22 tables, 22 owned, 0 unowned
+Services: IAM 5 | DOC 1 | NTF 1 | AUD 2 | SUB 1 | MST 5 | TKT 4 | INV 2 | CMP 1 | GW 0 | COM 0 | RPT 0
+Planned tables: 13
+Table ownership check PASSED

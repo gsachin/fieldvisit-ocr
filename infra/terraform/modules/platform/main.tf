@@ -145,3 +145,15 @@ resource "aws_eks_addon" "coredns" {
 
   depends_on = [aws_eks_node_group.main]
 }
+
+resource "aws_eks_addon" "pod_identity" {
+  count                       = var.enable_pod_identity ? 1 : 0
+  cluster_name                = aws_eks_cluster.main.name
+  addon_name                  = "eks-pod-identity-agent"
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "PRESERVE"
+
+  tags = var.tags
+
+  depends_on = [aws_eks_node_group.main]
+}

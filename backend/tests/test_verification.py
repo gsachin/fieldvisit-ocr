@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
 from app.db.models import AuditLog, NotificationOutbox, VerificationCode
+from tests.conftest import ADMIN_PHONE
 from tests.step5_support import create_ticket, in_progress_ticket, service_type
 
 
@@ -327,6 +328,59 @@ def test_verification_rate_limit_per_actor(
     assert limited.status_code == 429, limited.text
     assert limited.json()["code"] == "VERIFICATION_RATE_LIMITED"
     assert int(limited.headers["Retry-After"]) >= 1
+
+
+def test_manager_only_flag_blocks_field_user_issue(
+    client, headers, approved_centre, mobile_headers
+):
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="issue-flag"
+    )
+    client.app.state.settings.verification_issue_requires_manager = True
+
+    denied = client.post(
+        f"/v1/tickets/{ticket['id']}/verification",
+        headers=mobile_headers,
+    )
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["code"] == "FORBIDDEN"
+
+    allowed = client.post(
+        f"/v1/tickets/{ticket['id']}/verification",
+        headers={
+            **headers,
+            "X-Actor-Phone": ADMIN_PHONE,
+        },
+    )
+    assert allowed.status_code == 200, allowed.text
+
+
+def test_hidden_code_is_not_returned_in_production_mode(
+    client, headers, approved_centre, mobile_headers
+):
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="hidden-code"
+    )
+    client.app.state.settings.verification_expose_code = False
+
+    issued = client.post(
+        f"/v1/tickets/{ticket['id']}/verification",
+        headers={
+            **headers,
+            "X-Actor-Phone": ADMIN_PHONE,
+        },
+    )
+    assert issued.status_code == 200, issued.text
+    body = issued.json()
+    assert body["code"] is None
+    assert body["delivery"] == "customer_sms"
+    assert body["delivery_status"] == "queued"
+    # Masked recipient only: last three digits, never the full customer or
+    # actor phone (D-04 Phase 0).
+    assert body["masked_recipient"] is not None
+    assert body["masked_recipient"].endswith("210")
+    assert "+919876543210" not in body["masked_recipient"]
+    assert ADMIN_PHONE not in body["masked_recipient"]
 
 
 def test_code_cannot_be_issued_before_work_starts(

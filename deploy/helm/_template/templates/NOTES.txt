@@ -1,0 +1,13 @@
+Service template deployed as {{ include "anita-template.fullname" . }}.
+
+- Health:  /health
+- Ready:   /ready
+- Metrics: /metrics
+- API:     /v1/example  (JWT or X-Service-Key)
+- Internal: /internal/outbox/dispatch (service credential only)
+
+mTLS: PeerAuthentication {{ .Values.istio.peerAuthentication | default "disabled" }}; JWT:
+issuer {{ .Values.istio.jwt.issuer }}.
+
+Production rule: no static service key. Replace X-Service-Key with workload
+identity/mTLS (ADR-004/ADR-016) before promoting beyond the sandbox.

@@ -206,8 +206,22 @@ fun CompletionScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                         } else {
+                            val maskedRecipient = state.verification?.maskedRecipient
+                                ?: state.issuedMaskedRecipient
+                            val deliveryStatus = state.verification?.deliveryStatus
+                                ?: state.issuedDeliveryStatus
                             Text(
-                                text = "Get a six-digit code and show it to the centre owner. Enter the code they read back.",
+                                text = when {
+                                    state.issuedCode != null ->
+                                        "Show this code to the centre owner, then enter it below."
+                                    maskedRecipient != null ->
+                                        "A six-digit code is being sent to the centre " +
+                                            "contact ending $maskedRecipient. Ask them to " +
+                                            "read it to you, then enter it below."
+                                    else ->
+                                        "Get a six-digit code for the centre contact. " +
+                                            "They will read it back to you."
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             state.issuedCode?.let { issued ->
@@ -227,15 +241,37 @@ fun CompletionScreen(
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
-                            SecondaryButton(
-                                text = if (state.issuedCode == null) {
-                                    "Get owner code"
-                                } else {
-                                    "Get a new code"
-                                },
-                                onClick = { viewModel.issueCode(ticketId) },
-                                enabled = !state.issuing,
-                            )
+                            if (state.issuedCode == null && maskedRecipient != null) {
+                                Text(
+                                    text = "Delivery: ${(deliveryStatus ?: "queued").replace('_', ' ')}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                SecondaryButton(
+                                    text = "Check code delivery",
+                                    onClick = { viewModel.refreshStatus(ticketId) },
+                                    enabled = !state.refreshing,
+                                )
+                                if (deliveryStatus == "failed" || deliveryStatus == "expired") {
+                                    TextButton(
+                                        onClick = { viewModel.issueCode(ticketId) },
+                                        enabled = !state.issuing,
+                                    ) {
+                                        Text("Request a new code")
+                                    }
+                                }
+                            } else {
+                                SecondaryButton(
+                                    text = if (state.issuedCode == null) {
+                                        "Get owner code"
+                                    } else {
+                                        "Get a new code"
+                                    },
+                                    onClick = { viewModel.issueCode(ticketId) },
+                                    enabled = !state.issuing,
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
                             AnitaTextField(
                                 value = code,

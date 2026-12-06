@@ -81,6 +81,9 @@ class Centre(TimestampMixin, Base):
     )
     owner_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     contact_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # MOD-04 customer tax identity (validated format; PAN masked in APIs).
+    gstin: Mapped[str | None] = mapped_column(String(15), nullable=True)
+    pan: Mapped[str | None] = mapped_column(String(10), nullable=True)
     phones: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
     address_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("addresses.id"), nullable=False, index=True

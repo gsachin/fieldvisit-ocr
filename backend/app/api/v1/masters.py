@@ -6,7 +6,15 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
-from app.api.deps import ClientAuth, require_approver_or_service, require_client, resolve_actor
+from app.api.deps import (
+    TICKET_APPROVER_ROLES,
+    ClientAuth,
+    require_approver_or_service,
+    require_client,
+    resolve_actor,
+)
+from app.db.models.enums import RoleCode
+from app.services import identity
 from app.api_schemas.masters import (
     EquipmentCreate,
     EquipmentHistoryOut,
@@ -95,7 +103,7 @@ def create_equipment(
     body = payload.model_dump(mode="json")
     settings = request.app.state.settings
     replay = idempotency.get_replay(
-        db, "equipment.create", key, body, settings.idempotency_ttl_hours
+        db, "equipment.create", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -133,8 +141,20 @@ def get_equipment(
 @router.get("/equipment/{equipment_id}/history", response_model=EquipmentHistoryOut)
 def get_equipment_history(
     equipment_id: uuid.UUID,
-    _auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     row = master_service.get_equipment(db, equipment_id)
-    return history_service.equipment_history(db, row)
+    if auth.kind == "service":
+        return history_service.equipment_history(db, row)
+
+    assert auth.user is not None
+    roles = set(identity.role_codes(db, auth.user.id))
+    return history_service.equipment_history(
+        db,
+        row,
+        actor=auth.user,
+        is_approver=bool(roles & TICKET_APPROVER_ROLES),
+        is_admin=RoleCode.SYSTEM_ADMIN.value in roles,
+        team_user_ids=identity.team_user_ids_for_manager(db, auth.user.id),
+    )

@@ -22,6 +22,10 @@ data class CompletionUiState(
     val issuing: Boolean = false,
     val issuedCode: String? = null,
     val issuedExpiresAt: String? = null,
+    val issuedRequested: Boolean = false,
+    val issuedDeliveryStatus: String? = null,
+    val issuedMaskedRecipient: String? = null,
+    val refreshing: Boolean = false,
     val verifying: Boolean = false,
     val uploadingEvidence: Boolean = false,
     val evidenceId: String? = null,
@@ -68,13 +72,44 @@ class CompletionViewModel(application: Application) : AndroidViewModel(applicati
                         issuing = false,
                         issuedCode = response.code,
                         issuedExpiresAt = response.expiresAt,
-                        message = "Show this code to the centre owner, then enter it below.",
+                        issuedRequested = true,
+                        issuedDeliveryStatus = response.deliveryStatus,
+                        issuedMaskedRecipient = response.maskedRecipient,
+                        message = response.code?.let {
+                            "Show this code to the centre owner, then enter it below."
+                        } ?: response.maskedRecipient?.let { masked ->
+                            "Code sent to the centre contact ending $masked. " +
+                                "Ask them to read it to you."
+                        } ?: "The code will be delivered to the customer.",
                         error = null,
                     )
                 }
                 .onFailure {
                     _state.value = _state.value.copy(
                         issuing = false,
+                        error = it.userMessage(),
+                    )
+                }
+        }
+    }
+
+    fun refreshStatus(ticketId: String) {
+        if (_state.value.refreshing) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(refreshing = true, error = null)
+            runCatching { repository.ticketVerification(ticketId) }
+                .onSuccess { status ->
+                    _state.value = _state.value.copy(
+                        refreshing = false,
+                        verification = status,
+                        issuedDeliveryStatus = status.deliveryStatus,
+                        issuedMaskedRecipient = status.maskedRecipient,
+                        error = null,
+                    )
+                }
+                .onFailure {
+                    _state.value = _state.value.copy(
+                        refreshing = false,
                         error = it.userMessage(),
                     )
                 }

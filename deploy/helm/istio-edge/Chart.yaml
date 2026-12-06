@@ -1,0 +1,7 @@
+apiVersion: v2
+name: anita-istio-edge
+description: Istio Gateway, VirtualService, JWT authentication and mTLS policy for the Anita service template
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.28.0-0"

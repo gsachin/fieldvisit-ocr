@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93",
+    "sha256": "9080a823a5dda4dcd4416767e505cce840c28c5c73c4f96400828bd64b2008b7",
     "openapi": "3.1.0",
-    "operation_count": 56,
-    "path_count": 46,
+    "operation_count": 83,
+    "path_count": 68,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -414,15 +414,36 @@
         "ADR-010",
         "ADR-014"
       ],
-      "implemented_operations": [],
-      "planned_surface": [
-        "/v1/quotations",
-        "/v1/quotations/{id}/send",
-        "/v1/quotations/{id}/pdf",
-        "/v1/purchase-orders",
-        "/v1/releases",
-        "/v1/commercial/register"
+      "implemented_operations": [
+        "POST /v1/tickets/{ticket_id}/commercial-release",
+        "POST /v1/quotations",
+        "GET /v1/quotations/{quotation_id}",
+        "PATCH /v1/quotations/{quotation_id}",
+        "POST /v1/quotations/{quotation_id}/issue",
+        "POST /v1/quotations/{quotation_id}/accept",
+        "POST /v1/quotations/{quotation_id}/reject",
+        "POST /v1/quotations/{quotation_id}/amend",
+        "POST /v1/purchase-orders",
+        "GET /v1/purchase-orders/{po_id}",
+        "PATCH /v1/purchase-orders/{po_id}",
+        "POST /v1/purchase-orders/{po_id}/approve",
+        "POST /v1/releases",
+        "POST /v1/quotations/{quotation_id}/pdf",
+        "GET /v1/quotations/{quotation_id}/pdf",
+        "POST /v1/quotations/{quotation_id}/send",
+        "GET /v1/quotations/{quotation_id}/deliveries",
+        "GET /v1/commercial/register",
+        "GET /v1/approval-rules",
+        "POST /v1/approval-rules",
+        "PATCH /v1/approval-rules/{rule_id}",
+        "POST /v1/approval-delegations",
+        "GET /v1/approval-delegations",
+        "POST /v1/approval-decisions/{decision_id}/decision",
+        "GET /v1/quotations/{quotation_id}/approvals",
+        "GET /v1/purchase-orders/{po_id}/approvals",
+        "POST /v1/releases/{release_id}/reverse"
       ],
+      "planned_surface": [],
       "frozen_at": "2026-11-27",
       "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
       "signed_decisions": [

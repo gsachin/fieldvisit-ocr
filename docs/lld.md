@@ -365,7 +365,7 @@ payload JSONB default `{}`, created_at. Index (ticket_id, created_at).
 
 **verification_codes** — id UUID PK, ticket_id FK UNIQUE NOT NULL, centre_id FK NOT NULL,
 code_hash VARCHAR(255) NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER default 0,
-max_attempts INTEGER default 3 (CHECK 1–10), verified_at TIMESTAMPTZ NULL,
+max_attempts INTEGER default 5 (CHECK 1–10; ADR-013), verified_at TIMESTAMPTZ NULL,
 result VARCHAR(20) NULL, created_at.
 
 ### 3.5 Inventory

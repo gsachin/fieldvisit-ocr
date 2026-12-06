@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/mnt/d/Guruji/fieldvisit-ocr/scripts/check_contract_parity.py", line 29, in <module>
+    from app.main import create_app  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/d/Guruji/fieldvisit-ocr/backend/app/main.py", line 11, in <module>
+    import uvicorn
+ModuleNotFoundError: No module named 'uvicorn'

@@ -1,0 +1,14 @@
+{{- if .Values.istio.enabled }}
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: {{ include "anita-template.fullname" . }}
+  labels:
+    {{- include "anita-template.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "anita-template.selectorLabels" . | nindent 6 }}
+  mtls:
+    mode: {{ .Values.istio.peerAuthentication }}
+{{- end }}

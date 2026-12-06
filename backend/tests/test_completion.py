@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy import select
 
-from app.db.models import NotificationOutbox
+from app.db.models import NotificationOutbox, ServiceReport
 from tests.step5_support import (
     add_material,
     approve_material,
@@ -10,6 +12,7 @@ from tests.step5_support import (
     create_material,
     in_progress_ticket,
     issue_and_verify_code,
+    seed_stock,
     upload_ticket_evidence,
 )
 
@@ -73,6 +76,53 @@ def test_completion_succeeds_with_evidence_and_owner_code(
     assert any(event["event_type"] == "ticket.completed" for event in body["events"])
 
 
+def test_completion_creates_one_immutable_service_report(
+    client, headers, approved_centre, mobile_headers
+):
+    ticket = _ready_ticket(
+        client, headers, approved_centre["id"], mobile_headers, "report"
+    )
+    first = complete_ticket(
+        client,
+        mobile_headers,
+        ticket["id"],
+        notes="Replaced the filter and completed the AMC checklist.",
+        key="report-complete-1",
+    )
+    assert first.status_code == 200, first.text
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        reports = db.scalars(
+            select(ServiceReport).where(
+                ServiceReport.ticket_id == uuid.UUID(ticket["id"])
+            )
+        ).all()
+    assert len(reports) == 1
+    report = reports[0]
+    assert report.report_number.startswith("SR-")
+    assert report.version == 1
+    assert report.snapshot["ticket_id"] == ticket["id"]
+    assert report.snapshot["signature"]["method"] == "customer_verification_code"
+    assert report.snapshot["verification"]["status"] == "verified"
+
+    replay = complete_ticket(
+        client,
+        mobile_headers,
+        ticket["id"],
+        notes="Replaced the filter and completed the AMC checklist.",
+        key="report-complete-2",
+    )
+    assert replay.status_code == 200, replay.text
+    with factory() as db:
+        again = db.scalars(
+            select(ServiceReport).where(
+                ServiceReport.ticket_id == uuid.UUID(ticket["id"])
+            )
+        ).all()
+    assert [row.report_number for row in again] == [report.report_number]
+
+
 def test_completion_waits_for_material_approval(
     client, headers, approved_centre, mobile_headers
 ):
@@ -81,6 +131,14 @@ def test_completion_waits_for_material_approval(
     )
     material = create_material(
         client, headers, code="FILTER-CMP-01", key="complete-material-master"
+    )
+    seed_stock(
+        client,
+        headers,
+        mobile_headers,
+        ticket["id"],
+        material["id"],
+        key="complete-material-stock",
     )
     proposed = add_material(
         client,
@@ -159,3 +217,25 @@ def test_feedback_is_recorded_after_completion(
         }
     assert "feedback_thanks" in templates
     assert "brochure" in templates
+
+
+def test_double_complete_with_different_keys_keeps_one_report(
+    client, headers, approved_centre, mobile_headers
+):
+    # Cleanup (ex-#12): completion is serialized on the ticket row lock, so a
+    # second completion (different idempotency key) replays the completed
+    # state instead of racing a second service report.
+    ticket = _ready_ticket(client, headers, approved_centre["id"], mobile_headers, "double")
+    first = complete_ticket(client, mobile_headers, ticket["id"], key="double-1")
+    assert first.status_code == 200, first.text
+    second = complete_ticket(client, mobile_headers, ticket["id"], key="double-2")
+    assert second.status_code == 200, second.text
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        reports = db.scalars(
+            select(ServiceReport).where(
+                ServiceReport.ticket_id == uuid.UUID(ticket["id"])
+            )
+        ).all()
+    assert len(reports) == 1

@@ -25,13 +25,10 @@ info:
   - /v1/transcriptions
   - provider health
   - extraction transcripts
-  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+  x-anita-source-sha256: 9080a823a5dda4dcd4416767e505cce840c28c5c73c4f96400828bd64b2008b7
 paths:
   /v1/submissions:
     post:
-      tags:
-      - submissions
-      summary: Create Submission
       operationId: create_submission_v1_submissions_post
       requestBody:
         content:
@@ -41,90 +38,90 @@ paths:
         required: true
       responses:
         '201':
-          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SubmissionOut'
+          description: Successful Response
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Submission
+      tags:
+      - submissions
   /v1/submissions/{submission_id}:
     get:
-      tags:
-      - submissions
-      summary: Get Submission
       operationId: get_submission_v1_submissions__submission_id__get
       parameters:
-      - name: submission_id
-        in: path
+      - in: path
+        name: submission_id
         required: true
         schema:
-          type: string
           format: uuid
           title: Submission Id
+          type: string
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SubmissionOut'
+          description: Successful Response
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-    patch:
+          description: Validation Error
+      summary: Get Submission
       tags:
       - submissions
-      summary: Patch Submission
+    patch:
       operationId: patch_submission_v1_submissions__submission_id__patch
       parameters:
-      - name: submission_id
-        in: path
+      - in: path
+        name: submission_id
         required: true
         schema:
-          type: string
           format: uuid
           title: Submission Id
+          type: string
       requestBody:
-        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/SubmissionPatch'
+        required: true
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SubmissionOut'
+          description: Successful Response
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /v1/submissions/{submission_id}/extract:
-    post:
+          description: Validation Error
+      summary: Patch Submission
       tags:
       - submissions
-      summary: Extract Submission
+  /v1/submissions/{submission_id}/extract:
+    post:
       operationId: extract_submission_v1_submissions__submission_id__extract_post
       parameters:
-      - name: submission_id
-        in: path
+      - in: path
+        name: submission_id
         required: true
         schema:
-          type: string
           format: uuid
           title: Submission Id
+          type: string
       requestBody:
         content:
           application/json:
@@ -135,78 +132,87 @@ paths:
               title: Extract Request
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
               schema: {}
+          description: Successful Response
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Extract Submission
+      tags:
+      - submissions
 components:
   schemas:
     CentreExtractRequest:
+      additionalProperties: false
       properties:
         document_type:
           $ref: '#/components/schemas/DocumentType'
           default: centre_card
         locale:
-          type: string
-          title: Locale
           default: en-IN
-      additionalProperties: false
-      type: object
+          title: Locale
+          type: string
       title: CentreExtractRequest
+      type: object
     DocumentType:
-      type: string
       enum:
       - centre_card
       - nameplate
       - material_slip
       title: DocumentType
+      type: string
     HTTPValidationError:
       properties:
         detail:
           items:
             $ref: '#/components/schemas/ValidationError'
-          type: array
           title: Detail
-      type: object
+          type: array
       title: HTTPValidationError
+      type: object
     LocationIn:
+      additionalProperties: false
       properties:
+        accuracy:
+          anyOf:
+          - maximum: 999999.99
+            minimum: 0.0
+            type: number
+          - type: 'null'
+          title: Accuracy
         latitude:
-          type: number
           maximum: 90.0
           minimum: -90.0
           title: Latitude
-        longitude:
           type: number
+        longitude:
           maximum: 180.0
           minimum: -180.0
           title: Longitude
-        accuracy:
-          anyOf:
-          - type: number
-            minimum: 0.0
-          - type: 'null'
-          title: Accuracy
+          type: number
         shared_at:
           anyOf:
-          - type: string
-            format: date-time
+          - format: date-time
+            type: string
           - type: 'null'
           title: Shared At
-      additionalProperties: false
-      type: object
       required:
       - latitude
       - longitude
       title: LocationIn
+      type: object
     LocationOut:
       properties:
+        accuracy:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Accuracy
         latitude:
           anyOf:
           - type: number
@@ -217,132 +223,127 @@ components:
           - type: number
           - type: 'null'
           title: Longitude
-        accuracy:
-          anyOf:
-          - type: number
-          - type: 'null'
-          title: Accuracy
         shared_at:
           anyOf:
-          - type: string
-            format: date-time
+          - format: date-time
+            type: string
           - type: 'null'
           title: Shared At
-      type: object
       title: LocationOut
+      type: object
     SubmissionCreate:
+      additionalProperties: false
       properties:
-        message_id:
-          type: string
-          maxLength: 128
-          minLength: 1
-          title: Message Id
-        sender_phone:
-          type: string
-          maxLength: 24
-          minLength: 7
-          title: Sender Phone
+        captured_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Captured At
         kind:
           $ref: '#/components/schemas/SubmissionKind'
           default: centre
-        ocr_text:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Ocr Text
         location:
           anyOf:
           - $ref: '#/components/schemas/LocationIn'
           - type: 'null'
-        captured_at:
+        message_id:
+          maxLength: 128
+          minLength: 1
+          title: Message Id
+          type: string
+        ocr_text:
           anyOf:
-          - type: string
-            format: date-time
+          - maxLength: 8000
+            type: string
           - type: 'null'
-          title: Captured At
-      additionalProperties: false
-      type: object
+          title: Ocr Text
+        sender_phone:
+          maxLength: 24
+          minLength: 7
+          title: Sender Phone
+          type: string
       required:
       - message_id
       - sender_phone
       title: SubmissionCreate
+      type: object
     SubmissionKind:
-      type: string
       enum:
       - centre
       - equipment
       - material
       - feedback
       title: SubmissionKind
+      type: string
     SubmissionOut:
       properties:
-        id:
-          type: string
-          format: uuid
-          title: Id
-        message_id:
-          type: string
-          title: Message Id
-        sender_phone:
-          type: string
-          title: Sender Phone
-        user_id:
+        auto_fixes:
+          items:
+            type: string
+          title: Auto Fixes
+          type: array
+        captured_at:
           anyOf:
-          - type: string
-            format: uuid
+          - format: date-time
+            type: string
           - type: 'null'
-          title: User Id
-        kind:
-          type: string
-          title: Kind
-        status:
-          type: string
-          title: Status
-        raw_ocr:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Raw Ocr
+          title: Captured At
         extraction:
           anyOf:
           - additionalProperties: true
             type: object
           - type: 'null'
           title: Extraction
-        warnings:
-          items:
-            type: string
-          type: array
-          title: Warnings
-        auto_fixes:
-          items:
-            type: string
-          type: array
-          title: Auto Fixes
-        missing_fields:
-          items:
-            type: string
-          type: array
-          title: Missing Fields
+        id:
+          format: uuid
+          title: Id
+          type: string
+        kind:
+          title: Kind
+          type: string
         location:
           anyOf:
           - $ref: '#/components/schemas/LocationOut'
           - type: 'null'
-        captured_at:
+        message_id:
+          title: Message Id
+          type: string
+        missing_fields:
+          items:
+            type: string
+          title: Missing Fields
+          type: array
+        raw_ocr:
           anyOf:
           - type: string
-            format: date-time
           - type: 'null'
-          title: Captured At
+          title: Raw Ocr
         received_at:
-          type: string
           format: date-time
           title: Received At
-        updated_at:
           type: string
+        sender_phone:
+          title: Sender Phone
+          type: string
+        status:
+          title: Status
+          type: string
+        updated_at:
           format: date-time
           title: Updated At
-      type: object
+          type: string
+        user_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: User Id
+        warnings:
+          items:
+            type: string
+          title: Warnings
+          type: array
       required:
       - id
       - message_id
@@ -352,12 +353,14 @@ components:
       - received_at
       - updated_at
       title: SubmissionOut
+      type: object
     SubmissionPatch:
+      additionalProperties: false
       properties:
         data:
           additionalProperties: true
-          type: object
           title: Data
+          type: object
         warnings:
           anyOf:
           - items:
@@ -365,32 +368,55 @@ components:
             type: array
           - type: 'null'
           title: Warnings
-      additionalProperties: false
-      type: object
       title: SubmissionPatch
+      type: object
     ValidationError:
       properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
         loc:
           items:
             anyOf:
             - type: string
             - type: integer
-          type: array
           title: Location
+          type: array
         msg:
-          type: string
           title: Message
-        type:
           type: string
+        type:
           title: Error Type
-        input:
-          title: Input
-        ctx:
-          type: object
-          title: Context
-      type: object
+          type: string
       required:
       - loc
       - msg
       - type
       title: ValidationError
+      type: object
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: User session JWT issued by /v1/auth/login, or the legacy pilot token for /v1/extract and /v1/visits.
+      scheme: bearer
+      type: http
+    serviceKey:
+      description: Dashboard BFF service credential. Local/pilot only; ADR-004 requires workload identity in production.
+      in: header
+      name: X-Service-Key
+      type: apiKey
+security:
+- bearerAuth: []
+- serviceKey: []
+x-anita-security-notes:
+  model: role-based access; roles are resolved from the user record
+  roles:
+  - field_visitor
+  - reporting_manager
+  - master_data_admin
+  - inventory_user
+  - website_admin
+  - system_admin
+  target: OIDC authorization code + PKCE for dashboard, JWT bearer for Android, OAuth2 client credentials/mTLS for services; scopes are defined in ADR-015.

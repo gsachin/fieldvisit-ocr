@@ -114,14 +114,46 @@ class ServiceContractTest {
         val issued = json.decodeFromString<VerificationIssueResponse>(
             """{"ticket_id":"ticket-1","code":"123456","expires_at":"2026-11-01T10:00:00Z","max_attempts":5,"delivery":"show_to_owner"}""",
         )
+        val customerIssued = json.decodeFromString<VerificationIssueResponse>(
+            """{"ticket_id":"ticket-1","code":null,"expires_at":"2026-11-01T10:00:00Z","max_attempts":5,"delivery":"customer_sms","delivery_status":"queued","masked_recipient":"••• ••• 210"}""",
+        )
+        val status = json.decodeFromString<VerificationStatusOut>(
+            """{"ticket_id":"ticket-1","status":"pending","attempts":0,"max_attempts":5,"expires_at":"2026-11-01T10:00:00Z","verified_at":null,"delivery_channel":"sms","delivery_status":"sent","masked_recipient":"••• ••• 210","delivered_at":null}""",
+        )
         val material = json.decodeFromString<MaterialTxnOut>(
             """{"id":"txn-1","material_id":"material-1","material_code":"FILTER-CT-01","material_name":"CT filter","transaction_type":"used","quantity":2.0,"unit":"pcs","status":"approved","submitted_by_name":"Field User","created_at":"2026-11-01T09:00:00Z"}""",
         )
 
         assertEquals("123456", issued.code)
         assertEquals("show_to_owner", issued.delivery)
+        assertEquals(null, customerIssued.code)
+        assertEquals("customer_sms", customerIssued.delivery)
+        assertEquals("queued", customerIssued.deliveryStatus)
+        assertEquals("••• ••• 210", customerIssued.maskedRecipient)
+        assertEquals("sms", status.deliveryChannel)
+        assertEquals("sent", status.deliveryStatus)
+        assertEquals("••• ••• 210", status.maskedRecipient)
         assertEquals("FILTER-CT-01", material.materialCode)
         assertEquals(2.0, material.quantity, 0.001)
         assertEquals("approved", material.status)
+    }
+
+    @Test
+    fun decodesCommercialResponses() {
+        val quote = json.decodeFromString<QuotationOut>(
+            """{"id":"q-1","number":"QTN-2026-0001","ticket_id":"ticket-1","centre_id":"centre-1","crm_id":"CTR-1","engineer_id":"user-1","status":"issued","currency":"INR","subtotal_paise":25000,"discount_paise":1000,"taxable_paise":24000,"cgst_paise":2160,"sgst_paise":2160,"igst_paise":0,"tax_paise":4320,"total_paise":28320,"customer_gstin":"27ABCDE1234F1Z5","place_of_supply_state_code":"27","terms":null,"valid_until":"2027-01-31","version":1,"issued_at":"2026-12-06T10:00:00Z","created_at":"2026-12-06T09:00:00Z","updated_at":"2026-12-06T09:00:00Z","lines":[{"id":"line-1","line_no":1,"kind":"part","material_id":"mat-1","description":"CT filter","hsn_sac":"8481","quantity":2.0,"unit":"pcs","rate_paise":10000,"discount_paise":1000,"gst_rate_bp":1800,"line_total_paise":19000,"tax_paise":3420}]}""",
+        )
+        val po = json.decodeFromString<PurchaseOrderOut>(
+            """{"id":"po-1","quotation_id":"q-1","po_number":"PO-1","po_date":"2026-12-01","value_paise":28320,"quotation_total_paise":28320,"mismatch_paise":0,"billing_address":null,"delivery_address":null,"pan_masked":"ABC•••4F","gstin":"27ABCDE1234F1Z5","contact":null,"terms":null,"document_attachment_id":null,"status":"approved","approved_by":"user-2","approved_at":"2026-12-06T10:00:00Z","exception_reason":null,"created_at":"2026-12-06T09:00:00Z","updated_at":"2026-12-06T09:00:00Z","lines":[]}""",
+        )
+
+        assertEquals("QTN-2026-0001", quote.number)
+        assertEquals(28320L, quote.totalPaise)
+        assertEquals(2160L, quote.cgstPaise)
+        assertEquals(1, quote.lines.size)
+        assertEquals("8481", quote.lines[0].hsnSac)
+        assertEquals(28320L, po.valuePaise)
+        assertEquals(0L, po.mismatchPaise)
+        assertEquals("ABC•••4F", po.panMasked)
     }
 }

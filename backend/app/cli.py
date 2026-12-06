@@ -41,7 +41,9 @@ from app.db.session import (
     seed_reference_data,
 )
 from app.services import auth as auth_service
+from app.services import commercial as commercial_service
 from app.services import identity
+from app.services import notifications as notifications_service
 
 
 def _create_user(args: argparse.Namespace) -> int:
@@ -87,6 +89,74 @@ def _create_user(args: argparse.Namespace) -> int:
 
     engine.dispose()
     return 0
+
+
+def _break_glass_admin(args: argparse.Namespace) -> int:
+    """Create/disable the ADR-003 break-glass emergency administrator.
+
+    The account is flagged is_break_glass with the system_admin role; it can
+    password-login in oidc mode only while BREAK_GLASS_ENABLED=true. The
+    password is prompted (or taken from --password for scripted ops) and is
+    never printed. --disable revokes the flag and clears the password.
+    """
+    from app.db.models import UserStatus
+    from app.services import audit
+
+    settings = Settings()
+    engine = build_engine(settings)
+    try:
+        if settings.auto_create_tables:
+            create_schema(engine)
+        factory = build_session_factory(engine)
+        with factory() as db:
+            seed_reference_data(db)
+            phone = identity.normalize_phone(args.phone)
+            user = identity.get_user_by_phone(db, phone)
+            if user is None:
+                user = identity.register(
+                    db,
+                    phone=args.phone,
+                    name=args.name,
+                    employee_code=None,
+                    auto_activate=True,
+                    request_id="break-glass",
+                )
+            if args.disable:
+                user.is_break_glass = False
+                user.password_hash = None
+                db.flush()
+                audit.record(
+                    db, entity="user", entity_id=user.id, action="user.break_glass_disabled",
+                    actor_user_id=user.id, after={"phone": user.phone},
+                )
+                db.commit()
+                print(f"Break-glass disabled for {user.phone}.")
+                return 0
+
+            password = args.password or getpass.getpass("Break-glass password: ")
+            if len(password) < auth_service.MIN_PASSWORD_LENGTH:
+                print(
+                    f"Password must be at least {auth_service.MIN_PASSWORD_LENGTH} characters.",
+                    file=sys.stderr,
+                )
+                return 2
+            auth_service.set_password(db, user, password)
+            user.is_break_glass = True
+            user.status = UserStatus.ACTIVE
+            db.flush()
+            auth_service.ensure_role(db, user, RoleCode.SYSTEM_ADMIN.value)
+            audit.record(
+                db, entity="user", entity_id=user.id, action="user.break_glass_enabled",
+                actor_user_id=user.id, after={"phone": user.phone},
+            )
+            db.commit()
+            print(
+                f"Break-glass administrator ready for {user.phone} "
+                "(logins still require BREAK_GLASS_ENABLED=true)."
+            )
+            return 0
+    finally:
+        engine.dispose()
 
 
 def _apply_migrations(settings: Settings) -> None:
@@ -698,6 +768,65 @@ def _seed_demo(args: argparse.Namespace) -> int:
         engine.dispose()
 
 
+def _dispatch_notifications(args: argparse.Namespace) -> int:
+    """Send due customer verification-code rows via the configured provider.
+
+    D-04 Phase 0: with VERIFICATION_DELIVERY_CHANNEL=log this renders the
+    fake-provider message to stdout for local/staging; the SMS provider
+    lands in Phase 1 (PD-11).
+    """
+    settings = Settings()
+    engine = build_engine(settings)
+    try:
+        if settings.auto_create_tables:
+            create_schema(engine)
+        try:
+            provider = notifications_service.build_notification_provider(
+                settings, echo=True
+            )
+        except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        if provider is None:
+            print("VERIFICATION_DELIVERY_CHANNEL=none; nothing to dispatch.")
+            return 0
+        factory = build_session_factory(engine)
+        with factory() as db:
+            sent = notifications_service.dispatch_pending(
+                db, provider, settings, limit=args.limit
+            )
+        print(f"Dispatched {sent} notification(s).")
+        return 0
+    finally:
+        engine.dispose()
+
+
+def _dispatch_commercial_events(args: argparse.Namespace) -> int:
+    """Publish pending commercial outbox events (MOD-04 Slice C).
+
+    Publication is gated by COMMERCIAL_EVENTS_ENABLED: rows are recorded
+    transactionally at the state change, but the four COM families stay
+    blocked on D-03 evidence, so this is a no-op until operations enable it.
+    """
+    settings = Settings()
+    engine = build_engine(settings)
+    try:
+        if settings.auto_create_tables:
+            create_schema(engine)
+        if not settings.commercial_events_enabled:
+            print("COMMERCIAL_EVENTS_ENABLED=false; commercial events stay queued.")
+            return 0
+        factory = build_session_factory(engine)
+        with factory() as db:
+            sent = commercial_service.dispatch_pending_commercial_events(
+                db, settings=settings, limit=args.limit
+            )
+        print(f"Published {sent} commercial event(s).")
+        return 0
+    finally:
+        engine.dispose()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Anita field service administration")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -760,6 +889,48 @@ def build_parser() -> argparse.ArgumentParser:
         help="Delete the demo rows before recreating them (demo rows only).",
     )
     seed.set_defaults(func=_seed_demo)
+
+    dispatch = subparsers.add_parser(
+        "dispatch-notifications",
+        help="Send due customer verification-code notifications (D-04).",
+    )
+    dispatch.add_argument(
+        "--limit",
+        type=int,
+        default=100,
+        help="Maximum pending rows to process in this run.",
+    )
+    dispatch.set_defaults(func=_dispatch_notifications)
+
+    dispatch_events = subparsers.add_parser(
+        "dispatch-commercial-events",
+        help="Publish recorded commercial outbox events (MOD-04; D-03 gated).",
+    )
+    dispatch_events.add_argument(
+        "--limit",
+        type=int,
+        default=100,
+        help="Maximum pending events to publish in this run.",
+    )
+    dispatch_events.set_defaults(func=_dispatch_commercial_events)
+
+    break_glass = subparsers.add_parser(
+        "break-glass-admin",
+        help="Create/disable the ADR-003 break-glass emergency administrator.",
+    )
+    break_glass.add_argument("--phone", required=True, help="E.164 phone, e.g. +919876543210")
+    break_glass.add_argument("--name", default="Break-glass administrator")
+    break_glass.add_argument(
+        "--password",
+        default=None,
+        help="Password (prompted when omitted; never echoed).",
+    )
+    break_glass.add_argument(
+        "--disable",
+        action="store_true",
+        help="Revoke break-glass flag and clear the password.",
+    )
+    break_glass.set_defaults(func=_break_glass_admin)
 
     return parser
 

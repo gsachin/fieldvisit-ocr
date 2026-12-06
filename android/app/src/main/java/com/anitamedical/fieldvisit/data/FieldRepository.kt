@@ -29,6 +29,27 @@ class FieldRepository(
         settings.clearSession()
     }
 
+    /**
+     * Phase 1 OIDC login completion: exchange the authorization code
+     * (blocking token POST on IO), resolve the local user through the
+     * backend with the new access token, then persist the session with
+     * the rotating refresh token (encrypted at rest in SettingsRepository).
+     */
+    suspend fun loginWithOidcCode(code: String, verifier: String): Result<AuthUser> = runCatching {
+        val tokens = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            OidcClient.exchangeCodeBlocking(code, verifier)
+        }
+        val user = api.meWithToken("Bearer ${tokens.accessToken}")
+        settings.saveSession(
+            token = tokens.accessToken,
+            phone = user.phone,
+            name = user.name,
+            roles = user.roles.joinToString(","),
+            refreshToken = tokens.refreshToken,
+        )
+        user
+    }
+
     suspend fun createSubmission(
         ocrText: String?,
         senderPhone: String,
@@ -212,4 +233,77 @@ class FieldRepository(
         idempotencyKey = UUID.randomUUID().toString(),
         body = TicketFeedbackRequest(rating = rating, text = text),
     )
+
+    // MOD-04 Slice A commercial calls. Screens land with Slice B (register);
+    // wrappers are ready for the quotation/PO flows.
+    suspend fun createQuotation(body: QuotationCreateRequest): QuotationOut =
+        api.createQuotation(idempotencyKey = UUID.randomUUID().toString(), body = body)
+
+    suspend fun quotation(quotationId: String): QuotationOut =
+        api.quotation(quotationId)
+
+    suspend fun issueQuotation(quotationId: String): QuotationOut =
+        api.issueQuotation(
+            quotationId = quotationId,
+            idempotencyKey = UUID.randomUUID().toString(),
+        )
+
+    suspend fun acceptQuotation(quotationId: String): QuotationOut =
+        api.acceptQuotation(
+            quotationId = quotationId,
+            idempotencyKey = UUID.randomUUID().toString(),
+        )
+
+    suspend fun createPurchaseOrder(body: PurchaseOrderCreateRequest): PurchaseOrderOut =
+        api.createPurchaseOrder(idempotencyKey = UUID.randomUUID().toString(), body = body)
+
+    suspend fun purchaseOrder(poId: String): PurchaseOrderOut =
+        api.purchaseOrder(poId)
+
+    suspend fun approvePurchaseOrder(
+        poId: String,
+        exceptionReason: String? = null,
+    ): PurchaseOrderOut = api.approvePurchaseOrder(
+        poId = poId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = PurchaseOrderApproveRequest(exceptionReason = exceptionReason),
+    )
+
+    suspend fun createReleases(body: ReleaseCreateRequest): PartsReleaseList =
+        api.createReleases(idempotencyKey = UUID.randomUUID().toString(), body = body)
+
+    suspend fun approvalRules(scope: String? = null): List<ApprovalRuleOut> =
+        api.approvalRules(scope = scope)
+
+    suspend fun createApprovalRule(body: ApprovalRuleCreateRequest): ApprovalRuleOut =
+        api.createApprovalRule(idempotencyKey = UUID.randomUUID().toString(), body = body)
+
+    suspend fun createApprovalDelegation(body: ApprovalDelegationCreateRequest): ApprovalDelegationOut =
+        api.createApprovalDelegation(idempotencyKey = UUID.randomUUID().toString(), body = body)
+
+    suspend fun approvalDelegations(): List<ApprovalDelegationOut> =
+        api.approvalDelegations()
+
+    suspend fun decideApproval(
+        decisionId: String,
+        decision: String,
+        reason: String? = null,
+    ): ApprovalDecisionOut = api.decideApproval(
+        decisionId = decisionId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = ApprovalDecisionRequest(decision = decision, reason = reason),
+    )
+
+    suspend fun quotationApprovals(quotationId: String): ApprovalChainOut =
+        api.quotationApprovals(quotationId)
+
+    suspend fun purchaseOrderApprovals(poId: String): ApprovalChainOut =
+        api.purchaseOrderApprovals(poId)
+
+    suspend fun reverseRelease(releaseId: String, reason: String? = null): PartsReleaseOut =
+        api.reverseRelease(
+            releaseId = releaseId,
+            idempotencyKey = UUID.randomUUID().toString(),
+            body = ReleaseReverseRequest(reason = reason),
+        )
 }

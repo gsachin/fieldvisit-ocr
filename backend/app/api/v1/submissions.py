@@ -9,7 +9,8 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
-from app.api.deps import APPROVER_ROLES, ClientAuth, require_client, resolve_actor
+from app.api.uploads import read_upload_limited
+from app.api.deps import TICKET_APPROVER_ROLES, ClientAuth, require_client, resolve_actor
 from app.api.errors import forbidden, not_found
 from app.db.models import Attachment, Submission, Ticket
 from app.db.models.enums import AttachmentKind
@@ -54,8 +55,14 @@ def _ensure_attachment_access(
         if ticket is not None:
             if ticket.visitor_user_id == auth.user.id:
                 return
-            if set(identity.role_codes(db, auth.user.id)) & APPROVER_ROLES:
-                return
+            roles = set(identity.role_codes(db, auth.user.id))
+            if roles & TICKET_APPROVER_ROLES:
+                if ticket.manager_user_id == auth.user.id:
+                    return
+                if ticket.visitor_user_id in identity.team_user_ids_for_manager(
+                    db, auth.user.id
+                ):
+                    return
     raise forbidden("You can only access your own evidence.")
 
 
@@ -78,7 +85,7 @@ def create_submission(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "submissions.create", key, body, settings.idempotency_ttl_hours
+        db, "submissions.create", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -131,7 +138,7 @@ def patch_submission(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "submissions.patch", key, body, settings.idempotency_ttl_hours
+        db, "submissions.patch", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -186,13 +193,13 @@ async def upload_attachment(
     submission = submission_service.get(db, submission_id)
     _ensure_submission_access(auth, submission)
 
-    content = await file.read()
+    content = await read_upload_limited(file, settings.ocr_max_bytes)
     sha = hashlib.sha256(content).hexdigest()
     body = {"submission_id": str(submission_id), "kind": kind.value, "sha256": sha}
 
     key = idempotency.idempotency_key(request)
     replay = idempotency.get_replay(
-        db, "attachments.upload", key, body, settings.idempotency_ttl_hours
+        db, "attachments.upload", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -239,7 +246,7 @@ async def extract_submission(
     key = idempotency.idempotency_key(request)
     body = {"submission_id": str(submission_id), **extract_request.model_dump(mode="json")}
     replay = idempotency.get_replay(
-        db, "submissions.extract", key, body, settings.idempotency_ttl_hours
+        db, "submissions.extract", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)

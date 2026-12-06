@@ -273,3 +273,32 @@ export interface InventoryBalance {
 export interface InventoryBalanceList {
   items: InventoryBalance[];
 }
+
+export interface CommercialRegisterItem {
+  id: string;
+  number: string | null;
+  ticket_id: string;
+  ticket_code: string | null;
+  centre_id: string;
+  centre_name: string | null;
+  crm_id: string | null;
+  engineer_id: string;
+  status: string;
+  total_paise: number;
+  tax_paise: number;
+  pdf_status: string;
+  version: number;
+  issued_at: string | null;
+  valid_until: string | null;
+  created_at: string;
+  purchase_order_id: string | null;
+  po_number: string | null;
+  po_status: string | null;
+  po_value_paise: number | null;
+  mismatch_paise: number | null;
+}
+
+export interface CommercialRegisterList {
+  items: CommercialRegisterItem[];
+  next_cursor: string | null;
+}

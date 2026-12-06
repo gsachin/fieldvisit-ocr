@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db.models import Role, User, UserRole, UserStatus
+from app.security.user_oidc import UserOidcVerifier, build_user_oidc_verifier
 from app.services import identity
 
 _hasher = PasswordHasher()
@@ -99,7 +100,48 @@ def decode_access_token(token: str, settings: Settings) -> dict:
         raise ValueError("Invalid or expired session token.") from exc
 
 
-def user_from_token(db: Session, token: str, settings: Settings) -> User | None:
+def user_from_oidc_token(
+    db: Session,
+    token: str,
+    settings: Settings,
+    oidc_verifier: UserOidcVerifier | None = None,
+) -> User | None:
+    """Resolve a local user from a presented IdP user token (Phase 1
+    present-both BFF flow: workload Authorization + X-User-Token)."""
+    verifier = oidc_verifier or build_user_oidc_verifier(settings)
+    if verifier is None:
+        return None
+    claims = verifier.verify(token)
+    if claims is None:
+        return None
+    return identity.user_from_oidc_claims(db, claims, settings)
+
+
+def user_from_token(
+    db: Session,
+    token: str,
+    settings: Settings,
+    oidc_verifier: UserOidcVerifier | None = None,
+) -> User | None:
+    if getattr(settings, "user_auth_mode", "inhouse") == "oidc":
+        user = user_from_oidc_token(db, token, settings, oidc_verifier)
+        if user is not None:
+            return user
+        # Break-glass fallback (ADR-003): only flagged accounts, only while
+        # explicitly enabled, only via the in-house issuer used at login.
+        if getattr(settings, "break_glass_enabled", False):
+            try:
+                payload = decode_access_token(token, settings)
+                bg_user = db.get(User, uuid.UUID(str(payload["sub"])))
+            except (ValueError, KeyError):
+                return None
+            if (
+                bg_user is not None
+                and bg_user.is_break_glass
+                and bg_user.status == UserStatus.ACTIVE
+            ):
+                return bg_user
+        return None
     try:
         payload = decode_access_token(token, settings)
         user_id = uuid.UUID(str(payload["sub"]))

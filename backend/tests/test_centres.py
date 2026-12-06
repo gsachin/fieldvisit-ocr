@@ -101,6 +101,32 @@ def test_update_requires_approval_and_increments_version(
     assert updated["version"] == 2
 
 
+def test_update_rejects_blank_or_mistyped_required_fields(
+    client, headers, approved_centre
+):
+    blank = client.post(
+        f"/v1/centres/{approved_centre['id']}/change-requests",
+        json={
+            "requested_by_phone": FIELD_PHONE,
+            "changes": {"centre_name": "   "},
+        },
+        headers={**headers, "Idempotency-Key": "update-blank"},
+    )
+    assert blank.status_code == 422, blank.text
+    assert blank.json()["code"] == "VALIDATION_FAILED"
+
+    mistyped = client.post(
+        f"/v1/centres/{approved_centre['id']}/change-requests",
+        json={
+            "requested_by_phone": FIELD_PHONE,
+            "changes": {"phones": "not-a-list"},
+        },
+        headers={**headers, "Idempotency-Key": "update-mistyped"},
+    )
+    assert mistyped.status_code == 422, mistyped.text
+    assert mistyped.json()["code"] == "VALIDATION_FAILED"
+
+
 def test_non_reviewer_cannot_decide(
     client,
     headers,
@@ -183,3 +209,66 @@ def test_queue_lists_pending_requests(
         "/v1/change-requests?status=approved", headers=headers
     ).json()
     assert approved["items"] == []
+
+
+def test_partial_address_update_preserves_omitted_fields(
+    client, headers, approved_centre, decide_request
+):
+    # Cleanup (ex-#4): an address update naming only `pin` changed must not
+    # null line1/locality/state/post_office that were not sent.
+    centre_id = approved_centre["id"]
+    before = client.get(f"/v1/centres/{centre_id}", headers=headers).json()["address"]
+
+    created = client.post(
+        f"/v1/centres/{centre_id}/change-requests",
+        json={
+            "requested_by_phone": FIELD_PHONE,
+            "changes": {},
+            "address": {"pin": "411002"},
+        },
+        headers={**headers, "Idempotency-Key": "partial-address-1"},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["proposed_values"]["address"] == {"pin": "411002"}
+
+    decide_request(created.json()["id"], key="partial-address-decide")
+    after = client.get(f"/v1/centres/{centre_id}", headers=headers).json()["address"]
+    assert after["pin"] == "411002"
+    assert after["line1"] == before["line1"]
+    assert after["locality"] == before["locality"]
+    assert after["state"] == before["state"]
+    assert after["post_office"] == before["post_office"]
+    assert after["district"] == before["district"]
+
+
+def test_explicit_null_clears_optional_but_not_mandatory_address_field(
+    client, headers, approved_centre, decide_request
+):
+    centre_id = approved_centre["id"]
+
+    cleared = client.post(
+        f"/v1/centres/{centre_id}/change-requests",
+        json={
+            "requested_by_phone": FIELD_PHONE,
+            "changes": {},
+            "address": {"locality": None},
+        },
+        headers={**headers, "Idempotency-Key": "partial-address-clear"},
+    )
+    assert cleared.status_code == 201, cleared.text
+    decide_request(cleared.json()["id"], key="partial-address-clear-decide")
+    after = client.get(f"/v1/centres/{centre_id}", headers=headers).json()["address"]
+    assert after["locality"] is None
+    assert after["district"] == "Pune"
+
+    blanked_mandatory = client.post(
+        f"/v1/centres/{centre_id}/change-requests",
+        json={
+            "requested_by_phone": FIELD_PHONE,
+            "changes": {},
+            "address": {"pin": None},
+        },
+        headers={**headers, "Idempotency-Key": "partial-address-blank-pin"},
+    )
+    assert blanked_mandatory.status_code == 422, blanked_mandatory.text
+    assert blanked_mandatory.json()["code"] == "MANDATORY_FIELDS_MISSING"

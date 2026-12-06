@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
 import { getSession } from "@/infrastructure/auth";
+import { isOidcConfigured } from "@/infrastructure/oidc";
 
-import { loginAction } from "./actions";
+import { loginAction, oidcLoginAction } from "./actions";
 
 export default async function LoginPage({
   searchParams,
@@ -41,6 +42,13 @@ export default async function LoginPage({
               {error}
             </div>
           ) : null}
+          {isOidcConfigured() ? (
+            <form action={oidcLoginAction}>
+              <button className="btn btn-primary btn-block" type="submit">
+                Sign in with identity provider
+              </button>
+            </form>
+          ) : (
           <form action={loginAction}>
             <div className="field">
               <label htmlFor="phone">Phone number</label>
@@ -67,6 +75,7 @@ export default async function LoginPage({
               Sign in
             </button>
           </form>
+          )}
         </div>
       </section>
     </main>

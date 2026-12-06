@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { ApiError, apiPost } from "@/infrastructure/api";
-import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import { TICKET_APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { decisionSchema } from "@/domain/schemas";
 import type { Ticket } from "@/domain/types";
 
 export async function decideTicketAction(formData: FormData) {
-  const session = await requireRole(APPROVER_ROLES);
+  const session = await requireRole(TICKET_APPROVER_ROLES);
   const ticketId = String(formData.get("ticketId") ?? "");
   const parsed = decisionSchema.safeParse({
     decision: String(formData.get("decision") ?? ""),

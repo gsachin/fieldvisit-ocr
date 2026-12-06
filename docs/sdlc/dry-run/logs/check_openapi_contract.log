@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/mnt/d/Guruji/fieldvisit-ocr/scripts/check_openapi_contract.py", line 253, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/mnt/d/Guruji/fieldvisit-ocr/scripts/check_openapi_contract.py", line 217, in main
+    current = load_current()
+  File "/mnt/d/Guruji/fieldvisit-ocr/scripts/check_openapi_contract.py", line 46, in load_current
+    from app.main import create_app  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/d/Guruji/fieldvisit-ocr/backend/app/main.py", line 11, in <module>
+    import uvicorn
+ModuleNotFoundError: No module named 'uvicorn'

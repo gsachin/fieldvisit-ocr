@@ -18,6 +18,13 @@ val allowedApiHosts = providers.gradleProperty("ANITA_ALLOWED_API_HOSTS")
     .get()
 val certPinHost = providers.gradleProperty("ANITA_CERT_PIN_HOST").orElse("").get()
 val certPinSha256 = providers.gradleProperty("ANITA_CERT_PIN_SHA256").orElse("").get()
+val oidcEnabled = providers.gradleProperty("ANITA_OIDC_ENABLED").orElse("false").get()
+val oidcAuthorizeUrl = providers.gradleProperty("ANITA_OIDC_AUTHORIZE_URL").orElse("").get()
+val oidcTokenUrl = providers.gradleProperty("ANITA_OIDC_TOKEN_URL").orElse("").get()
+val oidcClientId = providers.gradleProperty("ANITA_OIDC_CLIENT_ID").orElse("").get()
+val oidcRedirectUri = providers.gradleProperty("ANITA_OIDC_REDIRECT_URI")
+    .orElse("anita://auth/callback").get()
+val oidcAudience = providers.gradleProperty("ANITA_OIDC_AUDIENCE").orElse("anita-api").get()
 
 android {
     namespace = "com.anitamedical.fieldvisit"
@@ -35,6 +42,12 @@ android {
         buildConfigField("String", "ALLOWED_API_HOSTS", allowedApiHosts.asBuildConfigString())
         buildConfigField("String", "CERT_PIN_HOST", certPinHost.asBuildConfigString())
         buildConfigField("String", "CERT_PIN_SHA256", certPinSha256.asBuildConfigString())
+        buildConfigField("Boolean", "USER_OIDC_ENABLED", oidcEnabled)
+        buildConfigField("String", "OIDC_AUTHORIZE_URL", oidcAuthorizeUrl.asBuildConfigString())
+        buildConfigField("String", "OIDC_TOKEN_URL", oidcTokenUrl.asBuildConfigString())
+        buildConfigField("String", "OIDC_CLIENT_ID", oidcClientId.asBuildConfigString())
+        buildConfigField("String", "OIDC_REDIRECT_URI", oidcRedirectUri.asBuildConfigString())
+        buildConfigField("String", "OIDC_AUDIENCE", oidcAudience.asBuildConfigString())
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 

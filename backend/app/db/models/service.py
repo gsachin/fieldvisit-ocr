@@ -96,6 +96,9 @@ class Ticket(TimestampMixin, Base):
     location_lat: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
     location_lon: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
     location_accuracy: Mapped[Decimal | None] = mapped_column(Numeric(8, 2), nullable=True)
+    location_shared_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     completion_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     feedback_rating: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
@@ -128,6 +131,37 @@ class TicketEvent(Base):
     )
 
 
+class ServiceReport(Base):
+    __tablename__ = "service_reports"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    ticket_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("tickets.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    report_number: Mapped[str] = mapped_column(
+        String(40), unique=True, nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="issued", nullable=False)
+    snapshot: Mapped[dict] = mapped_column(JSONType, nullable=False)
+    customer_signature_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    customer_signature_ref: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    generated_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False, index=True
+    )
+
+
 class VerificationCode(Base):
     __tablename__ = "verification_codes"
     __table_args__ = (
@@ -151,6 +185,14 @@ class VerificationCode(Base):
     max_attempts: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     result: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # D-04 customer delivery state. `masked_recipient` holds last-3-digits
+    # display text only - never the full customer phone on this row's API.
+    delivery_channel: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    delivery_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="not_applicable"
+    )
+    masked_recipient: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )

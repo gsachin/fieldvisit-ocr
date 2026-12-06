@@ -4,6 +4,7 @@ import re
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.errors import conflict, validation_error
@@ -47,6 +48,17 @@ def role_codes(db: Session, user_id: uuid.UUID) -> list[str]:
         .order_by(Role.code)
     ).all()
     return list(rows)
+
+
+def team_user_ids_for_manager(db: Session, manager_id: uuid.UUID) -> set[uuid.UUID]:
+    """Users in teams managed by this manager; used for ticket scope."""
+
+    rows = db.scalars(
+        select(TeamMember.user_id)
+        .join(Team, Team.id == TeamMember.team_id)
+        .where(Team.manager_user_id == manager_id)
+    ).all()
+    return set(rows)
 
 
 def team_for(db: Session, user_id: uuid.UUID) -> dict[str, object] | None:
@@ -121,14 +133,36 @@ def register(
             allowed_actions=["resolve_user"],
         )
 
+    normalized_code = (employee_code.strip() or None) if employee_code else None
+    if normalized_code is not None:
+        existing = db.scalar(
+            select(User).where(User.employee_code == normalized_code)
+        )
+        if existing is not None:
+            raise conflict(
+                "EMPLOYEE_CODE_EXISTS",
+                "A user with this employee code already exists.",
+                allowed_actions=["resolve_user"],
+            )
+
     user = User(
         phone=normalized,
         name=name.strip(),
-        employee_code=(employee_code.strip() or None) if employee_code else None,
+        employee_code=normalized_code,
         status=UserStatus.ACTIVE if auto_activate else UserStatus.PENDING_VERIFICATION,
     )
     db.add(user)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise conflict(
+            "EMPLOYEE_CODE_EXISTS" if normalized_code is not None else "USER_ALREADY_REGISTERED",
+            "A user with this employee code already exists."
+            if normalized_code is not None
+            else "A user with this phone number already exists.",
+            allowed_actions=["resolve_user"],
+        ) from None
 
     role = db.scalar(select(Role).where(Role.code == RoleCode.FIELD_VISITOR.value))
     if role is None:
@@ -151,3 +185,153 @@ def register(
     db.commit()
     db.refresh(user)
     return user
+
+
+def _sync_oidc_roles(db: Session, user: User, claims: dict, settings) -> bool:
+    """Phase 2 role-claim sync: apply the configured IdP->app role mapping.
+
+    Only roles inside the mapping's universe are reconciled (added when the
+    IdP asserts them, removed when it no longer does); locally granted
+    roles outside the mapping are never touched. Empty/unparseable mapping
+    is a no-op (local roles stay authoritative, Phase 0 behaviour).
+    Returns True when roles changed (caller commits).
+    """
+    import json
+
+    from app.services import audit
+
+    raw_mapping = (getattr(settings, "user_oidc_role_mapping", "") or "").strip()
+    if not raw_mapping:
+        return False
+    try:
+        mapping = json.loads(raw_mapping)
+    except ValueError:
+        return False
+    if not isinstance(mapping, dict) or not mapping:
+        return False
+    claim_name = getattr(settings, "user_oidc_roles_claim", "roles") or "roles"
+    raw_values = claims.get(claim_name)
+    values = (
+        raw_values
+        if isinstance(raw_values, list)
+        else ([raw_values] if isinstance(raw_values, str) else [])
+    )
+    known = {role.value for role in RoleCode}
+    universe: set[str] = set()
+    desired: set[str] = set()
+    for idp_value, mapped in mapping.items():
+        mapped_list = [mapped] if isinstance(mapped, str) else mapped
+        if not isinstance(mapped_list, list):
+            continue
+        valid = [m for m in mapped_list if isinstance(m, str) and m in known]
+        universe.update(valid)
+        if str(idp_value) in values:
+            desired.update(valid)
+    if not universe:
+        return False
+    current = set(role_codes(db, user.id))
+    to_add = desired - current
+    to_remove = (current & universe) - desired
+    if not to_add and not to_remove:
+        return False
+    for code in sorted(to_add):
+        role = db.scalar(select(Role).where(Role.code == code))
+        if role is None:
+            role = Role(code=code, label=code.replace("_", " ").title())
+            db.add(role)
+            db.flush()
+        db.add(UserRole(user_id=user.id, role_id=role.id))
+    if to_remove:
+        stale = db.scalars(
+            select(UserRole)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(UserRole.user_id == user.id, Role.code.in_(sorted(to_remove)))
+        ).all()
+        for link in stale:
+            db.delete(link)
+    db.flush()
+    audit.record(
+        db, entity="user", entity_id=user.id, action="user.oidc_roles_synced",
+        actor_user_id=user.id,
+        after={"added": sorted(to_add), "removed": sorted(to_remove)},
+    )
+    return True
+
+
+def user_from_oidc_claims(db: Session, claims: dict, settings) -> User | None:
+    """Resolve IdP token claims to a local user (ADR-003 Phase 0 linking).
+
+    Order: linked (provider, subject) -> verified phone-claim binding ->
+    deny. Conflicts deny and audit; they never silently rebind. Roles stay
+    local unless a role mapping is configured (Phase 2 sync, universe-scoped).
+    """
+    from datetime import datetime, timezone
+
+    from app.services import audit
+
+    provider = (getattr(settings, "user_oidc_provider", "") or "oidc").strip() or "oidc"
+    subject = str(claims.get("sub") or "")
+    if not subject:
+        return None
+    phone_claim = getattr(settings, "user_oidc_phone_claim", "phone_number") or "phone_number"
+    normalized_phone: str | None = None
+    raw_phone = claims.get(phone_claim)
+    if isinstance(raw_phone, str) and raw_phone.strip():
+        try:
+            normalized_phone = normalize_phone(raw_phone)
+        except ValueError:
+            normalized_phone = None
+
+    user = db.scalar(
+        select(User).where(
+            User.external_provider == provider,
+            User.external_subject == subject,
+        )
+    )
+    if user is not None:
+        if normalized_phone and normalized_phone != user.phone:
+            audit.record(
+                db, entity="user", entity_id=user.id, action="user.oidc_link_conflict",
+                actor_user_id=user.id,
+                after={"provider": provider, "subject": subject, "reason": "phone_claim_mismatch"},
+            )
+            db.commit()
+            return None
+        if user.status != UserStatus.ACTIVE:
+            return None
+        if _sync_oidc_roles(db, user, claims, settings):
+            db.commit()
+            db.refresh(user)
+        return user
+
+    verified_phone = claims.get("phone_number_verified") is True or bool(
+        getattr(settings, "user_oidc_trust_phone_claim", False)
+    )
+    if not normalized_phone or not verified_phone:
+        return None
+    candidate = get_user_by_phone(db, normalized_phone)
+    if candidate is None or candidate.status != UserStatus.ACTIVE:
+        return None
+    if candidate.external_subject is not None or (
+        candidate.external_provider is not None and candidate.external_provider != provider
+    ):
+        audit.record(
+            db, entity="user", entity_id=candidate.id, action="user.oidc_link_conflict",
+            actor_user_id=candidate.id,
+            after={"provider": provider, "subject": subject, "reason": "phone_already_linked"},
+        )
+        db.commit()
+        return None
+    candidate.external_provider = provider
+    candidate.external_subject = subject
+    candidate.last_login_at = datetime.now(timezone.utc)
+    db.flush()
+    audit.record(
+        db, entity="user", entity_id=candidate.id, action="user.oidc_linked",
+        actor_user_id=candidate.id,
+        after={"provider": provider, "subject": subject},
+    )
+    _sync_oidc_roles(db, candidate, claims, settings)
+    db.commit()
+    db.refresh(candidate)
+    return candidate

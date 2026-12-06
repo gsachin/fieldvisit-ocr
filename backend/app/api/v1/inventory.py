@@ -56,7 +56,7 @@ def create_material(
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
-        db, "materials.create", key, body, settings.idempotency_ttl_hours
+        db, "materials.create", key, body, settings.idempotency_ttl_hours, request=request
     )
     if replay is not None:
         return idempotency.replay_response(replay)
@@ -149,6 +149,7 @@ def decide_inventory_transaction(
         key,
         body,
         settings.idempotency_ttl_hours,
+        request=request,
     )
     if replay is not None:
         return idempotency.replay_response(replay)

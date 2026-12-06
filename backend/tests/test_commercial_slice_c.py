@@ -1,0 +1,521 @@
+"""MOD-04 Slice C: configurable approvals, release hardening, outbox events."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+
+from app.db.models import CommercialOutboxEvent, PartsRelease
+from app.services import auth as auth_service
+from app.services.commercial import dispatch_pending_commercial_events
+from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD
+from tests.step5_support import add_material, in_progress_ticket
+from tests.test_commercial_quotations import (
+    MH_GSTIN,
+    _accepted_quote_with_po,
+    _configure_seller,
+    _create_material,
+    _create_quote,
+    _lines,
+    _seed_stock_db,
+    _set_centre_tax,
+)
+
+MANAGER_PHONE = "+919700000555"
+DELEGATE_PHONE = "+919700000666"
+
+
+def _user_headers(client, register_user, phone: str, name: str, key: str, roles: list[str]):
+    user = register_user(phone=phone, name=name, key=key)["user"]
+    factory = client.app.state.session_factory
+    with factory() as db:
+        from app.db.models import User
+
+        db_user = db.scalar(select(User).where(User.phone == phone))
+        auth_service.set_password(db, db_user, DASHBOARD_PASSWORD)
+        for role in roles:
+            auth_service.ensure_role(db, db_user, role)
+    login = client.post(
+        "/v1/auth/login", json={"phone": phone, "password": DASHBOARD_PASSWORD}
+    )
+    assert login.status_code == 200, login.text
+    return user, {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def _admin_headers(headers):
+    return {**headers, "X-Actor-Phone": ADMIN_PHONE}
+
+
+def _make_rule(client, headers, *, role: str, sequence: int = 1, key: str, threshold_type=None, threshold_value=None, scope="quotation"):
+    payload = {
+        "scope": scope,
+        "approver_role": role,
+        "sequence": sequence,
+        "threshold_type": threshold_type,
+        "threshold_value": threshold_value,
+    }
+    response = client.post(
+        "/v1/approval-rules",
+        json=payload,
+        headers={**_admin_headers(headers), "Idempotency-Key": key},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _draft_quote(client, headers, approved_centre, mobile_headers, *, key: str):
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key=key
+    )
+    material = _create_material(
+        client, headers, code=f"{key.upper()}-MAT", price=10000, key=f"{key}-mat"
+    )
+    created = _create_quote(
+        client, mobile_headers, ticket["id"], _lines(material["id"]), f"{key}-q"
+    )
+    assert created.status_code == 201, created.text
+    return ticket, material, created.json()["id"]
+
+
+def _issue(client, quote_id, mobile_headers, key: str):
+    return client.post(
+        f"/v1/quotations/{quote_id}/issue",
+        headers={**mobile_headers, "Idempotency-Key": key},
+    )
+
+
+def _chain(client, quote_id, mobile_headers):
+    response = client.get(
+        f"/v1/quotations/{quote_id}/approvals", headers=mobile_headers
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_approval_chain_sequential_selfapproval_and_finalize(
+    client, headers, approved_centre, mobile_headers, register_user
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    _, manager_headers = _user_headers(
+        client, register_user, MANAGER_PHONE, "Mgr", "slice-c-mgr", ["reporting_manager"]
+    )
+    _make_rule(client, headers, role="reporting_manager", sequence=1, key="rule-seq1")
+    _make_rule(
+        client, headers, role="master_data_admin", sequence=2, key="rule-seq2",
+        threshold_type="total_paise_gte", threshold_value=1,
+    )
+    _, _, quote_id = _draft_quote(
+        client, headers, approved_centre, mobile_headers, key="chain"
+    )
+
+    issued = _issue(client, quote_id, mobile_headers, "chain-issue")
+    assert issued.status_code == 200, issued.text
+    assert issued.json()["status"] == "pending_approval"
+    assert issued.json()["number"] is None
+
+    chain = _chain(client, quote_id, mobile_headers)
+    assert chain["entity_status"] == "pending_approval"
+    assert chain["batch"] == 1
+    assert [i["sequence_no"] for i in chain["items"]] == [1, 2]
+    first_id, second_id = chain["items"][0]["id"], chain["items"][1]["id"]
+
+    out_of_sequence = client.post(
+        f"/v1/approval-decisions/{second_id}/decision",
+        json={"decision": "approved"},
+        headers={**_admin_headers(headers), "Idempotency-Key": "chain-early-2"},
+    )
+    assert out_of_sequence.status_code == 409, out_of_sequence.text
+    assert out_of_sequence.json()["code"] == "APPROVAL_OUT_OF_SEQUENCE"
+
+    self_approve = client.post(
+        f"/v1/approval-decisions/{first_id}/decision",
+        json={"decision": "approved"},
+        headers={**mobile_headers, "Idempotency-Key": "chain-self"},
+    )
+    assert self_approve.status_code == 403, self_approve.text
+
+    step1 = client.post(
+        f"/v1/approval-decisions/{first_id}/decision",
+        json={"decision": "approved"},
+        headers={**manager_headers, "Idempotency-Key": "chain-step1"},
+    )
+    assert step1.status_code == 200, step1.text
+    still_pending = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
+    assert still_pending.json()["status"] == "pending_approval"
+
+    step2 = client.post(
+        f"/v1/approval-decisions/{second_id}/decision",
+        json={"decision": "approved"},
+        headers={**_admin_headers(headers), "Idempotency-Key": "chain-step2"},
+    )
+    assert step2.status_code == 200, step2.text
+
+    final = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
+    assert final.json()["status"] == "issued"
+    assert final.json()["number"].startswith("QTN-")
+
+    decided_again = client.post(
+        f"/v1/approval-decisions/{first_id}/decision",
+        json={"decision": "approved"},
+        headers={**manager_headers, "Idempotency-Key": "chain-again"},
+    )
+    assert decided_again.status_code == 409, decided_again.text
+    assert decided_again.json()["code"] == "APPROVAL_ALREADY_DECIDED"
+
+
+def test_approval_rejection_returns_to_draft_and_reissue_new_batch(
+    client, headers, approved_centre, mobile_headers, register_user
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    _, manager_headers = _user_headers(
+        client, register_user, MANAGER_PHONE, "Mgr", "slice-c-rej-mgr", ["reporting_manager"]
+    )
+    _make_rule(client, headers, role="reporting_manager", sequence=1, key="rule-rej")
+    _, _, quote_id = _draft_quote(
+        client, headers, approved_centre, mobile_headers, key="rej"
+    )
+
+    assert _issue(client, quote_id, mobile_headers, "rej-issue-1").json()["status"] == "pending_approval"
+    decision_id = _chain(client, quote_id, mobile_headers)["items"][0]["id"]
+    rejected = client.post(
+        f"/v1/approval-decisions/{decision_id}/decision",
+        json={"decision": "rejected", "reason": "Discount too high."},
+        headers={**manager_headers, "Idempotency-Key": "rej-decide"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    after = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
+    assert after.json()["status"] == "draft"
+
+    assert _issue(client, quote_id, mobile_headers, "rej-issue-2").json()["status"] == "pending_approval"
+    chain2 = _chain(client, quote_id, mobile_headers)
+    assert chain2["batch"] == 2
+    approved = client.post(
+        f"/v1/approval-decisions/{chain2['items'][0]['id']}/decision",
+        json={"decision": "approved"},
+        headers={**manager_headers, "Idempotency-Key": "rej-decide-2"},
+    )
+    assert approved.status_code == 200, approved.text
+    final = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
+    assert final.json()["status"] == "issued"
+
+
+def test_delegation_allows_delegate_decision_recorded_on_behalf(
+    client, headers, approved_centre, mobile_headers, register_user
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    manager, manager_headers = _user_headers(
+        client, register_user, MANAGER_PHONE, "Mgr", "slice-c-del-mgr", ["reporting_manager"]
+    )
+    delegate, delegate_headers = _user_headers(
+        client, register_user, DELEGATE_PHONE, "Del", "slice-c-del-user", []
+    )
+    _make_rule(client, headers, role="reporting_manager", sequence=1, key="rule-del")
+
+    now = datetime.now(timezone.utc)
+    created = client.post(
+        "/v1/approval-delegations",
+        json={
+            "delegate_user_id": delegate["id"],
+            "approver_role": "reporting_manager",
+            "starts_at": (now - timedelta(hours=1)).isoformat(),
+            "ends_at": (now + timedelta(days=1)).isoformat(),
+        },
+        headers={**manager_headers, "Idempotency-Key": "del-create"},
+    )
+    assert created.status_code == 201, created.text
+
+    # The engineer holds no such role and cannot delegate it.
+    engineer_delegation = client.post(
+        "/v1/approval-delegations",
+        json={
+            "delegate_user_id": delegate["id"],
+            "approver_role": "reporting_manager",
+            "starts_at": (now - timedelta(hours=1)).isoformat(),
+            "ends_at": (now + timedelta(days=1)).isoformat(),
+        },
+        headers={**mobile_headers, "Idempotency-Key": "del-create-eng"},
+    )
+    assert engineer_delegation.status_code == 403, engineer_delegation.text
+
+    _, _, quote_id = _draft_quote(
+        client, headers, approved_centre, mobile_headers, key="del"
+    )
+    assert _issue(client, quote_id, mobile_headers, "del-issue").json()["status"] == "pending_approval"
+    decision_id = _chain(client, quote_id, mobile_headers)["items"][0]["id"]
+    decided = client.post(
+        f"/v1/approval-decisions/{decision_id}/decision",
+        json={"decision": "approved"},
+        headers={**delegate_headers, "Idempotency-Key": "del-decide"},
+    )
+    assert decided.status_code == 200, decided.text
+    body = decided.json()
+    assert body["decided_by"] == delegate["id"]
+    assert body["on_behalf_of"] == manager["id"]
+
+
+def test_rule_admin_guards_and_threshold_matching(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+
+    forbidden_create = client.post(
+        "/v1/approval-rules",
+        json={"scope": "quotation", "approver_role": "reporting_manager"},
+        headers={**mobile_headers, "Idempotency-Key": "rule-forbidden"},
+    )
+    assert forbidden_create.status_code == 403, forbidden_create.text
+
+    bad_role = client.post(
+        "/v1/approval-rules",
+        json={"scope": "quotation", "approver_role": "superuser"},
+        headers={**_admin_headers(headers), "Idempotency-Key": "rule-badrole"},
+    )
+    assert bad_role.status_code == 422, bad_role.text
+
+    rule = _make_rule(
+        client, headers, role="reporting_manager", sequence=1, key="rule-disc",
+        threshold_type="discount_bp_gte", threshold_value=10000,
+    )
+    _, _, quote_id = _draft_quote(
+        client, headers, approved_centre, mobile_headers, key="disc"
+    )
+    # 4% discount does not meet a 100% threshold: direct issue.
+    direct = _issue(client, quote_id, mobile_headers, "disc-issue-direct")
+    assert direct.json()["status"] == "issued"
+
+    patched = client.patch(
+        f"/v1/approval-rules/{rule['id']}",
+        json={"threshold_value": 100},
+        headers={**_admin_headers(headers), "Idempotency-Key": "rule-disc-patch"},
+    )
+    assert patched.status_code == 200, patched.text
+
+    _, _, quote2_id = _draft_quote(
+        client, headers, approved_centre, mobile_headers, key="disc2"
+    )
+    pending = _issue(client, quote2_id, mobile_headers, "disc-issue-pending")
+    assert pending.json()["status"] == "pending_approval"
+
+
+def test_po_approval_chain_pending_then_approved(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    ticket, material, quote_id = _accepted_quote_with_po(
+        client, headers, approved_centre, mobile_headers, key="po-chain"
+    )
+    _make_rule(
+        client, headers, role="master_data_admin", sequence=1, key="rule-po",
+        scope="purchase_order",
+    )
+    po = client.post(
+        "/v1/purchase-orders",
+        json={
+            "quotation_id": quote_id,
+            "po_number": "PO-CHAIN-001",
+            "gstin": MH_GSTIN,
+            "lines": [
+                {
+                    "description": "CT filter", "hsn_sac": "8481", "quantity": 2,
+                    "rate_paise": 10000, "discount_paise": 1000, "gst_rate_bp": 1800,
+                },
+                {
+                    "description": "Installation service", "hsn_sac": "9987",
+                    "quantity": 1, "rate_paise": 5000, "gst_rate_bp": 1800,
+                },
+            ],
+        },
+        headers={**mobile_headers, "Idempotency-Key": "po-chain-create"},
+    )
+    assert po.status_code == 201, po.text
+    po_id = po.json()["id"]
+
+    requested = client.post(
+        f"/v1/purchase-orders/{po_id}/approve",
+        json={},
+        headers={**_admin_headers(headers), "Idempotency-Key": "po-chain-approve-req"},
+    )
+    assert requested.status_code == 200, requested.text
+    assert requested.json()["status"] == "pending_approval"
+
+    chain = client.get(
+        f"/v1/purchase-orders/{po_id}/approvals", headers=mobile_headers
+    )
+    assert chain.status_code == 200, chain.text
+    decision_id = chain.json()["items"][0]["id"]
+    decided = client.post(
+        f"/v1/approval-decisions/{decision_id}/decision",
+        json={"decision": "approved"},
+        headers={**_admin_headers(headers), "Idempotency-Key": "po-chain-decide"},
+    )
+    assert decided.status_code == 200, decided.text
+    final = client.get(f"/v1/purchase-orders/{po_id}", headers=mobile_headers)
+    assert final.json()["status"] == "approved"
+
+
+def test_release_blocked_record_reversal_and_txn_linkage(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    ticket, material, quote_id = _accepted_quote_with_po(
+        client, headers, approved_centre, mobile_headers, key="rel-c"
+    )
+    po = client.post(
+        "/v1/purchase-orders",
+        json={
+            "quotation_id": quote_id,
+            "po_number": "PO-REL-C-001",
+            "gstin": MH_GSTIN,
+            "lines": [
+                {
+                    "description": "CT filter", "hsn_sac": "8481", "quantity": 2,
+                    "rate_paise": 10000, "discount_paise": 1000, "gst_rate_bp": 1800,
+                },
+                {
+                    "description": "Installation service", "hsn_sac": "9987",
+                    "quantity": 1, "rate_paise": 5000, "gst_rate_bp": 1800,
+                },
+            ],
+        },
+        headers={**mobile_headers, "Idempotency-Key": "rel-c-po"},
+    )
+    assert po.status_code == 201, po.text
+    po_id = po.json()["id"]
+    approved_po = client.post(
+        f"/v1/purchase-orders/{po_id}/approve",
+        json={},
+        headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-po-approve"},
+    )
+    assert approved_po.status_code == 200, approved_po.text
+
+    blocked = client.post(
+        "/v1/releases",
+        json={
+            "quotation_id": quote_id,
+            "purchase_order_id": po_id,
+            "lines": [{"line_no": 1, "quantity": 1}],
+        },
+        headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-blocked"},
+    )
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["code"] == "RELEASE_BLOCKED"
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        blocked_rows = list(
+            db.scalars(
+                select(PartsRelease).where(PartsRelease.status == "blocked")
+            ).all()
+        )
+        assert len(blocked_rows) == 1
+        assert "Insufficient stock" in blocked_rows[0].blocked_reason
+
+    _seed_stock_db(client, material["id"], 10)
+    released = client.post(
+        "/v1/releases",
+        json={
+            "quotation_id": quote_id,
+            "purchase_order_id": po_id,
+            "lines": [{"line_no": 1, "quantity": 2}],
+        },
+        headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-release"},
+    )
+    assert released.status_code == 201, released.text
+    release_id = released.json()["items"][0]["id"]
+
+    txn = add_material(
+        client, mobile_headers, ticket["id"], material["id"], quantity=1,
+        key="rel-c-txn",
+    )
+    assert txn.status_code == 201, txn.text
+    assert txn.json()["parts_release_id"] == release_id
+
+    reversed_resp = client.post(
+        f"/v1/releases/{release_id}/reverse",
+        json={"reason": "Customer cancelled the part."},
+        headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-reverse"},
+    )
+    assert reversed_resp.status_code == 200, reversed_resp.text
+    assert reversed_resp.json()["status"] == "reversed"
+    assert reversed_resp.json()["reversal_of_id"] == release_id
+
+    # Net released quantity is back to zero: the guard blocks again.
+    blocked_again = add_material(
+        client, mobile_headers, ticket["id"], material["id"], quantity=1,
+        key="rel-c-txn-blocked",
+    )
+    assert blocked_again.status_code == 409, blocked_again.text
+    assert blocked_again.json()["code"] == "COMMERCIAL_RELEASE_REQUIRED"
+
+    reversed_again = client.post(
+        f"/v1/releases/{release_id}/reverse",
+        json={"reason": "again"},
+        headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-reverse-2"},
+    )
+    assert reversed_again.status_code == 409, reversed_again.text
+    assert reversed_again.json()["code"] == "RELEASE_ALREADY_REVERSED"
+
+    # The reversed quantity can be re-released.
+    rereleased = client.post(
+        "/v1/releases",
+        json={
+            "quotation_id": quote_id,
+            "purchase_order_id": po_id,
+            "lines": [{"line_no": 1, "quantity": 2}],
+        },
+        headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-rerelease"},
+    )
+    assert rereleased.status_code == 201, rereleased.text
+
+
+def test_commercial_outbox_recorded_and_gated_dispatch(
+    client, headers, approved_centre, mobile_headers
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    factory = client.app.state.session_factory
+    settings = client.app.state.settings
+    with factory() as db:
+        assert (
+            db.scalar(
+                select(CommercialOutboxEvent).where(
+                    CommercialOutboxEvent.event_type == "quotation.issued"
+                )
+            )
+            is None
+        )
+
+    ticket2, material2, quote2_id = _draft_quote(
+        client, headers, approved_centre, mobile_headers, key="evt2"
+    )
+    issued = _issue(client, quote2_id, mobile_headers, "evt2-issue")
+    assert issued.status_code == 200, issued.text
+
+    with factory() as db:
+        event = db.scalar(
+            select(CommercialOutboxEvent).where(
+                CommercialOutboxEvent.event_type == "quotation.issued",
+                CommercialOutboxEvent.ordering_key == quote2_id,
+            )
+        )
+        assert event is not None
+        assert event.status == "pending"
+        data = event.payload["data"]
+        assert set(data) == {
+            "quotation_id", "ticket_id", "total_minor", "currency", "issued_by", "occurred_at"
+        }
+        assert data["total_minor"] == 28320
+        assert dispatch_pending_commercial_events(db, settings=settings) == 0
+
+        settings.commercial_events_enabled = True
+        assert dispatch_pending_commercial_events(db, settings=settings) >= 1
+        db.refresh(event)
+        assert event.status == "published"
+        assert event.published_at is not None

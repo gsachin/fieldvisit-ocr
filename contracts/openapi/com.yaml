@@ -24,12 +24,2442 @@ info:
   x-anita-freeze-reference: chat-attestation-2026-11-27 + architecture/decision_log.json
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
-  x-anita-planned-surface:
-  - /v1/quotations
-  - /v1/quotations/{id}/send
-  - /v1/quotations/{id}/pdf
-  - /v1/purchase-orders
-  - /v1/releases
-  - /v1/commercial/register
-  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
-paths: {}
+  x-anita-planned-surface: []
+  x-anita-source-sha256: 9080a823a5dda4dcd4416767e505cce840c28c5c73c4f96400828bd64b2008b7
+paths:
+  /v1/approval-decisions/{decision_id}/decision:
+    post:
+      operationId: decide_approval_v1_approval_decisions__decision_id__decision_post
+      parameters:
+      - in: path
+        name: decision_id
+        required: true
+        schema:
+          format: uuid
+          title: Decision Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecisionRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalDecisionOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Decide Approval
+      tags:
+      - commercial
+  /v1/approval-delegations:
+    get:
+      operationId: list_approval_delegations_v1_approval_delegations_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ApprovalDelegationOut'
+                title: Response List Approval Delegations V1 Approval Delegations Get
+                type: array
+          description: Successful Response
+      summary: List Approval Delegations
+      tags:
+      - commercial
+    post:
+      operationId: create_approval_delegation_v1_approval_delegations_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDelegationCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalDelegationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Approval Delegation
+      tags:
+      - commercial
+  /v1/approval-rules:
+    get:
+      operationId: list_approval_rules_v1_approval_rules_get
+      parameters:
+      - in: query
+        name: scope
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Scope
+      - in: query
+        name: active_only
+        required: false
+        schema:
+          default: false
+          title: Active Only
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ApprovalRuleOut'
+                title: Response List Approval Rules V1 Approval Rules Get
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Approval Rules
+      tags:
+      - commercial
+    post:
+      operationId: create_approval_rule_v1_approval_rules_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRuleCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalRuleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Approval Rule
+      tags:
+      - commercial
+  /v1/approval-rules/{rule_id}:
+    patch:
+      operationId: update_approval_rule_v1_approval_rules__rule_id__patch
+      parameters:
+      - in: path
+        name: rule_id
+        required: true
+        schema:
+          format: uuid
+          title: Rule Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRuleUpdate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalRuleOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Approval Rule
+      tags:
+      - commercial
+  /v1/commercial/register:
+    get:
+      operationId: commercial_register_v1_commercial_register_get
+      parameters:
+      - in: query
+        name: ticket_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Ticket Id
+      - in: query
+        name: centre_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Centre Id
+      - in: query
+        name: engineer_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Engineer Id
+      - in: query
+        name: crm_id
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Crm Id
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: po_status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Po Status
+      - in: query
+        name: from_date
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: From Date
+      - in: query
+        name: to_date
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: To Date
+      - in: query
+        name: min_value
+        required: false
+        schema:
+          anyOf:
+          - minimum: 0
+            type: integer
+          - type: 'null'
+          title: Min Value
+      - in: query
+        name: max_value
+        required: false
+        schema:
+          anyOf:
+          - minimum: 0
+            type: integer
+          - type: 'null'
+          title: Max Value
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 100
+          maximum: 500
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommercialRegisterList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Commercial Register
+      tags:
+      - commercial
+  /v1/purchase-orders:
+    post:
+      operationId: create_purchase_order_v1_purchase_orders_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Purchase Order
+      tags:
+      - commercial
+  /v1/purchase-orders/{po_id}:
+    get:
+      operationId: get_purchase_order_v1_purchase_orders__po_id__get
+      parameters:
+      - in: path
+        name: po_id
+        required: true
+        schema:
+          format: uuid
+          title: Po Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Purchase Order
+      tags:
+      - commercial
+    patch:
+      operationId: update_purchase_order_v1_purchase_orders__po_id__patch
+      parameters:
+      - in: path
+        name: po_id
+        required: true
+        schema:
+          format: uuid
+          title: Po Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderUpdate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Purchase Order
+      tags:
+      - commercial
+  /v1/purchase-orders/{po_id}/approvals:
+    get:
+      operationId: get_purchase_order_approvals_v1_purchase_orders__po_id__approvals_get
+      parameters:
+      - in: path
+        name: po_id
+        required: true
+        schema:
+          format: uuid
+          title: Po Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalChainOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Purchase Order Approvals
+      tags:
+      - commercial
+  /v1/purchase-orders/{po_id}/approve:
+    post:
+      operationId: approve_purchase_order_v1_purchase_orders__po_id__approve_post
+      parameters:
+      - in: path
+        name: po_id
+        required: true
+        schema:
+          format: uuid
+          title: Po Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderApproveRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Approve Purchase Order
+      tags:
+      - commercial
+  /v1/quotations:
+    post:
+      operationId: create_quotation_v1_quotations_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotationCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Quotation
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}:
+    get:
+      operationId: get_quotation_v1_quotations__quotation_id__get
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Quotation
+      tags:
+      - commercial
+    patch:
+      operationId: update_quotation_v1_quotations__quotation_id__patch
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotationUpdate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Quotation
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/accept:
+    post:
+      operationId: accept_quotation_v1_quotations__quotation_id__accept_post
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Accept Quotation
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/amend:
+    post:
+      operationId: amend_quotation_v1_quotations__quotation_id__amend_post
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Amend Quotation
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/approvals:
+    get:
+      operationId: get_quotation_approvals_v1_quotations__quotation_id__approvals_get
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalChainOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Quotation Approvals
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/deliveries:
+    get:
+      operationId: list_quotation_deliveries_v1_quotations__quotation_id__deliveries_get
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommercialDeliveryEventList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Quotation Deliveries
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/issue:
+    post:
+      operationId: issue_quotation_v1_quotations__quotation_id__issue_post
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Issue Quotation
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/pdf:
+    get:
+      operationId: download_quotation_pdf_v1_quotations__quotation_id__pdf_get
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Download Quotation Pdf
+      tags:
+      - commercial
+    post:
+      operationId: generate_quotation_pdf_v1_quotations__quotation_id__pdf_post
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotationPdfGenerateRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Generate Quotation Pdf
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/reject:
+    post:
+      operationId: reject_quotation_v1_quotations__quotation_id__reject_post
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotationStatusRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Reject Quotation
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/send:
+    post:
+      operationId: send_quotation_v1_quotations__quotation_id__send_post
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotationSendRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotationSendOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Send Quotation
+      tags:
+      - commercial
+  /v1/releases:
+    post:
+      operationId: create_releases_v1_releases_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleaseCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartsReleaseList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Releases
+      tags:
+      - commercial
+  /v1/releases/{release_id}/reverse:
+    post:
+      operationId: reverse_release_v1_releases__release_id__reverse_post
+      parameters:
+      - in: path
+        name: release_id
+        required: true
+        schema:
+          format: uuid
+          title: Release Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleaseReverseRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartsReleaseOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Reverse Release
+      tags:
+      - commercial
+  /v1/tickets/{ticket_id}/commercial-release:
+    post:
+      operationId: record_commercial_release_v1_tickets__ticket_id__commercial_release_post
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommercialReleaseCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommercialReleaseOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Record Commercial Release
+      tags:
+      - commercial
+components:
+  schemas:
+    ApprovalChainOut:
+      properties:
+        batch:
+          title: Batch
+          type: integer
+        entity_id:
+          format: uuid
+          title: Entity Id
+          type: string
+        entity_status:
+          title: Entity Status
+          type: string
+        entity_type:
+          title: Entity Type
+          type: string
+        items:
+          items:
+            $ref: '#/components/schemas/ApprovalDecisionOut'
+          title: Items
+          type: array
+      required:
+      - entity_type
+      - entity_id
+      - entity_status
+      - batch
+      title: ApprovalChainOut
+      type: object
+    ApprovalDecisionOut:
+      properties:
+        approver_role:
+          title: Approver Role
+          type: string
+        batch:
+          title: Batch
+          type: integer
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        decided_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Decided At
+        decided_by:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Decided By
+        entity_id:
+          format: uuid
+          title: Entity Id
+          type: string
+        entity_type:
+          title: Entity Type
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        on_behalf_of:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: On Behalf Of
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        rule_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Rule Id
+        sequence_no:
+          title: Sequence No
+          type: integer
+        status:
+          title: Status
+          type: string
+      required:
+      - id
+      - entity_type
+      - entity_id
+      - batch
+      - sequence_no
+      - approver_role
+      - status
+      - created_at
+      title: ApprovalDecisionOut
+      type: object
+    ApprovalDecisionRequest:
+      additionalProperties: false
+      properties:
+        decision:
+          enum:
+          - approved
+          - rejected
+          title: Decision
+          type: string
+        reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Reason
+      required:
+      - decision
+      title: ApprovalDecisionRequest
+      type: object
+    ApprovalDelegationCreate:
+      additionalProperties: false
+      properties:
+        approver_role:
+          maxLength: 40
+          minLength: 1
+          title: Approver Role
+          type: string
+        delegate_user_id:
+          format: uuid
+          title: Delegate User Id
+          type: string
+        ends_at:
+          format: date-time
+          title: Ends At
+          type: string
+        starts_at:
+          format: date-time
+          title: Starts At
+          type: string
+      required:
+      - delegate_user_id
+      - approver_role
+      - starts_at
+      - ends_at
+      title: ApprovalDelegationCreate
+      type: object
+    ApprovalDelegationOut:
+      properties:
+        approver_role:
+          title: Approver Role
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        delegate_user_id:
+          format: uuid
+          title: Delegate User Id
+          type: string
+        delegator_user_id:
+          format: uuid
+          title: Delegator User Id
+          type: string
+        ends_at:
+          format: date-time
+          title: Ends At
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        starts_at:
+          format: date-time
+          title: Starts At
+          type: string
+      required:
+      - id
+      - delegator_user_id
+      - delegate_user_id
+      - approver_role
+      - starts_at
+      - ends_at
+      - created_at
+      title: ApprovalDelegationOut
+      type: object
+    ApprovalRuleCreate:
+      additionalProperties: false
+      properties:
+        active:
+          default: true
+          title: Active
+          type: boolean
+        approver_role:
+          maxLength: 40
+          minLength: 1
+          title: Approver Role
+          type: string
+        condition:
+          additionalProperties: true
+          title: Condition
+          type: object
+        priority:
+          default: 100
+          maximum: 10000.0
+          minimum: 0.0
+          title: Priority
+          type: integer
+        scope:
+          enum:
+          - quotation
+          - purchase_order
+          title: Scope
+          type: string
+        sequence:
+          default: 1
+          maximum: 20.0
+          minimum: 1.0
+          title: Sequence
+          type: integer
+        threshold_type:
+          anyOf:
+          - enum:
+            - total_paise_gte
+            - discount_paise_gte
+            - discount_bp_gte
+            - value_paise_gte
+            type: string
+          - type: 'null'
+          title: Threshold Type
+        threshold_value:
+          anyOf:
+          - minimum: 0.0
+            type: integer
+          - type: 'null'
+          title: Threshold Value
+      required:
+      - scope
+      - approver_role
+      title: ApprovalRuleCreate
+      type: object
+    ApprovalRuleOut:
+      properties:
+        active:
+          title: Active
+          type: boolean
+        approver_role:
+          title: Approver Role
+          type: string
+        condition:
+          additionalProperties: true
+          title: Condition
+          type: object
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        priority:
+          title: Priority
+          type: integer
+        scope:
+          title: Scope
+          type: string
+        sequence:
+          title: Sequence
+          type: integer
+        threshold_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Threshold Type
+        threshold_value:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Threshold Value
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+      required:
+      - id
+      - scope
+      - approver_role
+      - sequence
+      - priority
+      - active
+      - created_at
+      - updated_at
+      title: ApprovalRuleOut
+      type: object
+    ApprovalRuleUpdate:
+      additionalProperties: false
+      properties:
+        active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+        approver_role:
+          anyOf:
+          - maxLength: 40
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Approver Role
+        condition:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Condition
+        priority:
+          anyOf:
+          - maximum: 10000.0
+            minimum: 0.0
+            type: integer
+          - type: 'null'
+          title: Priority
+        sequence:
+          anyOf:
+          - maximum: 20.0
+            minimum: 1.0
+            type: integer
+          - type: 'null'
+          title: Sequence
+        threshold_type:
+          anyOf:
+          - enum:
+            - total_paise_gte
+            - discount_paise_gte
+            - discount_bp_gte
+            - value_paise_gte
+            type: string
+          - type: 'null'
+          title: Threshold Type
+        threshold_value:
+          anyOf:
+          - minimum: 0.0
+            type: integer
+          - type: 'null'
+          title: Threshold Value
+      title: ApprovalRuleUpdate
+      type: object
+    CommercialDeliveryEventList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/CommercialDeliveryEventOut'
+          title: Items
+          type: array
+      title: CommercialDeliveryEventList
+      type: object
+    CommercialDeliveryEventOut:
+      properties:
+        attempts:
+          title: Attempts
+          type: integer
+        channel:
+          title: Channel
+          type: string
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        expires_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Expires At
+        id:
+          format: uuid
+          title: Id
+          type: string
+        provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider
+        provider_message_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider Message Id
+        quotation_id:
+          format: uuid
+          title: Quotation Id
+          type: string
+        recipient_masked:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recipient Masked
+        sender_user_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Sender User Id
+        status:
+          title: Status
+          type: string
+      required:
+      - id
+      - quotation_id
+      - channel
+      - status
+      - attempts
+      - created_at
+      title: CommercialDeliveryEventOut
+      type: object
+    CommercialRegisterItemOut:
+      properties:
+        centre_id:
+          format: uuid
+          title: Centre Id
+          type: string
+        centre_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Name
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        crm_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Crm Id
+        engineer_id:
+          format: uuid
+          title: Engineer Id
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        issued_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Issued At
+        mismatch_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mismatch Paise
+        number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Number
+        pdf_status:
+          default: not_generated
+          title: Pdf Status
+          type: string
+        po_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Po Number
+        po_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Po Status
+        po_value_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Po Value Paise
+        purchase_order_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Purchase Order Id
+        status:
+          title: Status
+          type: string
+        tax_paise:
+          title: Tax Paise
+          type: integer
+        ticket_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ticket Code
+        ticket_id:
+          format: uuid
+          title: Ticket Id
+          type: string
+        total_paise:
+          title: Total Paise
+          type: integer
+        valid_until:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Valid Until
+        version:
+          title: Version
+          type: integer
+      required:
+      - id
+      - ticket_id
+      - centre_id
+      - engineer_id
+      - status
+      - total_paise
+      - tax_paise
+      - version
+      - created_at
+      title: CommercialRegisterItemOut
+      type: object
+    CommercialRegisterList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/CommercialRegisterItemOut'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      title: CommercialRegisterList
+      type: object
+    CommercialReleaseCreate:
+      additionalProperties: false
+      properties:
+        po_amount_minor:
+          exclusiveMinimum: 0.0
+          maximum: 1000000000.0
+          title: Po Amount Minor
+          type: integer
+        po_ref:
+          maxLength: 80
+          minLength: 1
+          title: Po Ref
+          type: string
+        quotation_amount_minor:
+          exclusiveMinimum: 0.0
+          maximum: 1000000000.0
+          title: Quotation Amount Minor
+          type: integer
+        quotation_ref:
+          maxLength: 80
+          minLength: 1
+          title: Quotation Ref
+          type: string
+      required:
+      - quotation_ref
+      - po_ref
+      - quotation_amount_minor
+      - po_amount_minor
+      title: CommercialReleaseCreate
+      type: object
+    CommercialReleaseOut:
+      properties:
+        id:
+          format: uuid
+          title: Id
+          type: string
+        po_amount_minor:
+          title: Po Amount Minor
+          type: integer
+        po_ref:
+          title: Po Ref
+          type: string
+        quotation_amount_minor:
+          title: Quotation Amount Minor
+          type: integer
+        quotation_ref:
+          title: Quotation Ref
+          type: string
+        released_at:
+          format: date-time
+          title: Released At
+          type: string
+        released_by:
+          format: uuid
+          title: Released By
+          type: string
+        status:
+          title: Status
+          type: string
+        ticket_id:
+          format: uuid
+          title: Ticket Id
+          type: string
+      required:
+      - id
+      - ticket_id
+      - quotation_ref
+      - po_ref
+      - quotation_amount_minor
+      - po_amount_minor
+      - status
+      - released_by
+      - released_at
+      title: CommercialReleaseOut
+      type: object
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          title: Detail
+          type: array
+      title: HTTPValidationError
+      type: object
+    PartsReleaseList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PartsReleaseOut'
+          title: Items
+          type: array
+      title: PartsReleaseList
+      type: object
+    PartsReleaseOut:
+      properties:
+        blocked_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Blocked Reason
+        exception_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Exception Reason
+        exception_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Exception Type
+        id:
+          format: uuid
+          title: Id
+          type: string
+        material_id:
+          format: uuid
+          title: Material Id
+          type: string
+        purchase_order_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Purchase Order Id
+        quantity:
+          title: Quantity
+          type: string
+        quotation_id:
+          format: uuid
+          title: Quotation Id
+          type: string
+        quotation_line_id:
+          format: uuid
+          title: Quotation Line Id
+          type: string
+        released_at:
+          format: date-time
+          title: Released At
+          type: string
+        released_by:
+          format: uuid
+          title: Released By
+          type: string
+        reversal_of_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Reversal Of Id
+        reversal_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reversal Reason
+        status:
+          title: Status
+          type: string
+        ticket_id:
+          format: uuid
+          title: Ticket Id
+          type: string
+      required:
+      - id
+      - quotation_id
+      - quotation_line_id
+      - ticket_id
+      - material_id
+      - quantity
+      - status
+      - released_by
+      - released_at
+      title: PartsReleaseOut
+      type: object
+    PurchaseOrderApproveRequest:
+      additionalProperties: false
+      properties:
+        exception_reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Exception Reason
+      title: PurchaseOrderApproveRequest
+      type: object
+    PurchaseOrderCreate:
+      additionalProperties: false
+      properties:
+        billing_address:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Billing Address
+        contact:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Contact
+        delivery_address:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Delivery Address
+        document_attachment_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Document Attachment Id
+        gstin:
+          anyOf:
+          - maxLength: 15
+            type: string
+          - type: 'null'
+          title: Gstin
+        lines:
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLineIn'
+          maxItems: 100
+          minItems: 1
+          title: Lines
+          type: array
+        pan:
+          anyOf:
+          - maxLength: 10
+            type: string
+          - type: 'null'
+          title: Pan
+        po_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Po Date
+        po_number:
+          maxLength: 80
+          minLength: 1
+          title: Po Number
+          type: string
+        quotation_id:
+          format: uuid
+          title: Quotation Id
+          type: string
+        terms:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Terms
+      required:
+      - quotation_id
+      - po_number
+      - lines
+      title: PurchaseOrderCreate
+      type: object
+    PurchaseOrderLineIn:
+      additionalProperties: false
+      properties:
+        description:
+          maxLength: 300
+          minLength: 1
+          title: Description
+          type: string
+        discount_paise:
+          default: 0
+          maximum: 1000000000.0
+          minimum: 0.0
+          title: Discount Paise
+          type: integer
+        gst_rate_bp:
+          maximum: 10000.0
+          minimum: 0.0
+          title: Gst Rate Bp
+          type: integer
+        hsn_sac:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Hsn Sac
+        quantity:
+          anyOf:
+          - exclusiveMinimum: 0.0
+            maximum: 1000000.0
+            type: number
+          - type: string
+          title: Quantity
+        rate_paise:
+          maximum: 1000000000.0
+          minimum: 0.0
+          title: Rate Paise
+          type: integer
+      required:
+      - description
+      - quantity
+      - rate_paise
+      - gst_rate_bp
+      title: PurchaseOrderLineIn
+      type: object
+    PurchaseOrderLineOut:
+      properties:
+        description:
+          title: Description
+          type: string
+        discount_paise:
+          title: Discount Paise
+          type: integer
+        gst_rate_bp:
+          title: Gst Rate Bp
+          type: integer
+        hsn_sac:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Hsn Sac
+        id:
+          format: uuid
+          title: Id
+          type: string
+        line_no:
+          title: Line No
+          type: integer
+        quantity:
+          title: Quantity
+          type: string
+        rate_paise:
+          title: Rate Paise
+          type: integer
+        tax_paise:
+          title: Tax Paise
+          type: integer
+        taxable_paise:
+          title: Taxable Paise
+          type: integer
+        total_paise:
+          title: Total Paise
+          type: integer
+      required:
+      - id
+      - line_no
+      - description
+      - quantity
+      - rate_paise
+      - discount_paise
+      - gst_rate_bp
+      - taxable_paise
+      - tax_paise
+      - total_paise
+      title: PurchaseOrderLineOut
+      type: object
+    PurchaseOrderOut:
+      properties:
+        approved_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Approved At
+        approved_by:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Approved By
+        billing_address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Billing Address
+        contact:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Contact
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        delivery_address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Delivery Address
+        document_attachment_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Document Attachment Id
+        exception_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Exception Reason
+        gstin:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Gstin
+        id:
+          format: uuid
+          title: Id
+          type: string
+        lines:
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLineOut'
+          title: Lines
+          type: array
+        mismatch_paise:
+          title: Mismatch Paise
+          type: integer
+        pan_masked:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pan Masked
+        po_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Po Date
+        po_number:
+          title: Po Number
+          type: string
+        quotation_id:
+          format: uuid
+          title: Quotation Id
+          type: string
+        quotation_total_paise:
+          title: Quotation Total Paise
+          type: integer
+        status:
+          title: Status
+          type: string
+        terms:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Terms
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+        value_paise:
+          title: Value Paise
+          type: integer
+      required:
+      - id
+      - quotation_id
+      - po_number
+      - value_paise
+      - quotation_total_paise
+      - mismatch_paise
+      - status
+      - created_at
+      - updated_at
+      title: PurchaseOrderOut
+      type: object
+    PurchaseOrderUpdate:
+      additionalProperties: false
+      properties:
+        billing_address:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Billing Address
+        contact:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Contact
+        delivery_address:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Delivery Address
+        document_attachment_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Document Attachment Id
+        gstin:
+          anyOf:
+          - maxLength: 15
+            type: string
+          - type: 'null'
+          title: Gstin
+        lines:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/PurchaseOrderLineIn'
+            maxItems: 100
+            minItems: 1
+            type: array
+          - type: 'null'
+          title: Lines
+        pan:
+          anyOf:
+          - maxLength: 10
+            type: string
+          - type: 'null'
+          title: Pan
+        po_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Po Date
+        po_number:
+          anyOf:
+          - maxLength: 80
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Po Number
+        terms:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Terms
+      title: PurchaseOrderUpdate
+      type: object
+    QuotationCreate:
+      additionalProperties: false
+      properties:
+        customer_gstin:
+          anyOf:
+          - maxLength: 15
+            type: string
+          - type: 'null'
+          title: Customer Gstin
+        lines:
+          items:
+            $ref: '#/components/schemas/QuotationLineIn'
+          maxItems: 100
+          minItems: 1
+          title: Lines
+          type: array
+        terms:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Terms
+        ticket_id:
+          format: uuid
+          title: Ticket Id
+          type: string
+        valid_until:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Valid Until
+      required:
+      - ticket_id
+      - lines
+      title: QuotationCreate
+      type: object
+    QuotationLineIn:
+      additionalProperties: false
+      properties:
+        description:
+          maxLength: 300
+          minLength: 1
+          title: Description
+          type: string
+        discount_paise:
+          default: 0
+          maximum: 1000000000.0
+          minimum: 0.0
+          title: Discount Paise
+          type: integer
+        gst_rate_bp:
+          maximum: 10000.0
+          minimum: 0.0
+          title: Gst Rate Bp
+          type: integer
+        hsn_sac:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Hsn Sac
+        kind:
+          enum:
+          - service
+          - part
+          title: Kind
+          type: string
+        material_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Material Id
+        quantity:
+          anyOf:
+          - exclusiveMinimum: 0.0
+            maximum: 1000000.0
+            type: number
+          - type: string
+          title: Quantity
+        rate_paise:
+          maximum: 1000000000.0
+          minimum: 0.0
+          title: Rate Paise
+          type: integer
+        unit:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Unit
+      required:
+      - kind
+      - description
+      - quantity
+      - rate_paise
+      - gst_rate_bp
+      title: QuotationLineIn
+      type: object
+    QuotationLineOut:
+      properties:
+        description:
+          title: Description
+          type: string
+        discount_paise:
+          title: Discount Paise
+          type: integer
+        gst_rate_bp:
+          title: Gst Rate Bp
+          type: integer
+        hsn_sac:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Hsn Sac
+        id:
+          format: uuid
+          title: Id
+          type: string
+        kind:
+          title: Kind
+          type: string
+        line_no:
+          title: Line No
+          type: integer
+        line_total_paise:
+          title: Line Total Paise
+          type: integer
+        material_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Material Id
+        quantity:
+          title: Quantity
+          type: string
+        rate_paise:
+          title: Rate Paise
+          type: integer
+        tax_paise:
+          title: Tax Paise
+          type: integer
+        unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unit
+      required:
+      - id
+      - line_no
+      - kind
+      - description
+      - quantity
+      - rate_paise
+      - discount_paise
+      - gst_rate_bp
+      - line_total_paise
+      - tax_paise
+      title: QuotationLineOut
+      type: object
+    QuotationOut:
+      properties:
+        centre_id:
+          format: uuid
+          title: Centre Id
+          type: string
+        cgst_paise:
+          title: Cgst Paise
+          type: integer
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        crm_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Crm Id
+        currency:
+          title: Currency
+          type: string
+        customer_gstin:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Customer Gstin
+        discount_paise:
+          title: Discount Paise
+          type: integer
+        engineer_id:
+          format: uuid
+          title: Engineer Id
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        igst_paise:
+          title: Igst Paise
+          type: integer
+        issued_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Issued At
+        lines:
+          items:
+            $ref: '#/components/schemas/QuotationLineOut'
+          title: Lines
+          type: array
+        number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Number
+        pdf_generated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Pdf Generated At
+        pdf_status:
+          default: not_generated
+          title: Pdf Status
+          type: string
+        pdf_template_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pdf Template Version
+        place_of_supply_state_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Place Of Supply State Code
+        sgst_paise:
+          title: Sgst Paise
+          type: integer
+        status:
+          title: Status
+          type: string
+        subtotal_paise:
+          title: Subtotal Paise
+          type: integer
+        tax_paise:
+          title: Tax Paise
+          type: integer
+        taxable_paise:
+          title: Taxable Paise
+          type: integer
+        terms:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Terms
+        ticket_id:
+          format: uuid
+          title: Ticket Id
+          type: string
+        total_paise:
+          title: Total Paise
+          type: integer
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
+        valid_until:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Valid Until
+        version:
+          title: Version
+          type: integer
+      required:
+      - id
+      - ticket_id
+      - centre_id
+      - engineer_id
+      - status
+      - currency
+      - subtotal_paise
+      - discount_paise
+      - taxable_paise
+      - cgst_paise
+      - sgst_paise
+      - igst_paise
+      - tax_paise
+      - total_paise
+      - version
+      - created_at
+      - updated_at
+      title: QuotationOut
+      type: object
+    QuotationPdfGenerateRequest:
+      additionalProperties: false
+      properties:
+        force:
+          default: false
+          title: Force
+          type: boolean
+      title: QuotationPdfGenerateRequest
+      type: object
+    QuotationSendOut:
+      properties:
+        delivery:
+          $ref: '#/components/schemas/CommercialDeliveryEventOut'
+        download_url:
+          title: Download Url
+          type: string
+        expires_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Expires At
+      required:
+      - delivery
+      - download_url
+      title: QuotationSendOut
+      type: object
+    QuotationSendRequest:
+      additionalProperties: false
+      properties:
+        channel:
+          default: link
+          enum:
+          - link
+          - email
+          title: Channel
+          type: string
+      title: QuotationSendRequest
+      type: object
+    QuotationStatusRequest:
+      additionalProperties: false
+      properties:
+        reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Reason
+      title: QuotationStatusRequest
+      type: object
+    QuotationUpdate:
+      additionalProperties: false
+      properties:
+        customer_gstin:
+          anyOf:
+          - maxLength: 15
+            type: string
+          - type: 'null'
+          title: Customer Gstin
+        lines:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/QuotationLineIn'
+            maxItems: 100
+            minItems: 1
+            type: array
+          - type: 'null'
+          title: Lines
+        terms:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Terms
+        valid_until:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Valid Until
+      title: QuotationUpdate
+      type: object
+    ReleaseCreate:
+      additionalProperties: false
+      properties:
+        exception_reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Exception Reason
+        exception_type:
+          anyOf:
+          - enum:
+            - warranty
+            - amc
+            - goodwill
+            - other
+            type: string
+          - type: 'null'
+          title: Exception Type
+        lines:
+          items:
+            $ref: '#/components/schemas/ReleaseLineIn'
+          maxItems: 100
+          minItems: 1
+          title: Lines
+          type: array
+        purchase_order_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Purchase Order Id
+        quotation_id:
+          format: uuid
+          title: Quotation Id
+          type: string
+      required:
+      - quotation_id
+      - lines
+      title: ReleaseCreate
+      type: object
+    ReleaseLineIn:
+      additionalProperties: false
+      properties:
+        line_no:
+          minimum: 1.0
+          title: Line No
+          type: integer
+        quantity:
+          anyOf:
+          - exclusiveMinimum: 0.0
+            maximum: 1000000.0
+            type: number
+          - type: string
+          title: Quantity
+      required:
+      - line_no
+      - quantity
+      title: ReleaseLineIn
+      type: object
+    ReleaseReverseRequest:
+      additionalProperties: false
+      properties:
+        reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Reason
+      title: ReleaseReverseRequest
+      type: object
+    ValidationError:
+      properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          title: Location
+          type: array
+        msg:
+          title: Message
+          type: string
+        type:
+          title: Error Type
+          type: string
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+      type: object
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: User session JWT issued by /v1/auth/login, or the legacy pilot token for /v1/extract and /v1/visits.
+      scheme: bearer
+      type: http
+    serviceKey:
+      description: Dashboard BFF service credential. Local/pilot only; ADR-004 requires workload identity in production.
+      in: header
+      name: X-Service-Key
+      type: apiKey
+security:
+- bearerAuth: []
+- serviceKey: []
+x-anita-security-notes:
+  model: role-based access; roles are resolved from the user record
+  roles:
+  - field_visitor
+  - reporting_manager
+  - master_data_admin
+  - inventory_user
+  - website_admin
+  - system_admin
+  target: OIDC authorization code + PKCE for dashboard, JWT bearer for Android, OAuth2 client credentials/mTLS for services; scopes are defined in ADR-015.

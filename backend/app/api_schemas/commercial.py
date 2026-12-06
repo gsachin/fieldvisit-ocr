@@ -1,0 +1,422 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class CommercialReleaseCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quotation_ref: str = Field(min_length=1, max_length=80)
+    po_ref: str = Field(min_length=1, max_length=80)
+    quotation_amount_minor: int = Field(gt=0, le=1_000_000_000)
+    po_amount_minor: int = Field(gt=0, le=1_000_000_000)
+
+
+class CommercialReleaseOut(BaseModel):
+    id: UUID
+    ticket_id: UUID
+    quotation_ref: str
+    po_ref: str
+    quotation_amount_minor: int
+    po_amount_minor: int
+    status: str
+    released_by: UUID
+    released_at: datetime
+
+
+# --- MOD-04 Slice A: quotations, customer POs, parts releases ---
+
+
+class QuotationLineIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["service", "part"]
+    material_id: UUID | None = None
+    description: str = Field(min_length=1, max_length=300)
+    hsn_sac: str | None = Field(default=None, max_length=20)
+    quantity: Decimal = Field(gt=0, le=1_000_000)
+    unit: str | None = Field(default=None, max_length=20)
+    rate_paise: int = Field(ge=0, le=1_000_000_000)
+    discount_paise: int = Field(default=0, ge=0, le=1_000_000_000)
+    gst_rate_bp: int = Field(ge=0, le=10000)
+
+    @model_validator(mode="after")
+    def _kind_material_consistency(self):
+        if self.kind == "part" and self.material_id is None:
+            raise ValueError("Part lines require a material.")
+        if self.kind == "service" and self.material_id is not None:
+            raise ValueError("Service lines cannot reference a material.")
+        return self
+
+
+class QuotationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ticket_id: UUID
+    lines: list[QuotationLineIn] = Field(min_length=1, max_length=100)
+    valid_until: date | None = None
+    terms: str | None = Field(default=None, max_length=2000)
+    # Raw snapshot captured at the site; format/state validated at issue.
+    customer_gstin: str | None = Field(default=None, max_length=15)
+
+
+class QuotationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lines: list[QuotationLineIn] | None = Field(default=None, min_length=1, max_length=100)
+    valid_until: date | None = None
+    terms: str | None = Field(default=None, max_length=2000)
+    customer_gstin: str | None = Field(default=None, max_length=15)
+
+
+class QuotationLineOut(BaseModel):
+    id: UUID
+    line_no: int
+    kind: str
+    material_id: UUID | None = None
+    description: str
+    hsn_sac: str | None = None
+    quantity: Decimal
+    unit: str | None = None
+    rate_paise: int
+    discount_paise: int
+    gst_rate_bp: int
+    line_total_paise: int
+    tax_paise: int
+
+
+class QuotationOut(BaseModel):
+    id: UUID
+    number: str | None = None
+    ticket_id: UUID
+    centre_id: UUID
+    crm_id: str | None = None
+    engineer_id: UUID
+    status: str
+    currency: str
+    subtotal_paise: int
+    discount_paise: int
+    taxable_paise: int
+    cgst_paise: int
+    sgst_paise: int
+    igst_paise: int
+    tax_paise: int
+    total_paise: int
+    customer_gstin: str | None = None
+    place_of_supply_state_code: str | None = None
+    terms: str | None = None
+    valid_until: date | None = None
+    version: int
+    issued_at: datetime | None = None
+    pdf_status: str = "not_generated"
+    pdf_template_version: str | None = None
+    pdf_generated_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+    lines: list[QuotationLineOut] = Field(default_factory=list)
+
+
+class QuotationStatusRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class PurchaseOrderLineIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    description: str = Field(min_length=1, max_length=300)
+    hsn_sac: str | None = Field(default=None, max_length=20)
+    quantity: Decimal = Field(gt=0, le=1_000_000)
+    rate_paise: int = Field(ge=0, le=1_000_000_000)
+    discount_paise: int = Field(default=0, ge=0, le=1_000_000_000)
+    gst_rate_bp: int = Field(ge=0, le=10000)
+
+
+class PurchaseOrderCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quotation_id: UUID
+    po_number: str = Field(min_length=1, max_length=80)
+    po_date: date | None = None
+    billing_address: str | None = Field(default=None, max_length=2000)
+    delivery_address: str | None = Field(default=None, max_length=2000)
+    pan: str | None = Field(default=None, max_length=10)
+    gstin: str | None = Field(default=None, max_length=15)
+    contact: str | None = Field(default=None, max_length=200)
+    terms: str | None = Field(default=None, max_length=2000)
+    document_attachment_id: UUID | None = None
+    lines: list[PurchaseOrderLineIn] = Field(min_length=1, max_length=100)
+
+
+class PurchaseOrderUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    po_number: str | None = Field(default=None, min_length=1, max_length=80)
+    po_date: date | None = None
+    billing_address: str | None = Field(default=None, max_length=2000)
+    delivery_address: str | None = Field(default=None, max_length=2000)
+    pan: str | None = Field(default=None, max_length=10)
+    gstin: str | None = Field(default=None, max_length=15)
+    contact: str | None = Field(default=None, max_length=200)
+    terms: str | None = Field(default=None, max_length=2000)
+    document_attachment_id: UUID | None = None
+    lines: list[PurchaseOrderLineIn] | None = Field(default=None, min_length=1, max_length=100)
+
+
+class PurchaseOrderLineOut(BaseModel):
+    id: UUID
+    line_no: int
+    description: str
+    hsn_sac: str | None = None
+    quantity: Decimal
+    rate_paise: int
+    discount_paise: int
+    gst_rate_bp: int
+    taxable_paise: int
+    tax_paise: int
+    total_paise: int
+
+
+class PurchaseOrderOut(BaseModel):
+    id: UUID
+    quotation_id: UUID
+    po_number: str
+    po_date: date | None = None
+    value_paise: int
+    quotation_total_paise: int
+    mismatch_paise: int
+    billing_address: str | None = None
+    delivery_address: str | None = None
+    pan_masked: str | None = None
+    gstin: str | None = None
+    contact: str | None = None
+    terms: str | None = None
+    document_attachment_id: UUID | None = None
+    status: str
+    approved_by: UUID | None = None
+    approved_at: datetime | None = None
+    exception_reason: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    lines: list[PurchaseOrderLineOut] = Field(default_factory=list)
+
+
+class PurchaseOrderApproveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    exception_reason: str | None = Field(default=None, max_length=500)
+
+
+class ReleaseLineIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    line_no: int = Field(ge=1)
+    quantity: Decimal = Field(gt=0, le=1_000_000)
+
+
+class ReleaseCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quotation_id: UUID
+    purchase_order_id: UUID | None = None
+    exception_type: Literal["warranty", "amc", "goodwill", "other"] | None = None
+    exception_reason: str | None = Field(default=None, max_length=500)
+    lines: list[ReleaseLineIn] = Field(min_length=1, max_length=100)
+
+
+class PartsReleaseOut(BaseModel):
+    id: UUID
+    quotation_id: UUID
+    purchase_order_id: UUID | None = None
+    quotation_line_id: UUID
+    ticket_id: UUID
+    material_id: UUID
+    quantity: Decimal
+    status: str
+    exception_type: str | None = None
+    exception_reason: str | None = None
+    blocked_reason: str | None = None
+    reversal_of_id: UUID | None = None
+    reversal_reason: str | None = None
+    released_by: UUID
+    released_at: datetime
+
+
+class PartsReleaseList(BaseModel):
+    items: list[PartsReleaseOut] = Field(default_factory=list)
+
+
+# --- MOD-04 Slice B: PDF, delivery log, register ---
+
+
+class QuotationPdfGenerateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    force: bool = False
+
+
+class QuotationSendRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    channel: Literal["link", "email"] = "link"
+
+
+class CommercialDeliveryEventOut(BaseModel):
+    id: UUID
+    quotation_id: UUID
+    channel: str
+    recipient_masked: str | None = None
+    sender_user_id: UUID | None = None
+    provider: str | None = None
+    provider_message_id: str | None = None
+    status: str
+    attempts: int
+    expires_at: datetime | None = None
+    created_at: datetime
+
+
+class CommercialDeliveryEventList(BaseModel):
+    items: list[CommercialDeliveryEventOut] = Field(default_factory=list)
+
+
+class QuotationSendOut(BaseModel):
+    delivery: CommercialDeliveryEventOut
+    download_url: str
+    expires_at: datetime | None = None
+
+
+class CommercialRegisterItemOut(BaseModel):
+    id: UUID
+    number: str | None = None
+    ticket_id: UUID
+    ticket_code: str | None = None
+    centre_id: UUID
+    centre_name: str | None = None
+    crm_id: str | None = None
+    engineer_id: UUID
+    status: str
+    total_paise: int
+    tax_paise: int
+    pdf_status: str = "not_generated"
+    version: int
+    issued_at: datetime | None = None
+    valid_until: date | None = None
+    created_at: datetime
+    purchase_order_id: UUID | None = None
+    po_number: str | None = None
+    po_status: str | None = None
+    po_value_paise: int | None = None
+    mismatch_paise: int | None = None
+
+
+class CommercialRegisterList(BaseModel):
+    items: list[CommercialRegisterItemOut] = Field(default_factory=list)
+    next_cursor: str | None = None
+
+
+# --- MOD-04 Slice C: configurable approvals, release reversal ---
+
+_THRESHOLD_TYPES = Literal[
+    "total_paise_gte", "discount_paise_gte", "discount_bp_gte", "value_paise_gte"
+]
+
+
+class ApprovalRuleCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scope: Literal["quotation", "purchase_order"]
+    approver_role: str = Field(min_length=1, max_length=40)
+    threshold_type: _THRESHOLD_TYPES | None = None
+    threshold_value: int | None = Field(default=None, ge=0)
+    sequence: int = Field(default=1, ge=1, le=20)
+    priority: int = Field(default=100, ge=0, le=10000)
+    condition: dict = Field(default_factory=dict)
+    active: bool = True
+
+
+class ApprovalRuleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    approver_role: str | None = Field(default=None, min_length=1, max_length=40)
+    threshold_type: _THRESHOLD_TYPES | None = None
+    threshold_value: int | None = Field(default=None, ge=0)
+    sequence: int | None = Field(default=None, ge=1, le=20)
+    priority: int | None = Field(default=None, ge=0, le=10000)
+    condition: dict | None = None
+    active: bool | None = None
+
+
+class ApprovalRuleOut(BaseModel):
+    id: UUID
+    scope: str
+    approver_role: str
+    threshold_type: str | None = None
+    threshold_value: int | None = None
+    sequence: int
+    priority: int
+    condition: dict = Field(default_factory=dict)
+    active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class ApprovalDelegationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    delegate_user_id: UUID
+    approver_role: str = Field(min_length=1, max_length=40)
+    starts_at: datetime
+    ends_at: datetime
+
+
+class ApprovalDelegationOut(BaseModel):
+    id: UUID
+    delegator_user_id: UUID
+    delegate_user_id: UUID
+    approver_role: str
+    starts_at: datetime
+    ends_at: datetime
+    created_at: datetime
+
+
+class ApprovalDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approved", "rejected"]
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ApprovalDecisionOut(BaseModel):
+    id: UUID
+    entity_type: str
+    entity_id: UUID
+    rule_id: UUID | None = None
+    batch: int
+    sequence_no: int
+    approver_role: str
+    status: str
+    decided_by: UUID | None = None
+    on_behalf_of: UUID | None = None
+    reason: str | None = None
+    decided_at: datetime | None = None
+    created_at: datetime
+
+
+class ApprovalChainOut(BaseModel):
+    entity_type: str
+    entity_id: UUID
+    entity_status: str
+    batch: int
+    items: list[ApprovalDecisionOut] = Field(default_factory=list)
+
+
+class ReleaseReverseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=500)

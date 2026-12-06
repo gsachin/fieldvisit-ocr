@@ -44,12 +44,34 @@ class ProposalCentre(BaseModel):
     services: list[str] = Field(default_factory=list)
     working_hours: str | None = Field(default=None, max_length=200)
     centre_code: str | None = Field(default=None, max_length=60)
+    gstin: str | None = Field(default=None, max_length=15)
+    pan: str | None = Field(default=None, max_length=10)
 
 
 class ProposalAddress(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     line1: str = Field(min_length=1, max_length=255)
+    line2: str | None = Field(default=None, max_length=255)
+    locality: str | None = Field(default=None, max_length=120)
+    district: str | None = Field(default=None, max_length=120)
+    state: str | None = Field(default=None, max_length=120)
+    pin: str | None = Field(default=None, max_length=10)
+    post_office: str | None = Field(default=None, max_length=120)
+    post_office_name: str | None = Field(default=None, max_length=120)
+
+
+class CentreAddressUpdate(BaseModel):
+    """Partial address for centre update requests (cleanup ex-#4).
+
+    Every field is optional: omitted fields keep their current values.
+    An explicitly provided field (including null, to clear an optional
+    field) is applied; mandatory-field checks still guard required values.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    line1: str | None = Field(default=None, min_length=1, max_length=255)
     line2: str | None = Field(default=None, max_length=255)
     locality: str | None = Field(default=None, max_length=120)
     district: str | None = Field(default=None, max_length=120)
@@ -83,7 +105,7 @@ class UpdateRequestCreate(BaseModel):
 
     requested_by_phone: str | None = Field(default=None, max_length=24)
     changes: dict[str, Any] = Field(default_factory=dict)
-    address: ProposalAddress | None = None
+    address: CentreAddressUpdate | None = None
     reason: str | None = Field(default=None, max_length=2000)
 
 
@@ -130,6 +152,8 @@ class CentreOut(BaseModel):
     phones: list[str] = Field(default_factory=list)
     services: list[str] = Field(default_factory=list)
     working_hours: str | None = None
+    gstin: str | None = None
+    pan_masked: str | None = None
     status: str
     version: int
     latitude: float | None = None

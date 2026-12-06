@@ -1,0 +1,3 @@
+SLO baseline: 12 services, 13 SLOs, 21 objectives, 9 recordings, 7 alerts
+Budgets (28 days): 98.000%=806.4min, 99.000%=403.2min, 99.500%=201.6min, 99.900%=40.3min
+SLO baseline check PASSED

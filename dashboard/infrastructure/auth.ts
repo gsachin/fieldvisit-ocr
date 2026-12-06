@@ -12,6 +12,11 @@ export const APPROVER_ROLES = [
   "system_admin",
 ];
 
+export const TICKET_APPROVER_ROLES = [
+  "reporting_manager",
+  "system_admin",
+];
+
 export const INVENTORY_ROLES = [
   "inventory_user",
   "master_data_admin",
@@ -20,13 +25,16 @@ export const INVENTORY_ROLES = [
 
 export const INTERNAL_ROLES = [
   ...APPROVER_ROLES,
+  ...TICKET_APPROVER_ROLES,
   "inventory_user",
   "website_admin",
 ];
 
 function secretKey(): Uint8Array {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error("JWT_SECRET is not configured.");
+  // OIDC-minted dashboard sessions are signed with DASHBOARD_SESSION_SECRET;
+  // password-mode sessions (backend-issued tokens) fall back to JWT_SECRET.
+  const secret = process.env.DASHBOARD_SESSION_SECRET ?? process.env.JWT_SECRET;
+  if (!secret) throw new Error("DASHBOARD_SESSION_SECRET or JWT_SECRET is not configured.");
   return new TextEncoder().encode(secret);
 }
 
@@ -36,7 +44,10 @@ export async function getSession(): Promise<Session | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secretKey(), {
-      issuer: process.env.JWT_ISSUER ?? "anita-field-service",
+      issuer: [
+        process.env.JWT_ISSUER ?? "anita-field-service",
+        process.env.DASHBOARD_SESSION_ISSUER ?? "anita-dashboard",
+      ],
     });
     return {
       userId: String(payload.sub ?? ""),

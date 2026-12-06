@@ -1,0 +1,9 @@
+Istio edge deployed for {{ .Values.gateway.hosts | join ", " }}.
+
+Route: {{ .Values.route.prefix }} -> {{ .Values.service.name }}.{{ .Values.service.namespace }}:{{ .Values.service.port }}
+JWT issuer: {{ .Values.jwt.issuer }}
+mTLS: DestinationRule ISTIO_MUTUAL; workload PeerAuthentication STRICT.
+
+This chart assumes the Istio Gateway API CRDs and an ingress gateway
+({{ .Values.gateway.selector.istio }}) are installed. It is a sandbox spike, not a
+production cutover.

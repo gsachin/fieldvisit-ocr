@@ -1,0 +1,3 @@
+Release pipeline: 3 workflows, 4 deploy environments, 1 image workflow job
+Gates: build, SBOM, scan, sign, migration hook, deploy, rollback
+Release pipeline check PASSED

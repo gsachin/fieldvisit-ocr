@@ -1,0 +1,2388 @@
+from __future__ import annotations
+
+import hashlib
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.errors import AppError, conflict, forbidden, not_found, validation_error
+from app.api_schemas.commercial import (
+    ApprovalRuleCreate,
+    ApprovalRuleUpdate,
+    CommercialReleaseCreate,
+    PurchaseOrderCreate,
+    PurchaseOrderUpdate,
+    QuotationCreate,
+    QuotationLineIn,
+    QuotationUpdate,
+    ReleaseCreate,
+)
+from app.db.models import (
+    ApprovalDecision,
+    ApprovalDelegation,
+    ApprovalRule,
+    Attachment,
+    Centre,
+    CommercialDeliveryEvent,
+    CommercialOutboxEvent,
+    CommercialRelease,
+    InventoryTransaction,
+    Material,
+    PartsRelease,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    Quotation,
+    QuotationLine,
+    QuotationNumberCounter,
+    Ticket,
+    TicketEvent,
+    User,
+)
+from app.db.models.enums import InventoryTxnStatus, RoleCode
+from app.finance.amount_words import amount_in_words_paise
+from app.finance.gst import (
+    calculate_quotation_tax,
+    gstin_state_code,
+    is_valid_pan,
+    line_amounts,
+    mask_pan,
+    normalize_gstin,
+    normalize_pan,
+    state_code_for_name,
+    state_name_for_code,
+)
+from app.integrations.pdf.quotation import TEMPLATE_VERSION, render_quotation_pdf
+from app.integrations.storage.factory import build_storage
+from app.services import audit
+from app.services.pagination import decode_cursor, encode_cursor
+
+
+def serialize_release(row: CommercialRelease) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "ticket_id": row.ticket_id,
+        "quotation_ref": row.quotation_ref,
+        "po_ref": row.po_ref,
+        "quotation_amount_minor": row.quotation_amount_minor,
+        "po_amount_minor": row.po_amount_minor,
+        "status": row.status,
+        "released_by": row.released_by,
+        "released_at": row.released_at,
+    }
+
+
+def get_release(db: Session, ticket_id: uuid.UUID) -> CommercialRelease | None:
+    return db.scalar(
+        select(CommercialRelease).where(CommercialRelease.ticket_id == ticket_id)
+    )
+
+
+def create_release(
+    db: Session,
+    ticket: Ticket,
+    payload: CommercialReleaseCreate,
+    *,
+    reviewer: User,
+    request_id: str | None = None,
+) -> CommercialRelease:
+    existing = get_release(db, ticket.id)
+    if existing is not None:
+        raise conflict(
+            "COMMERCIAL_RELEASE_EXISTS",
+            "A commercial release is already recorded for this ticket.",
+            allowed_actions=["view_ticket"],
+        )
+
+    row = CommercialRelease(
+        ticket_id=ticket.id,
+        quotation_ref=payload.quotation_ref.strip(),
+        po_ref=payload.po_ref.strip(),
+        quotation_amount_minor=payload.quotation_amount_minor,
+        po_amount_minor=payload.po_amount_minor,
+        status="approved",
+        released_by=reviewer.id,
+    )
+    db.add(row)
+    db.flush()
+    db.add(
+        TicketEvent(
+            ticket_id=ticket.id,
+            event_type="ticket.release_recorded",
+            to_status=ticket.status.value,
+            actor_user_id=reviewer.id,
+            payload={
+                "quotation_ref": row.quotation_ref,
+                "po_ref": row.po_ref,
+            },
+        )
+    )
+    audit.record(
+        db,
+        entity="commercial_release",
+        entity_id=row.id,
+        action="commercial.release_recorded",
+        actor_user_id=reviewer.id,
+        after={
+            "ticket_id": str(ticket.id),
+            "quotation_ref": row.quotation_ref,
+            "po_ref": row.po_ref,
+            "quotation_amount_minor": row.quotation_amount_minor,
+            "po_amount_minor": row.po_amount_minor,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+# ---------------------------------------------------------------------------
+# MOD-04 Slice A: quotations (US-005), customer POs (US-009), parts
+# releases (US-010-lite). See docs/sdlc/25-mod04-commercial-scope.md.
+# ---------------------------------------------------------------------------
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _financial_year_start(moment: datetime) -> int:
+    """Indian FY starts in April: Apr 2026-Mar 2027 is FY 2026."""
+    return moment.year if moment.month >= 4 else moment.year - 1
+
+
+def _seller_state_code(settings) -> str | None:
+    code = (getattr(settings, "company_state_code", None) or "").strip()
+    if code and code.zfill(2) in {f"{i:02d}" for i in range(1, 39)}:
+        return code.zfill(2)
+    return gstin_state_code(getattr(settings, "company_gstin", None))
+
+
+def _centre(db: Session, ticket: Ticket) -> Centre | None:
+    return db.get(Centre, ticket.centre_id)
+
+
+def _centre_state_code(centre: Centre | None) -> str | None:
+    if centre is None or centre.address is None:
+        return None
+    return state_code_for_name(centre.address.state)
+
+
+def _line_tax_input(line: QuotationLineIn) -> dict[str, Any]:
+    return {
+        "quantity": line.quantity,
+        "rate_paise": line.rate_paise,
+        "discount_paise": line.discount_paise,
+        "gst_rate_bp": line.gst_rate_bp,
+    }
+
+
+def _try_calculate(
+    lines: list[QuotationLineIn],
+    *,
+    seller_state_code: str | None,
+    place_of_supply_state_code: str | None,
+) -> dict[str, Any] | None:
+    """Full tax result when both state codes resolve, else None (draft
+    preview with taxable-only totals). Discount>gross still fails loudly
+    in the taxable-only path via line_amounts validation in callers."""
+    if not seller_state_code or not place_of_supply_state_code:
+        return None
+    try:
+        return calculate_quotation_tax(
+            [_line_tax_input(line) for line in lines],
+            seller_state_code=seller_state_code,
+            place_of_supply_state_code=place_of_supply_state_code,
+        )
+    except ValueError:
+        return None
+
+
+def _validate_lines(db: Session, lines: list[QuotationLineIn]) -> None:
+    errors: list[dict[str, str]] = []
+    for index, line in enumerate(lines):
+        if line.kind == "part":
+            material = db.get(Material, line.material_id) if line.material_id else None
+            if material is None or not material.active:
+                errors.append(
+                    {
+                        "field": f"lines[{index}].material_id",
+                        "message": "Choose an active material from the master.",
+                    }
+                )
+        gross, taxable = line_amounts(line.quantity, line.rate_paise, line.discount_paise)
+        if taxable < 0:
+            errors.append(
+                {
+                    "field": f"lines[{index}].discount_paise",
+                    "message": "Discount cannot exceed the line amount.",
+                }
+            )
+    if errors:
+        raise validation_error("Some quotation lines are invalid.", fields=errors)
+
+
+def _apply_totals(row: Quotation, lines: list[QuotationLineIn], result: dict[str, Any] | None) -> None:
+    if result is None:
+        gross_total = 0
+        discount_total = 0
+        taxable_total = 0
+        for line in lines:
+            gross, taxable = line_amounts(line.quantity, line.rate_paise, line.discount_paise)
+            gross_total += gross
+            discount_total += line.discount_paise
+            taxable_total += taxable
+        row.subtotal_paise = gross_total
+        row.discount_paise = discount_total
+        row.taxable_paise = taxable_total
+        row.cgst_paise = row.sgst_paise = row.igst_paise = row.tax_paise = 0
+        row.total_paise = taxable_total
+        row.place_of_supply_state_code = None
+        return
+    row.subtotal_paise = result["subtotal_paise"]
+    row.discount_paise = result["discount_paise"]
+    row.taxable_paise = result["taxable_paise"]
+    row.cgst_paise = result["cgst_paise"]
+    row.sgst_paise = result["sgst_paise"]
+    row.igst_paise = result["igst_paise"]
+    row.tax_paise = result["tax_paise"]
+    row.total_paise = result["total_paise"]
+
+
+def _replace_lines(
+    db: Session,
+    quotation: Quotation,
+    lines: list[QuotationLineIn],
+    result: dict[str, Any] | None,
+) -> None:
+    for existing in list(quotation.lines):
+        db.delete(existing)
+    db.flush()
+    for index, line in enumerate(lines, start=1):
+        gross, taxable = line_amounts(line.quantity, line.rate_paise, line.discount_paise)
+        tax_paise = result["lines"][index - 1]["tax_paise"] if result else 0
+        db.add(
+            QuotationLine(
+                quotation_id=quotation.id,
+                line_no=index,
+                kind=line.kind,
+                material_id=line.material_id,
+                description=line.description.strip(),
+                hsn_sac=(line.hsn_sac or "").strip() or None,
+                quantity=line.quantity,
+                unit=(line.unit or "").strip() or None,
+                rate_paise=line.rate_paise,
+                discount_paise=line.discount_paise,
+                gst_rate_bp=line.gst_rate_bp,
+                line_total_paise=taxable,
+                tax_paise=tax_paise,
+            )
+        )
+    db.flush()
+
+
+def serialize_quotation_line(row: QuotationLine) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "line_no": row.line_no,
+        "kind": row.kind,
+        "material_id": row.material_id,
+        "description": row.description,
+        "hsn_sac": row.hsn_sac,
+        "quantity": float(row.quantity),
+        "unit": row.unit,
+        "rate_paise": row.rate_paise,
+        "discount_paise": row.discount_paise,
+        "gst_rate_bp": row.gst_rate_bp,
+        "line_total_paise": row.line_total_paise,
+        "tax_paise": row.tax_paise,
+    }
+
+
+def serialize_quotation(row: Quotation) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "number": row.number,
+        "ticket_id": row.ticket_id,
+        "centre_id": row.centre_id,
+        "crm_id": row.crm_id,
+        "engineer_id": row.engineer_id,
+        "status": row.status,
+        "currency": row.currency,
+        "subtotal_paise": row.subtotal_paise,
+        "discount_paise": row.discount_paise,
+        "taxable_paise": row.taxable_paise,
+        "cgst_paise": row.cgst_paise,
+        "sgst_paise": row.sgst_paise,
+        "igst_paise": row.igst_paise,
+        "tax_paise": row.tax_paise,
+        "total_paise": row.total_paise,
+        "customer_gstin": row.customer_gstin,
+        "place_of_supply_state_code": row.place_of_supply_state_code,
+        "terms": row.terms,
+        "valid_until": row.valid_until,
+        "version": row.version,
+        "issued_at": row.issued_at,
+        "pdf_status": row.pdf_status,
+        "pdf_template_version": row.pdf_template_version,
+        "pdf_generated_at": row.pdf_generated_at,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+        "lines": [serialize_quotation_line(line) for line in row.lines],
+    }
+
+
+def _refresh_expiry(
+    db: Session,
+    quotation: Quotation,
+    *,
+    actor: User | None = None,
+    request_id: str | None = None,
+) -> bool:
+    """Lazy Draft->? no: Issued/Accepted past valid_until becomes Expired."""
+    if quotation.status not in {"issued", "accepted"}:
+        return False
+    if quotation.valid_until is None or quotation.valid_until >= _now().date():
+        return False
+    before = {"status": quotation.status}
+    quotation.status = "expired"
+    db.flush()
+    if actor is not None:
+        audit.record(
+            db,
+            entity="quotation",
+            entity_id=quotation.id,
+            action="quotation.expired",
+            actor_user_id=actor.id,
+            before=before,
+            after={"status": "expired", "number": quotation.number},
+            request_id=request_id,
+        )
+    return True
+
+
+def get_quotation(db: Session, quotation_id: uuid.UUID) -> Quotation:
+    row = db.get(Quotation, quotation_id)
+    if row is None:
+        raise not_found("Quotation")
+    return row
+
+
+def create_quotation(
+    db: Session,
+    ticket: Ticket,
+    payload: QuotationCreate,
+    *,
+    actor: User,
+    settings,
+    request_id: str | None = None,
+) -> Quotation:
+    _validate_lines(db, payload.lines)
+    centre = _centre(db, ticket)
+    customer_gstin = normalize_gstin(payload.customer_gstin) or (
+        centre.gstin if centre else None
+    )
+    seller_code = _seller_state_code(settings)
+    pos_code = gstin_state_code(customer_gstin) or _centre_state_code(centre)
+    result = _try_calculate(
+        payload.lines,
+        seller_state_code=seller_code,
+        place_of_supply_state_code=pos_code,
+    )
+    row = Quotation(
+        ticket_id=ticket.id,
+        centre_id=ticket.centre_id,
+        crm_id=centre.centre_code if centre else None,
+        engineer_id=ticket.visitor_user_id or actor.id,
+        status="draft",
+        currency="INR",
+        customer_gstin=customer_gstin,
+        terms=(payload.terms or "").strip() or None,
+        valid_until=payload.valid_until,
+        version=1,
+        created_by=actor.id,
+    )
+    _apply_totals(row, payload.lines, result)
+    if result is not None:
+        row.place_of_supply_state_code = pos_code
+    db.add(row)
+    db.flush()
+    _replace_lines(db, row, payload.lines, result)
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=row.id,
+        action="quotation.created",
+        actor_user_id=actor.id,
+        after={
+            "ticket_id": str(ticket.id),
+            "status": row.status,
+            "total_paise": row.total_paise,
+            "version": row.version,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def update_quotation(
+    db: Session,
+    quotation: Quotation,
+    payload: QuotationUpdate,
+    *,
+    actor: User,
+    settings,
+    request_id: str | None = None,
+) -> Quotation:
+    if quotation.status != "draft":
+        raise conflict(
+            "QUOTE_NOT_DRAFT",
+            "Only a Draft quotation can be edited. Amend an issued quotation instead.",
+            allowed_actions=["amend_quotation", "view_quotation"],
+        )
+    centre = db.get(Centre, quotation.centre_id)
+    fields = payload.model_fields_set
+    before = {"status": quotation.status, "total_paise": quotation.total_paise, "version": quotation.version}
+    if "customer_gstin" in fields:
+        quotation.customer_gstin = normalize_gstin(payload.customer_gstin) or (
+            centre.gstin if centre else None
+        )
+    if "valid_until" in fields:
+        quotation.valid_until = payload.valid_until
+    if "terms" in fields:
+        quotation.terms = (payload.terms or "").strip() or None
+    if payload.lines is not None:
+        _validate_lines(db, payload.lines)
+        seller_code = _seller_state_code(settings)
+        pos_code = gstin_state_code(quotation.customer_gstin) or _centre_state_code(centre)
+        result = _try_calculate(
+            payload.lines,
+            seller_state_code=seller_code,
+            place_of_supply_state_code=pos_code,
+        )
+        _apply_totals(quotation, payload.lines, result)
+        if result is not None:
+            quotation.place_of_supply_state_code = pos_code
+        _replace_lines(db, quotation, payload.lines, result)
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=quotation.id,
+        action="quotation.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after={"status": quotation.status, "total_paise": quotation.total_paise, "version": quotation.version},
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(quotation)
+    return quotation
+
+
+def _allocate_number(db: Session, moment: datetime) -> str:
+    fy_start = _financial_year_start(moment)
+    counter = db.scalar(
+        select(QuotationNumberCounter)
+        .where(QuotationNumberCounter.financial_year_start == fy_start)
+        .with_for_update()
+    )
+    if counter is None:
+        counter = QuotationNumberCounter(financial_year_start=fy_start, last_sequence=0)
+        db.add(counter)
+        db.flush()
+        counter = db.scalar(
+            select(QuotationNumberCounter)
+            .where(QuotationNumberCounter.financial_year_start == fy_start)
+            .with_for_update()
+        )
+    counter.last_sequence += 1
+    db.flush()
+    return f"QTN-{fy_start}-{counter.last_sequence:04d}"
+
+
+# --- MOD-04 Slice C: configurable approvals (TRD-15) + outbox events ------
+
+
+def _iso_z(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _record_event(db: Session, event_type: str, ordering_key: str, data: dict[str, Any]) -> None:
+    db.add(
+        CommercialOutboxEvent(
+            event_type=event_type,
+            ordering_key=ordering_key,
+            payload={"type": event_type, "data": data},
+            status="pending",
+        )
+    )
+
+
+def _emit_quotation_issued(db: Session, quotation: Quotation, actor_id) -> None:
+    _record_event(
+        db,
+        "quotation.issued",
+        str(quotation.id),
+        {
+            "quotation_id": str(quotation.id),
+            "ticket_id": str(quotation.ticket_id),
+            "total_minor": quotation.total_paise,
+            "currency": "INR",
+            "issued_by": str(actor_id),
+            "occurred_at": _iso_z(_now()),
+        },
+    )
+
+
+def dispatch_pending_commercial_events(db: Session, *, settings, limit: int = 100) -> int:
+    """Publish pending outbox rows (monolith publish boundary).
+
+    Returns 0 while ``commercial_events_enabled`` is false: rows are always
+    recorded transactionally, but the four families stay blocked on D-03
+    evidence, so publication is an explicit operational decision.
+    """
+    if not getattr(settings, "commercial_events_enabled", False):
+        return 0
+    rows = db.scalars(
+        select(CommercialOutboxEvent)
+        .where(CommercialOutboxEvent.status == "pending")
+        .order_by(CommercialOutboxEvent.created_at)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    ).all()
+    moment = _now()
+    for row in rows:
+        row.status = "published"
+        row.published_at = moment
+        row.attempts += 1
+    db.commit()
+    return len(rows)
+
+
+def serialize_approval_rule(row: ApprovalRule) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "scope": row.scope,
+        "approver_role": row.approver_role,
+        "threshold_type": row.threshold_type,
+        "threshold_value": row.threshold_value,
+        "sequence": row.sequence,
+        "priority": row.priority,
+        "condition": row.condition or {},
+        "active": row.active,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
+
+
+def _validate_rule_role(role: str) -> None:
+    if role not in {r.value for r in RoleCode}:
+        raise validation_error(
+            "Unknown approver role.",
+            fields=[{"field": "approver_role", "message": "Use a known role code."}],
+        )
+
+
+def _validate_rule_threshold(scope: str, threshold_type: str | None, threshold_value: int | None) -> None:
+    if threshold_type is not None and threshold_value is None:
+        raise validation_error(
+            "A threshold value is required with a threshold type.",
+            fields=[{"field": "threshold_value", "message": "Set the threshold value."}],
+        )
+    if threshold_type is None and threshold_value is not None:
+        raise validation_error(
+            "A threshold type is required with a threshold value.",
+            fields=[{"field": "threshold_type", "message": "Set the threshold type."}],
+        )
+    if threshold_type == "value_paise_gte" and scope != "purchase_order":
+        raise validation_error(
+            "value_paise_gte only applies to purchase orders.",
+            fields=[{"field": "threshold_type", "message": "Use total_paise_gte for quotations."}],
+        )
+    if threshold_type in {"discount_paise_gte", "discount_bp_gte"} and scope != "quotation":
+        raise validation_error(
+            "Discount thresholds only apply to quotations.",
+            fields=[{"field": "threshold_type", "message": "Discount thresholds require quotation scope."}],
+        )
+
+
+def create_approval_rule(db: Session, payload: ApprovalRuleCreate, *, actor: User, request_id: str | None = None) -> ApprovalRule:
+    _validate_rule_role(payload.approver_role)
+    _validate_rule_threshold(payload.scope, payload.threshold_type, payload.threshold_value)
+    row = ApprovalRule(
+        scope=payload.scope,
+        approver_role=payload.approver_role,
+        threshold_type=payload.threshold_type,
+        threshold_value=payload.threshold_value,
+        sequence=payload.sequence,
+        priority=payload.priority,
+        condition=payload.condition or {},
+        active=payload.active,
+    )
+    db.add(row)
+    db.flush()
+    audit.record(
+        db, entity="approval_rule", entity_id=row.id, action="approval_rule.created",
+        actor_user_id=actor.id, after=serialize_approval_rule(row), request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def update_approval_rule(db: Session, rule_id: uuid.UUID, payload: ApprovalRuleUpdate, *, actor: User, request_id: str | None = None) -> ApprovalRule:
+    row = db.get(ApprovalRule, rule_id)
+    if row is None:
+        raise not_found("Approval rule")
+    before = serialize_approval_rule(row)
+    fields = payload.model_fields_set
+    if "approver_role" in fields and payload.approver_role:
+        _validate_rule_role(payload.approver_role)
+        row.approver_role = payload.approver_role
+    if "threshold_type" in fields:
+        row.threshold_type = payload.threshold_type
+    if "threshold_value" in fields:
+        row.threshold_value = payload.threshold_value
+    _validate_rule_threshold(row.scope, row.threshold_type, row.threshold_value)
+    for field in ("sequence", "priority", "condition", "active"):
+        if field in fields and getattr(payload, field) is not None:
+            setattr(row, field, getattr(payload, field))
+    db.flush()
+    audit.record(
+        db, entity="approval_rule", entity_id=row.id, action="approval_rule.updated",
+        actor_user_id=actor.id, before=before, after=serialize_approval_rule(row), request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def list_approval_rules(db: Session, *, scope: str | None = None, active_only: bool = False) -> list[ApprovalRule]:
+    stmt = select(ApprovalRule).order_by(ApprovalRule.scope, ApprovalRule.sequence, ApprovalRule.priority, ApprovalRule.created_at)
+    if scope:
+        stmt = stmt.where(ApprovalRule.scope == scope)
+    if active_only:
+        stmt = stmt.where(ApprovalRule.active.is_(True))
+    return list(db.scalars(stmt).all())
+
+
+def _matched_rules(db: Session, scope: str, metrics: dict[str, int]) -> list[ApprovalRule]:
+    rules = list(
+        db.scalars(
+            select(ApprovalRule)
+            .where(ApprovalRule.scope == scope, ApprovalRule.active.is_(True))
+            .order_by(ApprovalRule.sequence, ApprovalRule.priority, ApprovalRule.created_at)
+        ).all()
+    )
+    matched: list[ApprovalRule] = []
+    for rule in rules:
+        if rule.threshold_type is None:
+            matched.append(rule)
+        elif int(metrics.get(rule.threshold_type, 0)) >= int(rule.threshold_value or 0):
+            matched.append(rule)
+    return matched
+
+
+def _next_batch(db: Session, entity_type: str, entity_id: uuid.UUID) -> int:
+    current = db.scalar(
+        select(func.max(ApprovalDecision.batch)).where(
+            ApprovalDecision.entity_type == entity_type,
+            ApprovalDecision.entity_id == entity_id,
+        )
+    )
+    return int(current or 0) + 1
+
+
+def _create_pending_decisions(db: Session, entity_type: str, entity_id: uuid.UUID, rules: list[ApprovalRule], batch: int) -> list[ApprovalDecision]:
+    rows: list[ApprovalDecision] = []
+    for rule in rules:
+        row = ApprovalDecision(
+            entity_type=entity_type,
+            entity_id=entity_id,
+            rule_id=rule.id,
+            batch=batch,
+            sequence_no=rule.sequence,
+            approver_role=rule.approver_role,
+            status="pending",
+        )
+        db.add(row)
+        rows.append(row)
+    db.flush()
+    return rows
+
+
+def serialize_approval_decision(row: ApprovalDecision) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "entity_type": row.entity_type,
+        "entity_id": row.entity_id,
+        "rule_id": row.rule_id,
+        "batch": row.batch,
+        "sequence_no": row.sequence_no,
+        "approver_role": row.approver_role,
+        "status": row.status,
+        "decided_by": row.decided_by,
+        "on_behalf_of": row.on_behalf_of,
+        "reason": row.reason,
+        "decided_at": row.decided_at,
+        "created_at": row.created_at,
+    }
+
+
+def serialize_delegation(row: ApprovalDelegation) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "delegator_user_id": row.delegator_user_id,
+        "delegate_user_id": row.delegate_user_id,
+        "approver_role": row.approver_role,
+        "starts_at": row.starts_at,
+        "ends_at": row.ends_at,
+        "created_at": row.created_at,
+    }
+
+
+def _lock_entity(db: Session, entity_type: str, entity_id: uuid.UUID):
+    if entity_type == "quotation":
+        return db.scalar(
+            select(Quotation).where(Quotation.id == entity_id).with_for_update()
+        ) or get_quotation(db, entity_id)
+    return db.scalar(
+        select(PurchaseOrder).where(PurchaseOrder.id == entity_id).with_for_update()
+    ) or get_purchase_order(db, entity_id)
+
+
+def get_approval_chain(db: Session, entity_type: str, entity_id: uuid.UUID) -> dict[str, Any]:
+    entity = _lock_entity(db, entity_type, entity_id)
+    batch = db.scalar(
+        select(func.max(ApprovalDecision.batch)).where(
+            ApprovalDecision.entity_type == entity_type,
+            ApprovalDecision.entity_id == entity_id,
+        )
+    ) or 0
+    items: list[ApprovalDecision] = []
+    if batch:
+        items = list(
+            db.scalars(
+                select(ApprovalDecision)
+                .where(
+                    ApprovalDecision.entity_type == entity_type,
+                    ApprovalDecision.entity_id == entity_id,
+                    ApprovalDecision.batch == int(batch),
+                )
+                .order_by(ApprovalDecision.sequence_no, ApprovalDecision.created_at)
+            ).all()
+        )
+    return {
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "entity_status": entity.status,
+        "batch": int(batch),
+        "items": items,
+    }
+
+
+def create_delegation(
+    db: Session,
+    *,
+    actor: User,
+    delegate_user_id: uuid.UUID,
+    approver_role: str,
+    starts_at: datetime,
+    ends_at: datetime,
+    actor_roles: set[str],
+    request_id: str | None = None,
+) -> ApprovalDelegation:
+    _validate_rule_role(approver_role)
+    if approver_role not in actor_roles:
+        raise forbidden("You can only delegate a role you hold.")
+    if ends_at <= starts_at:
+        raise validation_error(
+            "Delegation end must be after its start.",
+            fields=[{"field": "ends_at", "message": "End the delegation after it starts."}],
+        )
+    if delegate_user_id == actor.id:
+        raise validation_error(
+            "You cannot delegate to yourself.",
+            fields=[{"field": "delegate_user_id", "message": "Choose another user as delegate."}],
+        )
+    delegate = db.get(User, delegate_user_id)
+    if delegate is None or delegate.status.value != "active":
+        raise validation_error(
+            "The delegate is not an active user.",
+            fields=[{"field": "delegate_user_id", "message": "Choose an active user."}],
+        )
+    row = ApprovalDelegation(
+        delegator_user_id=actor.id,
+        delegate_user_id=delegate_user_id,
+        approver_role=approver_role,
+        starts_at=starts_at,
+        ends_at=ends_at,
+        created_by=actor.id,
+    )
+    db.add(row)
+    db.flush()
+    audit.record(
+        db, entity="approval_delegation", entity_id=row.id, action="approval_delegation.created",
+        actor_user_id=actor.id, after=serialize_delegation(row), request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def list_delegations(db: Session, actor: User) -> list[ApprovalDelegation]:
+    from sqlalchemy import or_
+
+    return list(
+        db.scalars(
+            select(ApprovalDelegation)
+            .where(
+                or_(
+                    ApprovalDelegation.delegator_user_id == actor.id,
+                    ApprovalDelegation.delegate_user_id == actor.id,
+                )
+            )
+            .order_by(ApprovalDelegation.created_at.desc())
+        ).all()
+    )
+
+
+def _finalize_quotation_issue(db: Session, quotation: Quotation, actor: User, request_id: str | None) -> None:
+    quotation.number = _allocate_number(db, _now())
+    quotation.status = "issued"
+    quotation.issued_at = _now()
+    db.flush()
+    _emit_quotation_issued(db, quotation, actor.id)
+    audit.record(
+        db, entity="quotation", entity_id=quotation.id, action="quotation.issued",
+        actor_user_id=actor.id,
+        after={
+            "status": "issued",
+            "number": quotation.number,
+            "total_paise": quotation.total_paise,
+            "tax_paise": quotation.tax_paise,
+            "place_of_supply_state_code": quotation.place_of_supply_state_code,
+        },
+        request_id=request_id,
+    )
+
+
+def decide_approval(
+    db: Session,
+    decision_id: uuid.UUID,
+    *,
+    actor: User,
+    actor_roles: set[str],
+    decision: str,
+    reason: str | None = None,
+    request_id: str | None = None,
+) -> ApprovalDecision:
+    row = db.scalar(
+        select(ApprovalDecision).where(ApprovalDecision.id == decision_id).with_for_update()
+    )
+    if row is None:
+        raise not_found("Approval decision")
+    if row.status != "pending":
+        raise conflict(
+            "APPROVAL_ALREADY_DECIDED",
+            "This approval step has already been decided.",
+            allowed_actions=["view_approvals"],
+        )
+    entity = _lock_entity(db, row.entity_type, row.entity_id)
+    earlier_pending = db.scalar(
+        select(ApprovalDecision.id).where(
+            ApprovalDecision.entity_type == row.entity_type,
+            ApprovalDecision.entity_id == row.entity_id,
+            ApprovalDecision.batch == row.batch,
+            ApprovalDecision.sequence_no < row.sequence_no,
+            ApprovalDecision.status == "pending",
+        )
+    )
+    if earlier_pending is not None:
+        raise conflict(
+            "APPROVAL_OUT_OF_SEQUENCE",
+            "An earlier approval step in this chain is still pending.",
+            allowed_actions=["view_approvals"],
+        )
+    if row.entity_type == "quotation":
+        if actor.id in {entity.engineer_id, entity.created_by}:
+            raise forbidden("The quotation creator cannot approve their own quotation.")
+    else:
+        quotation = get_quotation(db, entity.quotation_id)
+        if actor.id in {entity.created_by, quotation.engineer_id, quotation.created_by}:
+            raise forbidden("The purchase order creator cannot approve their own PO.")
+
+    on_behalf_of = None
+    if row.approver_role not in actor_roles:
+        moment = _now()
+        delegation = db.scalar(
+            select(ApprovalDelegation)
+            .where(
+                ApprovalDelegation.delegate_user_id == actor.id,
+                ApprovalDelegation.approver_role == row.approver_role,
+                ApprovalDelegation.starts_at <= moment,
+                ApprovalDelegation.ends_at > moment,
+            )
+            .order_by(ApprovalDelegation.ends_at.desc())
+        )
+        if delegation is None:
+            raise forbidden(
+                f"This approval step requires the '{row.approver_role}' role "
+                "or an active delegation for it."
+            )
+        on_behalf_of = delegation.delegator_user_id
+
+    row.status = decision
+    row.decided_by = actor.id
+    row.on_behalf_of = on_behalf_of
+    row.decided_at = _now()
+    row.reason = (reason or "").strip() or None
+    db.flush()
+    audit.record(
+        db, entity="approval_decision", entity_id=row.id, action="approval.decided",
+        actor_user_id=actor.id,
+        after={**serialize_approval_decision(row), "decision": decision},
+        request_id=request_id,
+    )
+
+    batch_rows = list(
+        db.scalars(
+            select(ApprovalDecision).where(
+                ApprovalDecision.entity_type == row.entity_type,
+                ApprovalDecision.entity_id == row.entity_id,
+                ApprovalDecision.batch == row.batch,
+            )
+        ).all()
+    )
+    if decision == "rejected":
+        entity.status = "draft"
+        db.flush()
+        audit.record(
+            db,
+            entity=row.entity_type,
+            entity_id=entity.id,
+            action=f"{row.entity_type}.approval_rejected",
+            actor_user_id=actor.id,
+            after={"status": "draft", "batch": row.batch},
+            request_id=request_id,
+        )
+    elif all(item.status == "approved" for item in batch_rows):
+        if row.entity_type == "quotation":
+            _finalize_quotation_issue(db, entity, actor, request_id)
+        else:
+            entity.status = "approved"
+            entity.approved_by = actor.id
+            entity.approved_at = _now()
+            db.flush()
+            audit.record(
+                db, entity="purchase_order", entity_id=entity.id, action="purchase_order.approved",
+                actor_user_id=actor.id,
+                after={"status": "approved", "value_paise": entity.value_paise, "batch": row.batch},
+                request_id=request_id,
+            )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def issue_quotation(
+    db: Session,
+    quotation: Quotation,
+    *,
+    actor: User,
+    settings,
+    request_id: str | None = None,
+) -> Quotation:
+    locked = db.scalar(
+        select(Quotation).where(Quotation.id == quotation.id).with_for_update()
+    )
+    if locked is not None:
+        quotation = locked
+    if quotation.status != "draft":
+        raise conflict(
+            "QUOTE_NOT_DRAFT",
+            "Only a Draft quotation can be issued.",
+            allowed_actions=["view_quotation"],
+        )
+    now = _now()
+    if quotation.valid_until is not None and quotation.valid_until < now.date():
+        raise conflict(
+            "QUOTE_EXPIRED",
+            "This quotation's validity date has passed. Amend it to a new version.",
+            allowed_actions=["amend_quotation"],
+        )
+    centre = db.get(Centre, quotation.centre_id)
+    seller_code = _seller_state_code(settings)
+    if seller_code is None:
+        raise conflict(
+            "COMMERCIAL_SELLER_NOT_CONFIGURED",
+            "The seller GST state is not configured for this environment.",
+            allowed_actions=["contact_service_desk"],
+        )
+    gstin = quotation.customer_gstin
+    centre_code_pos = _centre_state_code(centre)
+    if gstin:
+        gstin_pos = gstin_state_code(gstin)
+        if gstin_pos is None:
+            raise AppError(
+                422,
+                "GSTIN_INVALID",
+                "The customer GSTIN is not a valid 15-character GSTIN.",
+                title="Invalid GSTIN",
+                fields=[{"field": "customer_gstin", "message": "Enter a valid GSTIN or clear it to quote without one."}],
+                allowed_actions=["correct_fields"],
+            )
+        # Registered B2B: the GSTIN state is the place of supply (GST law);
+        # intra/inter is seller-state vs this POS. The centre address state
+        # is only the fallback for unregistered customers (below), so a
+        # GSTIN/centre difference is the normal inter-state case, not an
+        # error. (Corrects scope §4's first-draft mismatch reading.)
+        pos_code = gstin_pos
+    else:
+        pos_code = centre_code_pos
+        if pos_code is None:
+            raise AppError(
+                422,
+                "PLACE_OF_SUPPLY_MISMATCH",
+                "The centre state is missing, so the place of supply cannot be determined.",
+                title="Place of supply unknown",
+                fields=[{"field": "place_of_supply", "message": "Record the centre state before issuing."}],
+                allowed_actions=["correct_centre_state", "contact_service_desk"],
+            )
+
+    hsn_errors = [
+        {
+            "field": f"lines[{line.line_no - 1}].hsn_sac",
+            "message": "HSN/SAC is required on taxable lines.",
+        }
+        for line in quotation.lines
+        if line.gst_rate_bp > 0 and not (line.hsn_sac or "").strip()
+    ]
+    if hsn_errors:
+        raise AppError(
+            422,
+            "HSN_REQUIRED",
+            "Every taxable line needs an HSN/SAC before the quotation can be issued.",
+            title="HSN/SAC required",
+            fields=hsn_errors,
+            allowed_actions=["correct_fields"],
+        )
+
+    for line in quotation.lines:
+        if line.kind == "part" and line.material_id:
+            material = db.get(Material, line.material_id)
+            if material is None or not material.active:
+                raise validation_error(
+                    "A quotation line references an inactive material.",
+                    fields=[{"field": f"lines[{line.line_no - 1}].material_id", "message": "Choose an active material."}],
+                )
+
+    inputs = [
+        {
+            "quantity": line.quantity,
+            "rate_paise": line.rate_paise,
+            "discount_paise": line.discount_paise,
+            "gst_rate_bp": line.gst_rate_bp,
+        }
+        for line in quotation.lines
+    ]
+    try:
+        result = calculate_quotation_tax(
+            inputs,
+            seller_state_code=seller_code,
+            place_of_supply_state_code=pos_code,
+        )
+    except ValueError as exc:
+        raise validation_error(str(exc)) from None
+
+    before = {"status": quotation.status, "total_paise": quotation.total_paise}
+    quotation.place_of_supply_state_code = pos_code
+    quotation.subtotal_paise = result["subtotal_paise"]
+    quotation.discount_paise = result["discount_paise"]
+    quotation.taxable_paise = result["taxable_paise"]
+    quotation.cgst_paise = result["cgst_paise"]
+    quotation.sgst_paise = result["sgst_paise"]
+    quotation.igst_paise = result["igst_paise"]
+    quotation.tax_paise = result["tax_paise"]
+    quotation.total_paise = result["total_paise"]
+    for line, computed in zip(quotation.lines, result["lines"]):
+        line.line_total_paise = computed["taxable_paise"]
+        line.tax_paise = computed["tax_paise"]
+    db.flush()
+
+    gross = result["subtotal_paise"]
+    metrics = {
+        "total_paise_gte": result["total_paise"],
+        "discount_paise_gte": result["discount_paise"],
+        "discount_bp_gte": (result["discount_paise"] * 10000 // gross) if gross else 0,
+        "value_paise_gte": result["total_paise"],
+    }
+    rules = _matched_rules(db, "quotation", metrics)
+    if rules:
+        quotation.status = "pending_approval"
+        db.flush()
+        batch = _next_batch(db, "quotation", quotation.id)
+        _create_pending_decisions(db, "quotation", quotation.id, rules, batch)
+        audit.record(
+            db,
+            entity="quotation",
+            entity_id=quotation.id,
+            action="quotation.approval_requested",
+            actor_user_id=actor.id,
+            before=before,
+            after={
+                "status": "pending_approval",
+                "batch": batch,
+                "steps": len(rules),
+                "total_paise": quotation.total_paise,
+            },
+            request_id=request_id,
+        )
+        db.commit()
+        db.refresh(quotation)
+        return quotation
+
+    _finalize_quotation_issue(db, quotation, actor, request_id)
+    db.commit()
+    db.refresh(quotation)
+    return quotation
+
+
+def _transition_quotation(
+    db: Session,
+    quotation: Quotation,
+    *,
+    actor: User,
+    allowed_from: set[str],
+    to_status: str,
+    action: str,
+    expected_code: str,
+    request_id: str | None = None,
+    event_type: str | None = None,
+) -> Quotation:
+    _refresh_expiry(db, quotation, actor=actor, request_id=request_id)
+    if quotation.status == "expired":
+        raise conflict(
+            "QUOTE_EXPIRED",
+            "This quotation has expired and can no longer change state.",
+            allowed_actions=["amend_quotation"],
+        )
+    if quotation.status not in allowed_from:
+        raise conflict(
+            expected_code,
+            f"A quotation in status '{quotation.status}' cannot move to '{to_status}'.",
+            allowed_actions=["view_quotation"],
+        )
+    before = {"status": quotation.status}
+    quotation.status = to_status
+    db.flush()
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=quotation.id,
+        action=action,
+        actor_user_id=actor.id,
+        before=before,
+        after={"status": to_status, "number": quotation.number},
+        request_id=request_id,
+    )
+    if event_type == "quotation.approved":
+        _record_event(
+            db,
+            "quotation.approved",
+            str(quotation.id),
+            {
+                "quotation_id": str(quotation.id),
+                "ticket_id": str(quotation.ticket_id),
+                "approved_by": str(actor.id),
+                "occurred_at": _iso_z(_now()),
+            },
+        )
+    db.commit()
+    db.refresh(quotation)
+    return quotation
+
+
+def accept_quotation(db, quotation, *, actor, request_id=None):
+    return _transition_quotation(
+        db, quotation, actor=actor, allowed_from={"issued"}, to_status="accepted",
+        action="quotation.accepted", expected_code="QUOTE_NOT_ISSUED", request_id=request_id,
+        event_type="quotation.approved",
+    )
+
+
+def reject_quotation(db, quotation, *, actor, reason=None, request_id=None):
+    row = _transition_quotation(
+        db, quotation, actor=actor, allowed_from={"issued"}, to_status="rejected",
+        action="quotation.rejected", expected_code="QUOTE_NOT_ISSUED", request_id=request_id,
+    )
+    return row
+
+
+def amend_quotation(
+    db: Session,
+    source: Quotation,
+    *,
+    actor: User,
+    settings,
+    request_id: str | None = None,
+) -> Quotation:
+    _refresh_expiry(db, source, actor=actor, request_id=request_id)
+    if source.status not in {"issued", "expired"}:
+        raise conflict(
+            "QUOTE_NOT_AMENDABLE",
+            "Only an Issued or Expired quotation can be amended into a new version.",
+            allowed_actions=["view_quotation"],
+        )
+    centre = db.get(Centre, source.centre_id)
+    seller_code = _seller_state_code(settings)
+    pos_code = source.place_of_supply_state_code or _centre_state_code(centre)
+    line_inputs = [
+        QuotationLineIn(
+            kind=line.kind,
+            material_id=line.material_id,
+            description=line.description,
+            hsn_sac=line.hsn_sac,
+            quantity=line.quantity,
+            unit=line.unit,
+            rate_paise=line.rate_paise,
+            discount_paise=line.discount_paise,
+            gst_rate_bp=line.gst_rate_bp,
+        )
+        for line in source.lines
+    ]
+    result = _try_calculate(
+        line_inputs, seller_state_code=seller_code, place_of_supply_state_code=pos_code
+    )
+    row = Quotation(
+        ticket_id=source.ticket_id,
+        centre_id=source.centre_id,
+        crm_id=source.crm_id,
+        engineer_id=source.engineer_id,
+        status="draft",
+        currency="INR",
+        customer_gstin=source.customer_gstin,
+        terms=source.terms,
+        valid_until=None,
+        version=source.version + 1,
+        created_by=actor.id,
+    )
+    _apply_totals(row, line_inputs, result)
+    if result is not None:
+        row.place_of_supply_state_code = pos_code
+    db.add(row)
+    db.flush()
+    _replace_lines(db, row, line_inputs, result)
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=row.id,
+        action="quotation.amended",
+        actor_user_id=actor.id,
+        after={
+            "source_quotation_id": str(source.id),
+            "source_number": source.number,
+            "status": "draft",
+            "version": row.version,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+# --- Purchase orders -------------------------------------------------------
+
+
+def serialize_po_line(row: PurchaseOrderLine) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "line_no": row.line_no,
+        "description": row.description,
+        "hsn_sac": row.hsn_sac,
+        "quantity": float(row.quantity),
+        "rate_paise": row.rate_paise,
+        "discount_paise": row.discount_paise,
+        "gst_rate_bp": row.gst_rate_bp,
+        "taxable_paise": row.taxable_paise,
+        "tax_paise": row.tax_paise,
+        "total_paise": row.total_paise,
+    }
+
+
+def serialize_purchase_order(row: PurchaseOrder, quotation: Quotation) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "quotation_id": row.quotation_id,
+        "po_number": row.po_number,
+        "po_date": row.po_date,
+        "value_paise": row.value_paise,
+        "quotation_total_paise": quotation.total_paise,
+        "mismatch_paise": row.value_paise - quotation.total_paise,
+        "billing_address": row.billing_address,
+        "delivery_address": row.delivery_address,
+        "pan_masked": mask_pan(row.pan),
+        "gstin": row.gstin,
+        "contact": row.contact,
+        "terms": row.terms,
+        "document_attachment_id": row.document_attachment_id,
+        "status": row.status,
+        "approved_by": row.approved_by,
+        "approved_at": row.approved_at,
+        "exception_reason": row.exception_reason,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+        "lines": [serialize_po_line(line) for line in row.lines],
+    }
+
+
+def _po_line_totals(lines) -> dict[str, Any]:
+    # Total tax is split-invariant; dummy same-state codes keep the pure
+    # calculator total authoritative without needing seller config here.
+    return calculate_quotation_tax(
+        [
+            {
+                "quantity": line.quantity,
+                "rate_paise": line.rate_paise,
+                "discount_paise": getattr(line, "discount_paise", 0) or 0,
+                "gst_rate_bp": line.gst_rate_bp,
+            }
+            for line in lines
+        ],
+        seller_state_code="27",
+        place_of_supply_state_code="27",
+    )
+
+
+def _validate_po_tax_ids(pan: str | None, gstin: str | None, quotation: Quotation) -> None:
+    errors: list[dict[str, str]] = []
+    if pan and not is_valid_pan(pan):
+        errors.append({"field": "pan", "message": "Enter a valid 10-character PAN."})
+    if gstin:
+        gstin_pos = gstin_state_code(gstin)
+        if gstin_pos is None:
+            errors.append({"field": "gstin", "message": "Enter a valid 15-character GSTIN."})
+        elif (
+            quotation.place_of_supply_state_code
+            and gstin_pos != quotation.place_of_supply_state_code
+        ):
+            errors.append(
+                {"field": "gstin", "message": "GSTIN state must match the quotation's place of supply."}
+            )
+    if errors:
+        raise validation_error("Some purchase order fields are invalid.", fields=errors)
+
+
+def _assert_po_number_available(
+    db: Session,
+    *,
+    centre_id: uuid.UUID,
+    po_number: str,
+    exclude_po_id: uuid.UUID | None = None,
+) -> None:
+    rows = db.scalars(
+        select(PurchaseOrder)
+        .join(Quotation, Quotation.id == PurchaseOrder.quotation_id)
+        .where(Quotation.centre_id == centre_id, PurchaseOrder.po_number == po_number)
+    ).all()
+    if any(row.id != exclude_po_id for row in rows):
+        raise conflict(
+            "PO_DUPLICATE",
+            "A purchase order with this number already exists for this customer.",
+            allowed_actions=["view_purchase_order"],
+        )
+
+
+def _validate_document_attachment(db: Session, attachment_id, ticket_id) -> None:
+    if attachment_id is None:
+        return
+    attachment = db.get(Attachment, attachment_id)
+    if attachment is None or attachment.ticket_id != ticket_id:
+        raise validation_error(
+            "The PO document is not linked to this ticket.",
+            fields=[{"field": "document_attachment_id", "message": "Upload the PO document to this ticket first."}],
+        )
+
+
+def _replace_po_lines(db: Session, po: PurchaseOrder, lines) -> int:
+    for existing in list(po.lines):
+        db.delete(existing)
+    db.flush()
+    result = _po_line_totals(lines)
+    for index, (line, computed) in enumerate(zip(lines, result["lines"]), start=1):
+        db.add(
+            PurchaseOrderLine(
+                po_id=po.id,
+                line_no=index,
+                description=line.description.strip(),
+                hsn_sac=(line.hsn_sac or "").strip() or None,
+                quantity=line.quantity,
+                rate_paise=line.rate_paise,
+                discount_paise=getattr(line, "discount_paise", 0) or 0,
+                gst_rate_bp=line.gst_rate_bp,
+                taxable_paise=computed["taxable_paise"],
+                tax_paise=computed["tax_paise"],
+                total_paise=computed["taxable_paise"] + computed["tax_paise"],
+            )
+        )
+    db.flush()
+    return result["total_paise"]
+
+
+def get_purchase_order(db: Session, po_id: uuid.UUID) -> PurchaseOrder:
+    row = db.get(PurchaseOrder, po_id)
+    if row is None:
+        raise not_found("Purchase order")
+    return row
+
+
+def create_purchase_order(
+    db: Session,
+    payload: PurchaseOrderCreate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> PurchaseOrder:
+    quotation = get_quotation(db, payload.quotation_id)
+    _refresh_expiry(db, quotation, actor=actor, request_id=request_id)
+    if quotation.status == "expired":
+        raise conflict(
+            "QUOTE_EXPIRED",
+            "A purchase order cannot be captured against an expired quotation.",
+            allowed_actions=["amend_quotation"],
+        )
+    if quotation.status not in {"issued", "accepted"}:
+        raise conflict(
+            "QUOTE_NOT_ISSUED",
+            "A purchase order requires an issued quotation.",
+            allowed_actions=["view_quotation"],
+        )
+    po_number = payload.po_number.strip()
+    _assert_po_number_available(db, centre_id=quotation.centre_id, po_number=po_number)
+    pan = normalize_pan(payload.pan)
+    gstin = normalize_gstin(payload.gstin)
+    _validate_po_tax_ids(pan, gstin, quotation)
+    _validate_document_attachment(db, payload.document_attachment_id, quotation.ticket_id)
+
+    row = PurchaseOrder(
+        quotation_id=quotation.id,
+        po_number=po_number,
+        po_date=payload.po_date,
+        billing_address=(payload.billing_address or "").strip() or None,
+        delivery_address=(payload.delivery_address or "").strip() or None,
+        pan=pan,
+        gstin=gstin,
+        contact=(payload.contact or "").strip() or None,
+        terms=(payload.terms or "").strip() or None,
+        document_attachment_id=payload.document_attachment_id,
+        status="draft",
+        created_by=actor.id,
+    )
+    db.add(row)
+    db.flush()
+    row.value_paise = _replace_po_lines(db, row, payload.lines)
+    audit.record(
+        db,
+        entity="purchase_order",
+        entity_id=row.id,
+        action="purchase_order.created",
+        actor_user_id=actor.id,
+        after={
+            "quotation_id": str(quotation.id),
+            "po_number": row.po_number,
+            "value_paise": row.value_paise,
+            "status": row.status,
+        },
+        request_id=request_id,
+    )
+    _record_event(
+        db,
+        "po.received",
+        str(quotation.id),
+        {
+            "purchase_order_id": str(row.id),
+            "ticket_id": str(quotation.ticket_id),
+            "po_number": row.po_number,
+            "received_by": str(actor.id),
+            "occurred_at": _iso_z(_now()),
+        },
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def update_purchase_order(
+    db: Session,
+    po: PurchaseOrder,
+    payload: PurchaseOrderUpdate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> PurchaseOrder:
+    if po.status != "draft":
+        raise conflict(
+            "PO_NOT_DRAFT",
+            "Only a Draft purchase order can be edited.",
+            allowed_actions=["view_purchase_order"],
+        )
+    quotation = get_quotation(db, po.quotation_id)
+    fields = payload.model_fields_set
+    before = {"status": po.status, "value_paise": po.value_paise}
+    if "po_number" in fields and payload.po_number is not None:
+        po_number = payload.po_number.strip()
+        _assert_po_number_available(
+            db, centre_id=quotation.centre_id, po_number=po_number, exclude_po_id=po.id
+        )
+        po.po_number = po_number
+    if "po_date" in fields:
+        po.po_date = payload.po_date
+    for field in ("billing_address", "delivery_address", "contact", "terms"):
+        if field in fields:
+            setattr(po, field, (getattr(payload, field) or "").strip() or None)
+    if "pan" in fields:
+        po.pan = normalize_pan(payload.pan)
+    if "gstin" in fields:
+        po.gstin = normalize_gstin(payload.gstin)
+    _validate_po_tax_ids(po.pan, po.gstin, quotation)
+    if "document_attachment_id" in fields:
+        _validate_document_attachment(db, payload.document_attachment_id, quotation.ticket_id)
+        po.document_attachment_id = payload.document_attachment_id
+    if payload.lines is not None:
+        po.value_paise = _replace_po_lines(db, po, payload.lines)
+    audit.record(
+        db,
+        entity="purchase_order",
+        entity_id=po.id,
+        action="purchase_order.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after={"status": po.status, "value_paise": po.value_paise},
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(po)
+    return po
+
+
+def approve_purchase_order(
+    db: Session,
+    po: PurchaseOrder,
+    *,
+    actor: User,
+    settings,
+    exception_reason: str | None = None,
+    request_id: str | None = None,
+) -> PurchaseOrder:
+    if po.status != "draft":
+        raise conflict(
+            "PO_ALREADY_DECIDED",
+            "This purchase order has already been decided.",
+            allowed_actions=["view_purchase_order"],
+        )
+    if actor.id == po.created_by:
+        raise forbidden("The purchase order creator cannot approve their own PO.")
+    quotation = get_quotation(db, po.quotation_id)
+    _refresh_expiry(db, quotation, actor=actor, request_id=request_id)
+    if quotation.status == "expired":
+        raise conflict(
+            "QUOTE_EXPIRED",
+            "The quotation has expired and its PO can no longer be approved.",
+            allowed_actions=["amend_quotation"],
+        )
+    tolerance = int(getattr(settings, "commercial_po_tolerance_minor", 0) or 0)
+    mismatch = abs(po.value_paise - quotation.total_paise)
+    reason = (exception_reason or "").strip() or None
+    if mismatch > tolerance and not reason:
+        raise conflict(
+            "PO_MISMATCH",
+            "The purchase order total does not match the quotation total. "
+            "Record an exception reason to approve it.",
+            allowed_actions=["approve_with_exception"],
+        )
+    before = {"status": po.status, "value_paise": po.value_paise}
+    po.exception_reason = reason
+    metrics = {
+        "total_paise_gte": po.value_paise,
+        "discount_paise_gte": 0,
+        "discount_bp_gte": 0,
+        "value_paise_gte": po.value_paise,
+    }
+    rules = _matched_rules(db, "purchase_order", metrics)
+    if rules:
+        po.status = "pending_approval"
+        db.flush()
+        batch = _next_batch(db, "purchase_order", po.id)
+        _create_pending_decisions(db, "purchase_order", po.id, rules, batch)
+        audit.record(
+            db, entity="purchase_order", entity_id=po.id, action="purchase_order.approval_requested",
+            actor_user_id=actor.id, before=before,
+            after={"status": "pending_approval", "batch": batch, "steps": len(rules), "value_paise": po.value_paise},
+            request_id=request_id,
+        )
+        db.commit()
+        db.refresh(po)
+        return po
+    po.status = "approved"
+    po.approved_by = actor.id
+    po.approved_at = _now()
+    db.flush()
+    audit.record(
+        db,
+        entity="purchase_order",
+        entity_id=po.id,
+        action="purchase_order.approved",
+        actor_user_id=actor.id,
+        before=before,
+        after={
+            "status": "approved",
+            "value_paise": po.value_paise,
+            "mismatch_paise": po.value_paise - quotation.total_paise,
+            "exception_recorded": reason is not None,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(po)
+    return po
+
+
+# --- Parts releases --------------------------------------------------------
+
+
+def serialize_parts_release(row: PartsRelease) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "quotation_id": row.quotation_id,
+        "purchase_order_id": row.purchase_order_id,
+        "quotation_line_id": row.quotation_line_id,
+        "ticket_id": row.ticket_id,
+        "material_id": row.material_id,
+        "quantity": float(row.quantity),
+        "status": row.status,
+        "exception_type": row.exception_type,
+        "exception_reason": row.exception_reason,
+        "blocked_reason": row.blocked_reason,
+        "reversal_of_id": row.reversal_of_id,
+        "reversal_reason": row.reversal_reason,
+        "released_by": row.released_by,
+        "released_at": row.released_at,
+    }
+
+
+def _on_hand_for_release(
+    db: Session, material: Material, stock_location: str
+) -> Decimal:
+    """Approved on-hand at a location (mirrors inventory._effective_location
+    semantics without a service-to-service edge into inventory)."""
+    rows = db.scalars(
+        select(InventoryTransaction).where(
+            InventoryTransaction.material_id == material.id,
+            InventoryTransaction.status == InventoryTxnStatus.APPROVED,
+        )
+    ).all()
+    total = Decimal("0")
+    for txn in rows:
+        effective = txn.stock_location or material.default_stock_location or "Unassigned"
+        if effective == stock_location:
+            total += txn.quantity
+    return total
+
+
+def _released_net_qty(db: Session, quotation_line_id: uuid.UUID) -> Decimal:
+    """Approved quantity on a line minus quantities reversed against it."""
+    approved = db.scalars(
+        select(PartsRelease).where(
+            PartsRelease.quotation_line_id == quotation_line_id,
+            PartsRelease.status == "approved",
+        )
+    ).all()
+    total = sum((r.quantity for r in approved), Decimal("0"))
+    if approved:
+        reversed_qty = sum(
+            (
+                r.quantity
+                for r in db.scalars(
+                    select(PartsRelease).where(
+                        PartsRelease.reversal_of_id.in_([r.id for r in approved]),
+                        PartsRelease.status == "reversed",
+                    )
+                ).all()
+            ),
+            Decimal("0"),
+        )
+        total -= reversed_qty
+    return total
+
+
+def create_parts_releases(
+    db: Session,
+    payload: ReleaseCreate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> list[PartsRelease]:
+    locked = db.scalar(
+        select(Quotation).where(Quotation.id == payload.quotation_id).with_for_update()
+    )
+    quotation = locked or get_quotation(db, payload.quotation_id)
+    _refresh_expiry(db, quotation, actor=actor, request_id=request_id)
+    if quotation.status == "expired":
+        raise conflict(
+            "QUOTE_EXPIRED",
+            "Parts cannot be released against an expired quotation.",
+            allowed_actions=["amend_quotation"],
+        )
+    if quotation.status != "accepted":
+        raise conflict(
+            "QUOTE_NOT_ACCEPTED",
+            "Parts release requires a customer-accepted quotation.",
+            allowed_actions=["view_quotation"],
+        )
+
+    po: PurchaseOrder | None = None
+    exception_reason = (payload.exception_reason or "").strip() or None
+    if payload.purchase_order_id is not None:
+        po = get_purchase_order(db, payload.purchase_order_id)
+        if po.quotation_id != quotation.id:
+            raise validation_error(
+                "The purchase order does not belong to this quotation.",
+                fields=[{"field": "purchase_order_id", "message": "Choose the PO captured against this quotation."}],
+            )
+        if po.status != "approved":
+            raise conflict(
+                "PO_NOT_APPROVED",
+                "Release requires an approved purchase order.",
+                allowed_actions=["view_purchase_order"],
+            )
+    elif not exception_reason:
+        raise conflict(
+            "PO_REQUIRED",
+            "Release requires an approved purchase order, or a recorded warranty/AMC exception.",
+            allowed_actions=["capture_purchase_order", "record_exception"],
+        )
+
+    lines_by_no = {line.line_no: line for line in quotation.lines}
+    errors: list[dict[str, str]] = []
+    planned: list[tuple[QuotationLine, Decimal]] = []
+    seen_line_nos: set[int] = set()
+    for index, requested in enumerate(payload.lines):
+        if requested.line_no in seen_line_nos:
+            errors.append(
+                {"field": f"lines[{index}].line_no", "message": "Duplicate line in this release."}
+            )
+            continue
+        seen_line_nos.add(requested.line_no)
+        qline = lines_by_no.get(requested.line_no)
+        if qline is None:
+            errors.append(
+                {"field": f"lines[{index}].line_no", "message": "No such quotation line."}
+            )
+            continue
+        if qline.kind != "part" or qline.material_id is None:
+            errors.append(
+                {"field": f"lines[{index}].line_no", "message": "Only part lines can be released."}
+            )
+            continue
+        planned.append((qline, Decimal(str(requested.quantity))))
+    if errors:
+        raise validation_error("Some release lines are invalid.", fields=errors)
+
+    # Pass 1: cumulative quoted-quantity enforcement (net of reversals).
+    for qline, quantity in planned:
+        existing_qty = _released_net_qty(db, qline.id)
+        if existing_qty + quantity > qline.quantity:
+            raise conflict(
+                "RELEASE_EXCEEDS_QUOTE",
+                f"Line {qline.line_no} has only {qline.quantity - existing_qty} of {qline.quantity} left to release.",
+                allowed_actions=["view_quotation"],
+            )
+    # Pass 2: availability. Insufficient lines are persisted as blocked
+    # records (Slice C) and the whole request is refused atomically.
+    blocked_details: list[tuple[QuotationLine, Decimal, Any, str, Decimal]] = []
+    for qline, quantity in planned:
+        material = db.get(Material, qline.material_id)
+        location = (material.default_stock_location if material else None) or "Unassigned"
+        on_hand = _on_hand_for_release(db, material, location) if material else Decimal("0")
+        if on_hand < quantity:
+            blocked_details.append((qline, quantity, material, location, on_hand))
+    if blocked_details:
+        for qline, quantity, material, location, on_hand in blocked_details:
+            reason = (
+                f"Insufficient stock at {location} for material "
+                f"{material.code if material else ''}: requested {quantity}, on hand {on_hand}."
+            )
+            db.add(
+                PartsRelease(
+                    quotation_id=quotation.id,
+                    purchase_order_id=po.id if po else None,
+                    quotation_line_id=qline.id,
+                    ticket_id=quotation.ticket_id,
+                    material_id=qline.material_id,
+                    quantity=quantity,
+                    status="blocked",
+                    exception_type=payload.exception_type if po is None else None,
+                    exception_reason=exception_reason if po is None else None,
+                    blocked_reason=reason[:300],
+                    released_by=actor.id,
+                )
+            )
+        db.commit()
+        first = blocked_details[0]
+        raise conflict(
+            "RELEASE_BLOCKED",
+            f"Insufficient stock at {first[3]} for material "
+            f"{first[2].code if first[2] else ''}: requested {first[1]}, on hand {first[4]}.",
+            allowed_actions=["view_inventory"],
+        )
+
+    created: list[PartsRelease] = []
+    for qline, quantity in planned:
+        row = PartsRelease(
+            quotation_id=quotation.id,
+            purchase_order_id=po.id if po else None,
+            quotation_line_id=qline.id,
+            ticket_id=quotation.ticket_id,
+            material_id=qline.material_id,
+            quantity=quantity,
+            status="approved",
+            exception_type=payload.exception_type if po is None else None,
+            exception_reason=exception_reason if po is None else None,
+            released_by=actor.id,
+        )
+        db.add(row)
+        created.append(row)
+    db.flush()
+    for row in created:
+        data: dict[str, Any] = {
+            "release_id": str(row.id),
+            "ticket_id": str(row.ticket_id),
+            "released_by": str(actor.id),
+            "occurred_at": _iso_z(_now()),
+        }
+        if row.purchase_order_id is not None:
+            data["purchase_order_id"] = str(row.purchase_order_id)
+        _record_event(db, "parts.released", str(quotation.id), data)
+    db.add(
+        TicketEvent(
+            ticket_id=quotation.ticket_id,
+            event_type="ticket.parts_released",
+            to_status=None,
+            actor_user_id=actor.id,
+            payload={
+                "quotation_id": str(quotation.id),
+                "purchase_order_id": str(po.id) if po else None,
+                "release_ids": [str(r.id) for r in created],
+                "exception_recorded": po is None,
+            },
+        )
+    )
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=quotation.id,
+        action="commercial.parts_released",
+        actor_user_id=actor.id,
+        after={
+            "purchase_order_id": str(po.id) if po else None,
+            "release_ids": [str(r.id) for r in created],
+            "exception_recorded": po is None,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    for row in created:
+        db.refresh(row)
+    return created
+
+
+def reverse_parts_release(
+    db: Session,
+    release_id: uuid.UUID,
+    *,
+    actor: User,
+    reason: str | None = None,
+    request_id: str | None = None,
+) -> PartsRelease:
+    """Compensating reversal of an approved release (Slice C).
+
+    The original row is never mutated or deleted; a new ``reversed`` row
+    points at it via ``reversal_of_id`` and the net released quantity on
+    the line drops accordingly (so the quantity can be re-released).
+    Stock already consumed through inventory transactions is untouched —
+    that correction flows through the inventory adjustment path.
+    """
+    original = db.scalar(
+        select(PartsRelease).where(PartsRelease.id == release_id).with_for_update()
+    )
+    if original is None:
+        raise not_found("Parts release")
+    if original.status != "approved":
+        raise conflict(
+            "RELEASE_NOT_REVERSIBLE",
+            "Only an approved release can be reversed.",
+            allowed_actions=["view_quotation"],
+        )
+    existing_reversal = db.scalar(
+        select(PartsRelease.id).where(
+            PartsRelease.reversal_of_id == original.id,
+            PartsRelease.status == "reversed",
+        )
+    )
+    if existing_reversal is not None:
+        raise conflict(
+            "RELEASE_ALREADY_REVERSED",
+            "This release has already been reversed.",
+            allowed_actions=["view_quotation"],
+        )
+    row = PartsRelease(
+        quotation_id=original.quotation_id,
+        purchase_order_id=original.purchase_order_id,
+        quotation_line_id=original.quotation_line_id,
+        ticket_id=original.ticket_id,
+        material_id=original.material_id,
+        quantity=original.quantity,
+        status="reversed",
+        exception_type=original.exception_type,
+        exception_reason=original.exception_reason,
+        reversal_of_id=original.id,
+        reversal_reason=(reason or "").strip() or None,
+        released_by=actor.id,
+    )
+    db.add(row)
+    db.flush()
+    db.add(
+        TicketEvent(
+            ticket_id=original.ticket_id,
+            event_type="ticket.release_reversed",
+            to_status=None,
+            actor_user_id=actor.id,
+            payload={"release_id": str(original.id), "reversal_id": str(row.id)},
+        )
+    )
+    audit.record(
+        db, entity="parts_release", entity_id=row.id, action="commercial.release_reversed",
+        actor_user_id=actor.id,
+        after={
+            "reversal_of_id": str(original.id),
+            "quotation_id": str(original.quotation_id),
+            "quantity": float(original.quantity),
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+# --- MOD-04 Slice B: quotation PDF, delivery log, register -----------------
+
+
+def _build_pdf_data(db: Session, quotation: Quotation, settings) -> dict[str, Any]:
+    centre = db.get(Centre, quotation.centre_id)
+    ticket = db.get(Ticket, quotation.ticket_id)
+    engineer = db.get(User, quotation.engineer_id)
+    address_lines: list[str] = []
+    if centre is not None and centre.address is not None:
+        address = centre.address
+        for part in (address.line1, address.line2, address.locality):
+            if part:
+                address_lines.append(part)
+        tail = " ".join(
+            p for p in (address.district, address.state, address.pin) if p
+        )
+        if tail:
+            address_lines.append(tail)
+    seller_code = _seller_state_code(settings)
+    pos_name = state_name_for_code(quotation.place_of_supply_state_code)
+    return {
+        "seller": {
+            "legal_name": getattr(settings, "company_legal_name", "") or "Anita Medical Systems",
+            "gstin": getattr(settings, "company_gstin", None),
+            "address": getattr(settings, "company_address", "") or None,
+            "state_code": seller_code,
+        },
+        "buyer": {
+            "centre_name": centre.centre_name if centre else None,
+            "address_lines": address_lines,
+            "gstin": quotation.customer_gstin or (centre.gstin if centre else None),
+        },
+        "quotation": {
+            "number": quotation.number,
+            "issued_at": quotation.issued_at.date().isoformat() if quotation.issued_at else None,
+            "valid_until": quotation.valid_until.isoformat() if quotation.valid_until else None,
+            "ticket_code": ticket.code if ticket else None,
+            "crm_id": quotation.crm_id,
+            "engineer_name": engineer.name if engineer else None,
+            "place_of_supply": (
+                f"{quotation.place_of_supply_state_code} - {pos_name}"
+                if quotation.place_of_supply_state_code and pos_name
+                else quotation.place_of_supply_state_code
+            ),
+            "terms": quotation.terms,
+        },
+        "lines": [serialize_quotation_line(line) for line in quotation.lines],
+        "totals": {
+            "subtotal_paise": quotation.subtotal_paise,
+            "discount_paise": quotation.discount_paise,
+            "taxable_paise": quotation.taxable_paise,
+            "cgst_paise": quotation.cgst_paise,
+            "sgst_paise": quotation.sgst_paise,
+            "igst_paise": quotation.igst_paise,
+            "tax_paise": quotation.tax_paise,
+            "total_paise": quotation.total_paise,
+            "amount_words": amount_in_words_paise(quotation.total_paise),
+        },
+    }
+
+
+def _generate_pdf_strict(
+    db: Session,
+    quotation: Quotation,
+    *,
+    settings,
+    actor: User,
+    request_id: str | None = None,
+    force: bool = False,
+) -> Quotation:
+    _refresh_expiry(db, quotation, actor=actor, request_id=request_id)
+    if quotation.status == "expired":
+        raise conflict(
+            "QUOTE_EXPIRED",
+            "An expired quotation has no current PDF.",
+            allowed_actions=["amend_quotation"],
+        )
+    if quotation.status not in {"issued", "accepted"}:
+        raise conflict(
+            "QUOTE_NOT_ISSUED",
+            "A PDF can only be generated for an issued quotation.",
+            allowed_actions=["issue_quotation"],
+        )
+    if quotation.pdf_status == "ready" and not force:
+        return quotation
+    try:
+        content = render_quotation_pdf(_build_pdf_data(db, quotation, settings))
+        sha256 = hashlib.sha256(content).hexdigest()
+        storage = build_storage(settings)
+        storage_key = storage.save(content, sha256, ".pdf")
+    except Exception as exc:  # degradation: quote stays issued, PDF pending
+        quotation.pdf_status = "pending"
+        quotation.pdf_error_code = type(exc).__name__[:80]
+        db.flush()
+        audit.record(
+            db,
+            entity="quotation",
+            entity_id=quotation.id,
+            action="quotation.pdf_failed",
+            actor_user_id=actor.id,
+            after={"pdf_status": "pending", "pdf_error_code": quotation.pdf_error_code},
+            request_id=request_id,
+        )
+        db.commit()
+        db.refresh(quotation)
+        raise AppError(
+            502,
+            "PDF_FAILED",
+            "Quotation PDF generation failed; it can be regenerated.",
+            title="PDF generation failed",
+            allowed_actions=["regenerate_pdf"],
+        ) from None
+    quotation.pdf_status = "ready"
+    quotation.pdf_storage_key = storage_key
+    quotation.pdf_sha256 = sha256
+    quotation.pdf_template_version = TEMPLATE_VERSION
+    quotation.pdf_error_code = None
+    quotation.pdf_generated_at = _now()
+    db.flush()
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=quotation.id,
+        action="quotation.pdf_generated",
+        actor_user_id=actor.id,
+        after={
+            "pdf_status": "ready",
+            "pdf_sha256": sha256,
+            "pdf_template_version": TEMPLATE_VERSION,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(quotation)
+    return quotation
+
+
+def generate_quotation_pdf(db, quotation, *, settings, actor, request_id=None, force=False):
+    return _generate_pdf_strict(
+        db, quotation, settings=settings, actor=actor, request_id=request_id, force=force
+    )
+
+
+def try_generate_quotation_pdf(db, quotation, *, settings, actor, request_id=None) -> Quotation:
+    """Best-effort generation at issue time: failure leaves pdf_status=
+    pending (TRD-19 degradation) and never fails the issue itself."""
+    try:
+        return _generate_pdf_strict(
+            db, quotation, settings=settings, actor=actor, request_id=request_id
+        )
+    except Exception:
+        db.rollback()
+        db.refresh(quotation)
+        return quotation
+
+
+def pdf_download(db: Session, quotation: Quotation, settings) -> tuple[str, Any]:
+    """Return ("redirect", signed_url) or ("stream", bytes, filename)."""
+    _refresh_expiry(db, quotation)
+    if quotation.pdf_status != "ready" or not quotation.pdf_storage_key:
+        raise conflict(
+            "PDF_NOT_READY",
+            "The quotation PDF is not ready yet. Generate it first.",
+            allowed_actions=["generate_pdf"],
+        )
+    storage = build_storage(settings)
+    expires = int(getattr(settings, "s3_presign_expires_seconds", 300) or 300)
+    try:
+        url = storage.signed_url(quotation.pdf_storage_key, expires_in=expires)
+        return ("redirect", url)
+    except Exception:
+        pass
+    try:
+        content = storage.read(quotation.pdf_storage_key)
+    except Exception:
+        raise AppError(
+            502,
+            "PDF_FAILED",
+            "The stored quotation PDF could not be read.",
+            title="PDF download failed",
+            allowed_actions=["regenerate_pdf"],
+        ) from None
+    filename = f"{quotation.number or quotation.id}.pdf"
+    return ("stream", content, filename)
+
+
+def serialize_delivery_event(row: CommercialDeliveryEvent) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "quotation_id": row.quotation_id,
+        "channel": row.channel,
+        "recipient_masked": row.recipient_masked,
+        "sender_user_id": row.sender_user_id,
+        "provider": row.provider,
+        "provider_message_id": row.provider_message_id,
+        "status": row.status,
+        "attempts": row.attempts,
+        "expires_at": row.expires_at,
+        "created_at": row.created_at,
+    }
+
+
+def send_quotation(
+    db: Session,
+    quotation: Quotation,
+    *,
+    channel: str,
+    actor: User,
+    settings,
+    request_id: str | None = None,
+) -> tuple[CommercialDeliveryEvent, str, datetime | None]:
+    _refresh_expiry(db, quotation, actor=actor, request_id=request_id)
+    if quotation.status == "expired":
+        raise conflict(
+            "QUOTE_EXPIRED",
+            "An expired quotation cannot be sent.",
+            allowed_actions=["amend_quotation"],
+        )
+    if quotation.status not in {"issued", "accepted"}:
+        raise conflict(
+            "QUOTE_NOT_ISSUED",
+            "Only an issued quotation can be sent.",
+            allowed_actions=["issue_quotation"],
+        )
+    if quotation.pdf_status != "ready" or not quotation.pdf_storage_key:
+        raise conflict(
+            "PDF_NOT_READY",
+            "Generate the quotation PDF before sending it.",
+            allowed_actions=["generate_pdf"],
+        )
+    if channel == "email":
+        raise conflict(
+            "DELIVERY_PROVIDER_PENDING",
+            "Email delivery is not configured yet (PD-11). Send a signed link instead.",
+            allowed_actions=["send_link"],
+        )
+    expires_seconds = int(getattr(settings, "s3_presign_expires_seconds", 300) or 300)
+    expires_at = _now() + timedelta(seconds=expires_seconds)
+    storage = build_storage(settings)
+    try:
+        download_url = storage.signed_url(
+            quotation.pdf_storage_key, expires_in=expires_seconds
+        )
+    except Exception:
+        download_url = f"/v1/quotations/{quotation.id}/pdf"
+    event = CommercialDeliveryEvent(
+        quotation_id=quotation.id,
+        channel="link",
+        recipient_masked=None,
+        sender_user_id=actor.id,
+        provider="signed_link",
+        provider_message_id=f"link-{uuid.uuid4().hex[:16]}",
+        status="sent",
+        attempts=1,
+        expires_at=expires_at,
+    )
+    db.add(event)
+    db.flush()
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=quotation.id,
+        action="quotation.sent",
+        actor_user_id=actor.id,
+        after={"channel": "link", "delivery_event_id": str(event.id), "expires_at": expires_at.isoformat()},
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(event)
+    return event, download_url, expires_at
+
+
+def list_deliveries(db: Session, quotation_id: uuid.UUID) -> list[CommercialDeliveryEvent]:
+    return list(
+        db.scalars(
+            select(CommercialDeliveryEvent)
+            .where(CommercialDeliveryEvent.quotation_id == quotation_id)
+            .order_by(CommercialDeliveryEvent.created_at.desc(), CommercialDeliveryEvent.id.desc())
+        ).all()
+    )
+
+
+def list_commercial_register(
+    db: Session,
+    *,
+    actor: User | None,
+    is_approver: bool,
+    is_admin: bool,
+    team_user_ids: set[uuid.UUID] | None,
+    ticket_id: uuid.UUID | None = None,
+    centre_id: uuid.UUID | None = None,
+    engineer_id: uuid.UUID | None = None,
+    crm_id: str | None = None,
+    status: str | None = None,
+    po_status: str | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
+    min_value: int | None = None,
+    max_value: int | None = None,
+    limit: int = 100,
+    cursor: str | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    from sqlalchemy import and_, or_
+
+    stmt = (
+        select(Quotation, Ticket)
+        .join(Ticket, Ticket.id == Quotation.ticket_id)
+        .order_by(Quotation.created_at.desc(), Quotation.id.desc())
+    )
+    if actor is not None and not is_admin:
+        conditions = [Ticket.visitor_user_id == actor.id]
+        if is_approver:
+            conditions.append(Ticket.manager_user_id == actor.id)
+            if team_user_ids:
+                conditions.append(Ticket.visitor_user_id.in_(team_user_ids))
+        stmt = stmt.where(or_(*conditions))
+    if ticket_id is not None:
+        stmt = stmt.where(Quotation.ticket_id == ticket_id)
+    if centre_id is not None:
+        stmt = stmt.where(Quotation.centre_id == centre_id)
+    if engineer_id is not None:
+        stmt = stmt.where(Quotation.engineer_id == engineer_id)
+    if crm_id:
+        stmt = stmt.where(Quotation.crm_id == crm_id)
+    if status:
+        stmt = stmt.where(Quotation.status == status)
+    if po_status:
+        stmt = stmt.where(
+            select(PurchaseOrder.id)
+            .where(
+                PurchaseOrder.quotation_id == Quotation.id,
+                PurchaseOrder.status == po_status,
+            )
+            .exists()
+        )
+    if from_date is not None:
+        start = datetime(from_date.year, from_date.month, from_date.day, tzinfo=timezone.utc)
+        stmt = stmt.where(Quotation.created_at >= start)
+    if to_date is not None:
+        end = datetime(to_date.year, to_date.month, to_date.day, tzinfo=timezone.utc) + timedelta(days=1)
+        stmt = stmt.where(Quotation.created_at < end)
+    if min_value is not None:
+        stmt = stmt.where(Quotation.total_paise >= min_value)
+    if max_value is not None:
+        stmt = stmt.where(Quotation.total_paise <= max_value)
+    if cursor:
+        created_at, row_id = decode_cursor(cursor)
+        stmt = stmt.where(
+            or_(
+                Quotation.created_at < created_at,
+                and_(Quotation.created_at == created_at, Quotation.id < row_id),
+            )
+        )
+    rows = db.execute(stmt.limit(limit + 1)).all()
+    has_more = len(rows) > limit
+    page = rows[:limit]
+
+    quote_ids = [row[0].id for row in page]
+    latest_po: dict[uuid.UUID, PurchaseOrder] = {}
+    if quote_ids:
+        pos = db.scalars(
+            select(PurchaseOrder)
+            .where(PurchaseOrder.quotation_id.in_(quote_ids))
+            .order_by(PurchaseOrder.created_at.desc(), PurchaseOrder.id.desc())
+        ).all()
+        for po in pos:
+            latest_po.setdefault(po.quotation_id, po)
+    centre_ids = {row[0].centre_id for row in page}
+    centres = {
+        c.id: c
+        for c in db.scalars(select(Centre).where(Centre.id.in_(centre_ids))).all()
+    } if centre_ids else {}
+
+    items: list[dict[str, Any]] = []
+    for quotation_row, ticket_row in page:
+        po = latest_po.get(quotation_row.id)
+        centre = centres.get(quotation_row.centre_id)
+        items.append(
+            {
+                "id": quotation_row.id,
+                "number": quotation_row.number,
+                "ticket_id": quotation_row.ticket_id,
+                "ticket_code": ticket_row.code if ticket_row else None,
+                "centre_id": quotation_row.centre_id,
+                "centre_name": centre.centre_name if centre else None,
+                "crm_id": quotation_row.crm_id,
+                "engineer_id": quotation_row.engineer_id,
+                "status": quotation_row.status,
+                "total_paise": quotation_row.total_paise,
+                "tax_paise": quotation_row.tax_paise,
+                "pdf_status": quotation_row.pdf_status,
+                "version": quotation_row.version,
+                "issued_at": quotation_row.issued_at,
+                "valid_until": quotation_row.valid_until,
+                "created_at": quotation_row.created_at,
+                "purchase_order_id": po.id if po else None,
+                "po_number": po.po_number if po else None,
+                "po_status": po.status if po else None,
+                "po_value_paise": po.value_paise if po else None,
+                "mismatch_paise": (po.value_paise - quotation_row.total_paise) if po else None,
+            }
+        )
+    next_cursor = encode_cursor(page[-1][0].created_at, page[-1][0].id) if has_more and page else None
+    return items, next_cursor

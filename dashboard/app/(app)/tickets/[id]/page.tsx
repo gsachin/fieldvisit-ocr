@@ -7,7 +7,7 @@ import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
 import { TicketDecisionForm } from "@/components/TicketDecisionForm";
 import { ApiError, apiGet } from "@/infrastructure/api";
-import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import { TICKET_APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, statusLabel } from "@/lib/format";
 import type {
   Attachment,
@@ -58,7 +58,7 @@ export default async function TicketPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
-  const session = await requireRole(APPROVER_ROLES);
+  const session = await requireRole(TICKET_APPROVER_ROLES);
   const { id } = await params;
   const { error } = await searchParams;
 

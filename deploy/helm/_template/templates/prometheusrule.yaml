@@ -1,0 +1,31 @@
+{{- if .Values.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "anita-template.fullname" . }}
+  labels:
+    {{- include "anita-template.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: {{ include "anita-template.fullname" . }}
+      rules:
+        - alert: TemplateService5xx
+          expr: sum(rate(template_request_errors_total{namespace="{{ .Release.Namespace }}"}[5m])) > 0.05
+          for: 10m
+          labels:
+            severity: page
+          annotations:
+            summary: Service template is returning 5xx responses
+            runbook_url: https://example.invalid/runbooks/{{ include "anita-template.name" . }}
+        - alert: TemplateServiceDown
+          expr: up{namespace="{{ .Release.Namespace }}"} == 0
+          for: 5m
+          labels:
+            severity: page
+          annotations:
+            summary: Service template has no scrape target
+            runbook_url: https://example.invalid/runbooks/{{ include "anita-template.name" . }}
+{{- end }}

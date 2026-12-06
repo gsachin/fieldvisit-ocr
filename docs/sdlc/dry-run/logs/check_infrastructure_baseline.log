@@ -1,0 +1,7 @@
+Infrastructure baseline: 4 environments, 4 modules
+Regions: primary ap-south-1 / backup ap-south-2
+  dev: synthetic, region ap-south-1, backup 7d, multi_az=False
+  test: synthetic, region ap-south-1, backup 7d, multi_az=False
+  staging: synthetic, region ap-south-1, backup 14d, multi_az=True
+  prod: restricted, region ap-south-1, backup 35d, multi_az=True
+Infrastructure baseline PASSED

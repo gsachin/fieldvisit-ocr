@@ -4,22 +4,46 @@ import os
 
 
 class LocalStorage:
-    """Content-addressed local storage. Replace with S3 for production scale."""
+    """Content-addressed local storage for development and the local fallback."""
 
     def __init__(self, root: str) -> None:
         self.root = os.path.abspath(root)
         os.makedirs(self.root, exist_ok=True)
 
+    def _path(self, storage_key: str) -> str:
+        normalized = storage_key.replace("\\", "/").lstrip("/")
+        if ".." in normalized.split("/"):
+            raise ValueError("storage key must not escape the storage root")
+        path = os.path.abspath(os.path.join(self.root, *normalized.split("/")))
+        if path != self.root and not path.startswith(self.root + os.sep):
+            raise ValueError("storage key must not escape the storage root")
+        return path
+
     def save(self, content: bytes, sha256: str, extension: str) -> str:
-        key = os.path.join(sha256[:2], f"{sha256}{extension}")
-        path = os.path.join(self.root, key)
+        key = f"{sha256[:2]}/{sha256}{extension}"
+        path = self._path(key)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if not os.path.exists(path):
             with open(path, "wb") as handle:
                 handle.write(content)
-        return key.replace(os.sep, "/")
+        return key
 
     def read(self, storage_key: str) -> bytes:
-        path = os.path.join(self.root, storage_key)
-        with open(path, "rb") as handle:
+        with open(self._path(storage_key), "rb") as handle:
             return handle.read()
+
+    def exists(self, storage_key: str) -> bool:
+        return os.path.isfile(self._path(storage_key))
+
+    def delete(self, storage_key: str) -> None:
+        path = self._path(storage_key)
+        if os.path.exists(path):
+            os.remove(path)
+
+    def signed_url(self, storage_key: str, expires_in: int | None = None) -> str:
+        raise NotImplementedError("signed URLs require STORAGE_BACKEND=s3")
+
+    def signed_upload_url(
+        self, storage_key: str, content_type: str, expires_in: int | None = None
+    ) -> str:
+        raise NotImplementedError("signed upload URLs require STORAGE_BACKEND=s3")

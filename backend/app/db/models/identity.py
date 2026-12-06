@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, UniqueConstraint, Uuid, text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -24,13 +24,33 @@ def _enum(enum_cls, name: str, length: int) -> SAEnum:
 
 class User(TimestampMixin, Base):
     __tablename__ = "users"
+    __table_args__ = (
+        Index(
+            "uq_users_external_subject",
+            "external_provider",
+            "external_subject",
+            unique=True,
+            sqlite_where=text("external_subject IS NOT NULL"),
+            postgresql_where=text("external_subject IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     phone: Mapped[str] = mapped_column(String(20), unique=True, nullable=False, index=True)
+    # ADR-003 Phase 0 identity linking: IdP (provider, subject) bound to this
+    # local user. Both NULL until linked; partial-unique keeps unlinked
+    # in-house users (and multi-provider history) unambiguous.
+    external_provider: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    external_subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     email: Mapped[str | None] = mapped_column(String(320), unique=True, nullable=True)
     employee_code: Mapped[str | None] = mapped_column(String(50), unique=True, nullable=True)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # ADR-003 break-glass: only accounts flagged here may password-login in
+    # oidc mode, and only while BREAK_GLASS_ENABLED is configured.
+    is_break_glass: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
     status: Mapped[UserStatus] = mapped_column(
         _enum(UserStatus, "user_status", 24),
         default=UserStatus.PENDING_VERIFICATION,

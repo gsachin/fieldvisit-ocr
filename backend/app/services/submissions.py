@@ -7,11 +7,12 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.errors import AppError, conflict, forbidden, not_found, validation_error
 from app.db.models import Attachment, Submission, SubmissionStatus, Ticket, User, UserStatus
-from app.db.models.enums import AttachmentKind, SubmissionKind
+from app.db.models.enums import AttachmentKind, SubmissionKind, TicketStatus
 from app.api_schemas.submissions import SubmissionCreate
 from app.security.evidence import EvidenceError, EvidencePipeline
 from app.services import audit, identity
@@ -74,12 +75,6 @@ def create(
     payload: SubmissionCreate,
     request_id: str | None = None,
 ) -> tuple[Submission, bool]:
-    existing = db.scalar(
-        select(Submission).where(Submission.message_id == payload.message_id)
-    )
-    if existing is not None:
-        return existing, True
-
     try:
         sender = identity.normalize_phone(payload.sender_phone)
     except ValueError as exc:
@@ -87,6 +82,18 @@ def create(
             "Sender phone is not valid.",
             fields=[{"field": "sender_phone", "message": str(exc)}],
         ) from exc
+
+    existing = db.scalar(
+        select(Submission).where(Submission.message_id == payload.message_id)
+    )
+    if existing is not None:
+        if existing.sender_phone != sender or existing.kind != payload.kind:
+            raise conflict(
+                "MESSAGE_ID_CONFLICT",
+                "This message id is already used by another submission.",
+                allowed_actions=["use_new_message_id"],
+            )
+        return existing, True
 
     user = identity.get_user_by_phone(db, sender)
     if user is None:
@@ -115,7 +122,23 @@ def create(
         submission.location_shared_at = payload.location.shared_at
 
     db.add(submission)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        # Cleanup (ex-#2): a concurrent create with the same message_id won
+        # the insert race. Re-read the winner: same sender+kind is a benign
+        # duplicate delivery; anything else is the conflict case.
+        db.rollback()
+        winner = db.scalar(
+            select(Submission).where(Submission.message_id == payload.message_id)
+        )
+        if winner is not None and winner.sender_phone == sender and winner.kind == payload.kind:
+            return winner, True
+        raise conflict(
+            "MESSAGE_ID_CONFLICT",
+            "This message id is already used by another submission.",
+            allowed_actions=["use_new_message_id"],
+        ) from None
     audit.record(
         db,
         entity="submission",
@@ -217,6 +240,26 @@ def add_attachment(
 ) -> tuple[Attachment, bool]:
     if submission is None and ticket is None:
         raise validation_error("Attach the evidence to a submission or a ticket.")
+    if ticket is not None and ticket.status in {
+        TicketStatus.COMPLETED,
+        TicketStatus.CANCELLED,
+        TicketStatus.REJECTED,
+    }:
+        raise conflict(
+            "TICKET_EVIDENCE_CLOSED",
+            "Evidence cannot be added after the ticket is completed, cancelled or rejected.",
+            allowed_actions=["view_ticket"],
+        )
+    if filename is not None and len(filename) > 255:
+        raise validation_error(
+            "The file name is too long.",
+            fields=[
+                {
+                    "field": "filename",
+                    "message": "Use a file name of 255 characters or fewer.",
+                }
+            ],
+        )
     if len(content) > max_bytes:
         raise AppError(
             413,
@@ -281,29 +324,38 @@ def add_attachment(
         size_bytes=len(stored_content),
         original_filename=filename,
     )
-    db.add(attachment)
-    db.flush()
-    audit.record(
-        db,
-        entity="attachment",
-        entity_id=attachment.id,
-        action="attachment.uploaded",
-        actor_user_id=actor.id,
-        after={
-            "submission_id": str(submission.id) if submission is not None else None,
-            "ticket_id": str(ticket.id) if ticket is not None else None,
-            "kind": kind.value,
-            "mime": mime,
-            "size_bytes": len(stored_content),
-            "sha256": sha,
-            "original_sha256": original_sha,
-            "stored_sha256": sha,
-            "av_verdict": scan.verdict.value if scan else "not_scanned",
-            "av_engine": scan.engine if scan else None,
-            "cdr_applied": cdr_applied,
-        },
-        request_id=request_id,
-    )
-    db.commit()
+    try:
+        db.add(attachment)
+        db.flush()
+        audit.record(
+            db,
+            entity="attachment",
+            entity_id=attachment.id,
+            action="attachment.uploaded",
+            actor_user_id=actor.id,
+            after={
+                "submission_id": str(submission.id) if submission is not None else None,
+                "ticket_id": str(ticket.id) if ticket is not None else None,
+                "kind": kind.value,
+                "mime": mime,
+                "size_bytes": len(stored_content),
+                "sha256": sha,
+                "original_sha256": original_sha,
+                "stored_sha256": sha,
+                "av_verdict": scan.verdict.value if scan else "not_scanned",
+                "av_engine": scan.engine if scan else None,
+                "cdr_applied": cdr_applied,
+            },
+            request_id=request_id,
+        )
+        db.commit()
+    except Exception:
+        # Defect #8: never leave an orphan object behind a failed DB write.
+        db.rollback()
+        try:
+            storage.delete(key)
+        except Exception:
+            pass
+        raise
     db.refresh(attachment)
     return attachment, False

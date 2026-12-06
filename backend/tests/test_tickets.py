@@ -4,8 +4,9 @@ from typing import Any
 
 from sqlalchemy import select
 
-from tests.conftest import ADMIN_PHONE, FIELD_PHONE, MOBILE_PHONE
+from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD, FIELD_PHONE, MOBILE_PHONE
 from app.db.models import Address, Centre, NotificationOutbox, Team, TeamMember, User
+from app.services import auth as auth_service
 
 
 def _service_type(client, headers, code: str) -> dict[str, Any]:
@@ -170,6 +171,112 @@ def test_manager_approves_and_field_user_starts_the_ticket(
     )
     assert completed.status_code == 409, completed.text
     assert completed.json()["code"] == "COMPLETION_ENDPOINT_REQUIRED"
+
+
+def _set_password(client, phone: str, password: str = DASHBOARD_PASSWORD) -> None:
+    factory = client.app.state.session_factory
+    with factory() as db:
+        user = db.scalar(select(User).where(User.phone == phone))
+        assert user is not None
+        auth_service.set_password(db, user, password)
+
+
+def test_master_data_admin_cannot_decide_ticket(
+    client, headers, approved_centre, mobile_headers, grant_role
+):
+    grant_role(FIELD_PHONE, "master_data_admin")
+    _set_password(client, FIELD_PHONE)
+    login = client.post(
+        "/v1/auth/login",
+        json={"phone": FIELD_PHONE, "password": DASHBOARD_PASSWORD},
+    )
+    assert login.status_code == 200, login.text
+    token = login.json()["access_token"]
+
+    amc = _service_type(client, headers, "amc")
+    created = _create_ticket(
+        client,
+        mobile_headers,
+        approved_centre["id"],
+        amc["id"],
+        key="ticket-master-admin",
+    )
+    assert created.status_code == 201, created.text
+
+    response = client.post(
+        f"/v1/tickets/{created.json()['id']}/decision",
+        json={"decision": "approve", "comment": "Not a ticket approver."},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Idempotency-Key": "decision-master-admin",
+        },
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == "FORBIDDEN"
+
+
+def test_only_assigned_manager_can_decide(
+    client, headers, approved_centre, mobile_headers, register_user, grant_role
+):
+    manager_b_phone = "+919811111111"
+    register_user(phone=manager_b_phone, name="Other Manager", key="reg-manager-b")
+    grant_role(FIELD_PHONE, "reporting_manager")
+    grant_role(manager_b_phone, "reporting_manager")
+    _set_password(client, FIELD_PHONE)
+    _set_password(client, manager_b_phone)
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        field_user = db.scalar(select(User).where(User.phone == FIELD_PHONE))
+        mobile_user = db.scalar(select(User).where(User.phone == MOBILE_PHONE))
+        assert field_user is not None and mobile_user is not None
+        team = Team(name="Manager A team", manager_user_id=field_user.id)
+        db.add(team)
+        db.flush()
+        db.add(TeamMember(team_id=team.id, user_id=mobile_user.id))
+        db.commit()
+
+    amc = _service_type(client, headers, "amc")
+    created = _create_ticket(
+        client,
+        mobile_headers,
+        approved_centre["id"],
+        amc["id"],
+        key="ticket-scope",
+    )
+    assert created.status_code == 201, created.text
+    ticket_id = created.json()["id"]
+    assert created.json()["manager_user_id"] == str(field_user.id)
+
+    manager_b = client.post(
+        "/v1/auth/login",
+        json={"phone": manager_b_phone, "password": DASHBOARD_PASSWORD},
+    ).json()["access_token"]
+    denied = client.post(
+        f"/v1/tickets/{ticket_id}/decision",
+        json={"decision": "approve", "comment": "Wrong manager."},
+        headers={
+            "Authorization": f"Bearer {manager_b}",
+            "Idempotency-Key": "decision-other-manager",
+        },
+    )
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["code"] == "FORBIDDEN"
+
+    manager_a = client.post(
+        "/v1/auth/login",
+        json={"phone": FIELD_PHONE, "password": DASHBOARD_PASSWORD},
+    ).json()["access_token"]
+    allowed = client.post(
+        f"/v1/tickets/{ticket_id}/decision",
+        json={"decision": "approve", "comment": "Assigned manager."},
+        headers={
+            "Authorization": f"Bearer {manager_a}",
+            "Idempotency-Key": "decision-assigned-manager",
+        },
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["status"] == "approved"
 
 
 def test_field_user_cannot_approve(client, headers, approved_centre, mobile_headers):

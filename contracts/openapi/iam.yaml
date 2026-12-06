@@ -35,13 +35,10 @@ info:
   - /v1/roles
   - /v1/teams
   - /v1/sessions
-  x-anita-source-sha256: 7b3ed8ae049a8674782e1ad168bf5760ac022805cc7595e65b29e71632a61a93
+  x-anita-source-sha256: 9080a823a5dda4dcd4416767e505cce840c28c5c73c4f96400828bd64b2008b7
 paths:
   /v1/auth/login:
     post:
-      tags:
-      - auth
-      summary: Login
       operationId: login_v1_auth_login_post
       requestBody:
         content:
@@ -51,34 +48,37 @@ paths:
         required: true
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
+          description: Successful Response
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /v1/auth/me:
-    get:
+          description: Validation Error
+      security: []
+      summary: Login
       tags:
       - auth
-      summary: Me
+  /v1/auth/me:
+    get:
       operationId: me_v1_auth_me_get
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
               schema: {}
+          description: Successful Response
+      security:
+      - bearerAuth: []
+      summary: Me
+      tags:
+      - auth
   /v1/users/register:
     post:
-      tags:
-      - identity
-      summary: Register User
       operationId: register_user_v1_users_register_post
       requestBody:
         content:
@@ -88,22 +88,22 @@ paths:
         required: true
       responses:
         '201':
-          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ResolveResponse'
+          description: Successful Response
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /v1/users/resolve:
-    post:
+          description: Validation Error
+      summary: Register User
       tags:
       - identity
-      summary: Resolve User
+  /v1/users/resolve:
+    post:
       operationId: resolve_user_v1_users_resolve_post
       requestBody:
         content:
@@ -113,44 +113,47 @@ paths:
         required: true
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ResolveResponse'
+          description: Successful Response
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /v1/users/{user_id}:
-    get:
+          description: Validation Error
+      summary: Resolve User
       tags:
       - identity
-      summary: Get User
+  /v1/users/{user_id}:
+    get:
       operationId: get_user_v1_users__user_id__get
       parameters:
-      - name: user_id
-        in: path
+      - in: path
+        name: user_id
         required: true
         schema:
-          type: string
           format: uuid
           title: User Id
+          type: string
       responses:
         '200':
-          description: Successful Response
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserOut'
+          description: Successful Response
         '422':
-          description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get User
+      tags:
+      - identity
 components:
   schemas:
     HTTPValidationError:
@@ -158,170 +161,194 @@ components:
         detail:
           items:
             $ref: '#/components/schemas/ValidationError'
-          type: array
           title: Detail
-      type: object
+          type: array
       title: HTTPValidationError
+      type: object
     LoginRequest:
+      additionalProperties: false
       properties:
-        phone:
-          type: string
-          maxLength: 24
-          minLength: 7
-          title: Phone
         password:
-          type: string
           maxLength: 200
           minLength: 1
           title: Password
-      additionalProperties: false
-      type: object
+          type: string
+        phone:
+          maxLength: 24
+          minLength: 7
+          title: Phone
+          type: string
       required:
       - phone
       - password
       title: LoginRequest
+      type: object
     LoginResponse:
       properties:
         access_token:
-          type: string
           title: Access Token
-        token_type:
           type: string
-          title: Token Type
-          default: bearer
         expires_in:
-          type: integer
           title: Expires In
+          type: integer
+        token_type:
+          default: bearer
+          title: Token Type
+          type: string
         user:
           $ref: '#/components/schemas/UserOut'
-      type: object
       required:
       - access_token
       - expires_in
       - user
       title: LoginResponse
+      type: object
     RegisterRequest:
+      additionalProperties: false
       properties:
-        phone:
-          type: string
-          maxLength: 24
-          minLength: 7
-          title: Phone
+        employee_code:
+          anyOf:
+          - maxLength: 50
+            type: string
+          - type: 'null'
+          title: Employee Code
         name:
-          type: string
           maxLength: 200
           minLength: 2
           title: Name
-        employee_code:
-          anyOf:
-          - type: string
-            maxLength: 50
-          - type: 'null'
-          title: Employee Code
-      additionalProperties: false
-      type: object
+          type: string
+        phone:
+          maxLength: 24
+          minLength: 7
+          title: Phone
+          type: string
       required:
       - phone
       - name
       title: RegisterRequest
+      type: object
     ResolveRequest:
+      additionalProperties: false
       properties:
         phone:
-          type: string
           maxLength: 24
           minLength: 7
           title: Phone
-      additionalProperties: false
-      type: object
+          type: string
       required:
       - phone
       title: ResolveRequest
+      type: object
     ResolveResponse:
       properties:
+        allowed_actions:
+          items:
+            type: string
+          title: Allowed Actions
+          type: array
         registered:
-          type: boolean
           title: Registered
+          type: boolean
         user:
           anyOf:
           - $ref: '#/components/schemas/UserOut'
           - type: 'null'
-        allowed_actions:
-          items:
-            type: string
-          type: array
-          title: Allowed Actions
-      type: object
       required:
       - registered
       title: ResolveResponse
+      type: object
     TeamOut:
       properties:
         id:
-          type: string
           format: uuid
           title: Id
-        name:
           type: string
+        name:
           title: Name
-      type: object
+          type: string
       required:
       - id
       - name
       title: TeamOut
+      type: object
     UserOut:
       properties:
         id:
-          type: string
           format: uuid
           title: Id
+          type: string
         name:
-          type: string
           title: Name
+          type: string
         phone:
-          type: string
           title: Phone
-        status:
           type: string
-          title: Status
         roles:
           items:
             type: string
-          type: array
           title: Roles
+          type: array
+        status:
+          title: Status
+          type: string
         team:
           anyOf:
           - $ref: '#/components/schemas/TeamOut'
           - type: 'null'
-      type: object
       required:
       - id
       - name
       - phone
       - status
       title: UserOut
+      type: object
     ValidationError:
       properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
         loc:
           items:
             anyOf:
             - type: string
             - type: integer
-          type: array
           title: Location
+          type: array
         msg:
-          type: string
           title: Message
-        type:
           type: string
+        type:
           title: Error Type
-        input:
-          title: Input
-        ctx:
-          type: object
-          title: Context
-      type: object
+          type: string
       required:
       - loc
       - msg
       - type
       title: ValidationError
+      type: object
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: User session JWT issued by /v1/auth/login, or the legacy pilot token for /v1/extract and /v1/visits.
+      scheme: bearer
+      type: http
+    serviceKey:
+      description: Dashboard BFF service credential. Local/pilot only; ADR-004 requires workload identity in production.
+      in: header
+      name: X-Service-Key
+      type: apiKey
+security:
+- bearerAuth: []
+- serviceKey: []
+x-anita-security-notes:
+  model: role-based access; roles are resolved from the user record
+  roles:
+  - field_visitor
+  - reporting_manager
+  - master_data_admin
+  - inventory_user
+  - website_admin
+  - system_admin
+  target: OIDC authorization code + PKCE for dashboard, JWT bearer for Android, OAuth2 client credentials/mTLS for services; scopes are defined in ADR-015.

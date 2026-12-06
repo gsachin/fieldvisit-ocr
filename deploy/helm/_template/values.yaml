@@ -1,0 +1,112 @@
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/anita/anita-service-template
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+containerPort: 8080
+
+service:
+  type: ClusterIP
+  port: 80
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+env:
+  TEMPLATE_ENVIRONMENT: production
+  TEMPLATE_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc.cluster.local:4318
+  TEMPLATE_OUTBOX_BATCH_SIZE: "100"
+
+secretName: anita-service-template-secrets
+
+migration:
+  enabled: true
+  command:
+    - alembic
+    - upgrade
+    - head
+  backoffLimit: 3
+
+istio:
+  enabled: true
+  peerAuthentication: STRICT
+  ingressServiceAccount: cluster.local/ns/istio-system/sa/istio-ingressgateway
+  internalServiceAccounts:
+    - cluster.local/ns/anita-system/sa/anita-platform
+  jwt:
+    issuer: https://idp.example/realms/anita
+    jwksUri: https://idp.example/realms/anita/protocol/openid-connect/certs
+
+networkPolicy:
+  enabled: true
+  # Replace with the actual RDS/MSK CIDRs, VPC endpoint security groups or
+  # egress-gateway addresses; namespace selectors do not cover managed services
+  # outside the cluster.
+  databaseCidr: 10.20.0.0/16
+  kafkaCidr: 10.20.0.0/16
+  ingress:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: istio-system
+      podSelector:
+        matchLabels:
+          app: istio-ingressgateway
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+serviceMonitor:
+  enabled: true
+  interval: 30s
+  path: /metrics
+  labels:
+    release: kube-prometheus-stack
+
+prometheusRule:
+  enabled: true
+  labels:
+    release: kube-prometheus-stack

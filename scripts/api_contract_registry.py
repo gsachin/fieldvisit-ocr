@@ -178,8 +178,18 @@ def render_service_spec(
         "info": info,
         "paths": paths,
     }
+    components: dict[str, Any] = {}
     if schemas:
-        spec["components"] = {"schemas": {name: schemas[name] for name in sorted(schemas)}}
+        components["schemas"] = {name: schemas[name] for name in sorted(schemas)}
+    security_schemes = snapshot.get("components", {}).get("securitySchemes")
+    if security_schemes:
+        components["securitySchemes"] = copy.deepcopy(security_schemes)
+    if components:
+        spec["components"] = components
+    if snapshot.get("security"):
+        spec["security"] = copy.deepcopy(snapshot["security"])
+    if snapshot.get("x-anita-security-notes"):
+        spec["x-anita-security-notes"] = copy.deepcopy(snapshot["x-anita-security-notes"])
     return spec
 
 
@@ -490,6 +500,11 @@ def validate_contract_document(
     if info.get("x-anita-source-sha256") != source_sha:
         errors.append(f"{service_id}: info.x-anita-source-sha256 is out of date")
 
+    if not spec.get("components", {}).get("securitySchemes"):
+        errors.append(f"{service_id}: contract is missing components.securitySchemes")
+    if not spec.get("security"):
+        errors.append(f"{service_id}: contract is missing global security")
+
     expected = set(service.get("implemented_operations", []))
     actual = _operations_for(spec)
     missing = sorted(expected - actual)
@@ -534,7 +549,7 @@ def validate_contract_files(
     contract_dir = root / "contracts" / "openapi"
     if contract_dir.is_dir():
         existing = {
-            str(path.relative_to(root))
+            path.relative_to(root).as_posix()
             for path in contract_dir.glob("*.yaml")
             if path.is_file()
         }

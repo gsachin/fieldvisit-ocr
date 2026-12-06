@@ -21,6 +21,7 @@ android/.idea/
 # Python tooling
 scripts/__pycache__/
 scripts/tests/__pycache__/
+services/**/__pycache__/
 
 # Dashboard
 dashboard/.next/

@@ -8,6 +8,16 @@ data:
   ENVIRONMENT: {{ .Values.environment | quote }}
   DATA_DIR: "/app/data"
   ATTACHMENT_DIR: "/app/data/attachments"
+  STORAGE_BACKEND: {{ .Values.backend.storage.backend | quote }}
+  S3_REGION: {{ .Values.backend.storage.s3Region | quote }}
+  S3_PREFIX: {{ .Values.backend.storage.s3Prefix | quote }}
+  S3_PRESIGN_EXPIRES_SECONDS: {{ .Values.backend.storage.s3PresignExpiresSeconds | quote }}
+  {{- if .Values.backend.storage.s3Bucket }}
+  S3_BUCKET: {{ .Values.backend.storage.s3Bucket | quote }}
+  {{- end }}
+  {{- if .Values.backend.storage.s3KmsKeyId }}
+  S3_KMS_KEY_ID: {{ .Values.backend.storage.s3KmsKeyId | quote }}
+  {{- end }}
   AUTO_CREATE_TABLES: "false"
   PYTHONDONTWRITEBYTECODE: "1"
   {{- range $key, $value := .Values.backend.env }}

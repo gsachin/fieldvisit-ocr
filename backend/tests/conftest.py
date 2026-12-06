@@ -113,6 +113,10 @@ def settings(tmp_path):
         data_dir=str(tmp_path),
         attachment_dir=str(tmp_path / "attachments"),
         rate_limit_per_minute=1000,
+        # Keep tests hermetic. Settings otherwise reads a developer's .env,
+        # which can set a different attempt/rate-limit policy than the tests assert.
+        verification_max_attempts=5,
+        verification_rate_limit_per_ticket=5,
     )
 
 

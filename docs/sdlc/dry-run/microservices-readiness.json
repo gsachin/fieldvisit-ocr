@@ -1,0 +1,884 @@
+{
+  "generated_at": "2026-12-05",
+  "services": [
+    {
+      "code": "IAM",
+      "name": "Identity and access",
+      "phase": 1,
+      "contract": "contracts/openapi/iam.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 5,
+      "contract_paths": 5,
+      "contract_operations": 5,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 5,
+      "planned_surface": [
+        "/v1/roles",
+        "/v1/teams",
+        "/v1/sessions"
+      ]
+    },
+    {
+      "code": "DOC",
+      "name": "Documents and evidence",
+      "phase": 1,
+      "contract": "contracts/openapi/doc.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 6,
+      "contract_paths": 4,
+      "contract_operations": 6,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 1,
+      "planned_surface": [
+        "retention/delete",
+        "signed URL issuance"
+      ]
+    },
+    {
+      "code": "NTF",
+      "name": "Notifications",
+      "phase": 1,
+      "contract": "contracts/openapi/ntf.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 0,
+      "contract_paths": 0,
+      "contract_operations": 0,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 1,
+      "planned_surface": [
+        "internal dispatch/retry",
+        "provider webhooks",
+        "delivery receipts"
+      ]
+    },
+    {
+      "code": "AUD",
+      "name": "Audit and idempotency",
+      "phase": 1,
+      "contract": "contracts/openapi/aud.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 0,
+      "contract_paths": 0,
+      "contract_operations": 0,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 2,
+      "planned_surface": [
+        "/v1/audit",
+        "/v1/audit/export",
+        "/v1/events/dlq"
+      ]
+    },
+    {
+      "code": "GW",
+      "name": "API gateway",
+      "phase": 0,
+      "contract": "contracts/openapi/gw.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 0,
+      "contract_paths": 0,
+      "contract_operations": 0,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 0,
+      "planned_surface": [
+        "rate-limit policy",
+        "protected docs",
+        "per-service OpenAPI"
+      ]
+    },
+    {
+      "code": "SUB",
+      "name": "Submissions and extraction",
+      "phase": 2,
+      "contract": "contracts/openapi/sub.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 4,
+      "contract_paths": 3,
+      "contract_operations": 4,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 1,
+      "planned_surface": [
+        "/v1/transcriptions",
+        "provider health",
+        "extraction transcripts"
+      ]
+    },
+    {
+      "code": "MST",
+      "name": "Master data",
+      "phase": 2,
+      "contract": "contracts/openapi/mst.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 16,
+      "contract_paths": 14,
+      "contract_operations": 16,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 5,
+      "planned_surface": [
+        "/v1/imports",
+        "CRM identifier fields",
+        "duplicate/merge"
+      ]
+    },
+    {
+      "code": "TKT",
+      "name": "Service tickets",
+      "phase": 3,
+      "contract": "contracts/openapi/tkt.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 5,
+      "contract_paths": 4,
+      "contract_operations": 5,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 4,
+      "planned_surface": [
+        "/v1/tickets/{ticket_id}/assignment",
+        "/job-status",
+        "/observations",
+        "/v1/ticket-types"
+      ]
+    },
+    {
+      "code": "INV",
+      "name": "Inventory",
+      "phase": 3,
+      "contract": "contracts/openapi/inv.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 8,
+      "contract_paths": 6,
+      "contract_operations": 8,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 2,
+      "planned_surface": [
+        "/v1/materials/by-barcode/{code}",
+        "/v1/availability",
+        "/v1/inventory/variance",
+        "signed adjustments"
+      ]
+    },
+    {
+      "code": "COM",
+      "name": "Commercial",
+      "phase": 4,
+      "contract": "contracts/openapi/com.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 0,
+      "contract_paths": 0,
+      "contract_operations": 0,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 0,
+      "planned_surface": [
+        "/v1/quotations",
+        "/v1/quotations/{id}/send",
+        "/v1/quotations/{id}/pdf",
+        "/v1/purchase-orders",
+        "/v1/releases",
+        "/v1/commercial/register"
+      ]
+    },
+    {
+      "code": "CMP",
+      "name": "Completion and verification",
+      "phase": 4,
+      "contract": "contracts/openapi/cmp.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 5,
+      "contract_paths": 4,
+      "contract_operations": 5,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 1,
+      "planned_surface": [
+        "/v1/service-reports",
+        "/v1/tickets/{ticket_id}/close",
+        "customer-held delivery"
+      ]
+    },
+    {
+      "code": "RPT",
+      "name": "Reporting and catalogue",
+      "phase": 5,
+      "contract": "contracts/openapi/rpt.yaml",
+      "contract_state": "frozen",
+      "implemented_ops": 0,
+      "contract_paths": 0,
+      "contract_operations": 0,
+      "security_schemes": [],
+      "global_security": false,
+      "tables": 0,
+      "planned_surface": [
+        "/v1/reports",
+        "/v1/exports",
+        "/v1/catalogue/*"
+      ]
+    }
+  ],
+  "tables_by_service": {
+    "MST": 5,
+    "TKT": 4,
+    "DOC": 1,
+    "AUD": 2,
+    "INV": 2,
+    "NTF": 1,
+    "IAM": 5,
+    "SUB": 1,
+    "CMP": 1
+  },
+  "events": [
+    {
+      "event": "submission.created",
+      "producer": "SUB",
+      "consumers": [
+        "MST",
+        "AUD"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "extraction.completed",
+      "producer": "SUB",
+      "consumers": [
+        "MST",
+        "Dashboard"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "centre.proposed",
+      "producer": "MST",
+      "consumers": [
+        "NTF",
+        "Dashboard"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-02"
+      ]
+    },
+    {
+      "event": "centre.approved",
+      "producer": "MST",
+      "consumers": [
+        "TKT",
+        "NTF",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-02"
+      ]
+    },
+    {
+      "event": "equipment.created",
+      "producer": "MST",
+      "consumers": [
+        "TKT",
+        "CMP",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-02"
+      ]
+    },
+    {
+      "event": "ticket.created",
+      "producer": "TKT",
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-01",
+        "D-02"
+      ]
+    },
+    {
+      "event": "ticket.approved",
+      "producer": "TKT",
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-01"
+      ]
+    },
+    {
+      "event": "ticket.assigned",
+      "producer": "TKT",
+      "consumers": [
+        "NTF"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "ticket.status_changed",
+      "producer": "TKT",
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-07"
+      ]
+    },
+    {
+      "event": "material.proposed",
+      "producer": "INV",
+      "consumers": [
+        "NTF",
+        "Dashboard"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "material.decided",
+      "producer": "INV",
+      "consumers": [
+        "TKT",
+        "NTF",
+        "RPT"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "quotation.issued",
+      "producer": "COM",
+      "consumers": [
+        "NTF",
+        "TKT",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-03"
+      ]
+    },
+    {
+      "event": "quotation.approved",
+      "producer": "COM",
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-03"
+      ]
+    },
+    {
+      "event": "po.received",
+      "producer": "COM",
+      "consumers": [
+        "INV",
+        "NTF",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-03"
+      ]
+    },
+    {
+      "event": "parts.released",
+      "producer": "COM",
+      "consumers": [
+        "INV",
+        "TKT",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-03"
+      ]
+    },
+    {
+      "event": "report.generated",
+      "producer": "CMP",
+      "consumers": [
+        "DOC",
+        "Dashboard",
+        "RPT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-03"
+      ]
+    },
+    {
+      "event": "ticket.completed",
+      "producer": "CMP",
+      "consumers": [
+        "NTF",
+        "RPT",
+        "TKT"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-03",
+        "D-04",
+        "D-07"
+      ]
+    },
+    {
+      "event": "feedback.recorded",
+      "producer": "CMP",
+      "consumers": [
+        "NTF",
+        "RPT"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "notification.requested",
+      "producer": "All producers",
+      "consumers": [
+        "NTF"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "notification.delivery_result",
+      "producer": "NTF",
+      "consumers": [
+        "AUD",
+        "Dashboard"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "audit.recorded",
+      "producer": "All producers",
+      "consumers": [
+        "AUD"
+      ],
+      "status": "draft",
+      "freeze_state": "frozen",
+      "blocking_decisions": []
+    },
+    {
+      "event": "catalogue.published",
+      "producer": "RPT",
+      "consumers": [
+        "Website",
+        "Dashboard"
+      ],
+      "status": "blocked",
+      "freeze_state": "frozen",
+      "blocking_decisions": [
+        "D-06"
+      ]
+    }
+  ],
+  "producer_counts": {
+    "SUB": 2,
+    "MST": 3,
+    "TKT": 4,
+    "INV": 2,
+    "COM": 4,
+    "CMP": 3,
+    "All producers": 2,
+    "NTF": 1,
+    "RPT": 1
+  },
+  "allowed_service_edges": [
+    [
+      "auth",
+      "identity"
+    ],
+    [
+      "centres",
+      "audit"
+    ],
+    [
+      "centres",
+      "identity"
+    ],
+    [
+      "centres",
+      "notifications"
+    ],
+    [
+      "extraction",
+      "audit"
+    ],
+    [
+      "history",
+      "inventory"
+    ],
+    [
+      "history",
+      "masters"
+    ],
+    [
+      "history",
+      "submissions"
+    ],
+    [
+      "history",
+      "tickets"
+    ],
+    [
+      "identity",
+      "audit"
+    ],
+    [
+      "inventory",
+      "audit"
+    ],
+    [
+      "inventory",
+      "notifications"
+    ],
+    [
+      "inventory",
+      "pagination"
+    ],
+    [
+      "masters",
+      "audit"
+    ],
+    [
+      "masters",
+      "pagination"
+    ],
+    [
+      "matching",
+      "identity"
+    ],
+    [
+      "submissions",
+      "audit"
+    ],
+    [
+      "submissions",
+      "identity"
+    ],
+    [
+      "tickets",
+      "audit"
+    ],
+    [
+      "tickets",
+      "notifications"
+    ],
+    [
+      "tickets",
+      "pagination"
+    ],
+    [
+      "verification",
+      "audit"
+    ],
+    [
+      "verification",
+      "notifications"
+    ]
+  ],
+  "dependency_cycles": [],
+  "deployment": {
+    "compose_services": [
+      "backend",
+      "dashboard",
+      "postgres"
+    ],
+    "helm_services": [
+      "backend",
+      "dashboard"
+    ],
+    "backend_replicas": 2,
+    "backend_hpa_enabled": false,
+    "dashboard_hpa_enabled": false,
+    "terraform_resources": [
+      "aws_cloudwatch_log_group",
+      "aws_db_instance",
+      "aws_db_subnet_group",
+      "aws_dynamodb_table",
+      "aws_eip",
+      "aws_eks_addon",
+      "aws_eks_cluster",
+      "aws_eks_node_group",
+      "aws_flow_log",
+      "aws_iam_role",
+      "aws_iam_role_policy",
+      "aws_iam_role_policy_attachment",
+      "aws_internet_gateway",
+      "aws_kms_alias",
+      "aws_kms_key",
+      "aws_nat_gateway",
+      "aws_route_table",
+      "aws_route_table_association",
+      "aws_s3_bucket",
+      "aws_s3_bucket_lifecycle_configuration",
+      "aws_s3_bucket_ownership_controls",
+      "aws_s3_bucket_policy",
+      "aws_s3_bucket_public_access_block",
+      "aws_s3_bucket_server_side_encryption_configuration",
+      "aws_s3_bucket_versioning",
+      "aws_security_group",
+      "aws_sns_topic",
+      "aws_subnet",
+      "aws_vpc",
+      "aws_vpc_endpoint"
+    ],
+    "has_kafka": false,
+    "has_redis": false,
+    "has_s3": true,
+    "has_rds": true
+  },
+  "protocol_scan": {
+    "websocket": {
+      "count": 0,
+      "files": []
+    },
+    "grpc": {
+      "count": 0,
+      "files": []
+    },
+    "protobuf": {
+      "count": 0,
+      "files": []
+    },
+    "webhook": {
+      "count": 2,
+      "files": [
+        "contracts/openapi/ntf.yaml",
+        "deploy/observability/alertmanager-config.yaml"
+      ]
+    },
+    "kafka": {
+      "count": 0,
+      "files": []
+    },
+    "redis": {
+      "count": 2,
+      "files": [
+        "backend/app/api/v1/tickets.py",
+        "backend/app/rate_limit.py"
+      ]
+    },
+    "spiffe": {
+      "count": 0,
+      "files": []
+    },
+    "mtls": {
+      "count": 0,
+      "files": []
+    },
+    "workload_identity": {
+      "count": 2,
+      "files": [
+        "backend/app/config.py",
+        "deploy/helm/anita-platform/values.yaml"
+      ]
+    },
+    "outbox": {
+      "count": 6,
+      "files": [
+        "backend/app/db/models/__init__.py",
+        "backend/app/db/models/control.py",
+        "backend/app/main.py",
+        "backend/app/services/notifications.py",
+        "backend/app/slo.py",
+        "contracts/openapi/ntf.yaml"
+      ]
+    }
+  },
+  "gate0": {
+    "decision": "NO-GO",
+    "current_status": {
+      "date": "2026-11-27",
+      "production_decisions_signed": 14,
+      "production_decisions_total": 14,
+      "business_decisions_signed": 8,
+      "business_decisions_deferred": 0,
+      "business_decisions_total": 8,
+      "pd_signoff": "closed",
+      "business_signoff": "closed",
+      "contract_freeze": "closed",
+      "frozen_service_contracts": 12,
+      "blocked_service_contracts": 0,
+      "frozen_event_families": 22,
+      "blocked_event_families": 0,
+      "staging_deploy": "open",
+      "open_critical_items": 1,
+      "gate_decision": "NO-GO",
+      "reentry_ready": false,
+      "reentry_pack": "docs/build-brds/delta/51_Gate_0_Reentry_Pack_v1.0.md",
+      "reentry_decision": "NO-GO",
+      "reentry_criteria": "3 met, 0 partial, 2 open",
+      "note": "All 14 ADRs and 8/8 business decisions are conditionally accepted; D-06 was re-decided at R2 as catalogue-only. All 12 service contracts and 22 event families are frozen. The re-entry pack (Doc 51) is NOT READY: 3 met, 0 partial, 2 open; staging and the re-entry score remain. The point-in-time areas and critical items above are retained unchanged; re-score at Gate 0 re-entry."
+    }
+  },
+  "findings": [
+    {
+      "id": "DR-01",
+      "severity": "Blocker",
+      "area": "Deployment",
+      "finding": "The runtime is one backend deployable and one PostgreSQL database; the 12 service contracts are logical, not independently deployed.",
+      "evidence": "compose services=['backend', 'dashboard', 'postgres']; Helm has backend and dashboard Deployments; tables are owned in 1.0 metadata but share one database.",
+      "resolution": "Extract services behind the frozen contracts (strangler); give each service its own image, Helm chart, migration job, health/readiness probes, config/secrets and database schema."
+    },
+    {
+      "id": "DR-02",
+      "severity": "Blocker",
+      "area": "Gateway",
+      "finding": "There is no implemented API gateway; the GW contract has no paths and ingress is disabled by default.",
+      "evidence": "contracts/openapi/gw.yaml paths=0; ingress.enabled=False.",
+      "resolution": "Deploy a gateway (Kong/Envoy/NGINX/APISIX) with OIDC/JWT validation, routing, rate limits, WAF, request IDs and versioned routes."
+    },
+    {
+      "id": "DR-03",
+      "severity": "Blocker",
+      "area": "Service identity",
+      "finding": "Service-to-service calls have no workload identity or mTLS; the BFF uses a static service key in local mode.",
+      "evidence": "ADR-004 requires workload identity and no static shared key in production; the backend accepts X-Service-Key or user JWT only; no mTLS/SPIFFE configuration in deploy/.",
+      "resolution": "Use mTLS/SPIFFE (service mesh or SPIFFE helper) plus short-lived tokens from a token broker; remove static keys from production paths."
+    },
+    {
+      "id": "DR-04",
+      "severity": "High",
+      "area": "Contract security",
+      "finding": "OpenAPI contracts do not declare authentication schemes, so generated clients cannot discover the security model.",
+      "evidence": "services with securitySchemes=0/12; global security=0/12.",
+      "resolution": "Add `components.securitySchemes` (OIDC/JWT for users, OAuth2 client credentials or mTLS for services) and global `security` to every contract; enforce in contract tests."
+    },
+    {
+      "id": "DR-05",
+      "severity": "High",
+      "area": "Protocols",
+      "finding": "There is no realtime channel (WebSocket/SSE) for ticket, notification or dashboard updates.",
+      "evidence": "websocket hits=0 in code roots.",
+      "resolution": "Add a realtime gateway with authenticated WebSocket/SSE, Redis or Kafka fan-out, channel authorization and backpressure."
+    },
+    {
+      "id": "DR-06",
+      "severity": "High",
+      "area": "Protocols",
+      "finding": "There is no RPC contract (gRPC/protobuf) for low-latency synchronous service-to-service calls.",
+      "evidence": "grpc hits=0; protobuf hits=0.",
+      "resolution": "Define gRPC/protobuf contracts for internal calls where REST overhead or schema rigor matters; keep REST for external clients."
+    },
+    {
+      "id": "DR-07",
+      "severity": "High",
+      "area": "Protocols",
+      "finding": "There is no inbound webhook receiver with signature verification for ERP/accounting, CMS or provider callbacks.",
+      "evidence": "webhook hits=2 in code roots.",
+      "resolution": "Add a webhook edge service: HMAC signature, timestamp/replay window, idempotency key, schema validation, DLQ and audit."
+    },
+    {
+      "id": "DR-08",
+      "severity": "Blocker",
+      "area": "Events",
+      "finding": "Events are specified but not emitted; there is no broker, publisher or dispatcher, and 13 families are blocked on decisions.",
+      "evidence": "events=22, blocked=13, draft=9; Kafka/MSK present=False; outbox hits=6 (notifications table only).",
+      "resolution": "Stand up Kafka/MSK + schema registry (ADR-005), add a transactional outbox and dispatcher per service, idempotent consumers, DLQ and replay."
+    },
+    {
+      "id": "DR-09",
+      "severity": "High",
+      "area": "Data",
+      "finding": "All services share one PostgreSQL database and one Alembic migration chain; ownership is documentation, not runtime isolation.",
+      "evidence": "RDS present=True; tables=22; owned by 9 service codes; one migration chain under backend/migrations.",
+      "resolution": "Adopt database/schema per service (ADR-007), per-service migration jobs and roles; remove cross-service joins; share data through contracts/events."
+    },
+    {
+      "id": "DR-10",
+      "severity": "High",
+      "area": "Storage",
+      "finding": "Evidence files are written to local disk, so the backend pod is stateful and cannot scale horizontally without shared storage.",
+      "evidence": "backend/app/integrations/storage/local.py uses a local filesystem; S3 bucket exists in Terraform but no S3 adapter is wired.",
+      "resolution": "Implement the S3 adapter with server-side encryption, versioning, signed URLs and lifecycle policy; keep pods stateless."
+    },
+    {
+      "id": "DR-11",
+      "severity": "High",
+      "area": "Scaling",
+      "finding": "Per-service scaling is not configured; HPA is disabled by default and there is a single backend deployment.",
+      "evidence": "Helm backend autoscaling.enabled=False; dashboard autoscaling.enabled=False; replicas=2; maxReplicas=6.",
+      "resolution": "Define per-service scale units, HPA/KEDA policies, resource requests/limits, PDBs, node pools and load tests (vertical and horizontal)."
+    },
+    {
+      "id": "DR-12",
+      "severity": "Medium",
+      "area": "Rate limiting",
+      "finding": "Rate limiting is in-process, so limits reset per replica and cannot protect a distributed service fleet.",
+      "evidence": "Redis/ElastiCache present=False; redis hits=2.",
+      "resolution": "Move rate limits to the gateway or a shared Redis/ElastiCache; add per-tenant and per-route quotas."
+    },
+    {
+      "id": "DR-13",
+      "severity": "Medium",
+      "area": "Observability",
+      "finding": "OTel hooks exist, but no collector/stack is deployed and there are no per-service RED metrics, traces or SLOs at runtime.",
+      "evidence": "deploy/observability contains rules and dashboards; Helm does not deploy a collector; SLO baseline is a design artifact.",
+      "resolution": "Deploy OTel Collector, per-service dashboards and alerts; propagate trace context through REST, gRPC, events and webhooks."
+    },
+    {
+      "id": "DR-14",
+      "severity": "Blocker",
+      "area": "Gate 0",
+      "finding": "Gate 0 is NO-GO, so a production microservices rollout cannot start even if the architecture is ready.",
+      "evidence": "Gate decision=NO-GO; current_status={'date': '2026-11-27', 'production_decisions_signed': 14, 'production_decisions_total': 14, 'business_decisions_signed': 8, 'business_decisions_deferred': 0, 'business_decisions_total': 8, 'pd_signoff': 'closed', 'business_signoff': 'closed', 'contract_freeze': 'closed', 'frozen_service_contracts': 12, 'blocked_service_contracts': 0, 'frozen_event_families': 22, 'blocked_event_families': 0, 'staging_deploy': 'open', 'open_critical_items': 1, 'gate_decision': 'NO-GO', 'reentry_ready': False, 'reentry_pack': 'docs/build-brds/delta/51_Gate_0_Reentry_Pack_v1.0.md', 'reentry_decision': 'NO-GO', 'reentry_criteria': '3 met, 0 partial, 2 open', 'note': 'All 14 ADRs and 8/8 business decisions are conditionally accepted; D-06 was re-decided at R2 as catalogue-only. All 12 service contracts and 22 event families are frozen. The re-entry pack (Doc 51) is NOT READY: 3 met, 0 partial, 2 open; staging and the re-entry score remain. The point-in-time areas and critical items above are retained unchanged; re-score at Gate 0 re-entry.'}.",
+      "resolution": "Close the two open re-entry criteria (staging deploy/restore, re-score); a sandbox microservices PoC is allowed before that."
+    },
+    {
+      "id": "DR-15",
+      "severity": "Medium",
+      "area": "Contracts/CI",
+      "finding": "Only the dashboard has a consumer manifest; there are no per-service consumer-driven contract tests.",
+      "evidence": "contracts/consumers contains dashboard.json only; Android parity is checked against ApiModels.kt.",
+      "resolution": "Add Pact (or schema-based) consumer contracts per service and run them in the service pipelines; publish compatibility reports."
+    },
+    {
+      "id": "DR-16",
+      "severity": "Medium",
+      "area": "Workflow consistency",
+      "finding": "Cross-service workflows (quotation \u2192 PO \u2192 parts release \u2192 invoice) are currently in-process transactions; no saga/compensation runtime exists.",
+      "evidence": "Quotation/PO/release are planned in COM and INV; no saga/orchestrator code or event consumer exists.",
+      "resolution": "Choose choreography (events + idempotency + compensation) or a workflow orchestrator; define compensation for stock, quotation and invoice steps."
+    }
+  ]
+}

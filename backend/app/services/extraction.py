@@ -45,6 +45,14 @@ async def _obtain_text(
         else None
     )
     if text:
+        if len(text) > settings.max_input_chars:
+            raise AppError(
+                422,
+                "OCR_TEXT_TOO_LARGE",
+                f"OCR text exceeds the {settings.max_input_chars} character limit.",
+                title="OCR text too large",
+                allowed_actions=["provide_shorter_text"],
+            )
         return text, confidence
 
     attachment = _latest_attachment(db, submission)

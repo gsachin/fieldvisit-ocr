@@ -51,10 +51,14 @@ class TicketFeedbackRequest(BaseModel):
 
 class VerificationIssueResponse(BaseModel):
     ticket_id: UUID
-    code: str
+    code: str | None = None
     expires_at: datetime
     max_attempts: int
     delivery: str = "show_to_owner"
+    # D-04 customer delivery (additive): delivery_status is not_applicable in
+    # pilot show-to-owner mode, otherwise queued/sent/delivered/failed/expired.
+    delivery_status: str = "not_applicable"
+    masked_recipient: str | None = None
 
 
 class VerificationStatusOut(BaseModel):
@@ -64,6 +68,10 @@ class VerificationStatusOut(BaseModel):
     max_attempts: int = 5
     expires_at: datetime | None = None
     verified_at: datetime | None = None
+    delivery_channel: str | None = None
+    delivery_status: str = "not_applicable"
+    masked_recipient: str | None = None
+    delivered_at: datetime | None = None
 
 
 class VerificationVerifyRequest(BaseModel):

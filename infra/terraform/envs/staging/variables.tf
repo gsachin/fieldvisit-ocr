@@ -118,6 +118,12 @@ variable "security_log_retention_days" {
   type = number
 }
 
+variable "enable_pod_identity" {
+  description = "Install EKS Pod Identity and grant backend evidence access"
+  type        = bool
+  default     = true
+}
+
 variable "tags" {
   type = map(string)
 }

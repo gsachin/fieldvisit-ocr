@@ -5,13 +5,21 @@ import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.errors import AppError, conflict
-from app.db.models import Ticket, TicketEvent, User, VerificationCode
-from app.db.models.enums import TicketStatus
-from app.services import audit, notifications
-from app.security.secrets import build_hmac_keyring
+from app.db.models import (
+    NotificationOutbox,
+    Ticket,
+    TicketEvent,
+    User,
+    VerificationCode,
+)
+from app.db.models.enums import NotificationStatus, TicketStatus
+from app.services import audit, centres, notifications
+from app.security.delivery_crypto import encrypt_code
+from app.security.secrets import build_delivery_keyring, build_hmac_keyring
 
 
 def _now() -> datetime:
@@ -29,6 +37,12 @@ def _hash_code(ticket_id, code: str, secret: str) -> str:
     return hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
 
 
+def _mask_phone(phone: str) -> str:
+    """Last-3-digits display form; the full customer number never reaches
+    the verification API/status payloads the engineer can read."""
+    return f"••• ••• {phone[-3:]}" if len(phone) >= 3 else "•••"
+
+
 def status_for(db: Session, ticket: Ticket) -> dict:
     row = db.get(VerificationCode, ticket.id)
     if row is None:
@@ -40,6 +54,10 @@ def status_for(db: Session, ticket: Ticket) -> dict:
             "max_attempts": 5,
             "expires_at": None,
             "verified_at": None,
+            "delivery_channel": None,
+            "delivery_status": "not_applicable",
+            "masked_recipient": None,
+            "delivered_at": None,
         }
     status = row.result or "pending"
     if row.verified_at is not None:
@@ -53,6 +71,10 @@ def status_for(db: Session, ticket: Ticket) -> dict:
         "max_attempts": row.max_attempts,
         "expires_at": row.expires_at,
         "verified_at": row.verified_at,
+        "delivery_channel": row.delivery_channel,
+        "delivery_status": row.delivery_status or "not_applicable",
+        "masked_recipient": row.masked_recipient,
+        "delivered_at": row.delivered_at,
     }
 
 
@@ -74,13 +96,38 @@ def issue(
             "An owner code can be issued only while the visit is in progress.",
             allowed_actions=["start_ticket"],
         )
-    existing = db.get(VerificationCode, ticket.id)
+    # populate_existing: force the FOR UPDATE read even if the row is already
+    # in this session's identity map (db.get(with_for_update=True) would
+    # silently skip the lock in that case) - cleanup ex-#18.
+    existing = db.scalar(
+        select(VerificationCode)
+        .where(VerificationCode.ticket_id == ticket.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if existing is not None and existing.verified_at is not None:
         raise conflict(
             "VERIFICATION_ALREADY_VERIFIED",
             "This ticket has already been verified by the owner.",
             allowed_actions=["complete_ticket"],
         )
+
+    # D-04 customer mode: the code goes to the centre contact, never to the
+    # engineer. Resolve the recipient before generating anything so a ticket
+    # with no reachable customer phone issues no code at all.
+    customer_mode = not getattr(settings, "verification_expose_code", True)
+    customer_phone: str | None = None
+    if customer_mode:
+        customer_phone = centres.resolve_customer_contact_phone(db, ticket.centre_id)
+        if customer_phone is None:
+            raise AppError(
+                409,
+                "NO_CUSTOMER_CONTACT",
+                "This centre has no reachable phone for the owner code. "
+                "The service desk must update the centre contact first.",
+                title="No customer contact",
+                allowed_actions=["contact_service_desk"],
+            )
 
     code = f"{secrets.randbelow(900_000) + 100_000:06d}"
     expires_at = _now() + timedelta(minutes=settings.verification_ttl_minutes)
@@ -96,6 +143,14 @@ def issue(
     )
     keyring = build_hmac_keyring(settings)
     active_secret = keyring.secret_for(keyring.active_key_id)
+    if customer_mode:
+        delivery_channel = "sms"
+        delivery_status = "queued"
+        masked_recipient = _mask_phone(customer_phone or "")
+    else:
+        delivery_channel = "show_to_owner"
+        delivery_status = "not_applicable"
+        masked_recipient = None
     if existing is None:
         row = VerificationCode(
             id=ticket.id,
@@ -107,6 +162,10 @@ def issue(
             attempts=0,
             max_attempts=max_attempts,
             result="pending",
+            delivery_channel=delivery_channel,
+            delivery_status=delivery_status,
+            masked_recipient=masked_recipient,
+            delivered_at=None,
         )
         db.add(row)
     else:
@@ -118,6 +177,10 @@ def issue(
         row.max_attempts = max_attempts
         row.verified_at = None
         row.result = "pending"
+        row.delivery_channel = delivery_channel
+        row.delivery_status = delivery_status
+        row.masked_recipient = masked_recipient
+        row.delivered_at = None
     db.flush()
 
     db.add(
@@ -126,7 +189,13 @@ def issue(
             event_type="ticket.verification_issued",
             to_status=ticket.status.value,
             actor_user_id=actor.id,
-            payload={"expires_at": expires_at.isoformat(), "max_attempts": max_attempts},
+            payload={
+                "expires_at": expires_at.isoformat(),
+                "max_attempts": max_attempts,
+                "delivery_channel": delivery_channel,
+                "delivery_status": delivery_status,
+                "masked_recipient": masked_recipient,
+            },
         )
     )
     audit.record(
@@ -141,20 +210,58 @@ def issue(
             "expires_at": expires_at.isoformat(),
             "max_attempts": max_attempts,
             "hmac_key_id": keyring.active_key_id,
+            "delivery_channel": delivery_channel,
+            "delivery_status": delivery_status,
+            "masked_recipient": masked_recipient,
         },
         request_id=request_id,
     )
-    notifications.enqueue(
-        db,
-        phone=actor.phone,
-        template_key="verification_code_ready",
-        payload={
-            "ticket_id": str(ticket.id),
-            "ticket_code": ticket.code,
-            "expires_at": expires_at.isoformat(),
-            "delivery": "show_to_owner",
-        },
-    )
+    if customer_mode:
+        # A reissue supersedes any still-pending delivery for the previous
+        # code: purge its ciphertext so the dispatcher can never send a
+        # code that no longer verifies.
+        stale = db.scalars(
+            select(NotificationOutbox).where(
+                NotificationOutbox.status == NotificationStatus.PENDING,
+                NotificationOutbox.template_key == notifications.VERIFICATION_CODE_TEMPLATE,
+            )
+        ).all()
+        for stale_row in stale:
+            if (stale_row.payload or {}).get("ticket_id") == str(ticket.id):
+                stale_row.status = NotificationStatus.FAILED
+                stale_row.last_error_code = "CODE_SUPERSEDED"
+                stale_row.code_ciphertext = None
+                stale_row.code_key_id = None
+        delivery_keyring = build_delivery_keyring(settings)
+        delivery_secret = delivery_keyring.secret_for(delivery_keyring.active_key_id)
+        notifications.enqueue(
+            db,
+            phone=customer_phone or "",
+            template_key=notifications.VERIFICATION_CODE_TEMPLATE,
+            payload={
+                "ticket_id": str(ticket.id),
+                "ticket_code": ticket.code,
+                "expires_at": expires_at.isoformat(),
+                "delivery": "customer_sms",
+            },
+            channel="sms",
+            code_ciphertext=encrypt_code(
+                delivery_secret, ticket_id=str(ticket.id), code=code
+            ),
+            code_key_id=delivery_keyring.active_key_id,
+        )
+    else:
+        notifications.enqueue(
+            db,
+            phone=actor.phone,
+            template_key="verification_code_ready",
+            payload={
+                "ticket_id": str(ticket.id),
+                "ticket_code": ticket.code,
+                "expires_at": expires_at.isoformat(),
+                "delivery": "show_to_owner",
+            },
+        )
     db.commit()
     db.refresh(row)
     return row, code
@@ -169,7 +276,12 @@ def verify(
     settings,
     request_id: str | None = None,
 ) -> dict:
-    row = db.get(VerificationCode, ticket.id)
+    row = db.scalar(
+        select(VerificationCode)
+        .where(VerificationCode.ticket_id == ticket.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if row is None:
         raise AppError(
             409,

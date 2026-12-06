@@ -1,0 +1,5 @@
+Backend: 90 modules, 0 new violations, 18 baseline exceptions
+Android: 57 Kotlin files, 21 Gradle modules, 0 new violations
+Dashboard: 46 TypeScript files, 0 new violations, 35 baseline exceptions
+
+Architecture boundary check PASSED

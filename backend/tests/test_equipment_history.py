@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from tests.conftest import ADMIN_PHONE
+from sqlalchemy import select
+
+from app.db.models import User
+from app.services import auth as auth_service
+from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD, FIELD_PHONE
 from tests.step5_support import (
     add_material,
     approve_material,
@@ -9,6 +13,7 @@ from tests.step5_support import (
     create_material,
     create_ticket,
     issue_and_verify_code,
+    seed_stock,
     service_type,
     start_ticket,
     upload_ticket_evidence,
@@ -64,6 +69,14 @@ def test_equipment_history_includes_materials_approval_completion_and_feedback(
     )
     material = create_material(
         client, headers, code="HIST-FILTER-01", key="history-material"
+    )
+    seed_stock(
+        client,
+        headers,
+        mobile_headers,
+        ticket["id"],
+        material["id"],
+        key="history-material-stock",
     )
     proposed = add_material(
         client,
@@ -122,3 +135,44 @@ def test_equipment_history_includes_materials_approval_completion_and_feedback(
         "ticket.completed",
         "ticket.feedback",
     } <= event_types
+
+
+def test_equipment_history_is_scoped_to_the_caller(
+    client, headers, approved_centre, mobile_headers
+):
+    equipment = _equipment(client, headers, approved_centre["id"])
+    amc = service_type(client, headers, "amc")
+    ticket = create_ticket(
+        client,
+        mobile_headers,
+        approved_centre["id"],
+        amc["id"],
+        key="history-scope-ticket",
+        equipment_id=equipment["id"],
+    )
+    assert ticket["equipment_id"] == equipment["id"]
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        user = db.scalar(select(User).where(User.phone == FIELD_PHONE))
+        assert user is not None
+        auth_service.set_password(db, user, DASHBOARD_PASSWORD)
+    login = client.post(
+        "/v1/auth/login",
+        json={"phone": FIELD_PHONE, "password": DASHBOARD_PASSWORD},
+    )
+    assert login.status_code == 200, login.text
+    token = login.json()["access_token"]
+
+    scoped = client.get(
+        f"/v1/equipment/{equipment['id']}/history",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert scoped.status_code == 200, scoped.text
+    assert scoped.json()["ticket_count"] == 0
+
+    service_view = client.get(
+        f"/v1/equipment/{equipment['id']}/history", headers=headers
+    )
+    assert service_view.status_code == 200, service_view.text
+    assert service_view.json()["ticket_count"] == 1

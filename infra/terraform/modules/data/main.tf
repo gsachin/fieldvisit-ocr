@@ -175,3 +175,197 @@ resource "aws_s3_bucket_policy" "evidence" {
   bucket = aws_s3_bucket.evidence.id
   policy = data.aws_iam_policy_document.evidence.json
 }
+
+# --- Backend S3 access: EKS Pod Identity (IA14-02) ---
+
+data "aws_iam_policy_document" "backend_evidence_assume" {
+  count = var.enable_evidence_access ? 1 : 0
+
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole", "sts:TagSession"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["pods.eks.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "backend_evidence" {
+  count              = var.enable_evidence_access ? 1 : 0
+  name               = "${var.name}-backend-evidence"
+  assume_role_policy = data.aws_iam_policy_document.backend_evidence_assume[0].json
+
+  tags = merge(var.tags, { Name = "${var.name}-backend-evidence" })
+}
+
+data "aws_iam_policy_document" "backend_evidence" {
+  count = var.enable_evidence_access ? 1 : 0
+
+  statement {
+    sid    = "ListEvidenceBucket"
+    effect = "Allow"
+
+    actions = ["s3:ListBucket"]
+
+    resources = [aws_s3_bucket.evidence.arn]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["${var.evidence_key_prefix}/*"]
+    }
+  }
+
+  statement {
+    sid    = "ReadWriteEvidenceObjects"
+    effect = "Allow"
+
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject",
+      "s3:AbortMultipartUpload",
+      "s3:ListMultipartUploadParts"
+    ]
+
+    resources = ["${aws_s3_bucket.evidence.arn}/${var.evidence_key_prefix}/*"]
+  }
+
+  statement {
+    sid    = "UseEvidenceKey"
+    effect = "Allow"
+
+    actions = [
+      "kms:Decrypt",
+      "kms:Encrypt",
+      "kms:GenerateDataKey",
+      "kms:DescribeKey"
+    ]
+
+    resources = [aws_kms_key.evidence.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "backend_evidence" {
+  count  = var.enable_evidence_access ? 1 : 0
+  name   = "${var.name}-backend-evidence"
+  role   = aws_iam_role.backend_evidence[0].id
+  policy = data.aws_iam_policy_document.backend_evidence[0].json
+}
+
+resource "aws_eks_pod_identity_association" "backend_evidence" {
+  count           = var.enable_evidence_access ? 1 : 0
+  cluster_name    = var.eks_cluster_name
+  namespace       = var.backend_namespace
+  service_account = var.backend_service_account
+  role_arn        = aws_iam_role.backend_evidence[0].arn
+}
+
+# --- Eventing: MSK Serverless + Glue Schema Registry (ADR-017) ---
+
+resource "aws_security_group" "eventing" {
+  count       = var.enable_eventing ? 1 : 0
+  name_prefix = "${var.name}-msk-"
+  description = "MSK Serverless IAM SASL from the application"
+  vpc_id      = var.vpc_id
+
+  ingress {
+    description     = "IAM SASL from application"
+    from_port       = 9098
+    to_port         = 9098
+    protocol        = "tcp"
+    security_groups = [var.app_security_group_id]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = merge(var.tags, { Name = "${var.name}-msk" })
+}
+
+resource "aws_msk_serverless_cluster" "events" {
+  count        = var.enable_eventing ? 1 : 0
+  cluster_name = "${var.name}-events"
+
+  vpc_config {
+    subnet_ids         = var.private_subnet_ids
+    security_group_ids = [aws_security_group.eventing[0].id]
+  }
+
+  client_authentication {
+    sasl {
+      iam {
+        enabled = true
+      }
+    }
+  }
+
+  tags = merge(var.tags, { Name = "${var.name}-events" })
+}
+
+resource "aws_glue_registry" "events" {
+  count         = var.enable_eventing ? 1 : 0
+  registry_name = "${var.name}-events"
+  description   = "Anita CloudEvents schemas"
+  tags          = var.tags
+}
+
+# --- Cache: ElastiCache Redis for cache, quotas and realtime presence ---
+
+resource "aws_security_group" "cache" {
+  count       = var.enable_cache ? 1 : 0
+  name_prefix = "${var.name}-cache-"
+  description = "Redis from the application security group"
+  vpc_id      = var.vpc_id
+
+  ingress {
+    description     = "Redis from application"
+    from_port       = 6379
+    to_port         = 6379
+    protocol        = "tcp"
+    security_groups = [var.app_security_group_id]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = merge(var.tags, { Name = "${var.name}-cache" })
+}
+
+resource "aws_elasticache_subnet_group" "cache" {
+  count      = var.enable_cache ? 1 : 0
+  name       = "${var.name}-cache"
+  subnet_ids = var.private_subnet_ids
+  tags       = merge(var.tags, { Name = "${var.name}-cache" })
+}
+
+resource "aws_elasticache_replication_group" "cache" {
+  count                      = var.enable_cache ? 1 : 0
+  replication_group_id       = "${var.name}-cache"
+  description                = "Anita Redis for cache, quotas and realtime presence"
+  engine                     = "redis"
+  engine_version             = var.redis_engine_version
+  node_type                  = var.redis_node_type
+  num_cache_clusters         = var.redis_num_cache_clusters
+  automatic_failover_enabled = var.redis_num_cache_clusters > 1
+  multi_az_enabled           = var.redis_num_cache_clusters > 1
+  at_rest_encryption_enabled = true
+  transit_encryption_enabled = true
+  subnet_group_name          = aws_elasticache_subnet_group.cache[0].name
+  security_group_ids         = [aws_security_group.cache[0].id]
+  maintenance_window         = "sun:19:00-sun:20:00"
+  snapshot_retention_limit   = 1
+  apply_immediately          = false
+
+  tags = merge(var.tags, { Name = "${var.name}-cache" })
+}

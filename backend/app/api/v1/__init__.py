@@ -8,6 +8,7 @@ from app.api.v1 import (
     auth,
     change_requests,
     centres,
+    commercial,
     identity,
     inventory,
     masters,
@@ -30,4 +31,5 @@ client_router.include_router(centres.router)
 client_router.include_router(change_requests.router)
 client_router.include_router(masters.router)
 client_router.include_router(tickets.router)
+client_router.include_router(commercial.router)
 client_router.include_router(inventory.router)

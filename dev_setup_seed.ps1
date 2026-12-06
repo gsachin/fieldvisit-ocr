@@ -64,6 +64,10 @@ $EnvFile = Join-Path $ComposeDir ".env"
 $AndroidDir = Join-Path $RootDir "android"
 $CmdlineToolsVersion = if ($env:ANITA_CMDLINE_TOOLS_VERSION) { $env:ANITA_CMDLINE_TOOLS_VERSION } else { "11076708" }
 
+# Optional public URL for the dev backend, e.g. a cloudflared quick tunnel.
+# Override with ANITA_PUBLIC_URL. Quick-tunnel URLs change on every restart.
+$PublicTunnelUrl = if ($env:ANITA_PUBLIC_URL) { $env:ANITA_PUBLIC_URL.TrimEnd('/') } else { "https://hill-inner-designer-interest.trycloudflare.com" }
+
 $FieldPhone = "+919876543210"
 $FieldPassword = "FieldDevPassw0rd!"
 $ManagerPhone = "+919700000001"
@@ -714,6 +718,14 @@ function Ensure-EnvFile {
     foreach ($key in @("POSTGRES_PASSWORD", "SERVICE_API_KEY", "JWT_SECRET", "SEED_ADMIN_PHONE", "SEED_ADMIN_PASSWORD")) {
         if (-not (Get-EnvValue $key)) { Fail "$key is empty in deploy/local/.env" }
     }
+    # Secret length policy (cleanup ex-#28): production signing/verifier
+    # secrets must be at least 32 characters; enforce the same floor locally
+    # so a dev key cannot silently become an invalid production key.
+    foreach ($key in @("SERVICE_API_KEY", "JWT_SECRET")) {
+        if ((Get-EnvValue $key).Trim().Length -lt 32) {
+            Fail "$key in deploy/local/.env must be at least 32 characters; update it (see deploy/local/.env.example)"
+        }
+    }
 }
 
 function Wait-Healthy([string]$Service) {
@@ -981,6 +993,10 @@ function Show-Summary {
         Write-Host "Dashboard:       http://127.0.0.1:3000"
         Write-Host "Backend API:     http://127.0.0.1:18010/docs"
         Write-Host "Health:          http://127.0.0.1:18010/health"
+        if ($PublicTunnelUrl) {
+            Write-Host "Public tunnel:   $PublicTunnelUrl"
+            Write-Host "Public API docs: $PublicTunnelUrl/docs"
+        }
         Write-Host "PostgreSQL:      127.0.0.1:55432  (database anita / anita_test, user anita)"
         Write-Host "Android emulator server URL: http://10.0.2.2:18010"
         Write-Host "Physical device: adb reverse tcp:18010 tcp:18010, then http://127.0.0.1:18010"

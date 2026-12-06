@@ -53,6 +53,12 @@ variable "admin_cidrs" {
   }
 }
 
+variable "enable_pod_identity" {
+  description = "Install the EKS Pod Identity Agent add-on"
+  type        = bool
+  default     = false
+}
+
 variable "tags" {
   description = "Common resource tags"
   type        = map(string)

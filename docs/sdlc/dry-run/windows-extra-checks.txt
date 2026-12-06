@@ -1,0 +1,26 @@
+Environment: Windows 11, backend/.venv (Python 3.14.7), repo root D:\Guruji\fieldvisit-ocr
+Why: WSL Ubuntu lacked `uvicorn`; these two app-importing checks were run with the Windows venv.
+
+=== scripts/check_contract_parity.py ===
+2026-12-05 08:36:56,804 WARNING anita.evidence CLAMAV_HOST not set; using the development signature scanner
+OK CustomerData: 22 fields match OpenAPI CustomerData
+OK Contact: 9 fields match OpenAPI ContactData
+OK Office: 8 fields match OpenAPI OfficeData
+OK VisitPayload: 37 fields match OpenAPI VisitPayload
+OK ExtractRequest: 4 fields match OpenAPI ExtractRequest
+OK ExtractMeta: 4 fields match OpenAPI ExtractMeta
+OK ExtractResponse: 3 fields match OpenAPI ExtractResponse
+OK HealthResponse: 6 fields match OpenAPI HealthResponse
+OK VisitUploadResponse: 2 fields match OpenAPI VisitStored
+
+Contract parity OK
+
+=== scripts/check_openapi_contract.py --strict ===
+2026-12-05 08:36:58,666 WARNING anita.evidence CLAMAV_HOST not set; using the development signature scanner
+2026-12-05 08:36:58,729 WARNING anita.evidence CLAMAV_HOST not set; using the development signature scanner
+OpenAPI: 46 paths, 56 operations, 81 schemas
+Breaking changes: 0
+Additive changes: 0
+Warnings: 0
+
+OpenAPI contract PASSED

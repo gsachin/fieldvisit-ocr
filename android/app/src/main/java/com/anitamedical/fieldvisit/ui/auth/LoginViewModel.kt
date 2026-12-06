@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.anitamedical.fieldvisit.AnitaApp
 import com.anitamedical.fieldvisit.BuildConfig
+import com.anitamedical.fieldvisit.data.OidcClient
 import com.anitamedical.fieldvisit.util.EndpointValidator
 import com.anitamedical.fieldvisit.util.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,7 @@ data class LoginUiState(
     val phone: String = "",
     val password: String = "",
     val loading: Boolean = false,
+    val oidcEnabled: Boolean = BuildConfig.USER_OIDC_ENABLED,
     val error: String? = null,
 )
 
@@ -31,6 +33,51 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             val settings = container.settingsRepository.settings.first()
             if (settings.baseUrl.isNotBlank() && _state.value.serverUrl.isBlank()) {
                 _state.value = _state.value.copy(serverUrl = settings.baseUrl)
+            }
+        }
+        // Browser OIDC redirects land here via MainActivity deep links.
+        viewModelScope.launch {
+            container.oidcRedirects.collect { (code, state) ->
+                handleOidcRedirect(code, state)
+            }
+        }
+    }
+
+    /** Builds the IdP authorize URL and persists PKCE verifier + state. */
+    suspend fun prepareOidcLogin(): String? {
+        if (!BuildConfig.USER_OIDC_ENABLED) return null
+        val (verifier, challenge) = OidcClient.createPkcePair()
+        val state = OidcClient.randomState()
+        val nonce = OidcClient.randomState()
+        container.settingsRepository.saveOidcTransient(verifier, state)
+        return OidcClient.buildAuthorizeUrl(state, nonce, challenge)
+    }
+
+    private fun handleOidcRedirect(code: String, state: String) {
+        if (_state.value.loading) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            try {
+                val transient = container.settingsRepository.readOidcTransient()
+                if (transient == null || transient.second != state || code.isBlank()) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        error = "Sign-in expired. Try again.",
+                    )
+                    return@launch
+                }
+                container.fieldRepository.loginWithOidcCode(code, transient.first)
+                    .onSuccess {
+                        _state.value = _state.value.copy(loading = false, password = "", error = null)
+                    }
+                    .onFailure { error ->
+                        _state.value = _state.value.copy(
+                            loading = false,
+                            error = error.userMessage(),
+                        )
+                    }
+            } finally {
+                container.settingsRepository.clearOidcTransient()
             }
         }
     }

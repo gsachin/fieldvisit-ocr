@@ -213,11 +213,10 @@ def validate_registry(
         errors.append("catalogue must be an object")
     else:
         _expect_string(errors, catalogue.get("source_doc"), "catalogue.source_doc")
-        if catalogue.get("source_csv") != str(
-            DEFAULT_CATALOGUE.relative_to(ROOT)
-        ):
+        expected_source_csv = DEFAULT_CATALOGUE.relative_to(ROOT).as_posix()
+        if catalogue.get("source_csv") != expected_source_csv:
             errors.append(
-                f"catalogue.source_csv must be {DEFAULT_CATALOGUE.relative_to(ROOT)}"
+                f"catalogue.source_csv must be {expected_source_csv}"
             )
         if catalogue.get("source_sha256") != catalogue_sha:
             errors.append("catalogue.source_sha256 does not match the event CSV")
@@ -621,7 +620,7 @@ def validate_schema_files(
     schema_dir = root / "contracts" / "events"
     if schema_dir.is_dir():
         existing = {
-            str(path.relative_to(root))
+            path.relative_to(root).as_posix()
             for path in schema_dir.glob("*.schema.json")
             if path.is_file()
         }
