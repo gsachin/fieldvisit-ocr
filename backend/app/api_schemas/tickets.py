@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -40,6 +40,9 @@ class TicketCompleteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     completion_notes: str = Field(min_length=3, max_length=5000)
+    outcome: Literal["complete", "incomplete", "under_observation", "parts_awaited"] = "complete"
+    reason: str | None = Field(default=None, max_length=500)
+    follow_up_date: date | None = None
 
 
 class TicketFeedbackRequest(BaseModel):
@@ -116,6 +119,10 @@ class TicketOut(BaseModel):
     manager_user_id: UUID | None = None
     summary: str | None = None
     completion_notes: str | None = None
+    job_outcome: str | None = None
+    job_outcome_reason: str | None = None
+    follow_up_date: date | None = None
+    outcome_recorded_at: datetime | None = None
     feedback_rating: int | None = None
     feedback_text: str | None = None
     verification_status: str = "not_issued"
@@ -152,3 +159,19 @@ class ServiceReportPdfGenerateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     force: bool = False
+
+
+class ServiceReportAmendRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=500)
+    completion_notes: str | None = Field(default=None, min_length=3, max_length=5000)
+
+
+class ServiceReportVersionOut(BaseModel):
+    id: UUID
+    report_id: UUID
+    version: int
+    amendment_reason: str | None = None
+    created_by: UUID
+    created_at: datetime

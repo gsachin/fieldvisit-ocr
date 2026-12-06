@@ -19,6 +19,7 @@ import type {
 } from "@/domain/types";
 
 import {
+  amendServiceReportAction,
   regenerateServiceReportPdfAction,
   uploadSignedReportCopyAction,
 } from "./actions";
@@ -189,6 +190,20 @@ export default async function TicketPage({
                 <dt>Owner verification</dt>
                 <dd>{statusLabel(ticket.verification_status)}</dd>
               </div>
+              {ticket.job_outcome ? (
+                <div>
+                  <dt>Job outcome</dt>
+                  <dd>
+                    {statusLabel(ticket.job_outcome)}
+                    {ticket.follow_up_date
+                      ? ` · follow up ${ticket.follow_up_date}`
+                      : ""}
+                    {ticket.job_outcome_reason
+                      ? ` — ${ticket.job_outcome_reason}`
+                      : ""}
+                  </dd>
+                </div>
+              ) : null}
             </dl>
 
             {ticket.summary ? (
@@ -292,6 +307,35 @@ export default async function TicketPage({
                 </div>
                 <button className="btn" type="submit">
                   Upload signed copy
+                </button>
+              </form>
+              <form action={amendServiceReportAction}>
+                <input type="hidden" name="ticketId" value={ticket.id} />
+                <div className="field">
+                  <label htmlFor="amend-reason">
+                    Amend report (v{serviceReport.version} → keeps{" "}
+                    {serviceReport.report_number})
+                  </label>
+                  <input
+                    id="amend-reason"
+                    name="reason"
+                    type="text"
+                    placeholder="Reason for amendment"
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="amend-notes">
+                    Corrected completion notes (optional)
+                  </label>
+                  <textarea
+                    id="amend-notes"
+                    name="completionNotes"
+                    rows={3}
+                  />
+                </div>
+                <button className="btn" type="submit">
+                  Amend report
                 </button>
               </form>
             </Panel>

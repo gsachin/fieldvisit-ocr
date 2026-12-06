@@ -291,6 +291,15 @@
       "notes": "Immutable completion report snapshot with report number and signature reference; PDF rendering remains planned."
     },
     {
+      "table": "service_report_versions",
+      "service": "CMP",
+      "steward": "Service operations / Backend",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "CMP",
+      "notes": "Append-only amended snapshots; report number unchanged across versions (US-013)."
+    },
+    {
       "table": "service_types",
       "service": "TKT",
       "steward": "Service operations",

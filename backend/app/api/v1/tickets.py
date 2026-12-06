@@ -20,8 +20,10 @@ from app.api.errors import AppError, forbidden, not_found, validation_error
 from app.api_schemas.inventory import MaterialTxnCreate, MaterialTxnList, MaterialTxnOut
 from app.api_schemas.submissions import AttachmentOut
 from app.api_schemas.tickets import (
+    ServiceReportAmendRequest,
     ServiceReportOut,
     ServiceReportPdfGenerateRequest,
+    ServiceReportVersionOut,
     TicketCompleteRequest,
     TicketCreate,
     TicketDecision,
@@ -699,6 +701,62 @@ def download_signed_report_copy(
     _ensure_view(db, auth, ticket)
     report = _report_or_404(db, ticket_id)
     return _pdf_response(ticket_service.signed_copy_download(db, report, settings))
+
+
+def _ensure_report_approver(db: Session, auth: ClientAuth, actor) -> None:
+    if auth.kind == "user":
+        roles = set(identity.role_codes(db, actor.id))
+        if not (roles & TICKET_APPROVER_ROLES) and RoleCode.SYSTEM_ADMIN.value not in roles:
+            raise forbidden("Amending a service report requires a manager role.")
+
+
+@router.post("/{ticket_id}/service-report/amend", response_model=ServiceReportOut)
+def amend_ticket_service_report(
+    ticket_id: uuid.UUID,
+    payload: ServiceReportAmendRequest,
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    actor = resolve_actor(request, db)
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_view(db, auth, ticket)
+    _ensure_report_approver(db, auth, actor)
+    body = {"ticket_id": str(ticket_id), **payload.model_dump(mode="json")}
+    key = idempotency.idempotency_key(request)
+    replay = idempotency.get_replay(
+        db, "reports.amend", key, body, settings.idempotency_ttl_hours, request=request
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+    report = ticket_service.amend_service_report(
+        db, ticket, payload, actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    report = ticket_service.try_generate_service_report_pdf(
+        db, report, settings=settings, actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = ticket_service.serialize_service_report(report)
+    idempotency.save_result(
+        db, "reports.amend", key, body, 200, result, settings.idempotency_ttl_hours
+    )
+    db.commit()
+    return result
+
+
+@router.get("/{ticket_id}/service-report/versions", response_model=list[ServiceReportVersionOut])
+def list_ticket_service_report_versions(
+    ticket_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_view(db, auth, ticket)
+    report = _report_or_404(db, ticket_id)
+    rows = ticket_service.list_service_report_versions(db, report)
+    return [ticket_service.serialize_service_report_version(r) for r in rows]
 
 
 @router.post("/{ticket_id}/feedback", response_model=TicketOut)

@@ -73,6 +73,32 @@ export async function regenerateServiceReportPdfAction(formData: FormData) {
   redirect(`/tickets/${ticketId}`);
 }
 
+export async function amendServiceReportAction(formData: FormData) {
+  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const ticketId = String(formData.get("ticketId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  const completionNotes = String(formData.get("completionNotes") ?? "").trim();
+  if (!ticketId || !reason) {
+    redirect(
+      `/tickets/${ticketId}?error=${encodeURIComponent("Give a reason for the amendment.")}`,
+    );
+  }
+  try {
+    await apiPost<ServiceReport>(
+      `/v1/tickets/${ticketId}/service-report/amend`,
+      { reason, completion_notes: completionNotes || null },
+      session.phone,
+      crypto.randomUUID(),
+    );
+  } catch (error) {
+    const message =
+      error instanceof ApiError ? error.message : "The service report could not be amended.";
+    redirect(`/tickets/${ticketId}?error=${encodeURIComponent(message)}`);
+  }
+  revalidatePath(`/tickets/${ticketId}`);
+  redirect(`/tickets/${ticketId}`);
+}
+
 export async function uploadSignedReportCopyAction(formData: FormData) {
   const session = await requireRole(TICKET_APPROVER_ROLES);
   const ticketId = String(formData.get("ticketId") ?? "");

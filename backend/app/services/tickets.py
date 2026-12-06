@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -18,6 +19,7 @@ from app.db.models import (
     InventoryTransaction,
     Material,
     ServiceReport,
+    ServiceReportVersion,
     ServiceType,
     Team,
     TeamMember,
@@ -33,7 +35,12 @@ from app.db.models.enums import (
     RoleCode,
     TicketStatus,
 )
-from app.api_schemas.tickets import TicketCompleteRequest, TicketFeedbackRequest, TicketCreate
+from app.api_schemas.tickets import (
+    ServiceReportAmendRequest,
+    TicketCompleteRequest,
+    TicketFeedbackRequest,
+    TicketCreate,
+)
 from app.services import audit, centres, identity, notifications
 from app.services.pagination import decode_cursor, encode_cursor
 
@@ -194,6 +201,10 @@ def serialize_ticket(
         "manager_user_id": ticket.manager_user_id,
         "summary": ticket.summary,
         "completion_notes": ticket.completion_notes,
+        "job_outcome": ticket.job_outcome,
+        "job_outcome_reason": ticket.job_outcome_reason,
+        "follow_up_date": ticket.follow_up_date,
+        "outcome_recorded_at": ticket.outcome_recorded_at,
         "feedback_rating": ticket.feedback_rating,
         "feedback_text": ticket.feedback_text,
         "verification_status": _verification_status(db, ticket),
@@ -863,7 +874,14 @@ def complete_ticket(
     )
     if locked is not None:
         ticket = locked
+    outcome = getattr(payload, "outcome", "complete") or "complete"
     if ticket.status == TicketStatus.COMPLETED:
+        if outcome != "complete":
+            raise conflict(
+                "JOB_ALREADY_CLOSED",
+                "This job is already completed; its outcome can no longer be changed.",
+                allowed_actions=["view_ticket"],
+            )
         return ticket
     if ticket.status != TicketStatus.IN_PROGRESS:
         raise conflict(
@@ -871,6 +889,71 @@ def complete_ticket(
             "Only an in-progress ticket can be completed.",
             allowed_actions=["start_ticket", "view_ticket"],
         )
+
+    if outcome != "complete":
+        # US-013: non-complete outcomes keep the ticket open; the completion
+        # gate (evidence/verification/report) does not apply.
+        reason = (getattr(payload, "reason", None) or "").strip() or None
+        errors: list[dict[str, str]] = []
+        if outcome in {"parts_awaited", "incomplete"} and not reason:
+            errors.append(
+                {"field": "reason", "message": "Give the reason for this outcome."}
+            )
+        if outcome == "under_observation" and getattr(payload, "follow_up_date", None) is None:
+            errors.append(
+                {
+                    "field": "follow_up_date",
+                    "message": "Under Observation requires a follow-up date.",
+                }
+            )
+        if errors:
+            raise validation_error("Some outcome fields are missing.", fields=errors)
+        before = {"job_outcome": ticket.job_outcome}
+        now = _now()
+        ticket.completion_notes = payload.completion_notes.strip()
+        ticket.job_outcome = outcome
+        ticket.job_outcome_reason = reason
+        ticket.follow_up_date = payload.follow_up_date
+        ticket.outcome_recorded_at = now
+        ticket.outcome_recorded_by = actor.id
+        _add_event(
+            db,
+            ticket,
+            event_type="ticket.outcome_recorded",
+            actor_id=actor.id,
+            from_status=ticket.status,
+            to_status=ticket.status,
+            comment=reason,
+            payload={
+                "outcome": outcome,
+                "reason": reason,
+                "follow_up_date": payload.follow_up_date.isoformat()
+                if payload.follow_up_date
+                else None,
+            },
+        )
+        audit.record(
+            db,
+            entity="ticket",
+            entity_id=ticket.id,
+            action="ticket.outcome_recorded",
+            actor_user_id=actor.id,
+            before=before,
+            after={
+                "job_outcome": outcome,
+                "job_outcome_reason": reason,
+                "follow_up_date": payload.follow_up_date.isoformat()
+                if payload.follow_up_date
+                else None,
+            },
+            request_id=request_id,
+        )
+        if ticket.manager_user_id is not None:
+            manager = db.get(User, ticket.manager_user_id)
+            _notify(db, user=manager, template_key="ticket_outcome_recorded", ticket=ticket)
+        db.commit()
+        db.refresh(ticket)
+        return ticket
 
     missing = _completion_missing(db, ticket, payload.completion_notes)
     if missing:
@@ -901,6 +984,11 @@ def complete_ticket(
     now = _now()
     ticket.status = TicketStatus.COMPLETED
     ticket.completed_at = now
+    ticket.job_outcome = "complete"
+    ticket.job_outcome_reason = (getattr(payload, "reason", None) or "").strip() or None
+    ticket.follow_up_date = getattr(payload, "follow_up_date", None)
+    ticket.outcome_recorded_at = now
+    ticket.outcome_recorded_by = actor.id
     _add_event(
         db,
         ticket,
@@ -964,8 +1052,116 @@ def serialize_service_report(row: ServiceReport) -> dict[str, Any]:
     }
 
 
+def _current_snapshot(db: Session, report: ServiceReport) -> dict[str, Any]:
+    latest = db.scalar(
+        select(ServiceReportVersion)
+        .where(ServiceReportVersion.report_id == report.id)
+        .order_by(ServiceReportVersion.version.desc())
+    )
+    if latest is not None:
+        return latest.snapshot or {}
+    return report.snapshot or {}
+
+
+def serialize_service_report_version(row: ServiceReportVersion) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "report_id": row.report_id,
+        "version": row.version,
+        "amendment_reason": row.amendment_reason,
+        "created_by": row.created_by,
+        "created_at": row.created_at,
+    }
+
+
+def list_service_report_versions(db: Session, report: ServiceReport) -> list[ServiceReportVersion]:
+    return list(
+        db.scalars(
+            select(ServiceReportVersion)
+            .where(ServiceReportVersion.report_id == report.id)
+            .order_by(ServiceReportVersion.version)
+        ).all()
+    )
+
+
+def amend_service_report(
+    db: Session,
+    ticket: Ticket,
+    payload: ServiceReportAmendRequest,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> ServiceReport:
+    """Manager amendment (US-013): new version snapshot, same report number.
+
+    The issued snapshot is never rewritten: version 1 is backfilled from
+    the report row on first amendment, and the new version deep-copies the
+    current snapshot with any corrected completion notes. PDF fields reset
+    to pending for regeneration against the new version.
+    """
+    report = db.scalar(
+        select(ServiceReport)
+        .where(ServiceReport.ticket_id == ticket.id)
+        .with_for_update()
+    )
+    if report is None:
+        raise not_found("Service report")
+    versions = list_service_report_versions(db, report)
+    if not versions:
+        first = ServiceReportVersion(
+            report_id=report.id,
+            version=1,
+            snapshot=copy.deepcopy(report.snapshot or {}),
+            amendment_reason=None,
+            created_by=report.generated_by,
+        )
+        db.add(first)
+        db.flush()
+        versions = [first]
+    latest = versions[-1]
+    new_snapshot = copy.deepcopy(latest.snapshot or {})
+    if payload.completion_notes:
+        new_snapshot["completion_notes"] = payload.completion_notes.strip()
+    new_snapshot["amendment"] = {
+        "reason": payload.reason.strip(),
+        "amended_by": str(actor.id),
+        "amended_at": _now().isoformat(),
+    }
+    new_version = latest.version + 1
+    db.add(
+        ServiceReportVersion(
+            report_id=report.id,
+            version=new_version,
+            snapshot=new_snapshot,
+            amendment_reason=payload.reason.strip(),
+            created_by=actor.id,
+        )
+    )
+    report.version = new_version
+    report.pdf_status = "pending"
+    report.pdf_storage_key = None
+    report.pdf_sha256 = None
+    report.pdf_template_version = None
+    report.pdf_error_code = None
+    report.pdf_generated_at = None
+    db.flush()
+    audit.record(
+        db, entity="service_report", entity_id=report.id, action="report.amended",
+        actor_user_id=actor.id,
+        after={
+            "report_number": report.report_number,
+            "version": new_version,
+            "reason": payload.reason.strip(),
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(report)
+    return report
+
+
 def _build_report_pdf_data(db: Session, report: ServiceReport, settings) -> dict[str, Any]:
-    snapshot = report.snapshot or {}
+    snapshot = _current_snapshot(db, report)
     centre = db.get(Centre, uuid.UUID(snapshot["centre_id"])) if snapshot.get("centre_id") else None
     address_lines = list(snapshot.get("centre_address") or [])
     if not address_lines and centre is not None and centre.address is not None:

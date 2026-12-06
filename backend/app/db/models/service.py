@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
 )
 from sqlalchemy import Enum as SAEnum
@@ -104,6 +106,15 @@ class Ticket(TimestampMixin, Base):
     feedback_rating: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     feedback_text: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # US-013 close-job outcome (complete | incomplete | under_observation |
+    # parts_awaited). Non-complete outcomes keep the ticket open.
+    job_outcome: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
+    job_outcome_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    follow_up_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    outcome_recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome_recorded_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -178,6 +189,39 @@ class ServiceReport(Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     signed_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ServiceReportVersion(Base):
+    """Append-only snapshot versions of a service report (US-013).
+
+    Version 1 is backfilled from the report's original snapshot on first
+    amendment; each manager amendment adds a row. The report's own
+    ``snapshot`` column remains the originally issued snapshot.
+    """
+
+    __tablename__ = "service_report_versions"
+    __table_args__ = (
+        UniqueConstraint("report_id", "version", name="uq_service_report_versions_number"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    report_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("service_reports.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    snapshot: Mapped[dict] = mapped_column(JSONType, nullable=False)
+    amendment_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
 
 
 class VerificationCode(Base):

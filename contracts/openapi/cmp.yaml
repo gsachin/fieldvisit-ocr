@@ -33,7 +33,7 @@ info:
   x-anita-planned-surface:
   - /v1/tickets/{ticket_id}/close
   - customer-held delivery
-  x-anita-source-sha256: 42d46ef8d993980cb276f36d6cfef69af64f47ba936f0485146895d6b0edf700
+  x-anita-source-sha256: 152648dee0025a29da049d32001c977566cd987c358fa45ebb0514debca91f08
 paths:
   /v1/tickets/{ticket_id}/complete:
     post:
@@ -126,6 +126,39 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Get Ticket Service Report
+      tags:
+      - tickets
+  /v1/tickets/{ticket_id}/service-report/amend:
+    post:
+      operationId: amend_ticket_service_report_v1_tickets__ticket_id__service_report_amend_post
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceReportAmendRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceReportOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Amend Ticket Service Report
       tags:
       - tickets
   /v1/tickets/{ticket_id}/service-report/pdf:
@@ -242,6 +275,36 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Upload Signed Report Copy
+      tags:
+      - tickets
+  /v1/tickets/{ticket_id}/service-report/versions:
+    get:
+      operationId: list_ticket_service_report_versions_v1_tickets__ticket_id__service_report_versions_get
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ServiceReportVersionOut'
+                title: Response List Ticket Service Report Versions V1 Tickets  Ticket Id  Service Report Versions Get
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Ticket Service Report Versions
       tags:
       - tickets
   /v1/tickets/{ticket_id}/verification:
@@ -376,6 +439,25 @@ components:
           title: Shared At
       title: LocationOut
       type: object
+    ServiceReportAmendRequest:
+      additionalProperties: false
+      properties:
+        completion_notes:
+          anyOf:
+          - maxLength: 5000
+            minLength: 3
+            type: string
+          - type: 'null'
+          title: Completion Notes
+        reason:
+          maxLength: 500
+          minLength: 1
+          title: Reason
+          type: string
+      required:
+      - reason
+      title: ServiceReportAmendRequest
+      type: object
     ServiceReportOut:
       properties:
         created_at:
@@ -443,6 +525,40 @@ components:
           type: boolean
       title: ServiceReportPdfGenerateRequest
       type: object
+    ServiceReportVersionOut:
+      properties:
+        amendment_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Amendment Reason
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        created_by:
+          format: uuid
+          title: Created By
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        report_id:
+          format: uuid
+          title: Report Id
+          type: string
+        version:
+          title: Version
+          type: integer
+      required:
+      - id
+      - report_id
+      - version
+      - created_by
+      - created_at
+      title: ServiceReportVersionOut
+      type: object
     TicketCompleteRequest:
       additionalProperties: false
       properties:
@@ -451,6 +567,27 @@ components:
           minLength: 3
           title: Completion Notes
           type: string
+        follow_up_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Follow Up Date
+        outcome:
+          default: complete
+          enum:
+          - complete
+          - incomplete
+          - under_observation
+          - parts_awaited
+          title: Outcome
+          type: string
+        reason:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Reason
       required:
       - completion_notes
       title: TicketCompleteRequest
@@ -583,10 +720,26 @@ components:
           - type: string
           - type: 'null'
           title: Feedback Text
+        follow_up_date:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Follow Up Date
         id:
           format: uuid
           title: Id
           type: string
+        job_outcome:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Outcome
+        job_outcome_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Job Outcome Reason
         location:
           anyOf:
           - $ref: '#/components/schemas/LocationOut'
@@ -597,6 +750,12 @@ components:
             type: string
           - type: 'null'
           title: Manager User Id
+        outcome_recorded_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Outcome Recorded At
         service_type_code:
           anyOf:
           - type: string

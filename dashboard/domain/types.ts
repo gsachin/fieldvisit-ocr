@@ -209,6 +209,10 @@ export interface Ticket {
   manager_user_id: string | null;
   summary: string | null;
   completion_notes: string | null;
+  job_outcome: string | null;
+  job_outcome_reason: string | null;
+  follow_up_date: string | null;
+  outcome_recorded_at: string | null;
   feedback_rating: number | null;
   feedback_text: string | null;
   verification_status: string;

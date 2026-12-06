@@ -49,6 +49,7 @@ from app.db.models.master import (
 )
 from app.db.models.service import (
     ServiceReport,
+    ServiceReportVersion,
     ServiceType,
     Ticket,
     TicketEvent,
@@ -97,6 +98,7 @@ __all__ = [
     "NotificationOutbox",
     "Role",
     "ServiceReport",
+    "ServiceReportVersion",
     "ServiceType",
     "Submission",
     "Team",
