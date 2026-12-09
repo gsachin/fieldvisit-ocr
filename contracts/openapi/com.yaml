@@ -25,7 +25,7 @@ info:
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
   x-anita-planned-surface: []
-  x-anita-source-sha256: ca2e66bd03e5564d54701b66496b9a28ecbc076719a38f3727291d04fc3a1ec7
+  x-anita-source-sha256: b0fc30f1c23218997654cbce54d709f14ad7bf09197281dbc7b10dce665569ce
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:
@@ -193,6 +193,51 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Update Approval Rule
+      tags:
+      - commercial
+  /v1/commercial/approval-inbox:
+    get:
+      description: 'Sequence-ready approval steps the caller can decide now.
+
+
+        Mirrors the register''s actor scoping: a resolvable end user only
+
+        sees steps for their roles/delegations (never their own documents);
+
+        a pure workload caller sees every sequence-ready pending step.'
+      operationId: list_approval_inbox_v1_commercial_approval_inbox_get
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalInboxList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Approval Inbox
       tags:
       - commercial
   /v1/commercial/finance-export:
@@ -1137,6 +1182,106 @@ components:
       - ends_at
       - created_at
       title: ApprovalDelegationOut
+      type: object
+    ApprovalInboxItemOut:
+      properties:
+        approver_role:
+          title: Approver Role
+          type: string
+        batch:
+          title: Batch
+          type: integer
+        centre_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Name
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        delegated_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Delegated By
+        entity_id:
+          format: uuid
+          title: Entity Id
+          type: string
+        entity_status:
+          title: Entity Status
+          type: string
+        entity_type:
+          title: Entity Type
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        po_mismatch_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Po Mismatch Paise
+        po_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Po Number
+        po_value_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Po Value Paise
+        quotation_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Quotation Number
+        quotation_total_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Quotation Total Paise
+        sequence_no:
+          title: Sequence No
+          type: integer
+        ticket_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ticket Code
+        ticket_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Ticket Id
+      required:
+      - id
+      - entity_type
+      - entity_id
+      - entity_status
+      - batch
+      - sequence_no
+      - approver_role
+      - created_at
+      title: ApprovalInboxItemOut
+      type: object
+    ApprovalInboxList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ApprovalInboxItemOut'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      title: ApprovalInboxList
       type: object
     ApprovalRuleCreate:
       additionalProperties: false

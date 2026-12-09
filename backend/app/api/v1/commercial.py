@@ -19,6 +19,7 @@ from app.api.errors import AppError, conflict, forbidden
 from app.api_schemas.commercial import (
     ApprovalChainOut,
     ApprovalDecisionOut,
+    ApprovalInboxList,
     ApprovalDecisionRequest,
     ApprovalDelegationCreate,
     ApprovalDelegationOut,
@@ -726,6 +727,37 @@ def _ensure_admin(db: Session, auth: ClientAuth, actor) -> None:
         roles = _actor_roles(db, actor)
         if not (roles & {"master_data_admin", "system_admin"}):
             raise forbidden("Approval rule administration requires an admin role.")
+
+
+@router.get("/commercial/approval-inbox", response_model=ApprovalInboxList)
+def list_approval_inbox(
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None),
+):
+    """Sequence-ready approval steps the caller can decide now.
+
+    Mirrors the register's actor scoping: a resolvable end user only
+    sees steps for their roles/delegations (never their own documents);
+    a pure workload caller sees every sequence-ready pending step.
+    """
+    if auth.kind == "user":
+        assert auth.user is not None
+        actor = auth.user
+    else:
+        try:
+            actor = resolve_actor(request, db)
+        except AppError as exc:
+            if exc.code != "ACTOR_REQUIRED":
+                raise
+            actor = None
+    actor_roles = set(identity.role_codes(db, actor.id)) if actor else set()
+    items, next_cursor = commercial_service.list_approval_inbox(
+        db, actor=actor, actor_roles=actor_roles, limit=limit, cursor=cursor
+    )
+    return {"items": items, "next_cursor": next_cursor}
 
 
 @router.get("/approval-rules", response_model=list[ApprovalRuleOut])

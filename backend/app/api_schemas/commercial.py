@@ -511,6 +511,31 @@ class CommercialOutboxTypeCountOut(BaseModel):
     oldest_pending_at: datetime | None = None
 
 
+class ApprovalInboxItemOut(BaseModel):
+    id: UUID
+    entity_type: str
+    entity_id: UUID
+    entity_status: str
+    batch: int
+    sequence_no: int
+    approver_role: str
+    delegated_by: str | None = None
+    ticket_id: UUID | None = None
+    ticket_code: str | None = None
+    centre_name: str | None = None
+    quotation_number: str | None = None
+    quotation_total_paise: int | None = None
+    po_number: str | None = None
+    po_value_paise: int | None = None
+    po_mismatch_paise: int | None = None
+    created_at: datetime
+
+
+class ApprovalInboxList(BaseModel):
+    items: list[ApprovalInboxItemOut] = Field(default_factory=list)
+    next_cursor: str | None = None
+
+
 class CommercialOutboxReportOut(BaseModel):
     generated_at: datetime
     events_enabled: bool

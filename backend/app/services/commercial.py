@@ -2716,3 +2716,191 @@ def commercial_outbox_report(
         "oldest_pending_age_seconds": age_seconds,
         "types": [by_type[name] for name in sorted(by_type)],
     }
+
+
+# --- MOD-04 Slice C follow-on: approval inbox (dashboard/Android queues) ---
+
+
+def list_approval_inbox(
+    db: Session,
+    *,
+    actor: User | None,
+    actor_roles: set[str],
+    limit: int = 50,
+    cursor: str | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Pending approval steps the caller can decide *right now*.
+
+    Mirrors ``decide_approval`` exactly: only sequence-ready steps (no
+    earlier pending step in the batch), only steps whose role the actor
+    holds or has an active delegation for, and never the actor's own
+    quotation/PO (creator exclusion). With no actor (pure workload
+    caller) the role/creator filters drop away and every sequence-ready
+    pending step is returned — the operations view.
+    """
+    from sqlalchemy import and_, exists, or_
+    from sqlalchemy.orm import aliased
+
+    PoQuotation = aliased(Quotation)
+    moment = _now()
+
+    earlier = aliased(ApprovalDecision)
+    earlier_pending = exists(
+        select(earlier.id)
+        .where(
+            earlier.entity_type == ApprovalDecision.entity_type,
+            earlier.entity_id == ApprovalDecision.entity_id,
+            earlier.batch == ApprovalDecision.batch,
+            earlier.sequence_no < ApprovalDecision.sequence_no,
+            earlier.status == "pending",
+        )
+        .correlate(ApprovalDecision)
+    )
+
+    stmt = (
+        select(ApprovalDecision, Quotation, PurchaseOrder, PoQuotation, Ticket, Centre)
+        .outerjoin(
+            Quotation,
+            and_(
+                ApprovalDecision.entity_type == "quotation",
+                Quotation.id == ApprovalDecision.entity_id,
+            ),
+        )
+        .outerjoin(
+            PurchaseOrder,
+            and_(
+                ApprovalDecision.entity_type == "purchase_order",
+                PurchaseOrder.id == ApprovalDecision.entity_id,
+            ),
+        )
+        .outerjoin(PoQuotation, PoQuotation.id == PurchaseOrder.quotation_id)
+        .outerjoin(
+            Ticket,
+            Ticket.id == func.coalesce(Quotation.ticket_id, PoQuotation.ticket_id),
+        )
+        .outerjoin(
+            Centre,
+            Centre.id == func.coalesce(Quotation.centre_id, PoQuotation.centre_id),
+        )
+        .where(ApprovalDecision.status == "pending")
+        .where(~earlier_pending)
+        .order_by(ApprovalDecision.created_at.asc(), ApprovalDecision.id.asc())
+    )
+
+    if actor is not None:
+        active_delegation = exists(
+            select(ApprovalDelegation.id)
+            .where(
+                ApprovalDelegation.delegate_user_id == actor.id,
+                ApprovalDelegation.approver_role == ApprovalDecision.approver_role,
+                ApprovalDelegation.starts_at <= moment,
+                ApprovalDelegation.ends_at > moment,
+            )
+            .correlate(ApprovalDecision)
+        )
+        eligibility = [active_delegation]
+        if actor_roles:
+            eligibility.append(ApprovalDecision.approver_role.in_(actor_roles))
+        stmt = stmt.where(or_(*eligibility))
+        own_entity = or_(
+            and_(
+                ApprovalDecision.entity_type == "quotation",
+                or_(
+                    Quotation.engineer_id == actor.id,
+                    Quotation.created_by == actor.id,
+                ),
+            ),
+            and_(
+                ApprovalDecision.entity_type == "purchase_order",
+                or_(
+                    PurchaseOrder.created_by == actor.id,
+                    PoQuotation.engineer_id == actor.id,
+                    PoQuotation.created_by == actor.id,
+                ),
+            ),
+        )
+        stmt = stmt.where(~own_entity)
+
+    if cursor:
+        cursor_at, cursor_id = decode_cursor(cursor)
+        stmt = stmt.where(
+            or_(
+                ApprovalDecision.created_at > cursor_at,
+                and_(
+                    ApprovalDecision.created_at == cursor_at,
+                    ApprovalDecision.id > cursor_id,
+                ),
+            )
+        )
+
+    rows = db.execute(stmt.limit(limit + 1)).all()
+    has_more = len(rows) > limit
+    page = rows[:limit]
+
+    # Delegator display names for steps matched via delegation rather
+    # than a directly held role.
+    delegated_names: dict[str, str] = {}
+    if actor is not None:
+        needed_roles = {
+            decision.approver_role
+            for decision, *_ in page
+            if decision.approver_role not in actor_roles
+        }
+        if needed_roles:
+            delegations = db.scalars(
+                select(ApprovalDelegation)
+                .where(
+                    ApprovalDelegation.delegate_user_id == actor.id,
+                    ApprovalDelegation.approver_role.in_(needed_roles),
+                    ApprovalDelegation.starts_at <= moment,
+                    ApprovalDelegation.ends_at > moment,
+                )
+                .order_by(ApprovalDelegation.ends_at.desc())
+            ).all()
+            delegator_ids = {d.delegator_user_id for d in delegations}
+            names = {
+                user.id: user.name
+                for user in db.scalars(select(User).where(User.id.in_(delegator_ids))).all()
+            } if delegator_ids else {}
+            for delegation in delegations:
+                delegated_names.setdefault(
+                    delegation.approver_role,
+                    names.get(delegation.delegator_user_id, "Delegated"),
+                )
+
+    items: list[dict[str, Any]] = []
+    for decision, quotation_row, po_row, po_quotation_row, ticket_row, centre_row in page:
+        is_quotation = decision.entity_type == "quotation"
+        entity = quotation_row if is_quotation else po_row
+        quotation = quotation_row if is_quotation else po_quotation_row
+        items.append(
+            {
+                "id": decision.id,
+                "entity_type": decision.entity_type,
+                "entity_id": decision.entity_id,
+                "entity_status": entity.status if entity else "unknown",
+                "batch": decision.batch,
+                "sequence_no": decision.sequence_no,
+                "approver_role": decision.approver_role,
+                "delegated_by": delegated_names.get(decision.approver_role),
+                "ticket_id": ticket_row.id if ticket_row else None,
+                "ticket_code": ticket_row.code if ticket_row else None,
+                "centre_name": centre_row.centre_name if centre_row else None,
+                "quotation_number": quotation.number if quotation else None,
+                "quotation_total_paise": quotation.total_paise if quotation else None,
+                "po_number": None if is_quotation else (entity.po_number if entity else None),
+                "po_value_paise": None if is_quotation else (entity.value_paise if entity else None),
+                "po_mismatch_paise": (
+                    None
+                    if is_quotation or entity is None or quotation is None
+                    else entity.value_paise - quotation.total_paise
+                ),
+                "created_at": decision.created_at,
+            }
+        )
+    next_cursor = (
+        encode_cursor(page[-1][0].created_at, page[-1][0].id)
+        if has_more and page
+        else None
+    )
+    return items, next_cursor

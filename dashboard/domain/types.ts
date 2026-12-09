@@ -382,6 +382,31 @@ export interface FinanceExport {
   counts: FinanceExportCounts;
 }
 
+export interface ApprovalInboxItem {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  entity_status: string;
+  batch: number;
+  sequence_no: number;
+  approver_role: string;
+  delegated_by: string | null;
+  ticket_id: string | null;
+  ticket_code: string | null;
+  centre_name: string | null;
+  quotation_number: string | null;
+  quotation_total_paise: number | null;
+  po_number: string | null;
+  po_value_paise: number | null;
+  po_mismatch_paise: number | null;
+  created_at: string;
+}
+
+export interface ApprovalInboxList {
+  items: ApprovalInboxItem[];
+  next_cursor: string | null;
+}
+
 export interface CommercialOutboxTypeCount {
   event_type: string;
   pending: number;

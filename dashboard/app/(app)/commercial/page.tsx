@@ -81,6 +81,9 @@ export default async function CommercialRegisterPage({
         <Link className="inline-link" href="/commercial/finance-export">
           Finance export →
         </Link>
+        <Link className="inline-link" href="/commercial/approvals">
+          Approval inbox →
+        </Link>
         <div className="filters" aria-label="Filter quotations by status">
           {QUOTE_STATUSES.map((entry) => (
             <Link

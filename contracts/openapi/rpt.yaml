@@ -27,7 +27,7 @@ info:
   - /v1/reports
   - /v1/exports
   - /v1/catalogue/*
-  x-anita-source-sha256: ca2e66bd03e5564d54701b66496b9a28ecbc076719a38f3727291d04fc3a1ec7
+  x-anita-source-sha256: b0fc30f1c23218997654cbce54d709f14ad7bf09197281dbc7b10dce665569ce
 paths: {}
 components:
   securitySchemes:
