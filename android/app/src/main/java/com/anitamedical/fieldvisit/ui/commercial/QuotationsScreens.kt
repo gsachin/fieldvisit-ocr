@@ -1,0 +1,516 @@
+package com.anitamedical.fieldvisit.ui.commercial
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anitamedical.fieldvisit.data.QuotationOut
+import com.anitamedical.fieldvisit.ui.components.AnitaCard
+import com.anitamedical.fieldvisit.ui.components.AnitaTextField
+import com.anitamedical.fieldvisit.ui.components.AnitaTopBar
+import com.anitamedical.fieldvisit.ui.components.InfoRow
+import com.anitamedical.fieldvisit.ui.components.PrimaryButton
+import com.anitamedical.fieldvisit.ui.components.SecondaryButton
+import com.anitamedical.fieldvisit.ui.components.SectionLabel
+import com.anitamedical.fieldvisit.ui.components.StatusPill
+import com.anitamedical.fieldvisit.ui.components.Tone
+import com.anitamedical.fieldvisit.ui.components.WarningBanner
+import com.anitamedical.fieldvisit.util.formatTimestamp
+import java.text.NumberFormat
+import java.util.Locale
+
+internal fun commercialStatusLabel(status: String): String =
+    status.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+
+internal fun commercialTone(status: String): Tone = when (status) {
+    "accepted", "approved" -> Tone.Success
+    "rejected" -> Tone.Danger
+    "issued", "pending_approval" -> Tone.Warning
+    else -> Tone.Neutral
+}
+
+internal fun formatPaise(paise: Long): String {
+    val format = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
+    return format.format(paise / 100.0)
+}
+
+@Composable
+fun TicketQuotationsScreen(
+    ticketId: String,
+    viewModel: CommercialViewModel,
+    onBack: () -> Unit,
+    onNewQuotation: () -> Unit,
+    onOpenQuotation: (String) -> Unit,
+) {
+    val state by viewModel.ticketQuotations.collectAsStateWithLifecycle()
+
+    LaunchedEffect(ticketId) {
+        viewModel.loadTicketQuotations(ticketId)
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            AnitaTopBar(
+                title = "Quotations",
+                subtitle = "Commercial documents for this visit",
+                onBack = onBack,
+            )
+        },
+    ) { padding ->
+        when {
+            state.loading && state.items.isEmpty() -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+            state.error != null && state.items.isEmpty() -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(20.dp),
+            ) {
+                WarningBanner(state.error.orEmpty())
+                TextButton(onClick = { viewModel.loadTicketQuotations(ticketId) }) {
+                    Text("Try again")
+                }
+            }
+            else -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (state.items.isEmpty()) {
+                    item {
+                        AnitaCard {
+                            Text(
+                                text = "No quotations for this visit yet. " +
+                                    "Create a draft, issue it to the customer, and " +
+                                    "record their acceptance before asking for a PO.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                items(state.items, key = { it.id }) { item ->
+                    AnitaCard(modifier = Modifier.clickable { onOpenQuotation(item.id) }) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = item.number ?: "Draft",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            StatusPill(
+                                commercialStatusLabel(item.status),
+                                tone = commercialTone(item.status),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        InfoRow("Total (incl. tax)", formatPaise(item.totalPaise))
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = listOfNotNull(
+                                item.poNumber?.let { "PO $it" },
+                                item.poStatus?.let { commercialStatusLabel(it) },
+                                if (item.mismatchPaise != null && item.mismatchPaise != 0L) {
+                                    "Δ ${formatPaise(kotlin.math.abs(item.mismatchPaise))}"
+                                } else {
+                                    null
+                                },
+                                "v${item.version}",
+                            ).joinToString(" · ").ifBlank { "No PO yet" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                item {
+                    PrimaryButton(
+                        text = "New quotation",
+                        onClick = onNewQuotation,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QuotationDetailScreen(
+    quotationId: String,
+    viewModel: CommercialViewModel,
+    onBack: () -> Unit,
+    onEdit: (String) -> Unit,
+    onCapturePurchaseOrder: (String) -> Unit,
+    onViewPurchaseOrder: (String) -> Unit,
+    onAmended: (String) -> Unit,
+) {
+    val state by viewModel.quotationDetail.collectAsStateWithLifecycle()
+    var rejectReason by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(quotationId) {
+        viewModel.loadQuotation(quotationId)
+    }
+    LaunchedEffect(state.amended?.id) {
+        state.amended?.let { amended ->
+            viewModel.consumeAmended()
+            onAmended(amended.id)
+        }
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            AnitaTopBar(
+                title = state.quotation?.number ?: "Quotation",
+                subtitle = commercialStatusLabel(state.quotation?.status ?: "Loading"),
+                onBack = onBack,
+            )
+        },
+    ) { padding ->
+        val quotation = state.quotation
+        when {
+            state.loading && quotation == null -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+            quotation == null -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(20.dp),
+            ) {
+                WarningBanner(state.error ?: "The quotation could not be loaded.")
+                TextButton(onClick = { viewModel.loadQuotation(quotationId) }) {
+                    Text("Try again")
+                }
+            }
+            else -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    AnitaCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = quotation.number ?: "Draft quotation",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            StatusPill(
+                                commercialStatusLabel(quotation.status),
+                                tone = commercialTone(quotation.status),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        InfoRow("Taxable value", formatPaise(quotation.taxablePaise))
+                        Spacer(Modifier.height(6.dp))
+                        InfoRow(
+                            "CGST + SGST",
+                            formatPaise(quotation.cgstPaise + quotation.sgstPaise),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        InfoRow("IGST", formatPaise(quotation.igstPaise))
+                        Spacer(Modifier.height(6.dp))
+                        InfoRow("Tax total", formatPaise(quotation.taxPaise))
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Total ${formatPaise(quotation.totalPaise)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        InfoRow("Version", "v${quotation.version}")
+                        quotation.issuedAt?.let {
+                            Spacer(Modifier.height(6.dp))
+                            InfoRow("Issued", formatTimestamp(it))
+                        }
+                        quotation.validUntil?.let {
+                            Spacer(Modifier.height(6.dp))
+                            InfoRow("Valid until", it)
+                        }
+                        quotation.placeOfSupplyStateCode?.let {
+                            Spacer(Modifier.height(6.dp))
+                            InfoRow("Place of supply (state code)", it)
+                        }
+                        quotation.customerGstin?.let {
+                            Spacer(Modifier.height(6.dp))
+                            InfoRow("Customer GSTIN", it)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        InfoRow("PDF", commercialStatusLabel(quotation.pdfStatus))
+                    }
+                }
+
+                if (quotation.lines.isNotEmpty()) {
+                    item {
+                        AnitaCard {
+                            SectionLabel("Lines")
+                            Spacer(Modifier.height(8.dp))
+                            quotation.lines.forEach { line ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = line.description,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = listOfNotNull(
+                                                "${formatQuantity(line.quantity)} ${line.unit ?: ""}".trim(),
+                                                "× ${formatPaise(line.ratePaise)}",
+                                                line.hsnSac?.let { "HSN/SAC $it" },
+                                                "GST ${bpToPercentText(line.gstRateBp)}%",
+                                            ).joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Text(
+                                        text = formatPaise(line.lineTotalPaise),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                                Spacer(Modifier.height(10.dp))
+                            }
+                            Text(
+                                text = "Line amounts exclude tax; totals above include GST as calculated on the server.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                state.approvals?.let { chain ->
+                    if (chain.items.isNotEmpty()) {
+                        item {
+                            AnitaCard {
+                                SectionLabel("Approval")
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Waiting for ${chain.items.firstOrNull { it.status == "pending" }?.approverRole?.replace('_', ' ') ?: "approval"}.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                chain.items.forEach { decision ->
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = "Step ${decision.sequenceNo}: " +
+                                            "${decision.approverRole.replace('_', ' ')} — ${decision.status}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                state.message?.let { message ->
+                    item { Text(message, color = MaterialTheme.colorScheme.primary) }
+                }
+                state.error?.let { message ->
+                    item { WarningBanner(message) }
+                }
+
+                quotationActions(
+                    quotation = quotation,
+                    registerPoId = state.registerItem?.purchaseOrderId,
+                    saving = state.savingAction,
+                    rejectReason = rejectReason,
+                    onRejectReasonChange = { rejectReason = it },
+                    onIssue = { viewModel.issueQuotation(quotation.id) },
+                    onAccept = { viewModel.acceptQuotation(quotation.id) },
+                    onReject = { viewModel.rejectQuotation(quotation.id, rejectReason) },
+                    onAmend = { viewModel.amendQuotation(quotation.id) },
+                    onEdit = { onEdit(quotation.id) },
+                    onCapturePo = { onCapturePurchaseOrder(quotation.id) },
+                    onViewPo = { poId -> onViewPurchaseOrder(poId) },
+                )
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.quotationActions(
+    quotation: QuotationOut,
+    registerPoId: String?,
+    saving: Boolean,
+    rejectReason: String,
+    onRejectReasonChange: (String) -> Unit,
+    onIssue: () -> Unit,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+    onAmend: () -> Unit,
+    onEdit: () -> Unit,
+    onCapturePo: () -> Unit,
+    onViewPo: (String) -> Unit,
+) {
+    when (quotation.status) {
+        "draft" -> {
+            item {
+                PrimaryButton(
+                    text = "Issue quotation",
+                    onClick = onIssue,
+                    loading = saving,
+                )
+            }
+            item {
+                SecondaryButton(
+                    text = "Edit draft lines",
+                    onClick = onEdit,
+                    enabled = !saving,
+                )
+            }
+            item {
+                Text(
+                    text = "Issuing fixes the totals and assigns the quotation number. " +
+                        "Taxable lines need an HSN/SAC first.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        "issued" -> {
+            item {
+                PrimaryButton(
+                    text = "Record customer acceptance",
+                    onClick = onAccept,
+                    loading = saving,
+                )
+            }
+            item {
+                SecondaryButton(
+                    text = "Capture customer PO",
+                    onClick = onCapturePo,
+                    enabled = !saving,
+                )
+            }
+            item {
+                AnitaCard {
+                    SectionLabel("Reject quotation")
+                    Spacer(Modifier.height(8.dp))
+                    AnitaTextField(
+                        value = rejectReason,
+                        onValueChange = onRejectReasonChange,
+                        label = "Reason (optional)",
+                        singleLine = false,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(
+                        text = "Reject quotation",
+                        onClick = onReject,
+                        enabled = !saving,
+                    )
+                }
+            }
+            item {
+                SecondaryButton(
+                    text = "Amend (new version)",
+                    onClick = onAmend,
+                    enabled = !saving,
+                )
+            }
+        }
+        "accepted" -> {
+            if (registerPoId != null) {
+                item {
+                    PrimaryButton(
+                        text = "View purchase order",
+                        onClick = { onViewPo(registerPoId) },
+                    )
+                }
+            } else {
+                item {
+                    PrimaryButton(
+                        text = "Capture customer PO",
+                        onClick = onCapturePo,
+                    )
+                }
+            }
+            item {
+                SecondaryButton(
+                    text = "Amend (new version)",
+                    onClick = onAmend,
+                    enabled = !saving,
+                )
+            }
+        }
+        "pending_approval" -> {
+            item {
+                AnitaCard {
+                    Text(
+                        text = "This quotation is waiting for manager approval. " +
+                            "It can be issued once the approval completes.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        "rejected", "expired" -> {
+            item {
+                PrimaryButton(
+                    text = "Amend (new version)",
+                    onClick = onAmend,
+                    loading = saving,
+                )
+            }
+            item {
+                Text(
+                    text = "Amending creates a new draft version; this record stays as history.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}

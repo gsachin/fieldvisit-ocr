@@ -200,6 +200,11 @@ data class MaterialOut(
     val unit: String,
     val active: Boolean = true,
     @SerialName("default_stock_location") val defaultStockLocation: String? = null,
+    @SerialName("unit_price_minor") val unitPriceMinor: Int = 0,
+    @SerialName("hsn_sac") val hsnSac: String? = null,
+    @SerialName("gst_rate_bp") val gstRateBp: Int? = null,
+    @SerialName("part_number") val partNumber: String? = null,
+    val barcode: String? = null,
 )
 
 @Serializable
@@ -326,6 +331,7 @@ data class ProblemBody(
     val detail: String? = null,
     val code: String? = null,
     val title: String? = null,
+    val fields: List<Map<String, String>> = emptyList(),
     @SerialName("missing_fields") val missingFields: List<String> = emptyList(),
 )
 
@@ -395,6 +401,9 @@ data class QuotationOut(
     @SerialName("valid_until") val validUntil: String? = null,
     val version: Int = 1,
     @SerialName("issued_at") val issuedAt: String? = null,
+    @SerialName("pdf_status") val pdfStatus: String = "not_generated",
+    @SerialName("pdf_template_version") val pdfTemplateVersion: String? = null,
+    @SerialName("pdf_generated_at") val pdfGeneratedAt: String? = null,
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("updated_at") val updatedAt: String = "",
     val lines: List<QuotationLineOut> = emptyList(),
@@ -591,4 +600,51 @@ data class ApprovalDelegationOut(
 @Serializable
 data class ReleaseReverseRequest(
     val reason: String? = null,
+)
+
+// MOD-04 Android screens: draft edit, reject, and the ticket-scoped
+// register view (the only list surface the API exposes for quotations).
+
+@Serializable
+data class QuotationUpdateRequest(
+    val lines: List<QuotationLineIn>? = null,
+    @SerialName("valid_until") val validUntil: String? = null,
+    val terms: String? = null,
+    @SerialName("customer_gstin") val customerGstin: String? = null,
+)
+
+@Serializable
+data class QuotationStatusRequest(
+    val reason: String? = null,
+)
+
+@Serializable
+data class CommercialRegisterItemOut(
+    val id: String,
+    val number: String? = null,
+    @SerialName("ticket_id") val ticketId: String,
+    @SerialName("ticket_code") val ticketCode: String? = null,
+    @SerialName("centre_id") val centreId: String,
+    @SerialName("centre_name") val centreName: String? = null,
+    @SerialName("crm_id") val crmId: String? = null,
+    @SerialName("engineer_id") val engineerId: String = "",
+    val status: String = "",
+    @SerialName("total_paise") val totalPaise: Long = 0,
+    @SerialName("tax_paise") val taxPaise: Long = 0,
+    @SerialName("pdf_status") val pdfStatus: String = "not_generated",
+    val version: Int = 1,
+    @SerialName("issued_at") val issuedAt: String? = null,
+    @SerialName("valid_until") val validUntil: String? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("purchase_order_id") val purchaseOrderId: String? = null,
+    @SerialName("po_number") val poNumber: String? = null,
+    @SerialName("po_status") val poStatus: String? = null,
+    @SerialName("po_value_paise") val poValuePaise: Long? = null,
+    @SerialName("mismatch_paise") val mismatchPaise: Long? = null,
+)
+
+@Serializable
+data class CommercialRegisterList(
+    val items: List<CommercialRegisterItemOut> = emptyList(),
+    @SerialName("next_cursor") val nextCursor: String? = null,
 )

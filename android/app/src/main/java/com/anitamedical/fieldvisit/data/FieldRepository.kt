@@ -272,6 +272,33 @@ class FieldRepository(
     suspend fun quotation(quotationId: String): QuotationOut =
         api.quotation(quotationId)
 
+    suspend fun updateQuotation(
+        quotationId: String,
+        body: QuotationUpdateRequest,
+    ): QuotationOut = api.updateQuotation(
+        quotationId = quotationId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = body,
+    )
+
+    suspend fun rejectQuotation(
+        quotationId: String,
+        reason: String? = null,
+    ): QuotationOut = api.rejectQuotation(
+        quotationId = quotationId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = QuotationStatusRequest(reason = reason?.trim()?.takeIf { it.isNotBlank() }),
+    )
+
+    suspend fun amendQuotation(quotationId: String): QuotationOut = api.amendQuotation(
+        quotationId = quotationId,
+        idempotencyKey = UUID.randomUUID().toString(),
+    )
+
+    /** Quotations for one ticket (register is the only list surface). */
+    suspend fun quotationsForTicket(ticketId: String): List<CommercialRegisterItemOut> =
+        api.commercialRegister(ticketId = ticketId, limit = 50).items
+
     suspend fun issueQuotation(quotationId: String): QuotationOut =
         api.issueQuotation(
             quotationId = quotationId,

@@ -764,6 +764,7 @@ fun TicketDetailScreen(
     onAddMaterial: () -> Unit,
     onCompleteVisit: () -> Unit,
     onViewServiceReport: () -> Unit,
+    onOpenQuotations: () -> Unit,
     viewModel: ServiceViewModel,
 ) {
     val state by viewModel.ticketDetail.collectAsStateWithLifecycle()
@@ -903,6 +904,25 @@ fun TicketDetailScreen(
                             text = "Complete visit",
                             onClick = onCompleteVisit,
                         )
+                    }
+                }
+
+                if (ticket.status in setOf("approved", "in_progress", "completed")) {
+                    item {
+                        AnitaCard {
+                            SectionLabel("Commercial")
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Quotations and the customer PO for this visit.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            SecondaryButton(
+                                text = "View quotations",
+                                onClick = onOpenQuotations,
+                            )
+                        }
                     }
                 }
 

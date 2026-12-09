@@ -202,6 +202,32 @@ interface FieldApi {
     @GET("v1/quotations/{id}")
     suspend fun quotation(@Path("id") quotationId: String): QuotationOut
 
+    @PATCH("v1/quotations/{id}")
+    suspend fun updateQuotation(
+        @Path("id") quotationId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: QuotationUpdateRequest,
+    ): QuotationOut
+
+    @POST("v1/quotations/{id}/reject")
+    suspend fun rejectQuotation(
+        @Path("id") quotationId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: QuotationStatusRequest,
+    ): QuotationOut
+
+    @POST("v1/quotations/{id}/amend")
+    suspend fun amendQuotation(
+        @Path("id") quotationId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+    ): QuotationOut
+
+    @GET("v1/commercial/register")
+    suspend fun commercialRegister(
+        @Query("ticket_id") ticketId: String? = null,
+        @Query("limit") limit: Int = 50,
+    ): CommercialRegisterList
+
     @POST("v1/quotations/{id}/issue")
     suspend fun issueQuotation(
         @Path("id") quotationId: String,

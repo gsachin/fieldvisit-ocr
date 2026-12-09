@@ -25,6 +25,12 @@ import com.anitamedical.fieldvisit.ui.auth.LoginScreen
 import com.anitamedical.fieldvisit.ui.capture.CaptureScreen
 import com.anitamedical.fieldvisit.ui.centre.CentreDraftViewModel
 import com.anitamedical.fieldvisit.ui.centre.CentreReviewScreen
+import com.anitamedical.fieldvisit.ui.commercial.CommercialViewModel
+import com.anitamedical.fieldvisit.ui.commercial.PurchaseOrderDetailScreen
+import com.anitamedical.fieldvisit.ui.commercial.PurchaseOrderFormScreen
+import com.anitamedical.fieldvisit.ui.commercial.QuotationDetailScreen
+import com.anitamedical.fieldvisit.ui.commercial.QuotationFormScreen
+import com.anitamedical.fieldvisit.ui.commercial.TicketQuotationsScreen
 import com.anitamedical.fieldvisit.ui.completion.CompletionScreen
 import com.anitamedical.fieldvisit.ui.completion.CompletionViewModel
 import com.anitamedical.fieldvisit.ui.equipment.EquipmentDraftViewModel
@@ -53,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private val materialViewModel: MaterialViewModel by viewModels()
     private val completionViewModel: CompletionViewModel by viewModels()
     private val serviceReportViewModel: ServiceReportViewModel by viewModels()
+    private val commercialViewModel: CommercialViewModel by viewModels()
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -96,6 +103,7 @@ class MainActivity : ComponentActivity() {
                                 materialViewModel = materialViewModel,
                                 completionViewModel = completionViewModel,
                                 serviceReportViewModel = serviceReportViewModel,
+                                commercialViewModel = commercialViewModel,
                             )
                         }
                     }
@@ -124,6 +132,7 @@ private fun FieldNavHost(
     materialViewModel: MaterialViewModel,
     completionViewModel: CompletionViewModel,
     serviceReportViewModel: ServiceReportViewModel,
+    commercialViewModel: CommercialViewModel,
 ) {
     val navController = rememberNavController()
     val uiState by draftViewModel.uiState.collectAsStateWithLifecycle()
@@ -284,7 +293,97 @@ private fun FieldNavHost(
                 onViewServiceReport = {
                     navController.navigate("ticket/$ticketId/service-report")
                 },
+                onOpenQuotations = {
+                    navController.navigate("ticket/$ticketId/quotations")
+                },
                 viewModel = serviceViewModel,
+            )
+        }
+        composable("ticket/{ticketId}/quotations") { backStackEntry ->
+            val ticketId = backStackEntry.arguments?.getString("ticketId").orEmpty()
+            TicketQuotationsScreen(
+                ticketId = ticketId,
+                viewModel = commercialViewModel,
+                onBack = { navController.popBackStack() },
+                onNewQuotation = {
+                    navController.navigate("ticket/$ticketId/quotations/new")
+                },
+                onOpenQuotation = { quotationId ->
+                    navController.navigate("quotation/$quotationId")
+                },
+            )
+        }
+        composable("ticket/{ticketId}/quotations/new") { backStackEntry ->
+            val ticketId = backStackEntry.arguments?.getString("ticketId").orEmpty()
+            QuotationFormScreen(
+                ticketId = ticketId,
+                quotationId = null,
+                viewModel = commercialViewModel,
+                onBack = { navController.popBackStack() },
+                onSaved = { quotationId ->
+                    navController.navigate("quotation/$quotationId") {
+                        popUpTo("ticket/$ticketId/quotations") { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable("quotation/{quotationId}") { backStackEntry ->
+            val quotationId = backStackEntry.arguments?.getString("quotationId").orEmpty()
+            QuotationDetailScreen(
+                quotationId = quotationId,
+                viewModel = commercialViewModel,
+                onBack = { navController.popBackStack() },
+                onEdit = { id ->
+                    navController.navigate("quotation/$id/edit")
+                },
+                onCapturePurchaseOrder = { id ->
+                    navController.navigate("quotation/$id/purchase-order/new")
+                },
+                onViewPurchaseOrder = { poId ->
+                    navController.navigate("purchase-order/$poId")
+                },
+                onAmended = { newId ->
+                    navController.navigate("quotation/$newId") {
+                        popUpTo("quotation/$quotationId") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable("quotation/{quotationId}/edit") { backStackEntry ->
+            val quotationId = backStackEntry.arguments?.getString("quotationId").orEmpty()
+            QuotationFormScreen(
+                ticketId = null,
+                quotationId = quotationId,
+                viewModel = commercialViewModel,
+                onBack = { navController.popBackStack() },
+                onSaved = {
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable("quotation/{quotationId}/purchase-order/new") { backStackEntry ->
+            val quotationId = backStackEntry.arguments?.getString("quotationId").orEmpty()
+            PurchaseOrderFormScreen(
+                quotationId = quotationId,
+                viewModel = commercialViewModel,
+                onBack = { navController.popBackStack() },
+                onCreated = { poId ->
+                    navController.navigate("purchase-order/$poId") {
+                        popUpTo("quotation/$quotationId") { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable("purchase-order/{poId}") { backStackEntry ->
+            val poId = backStackEntry.arguments?.getString("poId").orEmpty()
+            PurchaseOrderDetailScreen(
+                poId = poId,
+                isApprover = isApprover,
+                viewModel = commercialViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
         composable("ticket/{ticketId}/service-report") { backStackEntry ->

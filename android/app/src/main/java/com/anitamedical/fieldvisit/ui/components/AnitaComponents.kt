@@ -27,6 +27,9 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +43,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +63,10 @@ import com.anitamedical.fieldvisit.db.SyncState
 import com.anitamedical.fieldvisit.db.VisitEntity
 import com.anitamedical.fieldvisit.core.ui.theme.LocalAnitaColors
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -591,3 +602,77 @@ fun MultiValueField(
         }
     }
 }
+
+/**
+ * Date field backed by the Material date picker. [valueIso] is an ISO
+ * `yyyy-MM-dd` date or null; selection reports the same format so the
+ * backend date fields (valid_until, follow_up_date, po_date) round-trip.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AnitaDateField(
+    label: String,
+    valueIso: String?,
+    onValueChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    optional: Boolean = false,
+) {
+    var showPicker by remember { mutableStateOf(false) }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = label + if (optional) " (optional)" else "",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(6.dp))
+        SecondaryButton(
+            text = valueIso?.let { formatIsoDate(it) } ?: "Choose date",
+            onClick = { showPicker = true },
+        )
+        if (valueIso != null && optional) {
+            TextButton(onClick = { onValueChange(null) }) {
+                Text("Clear date")
+            }
+        }
+    }
+    if (showPicker) {
+        val initialMillis = valueIso?.let { iso ->
+            runCatching {
+                LocalDate.parse(iso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrNull()
+        }
+        val dateState = rememberDatePickerState(
+            initialSelectedDateMillis = initialMillis,
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        dateState.selectedDateMillis?.let { millis ->
+                            onValueChange(
+                                Instant.ofEpochMilli(millis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toString(),
+                            )
+                        }
+                        showPicker = false
+                    },
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) { Text("Cancel") }
+            },
+        ) {
+            DatePicker(state = dateState)
+        }
+    }
+}
+
+private fun formatIsoDate(iso: String): String =
+    runCatching {
+        LocalDate.parse(iso).format(
+            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()),
+        )
+    }.getOrDefault(iso)
