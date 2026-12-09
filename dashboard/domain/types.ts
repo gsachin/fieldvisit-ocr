@@ -307,6 +307,100 @@ export interface CommercialRegisterList {
   next_cursor: string | null;
 }
 
+export interface FinanceExportQuotationRow {
+  quotation_id: string;
+  number: string | null;
+  ticket_id: string;
+  ticket_code: string | null;
+  centre_id: string;
+  centre_name: string | null;
+  customer_gstin: string | null;
+  centre_gstin: string | null;
+  place_of_supply_state_code: string | null;
+  status: string;
+  currency: string;
+  version: number;
+  subtotal_paise: number;
+  discount_paise: number;
+  taxable_paise: number;
+  cgst_paise: number;
+  sgst_paise: number;
+  igst_paise: number;
+  tax_paise: number;
+  total_paise: number;
+  issued_at: string | null;
+  created_at: string;
+}
+
+export interface FinanceExportPurchaseOrderRow {
+  po_id: string;
+  po_number: string;
+  quotation_id: string;
+  quotation_number: string | null;
+  ticket_id: string;
+  centre_id: string;
+  centre_name: string | null;
+  gstin: string | null;
+  status: string;
+  value_paise: number;
+  quotation_total_paise: number;
+  mismatch_paise: number;
+  po_date: string | null;
+  approved_at: string | null;
+}
+
+export interface FinanceExportReleaseRow {
+  release_id: string;
+  quotation_id: string;
+  quotation_number: string | null;
+  purchase_order_id: string | null;
+  po_number: string | null;
+  quotation_line_id: string;
+  ticket_id: string;
+  material_id: string;
+  material_code: string | null;
+  quantity: number;
+  status: string;
+  exception_type: string | null;
+  reversal_of_id: string | null;
+  released_at: string;
+}
+
+export interface FinanceExportCounts {
+  quotations: number;
+  purchase_orders: number;
+  parts_releases: number;
+}
+
+export interface FinanceExport {
+  from_date: string | null;
+  to_date: string | null;
+  generated_at: string;
+  quotations: FinanceExportQuotationRow[];
+  purchase_orders: FinanceExportPurchaseOrderRow[];
+  parts_releases: FinanceExportReleaseRow[];
+  counts: FinanceExportCounts;
+}
+
+export interface CommercialOutboxTypeCount {
+  event_type: string;
+  pending: number;
+  published: number;
+  failed: number;
+  oldest_pending_at: string | null;
+}
+
+export interface CommercialOutboxReport {
+  generated_at: string;
+  events_enabled: boolean;
+  pending_total: number;
+  published_total: number;
+  failed_total: number;
+  oldest_pending_at: string | null;
+  oldest_pending_age_seconds: number | null;
+  types: CommercialOutboxTypeCount[];
+}
+
 export interface ServiceReport {
   id: string;
   report_number: string;

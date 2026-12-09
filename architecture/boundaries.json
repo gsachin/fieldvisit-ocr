@@ -193,6 +193,8 @@
       ["app/(app)/tickets/page.tsx", "infrastructure/auth"],
       ["app/(app)/commercial/page.tsx", "infrastructure/api"],
       ["app/(app)/commercial/page.tsx", "infrastructure/auth"],
+      ["app/(app)/commercial/finance-export/page.tsx", "infrastructure/api"],
+      ["app/(app)/commercial/finance-export/page.tsx", "infrastructure/auth"],
       ["app/login/actions.ts", "infrastructure/api"],
       ["app/login/actions.ts", "infrastructure/auth"],
       ["app/login/actions.ts", "infrastructure/oidc"],

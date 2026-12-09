@@ -203,13 +203,20 @@ export async function fetchAttachmentContent(id: string): Promise<Response> {
   return response;
 }
 
-export async function fetchServiceReportFile(path: string): Promise<Response> {
+export async function fetchBinaryFile(
+  path: string,
+  actorId?: string,
+): Promise<Response> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: await headers(),
+    headers: await headers(actorId),
     cache: "no-store",
   });
   if (!response.ok) throw await toApiError(response);
   return response;
+}
+
+export async function fetchServiceReportFile(path: string): Promise<Response> {
+  return fetchBinaryFile(path);
 }
 
 export async function apiUploadForm<T>(

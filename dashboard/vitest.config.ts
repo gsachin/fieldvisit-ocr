@@ -7,6 +7,7 @@ export default defineConfig({
       "domain/**/*.test.ts",
       "application/**/*.test.ts",
       "infrastructure/**/*.test.ts",
+      "lib/**/*.test.ts",
     ],
   },
 });

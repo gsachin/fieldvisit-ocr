@@ -78,6 +78,9 @@ export default async function CommercialRegisterPage({
       />
 
       <div className="queue-toolbar">
+        <Link className="inline-link" href="/commercial/finance-export">
+          Finance export →
+        </Link>
         <div className="filters" aria-label="Filter quotations by status">
           {QUOTE_STATUSES.map((entry) => (
             <Link
