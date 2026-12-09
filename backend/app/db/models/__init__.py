@@ -37,6 +37,7 @@ from app.db.models.enums import (
     TicketStatus,
     UserStatus,
 )
+from app.db.models.finance import ExternalRef
 from app.db.models.identity import Role, Team, TeamMember, User, UserRole
 from app.db.models.intake import Attachment, Submission
 from app.db.models.inventory import InventoryTransaction, Material
@@ -92,6 +93,7 @@ __all__ = [
     "QuotationNumberCounter",
     "Equipment",
     "EquipmentModel",
+    "ExternalRef",
     "IdempotencyKey",
     "InventoryTransaction",
     "Material",

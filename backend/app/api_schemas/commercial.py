@@ -420,3 +420,103 @@ class ReleaseReverseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: str | None = Field(default=None, max_length=500)
+
+
+# --- MOD-07 Phase 0: finance handoff export + outbox report ---
+# Read-only COM facts for manual finance entry/reconciliation. Rows carry
+# stable Anita ids as the future ERP-CONN mapping keys; deliberately no
+# invoice/payment fields anywhere (ADR-014).
+
+
+class FinanceExportQuotationOut(BaseModel):
+    quotation_id: UUID
+    number: str | None = None
+    ticket_id: UUID
+    ticket_code: str | None = None
+    centre_id: UUID
+    centre_name: str | None = None
+    customer_gstin: str | None = None
+    centre_gstin: str | None = None
+    place_of_supply_state_code: str | None = None
+    status: str
+    currency: str
+    version: int
+    subtotal_paise: int
+    discount_paise: int
+    taxable_paise: int
+    cgst_paise: int
+    sgst_paise: int
+    igst_paise: int
+    tax_paise: int
+    total_paise: int
+    issued_at: datetime | None = None
+    created_at: datetime
+
+
+class FinanceExportPurchaseOrderOut(BaseModel):
+    po_id: UUID
+    po_number: str
+    quotation_id: UUID
+    quotation_number: str | None = None
+    ticket_id: UUID
+    centre_id: UUID
+    centre_name: str | None = None
+    gstin: str | None = None
+    status: str
+    value_paise: int
+    quotation_total_paise: int
+    mismatch_paise: int
+    po_date: date | None = None
+    approved_at: datetime | None = None
+
+
+class FinanceExportReleaseOut(BaseModel):
+    release_id: UUID
+    quotation_id: UUID
+    quotation_number: str | None = None
+    purchase_order_id: UUID | None = None
+    po_number: str | None = None
+    quotation_line_id: UUID
+    ticket_id: UUID
+    material_id: UUID
+    material_code: str | None = None
+    quantity: Decimal
+    status: str
+    exception_type: str | None = None
+    reversal_of_id: UUID | None = None
+    released_at: datetime
+
+
+class FinanceExportCountsOut(BaseModel):
+    quotations: int
+    purchase_orders: int
+    parts_releases: int
+
+
+class FinanceExportOut(BaseModel):
+    from_date: date | None = None
+    to_date: date | None = None
+    generated_at: datetime
+    quotations: list[FinanceExportQuotationOut] = Field(default_factory=list)
+    purchase_orders: list[FinanceExportPurchaseOrderOut] = Field(default_factory=list)
+    parts_releases: list[FinanceExportReleaseOut] = Field(default_factory=list)
+    counts: FinanceExportCountsOut
+
+
+class CommercialOutboxTypeCountOut(BaseModel):
+    event_type: str
+    pending: int
+    published: int
+    failed: int = 0
+    oldest_pending_at: datetime | None = None
+
+
+class CommercialOutboxReportOut(BaseModel):
+    generated_at: datetime
+    events_enabled: bool
+    pending_total: int
+    published_total: int
+    failed_total: int = 0
+    oldest_pending_at: datetime | None = None
+    oldest_pending_age_seconds: int | None = None
+    types: list[CommercialOutboxTypeCountOut] = Field(default_factory=list)

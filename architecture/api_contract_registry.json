@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "152648dee0025a29da049d32001c977566cd987c358fa45ebb0514debca91f08",
+    "sha256": "ca2e66bd03e5564d54701b66496b9a28ecbc076719a38f3727291d04fc3a1ec7",
     "openapi": "3.1.0",
-    "operation_count": 90,
-    "path_count": 73,
+    "operation_count": 92,
+    "path_count": 75,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -433,6 +433,8 @@
         "POST /v1/quotations/{quotation_id}/send",
         "GET /v1/quotations/{quotation_id}/deliveries",
         "GET /v1/commercial/register",
+        "GET /v1/commercial/finance-export",
+        "GET /v1/commercial/outbox-report",
         "GET /v1/approval-rules",
         "POST /v1/approval-rules",
         "PATCH /v1/approval-rules/{rule_id}",

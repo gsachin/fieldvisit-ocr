@@ -152,6 +152,43 @@ def test_init_db_does_not_reset_an_existing_admin_password(cli_env, monkeypatch)
     assert not auth_service.verify_password("second-password-123", users[0].password_hash)
 
 
+def test_commercial_outbox_report_cli(cli_env, capsys):
+    assert main(["init-db"]) == 0
+
+    from app.db.models import CommercialOutboxEvent
+
+    engine = create_engine(f"sqlite:///{cli_env}")
+    try:
+        with Session(engine) as session:
+            session.add(
+                CommercialOutboxEvent(
+                    event_type="quotation.issued",
+                    ordering_key="quote-1",
+                    payload={"type": "quotation.issued", "data": {}},
+                    status="pending",
+                )
+            )
+            session.add(
+                CommercialOutboxEvent(
+                    event_type="quotation.issued",
+                    ordering_key="quote-2",
+                    payload={"type": "quotation.issued", "data": {}},
+                    status="published",
+                )
+            )
+            session.commit()
+    finally:
+        engine.dispose()
+
+    assert main(["commercial-outbox-report"]) == 0
+    out = capsys.readouterr().out
+    assert "events_enabled=false" in out
+    assert "pending=1" in out
+    assert "published=1" in out
+    assert "quotation.issued pending=1 published=1" in out
+    assert "oldest_pending=" in out
+
+
 def test_init_db_rejects_a_short_admin_password_without_creating_the_user(cli_env):
     result = main(
         [

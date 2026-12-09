@@ -827,6 +827,49 @@ def _dispatch_commercial_events(args: argparse.Namespace) -> int:
         engine.dispose()
 
 
+def _commercial_outbox_report(args: argparse.Namespace) -> int:
+    """Visibility over pending commercial outbox facts (MOD-07 Phase 0).
+
+    Read-only: counts by event type/status and the oldest pending row's
+    age, so operations can see finance-earmarked facts accumulate while
+    publication stays D-03 gated. Publishes nothing.
+    """
+    settings = Settings()
+    engine = build_engine(settings)
+    try:
+        if settings.auto_create_tables:
+            create_schema(engine)
+        factory = build_session_factory(engine)
+        with factory() as db:
+            report = commercial_service.commercial_outbox_report(db, settings=settings)
+        enabled = "true" if report["events_enabled"] else "false"
+        print(f"Commercial outbox report (events_enabled={enabled})")
+        print(
+            f"pending={report['pending_total']} "
+            f"published={report['published_total']} "
+            f"failed={report['failed_total']}"
+        )
+        oldest = report["oldest_pending_at"]
+        if oldest is not None:
+            print(
+                f"oldest_pending={oldest.isoformat()} "
+                f"age_seconds={report['oldest_pending_age_seconds']}"
+            )
+        else:
+            print("oldest_pending=none")
+        for entry in report["types"]:
+            line = (
+                f"{entry['event_type']} pending={entry['pending']} "
+                f"published={entry['published']} failed={entry['failed']}"
+            )
+            if entry["oldest_pending_at"] is not None:
+                line += f" oldest_pending={entry['oldest_pending_at'].isoformat()}"
+            print(line)
+        return 0
+    finally:
+        engine.dispose()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Anita field service administration")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -913,6 +956,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Maximum pending events to publish in this run.",
     )
     dispatch_events.set_defaults(func=_dispatch_commercial_events)
+
+    outbox_report = subparsers.add_parser(
+        "commercial-outbox-report",
+        help="Report commercial outbox counts and pending age (MOD-07 Phase 0).",
+    )
+    outbox_report.set_defaults(func=_commercial_outbox_report)
 
     break_glass = subparsers.add_parser(
         "break-glass-admin",

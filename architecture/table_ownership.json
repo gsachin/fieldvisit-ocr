@@ -228,6 +228,15 @@
       "notes": "Equipment CRM ID and serial; contract/software fields later."
     },
     {
+      "table": "external_refs",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "COM",
+      "notes": "Generic Anita-to-external finance mapping bridge (MOD-07 Phase 0, empty-but-owned; ERP-CONN writes in Phase 1). References with provenance only — no invoice/payment entities in Anita (ADR-014)."
+    },
+    {
       "table": "idempotency_keys",
       "service": "AUD",
       "steward": "Platform",

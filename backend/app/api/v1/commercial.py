@@ -8,7 +8,13 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
-from app.api.deps import TICKET_APPROVER_ROLES, ClientAuth, require_client, resolve_actor
+from app.api.deps import (
+    APPROVER_ROLES,
+    TICKET_APPROVER_ROLES,
+    ClientAuth,
+    require_client,
+    resolve_actor,
+)
 from app.api.errors import AppError, conflict, forbidden
 from app.api_schemas.commercial import (
     ApprovalChainOut,
@@ -20,7 +26,9 @@ from app.api_schemas.commercial import (
     ApprovalRuleOut,
     ApprovalRuleUpdate,
     CommercialDeliveryEventList,
+    CommercialOutboxReportOut,
     CommercialRegisterList,
+    FinanceExportOut,
     CommercialReleaseCreate,
     CommercialReleaseOut,
     PartsReleaseList,
@@ -42,6 +50,7 @@ from app.api_schemas.commercial import (
 from app.db.models import Ticket
 from app.db.models.enums import RoleCode, TicketStatus
 from app.db.session import get_db
+from app.services import audit
 from app.services import commercial as commercial_service
 from app.services import identity, tickets as ticket_service
 
@@ -614,6 +623,95 @@ def commercial_register(
         cursor=cursor,
     )
     return {"items": items, "next_cursor": next_cursor}
+
+
+# --- MOD-07 Phase 0: finance handoff export + outbox report ----------------
+
+
+def _ensure_finance_reader(db: Session, auth: ClientAuth, request: Request):
+    """Finance exports expose GSTINs and amounts across all tickets, so
+    they are gated to manager/admin roles (or a pure workload caller with
+    no end-user actor — the Phase 1 ERP-CONN automation path). When an
+    end-user actor is resolvable (user token, or present-both BFF), the
+    role gate applies to that actor."""
+    if auth.kind == "user":
+        assert auth.user is not None
+        actor = auth.user
+    else:
+        try:
+            actor = resolve_actor(request, db)
+        except AppError as exc:
+            if exc.code == "ACTOR_REQUIRED":
+                return None
+            raise
+    roles = set(identity.role_codes(db, actor.id))
+    if not (roles & APPROVER_ROLES):
+        raise forbidden("Finance exports require a manager or admin role.")
+    return actor
+
+
+@router.get("/commercial/finance-export", response_model=FinanceExportOut)
+def finance_export(
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+    from_date: date | None = Query(default=None, alias="from"),
+    to_date: date | None = Query(default=None, alias="to"),
+    export_format: str = Query(default="json", alias="format"),
+):
+    if export_format not in {"json", "csv"}:
+        raise AppError(
+            422, "VALIDATION_FAILED", "Unknown export format.",
+            title="Validation failed",
+            fields=[{"field": "format", "message": "Use json or csv."}],
+        )
+    if from_date is not None and to_date is not None and from_date > to_date:
+        raise AppError(
+            422, "VALIDATION_FAILED", "The export window is inverted.",
+            title="Validation failed",
+            fields=[{"field": "from", "message": "from must be on or before to."}],
+        )
+    actor = _ensure_finance_reader(db, auth, request)
+    export = commercial_service.build_finance_export(
+        db, from_date=from_date, to_date=to_date
+    )
+    audit.record(
+        db,
+        entity="commercial_finance_export",
+        entity_id=actor.id if actor is not None else uuid.UUID(int=0),
+        action="finance_exported",
+        actor_user_id=actor.id if actor is not None else None,
+        after={
+            "format": export_format,
+            "from": from_date.isoformat() if from_date else None,
+            "to": to_date.isoformat() if to_date else None,
+            "counts": export["counts"],
+        },
+        request_id=getattr(request.state, "request_id", None),
+    )
+    db.commit()
+    if export_format == "csv":
+        content = commercial_service.build_finance_export_csv(export)
+        filename = (
+            f"finance-export-{from_date or 'start'}-{to_date or 'end'}.csv"
+        )
+        return Response(
+            content=content,
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    return export
+
+
+@router.get("/commercial/outbox-report", response_model=CommercialOutboxReportOut)
+def commercial_outbox_report(
+    request: Request,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    _ensure_finance_reader(db, auth, request)
+    settings = request.app.state.settings
+    return commercial_service.commercial_outbox_report(db, settings=settings)
 
 
 # --- MOD-04 Slice C: configurable approvals, release reversal --------------

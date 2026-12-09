@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -2386,3 +2388,331 @@ def list_commercial_register(
         )
     next_cursor = encode_cursor(page[-1][0].created_at, page[-1][0].id) if has_more and page else None
     return items, next_cursor
+
+
+# --- MOD-07 Phase 0: finance handoff export + outbox report ---
+# Read-only COM facts for manual finance entry/reconciliation (docs/sdlc/28).
+# No invoice/payment fields are created anywhere (ADR-014); rows carry the
+# stable Anita ids that Phase 1 ERP-CONN mapping will use as keys.
+
+FINANCE_EXPORT_QUOTATION_STATUSES = ("issued", "accepted")
+FINANCE_EXPORT_ROW_LIMIT = 10_000
+
+FINANCE_EXPORT_CSV_COLUMNS = [
+    "record_type",
+    "anita_id",
+    "number",
+    "ticket_id",
+    "ticket_code",
+    "centre_id",
+    "centre_name",
+    "customer_gstin",
+    "centre_gstin",
+    "place_of_supply_state_code",
+    "status",
+    "currency",
+    "taxable_paise",
+    "cgst_paise",
+    "sgst_paise",
+    "igst_paise",
+    "tax_paise",
+    "total_paise",
+    "value_paise",
+    "po_number",
+    "purchase_order_id",
+    "quotation_id",
+    "quotation_number",
+    "material_id",
+    "material_code",
+    "quantity",
+    "exception_type",
+    "event_at",
+]
+
+
+def _finance_window(
+    from_date: date | None, to_date: date | None
+) -> tuple[datetime | None, datetime | None]:
+    """Inclusive date window as [start, end) UTC bounds (either may be open)."""
+    start = (
+        datetime(from_date.year, from_date.month, from_date.day, tzinfo=timezone.utc)
+        if from_date is not None
+        else None
+    )
+    end = (
+        datetime(to_date.year, to_date.month, to_date.day, tzinfo=timezone.utc)
+        + timedelta(days=1)
+        if to_date is not None
+        else None
+    )
+    return start, end
+
+
+def _bounded_export_rows(rows: list, label: str) -> list:
+    if len(rows) > FINANCE_EXPORT_ROW_LIMIT:
+        raise validation_error(
+            f"The finance export exceeds {FINANCE_EXPORT_ROW_LIMIT} {label} rows.",
+            fields=[
+                {
+                    "field": "to",
+                    "message": "Narrow the date range and export again.",
+                }
+            ],
+            allowed_actions=["narrow_export_window"],
+        )
+    return rows
+
+
+def build_finance_export(
+    db: Session,
+    *,
+    from_date: date | None = None,
+    to_date: date | None = None,
+) -> dict[str, Any]:
+    """Finance-ready facts in the window: issued/accepted quotations,
+    approved POs and non-blocked parts releases (approved + reversal rows;
+    reversals net off via ``reversal_of_id``). Amounts stay in paise, the
+    COM convention; finance converts at entry."""
+    start, end = _finance_window(from_date, to_date)
+
+    quotation_stmt = (
+        select(Quotation, Ticket, Centre)
+        .join(Ticket, Ticket.id == Quotation.ticket_id)
+        .join(Centre, Centre.id == Quotation.centre_id)
+        .where(Quotation.status.in_(FINANCE_EXPORT_QUOTATION_STATUSES))
+        .order_by(Quotation.issued_at, Quotation.id)
+        .limit(FINANCE_EXPORT_ROW_LIMIT + 1)
+    )
+    if start is not None:
+        quotation_stmt = quotation_stmt.where(Quotation.issued_at >= start)
+    if end is not None:
+        quotation_stmt = quotation_stmt.where(Quotation.issued_at < end)
+    quotations = [
+        {
+            "quotation_id": row.Quotation.id,
+            "number": row.Quotation.number,
+            "ticket_id": row.Quotation.ticket_id,
+            "ticket_code": row.Ticket.code if row.Ticket else None,
+            "centre_id": row.Quotation.centre_id,
+            "centre_name": row.Centre.centre_name if row.Centre else None,
+            "customer_gstin": row.Quotation.customer_gstin,
+            "centre_gstin": row.Centre.gstin if row.Centre else None,
+            "place_of_supply_state_code": row.Quotation.place_of_supply_state_code,
+            "status": row.Quotation.status,
+            "currency": row.Quotation.currency,
+            "version": row.Quotation.version,
+            "subtotal_paise": row.Quotation.subtotal_paise,
+            "discount_paise": row.Quotation.discount_paise,
+            "taxable_paise": row.Quotation.taxable_paise,
+            "cgst_paise": row.Quotation.cgst_paise,
+            "sgst_paise": row.Quotation.sgst_paise,
+            "igst_paise": row.Quotation.igst_paise,
+            "tax_paise": row.Quotation.tax_paise,
+            "total_paise": row.Quotation.total_paise,
+            "issued_at": row.Quotation.issued_at,
+            "created_at": row.Quotation.created_at,
+        }
+        for row in db.execute(quotation_stmt).all()
+    ]
+    _bounded_export_rows(quotations, "quotation")
+
+    po_stmt = (
+        select(PurchaseOrder, Quotation, Centre)
+        .join(Quotation, Quotation.id == PurchaseOrder.quotation_id)
+        .join(Centre, Centre.id == Quotation.centre_id)
+        .where(PurchaseOrder.status == "approved")
+        .order_by(PurchaseOrder.approved_at, PurchaseOrder.id)
+        .limit(FINANCE_EXPORT_ROW_LIMIT + 1)
+    )
+    if start is not None:
+        po_stmt = po_stmt.where(PurchaseOrder.approved_at >= start)
+    if end is not None:
+        po_stmt = po_stmt.where(PurchaseOrder.approved_at < end)
+    purchase_orders = [
+        {
+            "po_id": row.PurchaseOrder.id,
+            "po_number": row.PurchaseOrder.po_number,
+            "quotation_id": row.PurchaseOrder.quotation_id,
+            "quotation_number": row.Quotation.number,
+            "ticket_id": row.Quotation.ticket_id,
+            "centre_id": row.Quotation.centre_id,
+            "centre_name": row.Centre.centre_name if row.Centre else None,
+            "gstin": row.PurchaseOrder.gstin,
+            "status": row.PurchaseOrder.status,
+            "value_paise": row.PurchaseOrder.value_paise,
+            "quotation_total_paise": row.Quotation.total_paise,
+            "mismatch_paise": row.PurchaseOrder.value_paise - row.Quotation.total_paise,
+            "po_date": row.PurchaseOrder.po_date,
+            "approved_at": row.PurchaseOrder.approved_at,
+        }
+        for row in db.execute(po_stmt).all()
+    ]
+    _bounded_export_rows(purchase_orders, "purchase order")
+
+    release_stmt = (
+        select(PartsRelease, Quotation, PurchaseOrder, Material)
+        .join(Quotation, Quotation.id == PartsRelease.quotation_id)
+        .outerjoin(PurchaseOrder, PurchaseOrder.id == PartsRelease.purchase_order_id)
+        .join(Material, Material.id == PartsRelease.material_id)
+        .where(PartsRelease.status != "blocked")
+        .order_by(PartsRelease.released_at, PartsRelease.id)
+        .limit(FINANCE_EXPORT_ROW_LIMIT + 1)
+    )
+    if start is not None:
+        release_stmt = release_stmt.where(PartsRelease.released_at >= start)
+    if end is not None:
+        release_stmt = release_stmt.where(PartsRelease.released_at < end)
+    parts_releases = [
+        {
+            "release_id": row.PartsRelease.id,
+            "quotation_id": row.PartsRelease.quotation_id,
+            "quotation_number": row.Quotation.number,
+            "purchase_order_id": row.PartsRelease.purchase_order_id,
+            "po_number": row.PurchaseOrder.po_number if row.PurchaseOrder else None,
+            "quotation_line_id": row.PartsRelease.quotation_line_id,
+            "ticket_id": row.PartsRelease.ticket_id,
+            "material_id": row.PartsRelease.material_id,
+            "material_code": row.Material.code if row.Material else None,
+            "quantity": row.PartsRelease.quantity,
+            "status": row.PartsRelease.status,
+            "exception_type": row.PartsRelease.exception_type,
+            "reversal_of_id": row.PartsRelease.reversal_of_id,
+            "released_at": row.PartsRelease.released_at,
+        }
+        for row in db.execute(release_stmt).all()
+    ]
+    _bounded_export_rows(parts_releases, "parts release")
+
+    return {
+        "from_date": from_date,
+        "to_date": to_date,
+        "generated_at": _now(),
+        "quotations": quotations,
+        "purchase_orders": purchase_orders,
+        "parts_releases": parts_releases,
+        "counts": {
+            "quotations": len(quotations),
+            "purchase_orders": len(purchase_orders),
+            "parts_releases": len(parts_releases),
+        },
+    }
+
+
+def _csv_value(value: Any) -> Any:
+    if isinstance(value, datetime):
+        moment = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        return _iso_z(moment)
+    return value
+
+
+def build_finance_export_csv(export: dict[str, Any]) -> str:
+    """One CSV with a ``record_type`` discriminator (quotation /
+    purchase_order / parts_release) and union columns; finance filters by
+    type in a spreadsheet. ``event_at`` is issued_at / approved_at /
+    released_at per section."""
+    output = io.StringIO()
+    writer = csv.DictWriter(
+        output,
+        fieldnames=FINANCE_EXPORT_CSV_COLUMNS,
+        extrasaction="ignore",
+        lineterminator="\n",
+    )
+    writer.writeheader()
+    for row in export["quotations"]:
+        writer.writerow(
+            {
+                **row,
+                "record_type": "quotation",
+                "anita_id": row["quotation_id"],
+                "event_at": _csv_value(row["issued_at"]),
+            }
+        )
+    for row in export["purchase_orders"]:
+        writer.writerow(
+            {
+                **row,
+                "record_type": "purchase_order",
+                "anita_id": row["po_id"],
+                "number": row["po_number"],
+                "customer_gstin": row["gstin"],
+                "event_at": _csv_value(row["approved_at"]),
+            }
+        )
+    for row in export["parts_releases"]:
+        writer.writerow(
+            {
+                **row,
+                "record_type": "parts_release",
+                "anita_id": row["release_id"],
+                "event_at": _csv_value(row["released_at"]),
+            }
+        )
+    return output.getvalue()
+
+
+def commercial_outbox_report(
+    db: Session, *, settings, now: datetime | None = None
+) -> dict[str, Any]:
+    """Counts by event type/status plus pending age — admin/CLI/API
+    visibility over the Slice C outbox while publication stays D-03
+    gated. Read-only; publishes nothing."""
+    moment = now or _now()
+    grouped = db.execute(
+        select(
+            CommercialOutboxEvent.event_type,
+            CommercialOutboxEvent.status,
+            func.count(),
+            func.min(CommercialOutboxEvent.created_at),
+        ).group_by(
+            CommercialOutboxEvent.event_type, CommercialOutboxEvent.status
+        )
+    ).all()
+
+    by_type: dict[str, dict[str, Any]] = {}
+    pending_total = 0
+    published_total = 0
+    failed_total = 0
+    oldest_pending_at: datetime | None = None
+    for event_type, status, count, oldest in grouped:
+        entry = by_type.setdefault(
+            event_type,
+            {
+                "event_type": event_type,
+                "pending": 0,
+                "published": 0,
+                "failed": 0,
+                "oldest_pending_at": None,
+            },
+        )
+        if status == "pending":
+            entry["pending"] = int(count)
+            entry["oldest_pending_at"] = oldest
+            pending_total += int(count)
+            if oldest is not None and (
+                oldest_pending_at is None or oldest < oldest_pending_at
+            ):
+                oldest_pending_at = oldest
+        elif status == "published":
+            entry["published"] = int(count)
+            published_total += int(count)
+        elif status == "failed":
+            entry["failed"] = int(count)
+            failed_total += int(count)
+
+    age_seconds: int | None = None
+    if oldest_pending_at is not None:
+        oldest = oldest_pending_at
+        if oldest.tzinfo is None:
+            oldest = oldest.replace(tzinfo=timezone.utc)
+        age_seconds = max(0, int((moment - oldest).total_seconds()))
+
+    return {
+        "generated_at": moment,
+        "events_enabled": bool(getattr(settings, "commercial_events_enabled", False)),
+        "pending_total": pending_total,
+        "published_total": published_total,
+        "failed_total": failed_total,
+        "oldest_pending_at": oldest_pending_at,
+        "oldest_pending_age_seconds": age_seconds,
+        "types": [by_type[name] for name in sorted(by_type)],
+    }
