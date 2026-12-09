@@ -16,4 +16,13 @@
 
 **Verification 2026-12-06:** backend **265 passed** (261 prior + 4 new in `tests/test_service_report_pdf.py`: completion auto-generation + streamed download + snapshot enrichment, pre-completion 404, renderer-failure pending→regenerate recovery, signed-copy upload/download with pipeline SHA); `scripts/tests` **131 passed**; OpenAPI strict PASS after regeneration; backend boundary unchanged (same 4 pre-existing — PDF lifecycle lives in `tickets.py` on its existing audit edge); dashboard boundary PASS; dashboard production build PASS, vitest 15 passed, lint clean.
 
-**Still open:** D-03 approved Appendix-I template sign-off (layout swap = template version bump, issued PDFs keep their stamped version), report reissue/versioning workflow beyond regeneration (manager amendments are US-013 scope), Android in-app PDF viewing.
+**Still open:** D-03 approved Appendix-I template sign-off (layout swap = template version bump, issued PDFs keep their stamped version), report reissue/versioning workflow beyond regeneration (manager amendments are US-013 scope), Android in-app PDF viewing (landed in the Android follow-ons below).
+
+## Android follow-on (2026-12-09)
+
+Closes the Android deferrals for US-012 — first the in-app viewer (recorded with US-013 in `30-us013-close-job-outcomes.md`), then signed-copy upload:
+
+- **Viewer:** `ServiceReportScreen` (ticket detail → View service report): report/PDF metadata, Generate PDF when not ready, PDF bytes downloaded via the shared OkHttp client and rendered page-by-page with the framework `PdfRenderer`, "Open in PDF app" FileProvider fallback.
+- **Signed-copy upload:** document picker (`OpenDocument`, images + PDF) → cache copy preserving extension → `POST /v1/tickets/{id}/service-report/signed-copy` multipart through the same evidence pipeline (AV/CDR/dedupe, `allow_completed_ticket` server-side). Replace semantics match the dashboard. Backend problem detail (scanner/CDR refusals) surfaces verbatim.
+
+**Verification 2026-12-09:** Android `:app:testDebugUnitTest` **54 passed** (upload MIME-by-extension cases) and `:app:assembleDebug` **BUILD SUCCESSFUL**; no backend/contract changes.

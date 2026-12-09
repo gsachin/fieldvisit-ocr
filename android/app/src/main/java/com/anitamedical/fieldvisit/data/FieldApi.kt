@@ -186,6 +186,14 @@ interface FieldApi {
         @Body body: ServiceReportPdfGenerateRequest,
     ): ServiceReportOut
 
+    @Multipart
+    @POST("v1/tickets/{id}/service-report/signed-copy")
+    suspend fun uploadSignedReportCopy(
+        @Path("id") ticketId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Part file: MultipartBody.Part,
+    ): ServiceReportOut
+
     @POST("v1/tickets/{id}/feedback")
     suspend fun ticketFeedback(
         @Path("id") ticketId: String,

@@ -2,6 +2,8 @@ package com.anitamedical.fieldvisit.ui.report
 
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +48,7 @@ import com.anitamedical.fieldvisit.ui.components.PrimaryButton
 import com.anitamedical.fieldvisit.ui.components.SecondaryButton
 import com.anitamedical.fieldvisit.ui.components.SectionLabel
 import com.anitamedical.fieldvisit.ui.components.WarningBanner
+import com.anitamedical.fieldvisit.util.copyEvidenceToCache
 import com.anitamedical.fieldvisit.util.formatTimestamp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +77,20 @@ fun ServiceReportScreen(
     var rendering by remember { mutableStateOf(false) }
     var renderError by remember { mutableStateOf<String?>(null) }
     var openError by remember { mutableStateOf<String?>(null) }
+    var pickerError by remember { mutableStateOf<String?>(null) }
+
+    val signedCopyPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val path = copyEvidenceToCache(context, uri)
+        if (path == null) {
+            pickerError = "Could not read that file. Try another scan or PDF."
+        } else {
+            pickerError = null
+            viewModel.uploadSignedCopy(ticketId, path)
+        }
+    }
 
     LaunchedEffect(ticketId) {
         viewModel.clear()
@@ -162,6 +179,54 @@ fun ServiceReportScreen(
             ) {
                 item {
                     ServiceReportMetadataCard(report)
+                }
+
+                item {
+                    AnitaCard {
+                        SectionLabel("Signed customer copy")
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = report.signedUploadedAt?.let { uploaded ->
+                                "Signed copy uploaded ${formatTimestamp(uploaded)}."
+                            } ?: "No signed copy on file yet. Upload the customer's signed scan or PDF.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        pickerError?.let { message ->
+                            Spacer(Modifier.height(8.dp))
+                            WarningBanner(message)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        SecondaryButton(
+                            text = when {
+                                state.uploadingSignedCopy -> "Uploading…"
+                                report.signedUploadedAt != null -> "Replace signed copy"
+                                else -> "Upload signed copy"
+                            },
+                            onClick = {
+                                signedCopyPicker.launch(
+                                    arrayOf("image/*", "application/pdf"),
+                                )
+                            },
+                            enabled = !state.uploadingSignedCopy,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "The file goes through the same virus and content checks as other evidence.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                state.message?.let { message ->
+                    item {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
 
                 state.error?.let { message ->

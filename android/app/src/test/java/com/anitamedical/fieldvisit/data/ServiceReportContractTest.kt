@@ -41,6 +41,15 @@ class ServiceReportContractTest {
     }
 
     @Test
+    fun uploadMimeTypeByExtension() {
+        assertEquals("image/png", uploadMimeType("scan.PNG"))
+        assertEquals("image/webp", uploadMimeType("photo.webp"))
+        assertEquals("application/pdf", uploadMimeType("signed-copy.pdf"))
+        assertEquals("image/jpeg", uploadMimeType("photo.jpg"))
+        assertEquals("image/jpeg", uploadMimeType("photo"))
+    }
+
+    @Test
     fun pdfHeaderSniffing() {
         assertTrue("%PDF-1.7\nbody".toByteArray().isPdf())
         assertFalse("{}".toByteArray().isPdf())

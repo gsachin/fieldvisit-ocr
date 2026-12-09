@@ -27,4 +27,4 @@ Closes the Android deferrals from US-012 (report PDF viewer) and US-013 (outcome
 
 **Verification 2026-12-09:** Android `:app:testDebugUnitTest` **45 passed** (9 new: outcome validation matrix mirroring the backend gates, outcome request encoding incl. null omission for `complete`, recorded-outcome decoding, `ServiceReportOut` decoding, PDF header sniffing) and `:app:assembleDebug` **BUILD SUCCESSFUL**. Android lint shows only the 2 pre-existing `windowLightNavigationBar` errors in `themes.xml` (untouched by this change).
 
-**Still open:** signed-copy upload remains dashboard-only (the Android viewer is read-only); per-version PDF retention as above.
+**Still open:** per-version PDF retention as above. (Signed-copy upload on Android has since landed — see `29-us012-service-report-pdf.md` Android follow-on.)

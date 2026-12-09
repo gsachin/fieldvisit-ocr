@@ -10,6 +10,15 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
+/** Upload MIME type by file extension (evidence pipeline re-sniffs content). */
+internal fun uploadMimeType(fileName: String): String =
+    when (fileName.substringAfterLast('.', "").lowercase()) {
+        "png" -> "image/png"
+        "webp" -> "image/webp"
+        "pdf" -> "application/pdf"
+        else -> "image/jpeg"
+    }
+
 class FieldRepository(
     private val api: FieldApi,
     private val settings: SettingsRepository,
@@ -190,13 +199,7 @@ class FieldRepository(
     ): AttachmentOut {
         val file = File(imagePath)
         check(file.exists()) { "The selected image is no longer on the device." }
-        val mime = when (file.extension.lowercase()) {
-            "png" -> "image/png"
-            "webp" -> "image/webp"
-            "pdf" -> "application/pdf"
-            else -> "image/jpeg"
-        }
-        val body = file.asRequestBody(mime.toMediaType())
+        val body = file.asRequestBody(uploadMimeType(file.name).toMediaType())
         val part = MultipartBody.Part.createFormData("file", file.name, body)
         return api.uploadTicketAttachment(
             ticketId = ticketId,
@@ -253,6 +256,22 @@ class FieldRepository(
 
     suspend fun downloadServiceReportPdf(ticketId: String): ByteArray =
         downloadFile("v1/tickets/$ticketId/service-report/pdf")
+
+    /** Signed customer report copy (US-012) through the evidence pipeline. */
+    suspend fun uploadSignedReportCopy(
+        ticketId: String,
+        filePath: String,
+    ): ServiceReportOut {
+        val file = File(filePath)
+        check(file.exists()) { "The selected file is no longer on the device." }
+        val body = file.asRequestBody(uploadMimeType(file.name).toMediaType())
+        val part = MultipartBody.Part.createFormData("file", file.name, body)
+        return api.uploadSignedReportCopy(
+            ticketId = ticketId,
+            idempotencyKey = UUID.randomUUID().toString(),
+            file = part,
+        )
+    }
 
     suspend fun submitFeedback(
         ticketId: String,
