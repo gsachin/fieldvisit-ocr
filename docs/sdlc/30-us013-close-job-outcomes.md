@@ -14,4 +14,17 @@
 
 **Verification 2026-12-06:** backend **269 passed** (265 prior + 4 new in `tests/test_close_job_outcomes.py`: parts-awaited reason gate + open-ticket recording with no report created, under-observation follow-up gate, incomplete reason gate + completed-ticket conflict, amendment versioning/number stability/PDF regeneration with engineer 403); `scripts/tests` **131 passed**; OpenAPI strict PASS 0/0; backend boundary unchanged (same 4 pre-existing); dashboard boundary PASS, production build PASS, vitest 15 passed, lint clean.
 
-**Deviations / still open:** Android outcome-picker UI deferred (API + dashboard landed; engineers currently record outcomes via API/dash­board managers); per-version PDF files are not retained (PDF always reflects the current version — original PDF bytes are superseded on amendment, snapshots/history retained); `ticket.completed` event-family publication remains D-03/D-07-gated as before.
+**Deviations / still open:** Android outcome-picker UI deferred at the time (API + dashboard landed, since implemented below; engineers currently record outcomes via API/dash­board managers); per-version PDF files are not retained (PDF always reflects the current version — original PDF bytes are superseded on amendment, snapshots/history retained); `ticket.completed` event-family publication remains D-03/D-07-gated as before.
+
+## Android follow-on (2026-12-09)
+
+Closes the Android deferrals from US-012 (report PDF viewer) and US-013 (outcome picker), with no backend or contract changes:
+
+| Area | Change |
+|---|---|
+| Outcome picker | Completion screen gains a "Visit outcome" radio card (Job completed / Parts awaited / Under observation / Incomplete). Reason is required for parts_awaited/incomplete and a follow-up date (Material date picker, optional for parts_awaited) for under_observation — client validation mirrors the backend rules exactly. Evidence and owner-verification cards are hidden for non-complete outcomes (the server bypasses the gate and the ticket stays open); the primary action reads "Record outcome". `TicketCompleteRequest` sends `outcome`/`reason`/`follow_up_date` (nulls omitted); `TicketOut` decodes `job_outcome*`/`follow_up_date`/`outcome_recorded_at`, shown on ticket detail with a `ticket.outcome_recorded` history label |
+| Service-report viewer | New report screen (from ticket detail on completed tickets): report metadata (number, version, PDF status/template, generated, signed-copy state), Generate PDF when not ready, and the PDF itself rendered in-app page-by-page via the framework `PdfRenderer` (no new dependency). PDF bytes download through the shared OkHttp client (endpoint/bearer/refresh interceptors, storage-redirect following, `%PDF` validation, problem+json detail surfaced on errors). "Open in PDF app" fallback via FileProvider (`cache/reports`) when rendering or the external viewer fails |
+
+**Verification 2026-12-09:** Android `:app:testDebugUnitTest` **45 passed** (9 new: outcome validation matrix mirroring the backend gates, outcome request encoding incl. null omission for `complete`, recorded-outcome decoding, `ServiceReportOut` decoding, PDF header sniffing) and `:app:assembleDebug` **BUILD SUCCESSFUL**. Android lint shows only the 2 pre-existing `windowLightNavigationBar` errors in `themes.xml` (untouched by this change).
+
+**Still open:** signed-copy upload remains dashboard-only (the Android viewer is read-only); per-version PDF retention as above.

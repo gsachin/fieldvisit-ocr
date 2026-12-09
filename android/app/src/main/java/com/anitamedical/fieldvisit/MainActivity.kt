@@ -32,6 +32,8 @@ import com.anitamedical.fieldvisit.ui.home.FieldHomeScreen
 import com.anitamedical.fieldvisit.ui.inventory.MaterialScreen
 import com.anitamedical.fieldvisit.ui.inventory.MaterialViewModel
 import com.anitamedical.fieldvisit.ui.proposals.ProposalsScreen
+import com.anitamedical.fieldvisit.ui.report.ServiceReportScreen
+import com.anitamedical.fieldvisit.ui.report.ServiceReportViewModel
 import com.anitamedical.fieldvisit.ui.service.EquipmentReviewScreen
 import com.anitamedical.fieldvisit.ui.service.NO_EQUIPMENT
 import com.anitamedical.fieldvisit.ui.service.NewTicketScreen
@@ -50,6 +52,7 @@ class MainActivity : ComponentActivity() {
     private val serviceViewModel: ServiceViewModel by viewModels()
     private val materialViewModel: MaterialViewModel by viewModels()
     private val completionViewModel: CompletionViewModel by viewModels()
+    private val serviceReportViewModel: ServiceReportViewModel by viewModels()
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -92,6 +95,7 @@ class MainActivity : ComponentActivity() {
                                 serviceViewModel = serviceViewModel,
                                 materialViewModel = materialViewModel,
                                 completionViewModel = completionViewModel,
+                                serviceReportViewModel = serviceReportViewModel,
                             )
                         }
                     }
@@ -119,6 +123,7 @@ private fun FieldNavHost(
     serviceViewModel: ServiceViewModel,
     materialViewModel: MaterialViewModel,
     completionViewModel: CompletionViewModel,
+    serviceReportViewModel: ServiceReportViewModel,
 ) {
     val navController = rememberNavController()
     val uiState by draftViewModel.uiState.collectAsStateWithLifecycle()
@@ -276,7 +281,18 @@ private fun FieldNavHost(
                 onCompleteVisit = {
                     navController.navigate("ticket/$ticketId/complete")
                 },
+                onViewServiceReport = {
+                    navController.navigate("ticket/$ticketId/service-report")
+                },
                 viewModel = serviceViewModel,
+            )
+        }
+        composable("ticket/{ticketId}/service-report") { backStackEntry ->
+            val ticketId = backStackEntry.arguments?.getString("ticketId").orEmpty()
+            ServiceReportScreen(
+                ticketId = ticketId,
+                viewModel = serviceReportViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
         composable("ticket/{ticketId}/material") { backStackEntry ->

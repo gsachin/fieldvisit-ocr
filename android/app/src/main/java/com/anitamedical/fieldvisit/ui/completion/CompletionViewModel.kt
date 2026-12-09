@@ -8,12 +8,64 @@ import com.anitamedical.fieldvisit.data.ProblemBody
 import com.anitamedical.fieldvisit.data.TicketOut
 import com.anitamedical.fieldvisit.data.VerificationStatusOut
 import com.anitamedical.fieldvisit.util.userMessage
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import retrofit2.HttpException
+
+/** US-013 close-job outcomes, in picker order. */
+val CLOSE_JOB_OUTCOMES = listOf(
+    "complete",
+    "parts_awaited",
+    "under_observation",
+    "incomplete",
+)
+
+fun closeJobOutcomeLabel(outcome: String): String = when (outcome) {
+    "complete" -> "Job completed"
+    "parts_awaited" -> "Parts awaited"
+    "under_observation" -> "Under observation"
+    "incomplete" -> "Incomplete"
+    else -> outcome.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+}
+
+fun closeJobOutcomeIsComplete(outcome: String): Boolean = outcome == "complete"
+
+/** Backend rule: parts_awaited and incomplete require a reason. */
+fun closeJobOutcomeRequiresReason(outcome: String): Boolean =
+    outcome == "parts_awaited" || outcome == "incomplete"
+
+/** Backend rule: under_observation requires a follow-up date. */
+fun closeJobOutcomeRequiresFollowUp(outcome: String): Boolean =
+    outcome == "under_observation"
+
+/** The follow-up picker is offered where a return visit is expected. */
+fun closeJobOutcomeShowsFollowUp(outcome: String): Boolean =
+    outcome == "under_observation" || outcome == "parts_awaited"
+
+/**
+ * Client-side mirror of the backend completion contract: notes are
+ * always required (min 3 chars); non-complete outcomes additionally
+ * require the reason / follow-up date above and keep the ticket open.
+ * Returns the error to show, or null when the submission is valid.
+ */
+fun closeJobOutcomeError(
+    outcome: String,
+    notes: String,
+    reason: String,
+    followUpDate: LocalDate?,
+): String? = when {
+    notes.trim().length < 3 ->
+        "Add completion notes describing the work."
+    closeJobOutcomeRequiresReason(outcome) && reason.isBlank() ->
+        "Give a reason for this outcome. Your manager will see it."
+    closeJobOutcomeRequiresFollowUp(outcome) && followUpDate == null ->
+        "Choose a follow-up date for under observation."
+    else -> null
+}
 
 data class CompletionUiState(
     val loading: Boolean = false,
@@ -186,12 +238,19 @@ class CompletionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun complete(ticketId: String, notes: String) {
+    fun complete(
+        ticketId: String,
+        notes: String,
+        outcome: String = "complete",
+        reason: String = "",
+        followUpDate: String? = null,
+    ) {
         if (_state.value.saving) return
-        if (notes.trim().length < 3) {
-            _state.value = _state.value.copy(
-                error = "Add completion notes describing the work.",
-            )
+        val followUp = followUpDate?.let {
+            runCatching { LocalDate.parse(it) }.getOrNull()
+        }
+        closeJobOutcomeError(outcome, notes, reason, followUp)?.let { message ->
+            _state.value = _state.value.copy(error = message)
             return
         }
         viewModelScope.launch {
@@ -201,7 +260,19 @@ class CompletionViewModel(application: Application) : AndroidViewModel(applicati
                 missingFields = emptyList(),
             )
             runCatching {
-                repository.completeTicket(ticketId, notes.trim())
+                if (closeJobOutcomeIsComplete(outcome)) {
+                    repository.completeTicket(ticketId, notes.trim())
+                } else {
+                    // US-013: non-complete outcomes keep the ticket open
+                    // and bypass the completion gate on the server.
+                    repository.completeTicket(
+                        ticketId = ticketId,
+                        notes = notes.trim(),
+                        outcome = outcome,
+                        reason = reason,
+                        followUpDate = followUp?.toString(),
+                    )
+                }
             }.onSuccess { ticket ->
                 _state.value = _state.value.copy(
                     saving = false,

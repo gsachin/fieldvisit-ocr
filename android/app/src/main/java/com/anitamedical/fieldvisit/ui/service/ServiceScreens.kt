@@ -763,6 +763,7 @@ fun TicketDetailScreen(
     onBack: () -> Unit,
     onAddMaterial: () -> Unit,
     onCompleteVisit: () -> Unit,
+    onViewServiceReport: () -> Unit,
     viewModel: ServiceViewModel,
 ) {
     val state by viewModel.ticketDetail.collectAsStateWithLifecycle()
@@ -830,6 +831,18 @@ fun TicketDetailScreen(
                             "Owner verification",
                             displayStatus(ticket.verificationStatus),
                         )
+                        ticket.jobOutcome?.takeIf { it.isNotBlank() }?.let { outcome ->
+                            Spacer(Modifier.height(8.dp))
+                            InfoRow("Outcome", displayStatus(outcome))
+                            ticket.jobOutcomeReason?.takeIf { it.isNotBlank() }?.let { reason ->
+                                Spacer(Modifier.height(8.dp))
+                                InfoRow("Outcome reason", reason)
+                            }
+                            ticket.followUpDate?.takeIf { it.isNotBlank() }?.let { followUp ->
+                                Spacer(Modifier.height(8.dp))
+                                InfoRow("Follow up", followUp)
+                            }
+                        }
                         if (!ticket.summary.isNullOrBlank()) {
                             Spacer(Modifier.height(8.dp))
                             InfoRow("Visit note", ticket.summary)
@@ -956,6 +969,26 @@ fun TicketDetailScreen(
                             Text(
                                 text = "Waiting for a manager to approve this visit. Work can start after approval.",
                                 style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+
+                if (ticket.status == "completed") {
+                    item {
+                        AnitaCard {
+                            SectionLabel("Service report")
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "The service report for this visit is " +
+                                    "available as a PDF.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            SecondaryButton(
+                                text = "View service report",
+                                onClick = onViewServiceReport,
                             )
                         }
                     }
@@ -1121,6 +1154,7 @@ private fun eventLabel(eventType: String): String = when (eventType) {
     "ticket.verification_verified" -> "Owner verified"
     "ticket.verification_failed" -> "Owner verification failed"
     "ticket.completed" -> "Visit completed"
+    "ticket.outcome_recorded" -> "Outcome recorded"
     "ticket.feedback" -> "Feedback received"
     else -> eventType.removePrefix("ticket.").replace('_', ' ')
         .replaceFirstChar { it.uppercase() }

@@ -1,11 +1,13 @@
 package com.anitamedical.fieldvisit.util
 
+import com.anitamedical.fieldvisit.data.ApiException
 import com.anitamedical.fieldvisit.data.ApiUrlNotConfiguredException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import retrofit2.HttpException
 
 fun Throwable.userMessage(): String = when (this) {
+    is ApiException -> message?.takeIf { it.isNotBlank() } ?: "Server error ($code). Try again."
     is ApiUrlNotConfiguredException ->
         "The server URL is not configured. Open Settings and add it."
     is HttpException -> when (code()) {

@@ -1,8 +1,13 @@
 package com.anitamedical.fieldvisit.data
 
 import com.anitamedical.fieldvisit.BuildConfig
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Authenticator
 import okhttp3.CertificatePinner
 import okhttp3.Interceptor
@@ -63,7 +68,54 @@ class ApiClient(
 
     val api: ExtractionApi = retrofit.create(ExtractionApi::class.java)
     val fieldApi: FieldApi = retrofit.create(FieldApi::class.java)
+
+    /**
+     * Download a binary file (e.g. a service-report PDF) with the same
+     * client as every JSON call: the endpoint interceptor rewrites the
+     * host and attaches the bearer token, the refresh authenticator
+     * handles an expired access token, and OkHttp follows the storage
+     * redirect (307 to a signed URL, or straight bytes on the local
+     * adapter). Non-2xx bodies are problem+json; their `detail` becomes
+     * the [ApiException] message so callers can show the real reason
+     * (e.g. PDF_NOT_READY) instead of a generic server error.
+     */
+    suspend fun download(path: String): ByteArray = withContext(Dispatchers.IO) {
+        require(path.isNotBlank() && !path.startsWith("/") && !path.contains("..")) {
+            "Invalid download path."
+        }
+        val request = Request.Builder()
+            .url("https://placeholder.invalid/$path")
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (response.isSuccessful) {
+                val bytes = response.body?.bytes()
+                    ?: throw IOException("The server returned an empty file.")
+                if (!bytes.isPdf()) {
+                    throw IOException("The server did not return a PDF file.")
+                }
+                bytes
+            } else {
+                val detail = response.body?.string()?.let(::problemDetail)
+                throw ApiException(
+                    response.code,
+                    detail ?: "Server error (${response.code}). Try again.",
+                )
+            }
+        }
+    }
+
+    private fun problemDetail(raw: String): String? = runCatching {
+        val root = json.parseToJsonElement(raw) as? JsonObject
+        root?.get("detail")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 }
+
+/** True when the bytes start with the `%PDF-` header. */
+fun ByteArray.isPdf(): Boolean =
+    size >= 5 && this[0] == '%'.code.toByte() && this[1] == 'P'.code.toByte() &&
+        this[2] == 'D'.code.toByte() && this[3] == 'F'.code.toByte() &&
+        this[4] == '-'.code.toByte()
 
 /**
  * A 401 outside login means the session is no longer valid. The callback

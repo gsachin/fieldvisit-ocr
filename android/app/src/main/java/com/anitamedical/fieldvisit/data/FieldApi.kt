@@ -176,6 +176,16 @@ interface FieldApi {
         @Body body: TicketCompleteRequest,
     ): TicketOut
 
+    @GET("v1/tickets/{id}/service-report")
+    suspend fun serviceReport(@Path("id") ticketId: String): ServiceReportOut
+
+    @POST("v1/tickets/{id}/service-report/pdf")
+    suspend fun generateServiceReportPdf(
+        @Path("id") ticketId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: ServiceReportPdfGenerateRequest,
+    ): ServiceReportOut
+
     @POST("v1/tickets/{id}/feedback")
     suspend fun ticketFeedback(
         @Path("id") ticketId: String,

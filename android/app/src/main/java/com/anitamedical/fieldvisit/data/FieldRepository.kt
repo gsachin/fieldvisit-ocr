@@ -13,6 +13,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class FieldRepository(
     private val api: FieldApi,
     private val settings: SettingsRepository,
+    // Raw binary download (service-report PDF); wired to ApiClient.download
+    // in AppContainer so interceptors/redirects match the JSON calls.
+    private val downloadFile: suspend (String) -> ByteArray,
 ) {
     suspend fun login(phone: String, password: String): Result<AuthUser> = runCatching {
         val response = api.login(LoginRequest(phone.trim(), password))
@@ -217,12 +220,39 @@ class FieldRepository(
         body = VerificationVerifyRequest(code = code),
     )
 
-    suspend fun completeTicket(ticketId: String, notes: String): TicketOut =
-        api.completeTicket(
-            ticketId = ticketId,
-            idempotencyKey = UUID.randomUUID().toString(),
-            body = TicketCompleteRequest(completionNotes = notes),
-        )
+    suspend fun completeTicket(
+        ticketId: String,
+        notes: String,
+        outcome: String = "complete",
+        reason: String? = null,
+        followUpDate: String? = null,
+    ): TicketOut = api.completeTicket(
+        ticketId = ticketId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = TicketCompleteRequest(
+            completionNotes = notes,
+            outcome = outcome,
+            reason = reason?.trim()?.takeIf { it.isNotBlank() },
+            followUpDate = followUpDate,
+        ),
+    )
+
+    // US-012 service report: metadata, generation and PDF download.
+    // The PDF bytes travel outside Retrofit (binary + storage redirect).
+    suspend fun serviceReport(ticketId: String): ServiceReportOut =
+        api.serviceReport(ticketId)
+
+    suspend fun generateServiceReportPdf(
+        ticketId: String,
+        force: Boolean = false,
+    ): ServiceReportOut = api.generateServiceReportPdf(
+        ticketId = ticketId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = ServiceReportPdfGenerateRequest(force = force),
+    )
+
+    suspend fun downloadServiceReportPdf(ticketId: String): ByteArray =
+        downloadFile("v1/tickets/$ticketId/service-report/pdf")
 
     suspend fun submitFeedback(
         ticketId: String,

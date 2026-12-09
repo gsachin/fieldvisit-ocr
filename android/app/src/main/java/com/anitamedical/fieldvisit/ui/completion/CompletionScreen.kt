@@ -3,10 +3,12 @@ package com.anitamedical.fieldvisit.ui.completion
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,10 +18,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +51,11 @@ import com.anitamedical.fieldvisit.ui.components.SectionLabel
 import com.anitamedical.fieldvisit.ui.components.WarningBanner
 import com.anitamedical.fieldvisit.util.copyEvidenceToCache
 import com.anitamedical.fieldvisit.util.formatTimestamp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val MISSING_LABELS = mapOf(
     "completion_notes" to "completion notes",
@@ -53,6 +65,14 @@ private val MISSING_LABELS = mapOf(
     "manager_approval" to "manager approval",
 )
 
+private val OUTCOME_HELPERS = mapOf(
+    "complete" to "Finish the job — evidence and owner code required.",
+    "parts_awaited" to "Waiting for a part; the ticket stays open.",
+    "under_observation" to "Monitoring after the visit; the ticket stays open.",
+    "incomplete" to "The job could not be finished; the ticket stays open.",
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CompletionScreen(
     ticketId: String,
@@ -65,6 +85,11 @@ fun CompletionScreen(
     var notes by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var pickerError by remember { mutableStateOf<String?>(null) }
+    var outcome by rememberSaveable { mutableStateOf("complete") }
+    var outcomeReason by rememberSaveable { mutableStateOf("") }
+    var followUpDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var showFollowUpPicker by remember { mutableStateOf(false) }
+    val isComplete = closeJobOutcomeIsComplete(outcome)
 
     LaunchedEffect(ticketId) {
         viewModel.clear()
@@ -148,15 +173,116 @@ fun CompletionScreen(
                 }
 
                 item {
+                    AnitaCard {
+                        SectionLabel("Visit outcome")
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = if (isComplete) {
+                                "The job is finished. The completion checks below must pass."
+                            } else {
+                                "The ticket stays open for follow-up. Evidence and " +
+                                    "owner verification are not required for this outcome."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        CLOSE_JOB_OUTCOMES.forEach { option ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { outcome = option }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = outcome == option,
+                                    onClick = { outcome = option },
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = closeJobOutcomeLabel(option),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (outcome == option) {
+                                            FontWeight.SemiBold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
+                                    )
+                                    Text(
+                                        text = OUTCOME_HELPERS[option].orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        if (!isComplete) {
+                            Spacer(Modifier.height(12.dp))
+                            AnitaTextField(
+                                value = outcomeReason,
+                                onValueChange = { outcomeReason = it },
+                                label = if (closeJobOutcomeRequiresReason(outcome)) {
+                                    "Reason"
+                                } else {
+                                    "Reason (optional)"
+                                },
+                                singleLine = false,
+                                supportingText = "Your manager will see this reason.",
+                            )
+                            if (closeJobOutcomeShowsFollowUp(outcome)) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = if (closeJobOutcomeRequiresFollowUp(outcome)) {
+                                        "Follow-up date"
+                                    } else {
+                                        "Follow-up date (optional)"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                SecondaryButton(
+                                    text = followUpDate?.let { formatFollowUpDate(it) }
+                                        ?: "Choose follow-up date",
+                                    onClick = { showFollowUpPicker = true },
+                                )
+                                if (followUpDate != null &&
+                                    !closeJobOutcomeRequiresFollowUp(outcome)
+                                ) {
+                                    TextButton(onClick = { followUpDate = null }) {
+                                        Text("Clear follow-up date")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
                     AnitaTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        label = "Completion notes",
+                        label = if (isComplete) "Completion notes" else "Visit notes",
                         singleLine = false,
                         supportingText = "Describe the work, checks and any follow-up.",
                     )
                 }
 
+                if (!isComplete) {
+                    item {
+                        AnitaCard {
+                            Text(
+                                text = "Evidence and owner verification are not " +
+                                    "required for this outcome.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                if (isComplete) {
                 item {
                     AnitaCard {
                         SectionLabel("Completion evidence")
@@ -299,6 +425,7 @@ fun CompletionScreen(
                         }
                     }
                 }
+                } // isComplete: evidence + owner verification cards
 
                 state.message?.let { message ->
                     item {
@@ -326,20 +453,78 @@ fun CompletionScreen(
 
                 item {
                     PrimaryButton(
-                        text = "Complete visit",
-                        onClick = { viewModel.complete(ticketId, notes) },
+                        text = if (isComplete) "Complete visit" else "Record outcome",
+                        onClick = {
+                            viewModel.complete(
+                                ticketId = ticketId,
+                                notes = notes,
+                                outcome = outcome,
+                                reason = outcomeReason,
+                                followUpDate = followUpDate,
+                            )
+                        },
                         loading = state.saving,
                     )
                 }
 
                 item {
                     Text(
-                        text = "Completion checks notes, evidence, material approvals and the owner code.",
+                        text = if (isComplete) {
+                            "Completion checks notes, evidence, material approvals " +
+                                "and the owner code."
+                        } else {
+                            "Recording an outcome keeps this ticket open. Your " +
+                                "manager is notified."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
+
+        if (showFollowUpPicker) {
+            val initialMillis = followUpDate?.let { iso ->
+                runCatching {
+                    LocalDate.parse(iso)
+                        .atStartOfDay(ZoneOffset.UTC)
+                        .toInstant()
+                        .toEpochMilli()
+                }.getOrNull()
+            }
+            val dateState = rememberDatePickerState(
+                initialSelectedDateMillis = initialMillis,
+            )
+            DatePickerDialog(
+                onDismissRequest = { showFollowUpPicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            dateState.selectedDateMillis?.let { millis ->
+                                followUpDate = Instant.ofEpochMilli(millis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toString()
+                            }
+                            showFollowUpPicker = false
+                        },
+                    ) { Text("OK") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showFollowUpPicker = false }) {
+                        Text("Cancel")
+                    }
+                },
+            ) {
+                DatePicker(state = dateState)
+            }
+        }
     }
 }
+
+private fun formatFollowUpDate(iso: String): String =
+    runCatching {
+        LocalDate.parse(iso).format(
+            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()),
+        )
+    }.getOrDefault(iso)

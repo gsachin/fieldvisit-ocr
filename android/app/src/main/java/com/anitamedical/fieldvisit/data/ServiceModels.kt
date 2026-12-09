@@ -156,6 +156,10 @@ data class TicketOut(
     @SerialName("manager_user_id") val managerUserId: String? = null,
     val summary: String? = null,
     @SerialName("completion_notes") val completionNotes: String? = null,
+    @SerialName("job_outcome") val jobOutcome: String? = null,
+    @SerialName("job_outcome_reason") val jobOutcomeReason: String? = null,
+    @SerialName("follow_up_date") val followUpDate: String? = null,
+    @SerialName("outcome_recorded_at") val outcomeRecordedAt: String? = null,
     @SerialName("feedback_rating") val feedbackRating: Int? = null,
     @SerialName("feedback_text") val feedbackText: String? = null,
     @SerialName("verification_status") val verificationStatus: String = "not_issued",
@@ -243,6 +247,32 @@ data class MaterialTxnList(
 @Serializable
 data class TicketCompleteRequest(
     @SerialName("completion_notes") val completionNotes: String,
+    // US-013 close-job outcome: complete | incomplete | under_observation |
+    // parts_awaited. Non-complete outcomes keep the ticket open.
+    val outcome: String = "complete",
+    val reason: String? = null,
+    @SerialName("follow_up_date") val followUpDate: String? = null,
+)
+
+// US-012 service-report metadata (mirrors backend ServiceReportOut).
+@Serializable
+data class ServiceReportOut(
+    val id: String,
+    @SerialName("report_number") val reportNumber: String,
+    @SerialName("ticket_id") val ticketId: String,
+    val version: Int = 1,
+    val status: String = "",
+    @SerialName("pdf_status") val pdfStatus: String = "not_generated",
+    @SerialName("pdf_template_version") val pdfTemplateVersion: String? = null,
+    @SerialName("pdf_generated_at") val pdfGeneratedAt: String? = null,
+    @SerialName("signed_uploaded_at") val signedUploadedAt: String? = null,
+    @SerialName("generated_at") val generatedAt: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+)
+
+@Serializable
+data class ServiceReportPdfGenerateRequest(
+    val force: Boolean = false,
 )
 
 @Serializable

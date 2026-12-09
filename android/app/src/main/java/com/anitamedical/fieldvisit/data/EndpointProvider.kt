@@ -29,6 +29,12 @@ class EndpointProvider {
 class ApiUrlNotConfiguredException :
     IOException("API URL is not configured. Open Settings to add it.")
 
+/**
+ * Non-2xx result from a raw (non-Retrofit) API call, carrying the server's
+ * problem detail message so the UI can show the actual reason.
+ */
+class ApiException(val code: Int, message: String) : IOException(message)
+
 class EndpointInterceptor(private val provider: EndpointProvider) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val original = chain.request()

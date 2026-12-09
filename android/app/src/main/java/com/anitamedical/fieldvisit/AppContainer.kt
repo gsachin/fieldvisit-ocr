@@ -46,7 +46,11 @@ class AppContainer(context: Context) {
         },
     )
     val extractionRepository = ExtractionRepository(apiClient.api)
-    val fieldRepository = FieldRepository(apiClient.fieldApi, settingsRepository)
+    val fieldRepository = FieldRepository(
+        apiClient.fieldApi,
+        settingsRepository,
+        downloadFile = { path -> apiClient.download(path) },
+    )
 
     private val database = AppDatabase.get(appContext)
     val visitRepository = VisitRepository(database.visitDao())
