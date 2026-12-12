@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anitamedical.fieldvisit.data.MaterialOut
 import com.anitamedical.fieldvisit.util.copyEvidenceToCache
 import com.anitamedical.fieldvisit.ui.components.AnitaCard
 import com.anitamedical.fieldvisit.ui.components.AnitaTextField
@@ -63,11 +64,13 @@ fun MaterialScreen(
     onSaved: () -> Unit,
 ) {
     val search by viewModel.search.collectAsStateWithLifecycle()
+    val lookup by viewModel.lookup.collectAsStateWithLifecycle()
     val submit by viewModel.submit.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var form by remember { mutableStateOf(MaterialForm()) }
     var pickerError by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf(false) }
 
     LaunchedEffect(ticketId) {
         viewModel.clear()
@@ -91,6 +94,17 @@ fun MaterialScreen(
             pickerError = null
             viewModel.attachEvidence(path)
         }
+    }
+
+    if (scanning) {
+        BarcodeScannerScreen(
+            onBarcode = { value ->
+                scanning = false
+                viewModel.lookupBarcode(value)
+            },
+            onClose = { scanning = false },
+        )
+        return
     }
 
     Scaffold(
@@ -133,6 +147,9 @@ fun MaterialScreen(
                             ) {
                                 Text("Find")
                             }
+                        }
+                        TextButton(onClick = { scanning = true }) {
+                            Text("Scan barcode")
                         }
                         Spacer(Modifier.height(8.dp))
                         when {
@@ -180,6 +197,63 @@ fun MaterialScreen(
                             Text("Choose another material")
                         }
                     }
+                    if (lookup.loading) {
+                        Spacer(Modifier.height(6.dp))
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                    } else if (lookup.notFound) {
+                        Spacer(Modifier.height(6.dp))
+                        WarningBanner(
+                            "No part matches this barcode. Ask master data to add or correct it.",
+                        )
+                    } else if (lookup.error != null) {
+                        Spacer(Modifier.height(6.dp))
+                        WarningBanner(lookup.error.orEmpty())
+                    } else if (lookup.result != null) {
+                        val found = requireNotNull(lookup.result)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Scanned: ${found.name}",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "${found.code} · ${found.barcode.orEmpty()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (found.availability.isEmpty()) {
+                            Text(
+                                text = "No stock recorded for this part.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        } else {
+                            found.availability.forEach { row ->
+                                Text(
+                                    text = "${row.locationCode}: on ${row.onHand} · " +
+                                        "held ${row.held} · available ${row.available}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                form = form.copy(
+                                    selected = MaterialOut(
+                                        id = found.id,
+                                        code = found.code,
+                                        name = found.name,
+                                        unit = found.unit,
+                                        active = found.active,
+                                        defaultStockLocation = found.defaultStockLocation,
+                                        partNumber = found.partNumber,
+                                        barcode = found.barcode,
+                                    ),
+                                )
+                                viewModel.clearLookup()
+                            },
+                        ) {
+                            Text("Use this part")
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     AnitaTextField(
                         value = form.quantity,
@@ -198,18 +272,59 @@ fun MaterialScreen(
                     TRANSACTION_TYPES.forEach { type ->
                         FilterChip(
                             selected = form.transactionType == type,
-                            onClick = { form = form.copy(transactionType = type) },
+                            onClick = {
+                                form = form.copy(
+                                    transactionType = type,
+                                    direction = if (type == "adjustment") {
+                                        form.direction
+                                    } else {
+                                        "increase"
+                                    },
+                                )
+                            },
                             label = {
                                 Text(type.replaceFirstChar { it.uppercase() })
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    if (form.transactionType == "adjustment") {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Adjustment direction",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = form.direction == "increase",
+                                onClick = {
+                                    form = form.copy(direction = "increase")
+                                },
+                                label = { Text("Increase") },
+                            )
+                            FilterChip(
+                                selected = form.direction == "decrease",
+                                onClick = {
+                                    form = form.copy(direction = "decrease")
+                                },
+                                label = { Text("Decrease") },
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(10.dp))
                     AnitaTextField(
                         value = form.reason,
                         onValueChange = { form = form.copy(reason = it) },
-                        label = "Reason (optional)",
+                        label = if (
+                            form.transactionType == "adjustment" &&
+                            form.direction == "decrease"
+                        ) {
+                            "Reason (required)"
+                        } else {
+                            "Reason (optional)"
+                        },
                         singleLine = false,
                     )
                 }

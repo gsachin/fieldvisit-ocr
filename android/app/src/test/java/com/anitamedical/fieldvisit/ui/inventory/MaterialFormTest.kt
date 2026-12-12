@@ -53,4 +53,50 @@ class MaterialFormTest {
         assertNull(MaterialForm(quantity = "1").toRequest(null))
         assertTrue(MaterialForm(selected = material).missingFields().contains("quantity"))
     }
+
+    @Test
+    fun adjustmentDecreaseRequiresAReason() {
+        val missing = MaterialForm(
+            selected = material,
+            quantity = "1",
+            transactionType = "adjustment",
+            direction = "decrease",
+        )
+        assertTrue(missing.missingFields().contains("reason"))
+
+        val complete = missing.copy(reason = "Stock count correction")
+        assertTrue(!complete.missingFields().contains("reason"))
+    }
+
+    @Test
+    fun decreaseRequestCarriesDirection() {
+        val request = MaterialForm(
+            selected = material,
+            quantity = "2",
+            transactionType = "adjustment",
+            direction = "decrease",
+            reason = "Cycle count correction",
+        ).toRequest(null)
+
+        assertEquals("decrease", request?.direction)
+        assertEquals("adjustment", request?.transactionType)
+    }
+
+    @Test
+    fun nonAdjustmentDefaultsToIncrease() {
+        val request = MaterialForm(
+            selected = material,
+            quantity = "1",
+            transactionType = "used",
+        ).toRequest(null)
+
+        assertEquals("increase", request?.direction)
+    }
+
+    @Test
+    fun barcodeValueTrimsAndRejectsBlank() {
+        assertEquals("8901234567890", barcodeValue("  8901234567890 "))
+        assertNull(barcodeValue("   "))
+        assertNull(barcodeValue(null))
+    }
 }

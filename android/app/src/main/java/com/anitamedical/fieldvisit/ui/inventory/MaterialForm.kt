@@ -3,10 +3,14 @@ package com.anitamedical.fieldvisit.ui.inventory
 import com.anitamedical.fieldvisit.data.MaterialOut
 import com.anitamedical.fieldvisit.data.MaterialTxnCreate
 
+fun barcodeValue(raw: String?): String? =
+    raw?.trim()?.takeIf { it.isNotBlank() }
+
 data class MaterialForm(
     val selected: MaterialOut? = null,
     val quantity: String = "",
     val transactionType: String = "used",
+    val direction: String = "increase",
     val reason: String = "",
     val evidencePath: String? = null,
 ) {
@@ -16,6 +20,13 @@ data class MaterialForm(
     fun missingFields(): List<String> = buildList {
         if (selected == null) add("material")
         if (quantityValue() == null) add("quantity")
+        if (
+            transactionType == "adjustment" &&
+            direction == "decrease" &&
+            reason.isBlank()
+        ) {
+            add("reason")
+        }
     }
 
     fun toRequest(evidenceAttachmentId: String?): MaterialTxnCreate? {
@@ -24,6 +35,7 @@ data class MaterialForm(
         return MaterialTxnCreate(
             materialId = material.id,
             transactionType = transactionType,
+            direction = direction,
             quantity = value,
             unit = material.unit,
             reason = reason.trim().ifBlank { null },

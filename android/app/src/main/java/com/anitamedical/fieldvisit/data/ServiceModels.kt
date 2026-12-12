@@ -208,6 +208,54 @@ data class MaterialOut(
 )
 
 @Serializable
+data class AvailabilityOut(
+    @SerialName("material_id") val materialId: String,
+    @SerialName("material_code") val materialCode: String,
+    @SerialName("material_name") val materialName: String,
+    @SerialName("part_number") val partNumber: String? = null,
+    val category: String? = null,
+    val unit: String,
+    @SerialName("location_id") val locationId: String? = null,
+    @SerialName("location_code") val locationCode: String,
+    @SerialName("location_name") val locationName: String,
+    @SerialName("location_kind") val locationKind: String? = null,
+    @SerialName("location_active") val locationActive: Boolean? = null,
+    @SerialName("on_hand") val onHand: Double = 0.0,
+    val proposed: Double = 0.0,
+    val held: Double = 0.0,
+    val available: Double = 0.0,
+    @SerialName("new_quantity") val newQuantity: Double = 0.0,
+    @SerialName("used_collected_quantity") val usedCollectedQuantity: Double = 0.0,
+    @SerialName("last_activity_at") val lastActivityAt: String? = null,
+)
+
+@Serializable
+data class AvailabilityList(
+    val items: List<AvailabilityOut> = emptyList(),
+    val view: String? = null,
+    val stale: Boolean = false,
+)
+
+@Serializable
+data class MaterialWithAvailability(
+    val id: String,
+    val code: String,
+    val name: String,
+    val unit: String,
+    val active: Boolean = true,
+    val category: String? = null,
+    @SerialName("part_number") val partNumber: String? = null,
+    val barcode: String? = null,
+    @SerialName("hsn_sac") val hsnSac: String? = null,
+    @SerialName("default_stock_location") val defaultStockLocation: String? = null,
+    @SerialName("default_location_id") val defaultLocationId: String? = null,
+    val serialised: Boolean = false,
+    @SerialName("price_visible") val priceVisible: Boolean = false,
+    val availability: List<AvailabilityOut> = emptyList(),
+    @SerialName("availability_stale") val availabilityStale: Boolean = false,
+)
+
+@Serializable
 data class MaterialList(
     val items: List<MaterialOut> = emptyList(),
 )
@@ -216,6 +264,7 @@ data class MaterialList(
 data class MaterialTxnCreate(
     @SerialName("material_id") val materialId: String,
     @SerialName("transaction_type") val transactionType: String,
+    val direction: String = "increase",
     val quantity: Double,
     val unit: String? = null,
     val reason: String? = null,

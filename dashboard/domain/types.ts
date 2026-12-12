@@ -439,3 +439,44 @@ export interface ServiceReport {
   generated_at: string;
   created_at: string;
 }
+
+export interface StockLocation {
+  id: string;
+  code: string;
+  name: string;
+  kind: string;
+  active: boolean;
+  user_id: string | null;
+  warehouse_location_id: string | null;
+}
+
+export interface StockLocationList {
+  items: StockLocation[];
+}
+
+export interface Availability {
+  material_id: string;
+  material_code: string;
+  material_name: string;
+  part_number: string | null;
+  category: string | null;
+  unit: string;
+  location_id: string | null;
+  location_code: string;
+  location_name: string;
+  location_kind: string | null;
+  location_active: boolean | null;
+  on_hand: number;
+  proposed: number;
+  held: number;
+  available: number;
+  new_quantity: number;
+  used_collected_quantity: number;
+  last_activity_at: string | null;
+}
+
+export interface AvailabilityList {
+  items: Availability[];
+  view: string | null;
+  stale: boolean;
+}

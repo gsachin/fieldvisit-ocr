@@ -138,6 +138,16 @@ interface FieldApi {
         @Query("limit") limit: Int = 50,
     ): MaterialList
 
+    @GET("v1/materials/by-barcode/{code}")
+    suspend fun materialByBarcode(@Path("code") code: String): MaterialWithAvailability
+
+    @GET("v1/inventory/availability")
+    suspend fun availability(
+        @Query("material_id") materialId: String? = null,
+        @Query("location_id") locationId: String? = null,
+        @Query("limit") limit: Int = 200,
+    ): AvailabilityList
+
     @GET("v1/tickets/{id}/materials")
     suspend fun ticketMaterials(@Path("id") ticketId: String): MaterialTxnList
 

@@ -54,6 +54,9 @@ export default async function InventoryPage({
         subtitle="Material movements waiting for approval and the current stock ledger."
         meta={
           <>
+            <Link className="inline-link" href="/inventory/locations">
+              Locations
+            </Link>
             <span>{pending.length}</span>
             <span className="meta-label">pending</span>
           </>

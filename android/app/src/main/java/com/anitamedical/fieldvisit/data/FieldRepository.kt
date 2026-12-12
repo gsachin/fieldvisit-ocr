@@ -180,6 +180,12 @@ class FieldRepository(
     suspend fun materials(query: String): List<MaterialOut> =
         api.materials(query = query.trim().ifBlank { null }).items
 
+    suspend fun materialByBarcode(code: String): MaterialWithAvailability =
+        api.materialByBarcode(code.trim())
+
+    suspend fun availability(materialId: String? = null): List<AvailabilityOut> =
+        api.availability(materialId = materialId).items
+
     suspend fun ticketMaterials(ticketId: String): List<MaterialTxnOut> =
         api.ticketMaterials(ticketId).items
 

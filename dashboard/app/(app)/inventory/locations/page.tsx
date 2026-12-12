@@ -1,0 +1,207 @@
+import Link from "next/link";
+
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
+import { apiGet } from "@/infrastructure/api";
+import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
+import type {
+  Availability,
+  AvailabilityList,
+  StockLocation,
+  StockLocationList,
+} from "@/domain/types";
+import { createLocationAction, toggleLocationAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function InventoryLocationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ created?: string; updated?: string; error?: string }>;
+}) {
+  const session = await requireRole(INVENTORY_ROLES);
+  const params = await searchParams;
+
+  let locations: StockLocation[] = [];
+  let availability: Availability[] = [];
+  let error: string | null = null;
+  try {
+    const [locationResponse, availabilityResponse] = await Promise.all([
+      apiGet<StockLocationList>("/v1/stock-locations?include_inactive=true", session.phone),
+      apiGet<AvailabilityList>("/v1/inventory/availability?limit=200", session.phone),
+    ]);
+    locations = locationResponse.items;
+    availability = availabilityResponse.items;
+  } catch (err) {
+    error =
+      err instanceof Error ? err.message : "The location master could not load.";
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Stock locations"
+        subtitle="Location master, engineer kits and the live availability projection."
+        meta={
+          <>
+            <Link className="inline-link" href="/inventory">
+              Inventory
+            </Link>
+            <span>{locations.length}</span>
+            <span className="meta-label">locations</span>
+          </>
+        }
+      />
+
+      {params.created ? (
+        <div className="banner banner-ok" role="status">
+          Location created.
+        </div>
+      ) : null}
+      {params.updated ? (
+        <div className="banner banner-ok" role="status">
+          Location updated.
+        </div>
+      ) : null}
+      {params.error ? (
+        <div className="banner banner-error" role="alert">
+          {params.error}
+        </div>
+      ) : null}
+      {error ? (
+        <div className="banner banner-error" role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      <Panel
+        title="Add a location"
+        aside={<span className="panel-aside">Engineer needs a user; van needs a store</span>}
+      >
+        <form action={createLocationAction}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: "12px",
+              marginBottom: "12px",
+            }}
+          >
+            <div className="field">
+              <label htmlFor="location-code">Code</label>
+              <input id="location-code" name="code" required maxLength={60} />
+            </div>
+            <div className="field">
+              <label htmlFor="location-name">Name</label>
+              <input id="location-name" name="name" required maxLength={120} />
+            </div>
+            <div className="field">
+              <label htmlFor="location-kind">Kind</label>
+              <select id="location-kind" name="kind" defaultValue="stores">
+                <option value="stores">Stores</option>
+                <option value="van">Van</option>
+                <option value="engineer">Engineer</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="location-user">Engineer user id (optional)</label>
+              <input id="location-user" name="userId" />
+            </div>
+            <div className="field">
+              <label htmlFor="location-warehouse">Warehouse location id (optional)</label>
+              <input id="location-warehouse" name="warehouseId" />
+            </div>
+          </div>
+          <button className="btn btn-primary" type="submit">
+            Create location
+          </button>
+        </form>
+      </Panel>
+
+      <Panel
+        title="Location master"
+        aside={<span className="panel-aside">Deactivate instead of deleting</span>}
+      >
+        {locations.length === 0 ? (
+          <EmptyState
+            title="No stock locations yet"
+            body="Create the first store, van or engineer kit."
+          />
+        ) : (
+          <div className="table">
+            <div className="table-head" aria-hidden="true">
+              <span>Location</span>
+              <span>Kind</span>
+              <span>Links</span>
+              <span>Status</span>
+              <span>Warehouse</span>
+              <span />
+            </div>
+            {locations.map((location) => (
+              <div className="table-row" key={location.id}>
+                <span>
+                  <span className="table-title">{location.name}</span>
+                  <span className="queue-sub">{location.code}</span>
+                </span>
+                <span>{location.kind}</span>
+                <span>{location.user_id ? `User ${location.user_id}` : "—"}</span>
+                <span>{location.active ? "Active" : "Inactive"}</span>
+                <span>{location.warehouse_location_id ?? "—"}</span>
+                <span>
+                  <form action={toggleLocationAction}>
+                    <input type="hidden" name="locationId" value={location.id} />
+                    <input
+                      type="hidden"
+                      name="active"
+                      value={location.active ? "true" : "false"}
+                    />
+                    <button className="btn" type="submit">
+                      {location.active ? "Deactivate" : "Activate"}
+                    </button>
+                  </form>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      <Panel
+        title="Availability"
+        aside={<span className="panel-aside">On hand − proposed − held</span>}
+      >
+        {availability.length === 0 ? (
+          <p className="muted">No ledger activity yet.</p>
+        ) : (
+          <div className="ledger">
+            <div className="ledger-head" aria-hidden="true">
+              <span>Material</span>
+              <span>Location</span>
+              <span>On hand</span>
+              <span>Held</span>
+              <span>Available</span>
+            </div>
+            {availability.map((item) => (
+              <div
+                className="ledger-row"
+                key={`${item.material_id}-${item.location_id ?? item.location_code}`}
+              >
+                <span>
+                  <span className="queue-title">{item.material_name}</span>
+                  <span className="queue-sub">{item.material_code}</span>
+                </span>
+                <span>{item.location_code}</span>
+                <span className="mono">
+                  {item.on_hand} {item.unit}
+                </span>
+                <span className="mono">{item.held}</span>
+                <span className="mono">{item.available}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+    </>
+  );
+}
