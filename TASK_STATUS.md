@@ -1,6 +1,6 @@
 # TASK_STATUS
 
-> Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `629897b` (+ T15 implementation, 2026-12-13)
+> Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `5652921` (+ T16–T18, 2026-12-13)
 > Approval mode: **GATED** (stop after Steps 1–3 of every task; AUTO still stops for data/file deletion, schema/public-API changes, new dependencies, auth/secrets, high-risk/irreversible work).
 > Source: `docs/sdlc/pending-issue-dec12.md` (living register). Execution subset T1–T14 only; G-*, I-*, F-04/F-06/F-07/F-08, R-02/R-03/R-07/R-08 are out of scope.
 
@@ -24,6 +24,9 @@
 | T13 | O-03 refresh M1 pack test/API counts | DONE | Low | `docs/sdlc/21-m1-readiness-review.md`, `docs/sdlc/plan-state.md` | 316 backend / 133 scripts / contract PASS 83-102-142 0/0; dashboard typecheck+lint clean, vitest 21; Android 58 | §2.1 dated evidence added; 147/180 replaced; manifest counts refreshed |
 | T14 | O-04 script generating doc counts from pytest/OpenAPI + CI | DONE | Medium | `scripts/update_doc_counts.py`, `scripts/tests/test_doc_counts.py`, `docs/sdlc/plan-state.md`, `docs/sdlc/22-codebase-status-review.md`, `docs/sdlc/21-m1-readiness-review.md`, `.github/workflows/architecture.yml` | `--check` exit 0; planted drift exit 1 then `--write` restored; scripts **144 passed** (11 new); YAML jobs parsed | Q9 answered **Option A**: plan-state + 22 only, register §1 excluded; new `doc-counts` CI job |
 | T15 | F-03 follow-up: materialise availability/barcode balances | DONE (AC-7 open) | Medium | `backend/app/db/models/inventory.py`, `migrations/versions/0020_inventory_balances.py`, `backend/app/services/{inventory,commercial}.py`, `backend/app/cli.py`, `backend/app/config.py`, `backend/tests/test_inventory_balance_projection.py`, `scripts/load/availability_load.py`, `architecture/{table_ownership,boundaries}.json`, `docs/sdlc/{35,36}`, load JSONs | 323 backend / 144 scripts / contract PASS 83-102-142; 7 new tests; migration 0020 up/down/up; 50c p95 1.17 s at 128 rps (was 2.2 s at 31.9) | `inventory_balances` read model + rebuild CLI; 300 ms/1 s target still missed — residual is ~6 ms fixed per-request CPU + pool/threadpool sizing on this host, not the ledger scan |
+| T16 | R-03 verified primary customer contact (OTP) | AWAITING APPROVAL | Medium-High | `docs/sdlc/38-r03-verified-contact.md` | Design/proposal only — no code written | New `centre_contact_verifications` + centre cache columns, 3 API ops, delivery gating with audited override; 5 open decisions in §5 |
+| T17 | R-08 barcode remediation tooling | DONE | Low | `scripts/barcode_remediation.py`, `scripts/tests/test_barcode_remediation.py` | 7 new script tests; report/apply/check loop exercised on SQLite with audit assertions | `--report` worksheet, `--apply` (canonicalise, duplicate/owner/unknown/inactive guards, audited via `materials.update`), `--check` exit criterion with `--allow` exceptions |
+| T18 | AC-7 scale runbook (availability/barcode) | DONE | Low | `docs/sdlc/37-availability-scale-runbook.md` | Built from the T15 measurements and failure modes | Environment, sizing rules (pool ≥ sync threadpool, `max_connections` math), profiles + 1-hour soak, troubleshooting, explicit non-claims |
 
 Status values: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS · VERIFYING · DONE · BLOCKED.
 
@@ -294,3 +297,24 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 - **Load re-run (PostgreSQL 16, psycopg, 4 workers, pool 40+10):** 50 concurrent → **128 rps**, availability p95 **1,167 ms**, barcode **1,205 ms**, 0 errors (T11: 31.9 rps / 2,201 / 2,660). 1,000 users/5 s think → unstable 3.8–47 rps with QueuePool starvation across pool settings; **not usable evidence**.
 - **AC-7 NOT met.** Profiled: service CPU ~3 ms/request (0.2 ms/query) vs ~6 ms fixed CPU for any sync endpoint; API container peaks ~3.1/6 cores at ~190 rps. Default pool 5+10 per worker is smaller than the 40-thread sync pool → 30 s checkout timeouts under 200 in-flight (documented deployment finding). Remaining work: production-like Linux runner, pool↔threadpool alignment, 1-hour soak (or reduce per-request framework cost).
 - **Rollback:** revert the read switch and `alembic downgrade 0019`; the ledger is untouched.
+
+### T16 — R-03 verified contact (proposal, 2026-12-13)
+
+- **Analysis:** `centres.phones` is free text; `resolve_customer_contact_phone` (`centres.py:413`) returns the first normalisable number and both customer channels use it (`verification.py:121`, `tickets.py:316`). `VerificationCode` is 1:1 with a ticket, so the ticket OTP cannot be reused for a centre contact.
+- **Proposal:** additive `centre_contact_verifications` history + centre cache columns (migration `0021`), code/verify/status endpoints, HMAC + attempts + TTL + rate limits reusing the ticket policy, masked responses, and delivery gating (`409 CONTACT_UNVERIFIED`) with a role-gated audited override so the pilot keeps working.
+- **Deliverable:** `docs/sdlc/38-r03-verified-contact.md` — schema, service, API, gating, AC-1…AC-8, out of scope, 5 decisions.
+- **Verification so far:** read-only code analysis; no test run needed.
+- **Next:** user answers §5 decisions, then implementation + migration + contract + tests.
+
+### T17 — R-08 barcode remediation (DONE 2026-12-13)
+
+- **Analysis:** migration `0016` cleared later duplicate barcodes to NULL and did not record the cleared values (data-only), so the only reliable recovery is a physical re-scan/confirmation. No tooling existed.
+- **Implemented:** `scripts/barcode_remediation.py` — `--report [--csv]` lists active materials missing a barcode and writes a worksheet with an empty `barcode` column; `--apply <csv> --actor-phone` canonicalises, refuses duplicates inside the worksheet (no silent first-wins), unknown/inactive materials and barcodes owned by another part, then applies through `inventory.update_material` (audited `material.updated`); `--dry-run`; `--check` implements the R-08 exit criterion with repeatable `--allow` exceptions; `--include-inactive` for full inventory.
+- **Verification:** `scripts/tests/test_barcode_remediation.py` — 7 tests (report scope, check fail/pass with exceptions, normalise + audit, dry-run, worksheet duplicate, unknown/inactive/owner guards, actor required). Scripts suite moves 144 → 151.
+- **Notes:** the tool can report which parts are missing, but it cannot reconstruct the cleared duplicate values; D-05 mapping/quality work (F-06) still owns the source data.
+
+### T18 — AC-7 scale runbook (DONE 2026-12-13)
+
+- **Deliverable:** `docs/sdlc/37-availability-scale-runbook.md` — Linux/psycopg environment, pool ≥ sync-threadpool sizing rule, `max_connections` math, the three profiles (50c, 1,000 users/5 s, 1-hour soak), troubleshooting and explicit non-claims.
+- **Source evidence:** T15 measurements (128 rps / 1.17 s at 50c; 1,000-user instability), the `QueuePool` timeout failure mode and the ~3.1-core saturation.
+- **Next:** execute it on staging; attach JSON + sizing to `35` before claiming AC-7.

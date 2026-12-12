@@ -207,7 +207,7 @@ Verified on the current tree: backend suite, `scripts/tests`, OpenAPI strict PAS
 | Metric | Live value | Source |
 |---|---|---|
 | Backend tests | **323** | `pytest backend/tests` |
-| Script tests | **144** | `pytest scripts/tests` |
+| Script tests | **151** | `pytest scripts/tests` |
 | OpenAPI paths | **83** | `docs/openapi.json` |
 | OpenAPI operations | **102** | `docs/openapi.json` |
 | OpenAPI schemas | **142** | `docs/openapi.json` |
