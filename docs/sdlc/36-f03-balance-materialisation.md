@@ -198,3 +198,17 @@ The projection removed the algorithmic cost — `availability` now does 2–3 in
 - Pool sizing interacts badly with the 40-thread sync pool: the default 5+10 per worker produces `QueuePool ... timed out (30 s)` under 200 in-flight requests. `DB_POOL_SIZE=40`, `DB_MAX_OVERFLOW=10` with `max_connections=300` removes the timeout but the VM still cannot absorb 1,000 no-think requests; the 1,000-user/5 s-think profile is unstable across pool configurations (47 → 3.8 rps) and is not usable evidence.
 
 **Conclusion:** materialisation is necessary but not sufficient for the 300 ms target. The remaining work is deployment-level (production-like Linux runner with psycopg, more CPU/workers, pool/threadpool alignment, and a 1-hour soak) and, if still short, reducing per-request framework cost (e.g. response-model slimming) — both outside this slice. The measured 4× throughput / ~2× p95 improvement is the defensible result.
+
+### Profile of the residual CPU (2026-12-13)
+
+A cProfile run over 200 in-process requests to `/v1/inventory/availability` (SQLite, 1 balance row) shows the remaining time is framework plumbing, not inventory logic:
+
+| Slice | Share |
+|---|---|
+| FastAPI/Starlette route matching across the mounted routers | ~2 ms/request (largest single item; ~190 route comparisons per request) |
+| SQLAlchemy statement/cache-key/coercion work | ~0.6 ms/request |
+| SQLite/psycopg execute | ~0.3 ms/request |
+| asyncio/thread-lock/context plumbing | remainder |
+| `inventory.availability` itself | ~3 ms CPU (4 → 2 queries after the hold subquery change) |
+
+So there is no cheap endpoint-level fix left: the projection removed the ledger cost, and the next meaningful lever is route/model overhead or a faster runtime/deployment, tracked as follow-up rather than silently expanding T15.
