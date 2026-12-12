@@ -114,3 +114,19 @@ All five recommendations were approved; a pre-implementation review changed thre
 **Verification:** `tests/test_centre_contact_verification.py` (7 tests: issue/verify/audit, wrong-code lock, expiry, resolver gating, block+override, verified-contact delivery, phones-change revocation); full backend **330 passed**; scripts **151 passed**; OpenAPI strict **PASS** 85 paths / 105 operations / 145 schemas, 0 breaking / 0 additive; migration `0021` up/down/up on SQLite; table ownership 40/40; no new architecture violations (4 pre-existing backend edges).
 
 **Still open:** real SMS/DLT (I-01/PD-11), `CONTACT_VERIFICATION_REQUIRED=true` must be set by ops for production enforcement, and no retroactive verification of existing centres (audited override until verified).
+
+## 7. Production enablement (P-02)
+
+`CONTACT_VERIFICATION_REQUIRED` is the switch (`backend/app/config.py`, default `false`). The pilot and tests keep the legacy resolver. No code, migration or contract change is required to turn it on.
+
+1. **Verify the pilot centres first.** For each active centre, issue and verify the primary contact:
+   - `POST /v1/centres/{centre_id}/contact-verification` with `{"phone": "..."}`
+   - `POST /v1/centres/{centre_id}/contact-verification/verify` with the code
+   - `GET /v1/centres/{centre_id}/contact-verification` returns the masked status (last three digits only).
+2. **Enable.** Set `CONTACT_VERIFICATION_REQUIRED=true` in the production environment. With the Helm chart, use `backend.env.CONTACT_VERIFICATION_REQUIRED: "true"` (`.Values.backend.env` is rendered into the backend ConfigMap); a plain deployment sets it in its `.env` or secret-injected environment.
+3. **Unverified centres.** They return `409 CONTACT_UNVERIFIED` on code/feedback delivery. Use the audited, role-gated override (`override_reason`) until verification is complete; feedback itself is still recorded, but customer messages are skipped.
+4. **Confirm.** Check the delivery/outbox logs for `CONTACT_UNVERIFIED`/override entries and confirm every pilot centre is verified or has a recorded override.
+5. **Roll back.** Set the flag to `false` and restart the backend. Verification rows, delivery state and the audit trail are untouched.
+6. **Contact changes.** Editing a centre's `phones` through the change-request flow revokes verification; re-verify before the next delivery.
+
+Existing centres are not verified retroactively: the audited override is the pilot path until each centre is verified.

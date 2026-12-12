@@ -204,7 +204,6 @@ def test_unresolved_location_bucket_is_visible_not_hidden(client, approved_centr
                 status=InventoryTxnStatus.APPROVED,
                 submitted_by=admin.id,
                 approved_by=admin.id,
-                stock_location="Old legacy store",
             )
         )
         db.commit()

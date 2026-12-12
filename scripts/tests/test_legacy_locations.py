@@ -37,6 +37,29 @@ def _engine(tmp_path):
     return engine
 
 
+def test_contract_columns_are_detected(tmp_path):
+    engine = _engine(tmp_path)
+    assert legacy.legacy_columns_present(engine) is True
+    engine.dispose()
+
+
+def test_dropped_columns_report_as_complete(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'contract.db'}")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE stock_locations (id TEXT PRIMARY KEY, code TEXT)"))
+        connection.execute(
+            text("CREATE TABLE materials (id TEXT PRIMARY KEY, default_location_id TEXT)")
+        )
+        connection.execute(
+            text(
+                "CREATE TABLE inventory_transactions "
+                "(id TEXT PRIMARY KEY, location_id TEXT)"
+            )
+        )
+    assert legacy.legacy_columns_present(engine) is False
+    engine.dispose()
+
+
 def test_clean_rows_pass(tmp_path):
     engine = _engine(tmp_path)
     with engine.begin() as connection:

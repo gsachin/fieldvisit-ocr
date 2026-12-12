@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 
-from app.db.models import InventoryTransaction, Material
+from app.db.models import InventoryTransaction, Material, StockLocation
 from tests.conftest import DASHBOARD_PASSWORD, MOBILE_PHONE
 from tests.step5_support import in_progress_ticket
 
@@ -69,33 +69,56 @@ def test_new_material_and_transaction_write_fk_only(
         material_row = db.scalar(select(Material).where(Material.code == "FK-M1"))
         assert material_row is not None
         assert material_row.default_location_id is not None
-        assert material_row.default_stock_location is None
         txn_row = db.get(InventoryTransaction, uuid.UUID(txn.json()["id"]))
         assert txn_row is not None
         assert txn_row.location_id is not None
-        assert txn_row.stock_location is None
+
+        # R-04 contract: the expand-phase strings are gone; the API values above
+        # are derived from the FK.
+        bind = db.get_bind()
+        material_columns = {
+            column["name"] for column in inspect(bind).get_columns("materials")
+        }
+        transaction_columns = {
+            column["name"]
+            for column in inspect(bind).get_columns("inventory_transactions")
+        }
+        assert "default_stock_location" not in material_columns
+        assert "stock_location" not in transaction_columns
 
 
-def test_legacy_string_still_renders_for_historical_rows(
+def test_legacy_location_input_still_resolves_to_the_fk(
     client, headers, mobile_user, grant_role
 ):
+    """Old clients may still send the display string; it must become an FK."""
+    auth = _inventory_headers(client, mobile_user, grant_role)
+    created = client.post(
+        "/v1/materials",
+        json={
+            "code": "LEGACY-M1",
+            "name": "Legacy part",
+            "unit": "pcs",
+            "default_stock_location": "OLD-STORE",
+        },
+        headers={**auth, "Idempotency-Key": "legacy-material"},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["default_stock_location"] == "OLD-STORE"
+    material_id = created.json()["id"]
+
+    updated = client.patch(
+        f"/v1/materials/{material_id}",
+        json={"default_stock_location": "OLD-STORE-2"},
+        headers={**auth, "Idempotency-Key": "legacy-material-update"},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["default_stock_location"] == "OLD-STORE-2"
+
     factory = client.app.state.session_factory
     with factory() as db:
-        db.add(
-            Material(
-                code="LEGACY-M1",
-                name="Legacy part",
-                unit="pcs",
-                default_stock_location="OLD-STORE",
-            )
-        )
-        db.commit()
-
-    response = client.get(
-        "/v1/materials", params={"q": "LEGACY-M1"}, headers=headers
-    )
-    assert response.status_code == 200, response.text
-    items = response.json()["items"]
-    assert len(items) == 1
-    assert items[0]["default_stock_location"] == "OLD-STORE"
-    assert items[0]["default_location_id"] is None
+        row = db.scalar(select(Material).where(Material.code == "LEGACY-M1"))
+        assert row is not None
+        assert row.default_location_id is not None
+        location = db.get(StockLocation, row.default_location_id)
+        assert location is not None
+        assert location.code == "OLD-STORE-2"

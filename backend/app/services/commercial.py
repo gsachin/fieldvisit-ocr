@@ -1682,16 +1682,12 @@ def serialize_parts_release(row: PartsRelease) -> dict[str, Any]:
 def _effective_location_code(
     txn: InventoryTransaction, material: Material | None
 ) -> str:
-    """R-04: FK first, material default FK second, legacy string last."""
+    """R-04: FK first, material default FK second."""
     if txn.location is not None:
         return txn.location.code
     if material is not None and material.default_location is not None:
         return material.default_location.code
-    return (
-        txn.stock_location
-        or (material.default_stock_location if material is not None else None)
-        or "Unassigned"
-    )
+    return "Unassigned"
 
 
 def _on_hand_for_release(
@@ -1843,8 +1839,7 @@ def create_parts_releases(
         location = (
             material.default_location.code
             if material is not None and material.default_location is not None
-            else (material.default_stock_location if material else None)
-            or "Unassigned"
+            else "Unassigned"
         )
         on_hand = _on_hand_for_release(db, material, location) if material else Decimal("0")
         if on_hand < quantity:

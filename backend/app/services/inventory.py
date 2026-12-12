@@ -307,9 +307,7 @@ def ensure_location(
 
 def serialize_material(row: Material) -> dict[str, Any]:
     default_code = (
-        row.default_location.code
-        if row.default_location is not None
-        else row.default_stock_location
+        row.default_location.code if row.default_location is not None else None
     )
     return {
         "id": row.id,
@@ -404,8 +402,6 @@ def create_material(
         name=payload.name.strip(),
         unit=payload.unit.strip(),
         active=payload.active,
-        # R-04: the FK is authoritative; do not write the legacy string.
-        default_stock_location=None,
         default_location_id=(
             default_location.id if default_location is not None else None
         ),
@@ -560,8 +556,6 @@ def update_material(
             default_location.id if default_location is not None else None
         )
         default_changed = row.default_location_id != previous_default
-        # R-04: the FK is authoritative; the legacy string stays NULL.
-        row.default_stock_location = None
 
     try:
         db.flush()
@@ -866,8 +860,6 @@ def create_ticket_material(
         evidence_attachment_id=payload.evidence_attachment_id,
         status=InventoryTxnStatus.PROPOSED,
         submitted_by=actor.id,
-        # R-04: the FK is authoritative; the legacy string stays NULL.
-        stock_location=None,
         location_id=(
             movement_location.id if movement_location is not None else None
         ),
@@ -1007,9 +999,7 @@ def _location_code(
         return row.location.code
     if material is not None and material.default_location is not None:
         return material.default_location.code
-    return row.stock_location or (
-        material.default_stock_location if material is not None else None
-    )
+    return None
 
 
 def _effective_location(row: InventoryTransaction, material: Material | None) -> str:

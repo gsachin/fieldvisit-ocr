@@ -1,10 +1,162 @@
 # TASK_STATUS
 
+# Phase 0 intake — `pending-tasks-dec12.1.md` (2026-12-13)
+
+> **Engagement 2.** Task list: [`docs/sdlc/pending-tasks-dec12.1.md`](docs/sdlc/pending-tasks-dec12.1.md) (P-01…P-31). Working directory `D:\GuruJi\fieldvisit-ocr-local`; branch `feat/windows-db-bootstrap`; HEAD `9eba5e2`.
+> **Approval mode:** GATED. No code was changed in Phase 0.
+> **Build/test commands discovered:** backend = `backend\.venv\Scripts\python.exe -m pytest tests -q`; scripts = `backend\.venv\Scripts\python.exe -m pytest scripts\tests -q`; contract = `scripts\check_openapi_contract.py --strict`; dashboard = `npm run typecheck` / `npm test` / `npm run lint` / `npm run build`; Android = `.\gradlew.bat :app:testDebugUnitTest --offline` and `assembleDebug`; CI parity = the checks in `.github/workflows/architecture.yml`.
+> **Do NOT touch:** none specified in the request. Release-critical configs and destructive migrations will not be touched without explicit approval.
+
+## Task table (P-01…P-31)
+
+Status vocabulary: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS · VERIFYING · DONE · BLOCKED.
+
+| ID | Task | Status | Risk | Files changed | Verification | Notes |
+|----|------|--------|------|---------------|--------------|-------|
+| P-01 | T7 destructive legacy-location drop | DONE | High | `backend/migrations/versions/0022_drop_legacy_location_columns.py`, `backend/app/db/models/inventory.py`, `backend/app/services/{inventory,tickets,commercial}.py`, `backend/tests/{test_location_contract,test_legacy_location_drop,test_inventory_balance_projection,test_commercial_quotations}.py`, `scripts/check_legacy_locations.py`, `scripts/tests/test_legacy_locations.py`, `docs/sdlc/{plan-state,22-codebase-status-review}.md` | Full backend **345 passed**; scripts **160 passed**; OpenAPI **85/105/145, 0/0**; migration `0022` up/down/up; `alembic check` clean; verifier clean at `0021`, “columns absent” at `0022`; guard aborts an unmapped legacy row | **Option A:** both columns dropped; API fields kept and derived from the FK, so clients and the OpenAPI contract are unchanged. Staging-copy evidence accepted; production release-window evidence remains an Ops gate. |
+| P-02 | R-03 production switch | IN PROGRESS (repo slice done; ops activation external) | Low | `backend/.env.example`, `docs/sdlc/38-r03-verified-contact.md` | Config smoke `false`/`true`; R-03 **7 passed**; scripts **158 passed**; full backend **343 passed**; OpenAPI 85/105/145; doc-counts exit 0; `git diff --check` exit 0 | **Exit:** all active pilot centres verified or documented override; no unverified delivery in logs. **Repo slice done:** flag documented in `.env.example` + enable/verify/override/rollback procedure in doc 38 §7. Production flip and centre verification remain ops/master-data; full exit **NOT VERIFIED**. |
+| P-03 | R-08 data remediation | BLOCKED | Medium | — | — | **Exit:** `--check` exit 0 on real master data. Tooling exists (`scripts/barcode_remediation.py`); no real master-data extract in the repo (`data/` holds only a 12 KB empty SQLite file). |
+| P-04 | AC-7 load proof (T15) | BLOCKED | Low | — | — | **Exit:** p95 ≤300 ms availability, ≤1 s barcode, 0 errors, flat 1-hour soak. Needs a Linux staging runner; this host's 1,000-user profile is unstable (775 errors in `load-f03-t15-1000u.json`). |
+| P-05 | UAT-21/22 device campaign | BLOCKED | Medium | — | — | **Exit:** signed UAT result + scanner runtime verified. No device attached (`adb devices` empty); one AVD (`Medium_Phone_API_37.0`) exists but a camera/barcode UAT is not a code-only deliverable. |
+| P-06 | R-02 publication enable | BLOCKED | Medium | — | — | **Exit:** events published with schema validation; lag SLO green. Code contract tests are done; needs D-03 conditions evidence, a consumer and `commercial_events_enabled=true`. |
+| P-07 | F-08 remaining evidence | BLOCKED | Medium | — | — | **Exit:** `check_release_evidence.py` exit 0; device matrix recorded. `release/evidence.yaml` is intentionally placeholder; CI/legal/Gate 0 artefacts and the Android device matrix are external. |
+| P-08 | G-01 OQ-08 system-of-record matrix | BLOCKED | High | — | — | **Exit:** signed matrix + `decision_log.json` entry. Requires PO + Finance signature; OQ-08 is absent from `decision_log.json` and marked OPEN/overdue. |
+| P-09 | G-02 M1 review (2026-12-22) | BLOCKED | High | — | — | **Exit:** recorded proceed/re-baseline/fallback. Human governance meeting; inputs partly blocked by P-08/P-10/P-11. |
+| P-10 | G-04 ADR-015…021 ARB sign-off | BLOCKED | High | — | — | **Exit:** signed ADRs. All seven are `Status: Proposed — ARB decision required`. |
+| P-11 | G-05 IA-11 budget/RACI + IA-15 pilot/UAT | BLOCKED | High | — | — | **Exit:** approved budget/RACI and UAT plan. Drafts only; needs PO + Finance + QA approval. |
+| P-12 | I-04 user OIDC cutover | BLOCKED | High | — | — | **Exit:** dual-mode cutover with rollback evidence. Seven IdP/tenant/claim decisions and an identity provider are external. |
+| P-13 | I-05 workload OIDC + SPIFFE | BLOCKED | High | — | — | **Exit:** live asymmetric workload identity. Needs IdP/JWKS configuration and ARB confirmation of the SPIFFE path (ADR-016). |
+| P-14 | D-03 notification/event template sign-off | BLOCKED | Medium | — | — | **Exit:** templates/events enabled with evidence. D-03 is **signed with conditions** in `decision_log.json`; the missing part is evidence of the conditions (signed PDF/Word templates, Finance/service-head sign-off, UAT), not the decision record itself. |
+| P-15 | F-04 quotation email delivery | BLOCKED | Medium | — | — | **Exit:** email send with receipts. Needs the PD-11 provider; the `409 DELIVERY_PROVIDER_PENDING` seam exists (`commercial.py:2253`). |
+| P-16 | I-01 D-04 Phase 2 (SMS/DLT, receipts) | BLOCKED | Medium | — | — | **Exit:** real SMS with receipts. Needs PD-11 vendor/DLT registration and credentials (`SMS_PROVIDER_*` empty). |
+| P-17 | I-02 MOD-04 external gates | BLOCKED | High | — | — | **Exit:** production quotations with delivery + events. Depends on P-08, P-14, P-15. |
+| P-18 | F-06 real D-05 master-data extract | BLOCKED | Medium | — | — | **Exit:** validator clean on the real ≥95% extract. No production extract exists in the workspace. |
+| P-19 | F-07 US-017 reconciliation/cutover | BLOCKED | High | — | — | **Exit:** repeatable cutover with reconciliation evidence. Depends on P-08 and P-18. |
+| P-20 | I-03 MOD-07 Phase 1–2 | BLOCKED | High | — | — | **Exit:** finance connector writing with DPA. Depends on the unsigned OQ-08 and target/mirror/webhook/DPA decisions. |
+| P-21 | G-03 Gate 0 evidence + re-score | BLOCKED | High | — | — | **Exit:** Gate 0 GO with evidence. Needs cloud/staging access; current re-entry is NOT READY (3 met, 2 open) and score 60% NO-GO. |
+| P-22 | G-06 IA-12 cluster deploy/rollback | BLOCKED | High | — | — | **Exit:** staging deploy + rollback evidence. Needs cluster access. |
+| P-23 | G-07 IA-13 AWS plan/apply/PR | BLOCKED | High | — | — | **Exit:** provisioned MSK/Redis with PR. Needs an AWS account and approval. |
+| P-24 | G-08 IA-14 Pod Identity + S3 round trip | BLOCKED | High | — | — | **Exit:** real S3 save/read/presign/delete evidence. Needs AWS IAM. |
+| P-25 | `delivery_events` | NOT STARTED | Medium | — | — | Tracked future work, R1.2 (COM quote/PO delivery log and resend). |
+| P-26 | `notification_templates` | NOT STARTED | Low | — | — | Tracked future work, R1.1 (template versions/content; currently a code registry). |
+| P-27 | `delivery_receipts` | NOT STARTED | Medium | — | — | Tracked future work, R1.1 (provider receipts). |
+| P-28 | `import_batches` | NOT STARTED | Medium | — | — | Tracked future work, R2 (master-data import batch/rollback). |
+| P-29 | `report_jobs` / `export_jobs` | NOT STARTED | Medium | — | — | Tracked future work, R2 (async reporting/export jobs). |
+| P-30 | `catalogue_sync_events` | NOT STARTED | Low | — | — | Tracked future work, R3 (catalogue projection sync). |
+| P-31 | Microservices extraction | NOT STARTED | High | — | — | Tracked future work, not before Gate G1 (14 deployables in doc `09`). |
+
+## Baseline results (this session, 2026-12-13, HEAD `9eba5e2`)
+
+| Check | Command | Result |
+|---|---|---|
+| Backend tests | `backend\.venv\Scripts\python.exe -m pytest tests -q` (cwd `backend/`) | **343 passed**, 4 pre-existing dependency deprecation warnings, 274.33 s |
+| Script tests | `backend\.venv\Scripts\python.exe -m pytest scripts\tests -q` (cwd root) | **158 passed**, 1 warning, 19.71 s |
+| OpenAPI contract | `scripts\check_openapi_contract.py --strict` | **PASS** — 85 paths / 105 operations / 145 schemas, 0 breaking / 0 additive / 0 warnings, exit 0 |
+| Generated doc counts | `scripts\update_doc_counts.py --check` | **exit 0** — 343 / 158 / 85 / 105 / 145 |
+| Table ownership | `scripts\check_table_ownership.py` | **PASSED** — 40 tables, 40 owned, 0 unowned, 7 planned |
+| API/event registries, decision log, governance, Gate 0 pack, consumer/parity, pilot, infra, master-data, SLO, release-pipeline, incident runbooks | the checks in `.github/workflows/architecture.yml` | **all PASS** (Gate 0 re-entry/scorecard correctly report NO-GO) |
+| Dashboard | `npm run typecheck` / `npm test` / `npm run lint` / `npm run build` | typecheck exit 0; vitest **21 passed**; lint exit 0; build exit 0 |
+| Android unit tests | `.\gradlew.bat :app:testDebugUnitTest --offline --rerun-tasks` (cwd `android/`) | **BUILD SUCCESSFUL** in 2 m 2 s; **58 tests / 0 failures / 0 errors / 0 skipped** across 12 suites |
+| Migrations | `backend/migrations/versions` | head `0021_centre_contact_verification` (no drift expected) |
+
+### Pre-existing failures (present at HEAD before any change)
+
+| Check | Result | Detail |
+|---|---|---|
+| Architecture boundaries | **FAIL, exit 1** | `scripts/check_architecture_boundaries.py --strict-modules`: **4 new violations** — `app.services.commercial → app.api.errors`, `→ app.api_schemas.commercial`, `→ app.services.audit`; `app.services.tickets → app.services.identity`. They are not in the 19-entry `architecture/boundaries.json` baseline. The CI job runs the same strict command. |
+| PII/credential scan | **FAIL, exit 1** | `scripts/check_pii.py --all`: **14 findings** — 12 GSTIN/PAN literals in test fixtures (`backend/tests/test_commercial_quotations.py`, `test_release_pdf_golden.py`, `android/.../ServiceContractTest.kt`) plus 2 phone literals in `docs/sdlc/dry-run/runtime-smoke.sh:11` and `scripts/load/availability_load.py:55`. The CI `pii-scan` job runs the same command. |
+| Release evidence | **exit 1 by design** | `release/evidence.yaml` still holds `TBD`/`pending`; the gate is supposed to block until P-07 is complete. |
+| Legacy-location verifier / barcode check | **not runnable** | `check_legacy_locations.py --strict` and `barcode_remediation.py --check` both fail with `no such table: materials` because the local SQLite DB is not migrated. Not a code failure; requires an initialised DB. |
+| Android device campaign | **not runnable** | `adb devices` lists no device; one AVD (`Medium_Phone_API_37.0`) exists. |
+
+## Dependencies and proposed order
+
+- **P-08** is the stated first item but is human-only (PO + Finance). It unblocks P-14, P-17, P-19, P-20 and the finance wording.
+- **P-02** was the only self-contained low-risk repo slice: the flag is now documented in `backend/.env.example` with the enable/verify/override/rollback procedure in doc 38 §7; the Helm chart supports `backend.env.<KEY>`. The production flip and centre verification remain external.
+- **P-01** was implemented (Option A): migration `0022` dropped both columns, the API fields remain derived from the FK, and the legacy fallbacks in inventory/tickets/commercial are gone. It should come **before** P-04 if both ever run, because it changes the read paths being measured.
+- **P-03** is independent tooling but requires real data; **P-04/P-05** require staging/device; **P-06/P-14/P-15/P-16/P-17** share the provider/template chain; **P-18 → P-19** and **P-08 → P-19/P-20** are hard dependencies.
+- **P-07** is an aggregate gate (evidence for all the above), not independently executable.
+- **P-09** should run last, with P-08/P-10/P-11 and the P-04/P-05 evidence attached.
+- **P-25…P-31** are release-plan deferred, not startable in this engagement.
+
+**Execution order in this session:** P-02 repo slice **done** → P-01 destructive drop **done** → stop, because every remaining item is decision-, data-, staging- or device-gated.
+
+**Standalone check:** P-02 and P-01 are each independently reviewable/revertible (P-01 via `alembic downgrade 0021` + revert). P-03/P-04/P-05/P-15/P-16 are code-complete in places but not standalone *deliverables* until their external inputs exist. P-07 cannot be standalone by nature.
+
+## Decisions (with approver)
+
+| Date | Decision | Approved by |
+|---|---|---|
+| 2026-12-13 | Phase 0 made no code changes | — (intake rule) |
+| 2026-12-13 | `TASK_STATUS.md` history is preserved; this engagement appends a new section instead of overwriting T1–T20 | Delegated (non-destructive default) |
+| 2026-12-13 | **P-02 repo slice approved as proposed:** two docs/template files, no code, no default change, no production config touched | User (approved) |
+| 2026-12-13 | **P-01 Option A approved:** drop both legacy columns, keep API fields derived from the FK; staging-copy verifier evidence accepted; T7 deferral reversed | User (approved) |
+
+## Open questions (blocking; GATED)
+
+1. **Scope.** **ANSWERED 2026-12-13:** P-02 and P-01 approved and delivered. The remaining 22 are decision/data/staging/device-gated and the 7 future items are not startable.
+2. **P-01 vs the T7 decision.** **ANSWERED 2026-12-13 — approved Option A:** reverse the T7 deferral and drop both columns. The legacy fields were **kept** in the API and are derived from the FK, so this is not a breaking contract change.
+3. **P-01 evidence.** **ANSWERED 2026-12-13:** a verifier-clean staging/disposable-copy run is accepted as the gate; the production release-window evidence is deferred to Ops.
+4. **P-02 deliverable.** **ANSWERED 2026-12-13 — approved as proposed:** document the flag in `backend/.env.example` and the enablement mechanism in doc 38 §7; ops sets `backend.env.CONTACT_VERIFICATION_REQUIRED=true` in production. No production environment file exists in this repository.
+5. **P-03 data.** There is no real master-data extract in the workspace. Confirm P-03 stays BLOCKED until the data steward supplies one (or say where it lives).
+6. **P-05 device.** Is an emulator-based UAT (AVD `Medium_Phone_API_37.0`) acceptable evidence for UAT-21/22, or is a physical device with a real camera required?
+7. **P-07 offline queue.** The list asks for an Android WorkManager replay/restart/conflict matrix, but the only `SyncWorker` handles the legacy visit flow (`android/.../sync/SyncWorker.kt:23-30`) and the README says the v1 offline queue is “not yet implemented”. Does P-07 require building the v1 offline queue first, or is the server-side 1,000-action replay (`test_offline_replay.py`) sufficient for now?
+8. **P-06/P-14 wording.** `D-03` is `status: signed` in `architecture/decision_log.json` with five conditions. The list calls the evidence “incomplete”. Please confirm the blocker is evidence of those conditions (signed templates, Finance/service-head sign-off, UAT), not a missing decision record.
+9. **Baseline CI failures.** Do you want the 4 architecture-boundary violations and 14 PII findings fixed as a separate approved task, or recorded as discovered issues and left untouched for now? They are unrelated to P-01…P-31 but currently make the CI gates red at HEAD.
+
+## Discovered issues (not fixed)
+
+- **D1 — CI is red at HEAD.** `check_architecture_boundaries.py --strict-modules` reports 4 violations in `backend/app/services/commercial.py` and `tickets.py`; `check_pii.py --all` reports 14 findings. Earlier TASK_STATUS entries called these “pre-existing” but the CI jobs treat them as failures, so the tree does not pass its own pipeline as-is.
+- **D2 — (resolved by P-02, 2026-12-13)** `CONTACT_VERIFICATION_REQUIRED` was missing from `backend/.env.example` (it existed only in `config.py:170` and prose in `docs/sdlc/38`); now documented with the production procedure in doc 38 §7.
+- **D3 — P-01 reopens a decision that was closed.** `TASK_STATUS.md` records T7 as deferred on 2026-12-13; `pending-tasks-dec12.1.md` lists the drop as “ready now”. Both cannot be current without an explicit reversal.
+- **D4 — D-03 is signed with conditions.** `decision_log.json` says `status: signed` (2026-11-27, five conditions); P-06/P-14 describe it as incomplete. This is condition-evidence drift, not a missing signature, and should be worded that way.
+- **D5 — P-07’s Android matrix has no v1 feature to test.** `SyncWorker` is the legacy visit sync; README says the v1 offline queue is not implemented. `docs/sdlc/20-ia15-pilot-uat-plan.md:42` nevertheless lists “offline queue” in the client scope.
+- **D6 — P-04 summary precision.** The list says “50c: 128 rps / p95 1.17 s”; the JSON shows availability p95 1,166.97 ms but **barcode p95 1,204.55 ms**, still above the 1 s threshold. “p95 1.17 s” should not be read as meeting both targets.
+- **D7 — Local DB is unmigrated**, so `check_legacy_locations.py` and `barcode_remediation.py --check` cannot be used as a local baseline without `alembic upgrade head` on a disposable DB.
+- **D8 — No real master data** (`data/anita.db` is 12 KB and has no `materials` table), so P-03/P-18 cannot be evidenced here.
+
+## Per-task log
+
+### Phase 0 — intake (2026-12-13)
+
+- **Read:** `docs/sdlc/pending-tasks-dec12.1.md`; `TASK_STATUS.md` (all 339 lines); `docs/sdlc/pending-issue-dec12.md` §0–§3; `docs/sdlc/41-pending-tasks.md`; `docs/sdlc/13-m0-decision-pack.md`; `docs/sdlc/21-m1-readiness-review.md`; `docs/sdlc/39-release-evidence-gate.md`; `docs/sdlc/26`/`27` headers; `release/evidence.yaml`; `scripts/check_release_evidence.py`; `scripts/check_legacy_locations.py`; `scripts/barcode_remediation.py`; `backend/app/config.py` (verification/commercial flags); `backend/app/api_schemas/inventory.py:47-129`; `backend/app/db/models/inventory.py`; `backend/app/services/{inventory,commercial,tickets}.py` (legacy-location fallbacks); `architecture/{decision_log,boundaries,table_ownership}.json`; `deploy/helm/anita-platform/{values.yaml,templates/backend-configmap.yaml}`; `android/.../sync/SyncWorker.kt`; `.github/workflows/{architecture,release}.yml`; `dashboard/package.json`.
+- **Commands run:** backend `pytest tests -q`; scripts `pytest scripts/tests -q`; OpenAPI strict; `update_doc_counts.py --check`; all architecture/contract/governance checks; `check_release_evidence.py`; dashboard typecheck/test/lint/build; Android `testDebugUnitTest --offline --rerun-tasks`; `check_legacy_locations.py --strict`; `barcode_remediation.py --check`; `adb devices`; `emulator -list-avds`; git status/log.
+- **Result:** baseline captured (343 / 158 / 85-105-145 / 21 dashboard / 58 Android); two pre-existing CI failures (4 boundary edges, 14 PII findings); every P-item classified; nine open questions listed.
+- **No code changed.** Next: wait for the user's answers to Q1–Q9 before touching any file other than this status record.
+
+### P-02 — R-03 production switch (repo slice) — IN PROGRESS (2026-12-13)
+
+- **Analysis:** `contact_verification_required` exists at `backend/app/config.py:170` (default `false`) and is consumed by `centres.resolve_customer_contact_phone` (`centres.py:414-427`) and the feedback path (`tickets.py:1532-1538`). It was absent from `backend/.env.example`; doc 38 only said “set true in production”, without the mechanism or pre-enable checks.
+- **Design:** Option A docs-only — document the key and add a production-enablement section. Rejected changing the default (breaks pilot/existing centres) and a typed Helm value (deviates from the existing verification-flag convention).
+- **Impact:** no API, DB, migration or behaviour change; callers/tests untouched; no secrets added.
+- **Implemented:** `backend/.env.example` (R-03 block, default `false`); `docs/sdlc/38-r03-verified-contact.md` §7 (verify centres → enable via `backend.env.CONTACT_VERIFICATION_REQUIRED` → override → confirm → rollback → phones-change revocation).
+- **Verification (this session):** config smoke default `False`, env `true` → `True`, env `false` → `False`; `pytest tests/test_centre_contact_verification.py -q` **7 passed**; `pytest scripts/tests -q` **158 passed**; full backend **343 passed** (161.94 s); OpenAPI strict **PASS** 85/105/145, 0/0; `update_doc_counts.py --check` exit 0; `git diff --check` exit 0.
+- **NOT VERIFIED:** production flag set, pilot-centre contact verification and “no unverified delivery in logs” — ops/master-data actions. No production environment file exists in this repo.
+- **Rollback:** revert the two files (`.env.example`, doc 38).
+
+### P-01 — R-04 legacy location contract drop (DONE 2026-12-13)
+
+- **Decision (user):** Option A (drop columns, keep the API fields derived from the FK), staging-copy verifier evidence accepted, T7 deferral reversed.
+- **Analysis:** both columns still existed (`db/models/inventory.py:89,166`); new writes were FK-only but five read fallbacks remained (inventory serializer/`_location_code`, ticket report snapshot, two commercial release paths); the API fields are consumed by Android (`ServiceModels.kt:202,250,272,292`) and the dashboard (`domain/types.ts:257,271`).
+- **Design:** migration `0022` backfills any remaining FK from the legacy code, aborts on any unmapped/mismatch row, then drops both columns; downgrade re-adds them and backfills from the FK. API schemas are untouched, so clients/contract stay the same.
+- **Implemented:** `0022_drop_legacy_location_columns.py`; model columns removed; fallbacks removed in `services/inventory.py`, `services/tickets.py`, `services/commercial.py`; verifier reports “columns absent” as complete; tests updated (legacy-only row test replaced by FK-derivation + column-absence checks) and a new migration/guard test.
+- **Verification (this session):**
+  - disposable SQLite: `upgrade 0021` → verifier clean (0/0/0/0) → `upgrade head` → verifier “columns absent” → `downgrade 0021` → values restored → `upgrade head`.
+  - guard test: an unmapped legacy row aborts the upgrade with `RuntimeError` and the columns remain.
+  - `alembic check` → “No new upgrade operations detected.”
+  - focused 29 tests passed; full backend **345 passed** (174.31 s); scripts **160 passed**; OpenAPI strict **PASS** 85/105/145, 0/0; doc-counts `--check` exit 0.
+- **Evidence basis:** staging/disposable copy only, as approved. **NOT VERIFIED:** the production release-window zero-mismatch run on real staging data.
+- **Rollback:** `alembic downgrade 0021` (re-adds and backfills both columns) + revert the code/tests.
+
+---
+
+# Prior engagement (T1–T20, 2026-12-12)
+
 > Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `e179748` (+ T19, 2026-12-13)
 > Approval mode: **GATED** (stop after Steps 1–3 of every task; AUTO still stops for data/file deletion, schema/public-API changes, new dependencies, auth/secrets, high-risk/irreversible work).
 > Source: `docs/sdlc/pending-issue-dec12.md` (living register). Execution subset T1–T14 only; G-*, I-*, F-04/F-06/F-07/F-08, R-02/R-03/R-07/R-08 are out of scope.
 
-## Task table
+## Task table (prior engagement, T1–T20)
 
 | ID | Task | Status | Risk | Files changed | Verification | Notes |
 |----|------|--------|------|---------------|--------------|-------|
@@ -15,7 +167,7 @@
 | T4 | R-01 per-version service-report PDF retention | DONE | Medium | `backend/app/db/models/service.py`, `backend/migrations/versions/0017_service_report_version_pdf.py`, `backend/app/services/tickets.py`, `backend/tests/test_service_report_retention.py` | 303 backend / 131 scripts / contract PASS; migration 0017 up/down/up on SQLite | PDF key/sha/template/time retained on superseded version; 5-year policy documented |
 | T5 | R-06 every enqueued notification template dispatchable | DONE | Medium-High | `backend/app/integrations/notifications/templates.py`, `backend/app/integrations/notifications/sms.py`, `backend/app/services/notifications.py`, `backend/tests/test_notification_coverage.py`, `backend/tests/test_verification_delivery.py`, `backend/tests/test_sms_provider.py`, `docs/sdlc/33-r06-notification-coverage.md` | 309 backend / 131 scripts / contract PASS; 6 new tests | Generic dispatch path + enqueue guard; legacy stuck rows reported, not deleted |
 | T6 | F-01 serials, `inventory_holds`, signed negative override, feed `held` | DONE | High | `backend/app/db/models/inventory.py`, `backend/app/db/models/__init__.py`, `backend/migrations/versions/0018_inventory_holds_serials.py`, `backend/app/api_schemas/inventory.py`, `backend/app/services/inventory.py`, `backend/app/api/v1/inventory.py`, `backend/tests/test_inventory_serials_holds_override.py`, `docs/openapi.json`, `architecture/api_contract_registry.json`, `architecture/table_ownership.json`, `contracts/openapi/*.yaml`, `scripts/tests/test_api_contract_registry.py` | 312 backend / 131 scripts / contract PASS 83-102-142; migration 0018 up/down/up | `held` fed from holds; used-serial unique per centre; audited override; 3 new tests |
-| T7 | R-04 legacy stock-location columns (FK-only, verify, drop) | DONE — phase 1 (drop deferred by decision) | High | `backend/app/db/models/inventory.py`, `backend/app/services/inventory.py`, `backend/app/services/commercial.py`, `backend/app/services/tickets.py`, `backend/app/cli.py`, `scripts/check_legacy_locations.py`, `scripts/tests/test_legacy_locations.py`, `backend/tests/test_location_contract.py` | 314 backend / 133 scripts / contract PASS; verifier clean=0 mismatch exit=0, planted mismatch exit=1 | **Phase 1 (FK-only writes + derived reads + verifier) DONE.** The destructive column drop is **closed as deferred** on 2026-12-13 (Q3): it conflicts with “additive revisions only” and needs a release window/production evidence. |
+| T7 | R-04 legacy stock-location columns (FK-only, verify, drop) | DONE — phase 1 + P-01 drop | High | `backend/app/db/models/inventory.py`, `backend/app/services/inventory.py`, `backend/app/services/commercial.py`, `backend/app/services/tickets.py`, `backend/app/cli.py`, `scripts/check_legacy_locations.py`, `scripts/tests/test_legacy_locations.py`, `backend/tests/test_location_contract.py`, `backend/migrations/versions/0022_drop_legacy_location_columns.py` | 345 backend / 160 scripts / contract PASS 85-105-145 0/0; migration 0022 up/down/up; `alembic check` clean; verifier clean at 0021 and “columns absent” at 0022 | **Phase 1 (FK-only writes + derived reads + verifier) DONE.** The destructive drop was completed under **P-01** (migration `0022`, 2026-12-13) after the user reversed the earlier deferral; API fields remain and are derived from the FK. |
 | T8 | R-05 link stock locations to engineer user / warehouse | DONE | Medium-High | `backend/app/db/models/inventory.py`, `backend/migrations/versions/0019_stock_location_links.py`, `backend/app/api_schemas/inventory.py`, `backend/app/services/inventory.py`, `backend/app/api/v1/inventory.py`, `backend/tests/test_location_links.py`, `backend/tests/test_inventory_locations.py`, `docs/openapi.json`, `architecture/api_contract_registry.json`, `contracts/openapi/*.yaml` | 316 backend / 133 scripts / contract PASS; migration 0019 up/down/up | Engineer→user, van→stores warehouse; field visitor sees only linked kit; 2 new tests |
 | T9 | F-10 Android adjustment direction UI | NOT STARTED | Low-Medium | — | — | Android SDK **is configured**; not blocked (see mismatch M1) |
 | T10 | F-02 Android/dashboard UI for availability + barcode | DONE | Medium-High | `android/gradle/libs.versions.toml`, `android/app/build.gradle.kts`, `android/app/src/main/java/com/anitamedical/fieldvisit/data/{ServiceModels,FieldApi,FieldRepository}.kt`, `android/.../ui/inventory/{BarcodeScannerScreen,MaterialScreen,MaterialForm,MaterialViewModel}.kt`, `android/.../test/.../MaterialFormTest.kt`, `dashboard/infrastructure/api.ts`, `dashboard/domain/types.ts`, `dashboard/app/(app)/inventory/{page.tsx,locations/page.tsx,locations/actions.ts}` | Android 58 tests + assembleDebug BUILD SUCCESSFUL; dashboard typecheck/lint clean, vitest 21, build success | Scanner + lookup/not-found + availability; location CRUD + availability table. **UAT-21/22 demo NOT VERIFIED** (no device/emulator campaign) |
@@ -67,7 +219,7 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 | T4 | Two amendments produce two retained PDFs + hashes | PROPOSED: add nullable PDF key/sha/template/generated-at columns to `service_report_versions`; copy current ready PDF metadata onto the superseded version before reset; test two amendments → 2 distinct retained objects/hashes. Q6: behaviour when PDF not ready; retention period. |
 | T5 | Every enqueued template is dispatchable; stuck-row report empty/explained | PROPOSED: central registry; generic dispatch path that does not require a verification code; reviewed copy for every key (`ticket_*`, material, centre, feedback, brochure, verification ready); coverage test; stuck-row query. Q5: copy approval + purge policy. |
 | T6 | Holds/expiry/override AC tests; `held` non-zero; duplicate serial rejected per centre | PROPOSED: `inventory_holds` table; `part_serial` on transactions; `materials.serialised` flag (Q2); holds create/release/expire API; decision override fields (`allow_negative`, `override_reason`) with role gate/audit; availability subtracts active holds. |
-| T7 | Zero mismatches over a release window; columns dropped | PROPOSED: FK-only writes, legacy fields derived from FK for API compatibility, verification command/report, tests for zero mismatch; **defer destructive drop** (Q3). |
+| T7 | Zero mismatches over a release window; columns dropped | PROPOSED: FK-only writes, legacy fields derived from FK for API compatibility, verification command/report, tests for zero mismatch; **defer destructive drop** (Q3). **COMPLETED by P-01 (2026-12-13):** migration `0022` dropped both columns with a staging-copy verifier clean and a guard against unmapped rows. |
 | T8 | Engineer sees only their kit; store movements require store link | PROPOSED: `stock_locations.user_id` (engineer) + `warehouse_location_id` self-FK (stores parent); validation; field-visitor availability filtered to linked kit (Q4). |
 | T9 | Instrumented/unit test + manual check | PROPOSED: increase/decrease selector for `adjustment`; reason required on decrease; send `direction`; Kotlin unit tests + `assembleDebug`; manual check on emulator only if available. |
 | T10 | UAT-21/22 demo; screenshots/tests | PROPOSED: Android scan → lookup → availability/not-found; dashboard location CRUD + availability table; unit/UI tests + build. Q7: scanner dependency; UAT demo likely NOT VERIFIED here. |

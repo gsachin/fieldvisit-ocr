@@ -85,8 +85,6 @@ class Material(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     unit: Mapped[str] = mapped_column(String(20), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    # Display hint retained for legacy rows; the FK is the ledger default.
-    default_stock_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
     default_location_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("stock_locations.id", ondelete="SET NULL"),
@@ -163,9 +161,7 @@ class InventoryTransaction(TimestampMixin, Base):
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    stock_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    # US-002: reference to the location master. The free-text column above is
-    # kept during the expand/contract migration and always mirrors the code.
+    # US-002: reference to the location master (R-04 contract complete).
     location_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("stock_locations.id", ondelete="SET NULL"),

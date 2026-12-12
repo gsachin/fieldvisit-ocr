@@ -787,12 +787,7 @@ def _ensure_service_report(
                 material_row.default_location.code
                 if material_row is not None
                 and material_row.default_location is not None
-                else row.stock_location
-                or (
-                    material_row.default_stock_location
-                    if material_row is not None
-                    else None
-                )
+                else None
             )
         )
         enriched_materials.append(

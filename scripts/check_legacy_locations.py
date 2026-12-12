@@ -16,7 +16,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -49,6 +49,19 @@ QUERIES = {
 }
 
 
+def legacy_columns_present(engine) -> bool:
+    """True while either expand-phase column still exists."""
+    inspector = inspect(engine)
+    material_cols = {col["name"] for col in inspector.get_columns("materials")}
+    transaction_cols = {
+        col["name"] for col in inspector.get_columns("inventory_transactions")
+    }
+    return (
+        "default_stock_location" in material_cols
+        or "stock_location" in transaction_cols
+    )
+
+
 def audit_legacy_locations(engine) -> dict[str, int]:
     result: dict[str, int] = {}
     with engine.connect() as connection:
@@ -66,6 +79,9 @@ def main() -> int:
     url = args.database_url or Settings().database_url
     engine = create_engine(url)
     try:
+        if not legacy_columns_present(engine):
+            print("Legacy location columns are absent; contract complete.")
+            return 0
         counts = audit_legacy_locations(engine)
     finally:
         engine.dispose()

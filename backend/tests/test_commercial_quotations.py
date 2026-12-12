@@ -60,7 +60,7 @@ def _create_material(client, headers, *, code: str, price: int, key: str, locati
     return response.json()
 
 
-def _seed_stock_db(client, material_id: str, quantity: int, location="Central store"):
+def _seed_stock_db(client, material_id: str, quantity: int):
     factory = client.app.state.session_factory
     with factory() as db:
         admin = db.scalar(select(User).where(User.phone == ADMIN_PHONE))
@@ -74,7 +74,6 @@ def _seed_stock_db(client, material_id: str, quantity: int, location="Central st
                 status=InventoryTxnStatus.APPROVED,
                 submitted_by=admin.id,
                 approved_by=admin.id,
-                stock_location=location,
             )
         )
         db.commit()
