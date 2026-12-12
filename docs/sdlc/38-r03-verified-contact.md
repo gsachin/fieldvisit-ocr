@@ -1,4 +1,4 @@
-> **Lens:** Product Owner + Security + Backend · **Inputs:** R-03 (`pending-issue-dec12.md` §R-03), BR-07/BR-22 trust rules, D-04 delivery (`24`), US-013 verification, T-14/SIM-swap risk · **Status:** PROPOSED — awaiting approval (Steps 1–3 of T16; no code written) · **Date:** 2026-12-13
+> **Lens:** Product Owner + Security + Backend · **Inputs:** R-03 (`pending-issue-dec12.md` §R-03), BR-07/BR-22 trust rules, D-04 delivery (`24`), US-013 verification, T-14/SIM-swap risk · **Status:** IMPLEMENTED + TESTED (review refinements in §6) · **Date:** 2026-12-13
 
 # R-03 — verified primary customer contact (design proposal)
 
@@ -96,3 +96,21 @@ Two templates in the existing registry: `centre_contact_code` ("`{code}` is your
 3. **Delivery gating:** hard block unverified with a role-gated reason override (recommended) vs warn-and-send recorded as an exception.
 4. **Contact-change flow:** verification call sets the primary (recommended) vs a new centre-contact change-request type needing approval.
 5. **Default for existing centres:** unverified + audited override during the pilot (recommended) vs block immediately (stops feedback/verification delivery on existing data).
+
+## 6. Review refinements and implementation (2026-12-13)
+
+All five recommendations were approved; a pre-implementation review changed three details:
+
+| Review finding | Refinement |
+|---|---|
+| A hard gate would break the pilot and the customer-mode tests | Gating is **config-driven** (`CONTACT_VERIFICATION_REQUIRED`, default `false`; set `true` in production). Tests/pilot keep the legacy resolver; the override path is audited |
+| `centres._apply_update` is where `phones` actually changes (via change requests), not a centre `PATCH` | Added cache invalidation there: if the verified number is removed, verification is cleared, pending codes are superseded and `centre.contact_verification_cleared` is audited |
+| The dispatcher only knew ticket codes (`VerificationCode` lookup + ticket AAD) | Outbox rows now carry `code_scope` + `code_reference`; the dispatcher resolves the scope, decrypts with the matching AES-GCM reference, and updates the contact row's delivery status |
+| No centre-admin role / no engineer→centre assignment exists | Issuers/verifiers are `require_approver_or_service` (manager, master-data, system, service). No field-user path |
+| Feedback delivery must not raise | Feedback skips customer messages when gating is on and the contact is unverified (feedback itself is still recorded); the verification-code path returns `409 CONTACT_UNVERIFIED` |
+
+**Implemented:** migration `0021` (centre cache columns, `centre_contact_verifications`, outbox `code_scope`/`code_reference`); `services/centre_contact.py`; 3 operations on the centres router; `resolve_customer_contact_phone(require_verified=…)`; `verification.issue(allow_unverified, override_reason)` with role-gated override; change-request invalidation; templates `centre_contact_code`/`centre_contact_verified`; `CODE_TEMPLATES` + generic dispatcher; rate limiter per centre.
+
+**Verification:** `tests/test_centre_contact_verification.py` (7 tests: issue/verify/audit, wrong-code lock, expiry, resolver gating, block+override, verified-contact delivery, phones-change revocation); full backend **330 passed**; scripts **151 passed**; OpenAPI strict **PASS** 85 paths / 105 operations / 145 schemas, 0 breaking / 0 additive; migration `0021` up/down/up on SQLite; table ownership 40/40; no new architecture violations (4 pre-existing backend edges).
+
+**Still open:** real SMS/DLT (I-01/PD-11), `CONTACT_VERIFICATION_REQUIRED=true` must be set by ops for production enforcement, and no retroactive verification of existing centres (audited override until verified).

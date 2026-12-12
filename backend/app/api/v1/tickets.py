@@ -454,11 +454,19 @@ def issue_ticket_verification(
     request: Request,
     auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
+    override_reason: str | None = Query(default=None, max_length=500),
 ):
     settings = request.app.state.settings
     actor = resolve_actor(request, db)
     ticket = ticket_service.get_ticket(db, ticket_id)
     _ensure_update(db, auth, ticket)
+    if override_reason is not None and auth.kind == "user":
+        assert auth.user is not None
+        override_roles = set(identity.role_codes(db, auth.user.id))
+        if not (override_roles & TICKET_APPROVER_ROLES):
+            raise forbidden(
+                "Only a manager or the service desk can override an unverified contact."
+            )
     if settings.verification_issue_requires_manager and auth.kind == "user":
         assert auth.user is not None
         roles = set(identity.role_codes(db, auth.user.id))
@@ -476,6 +484,8 @@ def issue_ticket_verification(
         actor=actor,
         settings=settings,
         request_id=getattr(request.state, "request_id", None),
+        allow_unverified=override_reason is not None,
+        override_reason=override_reason,
     )
     return {
         "ticket_id": ticket.id,
@@ -785,6 +795,7 @@ def submit_ticket_feedback(
         payload,
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
+        settings=settings,
     )
     result = ticket_service.serialize_ticket(db, ticket, include_events=True)
     idempotency.save_result(

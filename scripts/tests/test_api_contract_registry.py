@@ -76,7 +76,7 @@ def test_frozen_service_requires_freeze_metadata() -> None:
 def test_partition_covers_every_snapshot_operation_once() -> None:
     data = registry()
     operations = model.snapshot_operations(snapshot())
-    assert len(operations) == 102
+    assert len(operations) == 105
 
     assigned: list[str] = []
     for service in data["services"].values():

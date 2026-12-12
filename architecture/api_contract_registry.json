@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "93e3c23d94e6d33468a3a89425dc90d5022b344a0aef598e79f0ac0e3913d96b",
+    "sha256": "b7fae94e9fa2b343705578e99744818b39f6432f78ec3ac8bae0ed04c9f7029a",
     "openapi": "3.1.0",
-    "operation_count": 102,
-    "path_count": 83,
+    "operation_count": 105,
+    "path_count": 85,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -282,6 +282,9 @@
         "POST /v1/centres/proposals",
         "GET /v1/centres/{centre_id}",
         "POST /v1/centres/{centre_id}/change-requests",
+        "GET /v1/centres/{centre_id}/contact-verification",
+        "POST /v1/centres/{centre_id}/contact-verification",
+        "POST /v1/centres/{centre_id}/contact-verification/verify",
         "GET /v1/change-requests",
         "GET /v1/change-requests/{request_id}",
         "POST /v1/change-requests/{request_id}/decision",

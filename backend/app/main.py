@@ -114,6 +114,10 @@ async def lifespan(app: FastAPI):
         settings.verification_actor_limit_per_hour,
         3600,
     )
+    app.state.contact_verification_limiter = SyncRateLimiter(
+        settings.contact_verification_rate_limit_per_centre,
+        settings.contact_verification_rate_limit_window_minutes * 60,
+    )
     configure_telemetry(app, settings)
     logger.info(
         "starting %s model=%s upstream=%s db=%s",

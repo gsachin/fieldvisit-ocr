@@ -6,19 +6,28 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
-from app.api.deps import resolve_actor
-from app.api.errors import validation_error
+from app.api.deps import (
+    ClientAuth,
+    require_approver_or_service,
+    require_client,
+    resolve_actor,
+)
+from app.api.errors import AppError, validation_error
 from app.db.models.enums import CentreStatus
 from app.db.session import get_db
 from app.api_schemas.centres import (
     CentreList,
     CentreOut,
+    ContactVerificationIssue,
+    ContactVerificationOut,
+    ContactVerificationVerify,
     MatchRequest,
     MatchResponse,
     ProposalCreate,
     ProposalOut,
     UpdateRequestCreate,
 )
+from app.services import centre_contact as contact_service
 from app.services import centres as centre_service
 from app.services import matching
 
@@ -149,3 +158,88 @@ def create_change_request(
     )
     db.commit()
     return result
+
+
+# --- R-03: verified primary contact -------------------------------------
+
+
+def _rate_limited(request: Request, centre_id: uuid.UUID) -> None:
+    limiter = getattr(request.app.state, "contact_verification_limiter", None)
+    if limiter is None:
+        return
+    retry_after = limiter.hit(str(centre_id))
+    if retry_after is not None:
+        raise AppError(
+            429,
+            "RATE_LIMITED",
+            f"Too many verification requests; retry in {retry_after} seconds.",
+            title="Rate limit exceeded",
+            allowed_actions=["retry_later"],
+        )
+
+
+@router.post(
+    "/{centre_id}/contact-verification",
+    response_model=ContactVerificationOut,
+    status_code=201,
+)
+def issue_contact_verification(
+    centre_id: uuid.UUID,
+    payload: ContactVerificationIssue,
+    request: Request,
+    auth: ClientAuth = Depends(require_approver_or_service),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    centre = centre_service.get_centre(db, centre_id)
+    actor = resolve_actor(request, db)
+    _rate_limited(request, centre_id)
+    record, code = contact_service.issue(
+        db,
+        centre,
+        phone=payload.phone,
+        actor=actor,
+        settings=settings,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    body = contact_service.status(db, centre)
+    body["code"] = code if settings.verification_expose_code else None
+    return body
+
+
+@router.post(
+    "/{centre_id}/contact-verification/verify",
+    response_model=ContactVerificationOut,
+)
+def verify_contact(
+    centre_id: uuid.UUID,
+    payload: ContactVerificationVerify,
+    request: Request,
+    auth: ClientAuth = Depends(require_approver_or_service),
+    db: Session = Depends(get_db),
+):
+    settings = request.app.state.settings
+    centre = centre_service.get_centre(db, centre_id)
+    actor = resolve_actor(request, db)
+    contact_service.verify(
+        db,
+        centre,
+        code=payload.code,
+        actor=actor,
+        settings=settings,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return contact_service.status(db, centre)
+
+
+@router.get(
+    "/{centre_id}/contact-verification",
+    response_model=ContactVerificationOut,
+)
+def get_contact_verification(
+    centre_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    centre = centre_service.get_centre(db, centre_id)
+    return contact_service.status(db, centre)

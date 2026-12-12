@@ -117,7 +117,16 @@
       "classification": "Confidential",
       "retention": "Life of centre + 8 years",
       "write_path": "MST",
-      "notes": "Centre CRM ID master; status, merge and contract fields."
+      "notes": "Centre CRM ID master; status, merge and contract fields; one verified primary contact (R-03)."
+    },
+    {
+      "table": "centre_contact_verifications",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Restricted",
+      "retention": "8 years",
+      "write_path": "MST",
+      "notes": "R-03 OTP attempts for the centre primary contact: HMAC only, masked phone in APIs/audit, one pending row per centre; delivery code ciphertext lives on notifications_outbox and is purged."
     },
     {
       "table": "commercial_releases",

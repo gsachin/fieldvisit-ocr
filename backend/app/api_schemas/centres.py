@@ -167,6 +167,31 @@ class CentreList(BaseModel):
     next_cursor: str | None = None
 
 
+class ContactVerificationIssue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str = Field(min_length=6, max_length=24)
+
+
+class ContactVerificationVerify(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class ContactVerificationOut(BaseModel):
+    centre_id: UUID
+    status: str
+    verified: bool
+    masked_phone: str | None = None
+    verified_at: datetime | None = None
+    expires_at: datetime | None = None
+    attempts_remaining: int | None = None
+    allowed_actions: list[str] = Field(default_factory=list)
+    # Returned only when VERIFICATION_EXPOSE_CODE is on (pilot/tests).
+    code: str | None = None
+
+
 class ChangeRequestList(BaseModel):
     items: list[ProposalOut]
     next_cursor: str | None = None

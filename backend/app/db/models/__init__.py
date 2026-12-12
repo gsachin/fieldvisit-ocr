@@ -51,6 +51,7 @@ from app.db.models.master import (
     Address,
     Centre,
     CentreChangeRequest,
+    CentreContactVerification,
     Equipment,
     EquipmentModel,
 )
@@ -88,6 +89,7 @@ __all__ = [
     "AuditLog",
     "Centre",
     "CentreChangeRequest",
+    "CentreContactVerification",
     "CommercialDeliveryEvent",
     "CommercialOutboxEvent",
     "CommercialRelease",

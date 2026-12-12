@@ -13,20 +13,21 @@ local/staging or nothing at all.
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Protocol
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import NotificationOutbox, VerificationCode
+from app.db.models import CentreContactVerification, NotificationOutbox, VerificationCode
 from app.db.models.enums import NotificationStatus
 from app.integrations.notifications.templates import (
+    CODE_TEMPLATES,
     MESSAGE_TEMPLATES,
     VERIFICATION_CODE_TEMPLATE,
-    VERIFICATION_TEMPLATES,
 )
-from app.security.delivery_crypto import decrypt_code
+from app.security.delivery_crypto import decrypt_reference_code
 from app.security.secrets import build_delivery_keyring
 
 MAX_DELIVERY_ATTEMPTS = 3
@@ -57,11 +58,15 @@ def enqueue(
     provider: str | None = None,
     code_ciphertext: str | None = None,
     code_key_id: str | None = None,
+    code_scope: str = "ticket_verification",
+    code_reference: str | None = None,
 ) -> NotificationOutbox:
     if template_key not in MESSAGE_TEMPLATES:
         # Fail loudly at the call site instead of leaving a row no dispatcher
         # can ever render (R-06).
         raise ValueError(f"No notification template registered for '{template_key}'.")
+    if code_ciphertext is not None and code_reference is None:
+        raise ValueError("A code row needs code_reference (the decryption binding).")
     row = NotificationOutbox(
         phone=phone,
         template_key=template_key,
@@ -70,6 +75,8 @@ def enqueue(
         provider=provider,
         code_ciphertext=code_ciphertext,
         code_key_id=code_key_id,
+        code_scope=code_scope,
+        code_reference=code_reference,
     )
     db.add(row)
     return row
@@ -165,6 +172,42 @@ def _verification_row(db: Session, row: NotificationOutbox) -> VerificationCode 
     return db.get(VerificationCode, ticket_id)
 
 
+@dataclass
+class _CodeTarget:
+    """The record a code row belongs to, plus its decryption reference."""
+
+    reference: str
+    expires_at: datetime | None
+    record: Any
+
+
+def _code_target(db: Session, row: NotificationOutbox) -> _CodeTarget | None:
+    scope = row.code_scope or "ticket_verification"
+    if scope == "ticket_verification":
+        verification = _verification_row(db, row)
+        if verification is None:
+            return None
+        return _CodeTarget(
+            reference=str(verification.ticket_id),
+            expires_at=verification.expires_at,
+            record=verification,
+        )
+    if scope == "centre_contact":
+        try:
+            contact_id = uuid.UUID(str(row.code_reference))
+        except (TypeError, ValueError):
+            return None
+        contact = db.get(CentreContactVerification, contact_id)
+        if contact is None:
+            return None
+        return _CodeTarget(
+            reference=f"centre_contact:{contact.id}",
+            expires_at=contact.expires_at,
+            record=contact,
+        )
+    return None
+
+
 def _purge_code(row: NotificationOutbox) -> None:
     row.code_ciphertext = None
     row.code_key_id = None
@@ -205,23 +248,23 @@ def dispatch_pending(
     keyring = build_delivery_keyring(settings)
     sent = 0
     for row in rows:
-        is_verification = row.template_key in VERIFICATION_TEMPLATES
-        verification = _verification_row(db, row) if is_verification else None
+        is_code = row.template_key in CODE_TEMPLATES
+        target = _code_target(db, row) if is_code else None
         error_code: str | None = None
         code: str | None = None
 
-        if is_verification:
-            if verification is None or row.code_ciphertext is None:
+        if is_code:
+            if target is None or row.code_ciphertext is None:
                 error_code = "DELIVERY_CODE_MISSING"
-            elif _aware(verification.expires_at) is not None and _aware(verification.expires_at) <= moment:
+            elif _aware(target.expires_at) is not None and _aware(target.expires_at) <= moment:
                 error_code = "CODE_EXPIRED"
-                verification.delivery_status = "expired"
+                target.record.delivery_status = "expired"
             else:
                 try:
                     secret = keyring.secret_for(row.code_key_id or keyring.active_key_id)
-                    code = decrypt_code(
+                    code = decrypt_reference_code(
                         secret,
-                        ticket_id=str(verification.ticket_id),
+                        reference=target.reference,
                         ciphertext_b64=row.code_ciphertext,
                     )
                 except Exception:
@@ -246,8 +289,10 @@ def dispatch_pending(
                 row.last_error_code = None
                 row.next_attempt_at = None
                 _purge_code(row)
-                if verification is not None:
-                    verification.delivery_status = "sent"
+                if target is not None:
+                    target.record.delivery_status = "sent"
+                    if hasattr(target.record, "delivered_at") and target.record.delivered_at is None:
+                        target.record.delivered_at = moment
                 db.commit()
                 sent += 1
                 continue
@@ -263,11 +308,11 @@ def dispatch_pending(
             row.status = NotificationStatus.FAILED
             row.next_attempt_at = None
             _purge_code(row)
-            if verification is not None and verification.delivery_status not in {
+            if target is not None and target.record.delivery_status not in {
                 "verified",
                 "expired",
             }:
-                verification.delivery_status = (
+                target.record.delivery_status = (
                     "expired" if error_code == "CODE_EXPIRED" else "failed"
                 )
         else:

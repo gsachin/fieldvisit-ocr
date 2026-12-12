@@ -14,6 +14,7 @@ from app.db.models import (
     Address,
     Centre,
     CentreChangeRequest,
+    CentreContactVerification,
     Submission,
     SubmissionStatus,
     User,
@@ -410,16 +411,25 @@ def get_centre(db: Session, centre_id: uuid.UUID) -> Centre:
     return centre
 
 
-def resolve_customer_contact_phone(db: Session, centre_id: uuid.UUID) -> str | None:
-    """First reachable customer phone for a centre, normalized, or None.
+def resolve_customer_contact_phone(
+    db: Session, centre_id: uuid.UUID, *, require_verified: bool = False
+) -> str | None:
+    """Customer delivery phone for a centre.
 
-    Shared by feedback delivery (defect #15) and customer verification-code
-    delivery (D-04). Centre phones are unverified free-form data, so the
-    first value that normalizes wins; callers must not let the field
-    engineer override the recipient at completion time.
+    R-03: the verified primary contact wins. When ``require_verified`` is set
+    (CONTACT_VERIFICATION_REQUIRED) an unverified centre resolves to None so
+    the caller can block or skip delivery; otherwise the legacy "first
+    reachable phone" behaviour is kept for the pilot.
     """
     centre = db.get(Centre, centre_id)
     if centre is None:
+        return None
+    if (
+        centre.primary_contact_phone is not None
+        and centre.primary_contact_verified_at is not None
+    ):
+        return centre.primary_contact_phone
+    if require_verified:
         return None
     for raw in centre.phones or []:
         try:
@@ -558,7 +568,11 @@ def _assert_reviewer(db: Session, reviewer: User) -> None:
         raise forbidden("The reviewer does not hold an approval role.")
 
 
-def _apply_update(centre: Centre, changes: dict[str, Any]) -> None:
+def _apply_update(
+    centre: Centre, changes: dict[str, Any], *, db: Session | None = None,
+    actor: User | None = None,
+) -> None:
+    phones_changed = "phones" in changes
     for field, value in changes.items():
         if field not in ALLOWED_UPDATE_FIELDS:
             continue
@@ -573,6 +587,41 @@ def _apply_update(centre: Centre, changes: dict[str, Any]) -> None:
         if field == "pan":
             value = normalize_pan(value if isinstance(value, str) else None)
         setattr(centre, field, value)
+
+    # R-03: a contact edit that drops the verified number revokes verification
+    # and any pending code, so delivery cannot keep using a stale number.
+    if phones_changed and centre.primary_contact_phone is not None:
+        normalised: list[str] = []
+        for raw in centre.phones or []:
+            try:
+                normalised.append(identity.normalize_phone(str(raw)))
+            except ValueError:
+                continue
+        if centre.primary_contact_phone not in normalised:
+            previous = centre.primary_contact_phone
+            centre.primary_contact_phone = None
+            centre.primary_contact_verified_at = None
+            centre.primary_contact_verified_by = None
+            if db is not None:
+                pending = db.scalars(
+                    select(CentreContactVerification).where(
+                        CentreContactVerification.centre_id == centre.id,
+                        CentreContactVerification.status == "pending",
+                    )
+                ).all()
+                for row in pending:
+                    row.status = "superseded"
+                audit.record(
+                    db,
+                    entity="centre",
+                    entity_id=centre.id,
+                    action="centre.contact_verification_cleared",
+                    actor_user_id=actor.id if actor is not None else None,
+                    after={
+                        "masked_phone": f"***{previous[-3:]}" if len(previous) > 3 else "***",
+                        "reason": "phones_changed",
+                    },
+                )
 
 
 def _normalized_centre_code(value: Any) -> str | None:
@@ -738,7 +787,7 @@ def decide(
                 "address": _address_values(centre.address),
             }
             changes = request.proposed_values.get("changes") or {}
-            _apply_update(centre, changes)
+            _apply_update(centre, changes, db=db, actor=reviewer)
             address_data = request.proposed_values.get("address")
             if isinstance(address_data, dict) and address_data:
                 for field in (

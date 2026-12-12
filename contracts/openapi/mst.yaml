@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: 93e3c23d94e6d33468a3a89425dc90d5022b344a0aef598e79f0ac0e3913d96b
+  x-anita-source-sha256: b7fae94e9fa2b343705578e99744818b39f6432f78ec3ac8bae0ed04c9f7029a
 paths:
   /v1/address/resolve:
     post:
@@ -236,6 +236,98 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Create Change Request
+      tags:
+      - centres
+  /v1/centres/{centre_id}/contact-verification:
+    get:
+      operationId: get_contact_verification_v1_centres__centre_id__contact_verification_get
+      parameters:
+      - in: path
+        name: centre_id
+        required: true
+        schema:
+          format: uuid
+          title: Centre Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactVerificationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Contact Verification
+      tags:
+      - centres
+    post:
+      operationId: issue_contact_verification_v1_centres__centre_id__contact_verification_post
+      parameters:
+      - in: path
+        name: centre_id
+        required: true
+        schema:
+          format: uuid
+          title: Centre Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactVerificationIssue'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactVerificationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Issue Contact Verification
+      tags:
+      - centres
+  /v1/centres/{centre_id}/contact-verification/verify:
+    post:
+      operationId: verify_contact_v1_centres__centre_id__contact_verification_verify_post
+      parameters:
+      - in: path
+        name: centre_id
+        required: true
+        schema:
+          format: uuid
+          title: Centre Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactVerificationVerify'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactVerificationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Verify Contact
       tags:
       - centres
   /v1/change-requests:
@@ -926,6 +1018,81 @@ components:
       required:
       - items
       title: ChangeRequestList
+      type: object
+    ContactVerificationIssue:
+      additionalProperties: false
+      properties:
+        phone:
+          maxLength: 24
+          minLength: 6
+          title: Phone
+          type: string
+      required:
+      - phone
+      title: ContactVerificationIssue
+      type: object
+    ContactVerificationOut:
+      properties:
+        allowed_actions:
+          items:
+            type: string
+          title: Allowed Actions
+          type: array
+        attempts_remaining:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Attempts Remaining
+        centre_id:
+          format: uuid
+          title: Centre Id
+          type: string
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code
+        expires_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Expires At
+        masked_phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Masked Phone
+        status:
+          title: Status
+          type: string
+        verified:
+          title: Verified
+          type: boolean
+        verified_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Verified At
+      required:
+      - centre_id
+      - status
+      - verified
+      title: ContactVerificationOut
+      type: object
+    ContactVerificationVerify:
+      additionalProperties: false
+      properties:
+        code:
+          maxLength: 6
+          minLength: 6
+          pattern: ^\d{6}$
+          title: Code
+          type: string
+      required:
+      - code
+      title: ContactVerificationVerify
       type: object
     DecisionRequest:
       additionalProperties: false

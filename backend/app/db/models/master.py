@@ -10,11 +10,13 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     Uuid,
+    text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -108,8 +110,79 @@ class Centre(TimestampMixin, Base):
     approved_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # R-03: the one verified primary contact for customer delivery. Cached on
+    # the centre so the delivery path stays a single row read; any edit to
+    # `phones` that removes it clears these columns and forces re-verification.
+    primary_contact_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    primary_contact_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    primary_contact_verified_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
     address: Mapped[Address] = relationship("Address", lazy="joined")
+
+
+class CentreContactVerification(TimestampMixin, Base):
+    """R-03: append-only attempts to verify a centre's primary contact.
+
+    The code is stored only as an HMAC (same policy as ticket verification);
+    delivery goes through the outbox with AES-GCM ciphertext and is decrypted
+    in the dispatcher. A successful row sets the centre cache columns.
+    """
+
+    __tablename__ = "centre_contact_verifications"
+    __table_args__ = (
+        Index(
+            "ix_centre_contact_verifications_centre_status",
+            "centre_id",
+            "status",
+        ),
+        # At most one pending code per centre.
+        Index(
+            "ux_centre_contact_verifications_pending",
+            "centre_id",
+            unique=True,
+            sqlite_where=text("status = 'pending'"),
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    centre_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("centres.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    hmac_key_id: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="dev-hmac-v1"
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), default="pending", nullable=False, index=True
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    verified_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    request_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    delivery_status: Mapped[str] = mapped_column(
+        String(20), default="queued", nullable=False
+    )
+    delivered_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class CentreChangeRequest(TimestampMixin, Base):

@@ -147,6 +147,14 @@ class NotificationOutbox(Base):
     provider_message_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     code_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
     code_key_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # R-03: a code-bearing row is not always a ticket verification. `scope`
+    # selects the record whose expiry/state the dispatcher checks
+    # (`ticket_verification` | `centre_contact`) and `reference` is the
+    # associated-data/id used for AES-GCM decryption.
+    code_scope: Mapped[str] = mapped_column(
+        String(30), default="ticket_verification", nullable=False
+    )
+    code_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)
     last_error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
 

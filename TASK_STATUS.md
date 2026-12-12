@@ -1,6 +1,6 @@
 # TASK_STATUS
 
-> Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `5652921` (+ T16–T18, 2026-12-13)
+> Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `17b0359` (+ T16 implementation, 2026-12-13)
 > Approval mode: **GATED** (stop after Steps 1–3 of every task; AUTO still stops for data/file deletion, schema/public-API changes, new dependencies, auth/secrets, high-risk/irreversible work).
 > Source: `docs/sdlc/pending-issue-dec12.md` (living register). Execution subset T1–T14 only; G-*, I-*, F-04/F-06/F-07/F-08, R-02/R-03/R-07/R-08 are out of scope.
 
@@ -24,7 +24,7 @@
 | T13 | O-03 refresh M1 pack test/API counts | DONE | Low | `docs/sdlc/21-m1-readiness-review.md`, `docs/sdlc/plan-state.md` | 316 backend / 133 scripts / contract PASS 83-102-142 0/0; dashboard typecheck+lint clean, vitest 21; Android 58 | §2.1 dated evidence added; 147/180 replaced; manifest counts refreshed |
 | T14 | O-04 script generating doc counts from pytest/OpenAPI + CI | DONE | Medium | `scripts/update_doc_counts.py`, `scripts/tests/test_doc_counts.py`, `docs/sdlc/plan-state.md`, `docs/sdlc/22-codebase-status-review.md`, `docs/sdlc/21-m1-readiness-review.md`, `.github/workflows/architecture.yml` | `--check` exit 0; planted drift exit 1 then `--write` restored; scripts **144 passed** (11 new); YAML jobs parsed | Q9 answered **Option A**: plan-state + 22 only, register §1 excluded; new `doc-counts` CI job |
 | T15 | F-03 follow-up: materialise availability/barcode balances | DONE (AC-7 open) | Medium | `backend/app/db/models/inventory.py`, `migrations/versions/0020_inventory_balances.py`, `backend/app/services/{inventory,commercial}.py`, `backend/app/cli.py`, `backend/app/config.py`, `backend/tests/test_inventory_balance_projection.py`, `scripts/load/availability_load.py`, `architecture/{table_ownership,boundaries}.json`, `docs/sdlc/{35,36}`, load JSONs | 323 backend / 144 scripts / contract PASS 83-102-142; 7 new tests; migration 0020 up/down/up; 50c p95 1.17 s at 128 rps (was 2.2 s at 31.9) | `inventory_balances` read model + rebuild CLI; 300 ms/1 s target still missed — residual is ~6 ms fixed per-request CPU + pool/threadpool sizing on this host, not the ledger scan |
-| T16 | R-03 verified primary customer contact (OTP) | AWAITING APPROVAL | Medium-High | `docs/sdlc/38-r03-verified-contact.md` | Design/proposal only — no code written | New `centre_contact_verifications` + centre cache columns, 3 API ops, delivery gating with audited override; 5 open decisions in §5 |
+| T16 | R-03 verified primary customer contact (OTP) | DONE | Medium-High | `backend/app/db/models/{master,control}.py`, `migrations/versions/0021_centre_contact_verification.py`, `backend/app/services/{centre_contact,centres,verification,tickets}.py`, `backend/app/api/v1/{centres,tickets}.py`, `backend/app/api_schemas/centres.py`, `backend/app/integrations/notifications/templates.py`, `backend/app/services/notifications.py`, `backend/app/security/delivery_crypto.py`, `backend/app/config.py`, `backend/app/main.py`, `backend/tests/test_centre_contact_verification.py`, `architecture/{api_contract_registry,boundaries,table_ownership}.json`, `contracts/openapi/*`, `docs/openapi.json`, `docs/sdlc/38-r03-verified-contact.md` | 330 backend / 151 scripts / contract PASS 85-105-145 0/0; 7 new tests; migration 0021 up/down/up; table ownership 40/40 | Config-gated (`CONTACT_VERIFICATION_REQUIRED`); audited override; phones-change revocation; code-scoped outbox dispatch; no new architecture violations |
 | T17 | R-08 barcode remediation tooling | DONE | Low | `scripts/barcode_remediation.py`, `scripts/tests/test_barcode_remediation.py` | 7 new script tests; report/apply/check loop exercised on SQLite with audit assertions | `--report` worksheet, `--apply` (canonicalise, duplicate/owner/unknown/inactive guards, audited via `materials.update`), `--check` exit criterion with `--allow` exceptions |
 | T18 | AC-7 scale runbook (availability/barcode) | DONE | Low | `docs/sdlc/37-availability-scale-runbook.md` | Built from the T15 measurements and failure modes | Environment, sizing rules (pool ≥ sync threadpool, `max_connections` math), profiles + 1-hour soak, troubleshooting, explicit non-claims |
 
@@ -298,13 +298,12 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 - **AC-7 NOT met.** Profiled: service CPU ~3 ms/request (0.2 ms/query) vs ~6 ms fixed CPU for any sync endpoint; API container peaks ~3.1/6 cores at ~190 rps. Default pool 5+10 per worker is smaller than the 40-thread sync pool → 30 s checkout timeouts under 200 in-flight (documented deployment finding). Remaining work: production-like Linux runner, pool↔threadpool alignment, 1-hour soak (or reduce per-request framework cost).
 - **Rollback:** revert the read switch and `alembic downgrade 0019`; the ledger is untouched.
 
-### T16 — R-03 verified contact (proposal, 2026-12-13)
+### T16 — R-03 verified contact (DONE 2026-12-13)
 
-- **Analysis:** `centres.phones` is free text; `resolve_customer_contact_phone` (`centres.py:413`) returns the first normalisable number and both customer channels use it (`verification.py:121`, `tickets.py:316`). `VerificationCode` is 1:1 with a ticket, so the ticket OTP cannot be reused for a centre contact.
-- **Proposal:** additive `centre_contact_verifications` history + centre cache columns (migration `0021`), code/verify/status endpoints, HMAC + attempts + TTL + rate limits reusing the ticket policy, masked responses, and delivery gating (`409 CONTACT_UNVERIFIED`) with a role-gated audited override so the pilot keeps working.
-- **Deliverable:** `docs/sdlc/38-r03-verified-contact.md` — schema, service, API, gating, AC-1…AC-8, out of scope, 5 decisions.
-- **Verification so far:** read-only code analysis; no test run needed.
-- **Next:** user answers §5 decisions, then implementation + migration + contract + tests.
+- **Decisions:** all five recommendations approved; review refinements recorded in `38` §6 (config-driven gating, change-request invalidation, code-scoped outbox).
+- **Implemented:** `centre_contact_verifications` + centre cache columns + outbox code scope/reference (migration `0021`); `centre_contact` service (HMAC code, TTL, attempts, lock, rate limit per centre, masked status); 3 centre operations; `resolve_customer_contact_phone(require_verified=…)`; `verification.issue` block + role-gated audited override; feedback skip; phones-change revocation; `centre_contact_code`/`centre_contact_verified` templates and generic dispatcher path.
+- **Verification:** 7 tests in `test_centre_contact_verification.py`; full backend **330 passed**; scripts **151 passed**; OpenAPI strict PASS 85/105/145, 0/0; migration `0021` up/down/up; registry/ownership/boundary checks clean (4 pre-existing backend edges only).
+- **Notes:** production must set `CONTACT_VERIFICATION_REQUIRED=true`; existing centres stay unverified with the audited override until verified; real SMS/DLT remains I-01/PD-11.
 
 ### T17 — R-08 barcode remediation (DONE 2026-12-13)
 

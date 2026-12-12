@@ -15,6 +15,7 @@ from app.db.models.enums import (
 )
 from app.integrations.notifications.sms import HttpSmsNotificationProvider
 from app.integrations.notifications.templates import (
+    CODE_TEMPLATES,
     MESSAGE_TEMPLATES,
     VERIFICATION_TEMPLATES,
     render_template,
@@ -26,7 +27,7 @@ from app.services.notifications import (
     unsupported_pending,
 )
 
-GENERIC_TEMPLATES = sorted(set(MESSAGE_TEMPLATES) - VERIFICATION_TEMPLATES)
+GENERIC_TEMPLATES = sorted(set(MESSAGE_TEMPLATES) - CODE_TEMPLATES)
 
 PAYLOAD = {
     "ticket_id": "00000000-0000-0000-0000-000000000001",

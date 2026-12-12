@@ -307,13 +307,13 @@ def _notify(
     )
 
 
-def _customer_contact_phone(db: Session, ticket: Ticket) -> str | None:
-    """First reachable customer phone from the ticket's centre, normalized.
-
-    Delegates to the shared resolver in centres (D-04 Phase 0); kept as a
-    local name because the feedback flow below is written against it.
-    """
-    return centres.resolve_customer_contact_phone(db, ticket.centre_id)
+def _customer_contact_phone(
+    db: Session, ticket: Ticket, *, require_verified: bool = False
+) -> str | None:
+    """Customer phone for the ticket's centre (R-03 gating aware)."""
+    return centres.resolve_customer_contact_phone(
+        db, ticket.centre_id, require_verified=require_verified
+    )
 
 
 def _verification_status(db: Session, ticket: Ticket) -> str:
@@ -1487,6 +1487,7 @@ def add_feedback(
     *,
     actor: User,
     request_id: str | None = None,
+    settings=None,
 ) -> Ticket:
     if ticket.status != TicketStatus.COMPLETED:
         raise conflict(
@@ -1528,7 +1529,16 @@ def add_feedback(
     )
     # Defect #15 (BR-22): the thank-you and brochure go only to the customer
     # contact (the centre's first reachable phone), never to the engineer.
-    customer_phone = _customer_contact_phone(db, ticket)
+    # R-03: when CONTACT_VERIFICATION_REQUIRED is on, an unverified centre has
+    # no customer phone here, so the customer messages are skipped (feedback
+    # itself is still recorded).
+    require_verified = bool(
+        settings is not None
+        and getattr(settings, "contact_verification_required", False)
+    )
+    customer_phone = _customer_contact_phone(
+        db, ticket, require_verified=require_verified
+    )
     if customer_phone is not None:
         notifications.enqueue(
             db,

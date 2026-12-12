@@ -84,6 +84,23 @@ MESSAGE_TEMPLATES: dict[str, str] = {
     "brochure": (
         "Anita Medical: your service brochure is available from the team."
     ),
+    # R-03: centre primary-contact verification. This template carries a code
+    # and is delivered only to the phone being verified.
+    "centre_contact_code": (
+        "Your Anita Medical contact verification code is {code}. "
+        "Valid until {expires_at}. Do not share it."
+    ),
+    "centre_contact_verified": (
+        "Anita Medical: this number is now the verified contact for your centre."
+    ),
+}
+
+# Templates whose payload carries a one-time code in outbox ciphertext. Ticket
+# verification rows additionally have a VerificationCode record; centre contact
+# rows resolve to a CentreContactVerification by `code_reference`.
+CODE_TEMPLATES: set[str] = {
+    VERIFICATION_CODE_TEMPLATE,
+    "centre_contact_code",
 }
 
 

@@ -31,17 +31,28 @@ def _key(secret: str) -> AESGCM:
 
 
 def encrypt_code(secret: str, *, ticket_id: str, code: str) -> str:
+    return encrypt_reference_code(secret, reference=ticket_id, code=code)
+
+
+def decrypt_code(secret: str, *, ticket_id: str, ciphertext_b64: str) -> str:
+    return decrypt_reference_code(secret, reference=ticket_id, ciphertext_b64=ciphertext_b64)
+
+
+def encrypt_reference_code(secret: str, *, reference: str, code: str) -> str:
+    """Encrypt a code bound to an arbitrary reference (ticket or contact row)."""
     nonce = os.urandom(_NONCE_BYTES)
     ciphertext = _key(secret).encrypt(
-        nonce, code.encode("utf-8"), ticket_id.encode("utf-8")
+        nonce, code.encode("utf-8"), reference.encode("utf-8")
     )
     return base64.b64encode(nonce + ciphertext).decode("ascii")
 
 
-def decrypt_code(secret: str, *, ticket_id: str, ciphertext_b64: str) -> str:
+def decrypt_reference_code(
+    secret: str, *, reference: str, ciphertext_b64: str
+) -> str:
     raw = base64.b64decode(ciphertext_b64.encode("ascii"))
     nonce, ciphertext = raw[:_NONCE_BYTES], raw[_NONCE_BYTES:]
     plaintext = _key(secret).decrypt(
-        nonce, ciphertext, ticket_id.encode("utf-8")
+        nonce, ciphertext, reference.encode("utf-8")
     )
     return plaintext.decode("utf-8")

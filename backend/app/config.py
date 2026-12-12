@@ -164,6 +164,12 @@ class Settings(BaseSettings):
     # The pilot lets the assigned engineer issue the code. Production must
     # restrict issue/reissue to a manager or the service desk (Control Book §5).
     verification_issue_requires_manager: bool = False
+    # R-03: customer delivery requires a verified primary contact. The pilot
+    # leaves this false so existing centres keep working; production should
+    # set CONTACT_VERIFICATION_REQUIRED=true (audited override still allowed).
+    contact_verification_required: bool = False
+    contact_verification_rate_limit_per_centre: int = 5
+    contact_verification_rate_limit_window_minutes: int = 15
     # Pilot response returns the code once so the engineer can show it to the
     # owner. Production must deliver it out-of-band and never return it.
     verification_expose_code: bool = True

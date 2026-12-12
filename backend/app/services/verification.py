@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.errors import AppError, conflict
+from app.api.errors import AppError, conflict, validation_error
 from app.db.models import (
     NotificationOutbox,
     Ticket,
@@ -89,6 +89,8 @@ def issue(
     actor: User,
     settings,
     request_id: str | None = None,
+    allow_unverified: bool = False,
+    override_reason: str | None = None,
 ) -> tuple[VerificationCode, str]:
     if ticket.status not in {TicketStatus.IN_PROGRESS, TicketStatus.AWAITING_INFORMATION}:
         raise conflict(
@@ -118,8 +120,32 @@ def issue(
     customer_mode = not getattr(settings, "verification_expose_code", True)
     customer_phone: str | None = None
     if customer_mode:
-        customer_phone = centres.resolve_customer_contact_phone(db, ticket.centre_id)
+        gating = bool(getattr(settings, "contact_verification_required", False))
+        if gating and allow_unverified and not (override_reason or "").strip():
+            raise validation_error(
+                "An override reason is required to send to an unverified contact.",
+                fields=[
+                    {
+                        "field": "override_reason",
+                        "message": "Explain why delivery is allowed without verification.",
+                    }
+                ],
+            )
+        customer_phone = centres.resolve_customer_contact_phone(
+            db, ticket.centre_id, require_verified=gating and not allow_unverified
+        )
         if customer_phone is None:
+            if gating and not allow_unverified:
+                # R-03: the centre has a number, but nobody verified it. Block
+                # with an actionable conflict instead of sending to a guess.
+                raise AppError(
+                    409,
+                    "CONTACT_UNVERIFIED",
+                    "This centre has no verified customer contact. Verify the "
+                    "number or record an override reason.",
+                    title="Customer contact unverified",
+                    allowed_actions=["verify_contact", "send_with_override"],
+                )
             raise AppError(
                 409,
                 "NO_CUSTOMER_CONTACT",
@@ -127,6 +153,21 @@ def issue(
                 "The service desk must update the centre contact first.",
                 title="No customer contact",
                 allowed_actions=["contact_service_desk"],
+            )
+        if gating and allow_unverified and (override_reason or "").strip():
+            audit.record(
+                db,
+                entity="centre",
+                entity_id=ticket.centre_id,
+                action="centre.contact_delivery_override",
+                actor_user_id=actor.id,
+                after={
+                    "context": "ticket_verification",
+                    "ticket_id": str(ticket.id),
+                    "masked_phone": f"***{customer_phone[-3:]}",
+                    "reason": (override_reason or "").strip(),
+                },
+                request_id=request_id,
             )
 
     code = f"{secrets.randbelow(900_000) + 100_000:06d}"
@@ -249,6 +290,8 @@ def issue(
                 delivery_secret, ticket_id=str(ticket.id), code=code
             ),
             code_key_id=delivery_keyring.active_key_id,
+            code_scope="ticket_verification",
+            code_reference=str(ticket.id),
         )
     else:
         notifications.enqueue(
