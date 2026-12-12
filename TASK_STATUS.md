@@ -336,4 +336,4 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 
 ## Remaining work
 
-Code-only, unblocked register items are exhausted. The live list of what is still open — split into ready-now, decision-gated and external/data-gated, with owners and exit criteria — is **[`docs/sdlc/41-pending-tasks.md`](docs/sdlc/41-pending-tasks.md)** (P-01…P-31). Start with P-08 (OQ-08), then P-02/P-03/P-01, then P-04/P-05 before the M1 review.
+Code-only, unblocked register items are exhausted. The live list of what is still open — split into ready-now, decision-gated and external/data-gated, with owners and exit criteria — is **[`docs/sdlc/pending-tasks-dec12.1.md`](docs/sdlc/pending-tasks-dec12.1.md)** (P-01…P-31). Start with P-08 (OQ-08), then P-02/P-03/P-01, then P-04/P-05 before the M1 review.
