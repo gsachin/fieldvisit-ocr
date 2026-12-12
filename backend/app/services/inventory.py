@@ -22,6 +22,7 @@ from app.api_schemas.inventory import (
 from app.db.models import (
     Attachment,
     CommercialRelease,
+    InventoryBalance,
     InventoryHold,
     InventoryTransaction,
     Material,
@@ -531,7 +532,9 @@ def update_material(
                 )
         row.barcode = barcode
 
+    default_changed = False
     if "default_location_id" in fields or "default_stock_location" in fields:
+        previous_default = row.default_location_id
         default_location: StockLocation | None = None
         if (
             "default_location_id" in fields
@@ -556,6 +559,7 @@ def update_material(
         row.default_location_id = (
             default_location.id if default_location is not None else None
         )
+        default_changed = row.default_location_id != previous_default
         # R-04: the FK is authoritative; the legacy string stays NULL.
         row.default_stock_location = None
 
@@ -568,6 +572,11 @@ def update_material(
             "Another material already uses this barcode.",
             allowed_actions=["search_materials", "request_master_data"],
         ) from None
+
+    # F-03 follow-up: a default-location move re-keys every ledger row that
+    # falls back to it, so rebuild this material's projection in-transaction.
+    if default_changed:
+        recompute_balances(db, material_id=row.id, commit=False)
 
     audit.record(
         db,
@@ -883,6 +892,21 @@ def create_ticket_material(
                 allowed_actions=["use_another_serial", "record_replacement_reason"],
             ) from None
         raise
+
+    # F-03 follow-up: lock the material row (same order as decide_transaction)
+    # then record the pending quantity in the balance projection.
+    locked_material = db.scalar(
+        select(Material).where(Material.id == material.id).with_for_update()
+    )
+    if locked_material is not None:
+        material = locked_material
+    _apply_balance_delta(
+        db,
+        material_id=material.id,
+        location_id=_resolved_location_id(row, material),
+        proposed=_signed(row),
+        occurred_at=row.created_at,
+    )
     db.add(
         TicketEvent(
             ticket_id=ticket.id,
@@ -1006,6 +1030,227 @@ def _on_hand(db: Session, material: Material, stock_location: str) -> Decimal:
     return total
 
 
+# --- F-03 follow-up: materialised balance projection -----------------------
+
+ZERO = Decimal("0")
+
+
+def _resolved_location_id(
+    row: InventoryTransaction, material: Material | None
+) -> uuid.UUID | None:
+    """FK location for a ledger row: explicit FK, else the material default."""
+    if row.location_id is not None:
+        return row.location_id
+    if material is not None:
+        return material.default_location_id
+    return None
+
+
+def _balance_query(
+    material_id: uuid.UUID, location_id: uuid.UUID | None
+):
+    stmt = select(InventoryBalance).where(
+        InventoryBalance.material_id == material_id
+    )
+    if location_id is None:
+        stmt = stmt.where(InventoryBalance.location_id.is_(None))
+    else:
+        stmt = stmt.where(InventoryBalance.location_id == location_id)
+    return stmt
+
+
+def _get_balance(
+    db: Session,
+    material_id: uuid.UUID,
+    location_id: uuid.UUID | None,
+    *,
+    for_update: bool = False,
+) -> InventoryBalance | None:
+    stmt = _balance_query(material_id, location_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return db.scalar(stmt)
+
+
+def _apply_balance_delta(
+    db: Session,
+    *,
+    material_id: uuid.UUID,
+    location_id: uuid.UUID | None,
+    approved: Decimal = ZERO,
+    proposed: Decimal = ZERO,
+    occurred_at: datetime | None = None,
+) -> InventoryBalance:
+    """Maintain one projection row inside the caller's ledger transaction.
+
+    Relative deltas (``+=``/``-=``) are applied under the balance row lock, so
+    concurrent writers for the same material + location cannot overwrite each
+    other. The caller must already hold the material row lock.
+    """
+    balance = _get_balance(db, material_id, location_id, for_update=True)
+    if balance is None:
+        balance = InventoryBalance(
+            material_id=material_id,
+            location_id=location_id,
+            on_hand=ZERO,
+            new_quantity=ZERO,
+            used_quantity=ZERO,
+            proposed_signed=ZERO,
+        )
+        db.add(balance)
+        db.flush()
+    if approved:
+        balance.on_hand = Decimal(balance.on_hand or 0) + approved
+        if approved > 0:
+            balance.new_quantity = Decimal(balance.new_quantity or 0) + approved
+        else:
+            balance.used_quantity = Decimal(balance.used_quantity or 0) - approved
+    if proposed:
+        balance.proposed_signed = Decimal(balance.proposed_signed or 0) + proposed
+    if occurred_at is not None:
+        previous = balance.last_activity_at
+        if previous is None or _hold_aware(occurred_at) > _hold_aware(previous):
+            balance.last_activity_at = occurred_at
+    db.flush()
+    return balance
+
+
+def _fold_ledger(
+    db: Session, *, material_id: uuid.UUID | None = None
+) -> dict[tuple[uuid.UUID, uuid.UUID | None], dict[str, Any]]:
+    """Fold approved/proposed ledger rows into per (material, location) totals."""
+    stmt = select(InventoryTransaction).where(
+        InventoryTransaction.status.in_(
+            [InventoryTxnStatus.APPROVED, InventoryTxnStatus.PROPOSED]
+        )
+    )
+    if material_id is not None:
+        stmt = stmt.where(InventoryTransaction.material_id == material_id)
+    rows = db.scalars(stmt).all()
+    material_ids = {row.material_id for row in rows}
+    materials = (
+        {
+            material.id: material
+            for material in db.scalars(
+                select(Material).where(Material.id.in_(material_ids))
+            ).all()
+        }
+        if material_ids
+        else {}
+    )
+
+    totals: dict[tuple[uuid.UUID, uuid.UUID | None], dict[str, Any]] = {}
+    for row in rows:
+        material = materials.get(row.material_id)
+        key = (row.material_id, _resolved_location_id(row, material))
+        entry = totals.setdefault(
+            key,
+            {
+                "on_hand": ZERO,
+                "new_quantity": ZERO,
+                "used_quantity": ZERO,
+                "proposed_signed": ZERO,
+                "last_activity_at": None,
+            },
+        )
+        signed = _signed(row)
+        if row.status == InventoryTxnStatus.APPROVED:
+            entry["on_hand"] += signed
+            if signed > 0:
+                entry["new_quantity"] += signed
+            else:
+                entry["used_quantity"] += -signed
+        else:
+            entry["proposed_signed"] += signed
+        if (
+            entry["last_activity_at"] is None
+            or row.created_at > entry["last_activity_at"]
+        ):
+            entry["last_activity_at"] = row.created_at
+    return totals
+
+
+def recompute_balances(
+    db: Session,
+    *,
+    material_id: uuid.UUID | None = None,
+    commit: bool = True,
+) -> int:
+    """Rebuild the projection from the ledger (offline/repair path).
+
+    Returns the number of balance rows written. Rows whose ledger totals no
+    longer exist are removed. ``commit=False`` leaves the work in the caller's
+    transaction (used when a material's default location moves).
+    """
+    totals = _fold_ledger(db, material_id=material_id)
+    stmt = select(InventoryBalance)
+    if material_id is not None:
+        stmt = stmt.where(InventoryBalance.material_id == material_id)
+    current = {
+        (row.material_id, row.location_id): row
+        for row in db.scalars(stmt).all()
+    }
+
+    for (key_material, key_location), entry in totals.items():
+        balance = current.pop((key_material, key_location), None)
+        if balance is None:
+            balance = InventoryBalance(
+                material_id=key_material, location_id=key_location
+            )
+            db.add(balance)
+        balance.on_hand = entry["on_hand"]
+        balance.new_quantity = entry["new_quantity"]
+        balance.used_quantity = entry["used_quantity"]
+        balance.proposed_signed = entry["proposed_signed"]
+        balance.last_activity_at = entry["last_activity_at"]
+    for stale in current.values():
+        db.delete(stale)
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    return len(totals)
+
+
+def balance_drift(
+    db: Session, *, material_id: uuid.UUID | None = None
+) -> list[dict[str, Any]]:
+    """Compare the projection with a from-ledger recompute (empty = in sync)."""
+    totals = _fold_ledger(db, material_id=material_id)
+    stmt = select(InventoryBalance)
+    if material_id is not None:
+        stmt = stmt.where(InventoryBalance.material_id == material_id)
+    current = {
+        (row.material_id, row.location_id): row
+        for row in db.scalars(stmt).all()
+    }
+    fields = (
+        "on_hand",
+        "new_quantity",
+        "used_quantity",
+        "proposed_signed",
+    )
+    drift: list[dict[str, Any]] = []
+    for key in set(totals) | set(current):
+        expected_entry = totals.get(key)
+        actual = current.get(key)
+        for field in fields:
+            expected = Decimal(expected_entry[field] if expected_entry else 0)
+            actual_value = Decimal(getattr(actual, field) or 0) if actual else ZERO
+            if expected != actual_value:
+                drift.append(
+                    {
+                        "material_id": str(key[0]),
+                        "location_id": str(key[1]) if key[1] else None,
+                        "field": field,
+                        "expected": float(expected),
+                        "actual": float(actual_value),
+                    }
+                )
+    return drift
+
+
+
 def decide_transaction(
     db: Session,
     row: InventoryTransaction,
@@ -1041,9 +1286,30 @@ def decide_transaction(
         select(Material).where(Material.id == row.material_id).with_for_update()
     )
     override_used = False
+    projected = ZERO
     if decision == "approve" and material is not None:
         location = _effective_location(row, material)
-        projected = _on_hand(db, material, location) + _signed(row)
+        location_id = _resolved_location_id(row, material)
+        balance = _get_balance(db, material.id, location_id)
+        if balance is None:
+            on_hand = _on_hand(db, material, location)
+            if on_hand != 0:
+                audit.record(
+                    db,
+                    entity="inventory_balance",
+                    entity_id=material.id,
+                    action="inventory_balance.missing",
+                    actor_user_id=reviewer.id,
+                    after={
+                        "material_id": str(material.id),
+                        "location_id": str(location_id) if location_id else None,
+                        "ledger_on_hand": float(on_hand),
+                    },
+                    request_id=request_id,
+                )
+        else:
+            on_hand = Decimal(balance.on_hand or 0)
+        projected = on_hand + _signed(row)
         if _signed(row) < 0 and projected < 0:
             if not allow_negative or not (override_reason or "").strip():
                 raise conflict(
@@ -1068,6 +1334,30 @@ def decide_transaction(
     )
     row.approved_by = reviewer.id
     row.approved_at = datetime.now(timezone.utc)
+
+    # F-03 follow-up: keep the balance projection in the same transaction as
+    # the ledger state change. The row is locked by the status transition, so
+    # the delta is applied exactly once.
+    if material is not None:
+        balance_location_id = _resolved_location_id(row, material)
+        signed = _signed(row)
+        if row.status == InventoryTxnStatus.APPROVED:
+            _apply_balance_delta(
+                db,
+                material_id=material.id,
+                location_id=balance_location_id,
+                approved=signed,
+                proposed=-signed,
+                occurred_at=row.created_at,
+            )
+        else:
+            _apply_balance_delta(
+                db,
+                material_id=material.id,
+                location_id=balance_location_id,
+                proposed=-signed,
+                occurred_at=row.created_at,
+            )
 
     if row.ticket_id is not None:
         ticket = db.get(Ticket, row.ticket_id)
@@ -1135,55 +1425,39 @@ def balances(
     material_id: uuid.UUID | None,
     stock_location: str | None,
 ) -> list[dict[str, Any]]:
-    stmt = select(InventoryTransaction).where(
-        InventoryTransaction.status.in_(
-            [InventoryTxnStatus.APPROVED, InventoryTxnStatus.PROPOSED]
-        )
+    """Per (material, location) on-hand/proposed from the balance projection."""
+    stmt = (
+        select(InventoryBalance, Material, StockLocation)
+        .join(Material, Material.id == InventoryBalance.material_id)
+        .outerjoin(StockLocation, StockLocation.id == InventoryBalance.location_id)
     )
     if material_id is not None:
-        stmt = stmt.where(InventoryTransaction.material_id == material_id)
+        stmt = stmt.where(InventoryBalance.material_id == material_id)
     if stock_location:
-        stmt = stmt.where(InventoryTransaction.stock_location == stock_location.strip())
-    rows = db.scalars(stmt).all()
-
-    totals: dict[tuple[uuid.UUID, str], dict[str, Any]] = {}
-    for row in rows:
-        material = db.get(Material, row.material_id)
-        if material is None:
-            continue
-        location = _effective_location(row, material)
-        key = (material.id, location)
-        entry = totals.setdefault(
-            key,
-            {
-                "material": material,
-                "stock_location": location,
-                "on_hand": Decimal("0"),
-                "proposed": Decimal("0"),
-                "last_activity_at": row.created_at,
-            },
+        term = stock_location.strip().casefold()
+        stmt = stmt.where(
+            func.lower(func.coalesce(StockLocation.code, "Unassigned")) == term
         )
-        if row.status == InventoryTxnStatus.APPROVED:
-            entry["on_hand"] += _signed(row)
-        else:
-            entry["proposed"] += _signed(row)
-        if row.created_at > entry["last_activity_at"]:
-            entry["last_activity_at"] = row.created_at
+    stmt = stmt.order_by(
+        Material.code.asc(),
+        func.coalesce(StockLocation.code, "Unassigned").asc(),
+    )
 
     items = [
         {
-            "material_id": entry["material"].id,
-            "material_code": entry["material"].code,
-            "material_name": entry["material"].name,
-            "unit": entry["material"].unit,
-            "stock_location": entry["stock_location"],
-            "on_hand": float(entry["on_hand"]),
-            "proposed": float(entry["proposed"]),
-            "last_activity_at": entry["last_activity_at"],
+            "material_id": material.id,
+            "material_code": material.code,
+            "material_name": material.name,
+            "unit": material.unit,
+            "stock_location": (
+                master.code if master is not None else "Unassigned"
+            ),
+            "on_hand": float(Decimal(balance.on_hand or 0)),
+            "proposed": float(Decimal(balance.proposed_signed or 0)),
+            "last_activity_at": balance.last_activity_at,
         }
-        for entry in totals.values()
+        for balance, material, master in db.execute(stmt).all()
     ]
-    items.sort(key=lambda item: (item["material_code"], item["stock_location"]))
     return items
 
 
@@ -1218,7 +1492,11 @@ def expire_due_holds(
     """Mark active holds past ``expires_at`` as expired and audit each one."""
     moment = now or datetime.now(timezone.utc)
     rows = db.scalars(
-        select(InventoryHold).where(InventoryHold.status == "active")
+        select(InventoryHold).where(
+            InventoryHold.status == "active",
+            InventoryHold.expires_at.is_not(None),
+            InventoryHold.expires_at <= moment,
+        )
     ).all()
     expired = 0
     for hold in rows:
@@ -1438,12 +1716,14 @@ def availability(
     view: str | None,
     limit: int = 200,
 ) -> dict[str, Any]:
-    """Derived availability projection (US-002 / TRD-03).
+    """Materialised availability projection (US-002 / TRD-03, F-03 follow-up).
 
-    on_hand and the new/used buckets come from approved ledger rows only;
-    pending outgoing proposals reduce ``available`` but never drive it below
-    zero. The projection is recomputed from the append-only ledger on every
-    call (TAC-2) and therefore never reports ``stale``.
+    ``on_hand`` and the new/used buckets come from the balance projection
+    (maintained in the ledger write transaction); pending proposals reduce
+    ``available`` but never drive it below zero, and active holds reduce it
+    further without changing on-hand. Rows are never stale — the projection is
+    updated transactionally, and ``rebuild-inventory-balances --check`` proves
+    parity with the append-only ledger.
     """
 
     if view is not None and view not in AVAILABILITY_VIEWS:
@@ -1459,10 +1739,72 @@ def availability(
 
     expire_due_holds(db)
 
-    location_filter: StockLocation | None = None
+    # Hot path: filter by the balance's location FK without an extra round
+    # trip. An unknown id is still rejected, but only when the lookup returns
+    # no rows (below).
+
+    part_term = (part or "").strip().casefold()
+    category_term = (category or "").strip().casefold()
+
+    # Active, unexpired holds folded into the same statement (correlated
+    # scalar subquery): `held` never changes on-hand and is tiny, but a
+    # separate aggregate would add a round trip to every availability read.
+    held_subquery = (
+        select(func.coalesce(func.sum(InventoryHold.quantity), 0))
+        .where(
+            InventoryHold.material_id == InventoryBalance.material_id,
+            InventoryHold.location_id == InventoryBalance.location_id,
+            InventoryHold.status == "active",
+            or_(
+                InventoryHold.expires_at.is_(None),
+                InventoryHold.expires_at > func.now(),
+            ),
+        )
+        .scalar_subquery()
+        .label("held")
+    )
+
+    stmt = (
+        select(InventoryBalance, Material, StockLocation, held_subquery)
+        .join(Material, Material.id == InventoryBalance.material_id)
+        .outerjoin(StockLocation, StockLocation.id == InventoryBalance.location_id)
+    )
+    if material_id is not None:
+        stmt = stmt.where(InventoryBalance.material_id == material_id)
     if location_id is not None:
-        location_filter = db.get(StockLocation, location_id)
-        if location_filter is None:
+        stmt = stmt.where(InventoryBalance.location_id == location_id)
+    if part_term:
+        stmt = stmt.where(
+            or_(
+                func.lower(func.coalesce(Material.code, "")).contains(
+                    part_term, autoescape=True
+                ),
+                func.lower(func.coalesce(Material.part_number, "")).contains(
+                    part_term, autoescape=True
+                ),
+                func.lower(func.coalesce(Material.barcode, "")).contains(
+                    part_term, autoescape=True
+                ),
+            )
+        )
+    if category_term:
+        stmt = stmt.where(
+            func.lower(func.coalesce(Material.category, "")) == category_term
+        )
+    if view == "new_for_replacement":
+        stmt = stmt.where(InventoryBalance.new_quantity > 0)
+    elif view == "used_collected":
+        stmt = stmt.where(InventoryBalance.used_quantity > 0)
+    stmt = stmt.order_by(
+        Material.code.asc(),
+        func.coalesce(StockLocation.code, "Unassigned").asc(),
+    ).limit(limit)
+    rows = db.execute(stmt).all()
+
+    if location_id is not None and not rows:
+        # No rows for this kit/location: distinguish "unknown location" (422,
+        # unchanged contract) from "known location with no stock" (empty list).
+        if db.get(StockLocation, location_id) is None:
             raise validation_error(
                 "Unknown stock location.",
                 fields=[
@@ -1473,119 +1815,15 @@ def availability(
                 ],
             )
 
-    stmt = select(InventoryTransaction).where(
-        InventoryTransaction.status.in_(
-            [InventoryTxnStatus.APPROVED, InventoryTxnStatus.PROPOSED]
-        )
-    )
-    if material_id is not None:
-        stmt = stmt.where(InventoryTransaction.material_id == material_id)
-    rows = db.scalars(stmt).all()
-
-    material_ids = {row.material_id for row in rows}
-    materials = (
-        {
-            material.id: material
-            for material in db.scalars(
-                select(Material).where(Material.id.in_(material_ids))
-            ).all()
-        }
-        if material_ids
-        else {}
-    )
-    locations = {
-        location.id: location
-        for location in db.scalars(select(StockLocation)).all()
-    }
-    locations_by_code = {
-        location.code.casefold(): location for location in locations.values()
-    }
-
-    # Active, unexpired holds keyed by material + location.
-    hold_totals: dict[tuple[uuid.UUID, uuid.UUID], Decimal] = {}
-    for hold in db.scalars(
-        select(InventoryHold).where(InventoryHold.status == "active")
-    ).all():
-        if hold.expires_at is not None and _hold_aware(hold.expires_at) <= datetime.now(timezone.utc):
-            continue
-        key = (hold.material_id, hold.location_id)
-        hold_totals[key] = hold_totals.get(key, Decimal("0")) + hold.quantity
-
-    part_term = (part or "").strip().casefold()
-    category_term = (category or "").strip().casefold()
-
-    totals: dict[tuple[uuid.UUID, str], dict[str, Any]] = {}
-    for row in rows:
-        material = materials.get(row.material_id)
-        if material is None:
-            continue
-        if part_term:
-            haystack = " ".join(
-                filter(
-                    None,
-                    [material.code, material.part_number, material.barcode],
-                )
-            ).casefold()
-            if part_term not in haystack:
-                continue
-        if category_term and (material.category or "").casefold() != category_term:
-            continue
-
-        if row.location_id is not None and row.location_id in locations:
-            code = locations[row.location_id].code
-        elif material.default_location_id in locations:
-            code = locations[material.default_location_id].code
-        else:
-            code = row.stock_location or material.default_stock_location or "Unassigned"
-
-        if (
-            location_filter is not None
-            and code.casefold() != location_filter.code.casefold()
-        ):
-            continue
-
-        key = (material.id, code.casefold())
-        entry = totals.setdefault(
-            key,
-            {
-                "material": material,
-                "location_code": code,
-                "on_hand": Decimal("0"),
-                "proposed_signed": Decimal("0"),
-                "new_quantity": Decimal("0"),
-                "used_quantity": Decimal("0"),
-                "last_activity_at": row.created_at,
-            },
-        )
-        signed = _signed(row)
-        if row.status == InventoryTxnStatus.APPROVED:
-            entry["on_hand"] += signed
-            if signed > 0:
-                entry["new_quantity"] += signed
-            else:
-                entry["used_quantity"] += -signed
-        else:
-            entry["proposed_signed"] += signed
-        if entry["last_activity_at"] is None or row.created_at > entry["last_activity_at"]:
-            entry["last_activity_at"] = row.created_at
-
     items: list[dict[str, Any]] = []
-    for entry in totals.values():
-        new_quantity = entry["new_quantity"]
-        used_quantity = entry["used_quantity"]
-        if view == "new_for_replacement" and new_quantity <= 0:
-            continue
-        if view == "used_collected" and used_quantity <= 0:
-            continue
-
-        master = locations_by_code.get(entry["location_code"].casefold())
-        proposed = max(Decimal("0"), -entry["proposed_signed"])
-        held = hold_totals.get(
-            (entry["material"].id, master.id if master is not None else None),
-            Decimal("0"),
-        )
-        available = max(Decimal("0"), entry["on_hand"] - proposed - held)
-        material = entry["material"]
+    for balance, material, master, held_quantity in rows:
+        on_hand = Decimal(balance.on_hand or 0)
+        new_quantity = Decimal(balance.new_quantity or 0)
+        used_quantity = Decimal(balance.used_quantity or 0)
+        proposed = max(ZERO, -Decimal(balance.proposed_signed or 0))
+        held = max(ZERO, Decimal(held_quantity or 0))
+        available = max(ZERO, on_hand - proposed - held)
+        code = master.code if master is not None else "Unassigned"
         items.append(
             {
                 "material_id": material.id,
@@ -1595,19 +1833,18 @@ def availability(
                 "category": material.category,
                 "unit": material.unit,
                 "location_id": master.id if master is not None else None,
-                "location_code": master.code if master is not None else entry["location_code"],
-                "location_name": master.name if master is not None else entry["location_code"],
+                "location_code": code,
+                "location_name": master.name if master is not None else code,
                 "location_kind": master.kind if master is not None else None,
                 "location_active": master.active if master is not None else None,
-                "on_hand": float(entry["on_hand"]),
+                "on_hand": float(on_hand),
                 "proposed": float(proposed),
                 "held": float(held),
                 "available": float(available),
                 "new_quantity": float(new_quantity),
                 "used_collected_quantity": float(used_quantity),
-                "last_activity_at": entry["last_activity_at"],
+                "last_activity_at": balance.last_activity_at,
             }
         )
 
-    items.sort(key=lambda item: (item["material_code"], item["location_code"]))
-    return {"items": items[:limit], "view": view, "stale": False}
+    return {"items": items, "view": view, "stale": False}

@@ -1,4 +1,4 @@
-> **Lens:** Backend + Data + SRE · **Inputs:** F-03 (`35-f03-load-test.md`), US-002/US-003 TAC-1, US-004 (T6), R-04 phase 1 (T7), MOD-03 TRD-03, NFR-10 · **Status:** PROPOSED — awaiting approval (Steps 1–3 of T15; no code written) · **Date:** 2026-12-13 · **Tree:** `9214aa8`
+> **Lens:** Backend + Data + SRE · **Inputs:** F-03 (`35-f03-load-test.md`), US-002/US-003 TAC-1, US-004 (T6), R-04 phase 1 (T7), MOD-03 TRD-03, NFR-10 · **Status:** IMPLEMENTED + TESTED; **AC-7 load target NOT MET in this harness** (see §10) · **Date:** 2026-12-13 · **Tree:** 2026-12-13 implementation
 
 # F-03 follow-up — materialised inventory balances
 
@@ -153,3 +153,48 @@ Revert the read switch (two functions) and drop the table via `alembic downgrade
 6. PostgreSQL load re-run (both profiles); update `35` report and raw JSON.
 
 Estimated effort: ~1–1.5 days including the load re-run. Risk: medium (new table + read-path switch), fully reversible.
+
+## 10. Implementation and results (2026-12-13)
+
+### What landed
+
+| Area | Change |
+|---|---|
+| Model | `inventory_balances` (`InventoryBalance`) keyed `(material_id, location_id)` with the partial unique index for the NULL bucket and `(location_id, material_id)` for kit-scoped reads |
+| Migration | `0020_inventory_balances` — table + indexes + batched ledger backfill (the `0015` pattern); adds `ix_inventory_holds_status_expires_at` |
+| Write path | `create_ticket_material` (proposal), `decide_transaction` (approve/reject), `update_material` (default-location move) maintain the row in the ledger transaction; lock order ledger → material → balance |
+| Read path | `availability` and `balances` read the projection; holds are a correlated scalar subquery (one statement), location validation moved to the empty-result path; `material_with_barcode` reuses it |
+| Rebuild/check | `python -m app.cli rebuild-inventory-balances [--material-id] [--check]`; seed demo and the load script rebuild after direct ledger writes |
+| Fixes | `commercial._on_hand_for_release` now signs used/damaged/replaced movements; `expire_due_holds` filters `status + expires_at` instead of scanning all active holds |
+| Registries | `inventory_balances` moved from `derived` to an owned INV table; dashboard `inventory/locations` layer exceptions baselined |
+
+### Verification
+
+- New `backend/tests/test_inventory_balance_projection.py` — **7 tests**: parity with a from-ledger recompute (AC-2), reject restores pending (AC-3), unresolved-location bucket, default-location re-key, drift detect/repair (AC-6), CLI surface, migration `0020` up/down/up with backfill (AC-5).
+- Full backend **323 passed**; `scripts/tests` **144 passed**; OpenAPI strict **PASS** 83/102/142, 0 breaking / 0 additive (AC-1); table ownership 39/39 owned; architecture: no new violations (the 4 backend commercial/tickets edges are the pre-existing baseline).
+- Migration `0020` applied with `0001`–`0020` on PostgreSQL 16 and exercised up/down/up on SQLite.
+
+### Load re-run (50 concurrent, 60 s, PostgreSQL 16, psycopg, 4 workers)
+
+| Metric | Before materialisation (T11) | After (T15) |
+|---|---|---|
+| Throughput | 31.9 rps | **128 rps** |
+| Availability p95 | 2,200 ms | **1,167 ms** |
+| Barcode p95 | 2,660 ms | **1,205 ms** |
+| Errors | 0 | 0 |
+
+Raw: `docs/sdlc/load-f03-t15-50c.json`, `docs/sdlc/load-f03-t15-1000u.json`.
+
+### AC status
+
+AC-1…AC-6 **met**. **AC-7 is NOT met** in this harness: 1,167 ms > 300 ms and 1,205 ms > 1,000 ms at 50 concurrency.
+
+### Why AC-7 is still missed (measured, not guessed)
+
+The projection removed the algorithmic cost — `availability` now does 2–3 indexed reads and costs ~3 ms of service CPU (profiled: 0.2 ms/query with psycopg; the old path folded 10,000 ledger rows). The residual is **per-request CPU in the HTTP layer on a single Windows/WSL box**:
+
+- `/health` (async, no DB): ~2 ms CPU/request; `/v1/service-types` (sync, 1 query): ~5.9 ms; `availability`: ~11 ms. The ~6 ms fixed cost of any sync endpoint dominates and is not attributable to the projection.
+- The API container saturates at ~3.1 of 6 cores (`docker stats`) at ~190 rps; 4 uvicorn workers with 40-thread sync pools plus Postgres and the driver share one 6-core host.
+- Pool sizing interacts badly with the 40-thread sync pool: the default 5+10 per worker produces `QueuePool ... timed out (30 s)` under 200 in-flight requests. `DB_POOL_SIZE=40`, `DB_MAX_OVERFLOW=10` with `max_connections=300` removes the timeout but the VM still cannot absorb 1,000 no-think requests; the 1,000-user/5 s-think profile is unstable across pool configurations (47 → 3.8 rps) and is not usable evidence.
+
+**Conclusion:** materialisation is necessary but not sufficient for the 300 ms target. The remaining work is deployment-level (production-like Linux runner with psycopg, more CPU/workers, pool/threadpool alignment, and a 1-hour soak) and, if still short, reducing per-request framework cost (e.g. response-model slimming) — both outside this slice. The measured 4× throughput / ~2× p95 improvement is the defensible result.

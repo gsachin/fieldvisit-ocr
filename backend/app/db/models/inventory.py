@@ -192,6 +192,69 @@ class InventoryTransaction(TimestampMixin, Base):
     )
 
 
+class InventoryBalance(TimestampMixin, Base):
+    """Materialised availability projection (F-03 follow-up).
+
+    Derived from the append-only ledger and maintained in the same transaction
+    as every status change; the ledger remains the source of truth. Rows are
+    keyed by material + the resolved location FK. A ``NULL`` location is the
+    "unresolved" bucket (legacy free-text rows) so historical stock stays
+    visible instead of disappearing. ``held`` is never stored here: active
+    holds are aggregated live and only reduce ``available``.
+    """
+
+    __tablename__ = "inventory_balances"
+    __table_args__ = (
+        Index(
+            "ux_inventory_balances_material_location",
+            "material_id",
+            "location_id",
+            unique=True,
+        ),
+        # PostgreSQL/SQLite treat NULLs as distinct, so the unique index above
+        # does not constrain the unresolved bucket; this partial index keeps it
+        # at one row per material.
+        Index(
+            "ux_inventory_balances_material_unassigned",
+            "material_id",
+            unique=True,
+            sqlite_where=text("location_id IS NULL"),
+            postgresql_where=text("location_id IS NULL"),
+        ),
+        Index(
+            "ix_inventory_balances_location_material",
+            "location_id",
+            "material_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    material_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("materials.id"), nullable=False, index=True
+    )
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("stock_locations.id"), nullable=True
+    )
+    on_hand: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3), nullable=False, default=Decimal("0"), server_default="0"
+    )
+    new_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3), nullable=False, default=Decimal("0"), server_default="0"
+    )
+    used_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3), nullable=False, default=Decimal("0"), server_default="0"
+    )
+    # Raw signed sum of proposed rows; ``proposed`` stays a read-time rule.
+    proposed_signed: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3), nullable=False, default=Decimal("0"), server_default="0"
+    )
+    last_activity_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class InventoryHold(TimestampMixin, Base):
     """Reserved stock (US-004): a quantity held for a source until expiry.
 
@@ -209,6 +272,9 @@ class InventoryHold(TimestampMixin, Base):
             "status",
         ),
         Index("ix_inventory_holds_expires_at", "expires_at"),
+        # F-03 follow-up: lazy expiry filters on status + expiry so the common
+        # read scans zero rows instead of every active hold.
+        Index("ix_inventory_holds_status_expires_at", "status", "expires_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

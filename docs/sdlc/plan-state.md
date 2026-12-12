@@ -19,7 +19,7 @@ Source of truth for every test/API count quoted in this manifest. Regenerate wit
 <!-- doc-counts:begin -->
 | Metric | Live value | Source |
 |---|---|---|
-| Backend tests | **316** | `pytest backend/tests` |
+| Backend tests | **323** | `pytest backend/tests` |
 | Script tests | **144** | `pytest scripts/tests` |
 | OpenAPI paths | **83** | `docs/openapi.json` |
 | OpenAPI operations | **102** | `docs/openapi.json` |
@@ -97,7 +97,7 @@ Status is code-level on this tree; "DONE" does not imply external sign-off or pr
 | Story | Status | Note |
 |---|---|---|
 | US-001 Part-master commercial fields | **Done** | price/HSN/GST/part/barcode on `materials` (MOD-04 migration) |
-| US-002 Stock locations and availability | **Done** | `stock_locations` master + availability API (`31`); Android/dashboard surface and F-03 load test delivered. Load breach → materialise (see F-03) |
+| US-002 Stock locations and availability | **Done (load target open)** | `stock_locations` master + availability API (`31`); Android/dashboard surface and F-03 load test delivered. T15 materialised `inventory_balances` (4× throughput); 300 ms p95 still unmet in this harness (`36` §10) |
 | US-003 Barcode lookup | **Done** | canonical unique barcode + lookup API (`32`); Android ML Kit scanner/not-found screen and F-03 load test delivered |
 | US-004 Ledger controls (serials, holds, override) | **Done (backend)** | `part_serial`, `inventory_holds`, serial uniqueness per centre, audited signed negative override; `held` feeds availability |
 | US-005 Quotation creation and GST | **Done** | Slice A; `test_commercial_quotations.py` |
@@ -125,7 +125,7 @@ Local study labels outside the skill's allocation space — `GAP-01`…`GAP-15` 
 
 1. **Sign OQ-08 (overdue — due 2026-12-11).** It gates MOD-04 finance wording, MOD-07 Phase-1 writes and US-016/017 data cutover. Then close IA-03/04/05 and record the M0 pack as signed.
 2. **Run the M1 review (2026-12-22)** from `21-m1-readiness-review.md`: OQ-08/D-06/OQ-ERP-01, Gate 0 re-score, ARB sign-off for ADR-015…021, IA-11 budget/RACI, IA-15 pilot/UAT, then record **proceed / re-baseline / fallback**.
-3. **Scale the inventory reads:** the F-03 load test breached its target at 1,000 users (p95 38 s, QueuePool saturation), so the recorded decision is to **materialise availability/barcode balances** and tune pool/workers; design is `36-f03-balance-materialisation.md` (T15, awaiting approval). After it lands, re-run the load test, then attempt a 1-hour soak on production drivers. Also close the unverified UAT-21/22 device campaign for the scanner/availability UI.
+3. **Scale the inventory reads (T15 landed, target open):** balances are now materialised (`36-f03-balance-materialisation.md`), which raised the 50-concurrency result to 128 rps / p95 1.17 s. The 300 ms / 1 s targets still need a production-like Linux runner (psycopg, more CPU/workers), pool/threadpool alignment, and a 1-hour soak; also close the unverified UAT-21/22 device campaign.
 4. **External proofs after staging/Gate 0 access:** IA-12 cluster deploy/rollback, IA-13 AWS plan/apply/PR, IA-14 Pod Identity + real S3 round trip.
 5. **Integration cutovers (people-gated):** D-04 Phase 2 (PD-11 vendor/DLT, receipt webhook, dashboard manager-issue + #16 flip, UAT-26); MOD-04 D-03 template + finance sign-off + PD-11 email; OIDC IdP tenant/claim/JIT/exchange decisions; SPIFFE/mTLS remains ADR-004 Option A.
 6. Do not start service extraction before G1; the 11-stage plan itself remains PASS (validator 744/0).

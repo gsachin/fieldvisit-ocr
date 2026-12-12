@@ -42,6 +42,19 @@
 
 Raw evidence: `docs/sdlc/load-f03-result.json`.
 
+## T15 re-run after materialisation (2026-12-13)
+
+The projection in `36-f03-balance-materialisation.md` replaced the live ledger scan with `inventory_balances` reads. Re-run on the same class of environment (PostgreSQL 16, in-container API with **psycopg**, 4 uvicorn workers, pool 40+10, `max_connections=300`):
+
+| Profile | Availability p95 | Barcode p95 | Throughput | Errors |
+|---|---|---|---|---|
+| 50 concurrent, 60 s | **1,167 ms** (was 2,201) | **1,205 ms** (was 2,660) | **128 rps** (was 31.9) | 0 |
+| 1,000 users / 5 s think, 60 s | unstable (3.8–47 rps across pool configs) | same | — | 145–979 |
+
+Raw: `load-f03-t15-50c.json`, `load-f03-t15-1000u.json`.
+
+**Reading:** ~4× throughput and ~2× better p95, so the ledger scan was a real cost — but the 300 ms / 1 s targets are **still missed**. Profiling shows the projection now costs ~3 ms of service CPU; the residual is ~6 ms fixed CPU per sync request plus 40-thread pools on a 6-core Windows/WSL host (API container peaks ~3.1 cores at ~190 rps). The 1,000-user profile is dominated by `QueuePool` starvation/pool-size interaction, so it is **not** usable as production evidence. A production-like Linux runner with pool/threadpool alignment and a 1-hour soak is still required before AC-7 can be claimed.
+
 ## Decision
 
 **Materialise balances** for availability/barcode. The measured p95 is far above 300 ms / 1 s even at 50 concurrent users; a live scan over a 30-day ledger does not meet the threshold. Design and proposal: `36-f03-balance-materialisation.md` (T15).

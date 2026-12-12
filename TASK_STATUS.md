@@ -1,6 +1,6 @@
 # TASK_STATUS
 
-> Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `9214aa8` (+ T15 design doc, 2026-12-13)
+> Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `629897b` (+ T15 implementation, 2026-12-13)
 > Approval mode: **GATED** (stop after Steps 1–3 of every task; AUTO still stops for data/file deletion, schema/public-API changes, new dependencies, auth/secrets, high-risk/irreversible work).
 > Source: `docs/sdlc/pending-issue-dec12.md` (living register). Execution subset T1–T14 only; G-*, I-*, F-04/F-06/F-07/F-08, R-02/R-03/R-07/R-08 are out of scope.
 
@@ -23,7 +23,7 @@
 | T12 | O-02 reconcile M0 pack D-06 with signed decision log | DONE | Low | `docs/sdlc/13-m0-decision-pack.md` | Header + D-06 section/matrix now record signed 2026-11-27; OQ-08 stays open | Decision log untouched |
 | T13 | O-03 refresh M1 pack test/API counts | DONE | Low | `docs/sdlc/21-m1-readiness-review.md`, `docs/sdlc/plan-state.md` | 316 backend / 133 scripts / contract PASS 83-102-142 0/0; dashboard typecheck+lint clean, vitest 21; Android 58 | §2.1 dated evidence added; 147/180 replaced; manifest counts refreshed |
 | T14 | O-04 script generating doc counts from pytest/OpenAPI + CI | DONE | Medium | `scripts/update_doc_counts.py`, `scripts/tests/test_doc_counts.py`, `docs/sdlc/plan-state.md`, `docs/sdlc/22-codebase-status-review.md`, `docs/sdlc/21-m1-readiness-review.md`, `.github/workflows/architecture.yml` | `--check` exit 0; planted drift exit 1 then `--write` restored; scripts **144 passed** (11 new); YAML jobs parsed | Q9 answered **Option A**: plan-state + 22 only, register §1 excluded; new `doc-counts` CI job |
-| T15 | F-03 follow-up: materialise availability/barcode balances | AWAITING APPROVAL | Medium | `docs/sdlc/36-f03-balance-materialisation.md` | Design/proposal only — no code written | Closes the T11 decision; 5 open decisions in doc §8; ~1–1.5 days incl. load re-run |
+| T15 | F-03 follow-up: materialise availability/barcode balances | DONE (AC-7 open) | Medium | `backend/app/db/models/inventory.py`, `migrations/versions/0020_inventory_balances.py`, `backend/app/services/{inventory,commercial}.py`, `backend/app/cli.py`, `backend/app/config.py`, `backend/tests/test_inventory_balance_projection.py`, `scripts/load/availability_load.py`, `architecture/{table_ownership,boundaries}.json`, `docs/sdlc/{35,36}`, load JSONs | 323 backend / 144 scripts / contract PASS 83-102-142; 7 new tests; migration 0020 up/down/up; 50c p95 1.17 s at 128 rps (was 2.2 s at 31.9) | `inventory_balances` read model + rebuild CLI; 300 ms/1 s target still missed — residual is ~6 ms fixed per-request CPU + pool/threadpool sizing on this host, not the ledger scan |
 
 Status values: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS · VERIFYING · DONE · BLOCKED.
 
@@ -281,12 +281,16 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 - **Still blocked / unverified (unchanged):** UAT-21/22 device campaign, scanner runtime beyond unit tests, 1-hour soak and production psycopg/multi-worker load, IA-12/13/14 cloud proofs, all `DUE`/`BLOCKED` register items.
 - **Decision taken (2026-12-13):** T7 closed as phase-1 complete with the destructive drop deferred (recorded above); T15 (balance materialisation) is now the active item.
 
-### T15 — F-03 balance materialisation (design/proposal, 2026-12-13)
+### T15 — F-03 balance materialisation (DONE 2026-12-13; AC-7 open)
 
-- **Decision:** user selected the F-03 follow-up. GATED rule applied — Steps 1–3 only: analysis, design, proposal. **No code or migration written.**
-- **Analysis (code-level root cause):** availability loads **all** approved+proposed ledger rows and folds them in Python (`inventory.py:1431`); `balances` adds an N+1 `db.get(Material)` per ledger row (`:1132/:1151`); barcode reuses the same projection (`:587`); `expire_due_holds` scans every active hold on each read and commits mid-request (`:1215`); all locations and holds are loaded per call. The 1,000-user failure is those slow calls holding worker threads/pool connections (AnyIO threadpool ceiling + 5+10 pool), i.e. a symptom, not the root cause.
-- **Design:** additive `inventory_balances` read model keyed `(material_id, location_id)` (nullable location = unresolved bucket, partial unique index), maintained in the ledger write transaction by `create_ticket_material` / `decide_transaction` / `update_material`, read by availability/balances/barcode, backfilled in migration `0020` (batched, `0015` pattern), with `python -m app.cli rebuild-inventory-balances [--check]` and a load-seed hook. Holds stay live (indexed aggregate). Commercial's release guard stays ledger-based (no COM→INV edge).
-- **Deliverable:** `docs/sdlc/36-f03-balance-materialisation.md` — root cause, schema/indexes, write/read model, backfill/rebuild, AC-1…AC-8, verification plan, risks, rollback, execution order.
-- **Open decisions blocking Step 4:** (1) key shape incl. unresolved bucket; (2) CLI-only rebuild vs admin endpoint; (3) load re-run scope (two 60 s profiles now vs include the 1-hour soak); (4) keep pool defaults vs raise them; (5) whether to fix the three latent defects found (unsigned on-hand in `commercial._on_hand_for_release`, proposed-positive counted as hold in `_proposed_at`, per-read hold-expiry scan/commit) inside T15.
-- **Verification so far:** read-only analysis + two design checks (contract/ownership constraints); no test run needed beyond the green baseline recorded above.
-- **Next:** user answers §8 decisions, then Step 4 implementation. Confidence estimate for AC-7: availability/barcode p95 in the low tens of ms on the seeded DB, i.e. inside 300 ms / 1 s.
+- **Decisions (user, 2026-12-13):** FK key + NULL bucket; CLI-only rebuild; two 60-second load profiles (no 1-hour soak); keep pool defaults; fix the unsigned release-guard (#1) and the per-read hold scan (#3), log #2.
+- **Implemented:**
+  - model `InventoryBalance` + migration `0020` (table, unique `(material_id, location_id)`, partial unique NULL bucket, location index, `(status, expires_at)` hold index, batched ledger backfill via `0015` pattern).
+  - write hooks in `create_ticket_material`, `decide_transaction`, `update_material` (default-location move) under ledger→material→balance lock order; negative-stock guard reads the balance row with a ledger fallback + `inventory_balance.missing` audit.
+  - read switch in `availability`/`balances`; holds folded as a correlated scalar subquery (one statement); location validation only on the empty-result path; serializer `proposed` stays the raw signed value (contract unchanged).
+  - `rebuild-inventory-balances [--material-id] [--check]`; demo seed and load seed rebuild after direct ledger writes; `_fold_ledger`/`balance_drift` shared by rebuild/check/tests.
+  - `commercial._on_hand_for_release` signs used/damaged/replaced; `expire_due_holds` filters `status+expires_at`; table ownership and dashboard layer baseline updated.
+- **Verification:** 7 new tests (parity, reject restore, NULL bucket, default-location re-key, drift detect/repair, CLI surface, migration up/down/up + backfill); full backend **323 passed**; scripts **144**; OpenAPI strict PASS 83/102/142 0/0; table ownership 39/39; architecture unchanged (4 pre-existing backend edges).
+- **Load re-run (PostgreSQL 16, psycopg, 4 workers, pool 40+10):** 50 concurrent → **128 rps**, availability p95 **1,167 ms**, barcode **1,205 ms**, 0 errors (T11: 31.9 rps / 2,201 / 2,660). 1,000 users/5 s think → unstable 3.8–47 rps with QueuePool starvation across pool settings; **not usable evidence**.
+- **AC-7 NOT met.** Profiled: service CPU ~3 ms/request (0.2 ms/query) vs ~6 ms fixed CPU for any sync endpoint; API container peaks ~3.1/6 cores at ~190 rps. Default pool 5+10 per worker is smaller than the 40-thread sync pool → 30 s checkout timeouts under 200 in-flight (documented deployment finding). Remaining work: production-like Linux runner, pool↔threadpool alignment, 1-hour soak (or reduce per-request framework cost).
+- **Rollback:** revert the read switch and `alembic downgrade 0019`; the ledger is untouched.

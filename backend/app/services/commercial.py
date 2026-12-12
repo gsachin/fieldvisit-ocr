@@ -44,7 +44,7 @@ from app.db.models import (
     TicketEvent,
     User,
 )
-from app.db.models.enums import InventoryTxnStatus, RoleCode
+from app.db.models.enums import InventoryTxnStatus, InventoryTxnType, RoleCode
 from app.finance.amount_words import amount_in_words_paise
 from app.finance.gst import (
     calculate_quotation_tax,
@@ -1698,7 +1698,12 @@ def _on_hand_for_release(
     db: Session, material: Material, stock_location: str
 ) -> Decimal:
     """Approved on-hand at a location (mirrors inventory._effective_location
-    semantics without a service-to-service edge into inventory)."""
+    semantics without a service-to-service edge into inventory).
+
+    Quantities are signed in the ledger: used/damaged/replaced stock leaves the
+    store, so it must reduce the release guard's on-hand (F-03 follow-up fix;
+    this previously summed the unsigned quantity and overstated stock).
+    """
     rows = db.scalars(
         select(InventoryTransaction).where(
             InventoryTransaction.material_id == material.id,
@@ -1709,7 +1714,16 @@ def _on_hand_for_release(
     for txn in rows:
         effective = _effective_location_code(txn, material)
         if effective == stock_location:
-            total += txn.quantity
+            total += (
+                -txn.quantity
+                if txn.transaction_type
+                in {
+                    InventoryTxnType.USED,
+                    InventoryTxnType.DAMAGED,
+                    InventoryTxnType.REPLACED,
+                }
+                else txn.quantity
+            )
     return total
 
 

@@ -43,6 +43,7 @@ from app.db.session import (
 from app.services import auth as auth_service
 from app.services import commercial as commercial_service
 from app.services import identity
+from app.services import inventory as inventory_service
 from app.services import notifications as notifications_service
 
 
@@ -772,6 +773,9 @@ def _seed_demo(args: argparse.Namespace) -> int:
                     db.add(request)
 
             db.commit()
+            # F-03 follow-up: the demo writes ledger rows directly, so the
+            # materialised balance projection has to be rebuilt after seeding.
+            inventory_service.recompute_balances(db)
             print(
                 "Demo data ready: "
                 f"{len(addresses)} addresses, 3 centres, 2 equipment, 3 tickets, "
@@ -884,6 +888,51 @@ def _commercial_outbox_report(args: argparse.Namespace) -> int:
         engine.dispose()
 
 
+def _rebuild_inventory_balances(args: argparse.Namespace) -> int:
+    """Rebuild the materialised availability projection from the ledger.
+
+    ``--check`` recomputes in memory and compares instead of writing, so it can
+    run in CI or on a production copy as the drift guard after any manual data
+    fix. Exit 1 means the projection is out of sync (then rerun without
+    ``--check`` against a writable database).
+    """
+    settings = Settings()
+    engine = build_engine(settings)
+    try:
+        if settings.auto_create_tables:
+            create_schema(engine)
+        factory = build_session_factory(engine)
+        material_id = uuid.UUID(args.material_id) if args.material_id else None
+        with factory() as db:
+            if args.check:
+                drift = inventory_service.balance_drift(
+                    db, material_id=material_id
+                )
+                if drift:
+                    print(
+                        f"inventory balances STALE: {len(drift)} mismatched field(s)",
+                        file=sys.stderr,
+                    )
+                    for entry in drift[:20]:
+                        print(
+                            "  material={material_id} location={location_id} "
+                            "{field}: expected={expected} actual={actual}".format(
+                                **entry
+                            ),
+                            file=sys.stderr,
+                        )
+                    return 1
+                print("inventory balances match the ledger")
+                return 0
+            written = inventory_service.recompute_balances(
+                db, material_id=material_id
+            )
+            print(f"inventory balances rebuilt: {written} row(s)")
+            return 0
+    finally:
+        engine.dispose()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Anita field service administration")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -976,6 +1025,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Report commercial outbox counts and pending age (MOD-07 Phase 0).",
     )
     outbox_report.set_defaults(func=_commercial_outbox_report)
+
+    balances = subparsers.add_parser(
+        "rebuild-inventory-balances",
+        help="Rebuild or verify the materialised availability projection (F-03).",
+    )
+    balances.add_argument(
+        "--material-id",
+        default=None,
+        help="Limit the rebuild/check to one material UUID.",
+    )
+    balances.add_argument(
+        "--check",
+        action="store_true",
+        help="Compare with a from-ledger recompute; exit 1 on drift, write nothing.",
+    )
+    balances.set_defaults(func=_rebuild_inventory_balances)
 
     break_glass = subparsers.add_parser(
         "break-glass-admin",

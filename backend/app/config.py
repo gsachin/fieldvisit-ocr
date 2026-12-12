@@ -86,7 +86,10 @@ class Settings(BaseSettings):
     # --- Field service platform (steps 1-2) ---
     database_url: str = "sqlite:///./data/anita.db"
     # PostgreSQL pool sizing (defaults preserve the historical 5+10). Raise
-    # these for load tests or higher-concurrency deployments.
+    # these for load tests or higher-concurrency deployments. Keep the total
+    # (pool + overflow) x workers below the server's max_connections; the
+    # sync-endpoint threadpool is 40 per worker, so a small pool starves
+    # checkouts under load (F-03 finding).
     db_pool_size: int = 5
     db_max_overflow: int = 10
     auto_create_tables: bool = True

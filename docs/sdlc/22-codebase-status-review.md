@@ -206,7 +206,7 @@ Verified on the current tree: backend suite, `scripts/tests`, OpenAPI strict PAS
 <!-- doc-counts:begin -->
 | Metric | Live value | Source |
 |---|---|---|
-| Backend tests | **316** | `pytest backend/tests` |
+| Backend tests | **323** | `pytest backend/tests` |
 | Script tests | **144** | `pytest scripts/tests` |
 | OpenAPI paths | **83** | `docs/openapi.json` |
 | OpenAPI operations | **102** | `docs/openapi.json` |
@@ -221,7 +221,7 @@ Regenerate with `python scripts/update_doc_counts.py --write`; CI runs `--check`
 |---|---|---|---|
 | MOD-01 Master data | Partial | **Implemented (wider)** | Centre GSTIN/PAN, material commercial fields, approval-rule admin CRUD |
 | MOD-02 Service workflow | Partial | **Implemented** | Job outcomes, completion gate hardening, approval inbox queue |
-| MOD-03 Inventory | Partial | **Implemented** | Price/HSN/GST/part/barcode + signed adjustments + location-aware negative-stock guard + **stock-location master/availability (US-002)** + **canonical barcode lookup (US-003)** + **serials/holds/signed negative override (US-004)** + audited `PATCH /v1/materials/{id}` + location→user/warehouse links; Android scan/availability and dashboard location screens delivered; load test **breached** at 1,000 users (decision: materialise balances) |
+| MOD-03 Inventory | Partial | **Implemented** | Price/HSN/GST/part/barcode + signed adjustments + location-aware negative-stock guard + **stock-location master/availability (US-002)** + **canonical barcode lookup (US-003)** + **serials/holds/signed negative override (US-004)** + audited `PATCH /v1/materials/{id}` + location→user/warehouse links + **materialised `inventory_balances` (T15)**; Android scan/availability and dashboard location screens delivered; load **improved 4×** but the 300 ms p95 target is still unmet in this harness |
 | MOD-04 Commercial | Missing | **Implemented (Slices A+B+C)** | Quotations/GST, PDF, send log, register, PO capture/approval, configurable approvals, releases, outbox events (publication gated), approval inbox |
 | MOD-05 Verification & reports | Partial | **Implemented** | Customer-code delivery (D-04 Phases 0–1), service-report record/PDF/versioning/amendment/signed copy, US-013 outcomes |
 | MOD-06 Integration foundation | Partial | **Implemented (core)** | Dispatcher with providers/backoff/purge, commercial outbox, finance export/outbox report; event publication still decision-gated |
@@ -238,4 +238,4 @@ Remaining gaps are therefore **not** the ones in §2–§8: they are the availab
 
 ### 9.2 Status reconciliation (2026-12-13)
 
-The 2026-12-12–13 slice closed the code-only inventory/completion block; the rows above and in `plan-state.md` were reconciled to it. Delivered here: material PATCH (F-09), completion gates (F-05), per-version PDF retention (R-01), notification coverage (R-06), serials/holds/override (F-01), legacy-location FK phase with verifier (R-04, drop still deferred), location links + kit scoping (R-05), Android adjustment direction (F-10), Android/dashboard barcode+availability (F-02), and the F-03 load test. Not verified: UAT-21/22 device demo, scanner runtime beyond unit tests, 1-hour soak, production psycopg/multi-worker, and the destructive column drop (T7/Q3).
+The 2026-12-12–13 slice closed the code-only inventory/completion block; the rows above and in `plan-state.md` were reconciled to it. Delivered here: material PATCH (F-09), completion gates (F-05), per-version PDF retention (R-01), notification coverage (R-06), serials/holds/override (F-01), legacy-location FK phase with verifier (R-04, drop still deferred), location links + kit scoping (R-05), Android adjustment direction (F-10), Android/dashboard barcode+availability (F-02), the F-03 load test and the T15 balance materialisation (4× throughput, 128 rps / p95 1.17 s at 50 concurrency). Not verified: UAT-21/22 device demo, scanner runtime beyond unit tests, the **300 ms/1 s p95 targets** (needs a production-like runner), 1-hour soak, production psycopg/multi-worker, and the destructive column drop (T7/Q3).

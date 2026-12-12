@@ -264,6 +264,15 @@
       "notes": "US-004 holds (active/released/expired) with expiry audit; reduces available, never on-hand."
     },
     {
+      "table": "inventory_balances",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "Rebuildable projection; ledger retained 8 years",
+      "write_path": "INV",
+      "notes": "F-03 materialised availability read model keyed by material + resolved location FK; maintained in the ledger transaction, rebuildable via `rebuild-inventory-balances`, never written by another service."
+    },
+    {
       "table": "materials",
       "service": "INV",
       "steward": "Inventory controller",
@@ -454,10 +463,10 @@
   ],
   "derived": [
     {
-      "name": "inventory_balances",
+      "name": "inventory_availability_view",
       "service": "INV",
-      "source": "inventory_transactions",
-      "notes": "Computed from the ledger; materialise only if scale requires and never dual-write."
+      "source": "inventory_balances",
+      "notes": "API projection over the materialised balances (availability, barcode lookup). The balance rows themselves are owned by INV (F-03)."
     }
   ]
 }

@@ -38,7 +38,13 @@ from sqlalchemy import delete, select  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
-from app.db.models import InventoryTransaction, Material, StockLocation, User  # noqa: E402
+from app.db.models import (  # noqa: E402
+    InventoryBalance,
+    InventoryTransaction,
+    Material,
+    StockLocation,
+    User,
+)
 from app.db.models.enums import (  # noqa: E402
     InventoryTxnStatus,
     InventoryTxnType,
@@ -77,6 +83,11 @@ def seed(database_url: str) -> dict[str, Any]:
                 ).all()
             )
             if old_material_ids:
+                session.execute(
+                    delete(InventoryBalance).where(
+                        InventoryBalance.material_id.in_(old_material_ids)
+                    )
+                )
                 session.execute(
                     delete(InventoryTransaction).where(
                         InventoryTransaction.material_id.in_(old_material_ids)
@@ -153,6 +164,11 @@ def seed(database_url: str) -> dict[str, Any]:
                     )
             session.add_all(rows)
             session.commit()
+            # F-03 follow-up: the seed writes ledger rows directly, so the
+            # materialised projection must be rebuilt before driving traffic.
+            from app.services.inventory import recompute_balances
+
+            recompute_balances(session)
 
             seeded.update(
                 materials=len(materials),
