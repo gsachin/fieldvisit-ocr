@@ -199,13 +199,13 @@ This review does not change the 11-stage plan's **PASS** disposition; it changes
 
 ## 9. Addendum — 2026-12-12 (supersedes §2–§7 status)
 
-Verified on the current tree: **backend 285 passed**; `scripts/tests` **131 passed**; OpenAPI **79 paths / 97 operations / 136 schemas**, strict PASS (0 breaking, 0 additive); dashboard production build PASS and vitest 21 (per `25`/`28` records); Android `testDebugUnitTest` 54 + `assembleDebug` PASS (per `29`/`30` records).
+Verified on the current tree: **backend 291 passed**; `scripts/tests` **131 passed**; OpenAPI **80 paths / 98 operations / 137 schemas**, strict PASS (0 breaking, 0 additive); dashboard production build PASS and vitest 21 (per `25`/`28` records); Android `testDebugUnitTest` 54 + `assembleDebug` PASS (per `29`/`30` records).
 
 | Module | 12-05 status | Current status | What changed |
 |---|---|---|---|
 | MOD-01 Master data | Partial | **Implemented (wider)** | Centre GSTIN/PAN, material commercial fields, approval-rule admin CRUD |
 | MOD-02 Service workflow | Partial | **Implemented** | Job outcomes, completion gate hardening, approval inbox queue |
-| MOD-03 Inventory | Partial | **Partial** | Price/HSN/GST/part/barcode + signed adjustments + location-aware negative-stock guard + **stock-location master and availability API (US-002)**; **still missing** barcode lookup (US-003), serials/holds/override (US-004), and the US-002 client UI/load test |
+| MOD-03 Inventory | Partial | **Partial** | Price/HSN/GST/part/barcode + signed adjustments + location-aware negative-stock guard + **stock-location master/availability (US-002)** + **canonical barcode lookup (US-003)**; **still missing** serials/holds/override (US-004), the US-002/US-003 client UI, and both load tests |
 | MOD-04 Commercial | Missing | **Implemented (Slices A+B+C)** | Quotations/GST, PDF, send log, register, PO capture/approval, configurable approvals, releases, outbox events (publication gated), approval inbox |
 | MOD-05 Verification & reports | Partial | **Implemented** | Customer-code delivery (D-04 Phases 0–1), service-report record/PDF/versioning/amendment/signed copy, US-013 outcomes |
 | MOD-06 Integration foundation | Partial | **Implemented (core)** | Dispatcher with providers/backoff/purge, commercial outbox, finance export/outbox report; event publication still decision-gated |
@@ -213,9 +213,9 @@ Verified on the current tree: **backend 285 passed**; `scripts/tests` **131 pass
 
 | Area | 12-05 | 2026-12-12 |
 |---|---|---|
-| OpenAPI operations | 56 | **97** |
-| Backend tests | 180 | **285** |
+| OpenAPI operations | 56 | **98** |
+| Backend tests | 180 | **291** |
 | Defect register | 38 open | **38 fixed + 10 cleanup residuals fixed** (`23` §6–§8) |
-| R1.2 stories with production code | US-012 record, US-014 contracts | **US-001, 002 (backend), 005–010, 012–015**; US-002 client UI/load open; US-006 partial (email provider); US-011 partial (condition codes); **US-003/004 unbuilt**; US-016 partial; US-017 blocked (OQ-08/D-05) |
+| R1.2 stories with production code | US-012 record, US-014 contracts | **US-001, 002–003 (backend), 005–010, 012–015**; US-002/003 client UI and load tests open; US-006 partial (email provider); US-011 partial (condition codes); **US-004 unbuilt**; US-016 partial; US-017 blocked (OQ-08/D-05) |
 
-Remaining gaps are therefore **not** the ones in §2–§8: they are the unfinished inventory block (US-002 client UI/load test, US-003 barcode lookup, US-004 serials/holds/override), the gated integrations (PD-11 SMS/email, D-03 templates, OQ-08, IdP tenant), and external proofs (Gate 0, IA-12/13/14 cloud evidence).
+Remaining gaps are therefore **not** the ones in §2–§8: they are the unfinished inventory block (US-002/US-003 client UI and load tests, US-004 serials/holds/override), the gated integrations (PD-11 SMS/email, D-03 templates, OQ-08, IdP tenant), and external proofs (Gate 0, IA-12/13/14 cloud evidence).

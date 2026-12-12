@@ -4442,6 +4442,147 @@
         "title": "MaterialTxnOut",
         "type": "object"
       },
+      "MaterialWithAvailability": {
+        "description": "US-003 scan result: the part plus its current location availability.\n\nPricing/GST fields are null for roles without pricing access (TAC-4);\n``price_visible`` says whether the caller may rely on them.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "availability": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityOut"
+            },
+            "title": "Availability",
+            "type": "array"
+          },
+          "availability_stale": {
+            "default": false,
+            "title": "Availability Stale",
+            "type": "boolean"
+          },
+          "barcode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barcode"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "default_location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Location Id"
+          },
+          "default_stock_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Stock Location"
+          },
+          "gst_rate_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Rate Bp"
+          },
+          "hsn_sac": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hsn Sac"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Number"
+          },
+          "price_visible": {
+            "default": false,
+            "title": "Price Visible",
+            "type": "boolean"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "unit_price_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Minor"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "unit",
+          "active"
+        ],
+        "title": "MaterialWithAvailability",
+        "type": "object"
+      },
       "ModelCreate": {
         "additionalProperties": false,
         "properties": {
@@ -10923,6 +11064,48 @@
           }
         },
         "summary": "Create Material",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/v1/materials/by-barcode/{code}": {
+      "get": {
+        "operationId": "lookup_material_by_barcode_v1_materials_by_barcode__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialWithAvailability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Material By Barcode",
         "tags": [
           "inventory"
         ]

@@ -26,7 +26,7 @@ info:
   - /v1/audit
   - /v1/audit/export
   - /v1/events/dlq
-  x-anita-source-sha256: 634aa303152307a40766f97eb0c04a2109435ea08412e59d856cf7a5dbf6fa40
+  x-anita-source-sha256: 830dce22460ebc97fb718336f3a1c9de62531394a7d45851c6aaeb15e522b66c
 paths: {}
 components:
   securitySchemes:

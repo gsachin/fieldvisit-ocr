@@ -1,6 +1,6 @@
 > **Last updated:** 2026-12-12 · **Engagement:** Brownfield — FastAPI/PostgreSQL backend, Next.js dashboard, Kotlin/Compose Android app; existing BRD v2.2 and frozen contract baseline
 >
-> **Re-baseline note (2026-12-12):** implementation advanced past the plan baseline: defect register fully fixed (§6–§8), MOD-04 commercial Slices A+B+C, US-012/013 (+Android), D-04 Phases 0–1, workload + user OIDC code, MOD-07 Phase 0, and US-002 stock locations/availability. 97 OpenAPI operations. Backend **285 tests** and `scripts/tests` **131** pass on this tree; OpenAPI strict PASS (0/0). Remaining work is decision/evidence-gated or unbuilt inventory stories (see §R1.2 implementation status and Next action).
+> **Re-baseline note (2026-12-12):** implementation advanced past the plan baseline: defect register fully fixed (§6–§8), MOD-04 commercial Slices A+B+C, US-012/013 (+Android), D-04 Phases 0–1, workload + user OIDC code, MOD-07 Phase 0, US-002 stock locations/availability and US-003 barcode lookup. 98 OpenAPI operations. Backend **291 tests** and `scripts/tests` **131** pass on this tree; OpenAPI strict PASS (0/0). Remaining work is decision/evidence-gated or unbuilt inventory stories (see §R1.2 implementation status and Next action).
 
 # Plan State — Anita Field Service (full 11-stage plan)
 
@@ -63,6 +63,7 @@ This is now a **complete 11-stage brownfield plan**, built from the approved BRD
 | US-012 service-report PDF | **done** (+Android viewer/signed copy) | `29-us012-service-report-pdf.md`; `tests/test_service_report_pdf.py` |
 | US-013 close-job outcomes | **done** (+Android outcome picker) | `30-us013-close-job-outcomes.md`; `tests/test_close_job_outcomes.py` |
 | US-002 stock locations & availability | **backend done; client UI + load test open** | `31-us002-stock-locations-availability.md`; migration `0015`; `tests/test_inventory_locations.py` |
+| US-003 barcode lookup | **backend done; Android scanner + load test open** | `32-us003-barcode-lookup.md`; migration `0016`; `tests/test_barcode_lookup.py` |
 | Stage 9 `US-xxx` story files | done | `stories/US-001…US-018` — 18 self-contained stories; backlog mapping in `15-r1.2-backlog.md` §2.1 |
 | Stage 10 test mapping | done | `08-coverage-verification.md` — 19 capabilities, story→test matrix, gates |
 | Stage 11 final verification | done — PASS (plan) | `08-coverage-verification.md` — validator 744/0; Overall PASS; delivery blockers listed |
@@ -76,7 +77,7 @@ Status is code-level on this tree; "DONE" does not imply external sign-off or pr
 |---|---|---|
 | US-001 Part-master commercial fields | **Done** | price/HSN/GST/part/barcode on `materials` (MOD-04 migration) |
 | US-002 Stock locations and availability | **Backend done; UI open** | `stock_locations` master + availability API (`31`); Android/dashboard surface and TAC-1 load test remain |
-| US-003 Barcode lookup | **Open** | `barcode` column exists; no lookup route or scan UI |
+| US-003 Barcode lookup | **Backend done; UI open** | canonical unique barcode + lookup API (`32`); Android scanner/not-found screen and TAC-1 load test remain |
 | US-004 Ledger controls (serials, holds, override) | **Open** | no serial fields, `inventory_holds`, or signed override |
 | US-005 Quotation creation and GST | **Done** | Slice A; `test_commercial_quotations.py` |
 | US-006 Quotation PDF and delivery | **Partial** | PDF + signed link done; email channel `409 DELIVERY_PROVIDER_PENDING` until PD-11 |
@@ -87,7 +88,7 @@ Status is code-level on this tree; "DONE" does not imply external sign-off or pr
 | US-011 Completion gate outstanding | **Partial** | gate has notes/evidence/verification/materials/manager; missing `SERVICE_REPORT`/`REPLACEMENT_PHOTO`/`UNDER_OBSERVATION_FOLLOW_UP` condition codes |
 | US-012 Service-report PDF and numbering | **Done** | renderer, lifecycle, download, signed copy, Android viewer |
 | US-013 Close job and verification | **Done** | outcomes + manager amendment; per-version PDF retention open |
-| US-014 Contract, event and security | **Done (contracts)** | 97 ops, 136 schemas; commercial/ticket event publication still gated |
+| US-014 Contract, event and security | **Done (contracts)** | 98 ops, 137 schemas; commercial/ticket event publication still gated |
 | US-015 Dashboard and Android surfaces | **Done (delivered scope)** | commercial, approvals, finance export, report/outcome screens |
 | US-016 Import dry-run | **Partial** | tooling/validator done; real D-05 extract absent |
 | US-017 Reconciliation and cutover | **Blocked** | needs OQ-08 + D-05 data |
@@ -103,7 +104,7 @@ Local study labels outside the skill's allocation space — `GAP-01`…`GAP-15` 
 
 1. **Sign OQ-08 (overdue — due 2026-12-11).** It gates MOD-04 finance wording, MOD-07 Phase-1 writes and US-016/017 data cutover. Then close IA-03/04/05 and record the M0 pack as signed.
 2. **Run the M1 review (2026-12-22)** from `21-m1-readiness-review.md`: OQ-08/D-06/OQ-ERP-01, Gate 0 re-score, ARB sign-off for ADR-015…021, IA-11 budget/RACI, IA-15 pilot/UAT, then record **proceed / re-baseline / fallback**.
-3. **Finish the inventory block:** wire US-002 availability/locations into Android + dashboard (backend landed) and build US-003 barcode lookup and US-004 serials/holds/override. Measure US-002 p95 at 2× NFR-10 before deciding whether to materialise balances.
+3. **Finish the inventory block:** build US-004 serials/holds/override, then wire US-002/US-003 into Android (availability + barcode scanner/not-found) and dashboard. Measure US-002/US-003 p95 against their thresholds before deciding whether to materialise balances.
 4. **External proofs after staging/Gate 0 access:** IA-12 cluster deploy/rollback, IA-13 AWS plan/apply/PR, IA-14 Pod Identity + real S3 round trip.
 5. **Integration cutovers (people-gated):** D-04 Phase 2 (PD-11 vendor/DLT, receipt webhook, dashboard manager-issue + #16 flip, UAT-26); MOD-04 D-03 template + finance sign-off + PD-11 email; OIDC IdP tenant/claim/JIT/exchange decisions; SPIFFE/mTLS remains ADR-004 Option A.
 6. Do not start service extraction before G1; the 11-stage plan itself remains PASS (validator 744/0).

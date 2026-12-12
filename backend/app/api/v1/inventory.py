@@ -12,7 +12,7 @@ from app.api.deps import (
     require_inventory_or_service,
     resolve_actor,
 )
-from app.api.errors import validation_error
+from app.api.errors import AppError, validation_error
 from app.api_schemas.inventory import (
     AvailabilityList,
     InventoryBalanceList,
@@ -23,16 +23,27 @@ from app.api_schemas.inventory import (
     MaterialTxnDecision,
     MaterialTxnList,
     MaterialTxnOut,
+    MaterialWithAvailability,
     StockLocationCreate,
     StockLocationList,
     StockLocationOut,
     StockLocationUpdate,
 )
-from app.db.models.enums import InventoryTxnStatus
+from app.db.models.enums import InventoryTxnStatus, RoleCode
 from app.db.session import get_db
+from app.services import identity
 from app.services import inventory as inventory_service
 
 router = APIRouter(tags=["inventory"])
+
+# US-003 TAC-4: commercial values (price/GST) are hidden from roles without
+# pricing access (field engineers still see the part and availability).
+PRICE_ROLES = {
+    RoleCode.REPORTING_MANAGER.value,
+    RoleCode.MASTER_DATA_ADMIN.value,
+    RoleCode.SYSTEM_ADMIN.value,
+    RoleCode.INVENTORY_USER.value,
+}
 
 
 @router.get("/materials", response_model=MaterialList)
@@ -47,6 +58,49 @@ def list_materials(
         db, q=q, limit=limit, include_inactive=include_inactive
     )
     return {"items": items}
+
+
+@router.get(
+    "/materials/by-barcode/{code}", response_model=MaterialWithAvailability
+)
+def lookup_material_by_barcode(
+    code: str,
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    if inventory_service.normalize_barcode(code) is None:
+        raise validation_error(
+            "Barcode is required.",
+            fields=[{"field": "code", "message": "Scan or enter a barcode."}],
+        )
+
+    material = inventory_service.find_material_by_barcode(db, code)
+    if material is None:
+        raise AppError(
+            404,
+            "BARCODE_NOT_FOUND",
+            "No part matches this barcode.",
+            title="Barcode not found",
+            allowed_actions=["search_materials", "request_master_data"],
+        )
+    if not material.active:
+        raise AppError(
+            404,
+            "BARCODE_NOT_FOUND",
+            "This part is inactive. Request master-data correction.",
+            title="Barcode not found",
+            fields=[{"field": "barcode", "message": "inactive"}],
+            allowed_actions=["search_materials", "request_master_data"],
+        )
+
+    price_visible = auth.kind == "service"
+    if not price_visible:
+        assert auth.user is not None
+        roles = set(identity.role_codes(db, auth.user.id))
+        price_visible = bool(roles & PRICE_ROLES)
+    return inventory_service.material_with_availability(
+        db, material, include_pricing=price_visible
+    )
 
 
 @router.post("/materials", response_model=MaterialOut, status_code=201)

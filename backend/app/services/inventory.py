@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.errors import AppError, conflict, not_found, validation_error
@@ -51,6 +53,16 @@ NEGATIVE_TYPES = {
 
 
 LOCATION_KINDS = {"stores", "van", "engineer"}
+_BARCODE_STRIP = re.compile(r"[\s-]+")
+
+
+def normalize_barcode(value: str | None) -> str | None:
+    """Canonical barcode form (US-003 TAC-2): uppercase, no spaces/hyphens."""
+
+    if value is None:
+        return None
+    canonical = _BARCODE_STRIP.sub("", value).strip().upper()
+    return canonical or None
 
 
 def _clean(value: str | None) -> str | None:
@@ -249,6 +261,17 @@ def create_material(
             "A material with this code already exists.",
             allowed_actions=["search_materials"],
         )
+
+    barcode = normalize_barcode(payload.barcode)
+    if barcode is not None:
+        duplicate = db.scalar(select(Material).where(Material.barcode == barcode))
+        if duplicate is not None:
+            raise conflict(
+                "BARCODE_DUPLICATE",
+                "Another material already uses this barcode.",
+                allowed_actions=["search_materials", "request_master_data"],
+            )
+
     default_location: StockLocation | None = None
     if payload.default_location_id is not None:
         default_location = get_location(db, payload.default_location_id)
@@ -283,10 +306,20 @@ def create_material(
         hsn_sac=(payload.hsn_sac or "").strip() or None,
         gst_rate_bp=payload.gst_rate_bp,
         part_number=(payload.part_number or "").strip() or None,
-        barcode=(payload.barcode or "").strip() or None,
+        barcode=barcode,
     )
     db.add(row)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise conflict(
+            "BARCODE_DUPLICATE" if barcode is not None else "MATERIAL_ALREADY_EXISTS",
+            "Another material already uses this barcode."
+            if barcode is not None
+            else "A material with this code already exists.",
+            allowed_actions=["search_materials", "request_master_data"],
+        ) from None
     audit.record(
         db,
         entity="material",
@@ -299,6 +332,38 @@ def create_material(
     db.commit()
     db.refresh(row)
     return row
+
+
+def find_material_by_barcode(db: Session, barcode: str | None) -> Material | None:
+    canonical = normalize_barcode(barcode)
+    if canonical is None:
+        return None
+    return db.scalar(select(Material).where(Material.barcode == canonical))
+
+
+def material_with_availability(
+    db: Session,
+    material: Material,
+    *,
+    include_pricing: bool,
+) -> dict[str, Any]:
+    data = serialize_material(material)
+    if not include_pricing:
+        data["unit_price_minor"] = None
+        data["gst_rate_bp"] = None
+    data["price_visible"] = include_pricing
+    projection = availability(
+        db,
+        material_id=material.id,
+        part=None,
+        category=None,
+        location_id=None,
+        view=None,
+        limit=200,
+    )
+    data["availability"] = projection["items"]
+    data["availability_stale"] = projection["stale"]
+    return data
 
 
 def serialize_transaction(db: Session, row: InventoryTransaction) -> dict[str, Any]:

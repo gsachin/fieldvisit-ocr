@@ -188,3 +188,28 @@ class AvailabilityList(BaseModel):
     items: list[AvailabilityOut]
     view: str | None = None
     stale: bool = False
+
+
+class MaterialWithAvailability(BaseModel):
+    """US-003 scan result: the part plus its current location availability.
+
+    Pricing/GST fields are null for roles without pricing access (TAC-4);
+    ``price_visible`` says whether the caller may rely on them.
+    """
+
+    id: UUID
+    code: str
+    name: str
+    unit: str
+    active: bool
+    category: str | None = None
+    part_number: str | None = None
+    barcode: str | None = None
+    hsn_sac: str | None = None
+    gst_rate_bp: int | None = None
+    unit_price_minor: int | None = None
+    default_stock_location: str | None = None
+    default_location_id: UUID | None = None
+    price_visible: bool = False
+    availability: list[AvailabilityOut] = Field(default_factory=list)
+    availability_stale: bool = False

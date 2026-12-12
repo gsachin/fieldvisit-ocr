@@ -158,7 +158,8 @@ def test_draft_issue_intra_state_numbering_and_edit_guards(
     material = _create_material(client, headers, code="Q-FILTER-01", price=10000, key="q-mat-1")
     assert material["hsn_sac"] == "8481"
     assert material["gst_rate_bp"] == 1800
-    assert material["barcode"] == "BC-Q-FILTER-01"
+    # US-003: barcodes are stored canonically (uppercase, no spaces/hyphens).
+    assert material["barcode"] == "BCQFILTER01"
 
     created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-1")
     assert created.status_code == 201, created.text

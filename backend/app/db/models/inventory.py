@@ -9,11 +9,13 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     Uuid,
+    text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column
@@ -52,6 +54,17 @@ class StockLocation(TimestampMixin, Base):
 
 class Material(TimestampMixin, Base):
     __tablename__ = "materials"
+    # US-003: canonical barcode is unique when present (partial index; parts
+    # without a barcode are unaffected).
+    __table_args__ = (
+        Index(
+            "ix_materials_barcode_canonical",
+            "barcode",
+            unique=True,
+            sqlite_where=text("barcode IS NOT NULL"),
+            postgresql_where=text("barcode IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
