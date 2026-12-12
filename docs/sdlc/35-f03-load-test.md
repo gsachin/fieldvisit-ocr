@@ -44,7 +44,7 @@ Raw evidence: `docs/sdlc/load-f03-result.json`.
 
 ## Decision
 
-**Materialise balances** for availability/barcode. The measured p95 is far above 300 ms / 1 s even at 50 concurrent users; a live scan over a 30-day ledger does not meet the threshold.
+**Materialise balances** for availability/barcode. The measured p95 is far above 300 ms / 1 s even at 50 concurrent users; a live scan over a 30-day ledger does not meet the threshold. Design and proposal: `36-f03-balance-materialisation.md` (T15).
 
 **Additional required follow-ups (not part of the materialisation itself):**
 1. DB pool sizing and worker concurrency must be tuned for the deployment (the pool is now configurable via `DB_POOL_SIZE` / `DB_MAX_OVERFLOW`, defaults unchanged).
