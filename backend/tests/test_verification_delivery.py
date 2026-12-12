@@ -96,15 +96,26 @@ def test_customer_mode_delivers_exact_code_to_customer_and_purges(
 
         sink: list[dict] = []
         provider = LogNotificationProvider(sink)
-        assert dispatch_pending(db, provider, settings) == 1
-        assert len(sink) == 1
-        assert sink[0]["phone"] == CUSTOMER_PHONE
-        assert sink[0]["code"] == code
+        # R-06: the log provider now supports every template, so the ticket
+        # notifications enqueued by the flow are sent too. Assert the
+        # verification message specifically.
+        assert dispatch_pending(db, provider, settings) >= 1
+        verification_messages = [
+            message
+            for message in sink
+            if message["template_key"] == VERIFICATION_CODE_TEMPLATE
+        ]
+        assert len(verification_messages) == 1
+        assert verification_messages[0]["phone"] == CUSTOMER_PHONE
+        assert verification_messages[0]["code"] == code
 
         db.refresh(row)
         assert row.status == NotificationStatus.SENT
         assert row.provider == "log"
-        assert row.provider_message_id == sink[0]["provider_message_id"]
+        assert (
+            row.provider_message_id
+            == verification_messages[0]["provider_message_id"]
+        )
         assert row.sent_at is not None
         # Ciphertext purged on terminal status.
         assert row.code_ciphertext is None
@@ -185,8 +196,13 @@ def test_reissue_supersedes_pending_customer_delivery(
         expected_code = _decrypt(second, settings, ticket["id"])
 
         sink: list[dict] = []
-        assert dispatch_pending(db, LogNotificationProvider(sink), settings) == 1
-        assert [m["code"] for m in sink] == [expected_code]
+        # R-06: other templates are dispatched as well; assert the code message.
+        assert dispatch_pending(db, LogNotificationProvider(sink), settings) >= 1
+        assert [
+            message["code"]
+            for message in sink
+            if message["template_key"] == VERIFICATION_CODE_TEMPLATE
+        ] == [expected_code]
 
 
 class _FailingProvider:

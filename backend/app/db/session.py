@@ -30,6 +30,14 @@ def build_engine(settings: Settings) -> Engine:
         future=True,
         pool_pre_ping=not url.startswith("sqlite"),
         connect_args=connect_args,
+        **(
+            {}
+            if url.startswith("sqlite")
+            else {
+                "pool_size": settings.db_pool_size,
+                "max_overflow": settings.db_max_overflow,
+            }
+        ),
     )
 
 

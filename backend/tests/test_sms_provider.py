@@ -115,10 +115,10 @@ def test_dispatcher_sends_customer_code_via_sms_provider(
     assert issued.status_code == 200, issued.text
     assert issued.json()["code"] is None
 
-    captured: dict = {}
+    captured: list[dict] = []
 
     def transport(url, hdrs, body):
-        captured["json"] = json.loads(body.decode("utf-8"))
+        captured.append(json.loads(body.decode("utf-8")))
         return 201, b'{"id": "sms-987"}'
 
     provider = HttpSmsNotificationProvider(
@@ -126,7 +126,14 @@ def test_dispatcher_sends_customer_code_via_sms_provider(
     )
     factory = client.app.state.session_factory
     with factory() as db:
-        assert dispatch_pending(db, provider, settings) == 1
+        # R-06: other ticket templates are dispatched too; assert the code one.
+        assert dispatch_pending(db, provider, settings) >= 1
+        verification_bodies = [
+            body
+            for body in captured
+            if body["template_key"] == VERIFICATION_CODE_TEMPLATE
+        ]
+        assert len(verification_bodies) == 1
         row = db.scalar(
             select(NotificationOutbox).where(
                 NotificationOutbox.template_key == VERIFICATION_CODE_TEMPLATE
@@ -136,7 +143,7 @@ def test_dispatcher_sends_customer_code_via_sms_provider(
         assert row.provider == "sms_http"
         assert row.provider_message_id == "sms-987"
         assert row.code_ciphertext is None  # purged after send
-        sent_code = captured["json"]["variables"]["code"]
+        sent_code = verification_bodies[0]["variables"]["code"]
         assert len(sent_code) == 6 and sent_code.isdigit()
-        assert sent_code in captured["json"]["message"]
+        assert sent_code in verification_bodies[0]["message"]
         assert uuid.UUID(row.payload["ticket_id"]) == uuid.UUID(ticket["id"])

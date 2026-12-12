@@ -18,7 +18,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy import Enum as SAEnum
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, utcnow
 from app.db.models.enums import InventoryTxnStatus, InventoryTxnType
@@ -50,6 +50,20 @@ class StockLocation(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     kind: Mapped[str] = mapped_column(String(20), default="stores", nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # R-05: engineer kits are linked to a user; van/store locations can point
+    # at the stores row that acts as their warehouse.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    warehouse_location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_locations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
 
 class Material(TimestampMixin, Base):
@@ -86,6 +100,12 @@ class Material(TimestampMixin, Base):
     gst_rate_bp: Mapped[int | None] = mapped_column(Integer, nullable=True)
     part_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
     barcode: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # US-004: serialised parts require a serial on every non-adjustment move.
+    serialised: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # R-04: the FK is authoritative; the legacy string is a fallback only.
+    default_location: Mapped["StockLocation | None"] = relationship(
+        "StockLocation", foreign_keys=[default_location_id]
+    )
 
 
 class InventoryTransaction(TimestampMixin, Base):
@@ -95,6 +115,22 @@ class InventoryTransaction(TimestampMixin, Base):
         CheckConstraint(
             "quantity <> 0 AND (quantity > 0 OR transaction_type = 'adjustment')",
             name="ck_inventory_quantity_positive",
+        ),
+        # US-004: a used serial is unique within a centre. Returned/replaced
+        # rows are exempt so a failed part can be replaced and re-stocked.
+        Index(
+            "ux_inventory_used_serial_centre",
+            "centre_id",
+            "part_serial",
+            unique=True,
+            sqlite_where=text(
+                "transaction_type = 'used' AND part_serial IS NOT NULL "
+                "AND status <> 'rejected'"
+            ),
+            postgresql_where=text(
+                "transaction_type = 'used' AND part_serial IS NOT NULL "
+                "AND status <> 'rejected'"
+            ),
         ),
     )
 
@@ -136,8 +172,59 @@ class InventoryTransaction(TimestampMixin, Base):
         nullable=True,
         index=True,
     )
+    # US-004: denormalised from the ticket so the used-serial unique index is
+    # scoped to a centre without a join. Backfilled in migration 0018.
+    centre_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("centres.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    part_serial: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    # R-04: the FK is authoritative; the legacy string is a fallback only.
+    location: Mapped["StockLocation | None"] = relationship(
+        "StockLocation", foreign_keys=[location_id]
+    )
     # MOD-04 Slice C: the approved parts release this consumption draws on
     # (negative-signed quantities only; legacy-gate transactions stay NULL).
     parts_release_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("parts_releases.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class InventoryHold(TimestampMixin, Base):
+    """Reserved stock (US-004): a quantity held for a source until expiry.
+
+    Holds are released explicitly or lazily expired on the next hold/
+    availability read. They reduce ``available`` but never change on-hand.
+    """
+
+    __tablename__ = "inventory_holds"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_inventory_holds_quantity"),
+        Index(
+            "ix_inventory_holds_material_location_status",
+            "material_id",
+            "location_id",
+            "status",
+        ),
+        Index("ix_inventory_holds_expires_at", "expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    material_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("materials.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    location_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("stock_locations.id"), nullable=False, index=True
+    )
+    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(30), default="manual", nullable=False)
+    source_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="active", nullable=False, index=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    release_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

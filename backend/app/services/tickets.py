@@ -32,6 +32,7 @@ from app.db.models.enums import (
     ApprovalState,
     AttachmentKind,
     InventoryTxnStatus,
+    InventoryTxnType,
     RoleCode,
     TicketStatus,
 )
@@ -652,6 +653,7 @@ _COMPLETION_MESSAGES = {
     "completion_evidence": "Upload at least one completion-evidence photo.",
     "owner_verification": "Get the owner code and verify it.",
     "material_approvals": "Wait for all material transactions to be approved or rejected.",
+    "replacement_photo": "Upload evidence for each replaced part.",
     "manager_approval": "The ticket still needs manager approval.",
 }
 
@@ -661,6 +663,13 @@ def _completion_missing(
     ticket: Ticket,
     completion_notes: str,
 ) -> list[str]:
+    """Completion gates for a *complete* outcome.
+
+    SERVICE_REPORT is deliberately **not** a gate: ``_ensure_service_report``
+    generates the report as part of completion, so checking for it here would
+    always fail before the report exists (false positive).
+    """
+
     missing: list[str] = []
     if not completion_notes.strip():
         missing.append("completion_notes")
@@ -690,6 +699,29 @@ def _completion_missing(
     )
     if pending_materials:
         missing.append("material_approvals")
+
+    # F-05: a replacement is only evidenced when the approved REPLACED
+    # transaction carries an attachment that belongs to this ticket.
+    replacement_without_evidence = db.scalar(
+        select(func.count())
+        .select_from(InventoryTransaction)
+        .outerjoin(
+            Attachment,
+            Attachment.id == InventoryTransaction.evidence_attachment_id,
+        )
+        .where(
+            InventoryTransaction.ticket_id == ticket.id,
+            InventoryTransaction.transaction_type == InventoryTxnType.REPLACED,
+            InventoryTransaction.status == InventoryTxnStatus.APPROVED,
+            or_(
+                InventoryTransaction.evidence_attachment_id.is_(None),
+                Attachment.id.is_(None),
+                Attachment.ticket_id != ticket.id,
+            ),
+        )
+    )
+    if replacement_without_evidence:
+        missing.append("replacement_photo")
 
     if ticket.approval_state not in {
         ApprovalState.APPROVED,
@@ -748,6 +780,21 @@ def _ensure_service_report(
     enriched_materials = []
     for row in materials:
         material_row = db.get(Material, row.material_id)
+        location_code = (
+            row.location.code
+            if row.location is not None
+            else (
+                material_row.default_location.code
+                if material_row is not None
+                and material_row.default_location is not None
+                else row.stock_location
+                or (
+                    material_row.default_stock_location
+                    if material_row is not None
+                    else None
+                )
+            )
+        )
         enriched_materials.append(
             {
                 "id": str(row.id),
@@ -758,7 +805,7 @@ def _ensure_service_report(
                 "quantity": float(row.quantity),
                 "unit": row.unit,
                 "status": row.status.value,
-                "stock_location": row.stock_location,
+                "stock_location": location_code,
             }
         )
     snapshot = {
@@ -890,6 +937,35 @@ def complete_ticket(
             allowed_actions=["start_ticket", "view_ticket"],
         )
 
+    # F-05: keep the recorded outcome consistent when completing. A completed
+    # visit cannot carry a follow-up date, and closing an under-observation
+    # follow-up requires an explicit reason (the prior outcome/date stay in
+    # the completion event).
+    previous_outcome = ticket.job_outcome
+    previous_follow_up = ticket.follow_up_date
+    if outcome == "complete":
+        consistency_errors: list[dict[str, str]] = []
+        if getattr(payload, "follow_up_date", None) is not None:
+            consistency_errors.append(
+                {
+                    "field": "follow_up_date",
+                    "message": "A completed visit cannot have a follow-up date.",
+                }
+            )
+        if previous_outcome == "under_observation" and not (
+            (getattr(payload, "reason", None) or "").strip()
+        ):
+            consistency_errors.append(
+                {
+                    "field": "reason",
+                    "message": "Explain why the under-observation follow-up is being closed.",
+                }
+            )
+        if consistency_errors:
+            raise validation_error(
+                "Some outcome fields are inconsistent.", fields=consistency_errors
+            )
+
     if outcome != "complete":
         # US-013: non-complete outcomes keep the ticket open; the completion
         # gate (evidence/verification/report) does not apply.
@@ -986,9 +1062,14 @@ def complete_ticket(
     ticket.completed_at = now
     ticket.job_outcome = "complete"
     ticket.job_outcome_reason = (getattr(payload, "reason", None) or "").strip() or None
-    ticket.follow_up_date = getattr(payload, "follow_up_date", None)
+    ticket.follow_up_date = None
     ticket.outcome_recorded_at = now
     ticket.outcome_recorded_by = actor.id
+    completion_payload: dict[str, Any] = {"verified": True}
+    if previous_outcome and previous_outcome != "complete":
+        completion_payload["previous_outcome"] = previous_outcome
+    if previous_follow_up is not None:
+        completion_payload["previous_follow_up_date"] = previous_follow_up.isoformat()
     _add_event(
         db,
         ticket,
@@ -997,7 +1078,7 @@ def complete_ticket(
         from_status=TicketStatus.IN_PROGRESS,
         to_status=TicketStatus.COMPLETED,
         comment=ticket.completion_notes,
-        payload={"verified": True},
+        payload=completion_payload,
     )
     audit.record(
         db,
@@ -1084,6 +1165,27 @@ def list_service_report_versions(db: Session, report: ServiceReport) -> list[Ser
     )
 
 
+def _retain_version_pdf(
+    report: ServiceReport, version: ServiceReportVersion
+) -> bool:
+    """Copy the current rendered artifact onto the version it belongs to.
+
+    Returns False when the report has no ready PDF (for example a failed
+    render); the amendment still proceeds and the version keeps null fields.
+    """
+    if (
+        report.pdf_status != "ready"
+        or not report.pdf_storage_key
+        or not report.pdf_sha256
+    ):
+        return False
+    version.pdf_storage_key = report.pdf_storage_key
+    version.pdf_sha256 = report.pdf_sha256
+    version.pdf_template_version = report.pdf_template_version
+    version.pdf_generated_at = report.pdf_generated_at
+    return True
+
+
 def amend_service_report(
     db: Session,
     ticket: Ticket,
@@ -1098,6 +1200,10 @@ def amend_service_report(
     the report row on first amendment, and the new version deep-copies the
     current snapshot with any corrected completion notes. PDF fields reset
     to pending for regeneration against the new version.
+
+    R-01: before resetting, the current PDF metadata is copied onto the
+    version row being superseded, so the artifact the customer received is
+    retained per version (content-addressed storage keeps the bytes).
     """
     report = db.scalar(
         select(ServiceReport)
@@ -1107,6 +1213,7 @@ def amend_service_report(
     if report is None:
         raise not_found("Service report")
     versions = list_service_report_versions(db, report)
+    retained = False
     if not versions:
         first = ServiceReportVersion(
             report_id=report.id,
@@ -1117,7 +1224,14 @@ def amend_service_report(
         )
         db.add(first)
         db.flush()
+        retained = _retain_version_pdf(report, first)
         versions = [first]
+    else:
+        target = next(
+            (row for row in versions if row.version == report.version),
+            versions[-1],
+        )
+        retained = _retain_version_pdf(report, target)
     latest = versions[-1]
     new_snapshot = copy.deepcopy(latest.snapshot or {})
     if payload.completion_notes:
@@ -1152,6 +1266,7 @@ def amend_service_report(
             "report_number": report.report_number,
             "version": new_version,
             "reason": payload.reason.strip(),
+            "pdf_retained_for_version": new_version - 1 if retained else None,
         },
         request_id=request_id,
     )

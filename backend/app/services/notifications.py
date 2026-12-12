@@ -1,11 +1,14 @@
-"""Notification outbox enqueue + D-04 customer-code dispatcher.
+"""Notification outbox enqueue + dispatcher.
 
-Phase 0 scope (docs/sdlc/24-d04-customer-code-delivery-scope.md): the
-dispatcher claims due verification-code rows, decrypts the code in memory
-only, hands it to the configured provider, and purges the ciphertext on any
-terminal status. The real SMS provider (Phase 1, PD-11) plugs into the same
-protocol; until then `verification_delivery_channel` selects the fake log
-provider for local/staging or nothing at all.
+The dispatcher claims due rows for the configured provider. Verification-code
+rows are decrypted in memory only, delivered, and their ciphertext is purged on
+any terminal status. Every other template is rendered from the outbox payload
+(R-06/BR-22), which is why ``enqueue`` validates the key against the reviewed
+registry in ``app.integrations.notifications.templates``.
+
+The real SMS provider (PD-11) plugs into the same protocol; until then
+``verification_delivery_channel`` selects the fake log provider for
+local/staging or nothing at all.
 """
 from __future__ import annotations
 
@@ -13,15 +16,19 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Protocol
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import NotificationOutbox, VerificationCode
 from app.db.models.enums import NotificationStatus
+from app.integrations.notifications.templates import (
+    MESSAGE_TEMPLATES,
+    VERIFICATION_CODE_TEMPLATE,
+    VERIFICATION_TEMPLATES,
+)
 from app.security.delivery_crypto import decrypt_code
 from app.security.secrets import build_delivery_keyring
 
-VERIFICATION_CODE_TEMPLATE = "verification_code_customer"
 MAX_DELIVERY_ATTEMPTS = 3
 
 
@@ -51,6 +58,10 @@ def enqueue(
     code_ciphertext: str | None = None,
     code_key_id: str | None = None,
 ) -> NotificationOutbox:
+    if template_key not in MESSAGE_TEMPLATES:
+        # Fail loudly at the call site instead of leaving a row no dispatcher
+        # can ever render (R-06).
+        raise ValueError(f"No notification template registered for '{template_key}'.")
     row = NotificationOutbox(
         phone=phone,
         template_key=template_key,
@@ -74,7 +85,7 @@ class NotificationProvider(Protocol):
         phone: str,
         template_key: str,
         payload: dict[str, Any],
-        code: str,
+        code: str | None,
     ) -> str:
         """Deliver one rendered message; returns the provider message ID."""
         ...
@@ -86,7 +97,7 @@ class LogNotificationProvider:
     the exact code. Never used in production (config guard forbids it)."""
 
     name = "log"
-    supported_templates = {VERIFICATION_CODE_TEMPLATE}
+    supported_templates = set(MESSAGE_TEMPLATES)
 
     def __init__(self, sink: list[dict[str, Any]] | None = None, *, echo: bool = False) -> None:
         self.sink: list[dict[str, Any]] = sink if sink is not None else []
@@ -98,7 +109,7 @@ class LogNotificationProvider:
         phone: str,
         template_key: str,
         payload: dict[str, Any],
-        code: str,
+        code: str | None,
     ) -> str:
         message_id = f"log-{uuid.uuid4()}"
         self.sink.append(
@@ -194,47 +205,52 @@ def dispatch_pending(
     keyring = build_delivery_keyring(settings)
     sent = 0
     for row in rows:
-        verification = _verification_row(db, row)
+        is_verification = row.template_key in VERIFICATION_TEMPLATES
+        verification = _verification_row(db, row) if is_verification else None
         error_code: str | None = None
+        code: str | None = None
 
-        if verification is None or row.code_ciphertext is None:
-            error_code = "DELIVERY_CODE_MISSING"
-        elif _aware(verification.expires_at) is not None and _aware(verification.expires_at) <= moment:
-            error_code = "CODE_EXPIRED"
-            verification.delivery_status = "expired"
-        else:
-            try:
-                secret = keyring.secret_for(row.code_key_id or keyring.active_key_id)
-                code = decrypt_code(
-                    secret,
-                    ticket_id=str(verification.ticket_id),
-                    ciphertext_b64=row.code_ciphertext,
-                )
-            except Exception:
-                error_code = "DELIVERY_DECRYPT_FAILED"
+        if is_verification:
+            if verification is None or row.code_ciphertext is None:
+                error_code = "DELIVERY_CODE_MISSING"
+            elif _aware(verification.expires_at) is not None and _aware(verification.expires_at) <= moment:
+                error_code = "CODE_EXPIRED"
+                verification.delivery_status = "expired"
             else:
                 try:
-                    message_id = provider.send(
-                        phone=row.phone,
-                        template_key=row.template_key,
-                        payload=dict(row.payload or {}),
-                        code=code,
+                    secret = keyring.secret_for(row.code_key_id or keyring.active_key_id)
+                    code = decrypt_code(
+                        secret,
+                        ticket_id=str(verification.ticket_id),
+                        ciphertext_b64=row.code_ciphertext,
                     )
                 except Exception:
-                    error_code = "PROVIDER_ERROR"
-                else:
-                    row.status = NotificationStatus.SENT
-                    row.sent_at = moment
-                    row.provider = provider.name
-                    row.provider_message_id = message_id
-                    row.attempts += 1
-                    row.last_error_code = None
-                    row.next_attempt_at = None
-                    _purge_code(row)
+                    error_code = "DELIVERY_DECRYPT_FAILED"
+
+        if error_code is None:
+            try:
+                message_id = provider.send(
+                    phone=row.phone,
+                    template_key=row.template_key,
+                    payload=dict(row.payload or {}),
+                    code=code,
+                )
+            except Exception:
+                error_code = "PROVIDER_ERROR"
+            else:
+                row.status = NotificationStatus.SENT
+                row.sent_at = moment
+                row.provider = provider.name
+                row.provider_message_id = message_id
+                row.attempts += 1
+                row.last_error_code = None
+                row.next_attempt_at = None
+                _purge_code(row)
+                if verification is not None:
                     verification.delivery_status = "sent"
-                    db.commit()
-                    sent += 1
-                    continue
+                db.commit()
+                sent += 1
+                continue
 
         # Failure path: bounded retry with backoff, then terminal failed.
         row.attempts += 1
@@ -258,3 +274,26 @@ def dispatch_pending(
             row.next_attempt_at = moment + timedelta(seconds=30 * row.attempts)
         db.commit()
     return sent
+
+
+def unsupported_pending(
+    db: Session, provider: NotificationProvider
+) -> list[tuple[str, int]]:
+    """Pending rows whose template the provider cannot dispatch (R-06).
+
+    ``enqueue`` now rejects unknown keys, so this should be empty for rows
+    written by the current code. It exists to report legacy stuck rows; they
+    are not deleted automatically.
+    """
+    rows = db.execute(
+        select(NotificationOutbox.template_key, func.count())
+        .where(
+            NotificationOutbox.status == NotificationStatus.PENDING,
+            NotificationOutbox.template_key.not_in(
+                tuple(provider.supported_templates)
+            ),
+        )
+        .group_by(NotificationOutbox.template_key)
+        .order_by(NotificationOutbox.template_key)
+    ).all()
+    return [(key, int(count)) for key, count in rows]

@@ -15,6 +15,8 @@ class StockLocationOut(BaseModel):
     name: str
     kind: str
     active: bool
+    user_id: UUID | None = None
+    warehouse_location_id: UUID | None = None
 
 
 class StockLocationCreate(BaseModel):
@@ -24,6 +26,8 @@ class StockLocationCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     kind: Literal["stores", "van", "engineer"] = "stores"
     active: bool = True
+    user_id: UUID | None = None
+    warehouse_location_id: UUID | None = None
 
 
 class StockLocationUpdate(BaseModel):
@@ -32,6 +36,8 @@ class StockLocationUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     kind: Literal["stores", "van", "engineer"] | None = None
     active: bool | None = None
+    user_id: UUID | None = None
+    warehouse_location_id: UUID | None = None
 
 
 class StockLocationList(BaseModel):
@@ -52,6 +58,7 @@ class MaterialOut(BaseModel):
     gst_rate_bp: int | None = None
     part_number: str | None = None
     barcode: str | None = None
+    serialised: bool = False
 
 
 class MaterialCreate(BaseModel):
@@ -69,10 +76,56 @@ class MaterialCreate(BaseModel):
     gst_rate_bp: int | None = Field(default=None, ge=0, le=10000)
     part_number: str | None = Field(default=None, max_length=80)
     barcode: str | None = Field(default=None, max_length=80)
+    serialised: bool = False
 
 
 class MaterialList(BaseModel):
     items: list[MaterialOut]
+
+
+class MaterialUpdate(BaseModel):
+    """Partial master-data correction (F-09).
+
+    ``code`` is intentionally absent: it is immutable. Sending it fails with
+    422 because ``extra`` is forbidden.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    unit: str | None = Field(default=None, min_length=1, max_length=20)
+    active: bool | None = None
+    default_stock_location: str | None = Field(default=None, max_length=120)
+    default_location_id: UUID | None = None
+    category: str | None = Field(default=None, max_length=80)
+    unit_price_minor: int | None = Field(default=None, ge=0, le=100_000_000)
+    hsn_sac: str | None = Field(default=None, max_length=20)
+    gst_rate_bp: int | None = Field(default=None, ge=0, le=10000)
+    part_number: str | None = Field(default=None, max_length=80)
+    barcode: str | None = Field(default=None, max_length=80)
+    serialised: bool | None = None
+
+    @model_validator(mode="after")
+    def _validate_update(self) -> "MaterialUpdate":
+        # Null only means "clear" for the location and barcode fields.
+        for field in (
+            "name",
+            "unit",
+            "active",
+            "unit_price_minor",
+            "gst_rate_bp",
+            "serialised",
+        ):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null.")
+        if {
+            "default_location_id",
+            "default_stock_location",
+        } <= self.model_fields_set:
+            raise ValueError(
+                "Provide either default_location_id or default_stock_location, not both."
+            )
+        return self
 
 
 class MaterialTxnCreate(BaseModel):
@@ -86,6 +139,7 @@ class MaterialTxnCreate(BaseModel):
     quantity: float = Field(gt=0, le=1_000_000)
     unit: str | None = Field(default=None, max_length=20)
     reason: str | None = Field(default=None, max_length=2000)
+    part_serial: str | None = Field(default=None, max_length=120)
     evidence_attachment_id: UUID | None = None
     stock_location: str | None = Field(default=None, max_length=120)
     location_id: UUID | None = None
@@ -115,6 +169,14 @@ class MaterialTxnDecision(BaseModel):
     decision: Literal["approve", "reject"]
     comment: str | None = Field(default=None, max_length=2000)
     reviewer_phone: str | None = Field(default=None, max_length=24)
+    allow_negative: bool = False
+    override_reason: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _override_reason_required(self) -> "MaterialTxnDecision":
+        if self.allow_negative and not (self.override_reason or "").strip():
+            raise ValueError("An override reason is required for negative stock.")
+        return self
 
 
 class MaterialTxnOut(BaseModel):
@@ -137,6 +199,7 @@ class MaterialTxnOut(BaseModel):
     approved_at: datetime | None = None
     stock_location: str | None = None
     location_id: UUID | None = None
+    part_serial: str | None = None
     parts_release_id: UUID | None = None
     created_at: datetime
 
@@ -210,6 +273,45 @@ class MaterialWithAvailability(BaseModel):
     unit_price_minor: int | None = None
     default_stock_location: str | None = None
     default_location_id: UUID | None = None
+    serialised: bool = False
     price_visible: bool = False
     availability: list[AvailabilityOut] = Field(default_factory=list)
     availability_stale: bool = False
+
+
+class InventoryHoldCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    material_id: UUID
+    location_id: UUID
+    quantity: float = Field(gt=0, le=1_000_000)
+    source_type: str = Field(default="manual", min_length=1, max_length=30)
+    source_id: str | None = Field(default=None, max_length=80)
+    expires_at: datetime | None = None
+
+
+class InventoryHoldRelease(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class InventoryHoldOut(BaseModel):
+    id: UUID
+    material_id: UUID
+    material_code: str | None = None
+    location_id: UUID
+    location_code: str | None = None
+    quantity: float
+    source_type: str
+    source_id: str | None = None
+    status: str
+    expires_at: datetime | None = None
+    created_by: UUID
+    created_at: datetime
+    released_at: datetime | None = None
+    release_reason: str | None = None
+
+
+class InventoryHoldList(BaseModel):
+    items: list[InventoryHoldOut]

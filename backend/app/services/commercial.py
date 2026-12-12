@@ -1679,6 +1679,21 @@ def serialize_parts_release(row: PartsRelease) -> dict[str, Any]:
     }
 
 
+def _effective_location_code(
+    txn: InventoryTransaction, material: Material | None
+) -> str:
+    """R-04: FK first, material default FK second, legacy string last."""
+    if txn.location is not None:
+        return txn.location.code
+    if material is not None and material.default_location is not None:
+        return material.default_location.code
+    return (
+        txn.stock_location
+        or (material.default_stock_location if material is not None else None)
+        or "Unassigned"
+    )
+
+
 def _on_hand_for_release(
     db: Session, material: Material, stock_location: str
 ) -> Decimal:
@@ -1692,7 +1707,7 @@ def _on_hand_for_release(
     ).all()
     total = Decimal("0")
     for txn in rows:
-        effective = txn.stock_location or material.default_stock_location or "Unassigned"
+        effective = _effective_location_code(txn, material)
         if effective == stock_location:
             total += txn.quantity
     return total
@@ -1811,7 +1826,12 @@ def create_parts_releases(
     blocked_details: list[tuple[QuotationLine, Decimal, Any, str, Decimal]] = []
     for qline, quantity in planned:
         material = db.get(Material, qline.material_id)
-        location = (material.default_stock_location if material else None) or "Unassigned"
+        location = (
+            material.default_location.code
+            if material is not None and material.default_location is not None
+            else (material.default_stock_location if material else None)
+            or "Unassigned"
+        )
         on_hand = _on_hand_for_release(db, material, location) if material else Decimal("0")
         if on_hand < quantity:
             blocked_details.append((qline, quantity, material, location, on_hand))

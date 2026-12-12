@@ -12,10 +12,14 @@ from app.api.deps import (
     require_inventory_or_service,
     resolve_actor,
 )
-from app.api.errors import AppError, validation_error
+from app.api.errors import AppError, forbidden, validation_error
 from app.api_schemas.inventory import (
     AvailabilityList,
     InventoryBalanceList,
+    InventoryHoldCreate,
+    InventoryHoldList,
+    InventoryHoldOut,
+    InventoryHoldRelease,
     MaterialCreate,
     MaterialList,
     MaterialOut,
@@ -23,6 +27,7 @@ from app.api_schemas.inventory import (
     MaterialTxnDecision,
     MaterialTxnList,
     MaterialTxnOut,
+    MaterialUpdate,
     MaterialWithAvailability,
     StockLocationCreate,
     StockLocationList,
@@ -44,6 +49,30 @@ PRICE_ROLES = {
     RoleCode.SYSTEM_ADMIN.value,
     RoleCode.INVENTORY_USER.value,
 }
+
+# US-004: a negative-stock override is an inventory controller / system action.
+OVERRIDE_ROLES = {
+    RoleCode.INVENTORY_USER.value,
+    RoleCode.SYSTEM_ADMIN.value,
+}
+
+# R-05: these roles are not restricted to a personal engineer kit.
+NON_FIELD_ROLES = {
+    RoleCode.REPORTING_MANAGER.value,
+    RoleCode.MASTER_DATA_ADMIN.value,
+    RoleCode.INVENTORY_USER.value,
+    RoleCode.SYSTEM_ADMIN.value,
+    RoleCode.WEBSITE_ADMIN.value,
+}
+
+
+def _field_location_scope(db: Session, auth: ClientAuth) -> uuid.UUID | None:
+    if auth.kind != "user" or auth.user is None:
+        return None
+    roles = set(identity.role_codes(db, auth.user.id))
+    if roles & NON_FIELD_ROLES:
+        return None
+    return inventory_service.engineer_location_id(db, auth.user.id)
 
 
 @router.get("/materials", response_model=MaterialList)
@@ -99,7 +128,10 @@ def lookup_material_by_barcode(
         roles = set(identity.role_codes(db, auth.user.id))
         price_visible = bool(roles & PRICE_ROLES)
     return inventory_service.material_with_availability(
-        db, material, include_pricing=price_visible
+        db,
+        material,
+        include_pricing=price_visible,
+        location_id=_field_location_scope(db, auth),
     )
 
 
@@ -133,6 +165,48 @@ def create_material(
         key,
         body,
         201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.patch("/materials/{material_id}", response_model=MaterialOut)
+def update_material(
+    material_id: uuid.UUID,
+    payload: MaterialUpdate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_inventory_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = {
+        "material_id": str(material_id),
+        **payload.model_dump(mode="json", exclude_unset=True),
+    }
+    replay = idempotency.get_replay(
+        db, "materials.update", key, body, settings.idempotency_ttl_hours, request=request
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.update_material(
+        db,
+        material_id,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_material(row)
+    idempotency.save_result(
+        db,
+        "materials.update",
+        key,
+        body,
+        200,
         result,
         settings.idempotency_ttl_hours,
     )
@@ -195,11 +269,19 @@ def decide_inventory_transaction(
     transaction_id: uuid.UUID,
     payload: MaterialTxnDecision,
     request: Request,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory_or_service),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     reviewer = resolve_actor(request, db, payload.reviewer_phone)
+    override_authorised = auth.kind == "service"
+    if not override_authorised and auth.user is not None:
+        roles = set(identity.role_codes(db, auth.user.id))
+        override_authorised = bool(roles & OVERRIDE_ROLES)
+    if payload.allow_negative and not override_authorised:
+        raise forbidden(
+            "Negative-stock override requires an inventory or system-admin role."
+        )
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
@@ -220,6 +302,8 @@ def decide_inventory_transaction(
         decision=payload.decision,
         comment=payload.comment,
         reviewer=reviewer,
+        allow_negative=payload.allow_negative,
+        override_reason=payload.override_reason,
         request_id=getattr(request.state, "request_id", None),
     )
     result = inventory_service.serialize_transaction(db, row)
@@ -323,7 +407,7 @@ def update_stock_location(
 
 @router.get("/inventory/availability", response_model=AvailabilityList)
 def inventory_availability(
-    _auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
     material_id: uuid.UUID | None = Query(default=None),
     part: str | None = Query(default=None, max_length=120),
@@ -332,6 +416,11 @@ def inventory_availability(
     view: str | None = Query(default=None, max_length=30),
     limit: int = Query(default=200, ge=1, le=500),
 ):
+    scope = _field_location_scope(db, auth)
+    if scope is not None:
+        if location_id is not None and location_id != scope:
+            raise forbidden("You can only view availability for your own kit.")
+        location_id = scope
     return inventory_service.availability(
         db,
         material_id=material_id,
@@ -341,6 +430,94 @@ def inventory_availability(
         view=view,
         limit=limit,
     )
+
+
+@router.get("/inventory/holds", response_model=InventoryHoldList)
+def list_inventory_holds(
+    _auth: ClientAuth = Depends(require_inventory_or_service),
+    db: Session = Depends(get_db),
+    status: str | None = Query(default=None, max_length=20),
+    material_id: uuid.UUID | None = Query(default=None),
+    location_id: uuid.UUID | None = Query(default=None),
+):
+    return {
+        "items": inventory_service.list_holds(
+            db,
+            status=status,
+            material_id=material_id,
+            location_id=location_id,
+        )
+    }
+
+
+@router.post("/inventory/holds", response_model=InventoryHoldOut, status_code=201)
+def create_inventory_hold(
+    payload: InventoryHoldCreate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_inventory_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db, "inventory.holds.create", key, body, settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.create_hold(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_hold(db, row)
+    idempotency.save_result(
+        db, "inventory.holds.create", key, body, 201, result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.post(
+    "/inventory/holds/{hold_id}/release", response_model=InventoryHoldOut
+)
+def release_inventory_hold(
+    hold_id: uuid.UUID,
+    payload: InventoryHoldRelease,
+    request: Request,
+    _auth: ClientAuth = Depends(require_inventory_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = {"hold_id": str(hold_id), **payload.model_dump(mode="json")}
+    replay = idempotency.get_replay(
+        db, "inventory.holds.release", key, body, settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.release_hold(
+        db,
+        hold_id,
+        reason=payload.reason,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_hold(db, row)
+    idempotency.save_result(
+        db, "inventory.holds.release", key, body, 200, result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
 
 
 @router.get("/inventory/balances", response_model=InventoryBalanceList)

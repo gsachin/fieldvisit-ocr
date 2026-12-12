@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "830dce22460ebc97fb718336f3a1c9de62531394a7d45851c6aaeb15e522b66c",
+    "sha256": "93e3c23d94e6d33468a3a89425dc90d5022b344a0aef598e79f0ac0e3913d96b",
     "openapi": "3.1.0",
-    "operation_count": 98,
-    "path_count": 80,
+    "operation_count": 102,
+    "path_count": 83,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -372,6 +372,7 @@
       "implemented_operations": [
         "GET /v1/materials",
         "POST /v1/materials",
+        "PATCH /v1/materials/{material_id}",
         "GET /v1/tickets/{ticket_id}/materials",
         "POST /v1/tickets/{ticket_id}/materials",
         "GET /v1/inventory/balances",
@@ -382,7 +383,10 @@
         "POST /v1/stock-locations",
         "PATCH /v1/stock-locations/{location_id}",
         "GET /v1/inventory/availability",
-        "GET /v1/materials/by-barcode/{code}"
+        "GET /v1/materials/by-barcode/{code}",
+        "GET /v1/inventory/holds",
+        "POST /v1/inventory/holds",
+        "POST /v1/inventory/holds/{hold_id}/release"
       ],
       "planned_surface": [
         "/v1/materials/by-barcode/{code}",

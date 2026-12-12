@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from sqlalchemy import select
+
+from app.db.models import User
 from tests.conftest import ADMIN_PHONE, SERVICE_KEY
 from tests.step5_support import (
     add_material,
@@ -15,10 +18,10 @@ ADMIN_HEADERS = {
 }
 
 
-def _location(client, *, code, name=None, kind="stores", key):
+def _location(client, *, code, name=None, kind="stores", key, **extra):
     response = client.post(
         "/v1/stock-locations",
-        json={"code": code, "name": name or code, "kind": kind},
+        json={"code": code, "name": name or code, "kind": kind, **extra},
         headers={**ADMIN_HEADERS, "Idempotency-Key": key},
     )
     assert response.status_code == 201, response.text
@@ -125,7 +128,16 @@ def test_availability_math_and_views(client, headers, approved_centre, mobile_he
 def test_inactive_and_unknown_locations_are_rejected(
     client, headers, approved_centre, mobile_headers
 ):
-    location = _location(client, code="L2-VAN", kind="van", key="us2-loc-2")
+    warehouse = _location(
+        client, code="L2-WH", kind="stores", key="us2-wh-2"
+    )
+    location = _location(
+        client,
+        code="L2-VAN",
+        kind="van",
+        key="us2-loc-2",
+        warehouse_location_id=warehouse["id"],
+    )
     material = _material(
         client, code="US2-M2", location_id=location["id"], key="us2-mat-2"
     )
@@ -223,8 +235,21 @@ def test_availability_filters_by_part_and_category(
 
 def test_stock_location_master_crud(client, register_user):
     register_user(phone=ADMIN_PHONE, name="Inventory Admin", key="us2-admin")
+    factory = client.app.state.session_factory
+    with factory() as db:
+        admin_row = db.scalar(select(User).where(User.phone == ADMIN_PHONE))
+        assert admin_row is not None
+        admin_id = str(admin_row.id)
+    warehouse = _location(
+        client, code="L4-WH", name="Central warehouse", kind="stores", key="us2-wh-4"
+    )
     location = _location(
-        client, code="L4-ENG", name="Engineer Kit", kind="engineer", key="us2-loc-4"
+        client,
+        code="L4-ENG",
+        name="Engineer Kit",
+        kind="engineer",
+        key="us2-loc-4",
+        user_id=admin_id,
     )
     assert location["kind"] == "engineer"
 
@@ -238,7 +263,12 @@ def test_stock_location_master_crud(client, register_user):
 
     renamed = client.patch(
         f"/v1/stock-locations/{location['id']}",
-        json={"name": "Engineer Kit A", "kind": "van"},
+        json={
+            "name": "Engineer Kit A",
+            "kind": "van",
+            "user_id": None,
+            "warehouse_location_id": warehouse["id"],
+        },
         headers={**ADMIN_HEADERS, "Idempotency-Key": "us2-loc-4-update"},
     )
     assert renamed.status_code == 200, renamed.text

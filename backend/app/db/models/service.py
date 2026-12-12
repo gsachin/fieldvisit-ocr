@@ -222,6 +222,16 @@ class ServiceReportVersion(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
+    # R-01: the rendered artifact for this version. Captured when the version
+    # is superseded by an amendment; storage is content-addressed so the bytes
+    # remain available. Retained for the 5-year record period (NFR-10); no
+    # automatic purge is implemented.
+    pdf_storage_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    pdf_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pdf_template_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    pdf_generated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class VerificationCode(Base):

@@ -25,7 +25,7 @@ from app.db.models.enums import (
     RoleCode,
     TicketStatus,
 )
-from app.db.models.inventory import InventoryTransaction, Material
+from app.db.models.inventory import InventoryTransaction, Material, StockLocation
 from app.db.models.master import (
     Address,
     Centre,
@@ -610,27 +610,41 @@ def _seed_demo(args: argparse.Namespace) -> int:
                     )
             db.flush()
 
+            central_store = db.scalar(
+                select(StockLocation).where(StockLocation.code == "CENTRAL-STORE")
+            )
+            if central_store is None:
+                central_store = StockLocation(
+                    id=_demo_uuid("location-central"),
+                    code="CENTRAL-STORE",
+                    name="Central store",
+                    kind="stores",
+                    active=True,
+                )
+                db.add(central_store)
+                db.flush()
+
             materials = [
                 Material(
                     id=_demo_uuid("material-1"),
                     code="MAT-DEMO-001",
                     name="X-ray tube fuse 5A",
                     unit="pcs",
-                    default_stock_location="Central store",
+                    default_location_id=central_store.id,
                 ),
                 Material(
                     id=_demo_uuid("material-2"),
                     code="MAT-DEMO-002",
                     name="Ultrasound probe gel",
                     unit="bottle",
-                    default_stock_location="Central store",
+                    default_location_id=central_store.id,
                 ),
                 Material(
                     id=_demo_uuid("material-3"),
                     code="MAT-DEMO-003",
                     name="Cooling fan assembly",
                     unit="pcs",
-                    default_stock_location="Central store",
+                    default_location_id=central_store.id,
                 ),
             ]
             for material in materials:
@@ -649,7 +663,7 @@ def _seed_demo(args: argparse.Namespace) -> int:
                     submitted_by=admin.id,
                     approved_by=admin.id,
                     approved_at=now,
-                    stock_location="Central store",
+                    location_id=central_store.id,
                     reason="Opening demo stock.",
                 ),
                 InventoryTransaction(
@@ -661,7 +675,7 @@ def _seed_demo(args: argparse.Namespace) -> int:
                     unit="pcs",
                     status=InventoryTxnStatus.PROPOSED,
                     submitted_by=admin.id,
-                    stock_location="Central store",
+                    location_id=central_store.id,
                     reason="Two fuses used during preventive service.",
                 ),
                 InventoryTransaction(
@@ -674,7 +688,7 @@ def _seed_demo(args: argparse.Namespace) -> int:
                     submitted_by=admin.id,
                     approved_by=admin.id,
                     approved_at=now,
-                    stock_location="Central store",
+                    location_id=central_store.id,
                     reason="Opening demo stock.",
                 ),
                 InventoryTransaction(
@@ -688,7 +702,7 @@ def _seed_demo(args: argparse.Namespace) -> int:
                     submitted_by=admin.id,
                     approved_by=admin.id,
                     approved_at=now,
-                    stock_location="Central store",
+                    location_id=central_store.id,
                     reason="Probe gel used during calibration.",
                 ),
                 InventoryTransaction(
@@ -702,7 +716,7 @@ def _seed_demo(args: argparse.Namespace) -> int:
                     submitted_by=admin.id,
                     approved_by=admin.id,
                     approved_at=now,
-                    stock_location="Central store",
+                    location_id=central_store.id,
                     reason="Damaged fan assembly; rejected in demo.",
                 ),
             ]

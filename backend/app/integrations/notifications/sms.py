@@ -27,15 +27,12 @@ import urllib.request
 import uuid
 from typing import Any, Callable
 
-Transport = Callable[[str, dict[str, str], bytes], tuple[int, bytes]]
+from app.integrations.notifications.templates import (
+    MESSAGE_TEMPLATES,
+    render_template,
+)
 
-MESSAGE_TEMPLATES: dict[str, str] = {
-    "verification_code_customer": (
-        "Your Anita Medical service verification code is {code}. "
-        "Valid until {expires_at}. Please share this code only with the "
-        "service engineer visiting your centre{share_suffix}."
-    ),
-}
+Transport = Callable[[str, dict[str, str], bytes], tuple[int, bytes]]
 
 
 class HttpSmsNotificationProvider:
@@ -68,18 +65,10 @@ class HttpSmsNotificationProvider:
 
         self._transport = transport
 
-    def render_message(self, template_key: str, payload: dict[str, Any], code: str) -> str:
-        template = MESSAGE_TEMPLATES.get(template_key)
-        if template is None:
-            raise ValueError(f"No SMS template registered for '{template_key}'.")
-        return template.format_map(
-            {
-                "code": code,
-                "ticket_code": payload.get("ticket_code") or "",
-                "expires_at": payload.get("expires_at") or "",
-                "share_suffix": f" for ticket {payload['ticket_code']}" if payload.get("ticket_code") else "",
-            }
-        )
+    def render_message(
+        self, template_key: str, payload: dict[str, Any], code: str | None
+    ) -> str:
+        return render_template(template_key, payload, code)
 
     def send(
         self,
@@ -87,7 +76,7 @@ class HttpSmsNotificationProvider:
         phone: str,
         template_key: str,
         payload: dict[str, Any],
-        code: str,
+        code: str | None,
     ) -> str:
         message = self.render_message(template_key, payload, code)
         body_object: dict[str, Any] = {
@@ -95,9 +84,8 @@ class HttpSmsNotificationProvider:
             "template_key": template_key,
             "message": message,
             "variables": {
+                **{key: value for key, value in payload.items() if value is not None},
                 "code": code,
-                "ticket_code": payload.get("ticket_code"),
-                "expires_at": payload.get("expires_at"),
             },
         }
         if self.sender_id:

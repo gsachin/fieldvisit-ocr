@@ -12,14 +12,17 @@ from sqlalchemy.orm import Session
 
 from app.api.errors import AppError, conflict, not_found, validation_error
 from app.api_schemas.inventory import (
+    InventoryHoldCreate,
     MaterialCreate,
     MaterialTxnCreate,
+    MaterialUpdate,
     StockLocationCreate,
     StockLocationUpdate,
 )
 from app.db.models import (
     Attachment,
     CommercialRelease,
+    InventoryHold,
     InventoryTransaction,
     Material,
     PartsRelease,
@@ -33,6 +36,7 @@ from app.db.models.enums import (
     InventoryTxnStatus,
     InventoryTxnType,
     TicketStatus,
+    UserStatus,
 )
 from app.services import audit, notifications
 from app.services.pagination import decode_cursor, encode_cursor
@@ -77,7 +81,87 @@ def serialize_location(row: StockLocation) -> dict[str, Any]:
         "name": row.name,
         "kind": row.kind,
         "active": row.active,
+        "user_id": row.user_id,
+        "warehouse_location_id": row.warehouse_location_id,
     }
+
+
+def _validate_location_links(
+    db: Session,
+    kind: str,
+    user_id: uuid.UUID | None,
+    warehouse_location_id: uuid.UUID | None,
+    *,
+    current_id: uuid.UUID | None = None,
+) -> None:
+    """R-05: engineer -> user; van -> stores warehouse; stores -> optional parent."""
+    if kind not in LOCATION_KINDS:
+        raise validation_error(
+            "Unknown stock-location kind.",
+            fields=[{"field": "kind", "message": "Use stores, van or engineer."}],
+        )
+    if user_id is not None:
+        if kind != "engineer":
+            raise validation_error(
+                "Only engineer locations can link to a user.",
+                fields=[{"field": "user_id", "message": "Clear the user link."}],
+            )
+        user = db.get(User, user_id)
+        if user is None or user.status != UserStatus.ACTIVE:
+            raise validation_error(
+                "The linked engineer account is not active.",
+                fields=[{"field": "user_id", "message": "Choose an active user."}],
+            )
+    elif kind == "engineer":
+        raise validation_error(
+            "An engineer location needs a linked user.",
+            fields=[{"field": "user_id", "message": "Choose the engineer."}],
+        )
+    if kind == "van" and warehouse_location_id is None:
+        raise validation_error(
+            "A van location needs a warehouse link.",
+            fields=[
+                {
+                    "field": "warehouse_location_id",
+                    "message": "Choose the stores location.",
+                }
+            ],
+        )
+    if warehouse_location_id is not None:
+        if current_id is not None and warehouse_location_id == current_id:
+            raise validation_error(
+                "A location cannot be its own warehouse.",
+                fields=[
+                    {
+                        "field": "warehouse_location_id",
+                        "message": "Choose a different stores location.",
+                    }
+                ],
+            )
+        target = db.get(StockLocation, warehouse_location_id)
+        if target is None or target.kind != "stores" or not target.active:
+            raise validation_error(
+                "The warehouse must be an active stores location.",
+                fields=[
+                    {
+                        "field": "warehouse_location_id",
+                        "message": "Choose an active stores location.",
+                    }
+                ],
+            )
+
+
+def engineer_location_id(
+    db: Session, user_id: uuid.UUID
+) -> uuid.UUID | None:
+    """The active engineer kit linked to this user, if any (R-05)."""
+    return db.scalar(
+        select(StockLocation.id).where(
+            StockLocation.kind == "engineer",
+            StockLocation.user_id == user_id,
+            StockLocation.active.is_(True),
+        ).limit(1)
+    )
 
 
 def find_location(db: Session, code: str) -> StockLocation | None:
@@ -125,11 +209,16 @@ def create_location(
             "Unknown stock-location kind.",
             fields=[{"field": "kind", "message": "Use stores, van or engineer."}],
         )
+    _validate_location_links(
+        db, kind, payload.user_id, payload.warehouse_location_id
+    )
     row = StockLocation(
         code=code,
         name=_clean(payload.name) or code,
         kind=kind,
         active=payload.active,
+        user_id=payload.user_id,
+        warehouse_location_id=payload.warehouse_location_id,
     )
     db.add(row)
     db.flush()
@@ -156,17 +245,30 @@ def update_location(
     request_id: str | None = None,
 ) -> StockLocation:
     before = serialize_location(row)
+    fields = payload.model_fields_set
     if payload.name is not None:
         row.name = _clean(payload.name) or row.name
-    if payload.kind is not None:
+    if "kind" in fields and payload.kind is not None:
         if payload.kind not in LOCATION_KINDS:
             raise validation_error(
                 "Unknown stock-location kind.",
                 fields=[{"field": "kind", "message": "Use stores, van or engineer."}],
             )
         row.kind = payload.kind
-    if payload.active is not None:
+    if "active" in fields and payload.active is not None:
         row.active = payload.active
+    if "user_id" in fields:
+        row.user_id = payload.user_id
+    if "warehouse_location_id" in fields:
+        row.warehouse_location_id = payload.warehouse_location_id
+    if {"kind", "user_id", "warehouse_location_id"} & fields:
+        _validate_location_links(
+            db,
+            row.kind,
+            row.user_id,
+            row.warehouse_location_id,
+            current_id=row.id,
+        )
     db.flush()
     audit.record(
         db,
@@ -203,13 +305,18 @@ def ensure_location(
 
 
 def serialize_material(row: Material) -> dict[str, Any]:
+    default_code = (
+        row.default_location.code
+        if row.default_location is not None
+        else row.default_stock_location
+    )
     return {
         "id": row.id,
         "code": row.code,
         "name": row.name,
         "unit": row.unit,
         "active": row.active,
-        "default_stock_location": row.default_stock_location,
+        "default_stock_location": default_code,
         "default_location_id": row.default_location_id,
         "category": row.category,
         "unit_price_minor": row.unit_price_minor,
@@ -217,6 +324,7 @@ def serialize_material(row: Material) -> dict[str, Any]:
         "gst_rate_bp": row.gst_rate_bp,
         "part_number": row.part_number,
         "barcode": row.barcode,
+        "serialised": row.serialised,
     }
 
 
@@ -295,9 +403,8 @@ def create_material(
         name=payload.name.strip(),
         unit=payload.unit.strip(),
         active=payload.active,
-        default_stock_location=(
-            default_location.code if default_location is not None else _clean(payload.default_stock_location)
-        ),
+        # R-04: the FK is authoritative; do not write the legacy string.
+        default_stock_location=None,
         default_location_id=(
             default_location.id if default_location is not None else None
         ),
@@ -307,6 +414,7 @@ def create_material(
         gst_rate_bp=payload.gst_rate_bp,
         part_number=(payload.part_number or "").strip() or None,
         barcode=barcode,
+        serialised=payload.serialised,
     )
     db.add(row)
     try:
@@ -341,11 +449,147 @@ def find_material_by_barcode(db: Session, barcode: str | None) -> Material | Non
     return db.scalar(select(Material).where(Material.barcode == canonical))
 
 
+def get_material(
+    db: Session, material_id: uuid.UUID, *, for_update: bool = False
+) -> Material:
+    stmt = select(Material).where(Material.id == material_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    row = db.scalar(stmt)
+    if row is None:
+        raise not_found("Material")
+    return row
+
+
+def update_material(
+    db: Session,
+    material_id: uuid.UUID,
+    payload: MaterialUpdate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> Material:
+    """Audited partial update for master-data correction (F-09).
+
+    ``code`` is immutable (not in the request schema). Price/GST editing is
+    gated by the route's inventory-role dependency; there is no finance role
+    in the current role model.
+    """
+    row = get_material(db, material_id, for_update=True)
+    before = serialize_material(row)
+    fields = payload.model_fields_set
+
+    if "name" in fields:
+        name = (payload.name or "").strip()
+        if not name:
+            raise validation_error(
+                "Material name is required.",
+                fields=[{"field": "name", "message": "Enter a material name."}],
+            )
+        row.name = name
+    if "unit" in fields:
+        unit = (payload.unit or "").strip()
+        if not unit:
+            raise validation_error(
+                "Unit is required.",
+                fields=[{"field": "unit", "message": "Enter a unit."}],
+            )
+        row.unit = unit
+    if "active" in fields:
+        assert payload.active is not None
+        row.active = payload.active
+    if "category" in fields:
+        row.category = _clean(payload.category)
+    if "unit_price_minor" in fields:
+        assert payload.unit_price_minor is not None
+        row.unit_price_minor = payload.unit_price_minor
+    if "hsn_sac" in fields:
+        row.hsn_sac = _clean(payload.hsn_sac)
+    if "gst_rate_bp" in fields:
+        assert payload.gst_rate_bp is not None
+        row.gst_rate_bp = payload.gst_rate_bp
+    if "part_number" in fields:
+        row.part_number = _clean(payload.part_number)
+    if "serialised" in fields:
+        assert payload.serialised is not None
+        row.serialised = payload.serialised
+
+    if "barcode" in fields:
+        barcode = normalize_barcode(payload.barcode)
+        if barcode is not None:
+            duplicate = db.scalar(
+                select(Material).where(
+                    Material.barcode == barcode,
+                    Material.id != row.id,
+                )
+            )
+            if duplicate is not None:
+                raise conflict(
+                    "BARCODE_DUPLICATE",
+                    "Another material already uses this barcode.",
+                    allowed_actions=["search_materials", "request_master_data"],
+                )
+        row.barcode = barcode
+
+    if "default_location_id" in fields or "default_stock_location" in fields:
+        default_location: StockLocation | None = None
+        if (
+            "default_location_id" in fields
+            and payload.default_location_id is not None
+        ):
+            default_location = get_location(db, payload.default_location_id)
+        elif (
+            "default_stock_location" in fields
+            and _clean(payload.default_stock_location) is not None
+        ):
+            default_location = ensure_location(
+                db, _clean(payload.default_stock_location) or ""
+            )
+        if default_location is not None and not default_location.active:
+            raise AppError(
+                422,
+                "LOCATION_INACTIVE",
+                "The default stock location is inactive.",
+                title="Location inactive",
+                allowed_actions=["activate_location", "choose_another_location"],
+            )
+        row.default_location_id = (
+            default_location.id if default_location is not None else None
+        )
+        # R-04: the FK is authoritative; the legacy string stays NULL.
+        row.default_stock_location = None
+
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise conflict(
+            "BARCODE_DUPLICATE",
+            "Another material already uses this barcode.",
+            allowed_actions=["search_materials", "request_master_data"],
+        ) from None
+
+    audit.record(
+        db,
+        entity="material",
+        entity_id=row.id,
+        action="material.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after=serialize_material(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
 def material_with_availability(
     db: Session,
     material: Material,
     *,
     include_pricing: bool,
+    location_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
     data = serialize_material(material)
     if not include_pricing:
@@ -357,7 +601,7 @@ def material_with_availability(
         material_id=material.id,
         part=None,
         category=None,
-        location_id=None,
+        location_id=location_id,
         view=None,
         limit=200,
     )
@@ -389,8 +633,9 @@ def serialize_transaction(db: Session, row: InventoryTransaction) -> dict[str, A
         "approved_by": row.approved_by,
         "approved_by_name": approver.name if approver is not None else None,
         "approved_at": row.approved_at,
-        "stock_location": row.stock_location,
+        "stock_location": _location_code(row, material),
         "location_id": row.location_id,
+        "part_serial": row.part_serial,
         "parts_release_id": row.parts_release_id,
         "created_at": row.created_at,
     }
@@ -558,6 +803,41 @@ def create_ticket_material(
 
     movement_location = _resolve_movement_location(db, payload, material)
 
+    # US-004: serials. Serialised parts require a serial for every movement
+    # except a bulk adjustment. A *used* serial is unique within the centre;
+    # returned/replaced rows are exempt so a failed part can be replaced and
+    # re-stocked.
+    part_serial = _clean(payload.part_serial)
+    if (
+        material.serialised
+        and payload.transaction_type is not InventoryTxnType.ADJUSTMENT
+        and part_serial is None
+    ):
+        raise validation_error(
+            "A serial number is required for this part.",
+            fields=[
+                {
+                    "field": "part_serial",
+                    "message": "Scan or enter the part serial.",
+                }
+            ],
+        )
+    if part_serial is not None and payload.transaction_type is InventoryTxnType.USED:
+        duplicate = db.scalar(
+            select(InventoryTransaction).where(
+                InventoryTransaction.centre_id == ticket.centre_id,
+                InventoryTransaction.part_serial == part_serial,
+                InventoryTransaction.transaction_type == InventoryTxnType.USED,
+                InventoryTransaction.status != InventoryTxnStatus.REJECTED,
+            )
+        )
+        if duplicate is not None:
+            raise conflict(
+                "SERIAL_ALREADY_USED",
+                f"Serial {part_serial} is already recorded as used at this centre.",
+                allowed_actions=["use_another_serial", "record_replacement_reason"],
+            )
+
     signed_quantity = Decimal(str(payload.quantity))
     if (
         payload.transaction_type is InventoryTxnType.ADJUSTMENT
@@ -568,18 +848,17 @@ def create_ticket_material(
     row = InventoryTransaction(
         material_id=material.id,
         ticket_id=ticket.id,
+        centre_id=ticket.centre_id,
         transaction_type=payload.transaction_type,
         quantity=signed_quantity,
         unit=unit,
         reason=payload.reason,
+        part_serial=part_serial,
         evidence_attachment_id=payload.evidence_attachment_id,
         status=InventoryTxnStatus.PROPOSED,
         submitted_by=actor.id,
-        stock_location=(
-            movement_location.code
-            if movement_location is not None
-            else _clean(payload.stock_location) or material.default_stock_location
-        ),
+        # R-04: the FK is authoritative; the legacy string stays NULL.
+        stock_location=None,
         location_id=(
             movement_location.id if movement_location is not None else None
         ),
@@ -592,7 +871,18 @@ def create_ticket_material(
         ),
     )
     db.add(row)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        detail = str(getattr(exc, "orig", exc)).lower()
+        if "part_serial" in detail or "used_serial" in detail:
+            raise conflict(
+                "SERIAL_ALREADY_USED",
+                "This serial is already recorded as used at this centre.",
+                allowed_actions=["use_another_serial", "record_replacement_reason"],
+            ) from None
+        raise
     db.add(
         TicketEvent(
             ticket_id=ticket.id,
@@ -686,12 +976,20 @@ def list_transactions(
     return [serialize_transaction(db, row) for row in page], next_cursor
 
 
-def _effective_location(row: InventoryTransaction, material: Material | None) -> str:
-    return (
-        row.stock_location
-        or (material.default_stock_location if material is not None else None)
-        or "Unassigned"
+def _location_code(
+    row: InventoryTransaction, material: Material | None
+) -> str | None:
+    if row.location is not None:
+        return row.location.code
+    if material is not None and material.default_location is not None:
+        return material.default_location.code
+    return row.stock_location or (
+        material.default_stock_location if material is not None else None
     )
+
+
+def _effective_location(row: InventoryTransaction, material: Material | None) -> str:
+    return _location_code(row, material) or "Unassigned"
 
 
 def _on_hand(db: Session, material: Material, stock_location: str) -> Decimal:
@@ -715,6 +1013,8 @@ def decide_transaction(
     decision: str,
     comment: str | None,
     reviewer: User,
+    allow_negative: bool = False,
+    override_reason: str | None = None,
     request_id: str | None = None,
 ) -> InventoryTransaction:
     # Defect #20: lock the transaction row so concurrent decisions serialize;
@@ -740,18 +1040,26 @@ def decide_transaction(
     material = db.scalar(
         select(Material).where(Material.id == row.material_id).with_for_update()
     )
+    override_used = False
     if decision == "approve" and material is not None:
         location = _effective_location(row, material)
         projected = _on_hand(db, material, location) + _signed(row)
         if _signed(row) < 0 and projected < 0:
-            raise conflict(
-                "NEGATIVE_STOCK_BLOCKED",
-                (
-                    f"This movement would take {material.code} below zero at "
-                    f"{location}. Record opening stock or reduce the quantity."
-                ),
-                allowed_actions=["record_opening_stock", "adjust_quantity"],
-            )
+            if not allow_negative or not (override_reason or "").strip():
+                raise conflict(
+                    "NEGATIVE_STOCK_BLOCKED",
+                    (
+                        f"This movement would take {material.code} below zero at "
+                        f"{location}. Record opening stock, reduce the quantity, "
+                        "or approve with an audited override."
+                    ),
+                    allowed_actions=[
+                        "record_opening_stock",
+                        "adjust_quantity",
+                        "override_negative_stock",
+                    ],
+                )
+            override_used = True
     before = {"status": row.status.value}
     row.status = (
         InventoryTxnStatus.APPROVED
@@ -781,10 +1089,21 @@ def decide_transaction(
         db,
         entity="inventory_transaction",
         entity_id=row.id,
-        action=f"inventory.{decision}",
+        action=(
+            "inventory.approved_with_override"
+            if override_used
+            else f"inventory.{decision}"
+        ),
         actor_user_id=reviewer.id,
         before=before,
-        after={"status": row.status.value, "comment": comment},
+        after={
+            "status": row.status.value,
+            "comment": comment,
+            "override_reason": (override_reason or "").strip() or None
+            if override_used
+            else None,
+            "projected_before": float(projected) if override_used else None,
+        },
         request_id=request_id,
     )
     submitter = db.get(User, row.submitted_by)
@@ -832,7 +1151,7 @@ def balances(
         material = db.get(Material, row.material_id)
         if material is None:
             continue
-        location = row.stock_location or material.default_stock_location or "Unassigned"
+        location = _effective_location(row, material)
         key = (material.id, location)
         entry = totals.setdefault(
             key,
@@ -868,7 +1187,245 @@ def balances(
     return items
 
 
+def _hold_aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def serialize_hold(db: Session, row: InventoryHold) -> dict[str, Any]:
+    material = db.get(Material, row.material_id)
+    location = db.get(StockLocation, row.location_id)
+    return {
+        "id": row.id,
+        "material_id": row.material_id,
+        "material_code": material.code if material is not None else None,
+        "location_id": row.location_id,
+        "location_code": location.code if location is not None else None,
+        "quantity": float(row.quantity),
+        "source_type": row.source_type,
+        "source_id": row.source_id,
+        "status": row.status,
+        "expires_at": row.expires_at,
+        "created_by": row.created_by,
+        "created_at": row.created_at,
+        "released_at": row.released_at,
+        "release_reason": row.release_reason,
+    }
+
+
+def expire_due_holds(
+    db: Session, *, now: datetime | None = None
+) -> int:
+    """Mark active holds past ``expires_at`` as expired and audit each one."""
+    moment = now or datetime.now(timezone.utc)
+    rows = db.scalars(
+        select(InventoryHold).where(InventoryHold.status == "active")
+    ).all()
+    expired = 0
+    for hold in rows:
+        if hold.expires_at is None or _hold_aware(hold.expires_at) > moment:
+            continue
+        hold.status = "expired"
+        hold.released_at = moment
+        audit.record(
+            db,
+            entity="inventory_hold",
+            entity_id=hold.id,
+            action="inventory_hold.expired",
+            after={
+                "status": "expired",
+                "material_id": str(hold.material_id),
+                "location_id": str(hold.location_id),
+                "quantity": float(hold.quantity),
+                "expired_at": moment.isoformat(),
+            },
+        )
+        expired += 1
+    if expired:
+        db.commit()
+    return expired
+
+
+def _proposed_at(
+    db: Session, material_id: uuid.UUID, location_id: uuid.UUID
+) -> Decimal:
+    signed = db.scalar(
+        select(func.coalesce(func.sum(InventoryTransaction.quantity), 0)).where(
+            InventoryTransaction.material_id == material_id,
+            InventoryTransaction.location_id == location_id,
+            InventoryTransaction.status == InventoryTxnStatus.PROPOSED,
+        )
+    )
+    return max(Decimal("0"), -Decimal(str(signed or 0)))
+
+
+def _held_at(
+    db: Session,
+    material_id: uuid.UUID,
+    location_id: uuid.UUID,
+    *,
+    now: datetime | None = None,
+) -> Decimal:
+    moment = now or datetime.now(timezone.utc)
+    rows = db.scalars(
+        select(InventoryHold).where(
+            InventoryHold.material_id == material_id,
+            InventoryHold.location_id == location_id,
+            InventoryHold.status == "active",
+        )
+    ).all()
+    total = Decimal("0")
+    for hold in rows:
+        if hold.expires_at is not None and _hold_aware(hold.expires_at) <= moment:
+            continue
+        total += hold.quantity
+    return total
+
+
+def create_hold(
+    db: Session,
+    payload: InventoryHoldCreate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> InventoryHold:
+    expire_due_holds(db)
+    material = db.scalar(
+        select(Material).where(Material.id == payload.material_id).with_for_update()
+    )
+    if material is None or not material.active:
+        raise validation_error(
+            "The material is not available.",
+            fields=[
+                {
+                    "field": "material_id",
+                    "message": "Choose an active material from the master.",
+                }
+            ],
+        )
+    location = get_location(db, payload.location_id)
+    if not location.active:
+        raise AppError(
+            422,
+            "LOCATION_INACTIVE",
+            "The hold location is inactive.",
+            title="Location inactive",
+            allowed_actions=["activate_location", "choose_another_location"],
+        )
+    moment = datetime.now(timezone.utc)
+    expires_at = payload.expires_at
+    if expires_at is not None:
+        expires_at = _hold_aware(expires_at)
+        if expires_at <= moment:
+            raise validation_error(
+                "The hold expiry must be in the future.",
+                fields=[
+                    {
+                        "field": "expires_at",
+                        "message": "Choose a future expiry or leave it blank.",
+                    }
+                ],
+            )
+    quantity = Decimal(str(payload.quantity))
+    available = max(
+        Decimal("0"),
+        _on_hand(db, material, location.code)
+        - _proposed_at(db, material.id, location.id)
+        - _held_at(db, material.id, location.id, now=moment),
+    )
+    if quantity > available:
+        raise conflict(
+            "HOLD_EXCEEDS_AVAILABLE",
+            (
+                f"Only {available} {material.unit} of {material.code} is "
+                f"available at {location.code}."
+            ),
+            allowed_actions=["reduce_hold_quantity", "record_opening_stock"],
+        )
+    row = InventoryHold(
+        material_id=material.id,
+        location_id=location.id,
+        quantity=quantity,
+        source_type=payload.source_type.strip(),
+        source_id=_clean(payload.source_id),
+        status="active",
+        expires_at=expires_at,
+        created_by=actor.id,
+    )
+    db.add(row)
+    db.flush()
+    audit.record(
+        db,
+        entity="inventory_hold",
+        entity_id=row.id,
+        action="inventory_hold.created",
+        actor_user_id=actor.id,
+        after=serialize_hold(db, row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def list_holds(
+    db: Session,
+    *,
+    status: str | None = None,
+    material_id: uuid.UUID | None = None,
+    location_id: uuid.UUID | None = None,
+) -> list[dict[str, Any]]:
+    expire_due_holds(db)
+    stmt = select(InventoryHold).order_by(InventoryHold.created_at.desc())
+    if status:
+        stmt = stmt.where(InventoryHold.status == status)
+    if material_id is not None:
+        stmt = stmt.where(InventoryHold.material_id == material_id)
+    if location_id is not None:
+        stmt = stmt.where(InventoryHold.location_id == location_id)
+    return [serialize_hold(db, row) for row in db.scalars(stmt).all()]
+
+
+def release_hold(
+    db: Session,
+    hold_id: uuid.UUID,
+    *,
+    reason: str | None,
+    actor: User,
+    request_id: str | None = None,
+) -> InventoryHold:
+    row = db.scalar(
+        select(InventoryHold)
+        .where(InventoryHold.id == hold_id)
+        .with_for_update()
+    )
+    if row is None:
+        raise not_found("Inventory hold")
+    if row.status != "active":
+        raise conflict(
+            "HOLD_NOT_ACTIVE",
+            f"This hold is already {row.status}.",
+            allowed_actions=["list_holds"],
+        )
+    row.status = "released"
+    row.released_at = datetime.now(timezone.utc)
+    row.release_reason = (reason or "").strip() or None
+    db.flush()
+    audit.record(
+        db,
+        entity="inventory_hold",
+        entity_id=row.id,
+        action="inventory_hold.released",
+        actor_user_id=actor.id,
+        after=serialize_hold(db, row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
 AVAILABILITY_VIEWS = {"new_for_replacement", "used_collected"}
+
 
 
 def availability(
@@ -899,6 +1456,8 @@ def availability(
                 }
             ],
         )
+
+    expire_due_holds(db)
 
     location_filter: StockLocation | None = None
     if location_id is not None:
@@ -942,6 +1501,16 @@ def availability(
         location.code.casefold(): location for location in locations.values()
     }
 
+    # Active, unexpired holds keyed by material + location.
+    hold_totals: dict[tuple[uuid.UUID, uuid.UUID], Decimal] = {}
+    for hold in db.scalars(
+        select(InventoryHold).where(InventoryHold.status == "active")
+    ).all():
+        if hold.expires_at is not None and _hold_aware(hold.expires_at) <= datetime.now(timezone.utc):
+            continue
+        key = (hold.material_id, hold.location_id)
+        hold_totals[key] = hold_totals.get(key, Decimal("0")) + hold.quantity
+
     part_term = (part or "").strip().casefold()
     category_term = (category or "").strip().casefold()
 
@@ -964,12 +1533,10 @@ def availability(
 
         if row.location_id is not None and row.location_id in locations:
             code = locations[row.location_id].code
-        elif row.stock_location:
-            code = row.stock_location
         elif material.default_location_id in locations:
             code = locations[material.default_location_id].code
         else:
-            code = material.default_stock_location or "Unassigned"
+            code = row.stock_location or material.default_stock_location or "Unassigned"
 
         if (
             location_filter is not None
@@ -1013,7 +1580,10 @@ def availability(
 
         master = locations_by_code.get(entry["location_code"].casefold())
         proposed = max(Decimal("0"), -entry["proposed_signed"])
-        held = Decimal("0")  # US-004 adds inventory_holds
+        held = hold_totals.get(
+            (entry["material"].id, master.id if master is not None else None),
+            Decimal("0"),
+        )
         available = max(Decimal("0"), entry["on_hand"] - proposed - held)
         material = entry["material"]
         items.append(

@@ -85,6 +85,10 @@ class Settings(BaseSettings):
 
     # --- Field service platform (steps 1-2) ---
     database_url: str = "sqlite:///./data/anita.db"
+    # PostgreSQL pool sizing (defaults preserve the historical 5+10). Raise
+    # these for load tests or higher-concurrency deployments.
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
     auto_create_tables: bool = True
     service_api_key: str = "dev-service-key-change-me"
     require_service_auth: bool = True
