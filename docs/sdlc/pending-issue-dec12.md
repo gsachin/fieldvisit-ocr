@@ -1,6 +1,18 @@
-> **Lens:** TPO + Architect + PO · **Decided by:** TPO (priority/status), Architect (technical options), PO (value/sequence) · **Inputs:** live tree at 2026-12-12, `23-defect-register.md`, `plan-state.md`, docs `24`–`32`, `21-m1-readiness-review.md`, `13-m0-decision-pack.md`, `architecture/table_ownership.json`, git history · **Status:** CONSOLIDATED PENDING REGISTER · **Date:** 2026-12-12
+> **Lens:** TPO + Architect + PO · **Decided by:** TPO (priority/status), Architect (technical options), PO (value/sequence) · **Inputs:** live tree at 2026-12-12, `23-defect-register.md`, `plan-state.md`, docs `24`–`32`, `21-m1-readiness-review.md`, `13-m0-decision-pack.md`, `architecture/table_ownership.json`, git history · **Status:** LIVING LOG — 35 open items tracked · **Date:** 2026-12-12
 
-# Pending Issues — Consolidated Register
+# Pending Issues — Living Log (2026-12-12)
+
+## 0. Log
+
+Append-only. Update a row's Status/Evidence here (and in its detail section) whenever it changes; do not renumber IDs once issued.
+
+| Date | Event | Evidence |
+|---|---|---|
+| 2026-12-12 | Register generated from live tree at `573ac98`; baseline 291 backend / 131 scripts, 98 operations / 137 schemas; US-002 and US-003 backends recorded as complete | this file §1–§2 |
+| 2026-12-12 | 35 pending items issued: 8 governance (G), 10 feature (F), 5 integration (I), 8 residual (R), 4 ops/docs (O) | §3 |
+| 2026-12-12 | Dependency graph, risk table and recommended 6-step sequence added | §4–§5 |
+
+**Update protocol:** change `Status` in §3 and the matching detail block; add a line to this log with date, what changed and the evidence (test count / commit / signed decision). Keep the baseline table in §1 current (run the suites first).
 
 ## 1. Verified baseline (2026-12-12)
 
