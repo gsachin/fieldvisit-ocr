@@ -1,10 +1,10 @@
-fastapi>=0.115,<1
+fastapi>=0.115,<0.163
 uvicorn[standard]>=0.34,<1
 httpx>=0.28,<1
 pydantic>=2.10,<3
 pydantic-settings>=2.7,<3
 pycountry>=24.6,<26
-sqlalchemy>=2.0,<3
+sqlalchemy>=2.0,<2.1
 alembic>=1.14,<2
 psycopg[binary]>=3.2,<4
 python-multipart>=0.0.20,<1

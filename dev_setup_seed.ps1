@@ -62,6 +62,10 @@ $ComposeDir = Join-Path $RootDir "deploy\local"
 $ComposeFile = Join-Path $ComposeDir "docker-compose.dev.yml"
 $EnvFile = Join-Path $ComposeDir ".env"
 $AndroidDir = Join-Path $RootDir "android"
+$BackendDir = Join-Path $RootDir "backend"
+$BackendVenv = Join-Path $BackendDir ".venv"
+$BackendVenvPython = Join-Path $BackendVenv "Scripts\python.exe"
+$BackendRequirements = Join-Path $BackendDir "requirements-dev.txt"
 $CmdlineToolsVersion = if ($env:ANITA_CMDLINE_TOOLS_VERSION) { $env:ANITA_CMDLINE_TOOLS_VERSION } else { "11076708" }
 
 # Optional public URL for the dev backend, e.g. a cloudflared quick tunnel.
@@ -224,8 +228,18 @@ function Check-Readiness {
     if (Test-Path (Join-Path $AndroidDir "local.properties")) {
         Write-Host ("local.properties: {0}" -f ((Get-Content (Join-Path $AndroidDir "local.properties")) -join " "))
     }
+    if (Test-Path $BackendVenvPython) {
+        Write-Info "backend/.venv present"
+    } else {
+        Write-Warn "backend/.venv is missing; run without -Check to create it"
+    }
     if (Test-Command "docker") {
+        # Windows PowerShell 5.1 turns a native command's stderr into a
+        # terminating error while $ErrorActionPreference is Stop.
+        $oldPreference = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
         & docker info *> $null
+        $ErrorActionPreference = $oldPreference
         if ($LASTEXITCODE -eq 0) { Write-Info "Docker daemon reachable" }
         else { Write-Warn "Docker installed but the daemon is not reachable" }
     } else {
@@ -281,6 +295,32 @@ function Test-PythonUsable {
     } catch {
         return $false
     }
+}
+
+function Initialize-BackendVenv {
+    # Host-side test environment. The Docker stack has its own Python image;
+    # this venv is what runs `backend/.venv/Scripts/python.exe -m pytest tests`.
+    Write-Section "Backend virtualenv"
+    if (-not (Test-Path $BackendVenvPython)) {
+        Write-Info "Creating backend/.venv"
+        & python -m venv $BackendVenv
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $BackendVenvPython)) {
+            Fail "Failed to create backend/.venv with python. Delete a partial .venv and retry."
+        }
+    } else {
+        Write-Info "backend/.venv already exists"
+    }
+
+    Write-Info "Installing backend requirements-dev.txt"
+    & $BackendVenvPython -m pip install --disable-pip-version-check -q -r $BackendRequirements
+    if ($LASTEXITCODE -ne 0) {
+        Fail "Failed to install backend/requirements-dev.txt into backend/.venv."
+    }
+    & $BackendVenvPython -m pytest --version *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Fail "pytest is not runnable in backend/.venv after installation."
+    }
+    Write-Info "backend/.venv is ready for pytest"
 }
 
 function Ensure-WingetTool([string]$Command, [string]$Id, [string]$Label) {
@@ -1038,6 +1078,7 @@ if ($Check) {
 
 Install-BasePrereqs
 Validate-BasePrereqs
+Initialize-BackendVenv
 
 if (-not $SkipAndroid) {
     Ensure-Java
