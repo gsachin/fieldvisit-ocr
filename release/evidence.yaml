@@ -1,0 +1,33 @@
+# US-018 / F-08 release evidence.
+#
+# Fill every field for the release candidate. Placeholders (TBD/TODO/PENDING)
+# are treated as missing and block the release workflow.
+# See docs/sdlc/39-release-evidence-gate.md.
+
+candidate:
+  name: TBD
+  commit: TBD
+
+tests:
+  report: TBD            # link to the CI run / test report
+  contract: TBD          # OpenAPI strict result, e.g. "85 paths / 105 ops, 0 breaking"
+
+pii:
+  high_findings: 0
+  report: TBD            # link to the PII/secret scan result
+
+dpia:
+  reference: TBD         # DPDP/DPIA pack + retention review
+  retention_reviewed: false
+
+gpl:
+  reference: TBD         # GPL/legal evidence
+  licence_checked: false
+
+gate0:
+  status: pending        # go | conditional-go
+  evidence: TBD
+
+approval:
+  approver: TBD
+  date: TBD

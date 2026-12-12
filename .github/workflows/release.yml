@@ -24,9 +24,30 @@ jobs:
       - name: Show release source
         run: echo "Release source ${{ github.event.workflow_run.head_sha || github.sha }}"
 
+  evidence:
+    name: Release evidence
+    needs: guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install YAML
+        run: pip install "PyYAML>=6,<7"
+
+      - name: Check DPDP/GPL/PII/Gate 0 evidence
+        run: python3 scripts/check_release_evidence.py
+
   backend-image:
     name: Backend image
-    needs: guard
+    needs: [guard, evidence]
     uses: ./.github/workflows/image.yml
     permissions:
       contents: read
@@ -40,7 +61,7 @@ jobs:
 
   dashboard-image:
     name: Dashboard image
-    needs: guard
+    needs: [guard, evidence]
     uses: ./.github/workflows/image.yml
     permissions:
       contents: read

@@ -1,6 +1,6 @@
 # TASK_STATUS
 
-> Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `17b0359` (+ T16 implementation, 2026-12-13)
+> Engagement: 2026-12-12 · Working directory: `D:\Guruji\fieldvisit-ocr-local` · Branch: `feat/windows-db-bootstrap` · HEAD: `e179748` (+ T19, 2026-12-13)
 > Approval mode: **GATED** (stop after Steps 1–3 of every task; AUTO still stops for data/file deletion, schema/public-API changes, new dependencies, auth/secrets, high-risk/irreversible work).
 > Source: `docs/sdlc/pending-issue-dec12.md` (living register). Execution subset T1–T14 only; G-*, I-*, F-04/F-06/F-07/F-08, R-02/R-03/R-07/R-08 are out of scope.
 
@@ -27,6 +27,7 @@
 | T16 | R-03 verified primary customer contact (OTP) | DONE | Medium-High | `backend/app/db/models/{master,control}.py`, `migrations/versions/0021_centre_contact_verification.py`, `backend/app/services/{centre_contact,centres,verification,tickets}.py`, `backend/app/api/v1/{centres,tickets}.py`, `backend/app/api_schemas/centres.py`, `backend/app/integrations/notifications/templates.py`, `backend/app/services/notifications.py`, `backend/app/security/delivery_crypto.py`, `backend/app/config.py`, `backend/app/main.py`, `backend/tests/test_centre_contact_verification.py`, `architecture/{api_contract_registry,boundaries,table_ownership}.json`, `contracts/openapi/*`, `docs/openapi.json`, `docs/sdlc/38-r03-verified-contact.md` | 330 backend / 151 scripts / contract PASS 85-105-145 0/0; 7 new tests; migration 0021 up/down/up; table ownership 40/40 | Config-gated (`CONTACT_VERIFICATION_REQUIRED`); audited override; phones-change revocation; code-scoped outbox dispatch; no new architecture violations |
 | T17 | R-08 barcode remediation tooling | DONE | Low | `scripts/barcode_remediation.py`, `scripts/tests/test_barcode_remediation.py` | 7 new script tests; report/apply/check loop exercised on SQLite with audit assertions | `--report` worksheet, `--apply` (canonicalise, duplicate/owner/unknown/inactive guards, audited via `materials.update`), `--check` exit criterion with `--allow` exceptions |
 | T18 | AC-7 scale runbook (availability/barcode) | DONE | Low | `docs/sdlc/37-availability-scale-runbook.md` | Built from the T15 measurements and failure modes | Environment, sizing rules (pool ≥ sync threadpool, `max_connections` math), profiles + 1-hour soak, troubleshooting, explicit non-claims |
+| T19 | F-08 release gates (code slice) | DONE (device matrix/Gate 0 open) | Medium | `backend/tests/{test_gst_golden,test_release_pdf_golden,test_offline_replay}.py`, `scripts/check_release_evidence.py`, `scripts/tests/test_release_evidence.py`, `release/evidence.yaml`, `.github/workflows/release.yml`, `docs/sdlc/39-release-evidence-gate.md` | 341 backend / 158 scripts; contract unchanged 85-105-145; release pipeline check PASSED with the new evidence job | GST goldens, PDF content golden, 1,000-action offline replay, DPDP/GPL evidence gate (guard → evidence → images); Android device matrix + external Gate 0 evidence remain |
 
 Status values: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS · VERIFYING · DONE · BLOCKED.
 
@@ -317,3 +318,10 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 - **Deliverable:** `docs/sdlc/37-availability-scale-runbook.md` — Linux/psycopg environment, pool ≥ sync-threadpool sizing rule, `max_connections` math, the three profiles (50c, 1,000 users/5 s, 1-hour soak), troubleshooting and explicit non-claims.
 - **Source evidence:** T15 measurements (128 rps / 1.17 s at 50c; 1,000-user instability), the `QueuePool` timeout failure mode and the ~3.1-core saturation.
 - **Next:** execute it on staging; attach JSON + sizing to `35` before claiming AC-7.
+
+### T19 — F-08 release gates (DONE 2026-12-13; device matrix/Gate 0 open)
+
+- **Analysis:** US-018 requires GST/PDF goldens, a 1,000-action offline replay, PII/security evidence and DPDP/GPL evidence. Only the PII/contract jobs existed; the release workflow had no evidence precondition.
+- **Implemented:** `test_gst_golden.py` (hand-computed approved totals + invariant matrix), `test_release_pdf_golden.py` (fixed service-report payload → approved content SHA), `test_offline_replay.py` (1,000 proposals + 1,000 identical replays → exactly 1,000 movements/events, intact proposed total), `scripts/check_release_evidence.py` + `release/evidence.yaml` (placeholders block), and an `evidence` job in `release.yml` (guard → evidence → images → deploy).
+- **Verification:** 341 backend passed (3:04); 158 scripts passed; OpenAPI unchanged 85/105/145; `check_release_pipeline.py` PASSED; evidence template blocks by design.
+- **Not covered:** Android WorkManager replay/restart/conflict on a device matrix, dependency/secret scan evidence links (owned by the image workflow), Gate 0 cloud controls (G-03), and legal sufficiency of the attached evidence.

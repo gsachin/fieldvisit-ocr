@@ -19,8 +19,8 @@ Source of truth for every test/API count quoted in this manifest. Regenerate wit
 <!-- doc-counts:begin -->
 | Metric | Live value | Source |
 |---|---|---|
-| Backend tests | **330** | `pytest backend/tests` |
-| Script tests | **151** | `pytest scripts/tests` |
+| Backend tests | **341** | `pytest backend/tests` |
+| Script tests | **158** | `pytest scripts/tests` |
 | OpenAPI paths | **85** | `docs/openapi.json` |
 | OpenAPI operations | **105** | `docs/openapi.json` |
 | OpenAPI schemas | **145** | `docs/openapi.json` |
