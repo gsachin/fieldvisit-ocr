@@ -1,0 +1,33 @@
+{
+  "generated_at": "2026-12-12T11:31:09.167185+00:00",
+  "target": "2x NFR-10 (1,000 virtual users)",
+  "database": "127.0.0.1:15432/anita_load",
+  "seed": {
+    "materials": 50,
+    "transactions": 10000,
+    "window_days": 30
+  },
+  "concurrency": 1000,
+  "think_ms": 5000,
+  "seconds": 60,
+  "requests": 36,
+  "errors": 998,
+  "availability": {
+    "count": 18,
+    "p50_ms": 36418.78,
+    "p95_ms": 38398.35,
+    "p99_ms": 38398.35
+  },
+  "barcode": {
+    "count": 18,
+    "p50_ms": 36689.48,
+    "p95_ms": 38944.33,
+    "p99_ms": 38944.33
+  },
+  "throughput_rps": 0.6,
+  "thresholds": {
+    "availability_p95_ms": 300,
+    "barcode_p95_ms": 1000
+  },
+  "decision": "materialise balances"
+}
