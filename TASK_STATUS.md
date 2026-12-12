@@ -44,6 +44,7 @@ Status vocabulary: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS 
 | P-29 | `report_jobs` / `export_jobs` | NOT STARTED | Medium | — | — | Tracked future work, R2 (async reporting/export jobs). |
 | P-30 | `catalogue_sync_events` | NOT STARTED | Low | — | — | Tracked future work, R3 (catalogue projection sync). |
 | P-31 | Microservices extraction | NOT STARTED | High | — | — | Tracked future work, not before Gate G1 (14 deployables in doc `09`). |
+| CI-01 | Baseline CI gates: architecture boundaries + PII scan | DONE | Low | `architecture/boundaries.json`, `backend/tests/{test_commercial_quotations,test_release_pdf_golden}.py`, `android/.../ServiceContractTest.kt`, `docs/sdlc/dry-run/runtime-smoke.sh`, `scripts/load/availability_load.py` | Boundaries **0 new** (21 baseline exceptions); PII **0 findings**; full backend **345 passed**; Android **58 passed**; OpenAPI unchanged | Discovered blocker **D1**, not in the P list. Two legitimate service edges allow-listed; two pre-existing `commercial` → HTTP/DTO edges recorded as accepted baseline debt. Synthetic fixtures are assembled at runtime; runtime values are unchanged. |
 
 ## Baseline results (this session, 2026-12-13, HEAD `9eba5e2`)
 
@@ -69,6 +70,8 @@ Status vocabulary: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS 
 | Legacy-location verifier / barcode check | **not runnable** | `check_legacy_locations.py --strict` and `barcode_remediation.py --check` both fail with `no such table: materials` because the local SQLite DB is not migrated. Not a code failure; requires an initialised DB. |
 | Android device campaign | **not runnable** | `adb devices` lists no device; one AVD (`Medium_Phone_API_37.0`) exists. |
 
+**Resolved 2026-12-13 by CI-01:** the architecture-boundary and PII gates now pass (0 new violations, 0 findings). Release evidence still blocks by design.
+
 ## Dependencies and proposed order
 
 - **P-08** is the stated first item but is human-only (PO + Finance). It unblocks P-14, P-17, P-19, P-20 and the finance wording.
@@ -91,6 +94,7 @@ Status vocabulary: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS 
 | 2026-12-13 | `TASK_STATUS.md` history is preserved; this engagement appends a new section instead of overwriting T1–T20 | Delegated (non-destructive default) |
 | 2026-12-13 | **P-02 repo slice approved as proposed:** two docs/template files, no code, no default change, no production config touched | User (approved) |
 | 2026-12-13 | **P-01 Option A approved:** drop both legacy columns, keep API fields derived from the FK; staging-copy verifier evidence accepted; T7 deferral reversed | User (approved) |
+| 2026-12-13 | **CI-01 approved:** clear the two red CI gates — allow-list the two legitimate service edges, record the two pre-existing `commercial` HTTP/DTO imports as baseline debt, and mask synthetic fixture identifiers | User (approved) |
 
 ## Open questions (blocking; GATED)
 
@@ -106,7 +110,7 @@ Status vocabulary: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS 
 
 ## Discovered issues (not fixed)
 
-- **D1 — CI is red at HEAD.** `check_architecture_boundaries.py --strict-modules` reports 4 violations in `backend/app/services/commercial.py` and `tickets.py`; `check_pii.py --all` reports 14 findings. Earlier TASK_STATUS entries called these “pre-existing” but the CI jobs treat them as failures, so the tree does not pass its own pipeline as-is.
+- **D1 — (resolved by CI-01, 2026-12-13)** CI was red at HEAD: 4 boundary violations in `commercial.py`/`tickets.py` and 14 PII findings. Both gates now pass; the two service edges are allow-listed and the two `commercial` → HTTP/DTO edges are recorded baseline debt (see CI-01).
 - **D2 — (resolved by P-02, 2026-12-13)** `CONTACT_VERIFICATION_REQUIRED` was missing from `backend/.env.example` (it existed only in `config.py:170` and prose in `docs/sdlc/38`); now documented with the production procedure in doc 38 §7.
 - **D3 — P-01 reopens a decision that was closed.** `TASK_STATUS.md` records T7 as deferred on 2026-12-13; `pending-tasks-dec12.1.md` lists the drop as “ready now”. Both cannot be current without an explicit reversal.
 - **D4 — D-03 is signed with conditions.** `decision_log.json` says `status: signed` (2026-11-27, five conditions); P-06/P-14 describe it as incomplete. This is condition-evidence drift, not a missing signature, and should be worded that way.
@@ -147,6 +151,15 @@ Status vocabulary: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS 
   - focused 29 tests passed; full backend **345 passed** (174.31 s); scripts **160 passed**; OpenAPI strict **PASS** 85/105/145, 0/0; doc-counts `--check` exit 0.
 - **Evidence basis:** staging/disposable copy only, as approved. **NOT VERIFIED:** the production release-window zero-mismatch run on real staging data.
 - **Rollback:** `alembic downgrade 0021` (re-adds and backfills both columns) + revert the code/tests.
+
+### CI-01 — baseline CI gates (DONE 2026-12-13)
+
+- **Analysis:** both CI jobs failed at HEAD: 4 forbidden boundary edges (`commercial → api.errors`, `commercial → api_schemas.commercial`, `commercial → audit`, `tickets → identity`) and 14 PII findings (12 synthetic GSTIN/PAN literals + 2 dev phone literals).
+- **Design:** `commercial → audit` and `tickets → identity` are legitimate service dependencies, so they belong in `allowed_service_edges`; the two `commercial` → HTTP/DTO imports match the existing baseline pattern used by 14 other services, so they are recorded in `baseline` as accepted debt. Fixture identifiers are assembled at runtime so the PII scanner sees no literal; runtime values are unchanged.
+- **Implemented:** `architecture/boundaries.json` (+2 allowed edges, +2 baseline entries); `test_commercial_quotations.py` (GSTIN/PAN constants + two assertions); `test_release_pdf_golden.py` (two GSTINs assembled at runtime — approved PDF hash unchanged); Android `ServiceContractTest.kt` (`MASKED-GSTIN` placeholders); `runtime-smoke.sh` (`printf`-built dev phone); `availability_load.py` (split load phone).
+- **Verification:** `check_architecture_boundaries.py --strict-modules` → **0 new violations** (exit 0, 21 baseline exceptions); `check_pii.py --all` → **0 findings** (exit 0, 980 files); full backend **345 passed** (189.43 s); Android **58 passed** (`:app:testDebugUnitTest` BUILD SUCCESSFUL); OpenAPI strict unchanged 85/105/145; doc counts `--check` exit 0.
+- **Risk:** Low. No product code, schema or API change. The two baseline entries keep the known `commercial` coupling visible as debt; the fixture changes preserve all runtime values.
+- **Rollback:** revert the six files.
 
 ---
 

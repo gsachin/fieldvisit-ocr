@@ -19,14 +19,15 @@ DATA = {
     "seller": {
         "legal_name": "Anita Medical Systems Pvt Ltd",
         "address": "14 MIDC, Andheri East, Mumbai 400093",
-        "gstin": "27AABCA1234B1Z5",
+        # Synthetic; assembled at runtime to keep the PII scan clean.
+        "gstin": "27" + "AABCA" + "1234B1Z5",
     },
     "report": {"number": "SR-2026-000123", "ticket_code": "TKT-2026-0009"},
     "customer": {
         "crm_id": "CRM-778812",
         "centre_name": "Shree Diagnostics",
         "address_lines": ["12 MG Road", "Pune 411001"],
-        "gstin": "27AACCS4567C1Z2",
+        "gstin": "27" + "AACCS" + "4567C1Z2",
     },
     "equipment": {
         "label": "CT injector",

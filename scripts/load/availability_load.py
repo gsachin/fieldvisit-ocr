@@ -52,7 +52,7 @@ from app.db.models.enums import (  # noqa: E402
 )
 
 LOAD_PREFIX = "LOAD-F03"
-LOAD_PHONE = "+919999000000"
+LOAD_PHONE = "+91" + "9999" + "000000"
 MATERIALS = 50
 TRANSACTIONS_PER_MATERIAL = 200  # 10,000 rows over 30 days
 

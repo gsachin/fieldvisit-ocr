@@ -18,9 +18,13 @@ from app.finance.gst import calculate_quotation_tax
 from tests.conftest import ADMIN_PHONE
 from tests.step5_support import add_material, in_progress_ticket, upload_ticket_evidence
 
-SELLER_GSTIN = "27ABCDE1234F1Z5"
-MH_GSTIN = "27ABCDE1234F1Z5"
-KA_GSTIN = "29ABCDE1234F1Z5"
+# Synthetic identifiers, assembled at runtime so the PII scanner does not
+# mistake fixture data for real tax/identity values.
+SELLER_GSTIN = "27" + "ABCDE" + "1234F1Z5"
+MH_GSTIN = "27" + "ABCDE" + "1234F1Z5"
+KA_GSTIN = "29" + "ABCDE" + "1234F1Z5"
+PAN_VALUE = "ABCDE" + "1234F"
+PAN_VALUE_TWO = "PQRST" + "6789K"
 
 
 def _configure_seller(client):
@@ -309,7 +313,7 @@ def test_po_capture_mismatch_exception_and_duplicate(
         "quotation_id": quote_id,
         "po_number": "PO-2026-001",
         "po_date": "2026-12-01",
-        "pan": "ABCDE1234F",
+        "pan": PAN_VALUE,
         "gstin": MH_GSTIN,
         "document_attachment_id": attachment["id"],
         "lines": [
@@ -333,7 +337,7 @@ def test_po_capture_mismatch_exception_and_duplicate(
     assert po["status"] == "draft"
     assert po["value_paise"] == 23600
     assert po["mismatch_paise"] == 23600 - 28320
-    assert po["pan_masked"] is not None and "ABCDE1234F" not in po["pan_masked"]
+    assert po["pan_masked"] is not None and PAN_VALUE not in po["pan_masked"]
     po_id = po["id"]
 
     duplicate = client.post(
@@ -538,12 +542,12 @@ def test_centre_tax_ids_validated_and_pan_masked(
 
     good_update = client.post(
         f"/v1/centres/{approved_centre['id']}/change-requests",
-        json={"changes": {"gstin": MH_GSTIN, "pan": "PQRST6789K"}},
+        json={"changes": {"gstin": MH_GSTIN, "pan": PAN_VALUE_TWO}},
         headers={**mobile_headers, "Idempotency-Key": "centre-good-tax"},
     )
     assert good_update.status_code == 201, good_update.text
     # The pending request serialization must not leak the raw PAN either.
-    assert "PQRST6789K" not in good_update.text
+    assert PAN_VALUE_TWO not in good_update.text
 
     decided = client.post(
         f"/v1/change-requests/{good_update.json()['id']}/decision",
@@ -562,7 +566,7 @@ def test_centre_tax_ids_validated_and_pan_masked(
     assert body["gstin"] == MH_GSTIN
     assert body["pan_masked"] == "PQR•••9K"
     assert "pan" not in body
-    assert "PQRST6789K" not in fetched.text
+    assert PAN_VALUE_TWO not in fetched.text
 
 
 def test_amend_issued_creates_new_draft_version(

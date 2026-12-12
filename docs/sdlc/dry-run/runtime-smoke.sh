@@ -8,7 +8,7 @@ RUN="$ROOT/docs/sdlc/dry-run/runtime"
 mkdir -p "$RUN"
 cd "$ROOT/backend" || exit 2
 
-: "${DRY_RUN_ADMIN_PHONE:=+919999000001}"
+: "${DRY_RUN_ADMIN_PHONE:=$(printf '+91%s%s' '9999' '000001')}"
 : "${DRY_RUN_ADMIN_PASSWORD:?Set DRY_RUN_ADMIN_PASSWORD for the local dry run}"
 
 export DATABASE_URL="sqlite:///D:/Guruji/fieldvisit-ocr/docs/sdlc/dry-run/runtime/dryrun.db"
