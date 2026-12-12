@@ -333,3 +333,7 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 - **Implemented:** `test_event_contract_payloads.py` — AST scan proves the producer set is exactly `{quotation.issued, quotation.approved, po.received, parts.released}` and registered with schema files; API-driven flows (issue/accept, PO capture/approval, release) validate every outbox `payload["data"]` against `contracts/events/*.schema.json` with a dependency-free subset validator.
 - **Verification:** 2 tests pass; full backend **343 passed**; scripts **158**; event registry check green (no contract change).
 - **Notes:** `commercial_events_enabled` remains off; the R-02 exit also needs the D-03 decision, a consumer and a green lag SLO.
+
+## Remaining work
+
+Code-only, unblocked register items are exhausted. The live list of what is still open — split into ready-now, decision-gated and external/data-gated, with owners and exit criteria — is **[`docs/sdlc/41-pending-tasks.md`](docs/sdlc/41-pending-tasks.md)** (P-01…P-31). Start with P-08 (OQ-08), then P-02/P-03/P-01, then P-04/P-05 before the M1 review.

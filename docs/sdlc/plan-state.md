@@ -129,3 +129,4 @@ Local study labels outside the skill's allocation space — `GAP-01`…`GAP-15` 
 4. **External proofs after staging/Gate 0 access:** IA-12 cluster deploy/rollback, IA-13 AWS plan/apply/PR, IA-14 Pod Identity + real S3 round trip.
 5. **Integration cutovers (people-gated):** D-04 Phase 2 (PD-11 vendor/DLT, receipt webhook, dashboard manager-issue + #16 flip, UAT-26); MOD-04 D-03 template + finance sign-off + PD-11 email; OIDC IdP tenant/claim/JIT/exchange decisions; SPIFFE/mTLS remains ADR-004 Option A.
 6. Do not start service extraction before G1; the 11-stage plan itself remains PASS (validator 744/0).
+7. **Remaining work list:** `41-pending-tasks.md` (P-01…P-31) — ready-now, decision-gated and external/data-gated items with owners and exit criteria. Code-only register items are exhausted.
