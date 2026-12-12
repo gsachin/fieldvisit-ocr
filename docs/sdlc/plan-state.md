@@ -64,7 +64,7 @@ This is now a **complete 11-stage brownfield plan**, built from the approved BRD
 | US-013 close-job outcomes | **done** (+Android outcome picker) | `30-us013-close-job-outcomes.md`; `tests/test_close_job_outcomes.py` |
 | US-002 stock locations & availability | **backend done; client UI + load test open** | `31-us002-stock-locations-availability.md`; migration `0015`; `tests/test_inventory_locations.py` |
 | US-003 barcode lookup | **backend done; Android scanner + load test open** | `32-us003-barcode-lookup.md`; migration `0016`; `tests/test_barcode_lookup.py` |
-| **Pending-issues living log** | **active — 2026-12-12** | `pending-issue-dec12.md` — 35 pending items (8 governance, 10 feature, 5 integration, 8 residual, 4 ops) with completed chronology, analysis, recommended solutions, log and sequence |
+| **Pending-issues living log** | **active — 2026-12-12; false-positive checked** | `pending-issue-dec12.md` — 35 items (8 governance, 10 feature, 5 integration, 8 residual, 4 ops), each with evidence/impact/analysis/solution/exit; 32 confirmed, F-05/F-08 refined, R-06 reclassified (notification coverage gap); log + sequence |
 | Stage 9 `US-xxx` story files | done | `stories/US-001…US-018` — 18 self-contained stories; backlog mapping in `15-r1.2-backlog.md` §2.1 |
 | Stage 10 test mapping | done | `08-coverage-verification.md` — 19 capabilities, story→test matrix, gates |
 | Stage 11 final verification | done — PASS (plan) | `08-coverage-verification.md` — validator 744/0; Overall PASS; delivery blockers listed |
