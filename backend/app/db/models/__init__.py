@@ -40,7 +40,7 @@ from app.db.models.enums import (
 from app.db.models.finance import ExternalRef
 from app.db.models.identity import Role, Team, TeamMember, User, UserRole
 from app.db.models.intake import Attachment, Submission
-from app.db.models.inventory import InventoryTransaction, Material
+from app.db.models.inventory import InventoryTransaction, Material, StockLocation
 from app.db.models.master import (
     Address,
     Centre,
@@ -97,6 +97,7 @@ __all__ = [
     "IdempotencyKey",
     "InventoryTransaction",
     "Material",
+    "StockLocation",
     "NotificationOutbox",
     "Role",
     "ServiceReport",

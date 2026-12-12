@@ -33,6 +33,23 @@ def _enum(enum_cls, name: str, length: int) -> SAEnum:
     )
 
 
+class StockLocation(TimestampMixin, Base):
+    """Physical or virtual stock-holding location (US-002, TRD-02).
+
+    ``kind`` is stores (warehouse), van (mobile stock) or engineer (personal
+    kit). Locations are never deleted; deactivation is the only removal and
+    historical ledger rows keep their reference (TAC-3).
+    """
+
+    __tablename__ = "stock_locations"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(String(60), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), default="stores", nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
 class Material(TimestampMixin, Base):
     __tablename__ = "materials"
 
@@ -41,7 +58,15 @@ class Material(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     unit: Mapped[str] = mapped_column(String(20), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Display hint retained for legacy rows; the FK is the ledger default.
     default_stock_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    default_location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_locations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    category: Mapped[str | None] = mapped_column(String(80), nullable=True)
     unit_price_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     # MOD-04 master-data (D-05 extract fills these; nullable until then).
     hsn_sac: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -90,6 +115,14 @@ class InventoryTransaction(TimestampMixin, Base):
     )
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     stock_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # US-002: reference to the location master. The free-text column above is
+    # kept during the expand/contract migration and always mirrors the code.
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_locations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     # MOD-04 Slice C: the approved parts release this consumption draws on
     # (negative-signed quantities only; legacy-gate transactions stay NULL).
     parts_release_id: Mapped[uuid.UUID | None] = mapped_column(

@@ -9,6 +9,35 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.db.models.enums import InventoryTxnType
 
 
+class StockLocationOut(BaseModel):
+    id: UUID
+    code: str
+    name: str
+    kind: str
+    active: bool
+
+
+class StockLocationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=120)
+    kind: Literal["stores", "van", "engineer"] = "stores"
+    active: bool = True
+
+
+class StockLocationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    kind: Literal["stores", "van", "engineer"] | None = None
+    active: bool | None = None
+
+
+class StockLocationList(BaseModel):
+    items: list[StockLocationOut]
+
+
 class MaterialOut(BaseModel):
     id: UUID
     code: str
@@ -16,6 +45,8 @@ class MaterialOut(BaseModel):
     unit: str
     active: bool
     default_stock_location: str | None = None
+    default_location_id: UUID | None = None
+    category: str | None = None
     unit_price_minor: int = 0
     hsn_sac: str | None = None
     gst_rate_bp: int | None = None
@@ -31,6 +62,8 @@ class MaterialCreate(BaseModel):
     unit: str = Field(min_length=1, max_length=20)
     active: bool = True
     default_stock_location: str | None = Field(default=None, max_length=120)
+    default_location_id: UUID | None = None
+    category: str | None = Field(default=None, max_length=80)
     unit_price_minor: int = Field(default=0, ge=0, le=100_000_000)
     hsn_sac: str | None = Field(default=None, max_length=20)
     gst_rate_bp: int | None = Field(default=None, ge=0, le=10000)
@@ -55,6 +88,7 @@ class MaterialTxnCreate(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
     evidence_attachment_id: UUID | None = None
     stock_location: str | None = Field(default=None, max_length=120)
+    location_id: UUID | None = None
 
 
     @model_validator(mode="after")
@@ -102,6 +136,7 @@ class MaterialTxnOut(BaseModel):
     approved_by_name: str | None = None
     approved_at: datetime | None = None
     stock_location: str | None = None
+    location_id: UUID | None = None
     parts_release_id: UUID | None = None
     created_at: datetime
 
@@ -124,3 +159,32 @@ class InventoryBalanceOut(BaseModel):
 
 class InventoryBalanceList(BaseModel):
     items: list[InventoryBalanceOut]
+
+
+class AvailabilityOut(BaseModel):
+    material_id: UUID
+    material_code: str
+    material_name: str
+    part_number: str | None = None
+    category: str | None = None
+    unit: str
+    location_id: UUID | None = None
+    location_code: str
+    location_name: str
+    location_kind: str | None = None
+    location_active: bool | None = None
+    on_hand: float
+    # Pending outgoing quantity (magnitude), matching the US-002 example:
+    # on_hand 10, proposed 2 -> available 8.
+    proposed: float
+    held: float
+    available: float
+    new_quantity: float
+    used_collected_quantity: float
+    last_activity_at: datetime | None = None
+
+
+class AvailabilityList(BaseModel):
+    items: list[AvailabilityOut]
+    view: str | None = None
+    stale: bool = False

@@ -27,8 +27,82 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: b0fc30f1c23218997654cbce54d709f14ad7bf09197281dbc7b10dce665569ce
+  x-anita-source-sha256: 634aa303152307a40766f97eb0c04a2109435ea08412e59d856cf7a5dbf6fa40
 paths:
+  /v1/inventory/availability:
+    get:
+      operationId: inventory_availability_v1_inventory_availability_get
+      parameters:
+      - in: query
+        name: material_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Material Id
+      - in: query
+        name: part
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: Part
+      - in: query
+        name: category
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 80
+            type: string
+          - type: 'null'
+          title: Category
+      - in: query
+        name: location_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Location Id
+      - in: query
+        name: view
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 30
+            type: string
+          - type: 'null'
+          title: View
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 200
+          maximum: 500
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Inventory Availability
+      tags:
+      - inventory
   /v1/inventory/balances:
     get:
       operationId: inventory_balances_v1_inventory_balances_get
@@ -260,6 +334,90 @@ paths:
       summary: Create Material
       tags:
       - inventory
+  /v1/stock-locations:
+    get:
+      operationId: list_stock_locations_v1_stock_locations_get
+      parameters:
+      - in: query
+        name: include_inactive
+        required: false
+        schema:
+          default: false
+          title: Include Inactive
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockLocationList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Stock Locations
+      tags:
+      - inventory
+    post:
+      operationId: create_stock_location_v1_stock_locations_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockLocationCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockLocationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Stock Location
+      tags:
+      - inventory
+  /v1/stock-locations/{location_id}:
+    patch:
+      operationId: update_stock_location_v1_stock_locations__location_id__patch
+      parameters:
+      - in: path
+        name: location_id
+        required: true
+        schema:
+          format: uuid
+          title: Location Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockLocationUpdate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockLocationOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Stock Location
+      tags:
+      - inventory
   /v1/tickets/{ticket_id}/materials:
     get:
       operationId: list_ticket_materials_v1_tickets__ticket_id__materials_get
@@ -321,6 +479,112 @@ paths:
       - tickets
 components:
   schemas:
+    AvailabilityList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AvailabilityOut'
+          title: Items
+          type: array
+        stale:
+          default: false
+          title: Stale
+          type: boolean
+        view:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: View
+      required:
+      - items
+      title: AvailabilityList
+      type: object
+    AvailabilityOut:
+      properties:
+        available:
+          title: Available
+          type: number
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+        held:
+          title: Held
+          type: number
+        last_activity_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Last Activity At
+        location_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Location Active
+        location_code:
+          title: Location Code
+          type: string
+        location_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Location Id
+        location_kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location Kind
+        location_name:
+          title: Location Name
+          type: string
+        material_code:
+          title: Material Code
+          type: string
+        material_id:
+          format: uuid
+          title: Material Id
+          type: string
+        material_name:
+          title: Material Name
+          type: string
+        new_quantity:
+          title: New Quantity
+          type: number
+        on_hand:
+          title: On Hand
+          type: number
+        part_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Part Number
+        proposed:
+          title: Proposed
+          type: number
+        unit:
+          title: Unit
+          type: string
+        used_collected_quantity:
+          title: Used Collected Quantity
+          type: number
+      required:
+      - material_id
+      - material_code
+      - material_name
+      - unit
+      - location_code
+      - location_name
+      - on_hand
+      - proposed
+      - held
+      - available
+      - new_quantity
+      - used_collected_quantity
+      title: AvailabilityOut
+      type: object
     HTTPValidationError:
       properties:
         detail:
@@ -403,11 +667,23 @@ components:
             type: string
           - type: 'null'
           title: Barcode
+        category:
+          anyOf:
+          - maxLength: 80
+            type: string
+          - type: 'null'
+          title: Category
         code:
           maxLength: 80
           minLength: 1
           title: Code
           type: string
+        default_location_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Default Location Id
         default_stock_location:
           anyOf:
           - maxLength: 120
@@ -476,9 +752,20 @@ components:
           - type: string
           - type: 'null'
           title: Barcode
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
         code:
           title: Code
           type: string
+        default_location_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Default Location Id
         default_stock_location:
           anyOf:
           - type: string
@@ -537,6 +824,12 @@ components:
             type: string
           - type: 'null'
           title: Evidence Attachment Id
+        location_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Location Id
         material_id:
           format: uuid
           title: Material Id
@@ -646,6 +939,12 @@ components:
           format: uuid
           title: Id
           type: string
+        location_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Location Id
         material_code:
           anyOf:
           - type: string
@@ -718,6 +1017,99 @@ components:
       - submitted_by
       - created_at
       title: MaterialTxnOut
+      type: object
+    StockLocationCreate:
+      additionalProperties: false
+      properties:
+        active:
+          default: true
+          title: Active
+          type: boolean
+        code:
+          maxLength: 60
+          minLength: 1
+          title: Code
+          type: string
+        kind:
+          default: stores
+          enum:
+          - stores
+          - van
+          - engineer
+          title: Kind
+          type: string
+        name:
+          maxLength: 120
+          minLength: 1
+          title: Name
+          type: string
+      required:
+      - code
+      - name
+      title: StockLocationCreate
+      type: object
+    StockLocationList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/StockLocationOut'
+          title: Items
+          type: array
+      required:
+      - items
+      title: StockLocationList
+      type: object
+    StockLocationOut:
+      properties:
+        active:
+          title: Active
+          type: boolean
+        code:
+          title: Code
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        kind:
+          title: Kind
+          type: string
+        name:
+          title: Name
+          type: string
+      required:
+      - id
+      - code
+      - name
+      - kind
+      - active
+      title: StockLocationOut
+      type: object
+    StockLocationUpdate:
+      additionalProperties: false
+      properties:
+        active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+        kind:
+          anyOf:
+          - enum:
+            - stores
+            - van
+            - engineer
+            type: string
+          - type: 'null'
+          title: Kind
+        name:
+          anyOf:
+          - maxLength: 120
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+      title: StockLocationUpdate
       type: object
     ValidationError:
       properties:

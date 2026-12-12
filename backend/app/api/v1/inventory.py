@@ -14,6 +14,7 @@ from app.api.deps import (
 )
 from app.api.errors import validation_error
 from app.api_schemas.inventory import (
+    AvailabilityList,
     InventoryBalanceList,
     MaterialCreate,
     MaterialList,
@@ -22,6 +23,10 @@ from app.api_schemas.inventory import (
     MaterialTxnDecision,
     MaterialTxnList,
     MaterialTxnOut,
+    StockLocationCreate,
+    StockLocationList,
+    StockLocationOut,
+    StockLocationUpdate,
 )
 from app.db.models.enums import InventoryTxnStatus
 from app.db.session import get_db
@@ -175,6 +180,113 @@ def decide_inventory_transaction(
     )
     db.commit()
     return result
+
+
+@router.get("/stock-locations", response_model=StockLocationList)
+def list_stock_locations(
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+    include_inactive: bool = Query(default=False),
+):
+    return {"items": inventory_service.list_locations(db, include_inactive=include_inactive)}
+
+
+@router.post("/stock-locations", response_model=StockLocationOut, status_code=201)
+def create_stock_location(
+    payload: StockLocationCreate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_inventory_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db, "stock_locations.create", key, body, settings.idempotency_ttl_hours, request=request
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.create_location(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_location(row)
+    idempotency.save_result(
+        db, "stock_locations.create", key, body, 201, result, settings.idempotency_ttl_hours
+    )
+    db.commit()
+    return result
+
+
+@router.patch("/stock-locations/{location_id}", response_model=StockLocationOut)
+def update_stock_location(
+    location_id: uuid.UUID,
+    payload: StockLocationUpdate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_inventory_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "stock_locations.update",
+        key,
+        {"location_id": str(location_id), **body},
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.get_location(db, location_id)
+    row = inventory_service.update_location(
+        db,
+        row,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_location(row)
+    idempotency.save_result(
+        db,
+        "stock_locations.update",
+        key,
+        {"location_id": str(location_id), **body},
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.get("/inventory/availability", response_model=AvailabilityList)
+def inventory_availability(
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+    material_id: uuid.UUID | None = Query(default=None),
+    part: str | None = Query(default=None, max_length=120),
+    category: str | None = Query(default=None, max_length=80),
+    location_id: uuid.UUID | None = Query(default=None),
+    view: str | None = Query(default=None, max_length=30),
+    limit: int = Query(default=200, ge=1, le=500),
+):
+    return inventory_service.availability(
+        db,
+        material_id=material_id,
+        part=part,
+        category=category,
+        location_id=location_id,
+        view=view,
+        limit=limit,
+    )
 
 
 @router.get("/inventory/balances", response_model=InventoryBalanceList)

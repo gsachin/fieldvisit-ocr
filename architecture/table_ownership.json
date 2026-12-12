@@ -261,7 +261,16 @@
       "classification": "Internal",
       "retention": "Life of material",
       "write_path": "INV",
-      "notes": "Part master; price, media and barcode fields arrive in R1.2."
+      "notes": "Part master; price/GST/HSN/barcode/category and default-location FK."
+    },
+    {
+      "table": "stock_locations",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "Life of platform (deactivation only; history retained)",
+      "write_path": "INV",
+      "notes": "Stores/van/engineer location master; never deleted, only deactivated (US-002)."
     },
     {
       "table": "models",

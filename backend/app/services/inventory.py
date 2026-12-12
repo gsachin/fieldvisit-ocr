@@ -8,14 +8,20 @@ from typing import Any
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.errors import conflict, not_found, validation_error
-from app.api_schemas.inventory import MaterialCreate, MaterialTxnCreate
+from app.api.errors import AppError, conflict, not_found, validation_error
+from app.api_schemas.inventory import (
+    MaterialCreate,
+    MaterialTxnCreate,
+    StockLocationCreate,
+    StockLocationUpdate,
+)
 from app.db.models import (
     Attachment,
     CommercialRelease,
     InventoryTransaction,
     Material,
     PartsRelease,
+    StockLocation,
     Ticket,
     TicketEvent,
     User,
@@ -44,6 +50,146 @@ NEGATIVE_TYPES = {
 }
 
 
+LOCATION_KINDS = {"stores", "van", "engineer"}
+
+
+def _clean(value: str | None) -> str | None:
+    cleaned = " ".join((value or "").split()).strip()
+    return cleaned or None
+
+
+def serialize_location(row: StockLocation) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "code": row.code,
+        "name": row.name,
+        "kind": row.kind,
+        "active": row.active,
+    }
+
+
+def find_location(db: Session, code: str) -> StockLocation | None:
+    cleaned = _clean(code)
+    if cleaned is None:
+        return None
+    return db.scalar(
+        select(StockLocation).where(func.lower(StockLocation.code) == cleaned.casefold())
+    )
+
+
+def get_location(db: Session, location_id: uuid.UUID) -> StockLocation:
+    row = db.get(StockLocation, location_id)
+    if row is None:
+        raise not_found("Stock location")
+    return row
+
+
+def list_locations(db: Session, *, include_inactive: bool = False) -> list[dict[str, Any]]:
+    stmt = select(StockLocation)
+    if not include_inactive:
+        stmt = stmt.where(StockLocation.active.is_(True))
+    rows = db.scalars(stmt.order_by(StockLocation.name, StockLocation.code)).all()
+    return [serialize_location(row) for row in rows]
+
+
+def create_location(
+    db: Session,
+    payload: StockLocationCreate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> StockLocation:
+    code = _clean(payload.code)
+    assert code is not None
+    if find_location(db, code) is not None:
+        raise conflict(
+            "LOCATION_ALREADY_EXISTS",
+            "A stock location with this code already exists.",
+            allowed_actions=["list_locations"],
+        )
+    kind = payload.kind
+    if kind not in LOCATION_KINDS:
+        raise validation_error(
+            "Unknown stock-location kind.",
+            fields=[{"field": "kind", "message": "Use stores, van or engineer."}],
+        )
+    row = StockLocation(
+        code=code,
+        name=_clean(payload.name) or code,
+        kind=kind,
+        active=payload.active,
+    )
+    db.add(row)
+    db.flush()
+    audit.record(
+        db,
+        entity="stock_location",
+        entity_id=row.id,
+        action="stock_location.created",
+        actor_user_id=actor.id,
+        after=serialize_location(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def update_location(
+    db: Session,
+    row: StockLocation,
+    payload: StockLocationUpdate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> StockLocation:
+    before = serialize_location(row)
+    if payload.name is not None:
+        row.name = _clean(payload.name) or row.name
+    if payload.kind is not None:
+        if payload.kind not in LOCATION_KINDS:
+            raise validation_error(
+                "Unknown stock-location kind.",
+                fields=[{"field": "kind", "message": "Use stores, van or engineer."}],
+            )
+        row.kind = payload.kind
+    if payload.active is not None:
+        row.active = payload.active
+    db.flush()
+    audit.record(
+        db,
+        entity="stock_location",
+        entity_id=row.id,
+        action="stock_location.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after=serialize_location(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def ensure_location(
+    db: Session,
+    name: str,
+    *,
+    kind: str = "stores",
+) -> StockLocation:
+    """Resolve a location by code or create it (master-data convenience)."""
+
+    existing = find_location(db, name)
+    if existing is not None:
+        return existing
+    code = _clean(name)
+    assert code is not None
+    row = StockLocation(code=code[:60], name=code[:120], kind=kind, active=True)
+    db.add(row)
+    db.flush()
+    return row
+
+
 def serialize_material(row: Material) -> dict[str, Any]:
     return {
         "id": row.id,
@@ -52,6 +198,8 @@ def serialize_material(row: Material) -> dict[str, Any]:
         "unit": row.unit,
         "active": row.active,
         "default_stock_location": row.default_stock_location,
+        "default_location_id": row.default_location_id,
+        "category": row.category,
         "unit_price_minor": row.unit_price_minor,
         "hsn_sac": row.hsn_sac,
         "gst_rate_bp": row.gst_rate_bp,
@@ -101,12 +249,36 @@ def create_material(
             "A material with this code already exists.",
             allowed_actions=["search_materials"],
         )
+    default_location: StockLocation | None = None
+    if payload.default_location_id is not None:
+        default_location = get_location(db, payload.default_location_id)
+    elif _clean(payload.default_stock_location) is not None:
+        # US-002: a material's default location is a real master row; the
+        # free-text field remains as the legacy display hint.
+        default_location = ensure_location(
+            db, _clean(payload.default_stock_location) or ""
+        )
+    if default_location is not None and not default_location.active:
+        raise AppError(
+            422,
+            "LOCATION_INACTIVE",
+            "The default stock location is inactive.",
+            title="Location inactive",
+            allowed_actions=["activate_location", "choose_another_location"],
+        )
+
     row = Material(
         code=code,
         name=payload.name.strip(),
         unit=payload.unit.strip(),
         active=payload.active,
-        default_stock_location=(payload.default_stock_location or "").strip() or None,
+        default_stock_location=(
+            default_location.code if default_location is not None else _clean(payload.default_stock_location)
+        ),
+        default_location_id=(
+            default_location.id if default_location is not None else None
+        ),
+        category=_clean(payload.category),
         unit_price_minor=payload.unit_price_minor,
         hsn_sac=(payload.hsn_sac or "").strip() or None,
         gst_rate_bp=payload.gst_rate_bp,
@@ -153,6 +325,7 @@ def serialize_transaction(db: Session, row: InventoryTransaction) -> dict[str, A
         "approved_by_name": approver.name if approver is not None else None,
         "approved_at": row.approved_at,
         "stock_location": row.stock_location,
+        "location_id": row.location_id,
         "parts_release_id": row.parts_release_id,
         "created_at": row.created_at,
     }
@@ -163,6 +336,54 @@ def get_transaction(db: Session, transaction_id: uuid.UUID) -> InventoryTransact
     if row is None:
         raise not_found("Inventory transaction")
     return row
+
+
+def _resolve_movement_location(
+    db: Session,
+    payload: MaterialTxnCreate,
+    material: Material,
+) -> StockLocation | None:
+    """Resolve the movement's location and enforce US-002 master rules.
+
+    Explicit input must reference a known location (unknown -> 422); an
+    inactive location cannot receive a new movement (AC-4). Absence falls back
+    to the material's default; legacy free-text rows without a master remain
+    display-only.
+    """
+
+    location: StockLocation | None = None
+    if payload.location_id is not None:
+        location = db.get(StockLocation, payload.location_id)
+        if location is None:
+            raise AppError(
+                422,
+                "LOCATION_UNKNOWN",
+                "The requested stock location does not exist.",
+                title="Unknown stock location",
+                allowed_actions=["list_locations", "create_location"],
+            )
+    elif _clean(payload.stock_location) is not None:
+        location = find_location(db, payload.stock_location or "")
+        if location is None:
+            raise AppError(
+                422,
+                "LOCATION_UNKNOWN",
+                "The stock location is not in the location master.",
+                title="Unknown stock location",
+                allowed_actions=["list_locations", "create_location"],
+            )
+    elif material.default_location_id is not None:
+        location = db.get(StockLocation, material.default_location_id)
+
+    if location is not None and not location.active:
+        raise AppError(
+            422,
+            "LOCATION_INACTIVE",
+            f"The stock location {location.code} is inactive.",
+            title="Location inactive",
+            allowed_actions=["activate_location", "choose_another_location"],
+        )
+    return location
 
 
 def create_ticket_material(
@@ -270,6 +491,8 @@ def create_ticket_material(
                 ],
             )
 
+    movement_location = _resolve_movement_location(db, payload, material)
+
     signed_quantity = Decimal(str(payload.quantity))
     if (
         payload.transaction_type is InventoryTxnType.ADJUSTMENT
@@ -288,8 +511,12 @@ def create_ticket_material(
         status=InventoryTxnStatus.PROPOSED,
         submitted_by=actor.id,
         stock_location=(
-            (payload.stock_location or "").strip()
-            or material.default_stock_location
+            movement_location.code
+            if movement_location is not None
+            else _clean(payload.stock_location) or material.default_stock_location
+        ),
+        location_id=(
+            movement_location.id if movement_location is not None else None
         ),
         # Slice C linkage: consumption draws on the covering parts release.
         parts_release_id=(
@@ -574,3 +801,178 @@ def balances(
     ]
     items.sort(key=lambda item: (item["material_code"], item["stock_location"]))
     return items
+
+
+AVAILABILITY_VIEWS = {"new_for_replacement", "used_collected"}
+
+
+def availability(
+    db: Session,
+    *,
+    material_id: uuid.UUID | None,
+    part: str | None,
+    category: str | None,
+    location_id: uuid.UUID | None,
+    view: str | None,
+    limit: int = 200,
+) -> dict[str, Any]:
+    """Derived availability projection (US-002 / TRD-03).
+
+    on_hand and the new/used buckets come from approved ledger rows only;
+    pending outgoing proposals reduce ``available`` but never drive it below
+    zero. The projection is recomputed from the append-only ledger on every
+    call (TAC-2) and therefore never reports ``stale``.
+    """
+
+    if view is not None and view not in AVAILABILITY_VIEWS:
+        raise validation_error(
+            "Unknown availability view.",
+            fields=[
+                {
+                    "field": "view",
+                    "message": "Use new_for_replacement or used_collected.",
+                }
+            ],
+        )
+
+    location_filter: StockLocation | None = None
+    if location_id is not None:
+        location_filter = db.get(StockLocation, location_id)
+        if location_filter is None:
+            raise validation_error(
+                "Unknown stock location.",
+                fields=[
+                    {
+                        "field": "location_id",
+                        "message": "Choose a location from the master.",
+                    }
+                ],
+            )
+
+    stmt = select(InventoryTransaction).where(
+        InventoryTransaction.status.in_(
+            [InventoryTxnStatus.APPROVED, InventoryTxnStatus.PROPOSED]
+        )
+    )
+    if material_id is not None:
+        stmt = stmt.where(InventoryTransaction.material_id == material_id)
+    rows = db.scalars(stmt).all()
+
+    material_ids = {row.material_id for row in rows}
+    materials = (
+        {
+            material.id: material
+            for material in db.scalars(
+                select(Material).where(Material.id.in_(material_ids))
+            ).all()
+        }
+        if material_ids
+        else {}
+    )
+    locations = {
+        location.id: location
+        for location in db.scalars(select(StockLocation)).all()
+    }
+    locations_by_code = {
+        location.code.casefold(): location for location in locations.values()
+    }
+
+    part_term = (part or "").strip().casefold()
+    category_term = (category or "").strip().casefold()
+
+    totals: dict[tuple[uuid.UUID, str], dict[str, Any]] = {}
+    for row in rows:
+        material = materials.get(row.material_id)
+        if material is None:
+            continue
+        if part_term:
+            haystack = " ".join(
+                filter(
+                    None,
+                    [material.code, material.part_number, material.barcode],
+                )
+            ).casefold()
+            if part_term not in haystack:
+                continue
+        if category_term and (material.category or "").casefold() != category_term:
+            continue
+
+        if row.location_id is not None and row.location_id in locations:
+            code = locations[row.location_id].code
+        elif row.stock_location:
+            code = row.stock_location
+        elif material.default_location_id in locations:
+            code = locations[material.default_location_id].code
+        else:
+            code = material.default_stock_location or "Unassigned"
+
+        if (
+            location_filter is not None
+            and code.casefold() != location_filter.code.casefold()
+        ):
+            continue
+
+        key = (material.id, code.casefold())
+        entry = totals.setdefault(
+            key,
+            {
+                "material": material,
+                "location_code": code,
+                "on_hand": Decimal("0"),
+                "proposed_signed": Decimal("0"),
+                "new_quantity": Decimal("0"),
+                "used_quantity": Decimal("0"),
+                "last_activity_at": row.created_at,
+            },
+        )
+        signed = _signed(row)
+        if row.status == InventoryTxnStatus.APPROVED:
+            entry["on_hand"] += signed
+            if signed > 0:
+                entry["new_quantity"] += signed
+            else:
+                entry["used_quantity"] += -signed
+        else:
+            entry["proposed_signed"] += signed
+        if entry["last_activity_at"] is None or row.created_at > entry["last_activity_at"]:
+            entry["last_activity_at"] = row.created_at
+
+    items: list[dict[str, Any]] = []
+    for entry in totals.values():
+        new_quantity = entry["new_quantity"]
+        used_quantity = entry["used_quantity"]
+        if view == "new_for_replacement" and new_quantity <= 0:
+            continue
+        if view == "used_collected" and used_quantity <= 0:
+            continue
+
+        master = locations_by_code.get(entry["location_code"].casefold())
+        proposed = max(Decimal("0"), -entry["proposed_signed"])
+        held = Decimal("0")  # US-004 adds inventory_holds
+        available = max(Decimal("0"), entry["on_hand"] - proposed - held)
+        material = entry["material"]
+        items.append(
+            {
+                "material_id": material.id,
+                "material_code": material.code,
+                "material_name": material.name,
+                "part_number": material.part_number,
+                "category": material.category,
+                "unit": material.unit,
+                "location_id": master.id if master is not None else None,
+                "location_code": master.code if master is not None else entry["location_code"],
+                "location_name": master.name if master is not None else entry["location_code"],
+                "location_kind": master.kind if master is not None else None,
+                "location_active": master.active if master is not None else None,
+                "on_hand": float(entry["on_hand"]),
+                "proposed": float(proposed),
+                "held": float(held),
+                "available": float(available),
+                "new_quantity": float(new_quantity),
+                "used_collected_quantity": float(used_quantity),
+                "last_activity_at": entry["last_activity_at"],
+            }
+        )
+
+    items.sort(key=lambda item: (item["material_code"], item["location_code"]))
+    return {"items": items[:limit], "view": view, "stale": False}

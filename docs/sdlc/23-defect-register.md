@@ -1,4 +1,4 @@
-> **Lens:** TPO + Architect · **Decided by:** TPO (severity/priority), Architect (code boundary) · **Inputs:** live `backend/` at 2026-12-05, `docs/sdlc/22-codebase-status-review.md`, BRD v2.2, LLD §4.3 · **Status:** LOGGED — NOT FIXED (per instruction) · **Date:** 2026-12-05
+> **Lens:** TPO + Architect · **Decided by:** TPO (severity/priority), Architect (code boundary) · **Inputs:** live `backend/` at 2026-12-05, `docs/sdlc/22-codebase-status-review.md`, BRD v2.2, LLD §4.3 · **Status:** ALL FIXED — 38 defects closed (§6–§7) + 10 cleanup residuals (§8), verified by 281 backend tests on 2026-12-12 · **Filed:** 2026-12-05
 
 # Defect Register — Implemented Code
 
@@ -7,7 +7,7 @@
 - Reviewed the implemented backend routes, services, models, migrations and the two client call sites against BRD v2.2 and LLD §4.
 - A candidate is logged only after a **false-positive check**: code path traced from route to service to model, existing tests inspected, and where feasible the behaviour reproduced through `TestClient`.
 - Missing features already recorded in `22-codebase-status-review.md` (MOD-04, service reports, event publisher, finance connector) are **not duplicated here as code defects**. This register is for defects in code that exists.
-- The §2/§3A tables are the filing snapshot from the review. **§6 and §7 are the current status after the high-severity and medium/low fix passes**; read them as the authoritative fix state.
+- The §2/§3A tables are the filing snapshot from the review. **§6, §7 and §8 are the current status** after the high-severity, medium/low and cleanup passes; read them as the authoritative fix state.
 
 ## 2. Confirmed defects
 
@@ -182,7 +182,7 @@ No high-severity defect remains blocked at code level. #13 now enforces a minima
 
 ## 8. Cleanup pass — residuals from sequential re-review (2026-12-05)
 
-A sequential, adversarial re-review of all 22 high/critical fixes (one at a time, independently re-probed) found **no missed high or critical** defect. It logged the medium/low residuals below; they are being closed one at a time with RCA + production-grade fixes. Backend suite after items 1–10: **216 tests pass**; OpenAPI contract PASS (0/0). Dashboard not typechecked (no `node_modules` in this clone) — `api.ts` re-read manually; run `npm install && npm run build` in CI.
+A sequential, adversarial re-review of all 22 high/critical fixes (one at a time, independently re-probed) found **no missed high or critical** defect. It logged the medium/low residuals below; all ten were closed one at a time with RCA + production-grade fixes. Backend suite at the time of closing: **216 tests** (now 281 after MOD-04/US-012/US-013/D-04/MOD-07); OpenAPI strict PASS (0/0). Dashboard not typechecked (no `node_modules` in this clone) — `api.ts` re-read manually; run `npm install && npm run build` in CI.
 
 | Item | Residual | Fix |
 |---|---|---|

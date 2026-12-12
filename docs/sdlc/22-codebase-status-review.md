@@ -1,4 +1,6 @@
 > **Lens:** TPO + Architect · **Decided by:** TPO (delivery status), Architect (boundary status) · **Inputs:** live `backend/`, `dashboard/`, `android/`, `contracts/`, `migrations/` · **Method:** route enumeration from `docs/openapi.json` (56 operations), router→service→model→migration trace, dashboard/Android call-site trace, `pytest` execution · **Date:** 2026-12-05
+>
+> **Status: HISTORICAL SNAPSHOT (2026-12-05).** Sections 2–8 describe the tree at that date. Read **§9 (2026-12-12 addendum)** for the current module/API/story status — MOD-04, US-012/013, D-04, OIDC and MOD-07 Phase 0 have since landed.
 
 # Codebase Status Review — Modules, APIs and Pending Work
 
@@ -193,4 +195,27 @@
 
 The **R1.1 field-service spine is real code**, not documentation: master data, ticket lifecycle, material proposal/approval, evidence upload, verification, completion and feedback all have routes, services, models, migrations and passing tests. The **R1.2 commercial/report scope is largely not implemented**: MOD-04 is absent, MOD-05 lacks service reports, and MOD-03 lacks the commercial/stock-control fields and rules. The **microservices target is not implemented at runtime**: one FastAPI monolith, one database, no gateway/realtime/event publisher/finance connector.
 
-This review does not change the 11-stage plan's **PASS** disposition; it changes the **delivery status**: the R1.2 build has not started, and the completion/verification/inventory gaps above are implementation blockers independent of the M1 decision.
+This review does not change the 11-stage plan's **PASS** disposition; it changes the **delivery status**: the R1.2 build had not started as of 2026-12-05, and the completion/verification/inventory gaps above were implementation blockers independent of the M1 decision. *(Historical — superseded by §9, which records that most of this scope has since landed.)*
+
+## 9. Addendum — 2026-12-12 (supersedes §2–§7 status)
+
+Verified on the current tree: **backend 285 passed**; `scripts/tests` **131 passed**; OpenAPI **79 paths / 97 operations / 136 schemas**, strict PASS (0 breaking, 0 additive); dashboard production build PASS and vitest 21 (per `25`/`28` records); Android `testDebugUnitTest` 54 + `assembleDebug` PASS (per `29`/`30` records).
+
+| Module | 12-05 status | Current status | What changed |
+|---|---|---|---|
+| MOD-01 Master data | Partial | **Implemented (wider)** | Centre GSTIN/PAN, material commercial fields, approval-rule admin CRUD |
+| MOD-02 Service workflow | Partial | **Implemented** | Job outcomes, completion gate hardening, approval inbox queue |
+| MOD-03 Inventory | Partial | **Partial** | Price/HSN/GST/part/barcode + signed adjustments + location-aware negative-stock guard + **stock-location master and availability API (US-002)**; **still missing** barcode lookup (US-003), serials/holds/override (US-004), and the US-002 client UI/load test |
+| MOD-04 Commercial | Missing | **Implemented (Slices A+B+C)** | Quotations/GST, PDF, send log, register, PO capture/approval, configurable approvals, releases, outbox events (publication gated), approval inbox |
+| MOD-05 Verification & reports | Partial | **Implemented** | Customer-code delivery (D-04 Phases 0–1), service-report record/PDF/versioning/amendment/signed copy, US-013 outcomes |
+| MOD-06 Integration foundation | Partial | **Implemented (core)** | Dispatcher with providers/backoff/purge, commercial outbox, finance export/outbox report; event publication still decision-gated |
+| MOD-07 Finance connector | Missing | **Phase 0 implemented** | Finance handoff export (JSON/CSV), `external_refs`, outbox report, dashboard page; Phases 1–2 gated on OQ-08/D-06 |
+
+| Area | 12-05 | 2026-12-12 |
+|---|---|---|
+| OpenAPI operations | 56 | **97** |
+| Backend tests | 180 | **285** |
+| Defect register | 38 open | **38 fixed + 10 cleanup residuals fixed** (`23` §6–§8) |
+| R1.2 stories with production code | US-012 record, US-014 contracts | **US-001, 002 (backend), 005–010, 012–015**; US-002 client UI/load open; US-006 partial (email provider); US-011 partial (condition codes); **US-003/004 unbuilt**; US-016 partial; US-017 blocked (OQ-08/D-05) |
+
+Remaining gaps are therefore **not** the ones in §2–§8: they are the unfinished inventory block (US-002 client UI/load test, US-003 barcode lookup, US-004 serials/holds/override), the gated integrations (PD-11 SMS/email, D-03 templates, OQ-08, IdP tenant), and external proofs (Gate 0, IA-12/13/14 cloud evidence).
