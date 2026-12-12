@@ -17,7 +17,7 @@ M1 is the gate between planning and the 2027-01-04 start. It answers four questi
 
 | IA | Status | Evidence | Remaining human/infra action |
 |---|---|---|---|
-| IA-01 test hermeticity | **Done** | `conftest.py`; 147 tests pass without `.env` | None |
+| IA-01 test hermeticity | **Done** | `conftest.py`; **316** backend tests pass without `.env` (2026-12-13, see §2.1) | None |
 | IA-02 Windows path bug | **Done** | `.as_posix()` validators; checks pass Windows/Linux | None |
 | IA-03 OQ-08 SoR | **Draft** | `13-m0-decision-pack.md` | PO + Finance signature |
 | IA-04 D-06 billing | **Draft** | `13-m0-decision-pack.md` | Business owner + Finance signature |
@@ -30,8 +30,24 @@ M1 is the gate between planning and the 2027-01-04 start. It answers four questi
 | IA-11 team/budget/RACI | **Draft** | `16-team-budget-raci.md` | Business owner + Finance signature |
 | IA-12 service template/gateway | **Local PASS** | `17-ia12-service-template-spike.md`; Helm/validator/tests | Cluster deploy + rollback |
 | IA-13 MSK/Redis IaC | **Sizing/IaC ready** | `18-ia13-msk-redis-sizing.md`; terraform validate | AWS plan/apply + PR |
-| IA-14 S3 adapter | **Implemented/tested; IAM IaC ready** | `19-ia14-s3-storage-adapter.md`; 180 tests; `terraform validate` PASS | Apply Pod Identity + real S3 round trip |
+| IA-14 S3 adapter | **Implemented/tested; IAM IaC ready** | `19-ia14-s3-storage-adapter.md`; suite-wide **316** backend + **133** script tests (2026-12-13, see §2.1); `terraform validate` PASS | Apply Pod Identity + real S3 round trip |
 | IA-15 pilot/UAT plan | **Draft** | `20-ia15-pilot-uat-plan.md` | PO/QA/Finance/Security approval |
+
+### 2.1 Test and API counts — dated evidence (O-03)
+
+Measured on this tree on **2026-12-13** (HEAD `ffb9912` + working-tree slices T2–T12), repo-local `backend/.venv`:
+
+| Check | Command | Result |
+|---|---|---|
+| Backend suite | `backend\.venv\Scripts\python.exe -m pytest tests -q` (cwd `backend/`) | **316 passed**, 4 pre-existing SQLAlchemy `utcnow` deprecation warnings, 101 s |
+| Script suite | `backend\.venv\Scripts\python.exe -m pytest scripts/tests -q` (cwd root) | **133 passed**, 2.8 s |
+| OpenAPI contract | `backend\.venv\Scripts\python.exe scripts/check_openapi_contract.py --strict` | **PASS** — 83 paths / 102 operations / 142 schemas, 0 breaking / 0 additive, exit 0 |
+| Dashboard | `npm run typecheck` / `npm test` / `npm run lint` | typecheck + lint clean; vitest **21 passed** |
+| Android | `gradlew.bat :app:testDebugUnitTest` | **58 tests**, BUILD SUCCESSFUL |
+
+Superseded figures previously cited in this table (**147**, **180**) were drafting-time snapshots of the same suite (`08-microservices-dry-run-report.md`, `08-coverage-verification.md`, `23-defect-register.md`); they are left in those historical documents, not this pack. `plan-state.md` carries the same refreshed counts as the pack manifest.
+
+These figures are a **point-in-time capture** for T13. The maintained counts are generated: see `plan-state.md` § *Live counts* and `22-codebase-status-review.md` § 9.1, refreshed by `scripts/update_doc_counts.py --write` and verified in CI (`--check`). The script-suite number here predates T14's generator tests, which is why the generated block is larger.
 
 ## 3. Decisions required at M1
 

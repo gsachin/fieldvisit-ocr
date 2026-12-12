@@ -117,6 +117,26 @@ jobs:
       - name: Check backlog, RACI and risk governance
         run: python3 scripts/check_governance_register.py
 
+  doc-counts:
+    name: Documentation counts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Check generated test/API counts
+        run: python3 scripts/update_doc_counts.py --check
+
   infrastructure:
     name: Infrastructure baseline and Terraform
     runs-on: ubuntu-latest

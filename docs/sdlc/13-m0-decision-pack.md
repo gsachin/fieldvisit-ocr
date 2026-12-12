@@ -1,8 +1,8 @@
-> **Lens:** PO + Finance + Architect · **Decided by:** PO/Finance (business decisions), Architect (technical options) · **Inputs:** `10-delivery-plan.md`, `06-erpnext-feasibility-impact.md` §7.3, BRD v2.2 OQ-08/D-06/OQ-21, `08-microservices-dry-run-report.md` · **Status:** OPEN — due **2026-12-11** · **Date:** 2026-12-05
+> **Lens:** PO + Finance + Architect · **Decided by:** PO/Finance (business decisions), Architect (technical options) · **Inputs:** `10-delivery-plan.md`, `06-erpnext-feasibility-impact.md` §7.3, BRD v2.2 OQ-08/D-06/OQ-21, `08-microservices-dry-run-report.md` · **Status:** OQ-08 **OPEN — overdue** · D-06 **SIGNED 2026-11-27** · OQ-ERP-01 OPEN · **Date:** 2026-12-05 (D-06 reconciliation 2026-12-12)
 
 # M0 Decision Pack — OQ-08, D-06, OQ-ERP-01
 
-**This is a draft for signature, not a decision record.** No option below is approved until the named owner signs the decision-log entry. The recommended options are the TPO/Architect position; Finance and the business owner decide.
+**This pack is a draft for signature for OQ-08/OQ-ERP-01. D-06 is already a signed decision** (recorded in `architecture/decision_log.json`); it is repeated here for a single view. No other option below is approved until the named owner signs the decision-log entry.
 
 ## 1. OQ-08 — System of record for product, material, inventory and contracts
 
@@ -41,6 +41,11 @@ Anita owns everything; no external SoR.
 
 **Question:** is billing in scope, and if so, build or integrate?
 
+> **SIGNED 2026-11-27 — Option A for billing: catalogue funded only; billing remains out of committed scope (ADR-014).**
+> Decision log: `D-06`, decided by *Anita business owner*, signature ref `chat-attestation-2026-11-27-r2`.
+> Conditions: the catalogue uses an approved projection and a headless/static site with no operational data exposed; catalogue budget and business owner are named; billing stays out of committed scope with no invoice/payment fields in COM.
+> The options below are retained as the supporting analysis; they are **not** an open decision.
+
 ### Options
 
 | Option | Scope | Verdict |
@@ -61,7 +66,7 @@ Anita owns everything; no external SoR.
 - 8-year retention, audit, reconciliation.
 - `ERP-CONN` owns credentials/mapping; no other service calls finance.
 
-**Decision:** ☐ A no billing ☐ C external integration ☐ D ERPNext back-office ☐ B build in Anita (not recommended) · **Finance target:** __________ · **Owner:** Business owner + Finance · **Due:** 2026-12-11
+**Decision:** **SIGNED: A — no billing (catalogue funded only), 2026-11-27** · **Finance target:** not required while billing is out of scope · **Owner:** Business owner + Finance · **Signed by:** Anita business owner (`chat-attestation-2026-11-27-r2`)
 
 ## 3. OQ-ERP-01 — Existing ERP/finance estate questionnaire
 
@@ -87,7 +92,7 @@ Return to the plan owner by **2026-12-11**. Do not paste credentials or secret v
 | ID | Decision | Option chosen | Owner | Date | Evidence |
 |---|---|---|---|---|---|
 | OQ-08 | System of record | | PO + Finance | | Signed matrix |
-| D-06 | Billing/catalogue funding | | Business owner + Finance | | Decision-log entry |
+| D-06 | Billing/catalogue funding | **A — catalogue funded only; billing out of scope** | Business owner + Finance | **2026-11-27** | `architecture/decision_log.json` D-06; `chat-attestation-2026-11-27-r2` |
 | OQ-ERP-01 | Finance estate | | Anita IT/Finance | | Questionnaire |
 
 ## 5. Sign-off
@@ -99,4 +104,6 @@ Return to the plan owner by **2026-12-11**. Do not paste credentials or secret v
 | Anita IT lead | | | |
 | Architect (technical feasibility) | | | |
 
-**After signature:** update `architecture/decision_log.json`, `plan-state.md`, and the R1.2/R3 scope. If no option is signed by 2026-12-18, the 2027-01-04 start is re-baselined per `10-delivery-plan.md` §2.
+**D-06 is already signed (2026-11-27)** and is not awaiting this table. The signatures above cover OQ-08 and OQ-ERP-01.
+
+**After signature:** update `architecture/decision_log.json`, `plan-state.md`, and the R1.2/R3 scope. If OQ-08 is not signed by 2026-12-18, the 2027-01-04 start is re-baselined per `10-delivery-plan.md` §2.
