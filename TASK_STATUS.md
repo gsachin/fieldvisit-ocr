@@ -28,6 +28,7 @@
 | T17 | R-08 barcode remediation tooling | DONE | Low | `scripts/barcode_remediation.py`, `scripts/tests/test_barcode_remediation.py` | 7 new script tests; report/apply/check loop exercised on SQLite with audit assertions | `--report` worksheet, `--apply` (canonicalise, duplicate/owner/unknown/inactive guards, audited via `materials.update`), `--check` exit criterion with `--allow` exceptions |
 | T18 | AC-7 scale runbook (availability/barcode) | DONE | Low | `docs/sdlc/37-availability-scale-runbook.md` | Built from the T15 measurements and failure modes | Environment, sizing rules (pool ≥ sync threadpool, `max_connections` math), profiles + 1-hour soak, troubleshooting, explicit non-claims |
 | T19 | F-08 release gates (code slice) | DONE (device matrix/Gate 0 open) | Medium | `backend/tests/{test_gst_golden,test_release_pdf_golden,test_offline_replay}.py`, `scripts/check_release_evidence.py`, `scripts/tests/test_release_evidence.py`, `release/evidence.yaml`, `.github/workflows/release.yml`, `docs/sdlc/39-release-evidence-gate.md` | 341 backend / 158 scripts; contract unchanged 85-105-145; release pipeline check PASSED with the new evidence job | GST goldens, PDF content golden, 1,000-action offline replay, DPDP/GPL evidence gate (guard → evidence → images); Android device matrix + external Gate 0 evidence remain |
+| T20 | R-02 commercial outbox schema contract | DONE (publication still D-03) | Low-Medium | `backend/tests/test_event_contract_payloads.py`, `docs/sdlc/40-r02-event-contract-tests.md` | 2 new tests; full backend **343**; scripts **158**; event registry check unchanged/green | AST producer coverage + real-flow payload validation against `contracts/events/*`; validator is dependency-free; `commercial_events_enabled` stays off |
 
 Status values: NOT STARTED · ANALYSING · AWAITING APPROVAL · IN PROGRESS · VERIFYING · DONE · BLOCKED.
 
@@ -325,3 +326,10 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 - **Implemented:** `test_gst_golden.py` (hand-computed approved totals + invariant matrix), `test_release_pdf_golden.py` (fixed service-report payload → approved content SHA), `test_offline_replay.py` (1,000 proposals + 1,000 identical replays → exactly 1,000 movements/events, intact proposed total), `scripts/check_release_evidence.py` + `release/evidence.yaml` (placeholders block), and an `evidence` job in `release.yml` (guard → evidence → images → deploy).
 - **Verification:** 341 backend passed (3:04); 158 scripts passed; OpenAPI unchanged 85/105/145; `check_release_pipeline.py` PASSED; evidence template blocks by design.
 - **Not covered:** Android WorkManager replay/restart/conflict on a device matrix, dependency/secret scan evidence links (owned by the image workflow), Gate 0 cloud controls (G-03), and legal sufficiency of the attached evidence.
+
+### T20 — R-02 commercial outbox schema contract (DONE 2026-12-13)
+
+- **Analysis:** registry/schema validation already existed, but producer payloads were only spot-checked (`quotation.issued`). Publication is D-03 gated, so rows accumulate unvalidated.
+- **Implemented:** `test_event_contract_payloads.py` — AST scan proves the producer set is exactly `{quotation.issued, quotation.approved, po.received, parts.released}` and registered with schema files; API-driven flows (issue/accept, PO capture/approval, release) validate every outbox `payload["data"]` against `contracts/events/*.schema.json` with a dependency-free subset validator.
+- **Verification:** 2 tests pass; full backend **343 passed**; scripts **158**; event registry check green (no contract change).
+- **Notes:** `commercial_events_enabled` remains off; the R-02 exit also needs the D-03 decision, a consumer and a green lag SLO.
