@@ -14,7 +14,7 @@
 
 **Verification 2026-12-06:** backend **269 passed** (265 prior + 4 new in `tests/test_close_job_outcomes.py`: parts-awaited reason gate + open-ticket recording with no report created, under-observation follow-up gate, incomplete reason gate + completed-ticket conflict, amendment versioning/number stability/PDF regeneration with engineer 403); `scripts/tests` **131 passed**; OpenAPI strict PASS 0/0; backend boundary unchanged (same 4 pre-existing); dashboard boundary PASS, production build PASS, vitest 15 passed, lint clean.
 
-**Deviations / still open:** Android outcome-picker UI deferred at the time (API + dashboard landed, since implemented below; engineers currently record outcomes via API/dash­board managers); per-version PDF files are not retained (PDF always reflects the current version — original PDF bytes are superseded on amendment, snapshots/history retained); `ticket.completed` event-family publication remains D-03/D-07-gated as before.
+**Deviations / still open:** Android outcome-picker UI deferred at the time (API + dashboard landed, since implemented below; engineers currently record outcomes via API/dash­board managers); per-version PDF files are not retained (PDF always reflects the current version — original PDF bytes are superseded on amendment, snapshots/history retained) — **superseded 2026-12-13 by R-01** (per-version PDF key/SHA/template retained, migration `0017`); `ticket.completed` event-family publication remains D-03/D-07-gated as before.
 
 ## Android follow-on (2026-12-09)
 
@@ -27,7 +27,7 @@ Closes the Android deferrals from US-012 (report PDF viewer) and US-013 (outcome
 
 **Verification 2026-12-09:** Android `:app:testDebugUnitTest` **45 passed** (9 new: outcome validation matrix mirroring the backend gates, outcome request encoding incl. null omission for `complete`, recorded-outcome decoding, `ServiceReportOut` decoding, PDF header sniffing) and `:app:assembleDebug` **BUILD SUCCESSFUL**. Android lint shows only the 2 pre-existing `windowLightNavigationBar` errors in `themes.xml` (untouched by this change).
 
-**Still open:** per-version PDF retention as above. (Signed-copy upload on Android has since landed — see `29-us012-service-report-pdf.md` Android follow-on.)
+**Still open:** per-version PDF retention as above — **closed 2026-12-13 (R-01)**: superseded versions now keep their own PDF storage key/SHA/template/generated-at (migration `0017`), so each amendment leaves two retained artefacts. (Signed-copy upload on Android has since landed — see `29-us012-service-report-pdf.md` Android follow-on.)
 
 ## F-05 completion-gate refinement (2026-12-12)
 

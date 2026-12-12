@@ -40,3 +40,10 @@
 - **Update path:** materials currently have no PATCH route, so barcode changes/duplicate remediation are master-data import or DB operations; add a material update API when master-data editing lands.
 - **Symbology caveat:** hyphens are always stripped as scoped; if a future symbology treats `-` as significant, the normaliser needs a per-symbology policy.
 - **Migration data policy:** duplicate barcodes are cleared, not merged — the affected parts must be re-scanned/confirmed during the D-05 master-data load.
+
+## Follow-on (2026-12-13) — closes the scanner UI, update path and load-test gaps
+
+- **Android scanner (T10):** `BarcodeScannerScreen` (CameraX + ML Kit, manual entry fallback) feeds the lookup API and renders found/not-found/error plus an availability card; normalisation is mirrored and unit-tested. **58** Android tests + `assembleDebug` green.
+- **Update path (T2/F-09):** `PATCH /v1/materials/{id}` now canonicalises and uniquely constrains barcodes (409 `BARCODE_DUPLICATE`), so remediation no longer needs SQL/import.
+- **TAC-1 load test (T11):** barcode lookup p95 **2.7 s** at 50 concurrent and **38.9 s** at 1,000 users — the 1 s threshold is **breached**; decision is to materialise the availability projection (see `35-f03-load-test.md`).
+- **Still unverified:** UAT-21/22 device demo and production-driver soak.

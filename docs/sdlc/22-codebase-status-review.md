@@ -1,6 +1,6 @@
 > **Lens:** TPO + Architect · **Decided by:** TPO (delivery status), Architect (boundary status) · **Inputs:** live `backend/`, `dashboard/`, `android/`, `contracts/`, `migrations/` · **Method:** route enumeration from `docs/openapi.json` (56 operations), router→service→model→migration trace, dashboard/Android call-site trace, `pytest` execution · **Date:** 2026-12-05
 >
-> **Status: HISTORICAL SNAPSHOT (2026-12-05).** Sections 2–8 describe the tree at that date. Read **§9 (2026-12-12 addendum)** for the current module/API/story status — MOD-04, US-012/013, D-04, OIDC and MOD-07 Phase 0 have since landed.
+> **Status: HISTORICAL SNAPSHOT (2026-12-05).** Sections 2–8 describe the tree at that date. Read **§9 (2026-12-12 addendum, reconciled 2026-12-13 in §9.2)** for the current module/API/story status — MOD-04, US-012/013, D-04, OIDC, MOD-07 Phase 0 and the inventory/completion block have since landed.
 
 # Codebase Status Review — Modules, APIs and Pending Work
 
@@ -221,7 +221,7 @@ Regenerate with `python scripts/update_doc_counts.py --write`; CI runs `--check`
 |---|---|---|---|
 | MOD-01 Master data | Partial | **Implemented (wider)** | Centre GSTIN/PAN, material commercial fields, approval-rule admin CRUD |
 | MOD-02 Service workflow | Partial | **Implemented** | Job outcomes, completion gate hardening, approval inbox queue |
-| MOD-03 Inventory | Partial | **Partial** | Price/HSN/GST/part/barcode + signed adjustments + location-aware negative-stock guard + **stock-location master/availability (US-002)** + **canonical barcode lookup (US-003)**; **still missing** serials/holds/override (US-004), the US-002/US-003 client UI, and both load tests |
+| MOD-03 Inventory | Partial | **Implemented** | Price/HSN/GST/part/barcode + signed adjustments + location-aware negative-stock guard + **stock-location master/availability (US-002)** + **canonical barcode lookup (US-003)** + **serials/holds/signed negative override (US-004)** + audited `PATCH /v1/materials/{id}` + location→user/warehouse links; Android scan/availability and dashboard location screens delivered; load test **breached** at 1,000 users (decision: materialise balances) |
 | MOD-04 Commercial | Missing | **Implemented (Slices A+B+C)** | Quotations/GST, PDF, send log, register, PO capture/approval, configurable approvals, releases, outbox events (publication gated), approval inbox |
 | MOD-05 Verification & reports | Partial | **Implemented** | Customer-code delivery (D-04 Phases 0–1), service-report record/PDF/versioning/amendment/signed copy, US-013 outcomes |
 | MOD-06 Integration foundation | Partial | **Implemented (core)** | Dispatcher with providers/backoff/purge, commercial outbox, finance export/outbox report; event publication still decision-gated |
@@ -232,6 +232,10 @@ Regenerate with `python scripts/update_doc_counts.py --write`; CI runs `--check`
 | OpenAPI operations | 56 | **live value in §9.1** |
 | Backend tests | 180 | **live value in §9.1** |
 | Defect register | 38 open | **38 fixed + 10 cleanup residuals fixed** (`23` §6–§8) |
-| R1.2 stories with production code | US-012 record, US-014 contracts | **US-001, 002–003 (backend), 005–010, 012–015**; US-002/003 client UI and load tests open; US-006 partial (email provider); US-011 partial (condition codes); **US-004 unbuilt**; US-016 partial; US-017 blocked (OQ-08/D-05) |
+| R1.2 stories with production code | US-012 record, US-014 contracts | **US-001, 002–004, 005–010, 012–015** (US-002/003/004 backend + client UI); US-006 partial (email provider); US-011 gates done (`REPLACEMENT_PHOTO` + outcome consistency; `SERVICE_REPORT` deliberately not a gate); US-016 partial; US-017 blocked (OQ-08/D-05) |
 
-Remaining gaps are therefore **not** the ones in §2–§8: they are the unfinished inventory block (US-002/US-003 client UI and load tests, US-004 serials/holds/override), the gated integrations (PD-11 SMS/email, D-03 templates, OQ-08, IdP tenant), and external proofs (Gate 0, IA-12/13/14 cloud evidence).
+Remaining gaps are therefore **not** the ones in §2–§8: they are the availability scale-out the F-03 load test proved necessary (materialise balances + pool/worker tuning), the gated integrations (PD-11 SMS/email, D-03 templates, OQ-08, IdP tenant), unverified device/UAT campaigns, and external proofs (Gate 0, IA-12/13/14 cloud evidence, 1-hour soak on production drivers).
+
+### 9.2 Status reconciliation (2026-12-13)
+
+The 2026-12-12–13 slice closed the code-only inventory/completion block; the rows above and in `plan-state.md` were reconciled to it. Delivered here: material PATCH (F-09), completion gates (F-05), per-version PDF retention (R-01), notification coverage (R-06), serials/holds/override (F-01), legacy-location FK phase with verifier (R-04, drop still deferred), location links + kit scoping (R-05), Android adjustment direction (F-10), Android/dashboard barcode+availability (F-02), and the F-03 load test. Not verified: UAT-21/22 device demo, scanner runtime beyond unit tests, 1-hour soak, production psycopg/multi-worker, and the destructive column drop (T7/Q3).

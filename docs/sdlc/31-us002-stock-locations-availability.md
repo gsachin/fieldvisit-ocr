@@ -43,3 +43,10 @@
 - **Holds:** `held` is hard-wired to 0 until US-004 introduces `inventory_holds` and expiry.
 - **Legacy strings:** the `stock_location`/`default_stock_location` columns stay during contract; drop them only after a backfill verification window.
 - **Engineer/van linkage:** `kind` exists but locations are not yet linked to a user/warehouse (TRD-02 follow-on when assignment lands).
+
+## Follow-on (2026-12-13) — closes the client UI and load-test gaps
+
+- **Client surfaces (T10):** Android renders availability on the material screen with a barcode scanner (ML Kit + manual fallback) and a not-found state; the dashboard gains `/inventory/locations` (create, engineer→user / van→warehouse links, activate/deactivate, availability table). Android **58 tests** + `assembleDebug` green; dashboard typecheck/lint clean, vitest **21**, build green.
+- **Hold/remove gaps:** `held` is now fed by `inventory_holds` (US-004/T6), and legacy string columns are FK-derived with a verifier (R-04 phase 1, T7); the destructive drop remains deferred.
+- **TAC-1 load test (T11):** measured on PostgreSQL 16 — p95 **2.2 s** at 50 concurrent and **38.4 s** at 1,000 users, so the threshold is **breached**. Decision recorded: materialise availability/barcode balances plus pool/worker tuning. See `35-f03-load-test.md`.
+- **Still unverified:** UAT-21/22 device campaign and a 1-hour soak on production drivers.

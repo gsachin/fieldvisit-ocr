@@ -262,3 +262,18 @@ Pre-existing backend warnings: 4 deprecation warnings (SQLAlchemy `datetime.utcn
 - **Notes / caveats:** adding or removing tests changes the generated block, so contributors must run `--write` (the CI message says exactly that). `21-m1-readiness-review.md` §2.1 stays a dated point-in-time capture and now says so explicitly, pointing at the generated blocks. Dashboard/Android counts are deliberately not generated (they need npm/Gradle runs).
 - **Findings (not fixed, outside T14):** `plan-state.md` US-011 row and `22` §9 MOD-03 row both still claim `REPLACEMENT_PHOTO`/`UNDER_OBSERVATION_FOLLOW_UP` condition codes, US-004 serials/holds, the US-002/003 client UI and the load tests are *missing* — T3/T6/T10/T11 delivered them. Content drift in module/story status, not counts.
 - **Next:** T1–T14 execution subset complete except **T7** (blocked on the destructive column drop, Q3). Remaining register items G-*, I-*, F-04/F-06/F-07/F-08, R-02/R-03/R-07/R-08 are out of scope; T14's Option-A decision is recorded above.
+
+### Continuation (2026-12-13) — landed the T1–T14 work and reconciled the flagged drift
+
+- **Why:** the T1–T14 slice was still uncommitted (53 modified + 22 untracked files) and T13/T14 both flagged stale story statuses in `plan-state.md` and `22-codebase-status-review.md`.
+- **Re-verified before committing:** backend **316 passed** (101.25 s, 4 pre-existing warnings); `scripts/tests` **144 passed**; `scripts/update_doc_counts.py --check` exit 0 (316 / 144 / 83 / 102 / 142).
+- **Commits (branch `feat/windows-db-bootstrap`, on top of `ffb9912`):**
+  - `7dabd3f` O-01 venv bootstrap (+ `sqlalchemy<2.1`, `fastapi<0.163` pins)
+  - `9c3d5bc` backend T2–T8 slice (includes the T11 pool settings in `config.py`/`session.py`)
+  - `9a8eae7` clients T9–T10 (Android + dashboard)
+  - `b639bba` F-03 load test + report
+  - `6fc46fd` T12–T14 docs, generated counts, CI `doc-counts`
+  - `a56f389` this status file
+- **Drift reconciled (docs only):** `plan-state.md` story rows US-002/003/004/011/013, the §Codebase-status-review row and Next action #3; `22` header, §9 MOD-03 row, R1.2 row, remaining-gaps paragraph, new **§9.2 reconciliation**; dated follow-on sections in `31`/`32`; `30` retention deviation marked closed by R-01. Doc-counts `--check` still exit 0 after the edits.
+- **Still blocked / unverified (unchanged):** T7 destructive `DROP COLUMN` (Q3), UAT-21/22 device campaign, scanner runtime beyond unit tests, 1-hour soak and production psycopg/multi-worker load, IA-12/13/14 cloud proofs, all `DUE`/`BLOCKED` register items.
+- **Next decision needed:** either an explicit exception for T7's destructive migration in a release window, or close T7 as "phase 1 complete, drop deferred" and move to the materialisation work the F-03 decision requires (materialise availability/barcode balances + pool/worker tuning).
