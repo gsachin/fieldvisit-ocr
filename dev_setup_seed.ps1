@@ -429,6 +429,20 @@ function Validate-Java {
     Write-Info "JAVA_HOME=$script:JavaHome"
 }
 
+function Test-DockerDaemon {
+    # Windows PowerShell 5.1 turns a native command's stderr into a terminating
+    # error when $ErrorActionPreference is Stop. Docker writes "cannot connect"
+    # to stderr while Desktop is starting, so relax the preference for the probe.
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & docker info *> $null
+        return ($LASTEXITCODE -eq 0)
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
+
 function Ensure-Docker {
     Write-Section "Docker"
     if (-not (Test-Command "docker")) {
@@ -446,25 +460,39 @@ function Ensure-Docker {
     if (-not (Test-Command "docker")) {
         Fail "docker.exe is still not on PATH. Open a new PowerShell window and re-run."
     }
-    & docker info *> $null
-    if ($LASTEXITCODE -ne 0) {
-        $desktop = "C:\Program Files\Docker\Docker\Docker Desktop.exe"
-        if (Test-Path $desktop) {
-            Write-Info "Starting Docker Desktop"
+    if (-not (Test-DockerDaemon)) {
+        $desktop = @(
+            (Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"),
+            "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+        ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+        if ($desktop) {
+            Write-Info "Docker daemon is not running; starting Docker Desktop"
             Start-Process $desktop | Out-Null
+        } else {
+            Write-Warn "Docker Desktop executable was not found; waiting for the daemon to appear."
         }
         $ready = $false
         for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Seconds 5
-            & docker info *> $null
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            if (Test-DockerDaemon) { $ready = $true; break }
+            if ((($i + 1) % 6) -eq 0) {
+                Write-Host ("  waiting for Docker daemon ({0}s elapsed)..." -f (($i + 1) * 5))
+            }
         }
         if (-not $ready) {
-            Fail "Docker daemon did not become ready. Start Docker Desktop (and reboot after WSL2 setup if prompted), then re-run."
+            Fail "Docker daemon did not become ready within 300 seconds. Start Docker Desktop (and reboot after WSL2 setup if prompted), then re-run."
         }
+        Write-Info "Docker daemon is ready"
     }
-    & docker compose version *> $null
-    if ($LASTEXITCODE -ne 0) { Fail "Docker Compose v2 is required." }
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & docker compose version *> $null
+        $composeCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $old
+    }
+    if ($composeCode -ne 0) { Fail "Docker Compose v2 is required." }
     Write-Info "Docker Compose available"
 }
 
@@ -483,8 +511,7 @@ function Test-DockerImage([string]$Image) {
 
 function Validate-Docker {
     Write-Section "Validate Docker"
-    & docker info *> $null
-    if ($LASTEXITCODE -ne 0) { Fail "Docker daemon check failed after setup." }
+    if (-not (Test-DockerDaemon)) { Fail "Docker daemon check failed after setup." }
     $compose = (& docker compose version 2>&1 | Select-Object -First 1)
     if (-not $compose) { Fail "Docker Compose check failed after setup." }
     Write-Info $compose
