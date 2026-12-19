@@ -32,6 +32,9 @@ SKIP_PARTS = {".git", "node_modules", ".venv", ".next", "build", "dist", "__pyca
 NON_DATA_NAMES = {"gradlew", "gradlew.bat", "package-lock.json", "gradle-daemon-jvm.properties"}
 
 PHONE = re.compile(r"(?<!\d)(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
+# SHA-256 digests can contain 10-digit runs that match the phone shape; mask
+# them before scanning so a contract hash bump never trips the guard.
+SHA256 = re.compile(r"\b[0-9a-fA-F]{64}\b")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PAN = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
 GSTIN = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
@@ -115,6 +118,7 @@ def scan_file(path: Path, text: str) -> list[tuple[str, int, str, str]]:
     for line_no, line in enumerate(text.splitlines(), 1):
         if "check_pii" in line or "ALLOWED_" in line:
             continue
+        line = SHA256.sub("sha256", line)
         for name, pattern in CHECKS:
             for match in pattern.finditer(line):
                 value = match.group(0)

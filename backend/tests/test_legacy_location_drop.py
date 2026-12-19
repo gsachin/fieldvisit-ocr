@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from decimal import Decimal
+import uuid
 from pathlib import Path
 
 import pytest
@@ -12,15 +11,7 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
-from app.db.models import (
-    InventoryTransaction,
-    InventoryTxnStatus,
-    InventoryTxnType,
-    Material,
-    StockLocation,
-    User,
-    UserStatus,
-)
+from app.db.models import StockLocation, User, UserStatus
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -45,27 +36,37 @@ def _seed_pre_contract_rows(engine) -> None:
         location = StockLocation(
             code="STORE-A", name="Store A", kind="stores", active=True
         )
-        material = Material(
-            code="DROP-M1",
-            name="Drop part",
-            unit="pcs",
-            active=True,
-            default_location_id=None,
-        )
-        db.add_all([admin, location, material])
+        db.add_all([admin, location])
         db.flush()
-        db.add(
-            InventoryTransaction(
-                material_id=material.id,
-                transaction_type=InventoryTxnType.RETURNED,
-                quantity=Decimal("2"),
-                unit="pcs",
-                status=InventoryTxnStatus.APPROVED,
-                submitted_by=admin.id,
-                approved_by=admin.id,
-                location_id=location.id,
-                created_at=datetime(2026, 12, 1, tzinfo=timezone.utc),
-            )
+        # Seed the material with SQL limited to the 0021 schema: the ORM model
+        # also carries columns added by later migrations (0025), and an ORM
+        # insert against an older revision would reference them.
+        material_id = uuid.uuid4()
+        db.execute(
+            text(
+                "INSERT INTO materials "
+                "(id, code, name, unit, active, unit_price_minor, serialised) "
+                "VALUES (:id, 'DROP-M1', 'Drop part', 'pcs', 1, 0, 0)"
+            ),
+            {"id": material_id.hex},
+        )
+        # Seed the ledger with SQL limited to the 0021 schema: the ORM model
+        # also carries condition, added by migration 0026.
+        db.execute(
+            text(
+                "INSERT INTO inventory_transactions "
+                "(id, material_id, transaction_type, quantity, unit, status, "
+                "submitted_by, approved_by, location_id) "
+                "VALUES (:id, :material_id, 'returned', 2, 'pcs', 'approved', "
+                ":submitted_by, :approved_by, :location_id)"
+            ),
+            {
+                "id": uuid.uuid4().hex,
+                "material_id": material_id.hex,
+                "submitted_by": admin.id.hex,
+                "approved_by": admin.id.hex,
+                "location_id": location.id.hex,
+            },
         )
         db.commit()
 

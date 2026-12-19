@@ -3,11 +3,11 @@ from __future__ import annotations
 import re
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.errors import conflict, validation_error
+from app.api.errors import conflict, forbidden, not_found, validation_error
 from app.db.models import Role, Team, TeamMember, User, UserRole, UserStatus
 from app.db.models.enums import RoleCode
 
@@ -335,3 +335,350 @@ def user_from_oidc_claims(db: Session, claims: dict, settings) -> User | None:
     db.commit()
     db.refresh(candidate)
     return candidate
+
+
+# --- FR-036c: system-admin user, role and team administration ----------------
+
+
+def admin_user(db: Session, user: User) -> dict[str, object]:
+    return {
+        "id": user.id,
+        "phone": user.phone,
+        "name": user.name,
+        "email": user.email,
+        "employee_code": user.employee_code,
+        "status": user.status.value,
+        "roles": role_codes(db, user.id),
+        "team": team_for(db, user.id),
+        "is_break_glass": user.is_break_glass,
+    }
+
+
+def list_users_admin(
+    db: Session, *, q: str | None = None, limit: int = 50
+) -> list[dict[str, object]]:
+    stmt = select(User).order_by(User.name, User.id)
+    if q:
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                User.name.ilike(term),
+                User.phone.ilike(term),
+                User.employee_code.ilike(term),
+            )
+        )
+    rows = db.scalars(stmt.limit(limit)).all()
+    return [admin_user(db, row) for row in rows]
+
+
+def _clean_roles(codes: list[str] | None) -> list[str]:
+    cleaned: list[str] = []
+    for code in codes or []:
+        value = (code or "").strip().lower()
+        if value and value not in cleaned:
+            cleaned.append(value)
+    return cleaned
+
+
+def _set_roles(db: Session, user: User, codes: list[str] | None) -> None:
+    cleaned = _clean_roles(codes)
+    found: dict[str, uuid.UUID] = {}
+    if cleaned:
+        rows = db.scalars(select(Role).where(Role.code.in_(cleaned))).all()
+        found = {row.code: row.id for row in rows}
+        missing = [code for code in cleaned if code not in found]
+        if missing:
+            raise validation_error(
+                "Unknown role code.",
+                fields=[
+                    {
+                        "field": "roles",
+                        "message": f"Unknown role: {', '.join(missing)}.",
+                    }
+                ],
+            )
+    db.execute(delete(UserRole).where(UserRole.user_id == user.id))
+    for code in cleaned:
+        db.add(UserRole(user_id=user.id, role_id=found[code]))
+
+
+def _set_team(db: Session, user: User, team_id: uuid.UUID | None) -> None:
+    if team_id is not None and db.get(Team, team_id) is None:
+        raise validation_error(
+            "The team does not exist.",
+            fields=[{"field": "team_id", "message": "Choose an existing team."}],
+        )
+    db.execute(delete(TeamMember).where(TeamMember.user_id == user.id))
+    if team_id is not None:
+        db.add(TeamMember(team_id=team_id, user_id=user.id))
+
+
+def _validate_manager(db: Session, manager_user_id: uuid.UUID | None) -> None:
+    if manager_user_id is None:
+        return
+    manager = db.get(User, manager_user_id)
+    if manager is None or manager.status != UserStatus.ACTIVE:
+        raise validation_error(
+            "The manager is not available.",
+            fields=[
+                {
+                    "field": "manager_user_id",
+                    "message": "Choose an active user as the team manager.",
+                }
+            ],
+        )
+
+
+def _unique_email(db: Session, email: str | None, *, exclude: uuid.UUID | None) -> str | None:
+    value = (email or "").strip() or None
+    if value is None:
+        return None
+    stmt = select(User).where(func.lower(User.email) == value.casefold())
+    if exclude is not None:
+        stmt = stmt.where(User.id != exclude)
+    if db.scalar(stmt) is not None:
+        raise conflict(
+            "EMAIL_EXISTS",
+            "A user with this email already exists.",
+            allowed_actions=["resolve_user"],
+        )
+    return value
+
+
+def _unique_employee_code(
+    db: Session, employee_code: str | None, *, exclude: uuid.UUID | None
+) -> str | None:
+    value = (employee_code or "").strip() or None
+    if value is None:
+        return None
+    stmt = select(User).where(User.employee_code == value)
+    if exclude is not None:
+        stmt = stmt.where(User.id != exclude)
+    if db.scalar(stmt) is not None:
+        raise conflict(
+            "EMPLOYEE_CODE_EXISTS",
+            "A user with this employee code already exists.",
+            allowed_actions=["resolve_user"],
+        )
+    return value
+
+
+def create_user_admin(
+    db: Session,
+    *,
+    phone: str,
+    name: str,
+    email: str | None,
+    employee_code: str | None,
+    status: str,
+    roles: list[str] | None,
+    team_id: uuid.UUID | None,
+    actor: User,
+    request_id: str | None = None,
+) -> User:
+    try:
+        normalized = normalize_phone(phone)
+    except ValueError as exc:
+        raise validation_error(
+            "Phone number is not valid.",
+            fields=[{"field": "phone", "message": str(exc)}],
+            allowed_actions=["correct_phone"],
+        ) from exc
+    if get_user_by_phone(db, normalized) is not None:
+        raise conflict(
+            "USER_ALREADY_REGISTERED",
+            "A user with this phone number already exists.",
+            allowed_actions=["resolve_user"],
+        )
+    clean_name = " ".join(name.split()).strip()
+    if not clean_name:
+        raise validation_error(
+            "Enter the user name.",
+            fields=[{"field": "name", "message": "Enter the user name."}],
+        )
+    email_value = _unique_email(db, email, exclude=None)
+    code_value = _unique_employee_code(db, employee_code, exclude=None)
+    if status not in {item.value for item in UserStatus}:
+        raise validation_error(
+            "Unknown user status.",
+            fields=[{"field": "status", "message": "Use active, suspended or pending_verification."}],
+        )
+
+    user = User(
+        phone=normalized,
+        name=clean_name,
+        email=email_value,
+        employee_code=code_value,
+        status=UserStatus(status),
+    )
+    db.add(user)
+    db.flush()
+    _set_roles(db, user, roles or [RoleCode.FIELD_VISITOR.value])
+    _set_team(db, user, team_id)
+
+    from app.services import audit
+
+    audit.record(
+        db,
+        entity="user",
+        entity_id=user.id,
+        action="user.created",
+        actor_user_id=actor.id,
+        after=admin_user(db, user),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def update_user_admin(
+    db: Session,
+    user_id: uuid.UUID,
+    payload,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> User:
+    user = db.get(User, user_id)
+    if user is None:
+        raise not_found("User")
+    data = payload.model_dump(exclude_unset=True)
+    if user.id == actor.id and ({"roles", "status"} & set(data)):
+        raise forbidden("You cannot change your own roles or status.")
+
+    before = admin_user(db, user)
+    if "name" in data:
+        name = " ".join((data["name"] or "").split()).strip()
+        if not name:
+            raise validation_error(
+                "Enter the user name.",
+                fields=[{"field": "name", "message": "Enter the user name."}],
+            )
+        user.name = name
+    if "email" in data:
+        user.email = _unique_email(db, data["email"], exclude=user.id)
+    if "employee_code" in data:
+        user.employee_code = _unique_employee_code(
+            db, data["employee_code"], exclude=user.id
+        )
+    if "status" in data:
+        user.status = UserStatus(data["status"])
+    if "roles" in data:
+        _set_roles(db, user, data["roles"])
+    if "team_id" in data:
+        _set_team(db, user, data["team_id"])
+    db.flush()
+
+    from app.services import audit
+
+    audit.record(
+        db,
+        entity="user",
+        entity_id=user.id,
+        action="user.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after=admin_user(db, user),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def admin_team(db: Session, team: Team) -> dict[str, object]:
+    manager = db.get(User, team.manager_user_id) if team.manager_user_id else None
+    member_count = db.scalar(
+        select(func.count()).select_from(TeamMember).where(TeamMember.team_id == team.id)
+    )
+    return {
+        "id": team.id,
+        "name": team.name,
+        "manager_user_id": team.manager_user_id,
+        "manager_name": manager.name if manager is not None else None,
+        "member_count": int(member_count or 0),
+    }
+
+
+def list_teams_admin(db: Session, *, limit: int = 200) -> list[dict[str, object]]:
+    rows = db.scalars(select(Team).order_by(Team.name).limit(limit)).all()
+    return [admin_team(db, row) for row in rows]
+
+
+def create_team_admin(
+    db: Session,
+    *,
+    name: str,
+    manager_user_id: uuid.UUID | None,
+    actor: User,
+    request_id: str | None = None,
+) -> Team:
+    clean_name = " ".join(name.split()).strip()
+    if not clean_name:
+        raise validation_error(
+            "Enter the team name.",
+            fields=[{"field": "name", "message": "Enter the team name."}],
+        )
+    _validate_manager(db, manager_user_id)
+    team = Team(name=clean_name, manager_user_id=manager_user_id)
+    db.add(team)
+    db.flush()
+
+    from app.services import audit
+
+    audit.record(
+        db,
+        entity="team",
+        entity_id=team.id,
+        action="team.created",
+        actor_user_id=actor.id,
+        after=admin_team(db, team),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(team)
+    return team
+
+
+def update_team_admin(
+    db: Session,
+    team_id: uuid.UUID,
+    payload,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> Team:
+    team = db.get(Team, team_id)
+    if team is None:
+        raise not_found("Team")
+    before = admin_team(db, team)
+    data = payload.model_dump(exclude_unset=True)
+    if "name" in data:
+        name = " ".join((data["name"] or "").split()).strip()
+        if not name:
+            raise validation_error(
+                "Enter the team name.",
+                fields=[{"field": "name", "message": "Enter the team name."}],
+            )
+        team.name = name
+    if "manager_user_id" in data:
+        _validate_manager(db, data["manager_user_id"])
+        team.manager_user_id = data["manager_user_id"]
+    db.flush()
+
+    from app.services import audit
+
+    audit.record(
+        db,
+        entity="team",
+        entity_id=team.id,
+        action="team.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after=admin_team(db, team),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(team)
+    return team

@@ -5,6 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    CHAR,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -70,6 +71,7 @@ class Material(TimestampMixin, Base):
     __tablename__ = "materials"
     # US-003: canonical barcode is unique when present (partial index; parts
     # without a barcode are unaffected).
+    # MM-B / D-05: a part number is unique when present (MOD-03 INV-01).
     __table_args__ = (
         Index(
             "ix_materials_barcode_canonical",
@@ -78,11 +80,23 @@ class Material(TimestampMixin, Base):
             sqlite_where=text("barcode IS NOT NULL"),
             postgresql_where=text("barcode IS NOT NULL"),
         ),
+        Index(
+            "ix_materials_part_number_unique",
+            "part_number",
+            unique=True,
+            sqlite_where=text("part_number IS NOT NULL"),
+            postgresql_where=text("part_number IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "minimum_level IS NULL OR minimum_level >= 0",
+            name="ck_materials_minimum_level_non_negative",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     unit: Mapped[str] = mapped_column(String(20), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     default_location_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -98,6 +112,16 @@ class Material(TimestampMixin, Base):
     gst_rate_bp: Mapped[int | None] = mapped_column(Integer, nullable=True)
     part_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
     barcode: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # MM-B (DG-MM-03): material-level minimum stock threshold.
+    minimum_level: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    # MM-B/C (DG-MM-02): image bytes live in private object storage; only the
+    # key and integrity metadata are stored on the master row.
+    image_storage_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    image_mime: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    image_sha256: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
+    image_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # US-004: serialised parts require a serial on every non-adjustment move.
     serialised: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # R-04: the FK is authoritative; the legacy string is a fallback only.
@@ -113,6 +137,12 @@ class InventoryTransaction(TimestampMixin, Base):
         CheckConstraint(
             "quantity <> 0 AND (quantity > 0 OR transaction_type = 'adjustment')",
             name="ck_inventory_quantity_positive",
+        ),
+        # DG-MM-01: the condition of the stock being moved. Legacy rows are
+        # backfilled by type/sign in migration 0026.
+        CheckConstraint(
+            "condition IN ('new', 'used')",
+            name="ck_inventory_txn_condition",
         ),
         # US-004: a used serial is unique within a centre. Returned/replaced
         # rows are exempt so a failed part can be replaced and re-stocked.
@@ -142,6 +172,9 @@ class InventoryTransaction(TimestampMixin, Base):
     transaction_type: Mapped[InventoryTxnType] = mapped_column(
         _enum(InventoryTxnType, "inventory_txn_type", 20), nullable=False
     )
+    # DG-MM-01: new vs used/collected stock. `new_quantity` is net new stock;
+    # `used_quantity` is the used/collected flow (see services/inventory.py).
+    condition: Mapped[str] = mapped_column(String(10), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
     unit: Mapped[str] = mapped_column(String(20), nullable=False)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)

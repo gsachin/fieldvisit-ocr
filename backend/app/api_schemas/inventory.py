@@ -48,6 +48,7 @@ class MaterialOut(BaseModel):
     id: UUID
     code: str
     name: str
+    description: str | None = None
     unit: str
     active: bool
     default_stock_location: str | None = None
@@ -58,7 +59,11 @@ class MaterialOut(BaseModel):
     gst_rate_bp: int | None = None
     part_number: str | None = None
     barcode: str | None = None
+    # MM-B: material-level minimum stock threshold (DG-MM-03).
+    minimum_level: float | None = None
     serialised: bool = False
+    # Derived from image_storage_key; storage keys never leave the service.
+    has_image: bool = False
 
 
 class MaterialCreate(BaseModel):
@@ -66,6 +71,7 @@ class MaterialCreate(BaseModel):
 
     code: str = Field(min_length=1, max_length=80)
     name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
     unit: str = Field(min_length=1, max_length=20)
     active: bool = True
     default_stock_location: str | None = Field(default=None, max_length=120)
@@ -76,6 +82,7 @@ class MaterialCreate(BaseModel):
     gst_rate_bp: int | None = Field(default=None, ge=0, le=10000)
     part_number: str | None = Field(default=None, max_length=80)
     barcode: str | None = Field(default=None, max_length=80)
+    minimum_level: float | None = Field(default=None, ge=0)
     serialised: bool = False
 
 
@@ -93,6 +100,7 @@ class MaterialUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
     unit: str | None = Field(default=None, min_length=1, max_length=20)
     active: bool | None = None
     default_stock_location: str | None = Field(default=None, max_length=120)
@@ -103,6 +111,7 @@ class MaterialUpdate(BaseModel):
     gst_rate_bp: int | None = Field(default=None, ge=0, le=10000)
     part_number: str | None = Field(default=None, max_length=80)
     barcode: str | None = Field(default=None, max_length=80)
+    minimum_level: float | None = Field(default=None, ge=0)
     serialised: bool | None = None
 
     @model_validator(mode="after")
@@ -133,6 +142,10 @@ class MaterialTxnCreate(BaseModel):
 
     material_id: UUID
     transaction_type: InventoryTxnType
+    # DG-MM-01: explicit stock condition. Omitted, the service derives it by
+    # type/sign (used/damaged/replaced -> used; returned/positive adjustment
+    # -> new; negative adjustment -> used) so existing clients keep working.
+    condition: Literal["new", "used"] | None = None
     # Defect #32 (BR-15): adjustments may decrease stock. The magnitude stays
     # positive; direction carries the sign (decrease is stored signed).
     direction: Literal["increase", "decrease"] = "increase"
@@ -187,6 +200,7 @@ class MaterialTxnOut(BaseModel):
     material_code: str | None = None
     material_name: str | None = None
     transaction_type: str
+    condition: str
     quantity: float
     unit: str
     reason: str | None = None
@@ -274,6 +288,9 @@ class MaterialWithAvailability(BaseModel):
     default_stock_location: str | None = None
     default_location_id: UUID | None = None
     serialised: bool = False
+    # MM-E: the barcode lookup also tells the client whether to request the
+    # private image endpoint (the storage key itself is never exposed).
+    has_image: bool = False
     price_visible: bool = False
     availability: list[AvailabilityOut] = Field(default_factory=list)
     availability_stale: bool = False

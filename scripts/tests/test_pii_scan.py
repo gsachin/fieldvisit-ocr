@@ -28,6 +28,15 @@ def test_example_email_is_allowed(tmp_path: Path) -> None:
     assert findings == []
 
 
+def test_sha256_digest_is_not_a_phone(tmp_path: Path) -> None:
+    path = tmp_path / "contract.yaml"
+    path.write_text(
+        "x-anita-source-sha256: "
+        "e4a3847ecdc81729a7997f0d7892391749a1d612885d39b5413a2aa6b2468866\n"
+    )
+    assert pii.scan_file(path, path.read_text()) == []
+
+
 def test_private_key_is_flagged(tmp_path: Path) -> None:
     path = tmp_path / "key.pem"
     path.write_text("-----BEGIN " + "PRIVATE KEY-----\nsecret\n")

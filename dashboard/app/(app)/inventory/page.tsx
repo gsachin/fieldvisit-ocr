@@ -7,11 +7,20 @@ import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
 import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, relativeAge, statusLabel } from "@/lib/format";
+import {
+  LEDGER_TRANSACTION_TYPES,
+  buildLedgerHref,
+  parseLedgerFilters,
+} from "@/lib/inventory-ledger";
 import type {
+  Centre,
+  CentreList,
   InventoryBalance,
   InventoryBalanceList,
   MaterialTransaction,
   MaterialTransactionList,
+  StockLocation,
+  StockLocationList,
 } from "@/domain/types";
 
 const DECIDED: Record<string, string> = {
@@ -24,27 +33,73 @@ export const dynamic = "force-dynamic";
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ decided?: string; error?: string }>;
+  searchParams: Promise<{
+    decided?: string;
+    error?: string;
+    type?: string;
+    location?: string;
+    centre?: string;
+    from?: string;
+    to?: string;
+    cursor?: string;
+  }>;
 }) {
   const session = await requireRole(INVENTORY_ROLES);
   const params = await searchParams;
+  const ledger = parseLedgerFilters({
+    type: params.type,
+    location: params.location,
+    centre: params.centre,
+    from: params.from,
+    to: params.to,
+    cursor: params.cursor,
+  });
 
   let pending: MaterialTransaction[] = [];
   let balances: InventoryBalance[] = [];
+  let ledgerItems: MaterialTransaction[] = [];
+  let ledgerNext: string | null = null;
+  let locations: StockLocation[] = [];
+  let centres: Centre[] = [];
   let error: string | null = null;
   try {
-    const [transactions, stock] = await Promise.all([
+    const ledgerRequest: Promise<MaterialTransactionList> = ledger.error
+      ? Promise.resolve({ items: [], next_cursor: null })
+      : apiGet<MaterialTransactionList>(
+          `/v1/inventory/transactions?${ledger.query}`,
+          session.phone,
+        );
+    const [transactions, stock, ledgerPage] = await Promise.all([
       apiGet<MaterialTransactionList>(
         "/v1/inventory/transactions?status=proposed&limit=100",
         session.phone,
       ),
       apiGet<InventoryBalanceList>("/v1/inventory/balances", session.phone),
+      ledgerRequest,
     ]);
     pending = transactions.items;
     balances = stock.items;
+    ledgerItems = ledgerPage.items;
+    ledgerNext = ledgerPage.next_cursor;
   } catch (err) {
     error =
       err instanceof Error ? err.message : "The inventory ledger could not load.";
+  }
+
+  // Filter options are best-effort: the ledger still renders without them.
+  try {
+    const [locationResponse, centreResponse] = await Promise.all([
+      apiGet<StockLocationList>(
+        "/v1/stock-locations?include_inactive=true",
+        session.phone,
+      ),
+      apiGet<CentreList>("/v1/centres?limit=200&status=active", session.phone),
+    ]);
+    locations = locationResponse.items;
+    centres = centreResponse.items;
+  } catch {
+    locations = [];
+    centres = [];
   }
 
   return (
@@ -56,6 +111,9 @@ export default async function InventoryPage({
           <>
             <Link className="inline-link" href="/inventory/locations">
               Locations
+            </Link>
+            <Link className="inline-link" href="/inventory/holds">
+              Holds
             </Link>
             <span>{pending.length}</span>
             <span className="meta-label">pending</span>
@@ -79,6 +137,11 @@ export default async function InventoryPage({
           <Link className="inline-link" href="/inventory">
             Retry
           </Link>
+        </div>
+      ) : null}
+      {ledger.error ? (
+        <div className="banner banner-error" role="alert">
+          {ledger.error}
         </div>
       ) : null}
 
@@ -134,6 +197,161 @@ export default async function InventoryPage({
               </Link>
             ))}
           </div>
+        )}
+      </Panel>
+
+      <Panel
+        title="Movement ledger"
+        aside={
+          <span className="panel-aside">
+            {ledgerItems.length} shown ·{" "}
+            {ledger.active ? "filtered" : "newest first"}
+          </span>
+        }
+      >
+        <form className="ledger-filters" action="/inventory" method="get">
+          <div className="field">
+            <label htmlFor="ledger-type">Movement</label>
+            <select id="ledger-type" name="type" defaultValue={ledger.filters.type}>
+              <option value="">All movements</option>
+              {LEDGER_TRANSACTION_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {statusLabel(type)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="ledger-location">Location</label>
+            <select
+              id="ledger-location"
+              name="location"
+              defaultValue={ledger.filters.location}
+            >
+              <option value="">All locations</option>
+              {locations.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {location.code} · {location.name}
+                  {location.active ? "" : " (inactive)"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="ledger-centre">Centre</label>
+            <select
+              id="ledger-centre"
+              name="centre"
+              defaultValue={ledger.filters.centre}
+            >
+              <option value="">All centres</option>
+              {centres.map((centre) => (
+                <option key={centre.id} value={centre.id}>
+                  {centre.centre_name}
+                  {centre.centre_code ? ` (${centre.centre_code})` : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="ledger-from">From (UTC)</label>
+            <input
+              id="ledger-from"
+              name="from"
+              type="date"
+              defaultValue={ledger.filters.from}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="ledger-to">To (UTC)</label>
+            <input
+              id="ledger-to"
+              name="to"
+              type="date"
+              defaultValue={ledger.filters.to}
+            />
+          </div>
+          <div className="ledger-actions">
+            <button className="btn btn-primary" type="submit">
+              Apply filters
+            </button>
+            {ledger.active ? (
+              <Link className="btn" href="/inventory">
+                Clear
+              </Link>
+            ) : null}
+          </div>
+        </form>
+
+        {ledgerItems.length === 0 ? (
+          <EmptyState
+            title={
+              ledger.active
+                ? "No movements match these filters"
+                : "No ledger movements yet"
+            }
+            body={
+              ledger.active
+                ? "Widen the date range or clear a filter to see more of the ledger."
+                : "Approved and proposed material movements appear here."
+            }
+          />
+        ) : (
+          <>
+            <div className="table movement-table">
+              <div className="table-head" aria-hidden="true">
+                <span>When</span>
+                <span>Material</span>
+                <span>Movement</span>
+                <span>Ticket</span>
+                <span>Status</span>
+                <span>Submitted by</span>
+              </div>
+              {ledgerItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/inventory/${item.id}`}
+                  className="table-row"
+                >
+                  <span>{formatDateTime(item.created_at)}</span>
+                  <span>
+                    <span className="table-title">
+                      {item.material_name ?? item.material_code ?? "Material"}
+                    </span>
+                    <span className="queue-sub">
+                      {item.material_code ?? "—"}
+                      {item.stock_location ? ` · ${item.stock_location}` : ""}
+                    </span>
+                  </span>
+                  <span>
+                    {statusLabel(item.transaction_type)} {item.quantity}{" "}
+                    {item.unit}
+                    {item.condition ? (
+                      <span className="queue-sub">
+                        {statusLabel(item.condition)} condition
+                      </span>
+                    ) : null}
+                  </span>
+                  <span>{item.ticket_code ?? "No ticket"}</span>
+                  <span>
+                    <StatusPill status={item.status} />
+                  </span>
+                  <span>{item.submitted_by_name ?? "Unknown"}</span>
+                </Link>
+              ))}
+            </div>
+            {ledgerNext ? (
+              <div className="ledger-pager">
+                <span className="muted">Newest first</span>
+                <Link
+                  className="btn"
+                  href={buildLedgerHref(ledger.filters, ledgerNext)}
+                >
+                  Older movements
+                </Link>
+              </div>
+            ) : null}
+          </>
         )}
       </Panel>
 

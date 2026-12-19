@@ -18,18 +18,31 @@ export const dynamic = "force-dynamic";
 export default async function InventoryLocationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string; updated?: string; error?: string }>;
+  searchParams: Promise<{
+    created?: string;
+    updated?: string;
+    error?: string;
+    view?: string;
+  }>;
 }) {
   const session = await requireRole(INVENTORY_ROLES);
   const params = await searchParams;
+  const views = ["new_for_replacement", "used_collected"] as const;
+  const view = views.includes((params.view ?? "") as (typeof views)[number])
+    ? params.view
+    : undefined;
 
   let locations: StockLocation[] = [];
   let availability: Availability[] = [];
   let error: string | null = null;
   try {
+    const viewQuery = view ? `&view=${encodeURIComponent(view)}` : "";
     const [locationResponse, availabilityResponse] = await Promise.all([
       apiGet<StockLocationList>("/v1/stock-locations?include_inactive=true", session.phone),
-      apiGet<AvailabilityList>("/v1/inventory/availability?limit=200", session.phone),
+      apiGet<AvailabilityList>(
+        `/v1/inventory/availability?limit=200${viewQuery}`,
+        session.phone,
+      ),
     ]);
     locations = locationResponse.items;
     availability = availabilityResponse.items;
@@ -169,16 +182,38 @@ export default async function InventoryLocationsPage({
 
       <Panel
         title="Availability"
-        aside={<span className="panel-aside">On hand − proposed − held</span>}
+        aside={
+          <span className="panel-aside">
+            <Link className="inline-link" href="/inventory/locations">
+              All
+            </Link>
+            {" · "}
+            <Link
+              className="inline-link"
+              href="/inventory/locations?view=new_for_replacement"
+            >
+              New
+            </Link>
+            {" · "}
+            <Link
+              className="inline-link"
+              href="/inventory/locations?view=used_collected"
+            >
+              Used/collected
+            </Link>
+          </span>
+        }
       >
         {availability.length === 0 ? (
           <p className="muted">No ledger activity yet.</p>
         ) : (
-          <div className="ledger">
+          <div className="ledger availability-ledger">
             <div className="ledger-head" aria-hidden="true">
               <span>Material</span>
               <span>Location</span>
               <span>On hand</span>
+              <span>New</span>
+              <span>Used/collected</span>
               <span>Held</span>
               <span>Available</span>
             </div>
@@ -195,6 +230,8 @@ export default async function InventoryLocationsPage({
                 <span className="mono">
                   {item.on_hand} {item.unit}
                 </span>
+                <span className="mono">{item.new_quantity}</span>
+                <span className="mono">{item.used_collected_quantity}</span>
                 <span className="mono">{item.held}</span>
                 <span className="mono">{item.available}</span>
               </div>

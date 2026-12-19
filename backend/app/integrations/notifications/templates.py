@@ -93,6 +93,15 @@ MESSAGE_TEMPLATES: dict[str, str] = {
     "centre_contact_verified": (
         "Anita Medical: this number is now the verified contact for your centre."
     ),
+    # FR-021a: queue coverage for intake and owner-verification outcomes.
+    "submission_received": (
+        "Anita Medical: we received your {kind} submission and the team will "
+        "review it shortly."
+    ),
+    "verification_failed": (
+        "Anita Medical: the owner code for ticket {ticket_code} did not match. "
+        "Try again or issue a new code."
+    ),
 }
 
 # Templates whose payload carries a one-time code in outbox ciphertext. Ticket

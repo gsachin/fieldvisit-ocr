@@ -492,6 +492,13 @@ private fun MatchRow(candidate: MatchCandidate) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        candidate.centreCode?.let {
+            Text(
+                text = "Code: $it",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (candidate.reasons.isNotEmpty()) {
             Text(
                 text = candidate.reasons.joinToString(", "),

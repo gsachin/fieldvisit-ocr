@@ -1,4 +1,4 @@
-> **Lens:** PO + TPO · **Decided by:** PO (scope/budget), TPO (readiness), Architect (ADRs), Business owner (funding) · **Inputs:** `10-delivery-plan.md`, `11-immediate-next-actions.md`, `13-m0-decision-pack.md`, `14-gate0-evidence-runbook.md`, `16-team-budget-raci.md`, `20-ia15-pilot-uat-plan.md`, `plan-state.md` · **M1 date:** **2026-12-22** · **Status:** READY FOR REVIEW — decisions not signed
+> **Lens:** PO + TPO · **Decided by:** PO (scope/budget), TPO (readiness), Architect (ADRs), Business owner (funding) · **Inputs:** `10-delivery-plan.md`, `11-immediate-next-actions.md`, `13-m0-decision-pack.md`, `14-gate0-evidence-runbook.md`, `16-team-budget-raci.md`, `20-ia15-pilot-uat-plan.md`, `plan-state.md` · **M1 date:** **2026-12-22** · **Status:** READY FOR REVIEW — OQ-08/OQ-ERP-01 recorded 2026-12-13; Gate 0, ADRs, budget and pilot plan still open
 
 # M1 Readiness Review — Proceed / Re-baseline / Fallback
 
@@ -19,9 +19,9 @@ M1 is the gate between planning and the 2027-01-04 start. It answers four questi
 |---|---|---|---|
 | IA-01 test hermeticity | **Done** | `conftest.py`; **316** backend tests pass without `.env` (2026-12-13, see §2.1) | None |
 | IA-02 Windows path bug | **Done** | `.as_posix()` validators; checks pass Windows/Linux | None |
-| IA-03 OQ-08 SoR | **Draft** | `13-m0-decision-pack.md` | PO + Finance signature |
-| IA-04 D-06 billing | **Draft** | `13-m0-decision-pack.md` | Business owner + Finance signature |
-| IA-05 OQ-ERP-01 estate | **Draft** | `13-m0-decision-pack.md` §3 | Anita IT/Finance answers |
+| IA-03 OQ-08 SoR | **Done 2026-12-13** | `13-m0-decision-pack.md` §1/§4 — Option A signed | None; ERP scope still bounded by D-06 |
+| IA-04 D-06 billing | **Done 2026-11-27** | `architecture/decision_log.json` D-06 | None; billing stays out |
+| IA-05 OQ-ERP-01 estate | **Answered 2026-12-13** | `13-m0-decision-pack.md` §3 — ERPNext | Version/modules/API/auth/sandbox/hosting/GSP inputs |
 | IA-06 Gate 0 evidence | **Runbook ready** | `14-gate0-evidence-runbook.md` | Cloud execution + re-score |
 | IA-07 platform ADRs | **Proposed** | `docs/sdlc/adr/` ADR-015…021 | ARB sign-off |
 | IA-08 OpenAPI security | **Done** | 12/12 contracts, snapshot/registry, tests | None |
@@ -53,9 +53,9 @@ These figures are a **point-in-time capture** for T13. The maintained counts are
 
 | Decision | Owner | Evidence needed | If not decided |
 |---|---|---|---|
-| **OQ-08** system of record | PO + Finance | Signed §7.3 matrix | R1.2 data/ERP scope blocked; no extraction |
-| **D-06** billing/catalogue funding | Business owner + Finance | Decision-log entry | Billing out; ERP-CONN deferred |
-| **OQ-ERP-01** finance estate | Anita IT/Finance | Completed questionnaire | Option B/D cost remains unknown |
+| **OQ-08** system of record | PO + Finance | **Signed 2026-12-13 — Option A** (`13-m0-decision-pack.md` §4) | ERP scope remains bounded by D-06 |
+| **D-06** billing/catalogue funding | Business owner + Finance | **Signed 2026-11-27 — Option A; billing out** (`architecture/decision_log.json`) | ERP-CONN deferred while billing is out |
+| **OQ-ERP-01** finance estate | Anita IT/Finance | **Answered 2026-12-13 — ERPNext**; remaining questionnaire inputs for ERP-CONN | Target known; no code until billing is funded |
 | **ADR-015…021** | ARB | Signed/conditional ADRs | Platform foundation cannot start |
 | **Team/budget/RACI** | Business owner | Signed `16-team-budget-raci.md` | No funding gate → fallback |
 | **Pilot/UAT plan** | PO/QA/Finance/Security | Signed `20-ia15-pilot-uat-plan.md` | Pilot not scheduled |
@@ -78,7 +78,7 @@ Current: **60% — NO-GO**; re-entry **NOT READY** (3 met, 2 open). The open cri
 
 | ID | Blocker | Owner | Due | Impact |
 |---|---|---|---|---|
-| B-01 | OQ-08/D-06/OQ-ERP-01 unsigned | PO/Finance/IT | 2026-12-11 | R1.2 scope and ERP path |
+| B-01 | ~~OQ-08/D-06/OQ-ERP-01 unsigned~~ — **resolved 2026-12-13** (OQ-08 A; OQ-ERP-01 ERPNext; D-06 A signed 2026-11-27) | PO/Finance/IT | 2026-12-13 | No M0 blocker; billing remains out of committed scope |
 | B-02 | Gate 0 staging/restore/re-score open | SRE/TPO | 2026-12-18 → 12-22 | Production/pilot blocked |
 | B-03 | ADRs not ARB-approved | Architect | 2026-12-18 | Platform foundation blocked |
 | B-04 | Team/budget/RACI not signed | Business owner | 2026-12-18 | No start; fallback |
@@ -111,7 +111,7 @@ Current: **60% — NO-GO**; re-entry **NOT READY** (3 met, 2 open). The open cri
 | Time | Item | Owner | Output |
 |---:|---|---|---|
 | 0–10 | Status and evidence index | TPO | Confirm pack |
-| 10–30 | OQ-08/D-06/OQ-ERP-01 | PO/Finance/IT | Signed decisions or re-baseline |
+| 10–30 | OQ-08/D-06/OQ-ERP-01 | PO/Finance/IT | Confirm recorded decisions; billing remains out |
 | 30–50 | Gate 0 evidence and re-score | SRE/TPO | GO / NO-GO with remediation |
 | 50–70 | ADRs 015–021 | Architect/ARB | Approved/conditional |
 | 70–90 | Team, budget, RACI | Business owner/Finance | Signed or fallback |
@@ -122,9 +122,9 @@ Current: **60% — NO-GO**; re-entry **NOT READY** (3 met, 2 open). The open cri
 
 | Item | Decision | Owner | Date | Conditions |
 |---|---|---|---|---|
-| OQ-08 | | | | |
-| D-06 | | | | |
-| OQ-ERP-01 | | | | |
+| OQ-08 | Option A — Anita operational SoR; external finance SoR | PO + Finance | 2026-12-13 | Delegated attestation `chat-attestation-2026-12-13-mm` |
+| D-06 | Option A — catalogue only; billing out of committed scope | Business owner + Finance | 2026-11-27 | See `architecture/decision_log.json` |
+| OQ-ERP-01 | ERPNext | Anita IT/Finance | 2026-12-13 | Remaining questionnaire inputs for ERP-CONN |
 | ADR-015…021 | | | | |
 | Team/budget/RACI | | | | |
 | Pilot/UAT plan | | | | |

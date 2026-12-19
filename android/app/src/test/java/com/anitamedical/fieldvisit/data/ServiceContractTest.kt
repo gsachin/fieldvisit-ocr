@@ -4,6 +4,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -155,5 +156,22 @@ class ServiceContractTest {
         assertEquals(28320L, po.valuePaise)
         assertEquals(0L, po.mismatchPaise)
         assertEquals("ABC•••4F", po.panMasked)
+    }
+
+    @Test
+    fun decodesMaterialImageFlagsWithSafeDefaults() {
+        val withImage = json.decodeFromString<MaterialOut>(
+            """{"id":"m-1","code":"P-1","name":"Filter","unit":"pcs","has_image":true}""",
+        )
+        val legacy = json.decodeFromString<MaterialOut>(
+            """{"id":"m-2","code":"P-2","name":"Legacy","unit":"pcs","future_field":1}""",
+        )
+        val lookup = json.decodeFromString<MaterialWithAvailability>(
+            """{"id":"m-1","code":"P-1","name":"Filter","unit":"pcs","has_image":true,"availability":[]}""",
+        )
+
+        assertTrue(withImage.hasImage)
+        assertFalse(legacy.hasImage)
+        assertTrue(lookup.hasImage)
     }
 }

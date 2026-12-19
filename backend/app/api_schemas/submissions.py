@@ -52,6 +52,7 @@ class AttachmentOut(BaseModel):
     id: UUID
     submission_id: UUID | None = None
     ticket_id: UUID | None = None
+    equipment_id: UUID | None = None
     kind: str
     mime: str
     size_bytes: int

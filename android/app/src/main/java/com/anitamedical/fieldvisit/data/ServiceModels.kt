@@ -35,6 +35,7 @@ data class EquipmentCreate(
     @SerialName("asset_ref") val assetRef: String? = null,
     @SerialName("install_date") val installDate: String? = null,
     @SerialName("warranty_until") val warrantyUntil: String? = null,
+    @SerialName("nameplate_attachment_id") val nameplateAttachmentId: String? = null,
 )
 
 @Serializable
@@ -51,6 +52,8 @@ data class EquipmentOut(
     val status: String = "active",
     @SerialName("install_date") val installDate: String? = null,
     @SerialName("warranty_until") val warrantyUntil: String? = null,
+    @SerialName("nameplate_attachment_id") val nameplateAttachmentId: String? = null,
+    @SerialName("model_review_state") val modelReviewState: String = "not_required",
     @SerialName("created_at") val createdAt: String = "",
 ) {
     fun label(): String =
@@ -205,6 +208,8 @@ data class MaterialOut(
     @SerialName("gst_rate_bp") val gstRateBp: Int? = null,
     @SerialName("part_number") val partNumber: String? = null,
     val barcode: String? = null,
+    // MM-E: absent from older responses; default false keeps the placeholder.
+    @SerialName("has_image") val hasImage: Boolean = false,
 )
 
 @Serializable
@@ -250,6 +255,7 @@ data class MaterialWithAvailability(
     @SerialName("default_stock_location") val defaultStockLocation: String? = null,
     @SerialName("default_location_id") val defaultLocationId: String? = null,
     val serialised: Boolean = false,
+    @SerialName("has_image") val hasImage: Boolean = false,
     @SerialName("price_visible") val priceVisible: Boolean = false,
     val availability: List<AvailabilityOut> = emptyList(),
     @SerialName("availability_stale") val availabilityStale: Boolean = false,
@@ -264,6 +270,7 @@ data class MaterialList(
 data class MaterialTxnCreate(
     @SerialName("material_id") val materialId: String,
     @SerialName("transaction_type") val transactionType: String,
+    val condition: String? = null,
     val direction: String = "increase",
     val quantity: Double,
     val unit: String? = null,
@@ -281,6 +288,7 @@ data class MaterialTxnOut(
     @SerialName("material_code") val materialCode: String? = null,
     @SerialName("material_name") val materialName: String? = null,
     @SerialName("transaction_type") val transactionType: String = "used",
+    val condition: String? = null,
     val quantity: Double = 0.0,
     val unit: String = "",
     val reason: String? = null,

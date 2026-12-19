@@ -1,6 +1,8 @@
 package com.anitamedical.fieldvisit.ui.inventory
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.anitamedical.fieldvisit.AnitaApp
@@ -8,9 +10,12 @@ import com.anitamedical.fieldvisit.data.MaterialOut
 import com.anitamedical.fieldvisit.data.MaterialTxnOut
 import com.anitamedical.fieldvisit.data.MaterialWithAvailability
 import com.anitamedical.fieldvisit.util.userMessage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
 data class MaterialSearchUiState(
@@ -34,6 +39,12 @@ data class MaterialSubmitUiState(
     val error: String? = null,
 )
 
+data class MaterialImageUiState(
+    val loading: Boolean = false,
+    val bitmap: Bitmap? = null,
+    val absent: Boolean = false,
+)
+
 class MaterialViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = (application as AnitaApp).container.fieldRepository
 
@@ -45,6 +56,32 @@ class MaterialViewModel(application: Application) : AndroidViewModel(application
 
     private val _submit = MutableStateFlow(MaterialSubmitUiState())
     val submit = _submit.asStateFlow()
+
+    private val _images = MutableStateFlow<Map<String, MaterialImageUiState>>(emptyMap())
+    val images = _images.asStateFlow()
+
+    /**
+     * Load a private material image once; the repository validates the cache
+     * with the server ETag (SHA-256). A missing image or a failed decode is
+     * shown as the placeholder, never as an error banner.
+     */
+    fun loadImage(materialId: String) {
+        if (materialId.isBlank() || _images.value.containsKey(materialId)) return
+        _images.update { it + (materialId to MaterialImageUiState(loading = true)) }
+        viewModelScope.launch {
+            val bytes = runCatching { repository.materialImage(materialId) }.getOrNull()
+            val bitmap = bytes?.let {
+                withContext(Dispatchers.Default) {
+                    BitmapFactory.decodeByteArray(it, 0, it.size)
+                }
+            }
+            val state = MaterialImageUiState(
+                bitmap = bitmap,
+                absent = bytes == null || bitmap == null,
+            )
+            _images.update { it + (materialId to state) }
+        }
+    }
 
     fun lookupBarcode(raw: String) {
         val code = barcodeValue(raw)
@@ -138,5 +175,6 @@ class MaterialViewModel(application: Application) : AndroidViewModel(application
         _search.value = MaterialSearchUiState()
         _lookup.value = BarcodeLookupUiState()
         _submit.value = MaterialSubmitUiState()
+        _images.value = emptyMap()
     }
 }

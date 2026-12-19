@@ -125,6 +125,9 @@ def add_material(
     quantity: float = 1,
     key: str,
     evidence_attachment_id: str | None = None,
+    condition: str | None = None,
+    location_id: str | None = None,
+    direction: str | None = None,
 ):
     body: dict[str, Any] = {
         "material_id": material_id,
@@ -132,8 +135,14 @@ def add_material(
         "quantity": quantity,
         "reason": "Used during the visit",
     }
+    if direction is not None:
+        body["direction"] = direction
     if evidence_attachment_id is not None:
         body["evidence_attachment_id"] = evidence_attachment_id
+    if condition is not None:
+        body["condition"] = condition
+    if location_id is not None:
+        body["location_id"] = location_id
     return client.post(
         f"/v1/tickets/{ticket_id}/materials",
         json=body,

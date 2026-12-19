@@ -6,10 +6,21 @@ import com.anitamedical.fieldvisit.data.MaterialTxnCreate
 fun barcodeValue(raw: String?): String? =
     raw?.trim()?.takeIf { it.isNotBlank() }
 
+/** DG-MM-01 default condition for a movement type/direction. */
+fun defaultCondition(
+    transactionType: String,
+    direction: String = "increase",
+): String = when {
+    transactionType in setOf("used", "damaged", "replaced") -> "used"
+    transactionType == "adjustment" && direction == "decrease" -> "used"
+    else -> "new"
+}
+
 data class MaterialForm(
     val selected: MaterialOut? = null,
     val quantity: String = "",
     val transactionType: String = "used",
+    val condition: String = defaultCondition("used"),
     val direction: String = "increase",
     val reason: String = "",
     val evidencePath: String? = null,
@@ -35,6 +46,7 @@ data class MaterialForm(
         return MaterialTxnCreate(
             materialId = material.id,
             transactionType = transactionType,
+            condition = condition,
             direction = direction,
             quantity = value,
             unit = material.unit,

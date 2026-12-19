@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: b7fae94e9fa2b343705578e99744818b39f6432f78ec3ac8bae0ed04c9f7029a
+  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
 paths:
   /v1/address/resolve:
     post:
@@ -54,6 +54,20 @@ paths:
       summary: Resolve Address
       tags:
       - addresses
+  /v1/admin/config:
+    get:
+      description: 'Read-only configuration surface (FR-036d Option B: env stays authoritative).'
+      operationId: get_admin_config_v1_admin_config_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminConfigOut'
+          description: Successful Response
+      summary: Get Admin Config
+      tags:
+      - masters
   /v1/centres:
     get:
       operationId: list_centres_v1_centres_get
@@ -502,6 +516,15 @@ paths:
           - type: string
           - type: 'null'
           title: Cursor
+      - in: query
+        name: model_review_state
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Model Review State
       responses:
         '200':
           content:
@@ -596,6 +619,39 @@ paths:
       summary: Get Equipment History
       tags:
       - masters
+  /v1/equipment/{equipment_id}/model-review:
+    post:
+      operationId: review_equipment_model_v1_equipment__equipment_id__model_review_post
+      parameters:
+      - in: path
+        name: equipment_id
+        required: true
+        schema:
+          format: uuid
+          title: Equipment Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelReviewRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EquipmentOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Review Equipment Model
+      tags:
+      - masters
   /v1/models:
     get:
       operationId: list_models_v1_models_get
@@ -668,9 +724,50 @@ paths:
       summary: Create Model
       tags:
       - masters
+  /v1/models/{model_id}:
+    patch:
+      operationId: update_model_v1_models__model_id__patch
+      parameters:
+      - in: path
+        name: model_id
+        required: true
+        schema:
+          format: uuid
+          title: Model Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelUpdate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Model
+      tags:
+      - masters
   /v1/service-types:
     get:
       operationId: list_service_types_v1_service_types_get
+      parameters:
+      - in: query
+        name: include_inactive
+        required: false
+        schema:
+          default: false
+          title: Include Inactive
+          type: boolean
       responses:
         '200':
           content:
@@ -681,7 +778,70 @@ paths:
                 title: Response List Service Types V1 Service Types Get
                 type: array
           description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
       summary: List Service Types
+      tags:
+      - masters
+    post:
+      operationId: create_service_type_v1_service_types_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceTypeCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTypeOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Service Type
+      tags:
+      - masters
+  /v1/service-types/{service_type_id}:
+    patch:
+      operationId: update_service_type_v1_service_types__service_type_id__patch
+      parameters:
+      - in: path
+        name: service_type_id
+        required: true
+        schema:
+          format: uuid
+          title: Service Type Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceTypeUpdate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTypeOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Service Type
       tags:
       - masters
 components:
@@ -781,6 +941,29 @@ components:
       - source
       - verification_status
       title: AddressResolveResponse
+      type: object
+    AdminConfigOut:
+      description: Read-only view of the environment-backed configuration (FR-036d, Option B).
+      properties:
+        mandatory_centre_fields:
+          items:
+            type: string
+          title: Mandatory Centre Fields
+          type: array
+        notification_template_keys:
+          items:
+            type: string
+          title: Notification Template Keys
+          type: array
+        runtime_editable:
+          default: false
+          title: Runtime Editable
+          type: boolean
+        source:
+          default: environment
+          title: Source
+          type: string
+      title: AdminConfigOut
       type: object
     CentreAddressOut:
       properties:
@@ -1171,6 +1354,12 @@ components:
             type: string
           - type: 'null'
           title: Model Text
+        nameplate_attachment_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Nameplate Attachment Id
         serial_number:
           anyOf:
           - maxLength: 120
@@ -1268,11 +1457,37 @@ components:
           - type: string
           - type: 'null'
           title: Model Name
+        model_review_note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Review Note
+        model_review_state:
+          title: Model Review State
+          type: string
+        model_reviewed_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Model Reviewed At
+        model_reviewed_by:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Model Reviewed By
         model_text:
           anyOf:
           - type: string
           - type: 'null'
           title: Model Text
+        nameplate_attachment_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Nameplate Attachment Id
         serial_number:
           anyOf:
           - type: string
@@ -1291,6 +1506,7 @@ components:
       - id
       - centre_id
       - status
+      - model_review_state
       - created_at
       title: EquipmentOut
       type: object
@@ -1310,6 +1526,11 @@ components:
           - type: string
           - type: 'null'
           title: Address
+        centre_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Code
         centre_id:
           format: uuid
           title: Centre Id
@@ -1345,6 +1566,12 @@ components:
             type: string
           - type: 'null'
           title: Address Text
+        centre_code:
+          anyOf:
+          - maxLength: 60
+            type: string
+          - type: 'null'
+          title: Centre Code
         centre_name:
           anyOf:
           - maxLength: 200
@@ -1476,6 +1703,72 @@ components:
       - active
       - website_published
       title: ModelOut
+      type: object
+    ModelReviewRequest:
+      additionalProperties: false
+      properties:
+        decision:
+          enum:
+          - link
+          - approve_text
+          - reject
+          title: Decision
+          type: string
+        model_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Model Id
+        note:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Note
+      required:
+      - decision
+      title: ModelReviewRequest
+      type: object
+    ModelUpdate:
+      additionalProperties: false
+      description: Allow-listed model edits; ``product_code`` is immutable.
+      properties:
+        active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+        brand:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: Brand
+        family:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: Family
+        name:
+          anyOf:
+          - maxLength: 200
+            minLength: 1
+            type: string
+          - type: 'null'
+          title: Name
+        public_description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Public Description
+        website_published:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Website Published
+      title: ModelUpdate
       type: object
     ProposalAddress:
       additionalProperties: false
@@ -1736,8 +2029,40 @@ components:
       - created_at
       title: ProposalOut
       type: object
+    ServiceTypeCreate:
+      additionalProperties: false
+      properties:
+        checklist:
+          items:
+            type: string
+          maxItems: 50
+          title: Checklist
+          type: array
+        code:
+          maxLength: 40
+          minLength: 2
+          title: Code
+          type: string
+        label:
+          maxLength: 120
+          minLength: 2
+          title: Label
+          type: string
+        requires_approval:
+          default: true
+          title: Requires Approval
+          type: boolean
+      required:
+      - code
+      - label
+      title: ServiceTypeCreate
+      type: object
     ServiceTypeOut:
       properties:
+        active:
+          default: true
+          title: Active
+          type: boolean
         checklist:
           items:
             type: string
@@ -1762,6 +2087,36 @@ components:
       - label
       - requires_approval
       title: ServiceTypeOut
+      type: object
+    ServiceTypeUpdate:
+      additionalProperties: false
+      properties:
+        active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+        checklist:
+          anyOf:
+          - items:
+              type: string
+            maxItems: 50
+            type: array
+          - type: 'null'
+          title: Checklist
+        label:
+          anyOf:
+          - maxLength: 120
+            minLength: 2
+            type: string
+          - type: 'null'
+          title: Label
+        requires_approval:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Requires Approval
+      title: ServiceTypeUpdate
       type: object
     UpdateRequestCreate:
       additionalProperties: false

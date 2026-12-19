@@ -1,16 +1,39 @@
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Any
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.errors import conflict, not_found, validation_error
-from app.db.models import Centre, Equipment, EquipmentModel, ServiceType, User
-from app.api_schemas.masters import EquipmentCreate, ModelCreate
+from app.api.errors import conflict, forbidden, not_found, validation_error
+from app.db.base import utcnow
+from app.db.models.enums import AttachmentKind, ModelReviewState
+from app.db.models import (
+    Attachment,
+    Centre,
+    Equipment,
+    EquipmentModel,
+    Role,
+    ServiceType,
+    Submission,
+    User,
+    UserRole,
+)
+from app.api_schemas.masters import (
+    EquipmentCreate,
+    ModelCreate,
+    ModelReviewRequest,
+    ModelUpdate,
+    ServiceTypeCreate,
+    ServiceTypeUpdate,
+)
 from app.services import audit
 from app.services.pagination import decode_cursor, encode_cursor
+
+# Roles that may link a nameplate photo uploaded by another user's submission.
+_NAMEPLATE_REVIEW_ROLES = {"master_data_admin", "system_admin"}
 
 
 def serialize_service_type(row: ServiceType) -> dict[str, Any]:
@@ -18,17 +41,19 @@ def serialize_service_type(row: ServiceType) -> dict[str, Any]:
         "id": row.id,
         "code": row.code,
         "label": row.label,
+        "active": row.active,
         "requires_approval": row.requires_approval,
         "checklist": list(row.checklist or []),
     }
 
 
-def list_service_types(db: Session) -> list[dict[str, Any]]:
-    rows = db.scalars(
-        select(ServiceType)
-        .where(ServiceType.active.is_(True))
-        .order_by(ServiceType.code)
-    ).all()
+def list_service_types(
+    db: Session, *, include_inactive: bool = False
+) -> list[dict[str, Any]]:
+    stmt = select(ServiceType).order_by(ServiceType.code)
+    if not include_inactive:
+        stmt = stmt.where(ServiceType.active.is_(True))
+    rows = db.scalars(stmt).all()
     return [serialize_service_type(row) for row in rows]
 
 
@@ -36,6 +61,139 @@ def get_service_type(db: Session, service_type_id: uuid.UUID) -> ServiceType:
     row = db.get(ServiceType, service_type_id)
     if row is None or not row.active:
         raise not_found("Service type")
+    return row
+
+
+_SERVICE_CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_]{1,39}$")
+
+
+def _service_code(value: str) -> str:
+    code = (
+        " ".join((value or "").split())
+        .strip()
+        .lower()
+        .replace("-", "_")
+        .replace(" ", "_")
+    )
+    if not _SERVICE_CODE_RE.match(code):
+        raise validation_error(
+            "The service code is not valid.",
+            fields=[
+                {
+                    "field": "code",
+                    "message": "Use 2-40 letters, digits or underscores.",
+                }
+            ],
+        )
+    return code
+
+
+def _service_checklist(values: list[str] | None) -> list[str]:
+    cleaned: list[str] = []
+    for item in values or []:
+        text = " ".join(str(item).split()).strip()
+        if not text:
+            continue
+        if len(text) > 200:
+            raise validation_error(
+                "A checklist item is too long.",
+                fields=[
+                    {
+                        "field": "checklist",
+                        "message": "Keep each item to 200 characters or fewer.",
+                    }
+                ],
+            )
+        if text not in cleaned:
+            cleaned.append(text)
+    return cleaned
+
+
+def create_service_type(
+    db: Session,
+    payload: ServiceTypeCreate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> ServiceType:
+    code = _service_code(payload.code)
+    existing = db.scalar(
+        select(ServiceType).where(func.lower(ServiceType.code) == code)
+    )
+    if existing is not None:
+        raise conflict(
+            "SERVICE_TYPE_ALREADY_EXISTS",
+            "A service type with this code already exists.",
+            allowed_actions=["edit_service_type"],
+        )
+    label = " ".join(payload.label.split()).strip()
+    if not label:
+        raise validation_error(
+            "Enter a service type label.",
+            fields=[{"field": "label", "message": "Enter a label."}],
+        )
+    row = ServiceType(
+        code=code,
+        label=label,
+        active=True,
+        requires_approval=payload.requires_approval,
+        checklist=_service_checklist(payload.checklist),
+    )
+    db.add(row)
+    db.flush()
+    audit.record(
+        db,
+        entity="service_type",
+        entity_id=row.id,
+        action="service_type.created",
+        actor_user_id=actor.id,
+        after=serialize_service_type(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def update_service_type(
+    db: Session,
+    service_type_id: uuid.UUID,
+    payload: ServiceTypeUpdate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> ServiceType:
+    row = db.get(ServiceType, service_type_id)
+    if row is None:
+        raise not_found("Service type")
+    before = serialize_service_type(row)
+    data = payload.model_dump(exclude_unset=True)
+    if "label" in data:
+        label = " ".join((data["label"] or "").split()).strip()
+        if not label:
+            raise validation_error(
+                "Enter a service type label.",
+                fields=[{"field": "label", "message": "Enter a label."}],
+            )
+        row.label = label
+    if "requires_approval" in data:
+        row.requires_approval = bool(data["requires_approval"])
+    if "active" in data:
+        row.active = bool(data["active"])
+    if "checklist" in data:
+        row.checklist = _service_checklist(data["checklist"])
+    audit.record(
+        db,
+        entity="service_type",
+        entity_id=row.id,
+        action="service_type.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after=serialize_service_type(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
     return row
 
 
@@ -123,6 +281,64 @@ def create_model(
     return row
 
 
+def update_model(
+    db: Session,
+    model_id: uuid.UUID,
+    payload: ModelUpdate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> EquipmentModel:
+    row = db.get(EquipmentModel, model_id)
+    if row is None:
+        raise not_found("Model")
+    before = serialize_model(row)
+    data = payload.model_dump(exclude_unset=True)
+
+    if "name" in data:
+        name = " ".join((data["name"] or "").split()).strip()
+        if not name:
+            raise validation_error(
+                "Enter the model name.",
+                fields=[{"field": "name", "message": "Enter the model name."}],
+            )
+        row.name = name
+    for field in ("brand", "family", "public_description"):
+        if field in data:
+            value = (data[field] or "").strip()
+            setattr(row, field, value or None)
+    if "active" in data:
+        row.active = bool(data["active"])
+    if "website_published" in data:
+        row.website_published = bool(data["website_published"])
+
+    audit.record(
+        db,
+        entity="model",
+        entity_id=row.id,
+        action="model.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after=serialize_model(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def _nameplate_attachment_id(db: Session, equipment_id: uuid.UUID) -> uuid.UUID | None:
+    return db.scalar(
+        select(Attachment.id)
+        .where(
+            Attachment.equipment_id == equipment_id,
+            Attachment.kind == AttachmentKind.SERIAL_PHOTO,
+        )
+        .order_by(Attachment.created_at.desc())
+        .limit(1)
+    )
+
+
 def serialize_equipment(db: Session, row: Equipment) -> dict[str, Any]:
     model = db.get(EquipmentModel, row.model_id) if row.model_id else None
     return {
@@ -138,6 +354,11 @@ def serialize_equipment(db: Session, row: Equipment) -> dict[str, Any]:
         "status": row.status,
         "install_date": row.install_date,
         "warranty_until": row.warranty_until,
+        "nameplate_attachment_id": _nameplate_attachment_id(db, row.id),
+        "model_review_state": row.model_review_state,
+        "model_review_note": row.model_review_note,
+        "model_reviewed_by": row.model_reviewed_by,
+        "model_reviewed_at": row.model_reviewed_at,
         "created_at": row.created_at,
     }
 
@@ -147,6 +368,55 @@ def get_equipment(db: Session, equipment_id: uuid.UUID) -> Equipment:
     if row is None:
         raise not_found("Equipment")
     return row
+
+
+def _resolve_nameplate_attachment(
+    db: Session, attachment_id: uuid.UUID, *, actor: User
+) -> Attachment:
+    attachment = db.get(Attachment, attachment_id)
+    if attachment is None:
+        raise validation_error(
+            "The nameplate photo was not found.",
+            fields=[
+                {
+                    "field": "nameplate_attachment_id",
+                    "message": "Upload the nameplate photo again.",
+                }
+            ],
+        )
+    if attachment.kind != AttachmentKind.SERIAL_PHOTO:
+        raise validation_error(
+            "This attachment is not a nameplate photo.",
+            fields=[
+                {
+                    "field": "nameplate_attachment_id",
+                    "message": "Choose the serial/nameplate photo.",
+                }
+            ],
+        )
+    if attachment.equipment_id is not None:
+        raise conflict(
+            "NAMEPLATE_ALREADY_LINKED",
+            "This nameplate photo is already linked to another equipment record.",
+            allowed_actions=["upload_another"],
+        )
+    owner_id = (
+        db.scalar(select(Submission.user_id).where(Submission.id == attachment.submission_id))
+        if attachment.submission_id is not None
+        else None
+    )
+    if owner_id != actor.id and not _has_nameplate_review_role(db, actor.id):
+        raise forbidden("The nameplate photo belongs to another user's submission.")
+    return attachment
+
+
+def _has_nameplate_review_role(db: Session, user_id: uuid.UUID) -> bool:
+    roles = db.scalars(
+        select(Role.code)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .where(UserRole.user_id == user_id)
+    ).all()
+    return bool(set(roles) & _NAMEPLATE_REVIEW_ROLES)
 
 
 def create_equipment(
@@ -203,6 +473,12 @@ def create_equipment(
                 allowed_actions=["open_existing", "correct_serial_number"],
             )
 
+    nameplate = (
+        _resolve_nameplate_attachment(db, payload.nameplate_attachment_id, actor=actor)
+        if payload.nameplate_attachment_id is not None
+        else None
+    )
+
     row = Equipment(
         centre_id=centre.id,
         make=(payload.make or (model.brand if model is not None else None) or "").strip()
@@ -212,11 +488,28 @@ def create_equipment(
         serial_number=serial_number,
         asset_ref=(payload.asset_ref or "").strip() or None,
         status="active",
+        model_review_state=(
+            ModelReviewState.NOT_REQUIRED.value
+            if model is not None
+            else ModelReviewState.PENDING.value
+        ),
         install_date=payload.install_date,
         warranty_until=payload.warranty_until,
     )
     db.add(row)
     db.flush()
+    if nameplate is not None:
+        nameplate.equipment_id = row.id
+        db.flush()
+        audit.record(
+            db,
+            entity="equipment",
+            entity_id=row.id,
+            action="equipment.nameplate_linked",
+            actor_user_id=actor.id,
+            after={"attachment_id": nameplate.id},
+            request_id=request_id,
+        )
     audit.record(
         db,
         entity="equipment",
@@ -238,12 +531,26 @@ def list_equipment(
     q: str | None,
     limit: int,
     cursor: str | None,
+    model_review_state: str | None = None,
 ) -> tuple[list[dict[str, Any]], str | None]:
     stmt = select(Equipment).order_by(
         Equipment.created_at.desc(), Equipment.id.desc()
     )
     if centre_id is not None:
         stmt = stmt.where(Equipment.centre_id == centre_id)
+    if model_review_state is not None:
+        allowed_states = {state.value for state in ModelReviewState}
+        if model_review_state not in allowed_states:
+            raise validation_error(
+                "Unknown model review state.",
+                fields=[
+                    {
+                        "field": "model_review_state",
+                        "message": "Use not_required, pending, approved or rejected.",
+                    }
+                ],
+            )
+        stmt = stmt.where(Equipment.model_review_state == model_review_state)
     if q:
         term = f"%{q.strip()}%"
         stmt = stmt.outerjoin(
@@ -273,3 +580,65 @@ def list_equipment(
         encode_cursor(page[-1].created_at, page[-1].id) if has_more and page else None
     )
     return [serialize_equipment(db, row) for row in page], next_cursor
+
+
+def review_equipment_model(
+    db: Session,
+    equipment_id: uuid.UUID,
+    payload: ModelReviewRequest,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> Equipment:
+    row = get_equipment(db, equipment_id)
+    before = serialize_equipment(db, row)
+
+    if payload.decision == "link":
+        if payload.model_id is None:
+            raise validation_error(
+                "Choose a model to link.",
+                fields=[{"field": "model_id", "message": "Choose an active model."}],
+            )
+        model = db.get(EquipmentModel, payload.model_id)
+        if model is None or not model.active:
+            raise validation_error(
+                "The selected model is not available.",
+                fields=[{"field": "model_id", "message": "Choose an active model."}],
+            )
+        row.model_id = model.id
+        row.model_text = model.name
+        if not (row.make or "").strip():
+            row.make = model.brand
+        state = ModelReviewState.APPROVED.value
+    elif payload.decision == "approve_text":
+        if not (row.model_text or "").strip():
+            raise validation_error(
+                "There is no model text to approve.",
+                fields=[
+                    {
+                        "field": "model_text",
+                        "message": "The equipment has no printed model to approve.",
+                    }
+                ],
+            )
+        state = ModelReviewState.APPROVED.value
+    else:
+        state = ModelReviewState.REJECTED.value
+
+    row.model_review_state = state
+    row.model_review_note = (payload.note or "").strip() or None
+    row.model_reviewed_by = actor.id
+    row.model_reviewed_at = utcnow()
+    audit.record(
+        db,
+        entity="equipment",
+        entity_id=row.id,
+        action="equipment.model_reviewed",
+        actor_user_id=actor.id,
+        before=before,
+        after=serialize_equipment(db, row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row

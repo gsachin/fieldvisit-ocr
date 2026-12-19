@@ -32,7 +32,7 @@ info:
   - /job-status
   - /observations
   - /v1/ticket-types
-  x-anita-source-sha256: b7fae94e9fa2b343705578e99744818b39f6432f78ec3ac8bae0ed04c9f7029a
+  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
 paths:
   /v1/tickets:
     get:

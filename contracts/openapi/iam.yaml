@@ -33,9 +33,8 @@ info:
   - ADR-003 token exchange and actor claim condition
   x-anita-planned-surface:
   - /v1/roles
-  - /v1/teams
   - /v1/sessions
-  x-anita-source-sha256: b7fae94e9fa2b343705578e99744818b39f6432f78ec3ac8bae0ed04c9f7029a
+  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
 paths:
   /v1/auth/login:
     post:
@@ -77,6 +76,160 @@ paths:
       summary: Me
       tags:
       - auth
+  /v1/teams:
+    get:
+      operationId: list_teams_v1_teams_get
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 200
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/TeamAdminOut'
+                title: Response List Teams V1 Teams Get
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Teams
+      tags:
+      - iam
+    post:
+      operationId: create_team_v1_teams_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamCreateRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamAdminOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create Team
+      tags:
+      - iam
+  /v1/teams/{team_id}:
+    patch:
+      operationId: update_team_v1_teams__team_id__patch
+      parameters:
+      - in: path
+        name: team_id
+        required: true
+        schema:
+          format: uuid
+          title: Team Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamUpdateRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamAdminOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Team
+      tags:
+      - iam
+  /v1/users:
+    get:
+      operationId: list_users_v1_users_get
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/UserAdminOut'
+                title: Response List Users V1 Users Get
+                type: array
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Users
+      tags:
+      - iam
+    post:
+      operationId: create_user_v1_users_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAdminOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Create User
+      tags:
+      - iam
   /v1/users/register:
     post:
       operationId: register_user_v1_users_register_post
@@ -154,6 +307,38 @@ paths:
       summary: Get User
       tags:
       - identity
+    patch:
+      operationId: update_user_v1_users__user_id__patch
+      parameters:
+      - in: path
+        name: user_id
+        required: true
+        schema:
+          format: uuid
+          title: User Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAdminOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update User
+      tags:
+      - iam
 components:
   schemas:
     HTTPValidationError:
@@ -257,6 +442,53 @@ components:
       - registered
       title: ResolveResponse
       type: object
+    TeamAdminOut:
+      properties:
+        id:
+          format: uuid
+          title: Id
+          type: string
+        manager_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Manager Name
+        manager_user_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Manager User Id
+        member_count:
+          default: 0
+          title: Member Count
+          type: integer
+        name:
+          title: Name
+          type: string
+      required:
+      - id
+      - name
+      title: TeamAdminOut
+      type: object
+    TeamCreateRequest:
+      additionalProperties: false
+      properties:
+        manager_user_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Manager User Id
+        name:
+          maxLength: 120
+          minLength: 2
+          title: Name
+          type: string
+      required:
+      - name
+      title: TeamCreateRequest
+      type: object
     TeamOut:
       properties:
         id:
@@ -270,6 +502,133 @@ components:
       - id
       - name
       title: TeamOut
+      type: object
+    TeamRef:
+      properties:
+        id:
+          format: uuid
+          title: Id
+          type: string
+        name:
+          title: Name
+          type: string
+      required:
+      - id
+      - name
+      title: TeamRef
+      type: object
+    TeamUpdateRequest:
+      additionalProperties: false
+      properties:
+        manager_user_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Manager User Id
+        name:
+          anyOf:
+          - maxLength: 120
+            minLength: 2
+            type: string
+          - type: 'null'
+          title: Name
+      title: TeamUpdateRequest
+      type: object
+    UserAdminOut:
+      properties:
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        employee_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Employee Code
+        id:
+          format: uuid
+          title: Id
+          type: string
+        is_break_glass:
+          default: false
+          title: Is Break Glass
+          type: boolean
+        name:
+          title: Name
+          type: string
+        phone:
+          title: Phone
+          type: string
+        roles:
+          items:
+            type: string
+          title: Roles
+          type: array
+        status:
+          title: Status
+          type: string
+        team:
+          anyOf:
+          - $ref: '#/components/schemas/TeamRef'
+          - type: 'null'
+      required:
+      - id
+      - phone
+      - name
+      - status
+      title: UserAdminOut
+      type: object
+    UserCreateRequest:
+      additionalProperties: false
+      properties:
+        email:
+          anyOf:
+          - maxLength: 320
+            type: string
+          - type: 'null'
+          title: Email
+        employee_code:
+          anyOf:
+          - maxLength: 50
+            type: string
+          - type: 'null'
+          title: Employee Code
+        name:
+          maxLength: 200
+          minLength: 2
+          title: Name
+          type: string
+        phone:
+          maxLength: 24
+          minLength: 7
+          title: Phone
+          type: string
+        roles:
+          items:
+            type: string
+          maxItems: 10
+          title: Roles
+          type: array
+        status:
+          default: active
+          enum:
+          - active
+          - suspended
+          - pending_verification
+          title: Status
+          type: string
+        team_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Team Id
+      required:
+      - phone
+      - name
+      title: UserCreateRequest
       type: object
     UserOut:
       properties:
@@ -301,6 +660,53 @@ components:
       - phone
       - status
       title: UserOut
+      type: object
+    UserUpdateRequest:
+      additionalProperties: false
+      properties:
+        email:
+          anyOf:
+          - maxLength: 320
+            type: string
+          - type: 'null'
+          title: Email
+        employee_code:
+          anyOf:
+          - maxLength: 50
+            type: string
+          - type: 'null'
+          title: Employee Code
+        name:
+          anyOf:
+          - maxLength: 200
+            minLength: 2
+            type: string
+          - type: 'null'
+          title: Name
+        roles:
+          anyOf:
+          - items:
+              type: string
+            maxItems: 10
+            type: array
+          - type: 'null'
+          title: Roles
+        status:
+          anyOf:
+          - enum:
+            - active
+            - suspended
+            - pending_verification
+            type: string
+          - type: 'null'
+          title: Status
+        team_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Team Id
+      title: UserUpdateRequest
       type: object
     ValidationError:
       properties:

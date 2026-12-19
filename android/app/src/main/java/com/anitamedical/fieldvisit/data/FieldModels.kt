@@ -135,6 +135,7 @@ data class AttachmentOut(
 @Serializable
 data class MatchRequest(
     @SerialName("centre_name") val centreName: String? = null,
+    @SerialName("centre_code") val centreCode: String? = null,
     val phones: List<String> = emptyList(),
     val pin: String? = null,
     @SerialName("address_text") val addressText: String? = null,
@@ -146,6 +147,7 @@ data class MatchRequest(
 data class MatchCandidate(
     @SerialName("centre_id") val centreId: String,
     @SerialName("centre_name") val centreName: String,
+    @SerialName("centre_code") val centreCode: String? = null,
     val phones: List<String> = emptyList(),
     val address: String? = null,
     val score: Double = 0.0,

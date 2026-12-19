@@ -47,6 +47,13 @@ class AttachmentKind(str, Enum):
     OTHER = "other"
 
 
+class ModelReviewState(str, Enum):
+    NOT_REQUIRED = "not_required"
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 class AddressVerification(str, Enum):
     UNVERIFIED = "unverified"
     SUGGESTED = "suggested"

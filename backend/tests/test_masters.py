@@ -1,8 +1,15 @@
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
-from tests.conftest import ADMIN_PHONE
+from sqlalchemy import select
+
+from app.db.models import AuditLog
+from tests.conftest import ADMIN_PHONE, FIELD_PHONE
+from tests.image_fixtures import image_bytes
+
+OTHER_PHONE = "+919812300099"
 
 
 def _service_type(client, headers, code: str) -> dict[str, Any]:
@@ -133,3 +140,346 @@ def test_equipment_requires_a_model(client, headers, approved_centre):
     )
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "VALIDATION_FAILED"
+
+
+def _upload_photo(
+    client,
+    headers,
+    submission_id: str,
+    *,
+    kind: str = "serial_photo",
+    key: str = "att-1",
+) -> dict[str, Any]:
+    response = client.post(
+        f"/v1/submissions/{submission_id}/attachments",
+        data={"kind": kind},
+        files={"file": ("nameplate.jpg", image_bytes("JPEG"), "image/jpeg")},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": key},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _save_equipment(
+    client,
+    headers,
+    *,
+    centre_id: str,
+    model_id: str,
+    serial: str = "AMS-1",
+    attachment_id: str | None = None,
+    key: str = "eq-nameplate",
+    actor: str = ADMIN_PHONE,
+):
+    body: dict[str, Any] = {
+        "centre_id": centre_id,
+        "model_id": model_id,
+        "serial_number": serial,
+    }
+    if attachment_id is not None:
+        body["nameplate_attachment_id"] = attachment_id
+    return client.post(
+        "/v1/equipment",
+        json=body,
+        headers={**headers, "X-Actor-Phone": actor, "Idempotency-Key": key},
+    )
+
+
+def test_equipment_links_the_nameplate_photo(
+    client, headers, approved_centre, make_submission
+):
+    submission = make_submission(message_id="wamid-nameplate", key="sub-nameplate")
+    attachment = _upload_photo(client, headers, submission["id"], key="att-nameplate")
+    assert attachment["equipment_id"] is None
+
+    model = _create_model(client, headers)
+    response = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        attachment_id=attachment["id"],
+    )
+    assert response.status_code == 201, response.text
+    equipment = response.json()
+    assert equipment["nameplate_attachment_id"] == attachment["id"]
+
+    fetched = client.get(f"/v1/equipment/{equipment['id']}", headers=headers)
+    assert fetched.status_code == 200, fetched.text
+    assert fetched.json()["nameplate_attachment_id"] == attachment["id"]
+
+    linked = client.get(f"/v1/attachments/{attachment['id']}", headers=headers)
+    assert linked.status_code == 200, linked.text
+    assert linked.json()["equipment_id"] == equipment["id"]
+    # The submission evidence link is kept.
+    assert linked.json()["submission_id"] == submission["id"]
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        audits = db.scalars(select(AuditLog)).all()
+    link_audits = [row for row in audits if row.action == "equipment.nameplate_linked"]
+    assert len(link_audits) == 1
+    assert str(link_audits[0].entity_id) == equipment["id"]
+    assert link_audits[0].after == {"attachment_id": attachment["id"]}
+
+
+def test_nameplate_link_rejects_a_non_serial_photo(
+    client, headers, approved_centre, make_submission
+):
+    submission = make_submission(message_id="wamid-kind", key="sub-kind")
+    attachment = _upload_photo(
+        client,
+        headers,
+        submission["id"],
+        kind="centre_photo",
+        key="att-kind",
+    )
+    model = _create_model(client, headers)
+    response = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        attachment_id=attachment["id"],
+    )
+    assert response.status_code == 422, response.text
+    body = response.json()
+    assert body["code"] == "VALIDATION_FAILED"
+    assert [item["field"] for item in body["fields"]] == ["nameplate_attachment_id"]
+
+
+def test_nameplate_link_rejects_a_missing_photo(client, headers, approved_centre):
+    model = _create_model(client, headers)
+    response = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        attachment_id=str(uuid.uuid4()),
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "VALIDATION_FAILED"
+
+
+def test_nameplate_link_rejects_another_users_photo(
+    client, headers, approved_centre, make_submission, register_user
+):
+    submission = make_submission(message_id="wamid-owner", key="sub-owner")
+    attachment = _upload_photo(client, headers, submission["id"], key="att-owner")
+    register_user(phone=OTHER_PHONE, name="Other Tech", key="reg-other")
+    model = _create_model(client, headers)
+    response = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        attachment_id=attachment["id"],
+        actor=OTHER_PHONE,
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == "FORBIDDEN"
+
+
+def test_nameplate_photo_cannot_link_to_two_equipment_records(
+    client, headers, approved_centre, make_submission
+):
+    submission = make_submission(message_id="wamid-twice", key="sub-twice")
+    attachment = _upload_photo(client, headers, submission["id"], key="att-twice")
+    model = _create_model(client, headers)
+    first = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        serial="AMS-1",
+        attachment_id=attachment["id"],
+        key="eq-first",
+    )
+    assert first.status_code == 201, first.text
+
+    second = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        serial="AMS-2",
+        attachment_id=attachment["id"],
+        key="eq-second",
+    )
+    assert second.status_code == 409, second.text
+    assert second.json()["code"] == "NAMEPLATE_ALREADY_LINKED"
+
+
+def _save_free_text_equipment(
+    client,
+    headers,
+    *,
+    centre_id: str,
+    serial: str,
+    model_text: str = "ANITA UNKNOWN 500",
+    key: str,
+):
+    return client.post(
+        "/v1/equipment",
+        json={
+            "centre_id": centre_id,
+            "make": "Anita",
+            "model_text": model_text,
+            "serial_number": serial,
+        },
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE, "Idempotency-Key": key},
+    )
+
+
+def test_free_text_model_is_flagged_pending(client, headers, approved_centre):
+    response = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-1",
+        key="eq-ft-1",
+    )
+    assert response.status_code == 201, response.text
+    equipment = response.json()
+    assert equipment["model_id"] is None
+    assert equipment["model_review_state"] == "pending"
+    assert equipment["model_reviewed_at"] is None
+    assert equipment["model_reviewed_by"] is None
+
+
+def test_catalogued_model_needs_no_review(client, headers, approved_centre):
+    model = _create_model(client, headers)
+    response = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        key="eq-catalogue",
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["model_review_state"] == "not_required"
+
+
+def test_review_links_free_text_to_a_catalogue_model(client, headers, approved_centre):
+    created = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-2",
+        key="eq-ft-2",
+    )
+    assert created.status_code == 201, created.text
+    model = _create_model(client, headers)
+
+    response = client.post(
+        f"/v1/equipment/{created.json()['id']}/model-review",
+        json={
+            "decision": "link",
+            "model_id": model["id"],
+            "note": "Matched on the nameplate photo.",
+        },
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+    )
+    assert response.status_code == 200, response.text
+    equipment = response.json()
+    assert equipment["model_id"] == model["id"]
+    assert equipment["model_text"] == "Anita CT 64"
+    assert equipment["model_review_state"] == "approved"
+    assert equipment["model_review_note"] == "Matched on the nameplate photo."
+    assert equipment["model_reviewed_by"] is not None
+    assert equipment["model_reviewed_at"] is not None
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        audits = db.scalars(select(AuditLog)).all()
+    reviews = [row for row in audits if row.action == "equipment.model_reviewed"]
+    assert len(reviews) == 1
+    assert reviews[0].before["model_review_state"] == "pending"
+    assert reviews[0].after["model_review_state"] == "approved"
+
+
+def test_review_can_approve_or_reject_the_free_text(client, headers, approved_centre):
+    approved_row = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-3",
+        key="eq-ft-3",
+    ).json()
+    approved = client.post(
+        f"/v1/equipment/{approved_row['id']}/model-review",
+        json={"decision": "approve_text"},
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["model_review_state"] == "approved"
+    assert approved.json()["model_id"] is None
+
+    rejected_row = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-4",
+        key="eq-ft-4",
+    ).json()
+    rejected = client.post(
+        f"/v1/equipment/{rejected_row['id']}/model-review",
+        json={"decision": "reject", "note": "Not an Anita model."},
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["model_review_state"] == "rejected"
+    assert rejected.json()["model_review_note"] == "Not an Anita model."
+
+
+def test_review_requires_a_master_data_role(
+    client, headers, approved_centre, mobile_token
+):
+    created = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-5",
+        key="eq-ft-5",
+    ).json()
+    response = client.post(
+        f"/v1/equipment/{created['id']}/model-review",
+        json={"decision": "approve_text"},
+        headers={"Authorization": f"Bearer {mobile_token}"},
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == "FORBIDDEN"
+
+
+def test_equipment_list_filters_by_review_state(client, headers, approved_centre):
+    pending = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-6",
+        key="eq-ft-6",
+    ).json()
+    model = _create_model(client, headers)
+    _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        key="eq-filter-catalogue",
+    )
+
+    response = client.get(
+        "/v1/equipment",
+        params={"model_review_state": "pending"},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    assert [item["id"] for item in response.json()["items"]] == [pending["id"]]
+
+    invalid = client.get(
+        "/v1/equipment",
+        params={"model_review_state": "unknown"},
+        headers=headers,
+    )
+    assert invalid.status_code == 422, invalid.text
+    assert invalid.json()["code"] == "VALIDATION_FAILED"

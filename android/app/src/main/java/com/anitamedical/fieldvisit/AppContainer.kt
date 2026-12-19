@@ -5,6 +5,7 @@ import com.anitamedical.fieldvisit.data.ApiClient
 import com.anitamedical.fieldvisit.data.EndpointProvider
 import com.anitamedical.fieldvisit.data.ExtractionRepository
 import com.anitamedical.fieldvisit.data.FieldRepository
+import com.anitamedical.fieldvisit.data.MaterialImageCache
 import com.anitamedical.fieldvisit.data.OidcClient
 import com.anitamedical.fieldvisit.data.SettingsRepository
 import com.anitamedical.fieldvisit.data.TokenStore
@@ -15,6 +16,7 @@ import com.anitamedical.fieldvisit.ocr.OcrService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -50,6 +52,8 @@ class AppContainer(context: Context) {
         apiClient.fieldApi,
         settingsRepository,
         downloadFile = { path -> apiClient.download(path) },
+        downloadImage = { path, etag -> apiClient.downloadImage(path, etag) },
+        imageCache = MaterialImageCache(File(appContext.cacheDir, "material-images")),
     )
 
     private val database = AppDatabase.get(appContext)

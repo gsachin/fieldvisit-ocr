@@ -62,8 +62,12 @@ def test_approval_creates_master_audit_and_outbox(
     assert "change_request.created" in actions
     assert "centre.created" in actions
     assert "change_request.approved" in actions
-    assert len(outbox) == 1
-    assert outbox[0].template_key == "centre_proposal_approved"
+    proposal_rows = [
+        row for row in outbox if row.template_key == "centre_proposal_approved"
+    ]
+    assert len(proposal_rows) == 1
+    # Submission creation now also queues its own receipt notice (FR-021a).
+    assert "submission_received" in {row.template_key for row in outbox}
 
 
 def test_update_requires_approval_and_increments_version(

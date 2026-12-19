@@ -13,6 +13,7 @@ class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     centre_name: str | None = Field(default=None, max_length=200)
+    centre_code: str | None = Field(default=None, max_length=60)
     phones: list[str] = Field(default_factory=list, max_length=10)
     pin: str | None = Field(default=None, max_length=10)
     address_text: str | None = Field(default=None, max_length=500)
@@ -23,6 +24,7 @@ class MatchRequest(BaseModel):
 class MatchCandidate(BaseModel):
     centre_id: UUID
     centre_name: str
+    centre_code: str | None = None
     phones: list[str] = Field(default_factory=list)
     address: str | None = None
     score: float

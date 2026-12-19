@@ -172,6 +172,7 @@ async function request<T>(
     );
   }
   if (!response.ok) throw await toApiError(response);
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -209,6 +210,19 @@ export async function apiPatch<T>(
   });
 }
 
+export async function apiDelete<T = void>(
+  path: string,
+  actorId?: string,
+  idempotencyKey?: string,
+): Promise<T> {
+  const extra: Record<string, string> = {};
+  if (idempotencyKey) extra["Idempotency-Key"] = idempotencyKey;
+  return request<T>(path, {
+    method: "DELETE",
+    headers: { ...(await headers(actorId)), ...extra },
+  });
+}
+
 export async function fetchAttachmentContent(id: string): Promise<Response> {
   const response = await fetch(`${API_BASE_URL}/v1/attachments/${id}/content`, {
     headers: await headers(),
@@ -234,9 +248,10 @@ export async function fetchServiceReportFile(path: string): Promise<Response> {
   return fetchBinaryFile(path);
 }
 
-export async function apiUploadForm<T>(
+async function uploadForm<T>(
   path: string,
   formData: FormData,
+  method: "POST" | "PUT",
   actorId?: string,
   idempotencyKey?: string,
 ): Promise<T> {
@@ -245,7 +260,7 @@ export async function apiUploadForm<T>(
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      method: "POST",
+      method,
       headers: { ...(await headers(actorId, false)), ...extra },
       body: formData,
       cache: "no-store",
@@ -258,5 +273,24 @@ export async function apiUploadForm<T>(
     );
   }
   if (!response.ok) throw await toApiError(response);
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export async function apiUploadForm<T>(
+  path: string,
+  formData: FormData,
+  actorId?: string,
+  idempotencyKey?: string,
+): Promise<T> {
+  return uploadForm<T>(path, formData, "POST", actorId, idempotencyKey);
+}
+
+export async function apiPutForm<T>(
+  path: string,
+  formData: FormData,
+  actorId?: string,
+  idempotencyKey?: string,
+): Promise<T> {
+  return uploadForm<T>(path, formData, "PUT", actorId, idempotencyKey);
 }

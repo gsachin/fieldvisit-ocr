@@ -11,10 +11,14 @@ from app.api.deps import (
     ClientAuth,
     require_approver_or_service,
     require_client,
+    require_master_data_or_service,
+    require_model_reviewer_or_service,
+    require_system_admin_or_service,
     resolve_actor,
 )
 from app.db.models.enums import RoleCode
 from app.services import identity
+from app.api_schemas.admin_config import AdminConfigOut
 from app.api_schemas.masters import (
     EquipmentCreate,
     EquipmentHistoryOut,
@@ -22,8 +26,13 @@ from app.api_schemas.masters import (
     EquipmentOut,
     ModelCreate,
     ModelOut,
+    ModelReviewRequest,
+    ModelUpdate,
+    ServiceTypeCreate,
     ServiceTypeOut,
+    ServiceTypeUpdate,
 )
+from app.integrations.notifications.templates import MESSAGE_TEMPLATES
 from app.db.session import get_db
 from app.services import history as history_service
 from app.services import masters as master_service
@@ -35,8 +44,45 @@ router = APIRouter(tags=["masters"])
 def list_service_types(
     _auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
+    include_inactive: bool = Query(default=False),
 ):
-    return master_service.list_service_types(db)
+    return master_service.list_service_types(db, include_inactive=include_inactive)
+
+
+@router.post("/service-types", response_model=ServiceTypeOut, status_code=201)
+def create_service_type(
+    payload: ServiceTypeCreate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_master_data_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    row = master_service.create_service_type(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return master_service.serialize_service_type(row)
+
+
+@router.patch("/service-types/{service_type_id}", response_model=ServiceTypeOut)
+def update_service_type(
+    service_type_id: uuid.UUID,
+    payload: ServiceTypeUpdate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_master_data_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    row = master_service.update_service_type(
+        db,
+        service_type_id,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return master_service.serialize_service_type(row)
 
 
 @router.get("/models", response_model=list[ModelOut])
@@ -72,6 +118,25 @@ def create_model(
     return master_service.serialize_model(row)
 
 
+@router.patch("/models/{model_id}", response_model=ModelOut)
+def update_model(
+    model_id: uuid.UUID,
+    payload: ModelUpdate,
+    request: Request,
+    _auth: ClientAuth = Depends(require_master_data_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    row = master_service.update_model(
+        db,
+        model_id,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return master_service.serialize_model(row)
+
+
 @router.get("/equipment", response_model=EquipmentList)
 def list_equipment(
     _auth: ClientAuth = Depends(require_client),
@@ -80,6 +145,7 @@ def list_equipment(
     q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
+    model_review_state: str | None = Query(default=None, max_length=20),
 ):
     items, next_cursor = master_service.list_equipment(
         db,
@@ -87,6 +153,7 @@ def list_equipment(
         q=q,
         limit=limit,
         cursor=cursor,
+        model_review_state=model_review_state,
     )
     return {"items": items, "next_cursor": next_cursor}
 
@@ -138,6 +205,25 @@ def get_equipment(
     return master_service.serialize_equipment(db, row)
 
 
+@router.post("/equipment/{equipment_id}/model-review", response_model=EquipmentOut)
+def review_equipment_model(
+    equipment_id: uuid.UUID,
+    payload: ModelReviewRequest,
+    request: Request,
+    _auth: ClientAuth = Depends(require_model_reviewer_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    row = master_service.review_equipment_model(
+        db,
+        equipment_id,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return master_service.serialize_equipment(db, row)
+
+
 @router.get("/equipment/{equipment_id}/history", response_model=EquipmentHistoryOut)
 def get_equipment_history(
     equipment_id: uuid.UUID,
@@ -158,3 +244,18 @@ def get_equipment_history(
         is_admin=RoleCode.SYSTEM_ADMIN.value in roles,
         team_user_ids=identity.team_user_ids_for_manager(db, auth.user.id),
     )
+
+
+@router.get("/admin/config", response_model=AdminConfigOut)
+def get_admin_config(
+    request: Request,
+    _auth: ClientAuth = Depends(require_system_admin_or_service),
+):
+    """Read-only configuration surface (FR-036d Option B: env stays authoritative)."""
+    settings = request.app.state.settings
+    return {
+        "mandatory_centre_fields": sorted(settings.mandatory_centre_field_set),
+        "notification_template_keys": sorted(MESSAGE_TEMPLATES),
+        "runtime_editable": False,
+        "source": "environment",
+    }

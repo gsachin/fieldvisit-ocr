@@ -94,6 +94,28 @@ class MaterialFormTest {
     }
 
     @Test
+    fun conditionDefaultsFollowTheMovementType() {
+        assertEquals("used", defaultCondition("used"))
+        assertEquals("used", defaultCondition("damaged"))
+        assertEquals("used", defaultCondition("replaced"))
+        assertEquals("new", defaultCondition("returned"))
+        assertEquals("new", defaultCondition("adjustment", "increase"))
+        assertEquals("used", defaultCondition("adjustment", "decrease"))
+    }
+
+    @Test
+    fun requestCarriesTheSelectedCondition() {
+        val request = MaterialForm(
+            selected = material,
+            quantity = "2",
+            transactionType = "used",
+            condition = "new",
+        ).toRequest(null)
+
+        assertEquals("new", request?.condition)
+    }
+
+    @Test
     fun barcodeValueTrimsAndRejectsBlank() {
         assertEquals("8901234567890", barcodeValue("  8901234567890 "))
         assertNull(barcodeValue("   "))

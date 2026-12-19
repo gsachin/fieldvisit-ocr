@@ -149,4 +149,53 @@ class ApiContractTest {
             ExtractRequest(ocrText = "card", requestId = "req-1").schemaVersion,
         )
     }
+
+    @Test
+    fun matchRequestAndCandidateCarryTheCentreCode() {
+        val encoded = json.encodeToString(
+            MatchRequest(centreName = "Shree Diagnostics", centreCode = "AMS-PUNE-001"),
+        )
+        assertTrue(encoded.contains("\"centre_code\":\"AMS-PUNE-001\""))
+
+        val decoded = json.decodeFromString<MatchCandidate>(
+            """
+            {
+              "centre_id": "c1",
+              "centre_name": "Shree Diagnostics",
+              "centre_code": "AMS-PUNE-001",
+              "phones": [],
+              "address": null,
+              "score": 0.95,
+              "reasons": ["exact centre code"]
+            }
+            """,
+        )
+        assertEquals("AMS-PUNE-001", decoded.centreCode)
+    }
+
+    @Test
+    fun equipmentDecodesTheModelReviewState() {
+        val equipment = json.decodeFromString<EquipmentOut>(
+            """
+            {
+              "id": "e1",
+              "centre_id": "c1",
+              "make": "Anita",
+              "model_id": null,
+              "model_name": null,
+              "model_code": null,
+              "model_text": "ANITA UNKNOWN 500",
+              "serial_number": "S1",
+              "asset_ref": null,
+              "status": "active",
+              "install_date": null,
+              "warranty_until": null,
+              "nameplate_attachment_id": null,
+              "model_review_state": "pending",
+              "created_at": "2026-12-13T00:00:00Z"
+            }
+            """,
+        )
+        assertEquals("pending", equipment.modelReviewState)
+    }
 }

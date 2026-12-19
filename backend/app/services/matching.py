@@ -95,8 +95,19 @@ def _address_text(centre: Centre) -> str:
     return ", ".join(part for part in parts if part)
 
 
+def _code_key(value: str | None) -> str | None:
+    """Trim/collapse whitespace and casefold a centre code for comparison."""
+    cleaned = " ".join((value or "").split()).strip().casefold()
+    return cleaned or None
+
+
 def _score_centre(centre: Centre, request: MatchRequest) -> tuple[float, list[str], dict[str, float]]:
     reasons: list[str] = []
+
+    request_code = _code_key(request.centre_code)
+    exact_code = bool(request_code) and request_code == _code_key(centre.centre_code)
+    if exact_code:
+        reasons.append("exact centre code")
 
     request_name_tokens = _compare_tokens(request.centre_name)
     centre_name_tokens = _compare_tokens(centre.centre_name)
@@ -153,6 +164,8 @@ def _score_centre(centre: Centre, request: MatchRequest) -> tuple[float, list[st
 
     if exact_phone:
         score = max(score, 0.70)
+    if exact_code:
+        score = max(score, 0.95)
     if exact_name and exact_pin:
         score = max(score, 0.75)
     if distance is not None and distance <= 50 and name_overlap >= 0.5:
@@ -193,6 +206,7 @@ def find_candidates(
             {
                 "centre_id": centre.id,
                 "centre_name": centre.centre_name,
+                "centre_code": centre.centre_code,
                 "phones": _candidate_phones(centre),
                 "address": _address_text(centre),
                 "score": round(score, 3),

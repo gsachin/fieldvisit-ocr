@@ -318,6 +318,68 @@ def test_holds_reserve_expire_and_release(
         ) is not None
 
 
+def test_hold_defaults_to_30_day_ttl(
+    client, headers, approved_centre, mobile_headers, mobile_user, grant_role
+):
+    auth = _inventory_headers(client, mobile_user, grant_role)
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="ttl-ticket"
+    )
+    location = _create_location(client, auth, code="TTL-L1", key="ttl-location")
+    material = _create_material(
+        client, auth, code="TTL-M1", key="ttl-master", location_id=location["id"]
+    )
+    receipt = _add_txn(
+        client,
+        mobile_headers,
+        ticket["id"],
+        material["id"],
+        key="ttl-receipt",
+        transaction_type="returned",
+        quantity=5,
+        location_id=location["id"],
+    )
+    assert receipt.status_code == 201, receipt.text
+    approve_material(client, headers, receipt.json()["id"], key="ttl-receipt-ok")
+
+    def _utc(value: str) -> datetime:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo is not None else parsed.replace(
+            tzinfo=timezone.utc
+        )
+
+    before = datetime.now(timezone.utc)
+    defaulted = client.post(
+        "/v1/inventory/holds",
+        json={
+            "material_id": material["id"],
+            "location_id": location["id"],
+            "quantity": 1,
+        },
+        headers={**auth, "Idempotency-Key": "ttl-hold-default"},
+    )
+    assert defaulted.status_code == 201, defaulted.text
+    expires = _utc(defaulted.json()["expires_at"])
+    assert timedelta(days=29, hours=23) <= expires - before <= timedelta(
+        days=30, minutes=5
+    )
+
+    explicit_until = before + timedelta(days=2)
+    explicit = client.post(
+        "/v1/inventory/holds",
+        json={
+            "material_id": material["id"],
+            "location_id": location["id"],
+            "quantity": 1,
+            "expires_at": explicit_until.isoformat(),
+        },
+        headers={**auth, "Idempotency-Key": "ttl-hold-explicit"},
+    )
+    assert explicit.status_code == 201, explicit.text
+    explicit_expires = _utc(explicit.json()["expires_at"])
+    assert explicit_expires - before <= timedelta(days=2, minutes=1)
+
+
 def test_negative_stock_override_is_role_gated_and_audited(
     client,
     headers,

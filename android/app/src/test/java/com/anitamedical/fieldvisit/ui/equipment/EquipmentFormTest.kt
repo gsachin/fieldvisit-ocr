@@ -71,5 +71,21 @@ class EquipmentFormTest {
         assertEquals("AMS-778812", request.serialNumber)
         assertNull(request.modelId)
         assertNull(request.assetRef)
+        assertNull(request.nameplateAttachmentId)
+    }
+
+    @Test
+    fun requestCarriesTheNameplateAttachmentId() {
+        val form = EquipmentForm.from(
+            NameplateExtraction(
+                make = "ANITA",
+                model = "ANITA-CT-64",
+                serialNumber = "AMS-778812",
+            ),
+            nameplateAttachmentId = "attachment-1",
+        )
+
+        assertEquals("attachment-1", form.nameplateAttachmentId)
+        assertEquals("attachment-1", form.toRequest("centre-1").nameplateAttachmentId)
     }
 }

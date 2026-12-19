@@ -7,20 +7,27 @@ from app.api.errors import AppError
 _CHUNK_BYTES = 1024 * 1024
 
 
-async def read_upload_limited(file: UploadFile, max_bytes: int) -> bytes:
+async def read_upload_limited(
+    file: UploadFile,
+    max_bytes: int,
+    *,
+    code: str = "ATTACHMENT_TOO_LARGE",
+    label: str = "Attachment",
+) -> bytes:
     """Read an upload in chunks, rejecting as soon as the limit is exceeded.
 
     The body is never buffered unbounded: at most ``max_bytes`` plus one
-    chunk is held in memory (defect #6).
+    chunk is held in memory (defect #6). ``code``/``label`` let callers keep
+    their own problem-code vocabulary (e.g. material images).
     """
 
     declared = getattr(file, "size", None)
     if declared is not None and declared > max_bytes:
         raise AppError(
             413,
-            "ATTACHMENT_TOO_LARGE",
-            f"Attachment exceeds the {max_bytes} byte limit.",
-            title="Attachment too large",
+            code,
+            f"{label} exceeds the {max_bytes} byte limit.",
+            title=f"{label} too large",
         )
     chunks: list[bytes] = []
     total = 0
@@ -29,9 +36,9 @@ async def read_upload_limited(file: UploadFile, max_bytes: int) -> bytes:
         if total > max_bytes:
             raise AppError(
                 413,
-                "ATTACHMENT_TOO_LARGE",
-                f"Attachment exceeds the {max_bytes} byte limit.",
-                title="Attachment too large",
+                code,
+                f"{label} exceeds the {max_bytes} byte limit.",
+                title=f"{label} too large",
             )
         chunks.append(chunk)
     return b"".join(chunks)

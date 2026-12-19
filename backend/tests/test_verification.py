@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
 from app.db.models import AuditLog, NotificationOutbox, VerificationCode
-from tests.conftest import ADMIN_PHONE
+from tests.conftest import ADMIN_PHONE, MOBILE_PHONE
 from tests.step5_support import create_ticket, in_progress_ticket, service_type
 
 
@@ -399,3 +399,39 @@ def test_code_cannot_be_issued_before_work_starts(
     )
     assert response.status_code == 409, response.text
     assert response.json()["code"] == "TICKET_NOT_IN_PROGRESS"
+
+
+def test_failed_owner_code_queues_a_notice(
+    client, headers, approved_centre, mobile_headers
+):
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="verify-notice"
+    )
+    issued = client.post(
+        f"/v1/tickets/{ticket['id']}/verification",
+        headers=mobile_headers,
+    )
+    assert issued.status_code == 200, issued.text
+    code = issued.json()["code"]
+    wrong_code = "000000" if code != "000000" else "999999"
+
+    failed = client.post(
+        f"/v1/tickets/{ticket['id']}/verify-code",
+        json={"code": wrong_code},
+        headers=mobile_headers,
+    )
+    assert failed.status_code == 200, failed.text
+    assert failed.json()["verified"] is False
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        rows = db.scalars(
+            select(NotificationOutbox).where(
+                NotificationOutbox.template_key == "verification_failed"
+            )
+        ).all()
+    assert len(rows) == 1
+    assert rows[0].phone == MOBILE_PHONE
+    assert rows[0].payload["ticket_code"] == ticket["code"]
+    # The one-time code must never leak into the outbox payload.
+    assert code not in str(rows[0].payload)

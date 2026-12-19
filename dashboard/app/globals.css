@@ -548,6 +548,82 @@ textarea {
   background: var(--surface-soft);
 }
 
+/* Holds carry a lifecycle + an inline release action, so they need wider
+   columns than the default six-column table. */
+.holds-table .table-head,
+.holds-table .table-row {
+  grid-template-columns:
+    minmax(200px, 1.5fr) 120px 110px 100px 220px 220px;
+  min-width: 900px;
+}
+
+/* Material master cards: a compact row plus a collapsible edit form. */
+.material-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 12px 16px;
+  margin-top: 12px;
+}
+
+.material-card-head {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1.6fr) 160px 120px 96px;
+  gap: 12px;
+  align-items: center;
+}
+
+.material-card-head > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.material-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-soft);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.material-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.material-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.material-edit {
+  margin-top: 10px;
+}
+
+.material-edit > summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .material-card-head {
+    grid-template-columns: 48px 1fr;
+  }
+
+  .material-card-head > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+}
+
 .table-title {
   font-weight: 600;
 }
@@ -853,7 +929,8 @@ textarea {
 }
 
 .field input,
-.field textarea {
+.field textarea,
+.field select {
   padding: 10px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -864,7 +941,8 @@ textarea {
 }
 
 .field input:focus,
-.field textarea:focus {
+.field textarea:focus,
+.field select:focus {
   border-color: var(--teal);
   box-shadow: 0 0 0 3px var(--teal-soft);
 }
@@ -872,6 +950,28 @@ textarea {
 .field-hint {
   color: var(--muted);
   font-size: 11.5px;
+}
+
+.field-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.field-group {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.field-group legend {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
 }
 
 .decision-actions {
@@ -1304,6 +1404,13 @@ textarea {
   padding: 12px 16px;
 }
 
+.availability-ledger .ledger-head,
+.availability-ledger .ledger-row {
+  grid-template-columns:
+    minmax(200px, 1.5fr) 140px 90px 70px 120px 70px 100px;
+  min-width: 900px;
+}
+
 .ledger-head {
   border-bottom: 1px solid var(--line);
   background: var(--surface-soft);
@@ -1325,6 +1432,43 @@ textarea {
   flex-direction: column;
   min-width: 0;
 }
+
+/* US-MM-10 ledger filters: a no-JS GET form above the movement table. */
+.ledger-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+
+.ledger-filters .field {
+  margin-bottom: 0;
+}
+
+.ledger-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.movement-table .table-head,
+.movement-table .table-row {
+  grid-template-columns:
+    minmax(140px, 1fr) minmax(180px, 1.4fr) minmax(150px, 1fr)
+    minmax(110px, 0.8fr) 100px minmax(140px, 1fr);
+  min-width: 900px;
+}
+
+.ledger-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
 
 .material-evidence {
   display: block;
@@ -1348,6 +1492,10 @@ textarea {
   .ledger-row {
     grid-template-columns: 1fr auto;
     gap: 6px 12px;
+  }
+
+  .availability-ledger .ledger-row {
+    grid-template-columns: 1fr auto;
   }
 
   .ledger-row > span:nth-child(3),

@@ -27,7 +27,7 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: b7fae94e9fa2b343705578e99744818b39f6432f78ec3ac8bae0ed04c9f7029a
+  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
 paths:
   /v1/inventory/availability:
     get:
@@ -277,6 +277,51 @@ paths:
           - type: 'null'
           title: Material Id
       - in: query
+        name: transaction_type
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Transaction Type
+      - in: query
+        name: location_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Location Id
+      - in: query
+        name: centre_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Centre Id
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
         name: limit
         required: false
         schema:
@@ -495,6 +540,86 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Update Material
+      tags:
+      - inventory
+  /v1/materials/{material_id}/image:
+    get:
+      operationId: get_material_image_v1_materials__material_id__image_get
+      parameters:
+      - in: path
+        name: material_id
+        required: true
+        schema:
+          format: uuid
+          title: Material Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Material Image
+      tags:
+      - inventory
+    put:
+      operationId: put_material_image_v1_materials__material_id__image_put
+      parameters:
+      - in: path
+        name: material_id
+        required: true
+        schema:
+          format: uuid
+          title: Material Id
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_put_material_image_v1_materials__material_id__image_put'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Put Material Image
+      tags:
+      - inventory
+    delete:
+      operationId: delete_material_image_v1_materials__material_id__image_delete
+      parameters:
+      - in: path
+        name: material_id
+        required: true
+        schema:
+          format: uuid
+          title: Material Id
+          type: string
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Delete Material Image
       tags:
       - inventory
   /v1/stock-locations:
@@ -748,6 +873,16 @@ components:
       - used_collected_quantity
       title: AvailabilityOut
       type: object
+    Body_put_material_image_v1_materials__material_id__image_put:
+      properties:
+        file:
+          contentMediaType: application/octet-stream
+          title: File
+          type: string
+      required:
+      - file
+      title: Body_put_material_image_v1_materials__material_id__image_put
+      type: object
     HTTPValidationError:
       properties:
         detail:
@@ -989,6 +1124,12 @@ components:
             type: string
           - type: 'null'
           title: Default Stock Location
+        description:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Description
         gst_rate_bp:
           anyOf:
           - maximum: 10000.0
@@ -1002,6 +1143,12 @@ components:
             type: string
           - type: 'null'
           title: Hsn Sac
+        minimum_level:
+          anyOf:
+          - minimum: 0.0
+            type: number
+          - type: 'null'
+          title: Minimum Level
         name:
           maxLength: 200
           minLength: 1
@@ -1074,11 +1221,20 @@ components:
           - type: string
           - type: 'null'
           title: Default Stock Location
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
         gst_rate_bp:
           anyOf:
           - type: integer
           - type: 'null'
           title: Gst Rate Bp
+        has_image:
+          default: false
+          title: Has Image
+          type: boolean
         hsn_sac:
           anyOf:
           - type: string
@@ -1088,6 +1244,11 @@ components:
           format: uuid
           title: Id
           type: string
+        minimum_level:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Minimum Level
         name:
           title: Name
           type: string
@@ -1118,6 +1279,14 @@ components:
     MaterialTxnCreate:
       additionalProperties: false
       properties:
+        condition:
+          anyOf:
+          - enum:
+            - new
+            - used
+            type: string
+          - type: 'null'
+          title: Condition
         direction:
           default: increase
           enum:
@@ -1248,6 +1417,9 @@ components:
           - type: string
           - type: 'null'
           title: Approved By Name
+        condition:
+          title: Condition
+          type: string
         created_at:
           format: date-time
           title: Created At
@@ -1339,6 +1511,7 @@ components:
       - id
       - material_id
       - transaction_type
+      - condition
       - quantity
       - unit
       - status
@@ -1384,6 +1557,12 @@ components:
             type: string
           - type: 'null'
           title: Default Stock Location
+        description:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Description
         gst_rate_bp:
           anyOf:
           - maximum: 10000.0
@@ -1397,6 +1576,12 @@ components:
             type: string
           - type: 'null'
           title: Hsn Sac
+        minimum_level:
+          anyOf:
+          - minimum: 0.0
+            type: number
+          - type: 'null'
+          title: Minimum Level
         name:
           anyOf:
           - maxLength: 200
@@ -1480,6 +1665,10 @@ components:
           - type: integer
           - type: 'null'
           title: Gst Rate Bp
+        has_image:
+          default: false
+          title: Has Image
+          type: boolean
         hsn_sac:
           anyOf:
           - type: string

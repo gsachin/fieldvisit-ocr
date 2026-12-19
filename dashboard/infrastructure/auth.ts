@@ -23,6 +23,19 @@ export const INVENTORY_ROLES = [
   "system_admin",
 ];
 
+export const MODEL_REVIEW_ROLES = ["master_data_admin", "system_admin"];
+
+export const MASTER_DATA_ROLES = ["master_data_admin", "system_admin"];
+
+export const SYSTEM_ADMIN_ROLES = ["system_admin"];
+
+export const REPORT_VIEW_ROLES = [
+  "reporting_manager",
+  "master_data_admin",
+  "system_admin",
+  "inventory_user",
+];
+
 export const INTERNAL_ROLES = [
   ...APPROVER_ROLES,
   ...TICKET_APPROVER_ROLES,

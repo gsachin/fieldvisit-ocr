@@ -73,6 +73,7 @@ def _seed_stock_db(client, material_id: str, quantity: int):
                 material_id=uuid.UUID(material_id),
                 ticket_id=None,
                 transaction_type=InventoryTxnType.RETURNED,
+                condition="new",
                 quantity=Decimal(quantity),
                 unit="pcs",
                 status=InventoryTxnStatus.APPROVED,

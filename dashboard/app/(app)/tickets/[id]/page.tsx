@@ -11,6 +11,7 @@ import { TICKET_APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, statusLabel } from "@/lib/format";
 import type {
   Attachment,
+  Equipment,
   MaterialTransaction,
   MaterialTransactionList,
   ServiceReport,
@@ -93,7 +94,7 @@ export default async function TicketPage({
     );
   }
 
-  const [materials, attachments, serviceReport] = await Promise.all([
+  const [materials, attachments, serviceReport, equipment] = await Promise.all([
     apiGet<MaterialTransactionList>(
       `/v1/tickets/${ticket.id}/materials`,
       session.phone,
@@ -106,6 +107,12 @@ export default async function TicketPage({
       `/v1/tickets/${ticket.id}/service-report`,
       session.phone,
     ).catch(() => null),
+    ticket.equipment_id
+      ? apiGet<Equipment>(
+          `/v1/equipment/${ticket.equipment_id}`,
+          session.phone,
+        ).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const lastDecision = [...ticket.events]
@@ -164,7 +171,27 @@ export default async function TicketPage({
               </div>
               <div>
                 <dt>Equipment</dt>
-                <dd>{ticket.equipment_label ?? "Not linked"}</dd>
+                <dd>
+                  {ticket.equipment_label ?? "Not linked"}
+                  {equipment?.nameplate_attachment_id ? (
+                    <div className="evidence-grid">
+                      <a
+                        className="evidence-item"
+                        href={`/api/attachments/${equipment.nameplate_attachment_id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/api/attachments/${equipment.nameplate_attachment_id}`}
+                          alt="Equipment nameplate"
+                          loading="lazy"
+                        />
+                        <span className="evidence-label">Nameplate</span>
+                      </a>
+                    </div>
+                  ) : null}
+                </dd>
               </div>
               <div>
                 <dt>Raised by</dt>

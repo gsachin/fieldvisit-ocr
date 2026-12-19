@@ -18,6 +18,7 @@ data class EquipmentDraft(
     val ocrText: String = "",
     val ocrConfidence: Float? = null,
     val submissionId: String? = null,
+    val nameplateAttachmentId: String? = null,
     val extraction: NameplateExtraction = NameplateExtraction(),
     val warnings: List<String> = emptyList(),
     val autoFixes: List<String> = emptyList(),
@@ -74,15 +75,17 @@ class EquipmentDraftViewModel(application: Application) : AndroidViewModel(appli
                 return@launch
             }
 
-            val uploadWarning = runCatching {
+            val upload = runCatching {
                 container.fieldRepository.uploadPhoto(
                     submissionId = submission.id,
                     imagePath = imagePath,
                     kind = "serial_photo",
                 )
-            }.exceptionOrNull()?.let {
+            }
+            val uploadWarning = upload.exceptionOrNull()?.let {
                 "The nameplate photo did not upload. ${it.userMessage()}"
             }
+            val nameplateAttachmentId = upload.getOrNull()?.id
 
             _uiState.value = EquipmentDraftUiState(
                 processing = true,
@@ -99,6 +102,7 @@ class EquipmentDraftViewModel(application: Application) : AndroidViewModel(appli
                         ocrText = ocr.text,
                         ocrConfidence = ocr.confidence,
                         submissionId = submission.id,
+                        nameplateAttachmentId = nameplateAttachmentId,
                         extraction = response.data,
                         warnings = listOfNotNull(uploadWarning) + response.warnings,
                         autoFixes = response.autoFixes,
@@ -111,6 +115,7 @@ class EquipmentDraftViewModel(application: Application) : AndroidViewModel(appli
                         ocrText = ocr.text,
                         ocrConfidence = ocr.confidence,
                         submissionId = submission.id,
+                        nameplateAttachmentId = nameplateAttachmentId,
                         extraction = NameplateExtraction(),
                         warnings = listOfNotNull(
                             uploadWarning,

@@ -453,6 +453,19 @@ def verify(
         },
         request_id=request_id,
     )
+    visitor = db.get(User, ticket.visitor_user_id)
+    if visitor is not None:
+        notifications.enqueue(
+            db,
+            phone=visitor.phone,
+            template_key="verification_failed",
+            payload={
+                "ticket_id": str(ticket.id),
+                "ticket_code": ticket.code,
+                "result": row.result,
+                "attempts": row.attempts,
+            },
+        )
     db.commit()
     return {
         "ticket_id": ticket.id,

@@ -1,8 +1,8 @@
-> **Lens:** PO + Finance + Architect · **Decided by:** PO/Finance (business decisions), Architect (technical options) · **Inputs:** `10-delivery-plan.md`, `06-erpnext-feasibility-impact.md` §7.3, BRD v2.2 OQ-08/D-06/OQ-21, `08-microservices-dry-run-report.md` · **Status:** OQ-08 **OPEN — overdue** · D-06 **SIGNED 2026-11-27** · OQ-ERP-01 OPEN · **Date:** 2026-12-05 (D-06 reconciliation 2026-12-12)
+> **Lens:** PO + Finance + Architect · **Decided by:** PO/Finance (business decisions), Architect (technical options) · **Inputs:** `10-delivery-plan.md`, `06-erpnext-feasibility-impact.md` §7.3, BRD v2.2 OQ-08/D-06/OQ-21, `08-microservices-dry-run-report.md` · **Status:** OQ-08 **SIGNED 2026-12-13 — Option A** · D-06 **SIGNED 2026-11-27 — Option A (no billing)** · OQ-ERP-01 **ANSWERED 2026-12-13 — ERPNext** · **Date:** 2026-12-13 (D-06 reconciliation 2026-12-12)
 
 # M0 Decision Pack — OQ-08, D-06, OQ-ERP-01
 
-**This pack is a draft for signature for OQ-08/OQ-ERP-01. D-06 is already a signed decision** (recorded in `architecture/decision_log.json`); it is repeated here for a single view. No other option below is approved until the named owner signs the decision-log entry.
+**OQ-08 and OQ-ERP-01 are recorded as signed/answered on 2026-12-13; D-06 was already signed on 2026-11-27.** D-06 is stored in `architecture/decision_log.json`; the two study-local OQs are recorded in this pack because the decision log's `business_decisions` list is fixed to D-01…D-08.
 
 ## 1. OQ-08 — System of record for product, material, inventory and contracts
 
@@ -35,7 +35,7 @@ Anita becomes an operational front end; ERPNext/Tally/Zoho owns item master, sto
 Anita owns everything; no external SoR.
 **Why not default:** billing/GL/e-invoice cannot be met locally without building accounting; only valid if D-06 keeps billing out of scope.
 
-**Decision:** ☐ A (recommended) ☐ B ☐ C · **Owner:** PO + Finance · **Due:** 2026-12-11
+**Decision:** **SIGNED 2026-12-13 — Option A** (Anita operational SoR; external finance SoR) · **Owner:** PO + Finance · **Evidence:** `chat-attestation-2026-12-13-mm`
 
 ## 2. D-06 — Billing and catalogue funding
 
@@ -74,36 +74,37 @@ Return to the plan owner by **2026-12-11**. Do not paste credentials or secret v
 
 | # | Question | Answer |
 |---|---|---|
-| 1 | Which finance/ERP product and version is in use? | |
-| 2 | Which modules are live (GL, invoicing, stock, purchase, HR)? | |
-| 3 | Is there a documented REST API, webhooks or only UI/DB access? | |
-| 4 | How is authentication done (SSO/OIDC, API keys, VPN)? | |
-| 5 | Is a sandbox/test company available? | |
-| 6 | Where is it hosted (region, vendor, on-prem)? | |
-| 7 | Who owns the contract/renewal, and when does it expire? | |
-| 8 | Is e-invoicing/GSP live? Which provider? | |
-| 9 | What are the current integration points (bank, CRM, website, payroll)? | |
-| 10 | What is the annual cost and the change-request process? | |
+| 1 | Which finance/ERP product and version is in use? | **ERPNext** (version to be confirmed by Anita IT/Finance) |
+| 2 | Which modules are live (GL, invoicing, stock, purchase, HR)? | Not captured in the 2026-12-13 attestation — ERP-CONN follow-up |
+| 3 | Is there a documented REST API, webhooks or only UI/DB access? | Not captured — ERP-CONN follow-up |
+| 4 | How is authentication done (SSO/OIDC, API keys, VPN)? | Not captured — ERP-CONN follow-up |
+| 5 | Is a sandbox/test company available? | Not captured — ERP-CONN follow-up |
+| 6 | Where is it hosted (region, vendor, on-prem)? | Not captured — ERP-CONN follow-up |
+| 7 | Who owns the contract/renewal, and when does it expire? | Not captured — ERP-CONN follow-up |
+| 8 | Is e-invoicing/GSP live? Which provider? | Not captured — ERP-CONN follow-up |
+| 9 | What are the current integration points (bank, CRM, website, payroll)? | Not captured — ERP-CONN follow-up |
+| 10 | What is the annual cost and the change-request process? | Not captured — ERP-CONN follow-up |
 
+**ANSWERED 2026-12-13 — ERPNext.** The product answer gates the target choice; the remaining answers are ERP-CONN inputs, not exceptions to the decision. Evidence: `chat-attestation-2026-12-13-mm`.
 **Owner:** Anita IT/Finance · **Due:** 2026-12-11
 
-## 4. Decision log entries (to be filled on signature)
+## 4. Decision record (signed 2026-12-13)
 
 | ID | Decision | Option chosen | Owner | Date | Evidence |
 |---|---|---|---|---|---|
-| OQ-08 | System of record | | PO + Finance | | Signed matrix |
+| OQ-08 | System of record | **A — Anita operational SoR; external finance SoR** | PO + Finance | **2026-12-13** | Option A matrix in §1; `chat-attestation-2026-12-13-mm` |
 | D-06 | Billing/catalogue funding | **A — catalogue funded only; billing out of scope** | Business owner + Finance | **2026-11-27** | `architecture/decision_log.json` D-06; `chat-attestation-2026-11-27-r2` |
-| OQ-ERP-01 | Finance estate | | Anita IT/Finance | | Questionnaire |
+| OQ-ERP-01 | Finance estate | **ERPNext** (version/modules to be confirmed) | Anita IT/Finance | **2026-12-13** | Questionnaire answer #1; `chat-attestation-2026-12-13-mm` |
 
 ## 5. Sign-off
 
 | Role | Name | Signature | Date |
 |---|---|---|---|
-| Business owner / PO | | | |
-| Finance lead | | | |
-| Anita IT lead | | | |
-| Architect (technical feasibility) | | | |
+| Business owner / PO | Delegated attestation | `chat-attestation-2026-12-13-mm` | 2026-12-13 |
+| Finance lead | Delegated attestation | `chat-attestation-2026-12-13-mm` | 2026-12-13 |
+| Anita IT lead | Delegated attestation | `chat-attestation-2026-12-13-mm` | 2026-12-13 |
+| Architect (technical feasibility) | — | Option A review stands | 2026-12-13 |
 
-**D-06 is already signed (2026-11-27)** and is not awaiting this table. The signatures above cover OQ-08 and OQ-ERP-01.
+**D-06 is already signed (2026-11-27)** and is not awaiting this table. OQ-08 and OQ-ERP-01 are recorded as signed/answered on 2026-12-13 from the delegated chat attestation; named signatories may be added by the owners without changing the decision.
 
-**After signature:** update `architecture/decision_log.json`, `plan-state.md`, and the R1.2/R3 scope. If OQ-08 is not signed by 2026-12-18, the 2027-01-04 start is re-baselined per `10-delivery-plan.md` §2.
+**After signature:** the M0 pack is recorded here. OQ-08/OQ-ERP-01 are study-local questions and are **not** added to the 8-entry `business_decisions` list in `architecture/decision_log.json` (the validator permits only D-01…D-08). Update `plan-state.md` and the R1.2/R3 scope as needed. If OQ-08 had not been signed by 2026-12-18, the 2027-01-04 start would be re-baselined per `10-delivery-plan.md` §2; that no longer applies.

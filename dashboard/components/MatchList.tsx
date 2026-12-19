@@ -40,9 +40,14 @@ export function MatchList({
             />
           </div>
           <div className="match-reasons">
-            {candidate.reasons.length
-              ? candidate.reasons.join(", ")
-              : "similar name or location"}
+            {[
+              candidate.centre_code ? `Code: ${candidate.centre_code}` : null,
+              candidate.reasons.length
+                ? candidate.reasons.join(", ")
+                : "similar name or location",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </div>
           {candidate.address ? (
             <div className="match-address">{candidate.address}</div>

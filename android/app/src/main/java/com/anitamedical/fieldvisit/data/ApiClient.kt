@@ -105,11 +105,69 @@ class ApiClient(
         }
     }
 
+    /**
+     * Download a material image with the same authenticated client as JSON
+     * calls. The caller supplies the cached ETag (the server's SHA-256); a
+     * 304 returns [ImageDownload.notModified] with no bytes so the cache can
+     * be reused.
+     */
+    suspend fun downloadImage(
+        path: String,
+        ifNoneMatch: String? = null,
+    ): ImageDownload = withContext(Dispatchers.IO) {
+        require(path.isNotBlank() && !path.startsWith("/") && !path.contains("..")) {
+            "Invalid download path."
+        }
+        val request = Request.Builder()
+            .url("https://placeholder.invalid/$path")
+            .get()
+            .apply {
+                if (!ifNoneMatch.isNullOrBlank()) {
+                    header("If-None-Match", ifNoneMatch)
+                }
+            }
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (response.code == 304) {
+                return@withContext ImageDownload(
+                    bytes = null,
+                    etag = response.header("ETag"),
+                    notModified = true,
+                )
+            }
+            if (!response.isSuccessful) {
+                val detail = response.body?.string()?.let(::problemDetail)
+                throw ApiException(
+                    response.code,
+                    detail ?: "Server error (${response.code}). Try again.",
+                )
+            }
+            val contentType = response.header("Content-Type").orEmpty()
+            if (!contentType.startsWith("image/")) {
+                throw IOException("The server did not return an image.")
+            }
+            val bytes = response.body?.bytes()
+                ?: throw IOException("The server returned an empty image.")
+            ImageDownload(
+                bytes = bytes,
+                etag = response.header("ETag"),
+                notModified = false,
+            )
+        }
+    }
+
     private fun problemDetail(raw: String): String? = runCatching {
         val root = json.parseToJsonElement(raw) as? JsonObject
         root?.get("detail")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
     }.getOrNull()
 }
+
+/** A private material image and its validating ETag (the server SHA-256). */
+data class ImageDownload(
+    val bytes: ByteArray?,
+    val etag: String?,
+    val notModified: Boolean,
+)
 
 /** True when the bytes start with the `%PDF-` header. */
 fun ByteArray.isPdf(): Boolean =

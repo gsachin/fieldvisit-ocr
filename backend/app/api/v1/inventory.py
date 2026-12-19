@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
@@ -13,6 +14,7 @@ from app.api.deps import (
     resolve_actor,
 )
 from app.api.errors import AppError, forbidden, validation_error
+from app.api.uploads import read_upload_limited
 from app.api_schemas.inventory import (
     AvailabilityList,
     InventoryBalanceList,
@@ -34,7 +36,7 @@ from app.api_schemas.inventory import (
     StockLocationOut,
     StockLocationUpdate,
 )
-from app.db.models.enums import InventoryTxnStatus, RoleCode
+from app.db.models.enums import InventoryTxnStatus, InventoryTxnType, RoleCode
 from app.db.session import get_db
 from app.services import identity
 from app.services import inventory as inventory_service
@@ -214,6 +216,100 @@ def update_material(
     return result
 
 
+@router.put("/materials/{material_id}/image", response_model=MaterialOut)
+async def put_material_image(
+    material_id: uuid.UUID,
+    request: Request,
+    file: UploadFile = File(...),
+    _auth: ClientAuth = Depends(require_inventory_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    content = await read_upload_limited(
+        file,
+        inventory_service.MATERIAL_IMAGE_MAX_BYTES,
+        code="MATERIAL_IMAGE_TOO_LARGE",
+        label="Material image",
+    )
+    row = inventory_service.set_material_image(
+        db,
+        material_id,
+        content=content,
+        mime=file.content_type or "",
+        storage=request.app.state.storage,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return inventory_service.serialize_material(row)
+
+
+def _etag_matches(if_none_match: str | None, etag: str) -> bool:
+    """Weak comparison for If-None-Match (RFC 9110 §13.1.2).
+
+    Accepts ``*``, a single tag (strong or ``W/`` weak), or a comma-separated
+    list. Our ETag is a strong quoted SHA-256; weak comparison ignores the
+    ``W/`` prefix and the quotes are part of the tag, as Android echoes them.
+    """
+    if not if_none_match:
+        return False
+    target = etag.strip()
+    if target.startswith("W/"):
+        target = target[2:].strip()
+    for raw in if_none_match.split(","):
+        candidate = raw.strip()
+        if not candidate:
+            continue
+        if candidate == "*":
+            return True
+        if candidate.startswith("W/"):
+            candidate = candidate[2:].strip()
+        if candidate == target:
+            return True
+    return False
+
+
+@router.get("/materials/{material_id}/image")
+def get_material_image(
+    material_id: uuid.UUID,
+    request: Request,
+    _auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+):
+    mime, sha256 = inventory_service.material_image_metadata(
+        db, material_id, storage=request.app.state.storage
+    )
+    etag = f'"{sha256}"'
+    headers = {
+        "Cache-Control": "private, max-age=300",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if _etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    content, mime, sha256 = inventory_service.read_material_image(
+        db, material_id, storage=request.app.state.storage
+    )
+    return Response(content=content, media_type=mime, headers=headers)
+
+
+@router.delete("/materials/{material_id}/image", status_code=204)
+def delete_material_image(
+    material_id: uuid.UUID,
+    request: Request,
+    _auth: ClientAuth = Depends(require_inventory_or_service),
+    db: Session = Depends(get_db),
+):
+    actor = resolve_actor(request, db)
+    inventory_service.delete_material_image(
+        db,
+        material_id,
+        storage=request.app.state.storage,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return Response(status_code=204)
+
+
 @router.get("/inventory/transactions", response_model=MaterialTxnList)
 def list_inventory_transactions(
     _auth: ClientAuth = Depends(require_inventory_or_service),
@@ -221,6 +317,11 @@ def list_inventory_transactions(
     status: str | None = Query(default=None, max_length=20),
     ticket_id: uuid.UUID | None = Query(default=None),
     material_id: uuid.UUID | None = Query(default=None),
+    transaction_type: str | None = Query(default=None, max_length=20),
+    location_id: uuid.UUID | None = Query(default=None),
+    centre_id: uuid.UUID | None = Query(default=None),
+    date_from: datetime | None = Query(default=None),
+    date_to: datetime | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
 ):
@@ -237,11 +338,31 @@ def list_inventory_transactions(
                     }
                 ],
             ) from exc
+    if transaction_type:
+        try:
+            transaction_type = InventoryTxnType(transaction_type).value
+        except ValueError as exc:
+            raise validation_error(
+                "Unknown inventory transaction type.",
+                fields=[
+                    {
+                        "field": "transaction_type",
+                        "message": (
+                            "Use used, damaged, returned, replaced or adjustment."
+                        ),
+                    }
+                ],
+            ) from exc
     items, next_cursor = inventory_service.list_transactions(
         db,
         status=status,
         ticket_id=ticket_id,
         material_id=material_id,
+        transaction_type=transaction_type,
+        location_id=location_id,
+        centre_id=centre_id,
+        date_from=date_from,
+        date_to=date_to,
         limit=limit,
         cursor=cursor,
     )

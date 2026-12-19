@@ -30,6 +30,12 @@ lang: en-IN
 | 1.0 | 27 Nov 2026 | Architect / Backend lead | Freeze IAM/DOC/AUD/GW/SUB/MST/TKT; record five blockers and open conditions |
 | 1.1 | 27 Nov 2026 | Architect / Backend lead | Freeze INV/COM/CMP/NTF after D-03/D-05/D-08; RPT deferred by D-06 |
 | 1.2 | 27 Nov 2026 | Architect / Backend lead | Freeze RPT after D-06 re-decision (catalogue only; billing excluded) |
+| 1.3 | 13 Dec 2026 | Architect / Backend lead | RPT 1.1.0: two additive operational report operations for R1.2 (`/v1/reports/visits`, `/v1/reports/materials`); catalogue condition unchanged for the catalogue surface |
+| 1.4 | 13 Dec 2026 | Architect / Backend lead | RPT 1.2.0: CSV/JSON export of the same report rows (`/v1/exports/visits`, `/v1/exports/materials`); catalogue projection remains the only planned RPT surface |
+
+> **Amendment v1.3 (13 Dec 2026).** RPT moves to contract 1.1.0 with `GET /v1/reports/visits` and `GET /v1/reports/materials`. These are internal, role-scoped, audited (`report.viewed`) and read-only; they expose no catalogue data and do not change the catalogue-only condition. Exports (`/v1/exports`) and the catalogue projection remain planned and gated by D-06/ADR-007.
+
+> **Amendment v1.4 (13 Dec 2026).** RPT moves to contract 1.2.0 with `GET /v1/exports/visits` and `GET /v1/exports/materials`: CSV (default) or JSON export of exactly the report rows, capped at 10,000 and audited as `report.exported`. The catalogue projection (`/v1/catalogue/*`) remains the only planned RPT surface and stays gated by D-06/ADR-007.
 
 ---
 

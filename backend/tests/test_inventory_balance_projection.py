@@ -8,13 +8,12 @@ detection/repair, the CLI surface and migration 0020.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect, select, update
+from sqlalchemy import create_engine, inspect, select, text, update
 from sqlalchemy.orm import Session
 
 from app.cli import build_parser
@@ -199,6 +198,7 @@ def test_unresolved_location_bucket_is_visible_not_hidden(client, approved_centr
             InventoryTransaction(
                 material_id=material.id,
                 transaction_type=InventoryTxnType.RETURNED,
+                condition="new",
                 quantity=Decimal("5"),
                 unit="pcs",
                 status=InventoryTxnStatus.APPROVED,
@@ -230,6 +230,7 @@ def test_default_location_move_rekeys_null_fk_rows(
             InventoryTransaction(
                 material_id=uuid.UUID(material["id"]),
                 transaction_type=InventoryTxnType.RETURNED,
+                condition="new",
                 quantity=Decimal("7"),
                 unit="pcs",
                 status=InventoryTxnStatus.APPROVED,
@@ -331,23 +332,37 @@ def test_migration_0020_backfills_and_downgrades(tmp_path, monkeypatch):
             location = StockLocation(
                 code="MIG-STORE", name="Migration store", kind="stores", active=True
             )
-            material = Material(
-                code="MIG-M1", name="Migration part", unit="pcs", active=True
-            )
-            db.add_all([admin, location, material])
+            db.add_all([admin, location])
             db.flush()
-            db.add(
-                InventoryTransaction(
-                    material_id=material.id,
-                    transaction_type=InventoryTxnType.RETURNED,
-                    quantity=Decimal("6"),
-                    unit="pcs",
-                    status=InventoryTxnStatus.APPROVED,
-                    submitted_by=admin.id,
-                    approved_by=admin.id,
-                    location_id=location.id,
-                    created_at=datetime(2026, 12, 1, tzinfo=timezone.utc),
-                )
+            # Seed the material with SQL limited to the 0019 schema: the ORM
+            # model also carries columns added by later migrations (0025), and
+            # an ORM insert against an older revision would reference them.
+            material_id = uuid.uuid4()
+            db.execute(
+                text(
+                    "INSERT INTO materials "
+                    "(id, code, name, unit, active, unit_price_minor, serialised) "
+                    "VALUES (:id, 'MIG-M1', 'Migration part', 'pcs', 1, 0, 0)"
+                ),
+                {"id": material_id.hex},
+            )
+            # Seed the ledger with SQL limited to the 0019 schema: the ORM
+            # model also carries condition, added by migration 0026.
+            db.execute(
+                text(
+                    "INSERT INTO inventory_transactions "
+                    "(id, material_id, transaction_type, quantity, unit, status, "
+                    "submitted_by, approved_by, location_id) "
+                    "VALUES (:id, :material_id, 'returned', 6, 'pcs', 'approved', "
+                    ":submitted_by, :approved_by, :location_id)"
+                ),
+                {
+                    "id": uuid.uuid4().hex,
+                    "material_id": material_id.hex,
+                    "submitted_by": admin.id.hex,
+                    "approved_by": admin.id.hex,
+                    "location_id": location.id.hex,
+                },
             )
             db.commit()
 

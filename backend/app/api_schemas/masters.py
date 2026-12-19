@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,8 +11,27 @@ class ServiceTypeOut(BaseModel):
     id: UUID
     code: str
     label: str
+    active: bool = True
     requires_approval: bool
     checklist: list[str] = Field(default_factory=list)
+
+
+class ServiceTypeCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=2, max_length=40)
+    label: str = Field(min_length=2, max_length=120)
+    requires_approval: bool = True
+    checklist: list[str] = Field(default_factory=list, max_length=50)
+
+
+class ServiceTypeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: str | None = Field(default=None, min_length=2, max_length=120)
+    active: bool | None = None
+    requires_approval: bool | None = None
+    checklist: list[str] | None = Field(default=None, max_length=50)
 
 
 class ModelOut(BaseModel):
@@ -38,6 +57,19 @@ class ModelCreate(BaseModel):
     website_published: bool = False
 
 
+class ModelUpdate(BaseModel):
+    """Allow-listed model edits; ``product_code`` is immutable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    brand: str | None = Field(default=None, max_length=120)
+    family: str | None = Field(default=None, max_length=120)
+    active: bool | None = None
+    public_description: str | None = None
+    website_published: bool | None = None
+
+
 class EquipmentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -49,6 +81,7 @@ class EquipmentCreate(BaseModel):
     asset_ref: str | None = Field(default=None, max_length=120)
     install_date: date | None = None
     warranty_until: date | None = None
+    nameplate_attachment_id: UUID | None = None
 
 
 class EquipmentOut(BaseModel):
@@ -64,7 +97,20 @@ class EquipmentOut(BaseModel):
     status: str
     install_date: date | None = None
     warranty_until: date | None = None
+    nameplate_attachment_id: UUID | None = None
+    model_review_state: str
+    model_review_note: str | None = None
+    model_reviewed_by: UUID | None = None
+    model_reviewed_at: datetime | None = None
     created_at: datetime
+
+
+class ModelReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["link", "approve_text", "reject"]
+    model_id: UUID | None = None
+    note: str | None = Field(default=None, max_length=500)
 
 
 class EquipmentList(BaseModel):

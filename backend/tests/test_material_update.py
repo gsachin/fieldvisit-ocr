@@ -22,12 +22,21 @@ def _create_material(
     key: str,
     barcode: str | None = None,
     default_stock_location: str | None = None,
+    part_number: str | None = None,
+    description: str | None = None,
+    minimum_level: float | None = None,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {"code": code, "name": code, "unit": "pcs"}
     if barcode is not None:
         body["barcode"] = barcode
     if default_stock_location is not None:
         body["default_stock_location"] = default_stock_location
+    if part_number is not None:
+        body["part_number"] = part_number
+    if description is not None:
+        body["description"] = description
+    if minimum_level is not None:
+        body["minimum_level"] = minimum_level
     response = client.post(
         "/v1/materials",
         json=body,
@@ -204,3 +213,120 @@ def test_patch_can_clear_default_location(client, mobile_user, grant_role):
     assert response.status_code == 200, response.text
     assert response.json()["default_stock_location"] is None
     assert response.json()["default_location_id"] is None
+
+
+def test_create_and_patch_master_fields(client, mobile_user, grant_role):
+    """MM-B: description, minimum level and derived image state."""
+    auth = _inventory_headers(client, mobile_user, grant_role)
+    material = _create_material(
+        client,
+        auth,
+        code="MM-B-1",
+        key="mm-b-create",
+        part_number="PN-1001",
+        description="  Replacement filter  ",
+        minimum_level=2.5,
+    )
+    assert material["description"] == "Replacement filter"
+    assert material["minimum_level"] == 2.5
+    assert material["part_number"] == "PN-1001"
+    assert material["has_image"] is False
+
+    response = client.patch(
+        f"/v1/materials/{material['id']}",
+        json={
+            "description": "  Updated filter  ",
+            "minimum_level": 4,
+            "part_number": "PN-1002",
+        },
+        headers={**auth, "Idempotency-Key": "mm-b-patch"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["description"] == "Updated filter"
+    assert body["minimum_level"] == 4
+    assert body["part_number"] == "PN-1002"
+    assert body["has_image"] is False
+
+    audits = _audit_rows(client, "material.updated")
+    assert len(audits) == 1
+    assert audits[0].before["description"] == "Replacement filter"
+    assert audits[0].after["description"] == "Updated filter"
+    assert audits[0].before["minimum_level"] == 2.5
+    assert audits[0].after["minimum_level"] == 4
+    assert audits[0].before["part_number"] == "PN-1001"
+    assert audits[0].after["part_number"] == "PN-1002"
+
+
+def test_negative_minimum_level_rejected_on_create_and_patch(
+    client, mobile_user, grant_role
+):
+    auth = _inventory_headers(client, mobile_user, grant_role)
+
+    create = client.post(
+        "/v1/materials",
+        json={
+            "code": "NEG-MIN",
+            "name": "Negative minimum",
+            "unit": "pcs",
+            "minimum_level": -1,
+        },
+        headers={**auth, "Idempotency-Key": "neg-min-create"},
+    )
+    assert create.status_code == 422, create.text
+
+    material = _create_material(
+        client, auth, code="NEG-MIN-OK", key="neg-min-ok"
+    )
+    patch = client.patch(
+        f"/v1/materials/{material['id']}",
+        json={"minimum_level": -0.5},
+        headers={**auth, "Idempotency-Key": "neg-min-patch"},
+    )
+    assert patch.status_code == 422, patch.text
+
+    lookup = client.get(
+        "/v1/materials", params={"q": "NEG-MIN-OK"}, headers=auth
+    )
+    assert lookup.status_code == 200, lookup.text
+    assert lookup.json()["items"][0]["minimum_level"] is None
+
+
+def test_part_number_is_unique_when_present(client, mobile_user, grant_role):
+    auth = _inventory_headers(client, mobile_user, grant_role)
+    first = _create_material(
+        client, auth, code="PN-A", key="pn-a", part_number="UNIQ-1"
+    )
+    second = _create_material(
+        client, auth, code="PN-B", key="pn-b", part_number="UNIQ-2"
+    )
+
+    create_duplicate = client.post(
+        "/v1/materials",
+        json={
+            "code": "PN-C",
+            "name": "Part C",
+            "unit": "pcs",
+            "part_number": "UNIQ-1",
+        },
+        headers={**auth, "Idempotency-Key": "pn-c"},
+    )
+    assert create_duplicate.status_code == 409, create_duplicate.text
+    assert create_duplicate.json()["code"] == "PART_NUMBER_DUPLICATE"
+
+    patch_duplicate = client.patch(
+        f"/v1/materials/{second['id']}",
+        json={"part_number": "UNIQ-1"},
+        headers={**auth, "Idempotency-Key": "pn-patch-dup"},
+    )
+    assert patch_duplicate.status_code == 409, patch_duplicate.text
+    assert patch_duplicate.json()["code"] == "PART_NUMBER_DUPLICATE"
+
+    # Re-saving a row's own part number (after whitespace trim) is not a clash.
+    same_row = client.patch(
+        f"/v1/materials/{first['id']}",
+        json={"part_number": "  UNIQ-1  "},
+        headers={**auth, "Idempotency-Key": "pn-same"},
+    )
+    assert same_row.status_code == 200, same_row.text
+    assert same_row.json()["part_number"] == "UNIQ-1"

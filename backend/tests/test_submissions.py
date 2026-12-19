@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
-from app.db.models import Submission, User
+from app.db.models import NotificationOutbox, Submission, User
 from app.db.models.enums import SubmissionKind
 from tests.conftest import ADMIN_PHONE, FIELD_PHONE, SERVICE_KEY
 from tests.image_fixtures import image_bytes
@@ -360,3 +360,63 @@ def test_concurrent_duplicate_insert_same_sender_returns_winner(
     )
     assert response.status_code == 200, response.text
     assert response.json()["id"] == inserted[0]
+
+
+def test_submission_creation_queues_a_received_notice(client, headers, register_user):
+    register_user()
+    response = client.post(
+        "/v1/submissions",
+        json={
+            "message_id": "wamid-notice",
+            "sender_phone": FIELD_PHONE,
+            "kind": "centre",
+            "ocr_text": "SHREE DIAGNOSTICS",
+        },
+        headers={**headers, "Idempotency-Key": "sub-notice"},
+    )
+    assert response.status_code == 201, response.text
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        rows = db.scalars(
+            select(NotificationOutbox).where(
+                NotificationOutbox.template_key == "submission_received"
+            )
+        ).all()
+    assert len(rows) == 1
+    assert rows[0].phone == FIELD_PHONE
+    assert rows[0].payload["kind"] == "centre"
+    assert rows[0].payload["submission_id"] == response.json()["id"]
+
+
+def test_duplicate_submission_does_not_queue_a_second_notice(
+    client, headers, register_user
+):
+    register_user()
+    body = {
+        "message_id": "wamid-notice-dup",
+        "sender_phone": FIELD_PHONE,
+        "kind": "centre",
+        "ocr_text": "SHREE DIAGNOSTICS",
+    }
+    first = client.post(
+        "/v1/submissions",
+        json=body,
+        headers={**headers, "Idempotency-Key": "sub-notice-1"},
+    )
+    assert first.status_code == 201, first.text
+    second = client.post(
+        "/v1/submissions",
+        json=body,
+        headers={**headers, "Idempotency-Key": "sub-notice-2"},
+    )
+    assert second.status_code == 200, second.text
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        rows = db.scalars(
+            select(NotificationOutbox).where(
+                NotificationOutbox.template_key == "submission_received"
+            )
+        ).all()
+    assert len(rows) == 1

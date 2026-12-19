@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "b7fae94e9fa2b343705578e99744818b39f6432f78ec3ac8bae0ed04c9f7029a",
+    "sha256": "0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5",
     "openapi": "3.1.0",
-    "operation_count": 105,
-    "path_count": 85,
+    "operation_count": 123,
+    "path_count": 97,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -48,11 +48,16 @@
         "GET /v1/auth/me",
         "POST /v1/users/register",
         "POST /v1/users/resolve",
-        "GET /v1/users/{user_id}"
+        "GET /v1/users/{user_id}",
+        "GET /v1/users",
+        "POST /v1/users",
+        "PATCH /v1/users/{user_id}",
+        "GET /v1/teams",
+        "POST /v1/teams",
+        "PATCH /v1/teams/{team_id}"
       ],
       "planned_surface": [
         "/v1/roles",
-        "/v1/teams",
         "/v1/sessions"
       ],
       "frozen_at": "2026-11-27",
@@ -292,9 +297,14 @@
         "POST /v1/equipment",
         "GET /v1/equipment/{equipment_id}",
         "GET /v1/equipment/{equipment_id}/history",
+        "POST /v1/equipment/{equipment_id}/model-review",
         "GET /v1/models",
         "POST /v1/models",
-        "GET /v1/service-types"
+        "PATCH /v1/models/{model_id}",
+        "GET /v1/service-types",
+        "POST /v1/service-types",
+        "PATCH /v1/service-types/{service_type_id}",
+        "GET /v1/admin/config"
       ],
       "planned_surface": [
         "/v1/imports",
@@ -376,6 +386,9 @@
         "GET /v1/materials",
         "POST /v1/materials",
         "PATCH /v1/materials/{material_id}",
+        "PUT /v1/materials/{material_id}/image",
+        "GET /v1/materials/{material_id}/image",
+        "DELETE /v1/materials/{material_id}/image",
         "GET /v1/tickets/{ticket_id}/materials",
         "POST /v1/tickets/{ticket_id}/materials",
         "GET /v1/inventory/balances",
@@ -535,17 +548,20 @@
         "Website"
       ],
       "contract_file": "contracts/openapi/rpt.yaml",
-      "contract_version": "1.0.0",
+      "contract_version": "1.2.0",
       "contract_state": "frozen",
       "freeze_state": "frozen",
       "blocking_decisions": [
         "D-06",
         "ADR-007"
       ],
-      "implemented_operations": [],
+      "implemented_operations": [
+        "GET /v1/reports/visits",
+        "GET /v1/reports/materials",
+        "GET /v1/exports/visits",
+        "GET /v1/exports/materials"
+      ],
       "planned_surface": [
-        "/v1/reports",
-        "/v1/exports",
         "/v1/catalogue/*"
       ],
       "frozen_at": "2026-11-27",

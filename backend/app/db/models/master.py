@@ -247,6 +247,16 @@ class Equipment(TimestampMixin, Base):
     serial_number: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
     asset_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
+    model_review_state: Mapped[str] = mapped_column(
+        String(20), default="not_required", nullable=False, index=True
+    )
+    model_review_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    model_reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    model_reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     install_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     warranty_until: Mapped[date | None] = mapped_column(Date, nullable=True)
     meta: Mapped[dict] = mapped_column("metadata", JSONType, default=dict, nullable=False)

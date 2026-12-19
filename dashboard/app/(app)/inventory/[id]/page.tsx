@@ -94,6 +94,10 @@ export default async function MaterialTransactionPage({
                 <dd>{item.transaction_type}</dd>
               </div>
               <div>
+                <dt>Condition</dt>
+                <dd>{item.condition ?? "—"}</dd>
+              </div>
+              <div>
                 <dt>Quantity</dt>
                 <dd className="mono">
                   {item.quantity} {item.unit}

@@ -78,6 +78,12 @@ class Attachment(Base):
     ticket_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    equipment_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("equipment.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     kind: Mapped[AttachmentKind] = mapped_column(
         _enum(AttachmentKind, "attachment_kind", 30), nullable=False
     )

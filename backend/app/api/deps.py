@@ -33,6 +33,15 @@ INVENTORY_ROLES = {
     RoleCode.SYSTEM_ADMIN.value,
 }
 
+# Model review is a master-data function; reporting managers do not curate models.
+MASTER_DATA_ROLES = {
+    RoleCode.MASTER_DATA_ADMIN.value,
+    RoleCode.SYSTEM_ADMIN.value,
+}
+MODEL_REVIEW_ROLES = MASTER_DATA_ROLES
+
+SYSTEM_ADMIN_ROLES = {RoleCode.SYSTEM_ADMIN.value}
+
 
 @dataclass
 class ClientAuth:
@@ -142,6 +151,41 @@ def require_inventory_or_service(
         raise forbidden("The actor account is not active.")
     if not (set(identity_service.role_codes(db, user.id)) & INVENTORY_ROLES):
         raise forbidden("This action requires an inventory or master-data role.")
+    return auth
+
+
+def require_master_data_or_service(
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+) -> ClientAuth:
+    if auth.kind == "service":
+        return auth
+    user = auth.user
+    if user is None or user.status != UserStatus.ACTIVE:
+        raise forbidden("The actor account is not active.")
+    if not (set(identity_service.role_codes(db, user.id)) & MASTER_DATA_ROLES):
+        raise forbidden("This action requires a master-data or system-admin role.")
+    return auth
+
+
+def require_model_reviewer_or_service(
+    auth: ClientAuth = Depends(require_master_data_or_service),
+) -> ClientAuth:
+    """Model review uses the same gate; kept as a named dependency."""
+    return auth
+
+
+def require_system_admin_or_service(
+    auth: ClientAuth = Depends(require_client),
+    db: Session = Depends(get_db),
+) -> ClientAuth:
+    if auth.kind == "service":
+        return auth
+    user = auth.user
+    if user is None or user.status != UserStatus.ACTIVE:
+        raise forbidden("The actor account is not active.")
+    if not (set(identity_service.role_codes(db, user.id)) & SYSTEM_ADMIN_ROLES):
+        raise forbidden("This action requires the system-admin role.")
     return auth
 
 

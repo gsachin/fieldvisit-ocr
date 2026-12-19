@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
+import logging
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -11,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.errors import AppError, conflict, not_found, validation_error
+from app.integrations.storage.base import Storage
 from app.api_schemas.inventory import (
     InventoryHoldCreate,
     MaterialCreate,
@@ -59,6 +62,21 @@ NEGATIVE_TYPES = {
 
 LOCATION_KINDS = {"stores", "van", "engineer"}
 _BARCODE_STRIP = re.compile(r"[\s-]+")
+
+# DG-MM-06: a hold without an explicit expiry lives for 30 days. Explicit
+# future expiries remain allowed; inventory roles are unchanged.
+HOLD_DEFAULT_TTL_DAYS = 30
+
+# MM-C (DG-MM-02): product images are JPEG/PNG/WebP only, up to 5 MB. The
+# bytes live in private object storage; the master row keeps the key/hash.
+MATERIAL_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+MATERIAL_IMAGE_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_barcode(value: str | None) -> str | None:
@@ -313,6 +331,7 @@ def serialize_material(row: Material) -> dict[str, Any]:
         "id": row.id,
         "code": row.code,
         "name": row.name,
+        "description": row.description,
         "unit": row.unit,
         "active": row.active,
         "default_stock_location": default_code,
@@ -323,7 +342,11 @@ def serialize_material(row: Material) -> dict[str, Any]:
         "gst_rate_bp": row.gst_rate_bp,
         "part_number": row.part_number,
         "barcode": row.barcode,
+        "minimum_level": (
+            float(row.minimum_level) if row.minimum_level is not None else None
+        ),
         "serialised": row.serialised,
+        "has_image": row.image_storage_key is not None,
     }
 
 
@@ -378,6 +401,17 @@ def create_material(
                 "Another material already uses this barcode.",
                 allowed_actions=["search_materials", "request_master_data"],
             )
+    part_number = _clean(payload.part_number)
+    if part_number is not None:
+        duplicate = db.scalar(
+            select(Material).where(Material.part_number == part_number)
+        )
+        if duplicate is not None:
+            raise conflict(
+                "PART_NUMBER_DUPLICATE",
+                "Another material already uses this part number.",
+                allowed_actions=["search_materials", "request_master_data"],
+            )
 
     default_location: StockLocation | None = None
     if payload.default_location_id is not None:
@@ -400,6 +434,7 @@ def create_material(
     row = Material(
         code=code,
         name=payload.name.strip(),
+        description=(payload.description or "").strip() or None,
         unit=payload.unit.strip(),
         active=payload.active,
         default_location_id=(
@@ -409,15 +444,27 @@ def create_material(
         unit_price_minor=payload.unit_price_minor,
         hsn_sac=(payload.hsn_sac or "").strip() or None,
         gst_rate_bp=payload.gst_rate_bp,
-        part_number=(payload.part_number or "").strip() or None,
+        part_number=part_number,
         barcode=barcode,
+        minimum_level=(
+            Decimal(str(payload.minimum_level))
+            if payload.minimum_level is not None
+            else None
+        ),
         serialised=payload.serialised,
     )
     db.add(row)
     try:
         db.flush()
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
+        detail = str(getattr(exc, "orig", exc)).lower()
+        if "part_number" in detail or "ix_materials_part_number_unique" in detail:
+            raise conflict(
+                "PART_NUMBER_DUPLICATE",
+                "Another material already uses this part number.",
+                allowed_actions=["search_materials", "request_master_data"],
+            ) from None
         raise conflict(
             "BARCODE_DUPLICATE" if barcode is not None else "MATERIAL_ALREADY_EXISTS",
             "Another material already uses this barcode."
@@ -484,6 +531,8 @@ def update_material(
                 fields=[{"field": "name", "message": "Enter a material name."}],
             )
         row.name = name
+    if "description" in fields:
+        row.description = (payload.description or "").strip() or None
     if "unit" in fields:
         unit = (payload.unit or "").strip()
         if not unit:
@@ -505,8 +554,38 @@ def update_material(
     if "gst_rate_bp" in fields:
         assert payload.gst_rate_bp is not None
         row.gst_rate_bp = payload.gst_rate_bp
+    if "minimum_level" in fields:
+        if payload.minimum_level is not None and payload.minimum_level < 0:
+            raise validation_error(
+                "The minimum level cannot be negative.",
+                fields=[
+                    {
+                        "field": "minimum_level",
+                        "message": "Enter zero or a positive quantity.",
+                    }
+                ],
+            )
+        row.minimum_level = (
+            Decimal(str(payload.minimum_level))
+            if payload.minimum_level is not None
+            else None
+        )
     if "part_number" in fields:
-        row.part_number = _clean(payload.part_number)
+        part_number = _clean(payload.part_number)
+        if part_number is not None:
+            duplicate = db.scalar(
+                select(Material).where(
+                    Material.part_number == part_number,
+                    Material.id != row.id,
+                )
+            )
+            if duplicate is not None:
+                raise conflict(
+                    "PART_NUMBER_DUPLICATE",
+                    "Another material already uses this part number.",
+                    allowed_actions=["search_materials", "request_master_data"],
+                )
+        row.part_number = part_number
     if "serialised" in fields:
         assert payload.serialised is not None
         row.serialised = payload.serialised
@@ -559,8 +638,15 @@ def update_material(
 
     try:
         db.flush()
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
+        detail = str(getattr(exc, "orig", exc)).lower()
+        if "part_number" in detail or "ix_materials_part_number_unique" in detail:
+            raise conflict(
+                "PART_NUMBER_DUPLICATE",
+                "Another material already uses this part number.",
+                allowed_actions=["search_materials", "request_master_data"],
+            ) from None
         raise conflict(
             "BARCODE_DUPLICATE",
             "Another material already uses this barcode.",
@@ -583,6 +669,212 @@ def update_material(
         request_id=request_id,
     )
     db.commit()
+    db.refresh(row)
+    return row
+
+
+def _image_meta(row: Material) -> dict[str, Any]:
+    return {
+        "has_image": row.image_storage_key is not None,
+        "mime": row.image_mime,
+        "sha256": row.image_sha256,
+    }
+
+
+def _sniff_material_image(content: bytes, mime: str) -> None:
+    """Reject a declared MIME type that does not match the bytes.
+
+    Images are served with ``nosniff``; checking the signature prevents a
+    mislabeled payload from being echoed back under an image content type.
+    """
+    if mime == "image/jpeg":
+        valid = content.startswith(b"\xff\xd8\xff")
+    elif mime == "image/png":
+        valid = content.startswith(b"\x89PNG\r\n\x1a\n")
+    elif mime == "image/webp":
+        valid = (
+            len(content) >= 12
+            and content[:4] == b"RIFF"
+            and content[8:12] == b"WEBP"
+        )
+    else:
+        valid = False
+    if not valid:
+        raise AppError(
+            422,
+            "MATERIAL_IMAGE_INVALID",
+            "The file is not a valid JPEG, PNG or WebP image.",
+            title="Invalid material image",
+        )
+
+
+def _delete_stored_image(storage: Storage, storage_key: str) -> None:
+    """Best-effort cleanup after the database row no longer references it."""
+    try:
+        storage.delete(storage_key)
+    except FileNotFoundError:
+        return
+    except Exception:  # noqa: BLE001 - cleanup must not fail a committed write
+        logger.warning(
+            "Could not delete material image object %s", storage_key, exc_info=True
+        )
+
+
+def set_material_image(
+    db: Session,
+    material_id: uuid.UUID,
+    *,
+    content: bytes,
+    mime: str,
+    storage: Storage,
+    actor: User,
+    request_id: str | None = None,
+) -> Material:
+    """Upload/replace a material image (MM-C).
+
+    The object is written before the row changes; a failed commit leaves the
+    previous row intact and at worst orphans the new object. The previous
+    object is deleted only after the new row commits.
+    """
+    mime = (mime or "").split(";", 1)[0].strip().lower()
+    extension = MATERIAL_IMAGE_TYPES.get(mime)
+    if extension is None:
+        raise AppError(
+            415,
+            "MATERIAL_IMAGE_INVALID",
+            "Only JPEG, PNG and WebP images are accepted.",
+            title="Unsupported media type",
+        )
+    if not content:
+        raise AppError(
+            422,
+            "MATERIAL_IMAGE_INVALID",
+            "The uploaded image is empty.",
+            title="Invalid material image",
+        )
+    if len(content) > MATERIAL_IMAGE_MAX_BYTES:
+        raise AppError(
+            413,
+            "MATERIAL_IMAGE_TOO_LARGE",
+            f"Material image exceeds the {MATERIAL_IMAGE_MAX_BYTES} byte limit.",
+            title="Material image too large",
+        )
+    _sniff_material_image(content, mime)
+
+    row = get_material(db, material_id, for_update=True)
+    sha = hashlib.sha256(content).hexdigest()
+    key = f"materials/{row.id}/{sha}{extension}"
+    before = _image_meta(row)
+    previous_key = row.image_storage_key
+    changed = (
+        row.image_storage_key != key
+        or row.image_sha256 != sha
+        or row.image_mime != mime
+    )
+
+    storage.save_at(key, content)
+    if not changed:
+        return row
+
+    row.image_storage_key = key
+    row.image_mime = mime
+    row.image_sha256 = sha
+    row.image_updated_at = datetime.now(timezone.utc)
+    audit.record(
+        db,
+        entity="material",
+        entity_id=row.id,
+        action="material.image_updated",
+        actor_user_id=actor.id,
+        before=before,
+        after={**_image_meta(row), "operation": "upload"},
+        request_id=request_id,
+    )
+    db.commit()
+    if previous_key is not None and previous_key != key:
+        _delete_stored_image(storage, previous_key)
+    db.refresh(row)
+    return row
+
+
+def _material_image_row(db: Session, material_id: uuid.UUID) -> Material:
+    row = get_material(db, material_id)
+    if (
+        row.image_storage_key is None
+        or row.image_mime is None
+        or row.image_sha256 is None
+    ):
+        raise not_found("Material image")
+    return row
+
+
+def material_image_metadata(
+    db: Session,
+    material_id: uuid.UUID,
+    *,
+    storage: Storage,
+) -> tuple[str, str]:
+    """Return ``(mime, sha256)`` for a stored image without reading its bytes.
+
+    Used to answer a conditional GET (If-None-Match) before paying for a
+    storage read. A missing object still raises 404 so a stale row can never
+    produce a 304 for an image that cannot be served.
+    """
+    row = _material_image_row(db, material_id)
+    assert row.image_storage_key is not None
+    if not storage.exists(row.image_storage_key):
+        raise not_found("Material image")
+    assert row.image_mime is not None and row.image_sha256 is not None
+    return row.image_mime, row.image_sha256
+
+
+def read_material_image(
+    db: Session,
+    material_id: uuid.UUID,
+    *,
+    storage: Storage,
+) -> tuple[bytes, str, str]:
+    """Return ``(content, mime, sha256)`` for a stored material image."""
+    row = _material_image_row(db, material_id)
+    assert row.image_storage_key is not None
+    try:
+        content = storage.read(row.image_storage_key)
+    except FileNotFoundError:
+        raise not_found("Material image") from None
+    assert row.image_mime is not None and row.image_sha256 is not None
+    return content, row.image_mime, row.image_sha256
+
+
+def delete_material_image(
+    db: Session,
+    material_id: uuid.UUID,
+    *,
+    storage: Storage,
+    actor: User,
+    request_id: str | None = None,
+) -> Material:
+    """Clear the image fields, audit the change, then delete the object."""
+    row = get_material(db, material_id, for_update=True)
+    if row.image_storage_key is None:
+        raise not_found("Material image")
+    before = _image_meta(row)
+    previous_key = row.image_storage_key
+    row.image_storage_key = None
+    row.image_mime = None
+    row.image_sha256 = None
+    row.image_updated_at = None
+    audit.record(
+        db,
+        entity="material",
+        entity_id=row.id,
+        action="material.image_updated",
+        actor_user_id=actor.id,
+        before=before,
+        after={**_image_meta(row), "operation": "delete"},
+        request_id=request_id,
+    )
+    db.commit()
+    _delete_stored_image(storage, previous_key)
     db.refresh(row)
     return row
 
@@ -626,6 +918,7 @@ def serialize_transaction(db: Session, row: InventoryTransaction) -> dict[str, A
         "material_code": material.code if material is not None else None,
         "material_name": material.name if material is not None else None,
         "transaction_type": row.transaction_type.value,
+        "condition": row.condition,
         "quantity": float(row.quantity),
         "unit": row.unit,
         "reason": row.reason,
@@ -847,12 +1140,16 @@ def create_ticket_material(
         and payload.direction == "decrease"
     ):
         signed_quantity = -signed_quantity
+    condition = _resolve_condition(
+        payload.condition, payload.transaction_type, signed_quantity
+    )
 
     row = InventoryTransaction(
         material_id=material.id,
         ticket_id=ticket.id,
         centre_id=ticket.centre_id,
         transaction_type=payload.transaction_type,
+        condition=condition,
         quantity=signed_quantity,
         unit=unit,
         reason=payload.reason,
@@ -957,9 +1254,28 @@ def list_transactions(
     status: str | None,
     ticket_id: uuid.UUID | None,
     material_id: uuid.UUID | None,
+    transaction_type: str | None = None,
+    location_id: uuid.UUID | None = None,
+    centre_id: uuid.UUID | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
     limit: int,
     cursor: str | None,
 ) -> tuple[list[dict[str, Any]], str | None]:
+    if (
+        date_from is not None
+        and date_to is not None
+        and _hold_aware(date_from) > _hold_aware(date_to)
+    ):
+        raise validation_error(
+            "The date range is invalid.",
+            fields=[
+                {
+                    "field": "date_from",
+                    "message": "date_from must be on or before date_to.",
+                }
+            ],
+        )
     stmt = select(InventoryTransaction).order_by(
         InventoryTransaction.created_at.desc(),
         InventoryTransaction.id.desc(),
@@ -970,6 +1286,20 @@ def list_transactions(
         stmt = stmt.where(InventoryTransaction.ticket_id == ticket_id)
     if material_id is not None:
         stmt = stmt.where(InventoryTransaction.material_id == material_id)
+    if transaction_type:
+        stmt = stmt.where(InventoryTransaction.transaction_type == transaction_type)
+    if location_id is not None:
+        stmt = stmt.where(InventoryTransaction.location_id == location_id)
+    if centre_id is not None:
+        stmt = stmt.where(InventoryTransaction.centre_id == centre_id)
+    if date_from is not None:
+        stmt = stmt.where(
+            InventoryTransaction.created_at >= _hold_aware(date_from)
+        )
+    if date_to is not None:
+        stmt = stmt.where(
+            InventoryTransaction.created_at <= _hold_aware(date_to)
+        )
     if cursor:
         created_at, row_id = decode_cursor(cursor)
         stmt = stmt.where(
@@ -1069,9 +1399,15 @@ def _apply_balance_delta(
     location_id: uuid.UUID | None,
     approved: Decimal = ZERO,
     proposed: Decimal = ZERO,
+    condition: str | None = None,
     occurred_at: datetime | None = None,
 ) -> InventoryBalance:
     """Maintain one projection row inside the caller's ledger transaction.
+
+    DG-MM-01: ``new_quantity`` is the net signed stock of new-condition rows;
+    ``used_quantity`` is the gross used/collected flow (absolute quantity) of
+    used-condition rows. Legacy callers without a condition fall back to the
+    old sign split (positive -> new, negative -> used).
 
     Relative deltas (``+=``/``-=``) are applied under the balance row lock, so
     concurrent writers for the same material + location cannot overwrite each
@@ -1091,10 +1427,13 @@ def _apply_balance_delta(
         db.flush()
     if approved:
         balance.on_hand = Decimal(balance.on_hand or 0) + approved
-        if approved > 0:
+        resolved = condition if condition in ("new", "used") else None
+        if resolved is None:
+            resolved = "new" if approved > 0 else "used"
+        if resolved == "new":
             balance.new_quantity = Decimal(balance.new_quantity or 0) + approved
         else:
-            balance.used_quantity = Decimal(balance.used_quantity or 0) - approved
+            balance.used_quantity = Decimal(balance.used_quantity or 0) + abs(approved)
     if proposed:
         balance.proposed_signed = Decimal(balance.proposed_signed or 0) + proposed
     if occurred_at is not None:
@@ -1146,10 +1485,15 @@ def _fold_ledger(
         signed = _signed(row)
         if row.status == InventoryTxnStatus.APPROVED:
             entry["on_hand"] += signed
-            if signed > 0:
+            condition = (
+                row.condition
+                if row.condition in ("new", "used")
+                else ("new" if signed > 0 else "used")
+            )
+            if condition == "new":
                 entry["new_quantity"] += signed
             else:
-                entry["used_quantity"] += -signed
+                entry["used_quantity"] += abs(signed)
         else:
             entry["proposed_signed"] += signed
         if (
@@ -1338,6 +1682,7 @@ def decide_transaction(
                 location_id=balance_location_id,
                 approved=signed,
                 proposed=-signed,
+                condition=row.condition,
                 occurred_at=row.created_at,
             )
         else:
@@ -1346,6 +1691,7 @@ def decide_transaction(
                 material_id=material.id,
                 location_id=balance_location_id,
                 proposed=-signed,
+                condition=row.condition,
                 occurred_at=row.created_at,
             )
 
@@ -1403,6 +1749,35 @@ def decide_transaction(
     db.commit()
     db.refresh(row)
     return row
+
+
+def _resolve_condition(
+    explicit: str | None,
+    transaction_type: InventoryTxnType,
+    signed_quantity: Decimal,
+) -> str:
+    """DG-MM-01 default: use the explicit condition, else derive by type/sign.
+
+    Used/damaged/replaced are consumption -> used; returned and positive
+    adjustments are receipts -> new; a negative adjustment is shrinkage ->
+    used. This is the same rule migration 0026 applies to legacy rows, so the
+    projection rebuild reproduces pre-decision totals.
+    """
+    if explicit is not None:
+        if explicit not in ("new", "used"):
+            raise validation_error(
+                "Unknown stock condition.",
+                fields=[
+                    {
+                        "field": "condition",
+                        "message": "Use new or used.",
+                    }
+                ],
+            )
+        return explicit
+    if transaction_type in NEGATIVE_TYPES or signed_quantity < 0:
+        return "used"
+    return "new"
 
 
 def _signed(row: InventoryTransaction) -> Decimal:
@@ -1581,7 +1956,11 @@ def create_hold(
         )
     moment = datetime.now(timezone.utc)
     expires_at = payload.expires_at
-    if expires_at is not None:
+    if expires_at is None:
+        # DG-MM-06: default every hold to a 30-day TTL so reservations cannot
+        # live forever merely because the caller omitted the field.
+        expires_at = moment + timedelta(days=HOLD_DEFAULT_TTL_DAYS)
+    else:
         expires_at = _hold_aware(expires_at)
         if expires_at <= moment:
             raise validation_error(
@@ -1708,12 +2087,13 @@ def availability(
 ) -> dict[str, Any]:
     """Materialised availability projection (US-002 / TRD-03, F-03 follow-up).
 
-    ``on_hand`` and the new/used buckets come from the balance projection
-    (maintained in the ledger write transaction); pending proposals reduce
-    ``available`` but never drive it below zero, and active holds reduce it
-    further without changing on-hand. Rows are never stale — the projection is
-    updated transactionally, and ``rebuild-inventory-balances --check`` proves
-    parity with the append-only ledger.
+    ``on_hand`` comes from the balance projection; DG-MM-01 makes the buckets
+    condition-based: ``new_quantity`` is net signed new-condition stock and
+    ``used_quantity`` is the gross used/collected flow. Pending proposals
+    reduce ``available`` but never drive it below zero, and active holds
+    reduce it further without changing on-hand. Rows are never stale — the
+    projection is updated transactionally, and
+    ``rebuild-inventory-balances --check`` proves parity with the ledger.
     """
 
     if view is not None and view not in AVAILABILITY_VIEWS:

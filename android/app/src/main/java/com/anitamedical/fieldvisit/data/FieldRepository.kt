@@ -3,7 +3,9 @@ package com.anitamedical.fieldvisit.data
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -25,6 +27,10 @@ class FieldRepository(
     // Raw binary download (service-report PDF); wired to ApiClient.download
     // in AppContainer so interceptors/redirects match the JSON calls.
     private val downloadFile: suspend (String) -> ByteArray,
+    // Material images use the same authenticated client but keep a validating
+    // ETag/SHA cache so repeated views do not re-download the bytes.
+    private val downloadImage: suspend (String, String?) -> ImageDownload,
+    private val imageCache: MaterialImageCache,
 ) {
     suspend fun login(phone: String, password: String): Result<AuthUser> = runCatching {
         val response = api.login(LoginRequest(phone.trim(), password))
@@ -182,6 +188,34 @@ class FieldRepository(
 
     suspend fun materialByBarcode(code: String): MaterialWithAvailability =
         api.materialByBarcode(code.trim())
+
+    /**
+     * Load a material image, reusing the cached bytes when the server ETag
+     * (SHA-256) matches. A 404 means the master has no image; the cache entry
+     * is cleared and the caller shows the placeholder.
+     */
+    suspend fun materialImage(materialId: String): ByteArray? = withContext(Dispatchers.IO) {
+        val cachedBytes = imageCache.read(materialId)
+        val cachedEtag = imageCache.etag(materialId)
+        val result = try {
+            downloadImage(
+                "v1/materials/$materialId/image",
+                if (cachedBytes != null) cachedEtag else null,
+            )
+        } catch (error: ApiException) {
+            if (error.code == 404) {
+                imageCache.clear(materialId)
+                return@withContext null
+            }
+            throw error
+        }
+        if (result.notModified) {
+            return@withContext cachedBytes
+        }
+        val bytes = result.bytes ?: return@withContext null
+        imageCache.store(materialId, bytes, result.etag)
+        bytes
+    }
 
     suspend fun availability(materialId: String? = null): List<AvailabilityOut> =
         api.availability(materialId = materialId).items

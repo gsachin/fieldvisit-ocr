@@ -21,7 +21,7 @@ export function Sidebar({ session }: { session: Session }) {
       <Link href="/queue" className="brand-link">
         <Brand />
       </Link>
-      <NavLinks />
+      <NavLinks roles={session.roles} />
       <div className="sidebar-user">
         <div>
           <div className="name">{session.name}</div>

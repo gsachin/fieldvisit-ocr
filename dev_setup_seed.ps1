@@ -747,6 +747,91 @@ function Get-EnvValue([string]$Key) {
     return $value
 }
 
+function Get-DbScalar([string]$Database, [string]$Sql) {
+    return (Get-DcOutput @("exec", "-T", "postgres", "psql", "-U", "anita", "-d", $Database, "-v", "ON_ERROR_STOP=1", "-tAc", $Sql)).Trim()
+}
+
+function Get-TestDatabaseUrl {
+    $pgPassword = Get-EnvValue "POSTGRES_PASSWORD"
+    $encoded = [uri]::EscapeDataString($pgPassword)
+    return "postgresql+psycopg://anita:$encoded@postgres:5432/anita_test"
+}
+
+function Get-AlembicHead {
+    $raw = Get-DcOutput @("exec", "-T", "backend", "alembic", "heads")
+    $line = ($raw -split "`n" | Where-Object { $_ -match '\(head\)' } | Select-Object -First 1)
+    if ($line -and ($line.Trim() -match '^([0-9a-z]+)')) { return $matches[1] }
+    return ""
+}
+
+function Confirm-PartNumberPreflight([string]$Database) {
+    # Migration 0025 adds a partial unique index on materials.part_number and
+    # refuses to run while duplicates exist. Check first so an existing dev
+    # database gets an actionable message instead of an Alembic traceback.
+    $duplicateSql = "SELECT CASE " +
+        "WHEN to_regclass('public.materials') IS NULL THEN 0 " +
+        "WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'materials' AND column_name = 'part_number') THEN 0 " +
+        "ELSE (SELECT count(*) FROM (SELECT part_number FROM materials WHERE part_number IS NOT NULL GROUP BY part_number HAVING count(*) > 1) AS duplicates) END"
+    $count = [int](Get-DbScalar $Database $duplicateSql)
+    if ($count -gt 0) {
+        $listSql = "SELECT part_number || ' (' || count(*) || ')' FROM materials WHERE part_number IS NOT NULL GROUP BY part_number HAVING count(*) > 1 ORDER BY part_number LIMIT 20"
+        $details = (Get-DbScalar $Database $listSql) -replace "`r?`n", ", "
+        Fail ("Database {0} has {1} duplicated part number(s); migration 0025 cannot create the unique part-number index. Resolve them first (see docs/sdlc/44-mm-migration-runbook.md and scripts/mm_migration_check.py --check). Duplicates: {2}" -f $Database, $count, $details)
+    }
+    Write-Info "Database ${Database}: no duplicate material part numbers (0025 preflight)"
+}
+
+function Assert-DatabaseSchema([string]$Database) {
+    $missingSql = "SELECT COALESCE(string_agg(e.table_name || '.' || e.column_name, ', ' ORDER BY e.table_name, e.column_name), '') " +
+        "FROM (VALUES " +
+        "('attachments','equipment_id')," +
+        "('equipment','model_review_state'),('equipment','model_review_note'),('equipment','model_reviewed_by'),('equipment','model_reviewed_at')," +
+        "('materials','description'),('materials','minimum_level'),('materials','image_storage_key'),('materials','image_mime'),('materials','image_sha256'),('materials','image_updated_at')," +
+        "('inventory_transactions','condition')" +
+        ") AS e(table_name, column_name) " +
+        "WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name::text = e.table_name AND c.column_name::text = e.column_name)"
+    $missing = Get-DbScalar $Database $missingSql
+    if ($missing) {
+        Fail "Database $Database is missing expected columns (migrations 0023-0026): $missing"
+    }
+    $indexSql = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'ix_materials_part_number_unique' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
+    $indexCount = [int](Get-DbScalar $Database $indexSql)
+    if ($indexCount -lt 1) {
+        Fail "Database $Database is missing the unique part-number index ix_materials_part_number_unique (migration 0025)."
+    }
+    $badCondition = [int](Get-DbScalar $Database "SELECT count(*) FROM inventory_transactions WHERE condition IS NULL OR condition NOT IN ('new', 'used')")
+    if ($badCondition -gt 0) {
+        Fail "Database $Database has $badCondition inventory transaction(s) without a valid condition (new/used)."
+    }
+    Write-Info "Database ${Database}: schema 0023-0026 present (columns, part-number index, condition values)"
+}
+
+function Assert-BalanceProjection([string]$Database, [string]$TestUrl = "") {
+    $dcArgs = @("exec", "-T")
+    if ($TestUrl) { $dcArgs += @("-e", "DATABASE_URL=$TestUrl") }
+    $checkArgs = $dcArgs + @("backend", "python", "-m", "app.cli", "rebuild-inventory-balances", "--check")
+    $code = Invoke-DcSoft $checkArgs
+    if ($code -ne 0) {
+        Write-Warn "$Database inventory balance projection differs from the ledger; rebuilding"
+        $rebuildArgs = $dcArgs + @("backend", "python", "-m", "app.cli", "rebuild-inventory-balances")
+        Invoke-Dc $rebuildArgs
+        $code = Invoke-DcSoft $checkArgs
+        if ($code -ne 0) {
+            Fail "Database $Database inventory balance projection still differs from the ledger after rebuild."
+        }
+    }
+    Write-Info "${Database}: inventory balance projection matches the ledger"
+}
+
+function Clear-DemoBalanceProjection {
+    # seed-demo --reset deletes the demo materials, but inventory_balances keeps
+    # a foreign key to materials (no cascade). Clear the derived projection for
+    # the demo materials first; seed-demo rebuilds it with recompute_balances.
+    $sql = "DELETE FROM inventory_balances WHERE material_id IN (SELECT id FROM materials WHERE code IN ('MAT-DEMO-001', 'MAT-DEMO-002', 'MAT-DEMO-003'))"
+    $null = Get-DbScalar "anita" $sql
+    Write-Info "Cleared inventory balance rows for demo materials before reset"
+}
+
 function Ensure-EnvFile {
     Write-Section "Local environment"
     if (-not (Test-Path $EnvFile)) {
@@ -877,15 +962,19 @@ function New-Databases {
         }
     }
 
+    # Migration 0025 (part-number unique index) refuses to run while duplicate
+    # part numbers exist; preflight both databases before upgrading.
+    foreach ($db in @("anita", "anita_test")) {
+        Confirm-PartNumberPreflight $db
+    }
+
     $before = Get-AlembicVersion
     Invoke-AlembicUpgrade
     $after = Get-AlembicVersion
     if ($before -eq $after) { Write-Info "anita already at migration $after; no migration applied" }
     else { Write-Info "anita migrated $before -> $after" }
 
-    $pgPassword = Get-EnvValue "POSTGRES_PASSWORD"
-    $encoded = [uri]::EscapeDataString($pgPassword)
-    $testUrl = "postgresql+psycopg://anita:$encoded@postgres:5432/anita_test"
+    $testUrl = Get-TestDatabaseUrl
     $before = Get-AlembicVersion $testUrl
     Invoke-AlembicUpgrade $testUrl
     $after = Get-AlembicVersion $testUrl
@@ -899,6 +988,8 @@ function New-Databases {
 
 function Validate-Databases {
     Write-Section "Validate databases"
+    $head = Get-AlembicHead
+    $testUrl = Get-TestDatabaseUrl
     foreach ($db in @("anita", "anita_test")) {
         $exists = Get-DcOutput @("exec", "-T", "postgres", "psql", "-U", "anita", "-d", "postgres", "-tAc", "SELECT 1 FROM pg_database WHERE datname='$db'")
         if ($exists.Trim() -ne "1") { Fail "Database $db does not exist." }
@@ -906,6 +997,16 @@ function Validate-Databases {
         if ([int]$count.Trim() -le 0) { Fail "Database $db has no tables." }
         $version = Get-DcOutput @("exec", "-T", "postgres", "psql", "-U", "anita", "-d", $db, "-tAc", "SELECT version_num FROM alembic_version")
         if (-not $version.Trim()) { Fail "Database $db has no alembic_version." }
+        $currentToken = (($version.Trim() -split '\s+')[0])
+        if ($head -and $currentToken -ne $head) {
+            Fail "Database $db is at migration $currentToken but the backend head is $head."
+        }
+        Assert-DatabaseSchema $db
+        if ($db -eq "anita_test") {
+            Assert-BalanceProjection $db $testUrl
+        } else {
+            Assert-BalanceProjection $db
+        }
         Write-Info ("{0}: {1} tables, migration {2}" -f $db, $count.Trim(), $version.Trim())
     }
 }
@@ -987,6 +1088,15 @@ function Validate-SeedData {
         if ($check[1] -lt $check[2]) { Fail "Expected at least $($check[2]) $($check[0]), found $($check[1])." }
         Write-Host ("  {0,-24} {1}" -f $check[0], $check[1])
     }
+    $conditionCounts = (Get-DbScalar "anita" "SELECT (count(*) FILTER (WHERE condition = 'new'))::text || '|' || (count(*) FILTER (WHERE condition = 'used'))::text FROM inventory_transactions") -split '\|'
+    if ($conditionCounts.Count -lt 2) { Fail "Could not read inventory condition counts." }
+    $newCount = [int]$conditionCounts[0].Trim()
+    $usedCount = [int]$conditionCounts[1].Trim()
+    Write-Host ("  {0,-24} {1}" -f "transactions new", $newCount)
+    Write-Host ("  {0,-24} {1}" -f "transactions used", $usedCount)
+    if ($newCount -lt 1 -or $usedCount -lt 1) {
+        Fail "Expected at least one new and one used inventory transaction in the demo data."
+    }
     Write-Info "Demo data and dev accounts present"
 }
 
@@ -994,6 +1104,7 @@ function Seed-Data {
     Write-Section "Seed data"
     if ($ResetDemo) {
         Write-Info "Recreating demo rows (-ResetDemo)"
+        Clear-DemoBalanceProjection
         Invoke-Dc @("exec", "-T", "backend", "python", "-m", "app.cli", "seed-demo", "--reset")
     } elseif (Test-DemoSeedNeeded) {
         Write-Info "Some demo rows are missing; adding only those rows"
@@ -1005,6 +1116,7 @@ function Seed-Data {
     Validate-Databases
     Validate-SeedData
     Test-Users
+    Validate-FeatureEndpoints
 }
 
 function Test-Login([string]$Role, [string]$Phone, [string]$Password) {
@@ -1027,6 +1139,99 @@ function Test-Users {
     Test-Login "website_admin" $WebsitePhone $WebsitePassword
 }
 
+function Invoke-ApiGet([string]$Path, [string]$Token) {
+    $headers = @{ Authorization = "Bearer $Token" }
+    return Invoke-RestMethod -Uri ("http://127.0.0.1:18010" + $Path) -Method Get -Headers $headers -TimeoutSec 10
+}
+
+function Validate-FeatureEndpoints {
+    Write-Section "Validate new API surfaces"
+    $body = @{ phone = $script:AdminPhone; password = $script:AdminPassword } | ConvertTo-Json -Compress
+    try {
+        $login = Invoke-RestMethod -Uri "http://127.0.0.1:18010/v1/auth/login" -Method Post -ContentType "application/json" -Body $body -TimeoutSec 10
+    } catch {
+        Fail "Admin login failed during feature validation: $($_.Exception.Message)"
+    }
+    $token = $login.access_token
+    if (-not $token) { Fail "Admin login returned no access token." }
+
+    # The dev backend exposes /openapi.json. Confirm the new IAM, report,
+    # export, material-image and model-review routes are actually served.
+    try {
+        $spec = Invoke-RestMethod -Uri "http://127.0.0.1:18010/openapi.json" -Method Get -TimeoutSec 15
+    } catch {
+        Fail "Could not read /openapi.json: $($_.Exception.Message)"
+    }
+    $paths = @($spec.paths.PSObject.Properties | ForEach-Object { $_.Name })
+    foreach ($path in @(
+        "/v1/users", "/v1/teams", "/v1/admin/config",
+        "/v1/reports/visits", "/v1/reports/materials",
+        "/v1/exports/visits", "/v1/exports/materials",
+        "/v1/materials/{material_id}/image",
+        "/v1/equipment/{equipment_id}/model-review"
+    )) {
+        if ($paths -notcontains $path) { Fail "OpenAPI schema is missing path $path." }
+    }
+    Write-Info "OpenAPI includes admin, report, export, material-image and model-review paths"
+
+    $users = @(Invoke-ApiGet "/v1/users?limit=200" $token)
+    if (-not ($users | Where-Object { $_.phone -eq $script:AdminPhone })) {
+        Fail "GET /v1/users did not include the seeded system admin."
+    }
+    Write-Info ("GET /v1/users: {0} account(s)" -f $users.Count)
+
+    $null = Invoke-ApiGet "/v1/teams" $token
+    Write-Info "GET /v1/teams: ok"
+
+    $config = Invoke-ApiGet "/v1/admin/config" $token
+    if ($config.runtime_editable -ne $false) {
+        Fail "GET /v1/admin/config must report runtime_editable=false."
+    }
+    if (-not $config.mandatory_centre_fields -or $config.mandatory_centre_fields.Count -lt 1) {
+        Fail "GET /v1/admin/config returned no mandatory centre fields."
+    }
+    $templateKeys = @($config.notification_template_keys)
+    if (($templateKeys -notcontains "submission_received") -or ($templateKeys -notcontains "verification_failed")) {
+        Fail "GET /v1/admin/config is missing the new notification templates."
+    }
+    Write-Info ("GET /v1/admin/config: {0} mandatory field(s), {1} notification template(s)" -f $config.mandatory_centre_fields.Count, $templateKeys.Count)
+
+    $serviceTypes = @(Invoke-ApiGet "/v1/service-types?include_inactive=true" $token)
+    foreach ($code in @("amc", "preventive", "breakdown")) {
+        if (-not ($serviceTypes | Where-Object { $_.code -eq $code })) {
+            Fail "Reference service type '$code' is missing."
+        }
+    }
+    Write-Info ("GET /v1/service-types: {0} type(s)" -f $serviceTypes.Count)
+
+    $models = @(Invoke-ApiGet "/v1/models?limit=200" $token)
+    if (-not ($models | Where-Object { $_.product_code -eq "MDL-DEMO-001" })) {
+        Fail "Demo model MDL-DEMO-001 is missing."
+    }
+    Write-Info ("GET /v1/models: {0} model(s)" -f $models.Count)
+
+    $pending = Invoke-ApiGet "/v1/equipment?model_review_state=pending&limit=1" $token
+    if (-not ($pending.PSObject.Properties.Name -contains "items")) {
+        Fail "GET /v1/equipment model-review filter returned no items list."
+    }
+    Write-Info "GET /v1/equipment?model_review_state=pending: ok"
+
+    $visits = Invoke-ApiGet "/v1/reports/visits?limit=100" $token
+    if (-not ($visits.PSObject.Properties.Name -contains "items")) {
+        Fail "GET /v1/reports/visits returned no items list."
+    }
+    if (@($visits.items).Count -lt 3) {
+        Fail "GET /v1/reports/visits returned fewer than the 3 demo tickets."
+    }
+    Write-Info ("GET /v1/reports/visits: {0} row(s)" -f @($visits.items).Count)
+
+    $export = Invoke-ApiGet "/v1/exports/visits?format=json" $token
+    if (-not ($export.PSObject.Properties.Name -contains "row_count") -or [int]$export.row_count -lt 3) {
+        Fail "GET /v1/exports/visits did not return the demo tickets."
+    }
+    Write-Info ("GET /v1/exports/visits (JSON): {0} row(s)" -f $export.row_count)
+}
+
 function Show-Summary {
     Write-Section "Ready"
     if (-not $SkipDocker) {
@@ -1040,6 +1245,8 @@ function Show-Summary {
         Write-Host "PostgreSQL:      127.0.0.1:55432  (database anita / anita_test, user anita)"
         Write-Host "Android emulator server URL: http://10.0.2.2:18010"
         Write-Host "Physical device: adb reverse tcp:18010 tcp:18010, then http://127.0.0.1:18010"
+        Write-Host "New areas:       /admin/materials, /equipment/review, /reports, /inventory (ledger filters), /inventory/holds"
+        Write-Host "Admin (scoped):  /admin/users, /admin/teams, /admin/models, /admin/service-types, /admin/config"
         Write-Host ""
         Write-Host "Dev accounts (dev-only; change before sharing)" -ForegroundColor Cyan
         Write-Host ("{0,-20} {1,-20} {2}" -f "Role", "Phone", "Password")

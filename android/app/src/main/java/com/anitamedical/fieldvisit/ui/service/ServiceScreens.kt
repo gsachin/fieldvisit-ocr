@@ -307,6 +307,14 @@ private fun EquipmentCard(equipment: EquipmentOut, onStartTicket: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (equipment.modelReviewState == "pending") {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Model pending review",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
         Spacer(Modifier.height(10.dp))
         SecondaryButton(text = "Start service ticket", onClick = onStartTicket)
     }
@@ -323,8 +331,13 @@ fun EquipmentReviewScreen(
     val draft by draftViewModel.draft.collectAsStateWithLifecycle()
     val saveState by serviceViewModel.equipmentSave.collectAsStateWithLifecycle()
     val modelState by serviceViewModel.models.collectAsStateWithLifecycle()
-    var form by remember(draft.extraction) {
-        mutableStateOf(EquipmentForm.from(draft.extraction))
+    var form by remember(draft.extraction, draft.nameplateAttachmentId) {
+        mutableStateOf(
+            EquipmentForm.from(
+                draft.extraction,
+                nameplateAttachmentId = draft.nameplateAttachmentId,
+            ),
+        )
     }
     var modelQuery by rememberSaveable { mutableStateOf("") }
 

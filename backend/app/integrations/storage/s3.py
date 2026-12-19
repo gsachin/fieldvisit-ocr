@@ -60,6 +60,12 @@ class S3Storage:
         self.client.put_object(Bucket=self.bucket, Key=key, Body=content, **self._sse_args())
         return key
 
+    def save_at(self, storage_key: str, content: bytes) -> str:
+        """Write at an explicit key (e.g. a material-owned image path)."""
+        key = self._safe_key(storage_key)
+        self.client.put_object(Bucket=self.bucket, Key=key, Body=content, **self._sse_args())
+        return key
+
     def read(self, storage_key: str) -> bytes:
         key = self._safe_key(storage_key)
         try:

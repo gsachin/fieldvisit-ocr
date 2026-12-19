@@ -3,8 +3,11 @@ package com.anitamedical.fieldvisit.ui.inventory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,8 +37,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anitamedical.fieldvisit.data.MaterialOut
@@ -66,6 +74,7 @@ fun MaterialScreen(
     val search by viewModel.search.collectAsStateWithLifecycle()
     val lookup by viewModel.lookup.collectAsStateWithLifecycle()
     val submit by viewModel.submit.collectAsStateWithLifecycle()
+    val images by viewModel.images.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var form by remember { mutableStateOf(MaterialForm()) }
@@ -167,31 +176,59 @@ fun MaterialScreen(
                                     onClick = { form = form.copy(selected = material) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        Text(
-                                            text = material.name,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        MaterialThumbnail(
+                                            materialId = material.id,
+                                            hasImage = material.hasImage,
+                                            images = images,
+                                            onLoad = viewModel::loadImage,
                                         )
-                                        Text(
-                                            text = "${material.code} · ${material.unit}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = material.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                            Text(
+                                                text = "${material.code} · ${material.unit}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     } else {
                         val material = form.selected
-                        Text(
-                            text = material?.name.orEmpty(),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = "${material?.code.orEmpty()} · ${material?.unit.orEmpty()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (material != null) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                MaterialThumbnail(
+                                    materialId = material.id,
+                                    hasImage = material.hasImage,
+                                    images = images,
+                                    onLoad = viewModel::loadImage,
+                                    size = 56.dp,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = material.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Text(
+                                        text = "${material.code} · ${material.unit}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(6.dp))
                         TextButton(onClick = { form = form.copy(selected = null) }) {
                             Text("Choose another material")
@@ -211,15 +248,29 @@ fun MaterialScreen(
                     } else if (lookup.result != null) {
                         val found = requireNotNull(lookup.result)
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Scanned: ${found.name}",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = "${found.code} · ${found.barcode.orEmpty()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MaterialThumbnail(
+                                materialId = found.id,
+                                hasImage = found.hasImage,
+                                images = images,
+                                onLoad = viewModel::loadImage,
+                                size = 56.dp,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Scanned: ${found.name}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = "${found.code} · ${found.barcode.orEmpty()}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         if (found.availability.isEmpty()) {
                             Text(
                                 text = "No stock recorded for this part.",
@@ -246,6 +297,7 @@ fun MaterialScreen(
                                         defaultStockLocation = found.defaultStockLocation,
                                         partNumber = found.partNumber,
                                         barcode = found.barcode,
+                                        hasImage = found.hasImage,
                                     ),
                                 )
                                 viewModel.clearLookup()
@@ -273,19 +325,40 @@ fun MaterialScreen(
                         FilterChip(
                             selected = form.transactionType == type,
                             onClick = {
+                                val direction = if (type == "adjustment") {
+                                    form.direction
+                                } else {
+                                    "increase"
+                                }
                                 form = form.copy(
                                     transactionType = type,
-                                    direction = if (type == "adjustment") {
-                                        form.direction
-                                    } else {
-                                        "increase"
-                                    },
+                                    direction = direction,
+                                    condition = defaultCondition(type, direction),
                                 )
                             },
                             label = {
                                 Text(type.replaceFirstChar { it.uppercase() })
                             },
                             modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Condition",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = form.condition == "new",
+                            onClick = { form = form.copy(condition = "new") },
+                            label = { Text("New") },
+                        )
+                        FilterChip(
+                            selected = form.condition == "used",
+                            onClick = { form = form.copy(condition = "used") },
+                            label = { Text("Used/collected") },
                         )
                     }
                     if (form.transactionType == "adjustment") {
@@ -300,14 +373,26 @@ fun MaterialScreen(
                             FilterChip(
                                 selected = form.direction == "increase",
                                 onClick = {
-                                    form = form.copy(direction = "increase")
+                                    form = form.copy(
+                                        direction = "increase",
+                                        condition = defaultCondition(
+                                            "adjustment",
+                                            "increase",
+                                        ),
+                                    )
                                 },
                                 label = { Text("Increase") },
                             )
                             FilterChip(
                                 selected = form.direction == "decrease",
                                 onClick = {
-                                    form = form.copy(direction = "decrease")
+                                    form = form.copy(
+                                        direction = "decrease",
+                                        condition = defaultCondition(
+                                            "adjustment",
+                                            "decrease",
+                                        ),
+                                    )
                                 },
                                 label = { Text("Decrease") },
                             )
@@ -387,6 +472,67 @@ fun MaterialScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun MaterialThumbnail(
+    materialId: String,
+    hasImage: Boolean,
+    images: Map<String, MaterialImageUiState>,
+    onLoad: (String) -> Unit,
+    size: Dp = 44.dp,
+) {
+    val shape = RoundedCornerShape(6.dp)
+    if (!hasImage) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "—",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    LaunchedEffect(materialId) { onLoad(materialId) }
+    val state = images[materialId]
+    val bitmap = state?.bitmap
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(size)
+                .clip(shape),
+        )
+        return
+    }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (state?.loading == true) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+            )
+        } else {
+            Text(
+                text = "—",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

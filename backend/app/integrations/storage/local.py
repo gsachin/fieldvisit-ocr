@@ -28,6 +28,15 @@ class LocalStorage:
                 handle.write(content)
         return key
 
+    def save_at(self, storage_key: str, content: bytes) -> str:
+        """Write at an explicit key (e.g. a material-owned image path)."""
+        key = storage_key.replace("\\", "/").lstrip("/")
+        path = self._path(key)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.write(content)
+        return key
+
     def read(self, storage_key: str) -> bytes:
         with open(self._path(storage_key), "rb") as handle:
             return handle.read()

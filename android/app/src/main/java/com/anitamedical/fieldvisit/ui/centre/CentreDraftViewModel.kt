@@ -231,6 +231,7 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
             val location = _location.value
             val request = MatchRequest(
                 centreName = form.centreName.trim().ifBlank { null },
+                centreCode = form.centreCode.trim().ifBlank { null },
                 phones = form.phones.map { it.trim() }.filter { it.isNotEmpty() },
                 pin = form.pin.trim().ifBlank { null },
                 addressText = form.addressSummary().ifBlank { null },

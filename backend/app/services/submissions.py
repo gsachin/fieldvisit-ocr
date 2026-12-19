@@ -15,7 +15,7 @@ from app.db.models import Attachment, Submission, SubmissionStatus, Ticket, User
 from app.db.models.enums import AttachmentKind, SubmissionKind, TicketStatus
 from app.api_schemas.submissions import SubmissionCreate
 from app.security.evidence import EvidenceError, EvidencePipeline
-from app.services import audit, identity
+from app.services import audit, identity, notifications
 
 ALLOWED_UPLOADS = {
     "image/jpeg": ".jpg",
@@ -152,6 +152,16 @@ def create(
         },
         request_id=request_id,
     )
+    notifications.enqueue(
+        db,
+        phone=user.phone,
+        template_key="submission_received",
+        payload={
+            "submission_id": str(submission.id),
+            "kind": submission.kind.value,
+            "status": submission.status.value,
+        },
+    )
     db.commit()
     db.refresh(submission)
     return submission, False
@@ -214,6 +224,7 @@ def serialize_attachment(attachment: Attachment) -> dict[str, Any]:
         "id": attachment.id,
         "submission_id": attachment.submission_id,
         "ticket_id": attachment.ticket_id,
+        "equipment_id": attachment.equipment_id,
         "kind": attachment.kind.value,
         "mime": attachment.mime,
         "size_bytes": attachment.size_bytes,

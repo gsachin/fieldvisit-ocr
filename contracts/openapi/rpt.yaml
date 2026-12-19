@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Anita RPT API
-  version: 1.0.0
+  version: 1.2.0
   description: Reports, exports and catalogue projection.
   x-anita-service: RPT
   x-anita-phase: 5
@@ -24,12 +24,667 @@ info:
   - Catalogue-only approval; approved projection and headless/static site with no operational data.
   - Billing remains out of committed scope under ADR-014.
   x-anita-planned-surface:
-  - /v1/reports
-  - /v1/exports
   - /v1/catalogue/*
-  x-anita-source-sha256: b7fae94e9fa2b343705578e99744818b39f6432f78ec3ac8bae0ed04c9f7029a
-paths: {}
+  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
+paths:
+  /v1/exports/materials:
+    get:
+      operationId: export_materials_v1_exports_materials_get
+      parameters:
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
+        name: centre_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Centre Id
+      - in: query
+        name: engineer_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Engineer Id
+      - in: query
+        name: material_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Material Id
+      - in: query
+        name: transaction_type
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Transaction Type
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: format
+        required: false
+        schema:
+          default: csv
+          enum:
+          - csv
+          - json
+          title: Format
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+            text/csv:
+              schema:
+                type: string
+          description: CSV download or a JSON preview of the same rows.
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export Materials
+      tags:
+      - reports
+  /v1/exports/visits:
+    get:
+      operationId: export_visits_v1_exports_visits_get
+      parameters:
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
+        name: district
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: District
+      - in: query
+        name: centre_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Centre Id
+      - in: query
+        name: engineer_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Engineer Id
+      - in: query
+        name: model_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Model Id
+      - in: query
+        name: service_type_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Service Type Id
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 30
+            type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: approval_state
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Approval State
+      - in: query
+        name: format
+        required: false
+        schema:
+          default: csv
+          enum:
+          - csv
+          - json
+          title: Format
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+            text/csv:
+              schema:
+                type: string
+          description: CSV download or a JSON preview of the same rows.
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export Visits
+      tags:
+      - reports
+  /v1/reports/materials:
+    get:
+      operationId: material_report_v1_reports_materials_get
+      parameters:
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
+        name: centre_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Centre Id
+      - in: query
+        name: engineer_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Engineer Id
+      - in: query
+        name: material_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Material Id
+      - in: query
+        name: transaction_type
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Transaction Type
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 100
+          maximum: 500
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialReportPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Material Report
+      tags:
+      - reports
+  /v1/reports/visits:
+    get:
+      operationId: visit_report_v1_reports_visits_get
+      parameters:
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
+        name: district
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: District
+      - in: query
+        name: centre_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Centre Id
+      - in: query
+        name: engineer_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Engineer Id
+      - in: query
+        name: model_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Model Id
+      - in: query
+        name: service_type_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Service Type Id
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 30
+            type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: approval_state
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Approval State
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 100
+          maximum: 500
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitReportPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Visit Report
+      tags:
+      - reports
 components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          title: Detail
+          type: array
+      title: HTTPValidationError
+      type: object
+    MaterialReportPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MaterialReportRow'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      title: MaterialReportPage
+      type: object
+    MaterialReportRow:
+      properties:
+        approved_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Approved At
+        centre_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Centre Id
+        centre_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Name
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        engineer_id:
+          format: uuid
+          title: Engineer Id
+          type: string
+        engineer_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Engineer Name
+        material_code:
+          title: Material Code
+          type: string
+        material_id:
+          format: uuid
+          title: Material Id
+          type: string
+        material_name:
+          title: Material Name
+          type: string
+        quantity:
+          title: Quantity
+          type: number
+        status:
+          title: Status
+          type: string
+        ticket_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ticket Code
+        ticket_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Ticket Id
+        transaction_id:
+          format: uuid
+          title: Transaction Id
+          type: string
+        transaction_type:
+          title: Transaction Type
+          type: string
+        unit:
+          title: Unit
+          type: string
+      required:
+      - transaction_id
+      - material_id
+      - material_code
+      - material_name
+      - transaction_type
+      - quantity
+      - unit
+      - status
+      - engineer_id
+      - created_at
+      title: MaterialReportRow
+      type: object
+    ValidationError:
+      properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          title: Location
+          type: array
+        msg:
+          title: Message
+          type: string
+        type:
+          title: Error Type
+          type: string
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+      type: object
+    VisitReportPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/VisitReportRow'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      title: VisitReportPage
+      type: object
+    VisitReportRow:
+      properties:
+        approval_state:
+          title: Approval State
+          type: string
+        centre_id:
+          format: uuid
+          title: Centre Id
+          type: string
+        centre_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Name
+        completed_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Completed At
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        district:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: District
+        engineer_id:
+          format: uuid
+          title: Engineer Id
+          type: string
+        engineer_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Engineer Name
+        equipment_serial:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Equipment Serial
+        model_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Model Id
+        model_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Name
+        service_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Service Type
+        status:
+          title: Status
+          type: string
+        ticket_code:
+          title: Ticket Code
+          type: string
+        ticket_id:
+          format: uuid
+          title: Ticket Id
+          type: string
+        verification:
+          title: Verification
+          type: string
+      required:
+      - ticket_id
+      - ticket_code
+      - status
+      - approval_state
+      - centre_id
+      - engineer_id
+      - created_at
+      - verification
+      title: VisitReportRow
+      type: object
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

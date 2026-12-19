@@ -11,6 +11,7 @@ data class EquipmentForm(
     val modelDisplay: String = "",
     val serialNumber: String = "",
     val assetRef: String = "",
+    val nameplateAttachmentId: String? = null,
 ) {
     fun missingFields(): List<String> = buildList {
         if (make.isBlank()) add("make")
@@ -38,13 +39,18 @@ data class EquipmentForm(
         modelText = modelText.trim().ifBlank { null },
         serialNumber = serialNumber.trim().ifBlank { null },
         assetRef = assetRef.trim().ifBlank { null },
+        nameplateAttachmentId = nameplateAttachmentId,
     )
 
     companion object {
-        fun from(extraction: NameplateExtraction): EquipmentForm = EquipmentForm(
+        fun from(
+            extraction: NameplateExtraction,
+            nameplateAttachmentId: String? = null,
+        ): EquipmentForm = EquipmentForm(
             make = extraction.make.orEmpty(),
             modelText = extraction.model.orEmpty(),
             serialNumber = extraction.serialNumber.orEmpty(),
+            nameplateAttachmentId = nameplateAttachmentId,
         )
     }
 }

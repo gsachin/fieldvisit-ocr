@@ -155,6 +155,7 @@ export interface Attachment {
   id: string;
   submission_id: string | null;
   ticket_id: string | null;
+  equipment_id: string | null;
   kind: string;
   mime: string;
   size_bytes: number;
@@ -163,9 +164,136 @@ export interface Attachment {
   created_at: string;
 }
 
+export interface Equipment {
+  id: string;
+  centre_id: string;
+  make: string | null;
+  model_id: string | null;
+  model_name: string | null;
+  model_code: string | null;
+  model_text: string | null;
+  serial_number: string | null;
+  asset_ref: string | null;
+  status: string;
+  install_date: string | null;
+  warranty_until: string | null;
+  nameplate_attachment_id: string | null;
+  model_review_state: string;
+  model_review_note: string | null;
+  model_reviewed_by: string | null;
+  model_reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface EquipmentList {
+  items: Equipment[];
+  next_cursor: string | null;
+}
+
+export interface ServiceType {
+  id: string;
+  code: string;
+  label: string;
+  active: boolean;
+  requires_approval: boolean;
+  checklist: string[];
+}
+
+export interface TeamRef {
+  id: string;
+  name: string;
+}
+
+export interface UserAdmin {
+  id: string;
+  phone: string;
+  name: string;
+  email: string | null;
+  employee_code: string | null;
+  status: string;
+  roles: string[];
+  team: TeamRef | null;
+  is_break_glass: boolean;
+}
+
+export interface TeamAdmin {
+  id: string;
+  name: string;
+  manager_user_id: string | null;
+  manager_name: string | null;
+  member_count: number;
+}
+
+export interface AdminConfig {
+  mandatory_centre_fields: string[];
+  notification_template_keys: string[];
+  runtime_editable: boolean;
+  source: string;
+}
+
+export interface VisitReportRow {
+  ticket_id: string;
+  ticket_code: string;
+  status: string;
+  approval_state: string;
+  centre_id: string;
+  centre_name: string | null;
+  district: string | null;
+  engineer_id: string;
+  engineer_name: string | null;
+  service_type: string | null;
+  model_id: string | null;
+  model_name: string | null;
+  equipment_serial: string | null;
+  created_at: string;
+  completed_at: string | null;
+  verification: string;
+}
+
+export interface VisitReportPage {
+  items: VisitReportRow[];
+  next_cursor: string | null;
+}
+
+export interface MaterialReportRow {
+  transaction_id: string;
+  ticket_id: string | null;
+  ticket_code: string | null;
+  material_id: string;
+  material_code: string;
+  material_name: string;
+  transaction_type: string;
+  quantity: number;
+  unit: string;
+  status: string;
+  centre_id: string | null;
+  centre_name: string | null;
+  engineer_id: string;
+  engineer_name: string | null;
+  created_at: string;
+  approved_at: string | null;
+}
+
+export interface MaterialReportPage {
+  items: MaterialReportRow[];
+  next_cursor: string | null;
+}
+
+export interface Model {
+  id: string;
+  product_code: string;
+  name: string;
+  brand: string | null;
+  family: string | null;
+  active: boolean;
+  public_description: string | null;
+  website_published: boolean;
+}
+
 export interface MatchCandidate {
   centre_id: string;
   centre_name: string;
+  centre_code: string | null;
   phones: string[];
   address: string | null;
   score: number;
@@ -244,6 +372,7 @@ export interface MaterialTransaction {
   material_code: string | null;
   material_name: string | null;
   transaction_type: string;
+  condition: string | null;
   quantity: number;
   unit: string;
   reason: string | null;
@@ -479,4 +608,72 @@ export interface AvailabilityList {
   items: Availability[];
   view: string | null;
   stale: boolean;
+}
+
+// Material master summary used by pickers that only need identity, not
+// availability/pricing (e.g. the holds create form).
+export interface MaterialSummary {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  active: boolean;
+  default_stock_location?: string | null;
+  default_location_id?: string | null;
+  category?: string | null;
+  part_number?: string | null;
+  barcode?: string | null;
+  serialised?: boolean;
+}
+
+export interface MaterialSummaryList {
+  items: MaterialSummary[];
+}
+
+// Admin material master row (MaterialOut). `default_stock_location` is the
+// derived code for display; writes use `default_location_id`.
+export interface MaterialMaster {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  unit: string;
+  active: boolean;
+  default_stock_location: string | null;
+  default_location_id: string | null;
+  category: string | null;
+  unit_price_minor: number;
+  hsn_sac: string | null;
+  gst_rate_bp: number | null;
+  part_number: string | null;
+  barcode: string | null;
+  minimum_level: number | null;
+  serialised: boolean;
+  has_image: boolean;
+}
+
+export interface MaterialMasterList {
+  items: MaterialMaster[];
+}
+
+// US-004/US-MM-12: a reservation that reduces availability but never on-hand.
+export interface InventoryHold {
+  id: string;
+  material_id: string;
+  material_code: string | null;
+  location_id: string;
+  location_code: string | null;
+  quantity: number;
+  source_type: string;
+  source_id: string | null;
+  status: string;
+  expires_at: string | null;
+  created_by: string;
+  created_at: string;
+  released_at: string | null;
+  release_reason: string | null;
+}
+
+export interface InventoryHoldList {
+  items: InventoryHold[];
 }
