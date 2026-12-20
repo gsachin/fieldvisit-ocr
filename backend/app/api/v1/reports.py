@@ -6,7 +6,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.api.deps import ClientAuth, require_client
+from app.api.deps import ClientAuth, require_actor
 from app.api_schemas.reports import MaterialReportPage, VisitReportPage
 from app.db.models.enums import RoleCode
 from app.db.session import get_db
@@ -21,8 +21,12 @@ _ADMIN_ROLES = {
 
 
 def report_scope(auth: ClientAuth, db: Session):
-    if auth.kind == "service":
-        return None, set(), True, False, set()
+    """Return the resolved actor and their report visibility scope.
+
+    ``auth`` must come from ``require_actor``: service/workload callers are
+    resolved to an active user before their roles/scopes are read from the DB
+    (there is no implicit global service scope).
+    """
     user = auth.user
     assert user is not None
     roles = set(identity.role_codes(db, user.id))
@@ -36,7 +40,7 @@ def report_scope(auth: ClientAuth, db: Session):
 @router.get("/visits", response_model=VisitReportPage)
 def visit_report(
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
@@ -76,7 +80,7 @@ def visit_report(
 @router.get("/materials", response_model=MaterialReportPage)
 def material_report(
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),

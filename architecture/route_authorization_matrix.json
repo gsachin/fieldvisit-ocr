@@ -1,0 +1,1143 @@
+{
+  "version": "1.0",
+  "issue": "MW-13",
+  "owner": "Security Lead",
+  "date": "2026-12-20",
+  "audience_definitions": {
+    "user": "Interactive-user route. A user JWT identifies the actor directly; a service/workload transport must resolve an active DB user from X-User-Token, X-Actor-Id, X-Actor-Phone or the route's declared actor phone field. Missing/invalid/inactive actor => 401/403/404 fail closed. Roles and record scope are read from the DB and match a user JWT for the same user. There is no implicit service global scope.",
+    "service-only": "Machine-only route. Requires a trusted service credential (local-dev service key + explicit warning, or workload token carrying the service:machine scope). User session JWTs are rejected.",
+    "public": "No service credential required (login, liveness/readiness, scrape, or self-resolution of the caller's own bearer token)."
+  },
+  "auth_definitions": {
+    "require_actor": "deps.require_actor: resolves the acting user and rejects missing actor with ACTOR_REQUIRED.",
+    "require_roles": "deps.require_roles(...): require_actor plus DB role membership check.",
+    "require_body_actor": "deps.require_client + deps.resolve_actor(body phone/header) + deps.ensure_roles where applicable; actor identifiers must agree and roles are checked against the resolved actor.",
+    "service_only": "deps.require_service_only: trusted service credential; workload tokens require scope=service:machine.",
+    "legacy_pilot_token": "app.auth.require_token pilot bearer tokens; legacy surface disabled when LEGACY_ROUTES_ENABLED=false (production).",
+    "public": "No authentication dependency.",
+    "public_bearer": "Public route that resolves the caller's own session from Authorization: Bearer."
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "audience": "public",
+      "auth": "public",
+      "roles": [],
+      "scope": "Liveness probe; no auth."
+    },
+    {
+      "method": "GET",
+      "path": "/metrics",
+      "audience": "public",
+      "auth": "public",
+      "roles": [],
+      "scope": "Prometheus scrape endpoint; no auth.",
+      "not_in_openapi": true
+    },
+    {
+      "method": "GET",
+      "path": "/ready",
+      "audience": "public",
+      "auth": "public",
+      "roles": [],
+      "scope": "Readiness probe; no auth."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/address/resolve",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/admin/config",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "System-admin only; env-authoritative config."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/approval-decisions/{decision_id}/decision",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Resolved actor; decides only a sequence-ready step for own role/active delegation; self-approval blocked."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/approval-delegations",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Resolved actor; own delegations only (delegator or delegate)."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/approval-delegations",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Resolved actor; may delegate only a role they hold."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/approval-rules",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/approval-rules",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Approval-rule administration."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/approval-rules/{rule_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Approval-rule administration."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/attachments/{attachment_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Owner, internal roles for submission evidence, ticket view scope, or inventory roles for movement evidence."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/attachments/{attachment_id}/content",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Same record-level authorization as metadata; private, no-store, nosniff."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/auth/login",
+      "audience": "public",
+      "auth": "public",
+      "roles": [],
+      "scope": "Password login; rate-limited; returns user JWT."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/me",
+      "audience": "public",
+      "auth": "public_bearer",
+      "roles": [],
+      "scope": "Resolves the caller's own session from the Authorization bearer token."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/centres",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user; centre master read."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/centres/match",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/centres/proposals",
+      "audience": "user",
+      "auth": "require_body_actor",
+      "roles": [],
+      "scope": "Actor from requested_by_phone/header; proposer creates own proposal."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/centres/{centre_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/centres/{centre_id}/change-requests",
+      "audience": "user",
+      "auth": "require_body_actor",
+      "roles": [],
+      "scope": "Actor from requested_by_phone/header; proposer creates own change request."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/centres/{centre_id}/contact-verification",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/centres/{centre_id}/contact-verification",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Approver roles; rate-limited."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/centres/{centre_id}/contact-verification/verify",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Approver roles."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/change-requests",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Approver roles see all; other users see only their own requests."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/change-requests/{request_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Approver roles or the requester only."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/change-requests/{request_id}/decision",
+      "audience": "user",
+      "auth": "require_body_actor",
+      "roles": [],
+      "scope": "Actor from reviewer_phone/header; APPROVER_ROLES required; centre review policy."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commercial/approval-inbox",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Only sequence-ready steps for the actor's roles/active delegations; excludes own documents."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commercial/finance-export",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Finance handoff data across tickets (GSTIN/amounts); private, no-store, nosniff."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commercial/outbox-report",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Commercial outbox visibility."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commercial/register",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Own ticket quotations, or approver manager/team scope; system_admin all."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/config",
+      "audience": "service-only",
+      "auth": "legacy_pilot_token",
+      "roles": [],
+      "scope": "Legacy pilot bearer token; LEGACY_ROUTES_ENABLED=false in production."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/equipment",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/equipment",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/equipment/{equipment_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/equipment/{equipment_id}/history",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Equipment history tickets limited to own/team scope; system_admin all."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/equipment/{equipment_id}/model-review",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Model review."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/exports/materials",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows, reporting_manager team, others own; private, no-store, nosniff."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/exports/visits",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "report_scope: system_admin/master_data_admin all rows, reporting_manager team, others own; private, no-store, nosniff."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/extract",
+      "audience": "service-only",
+      "auth": "legacy_pilot_token",
+      "roles": [],
+      "scope": "Legacy pilot bearer token; LEGACY_ROUTES_ENABLED=false in production."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inventory/availability",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Field users limited to their own kit location; non-field roles all locations."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inventory/balances",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inventory/holds",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inventory/holds",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inventory/holds/{hold_id}/release",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inventory/transactions",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inventory/transactions/{transaction_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inventory/transactions/{transaction_id}/decision",
+      "audience": "user",
+      "auth": "require_body_actor",
+      "roles": [],
+      "scope": "Actor from reviewer_phone/header; INVENTORY_ROLES required; negative-stock override only OVERRIDE_ROLES (inventory_user/system_admin)."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/materials",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/materials",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles; commercial fields (sale price, GST, HSN/SAC, future cost/chargeable) editable only by master_data_admin/system_admin (403 COMMERCIAL_FIELD_FORBIDDEN)."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/materials/by-barcode/{code}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user; price/GST visible only to reporting_manager/master_data_admin/system_admin/inventory_user; field kit location scope."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/materials/{material_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles; commercial fields (sale price, GST, HSN/SAC, future cost/chargeable) editable only by master_data_admin/system_admin (403 COMMERCIAL_FIELD_FORBIDDEN)."
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/materials/{material_id}/image",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/materials/{material_id}/image",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user; private cache + nosniff."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/materials/{material_id}/image",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/models",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Approver roles."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/models/{model_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Master-data roles."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/purchase-orders",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope via quotation"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/purchase-orders/{po_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket view scope via quotation"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/purchase-orders/{po_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope via quotation"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/purchase-orders/{po_id}/approvals",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket view scope via quotation"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/purchase-orders/{po_id}/approve",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "system_admin"
+      ],
+      "scope": "Ticket-approval roles; approval chain rules apply."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope (owner visitor or assigned manager/system_admin)"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotations/{quotation_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket view scope (owner, assigned manager/team, system_admin)"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/quotations/{quotation_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations/{quotation_id}/accept",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations/{quotation_id}/amend",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotations/{quotation_id}/approvals",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket view scope"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotations/{quotation_id}/deliveries",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket view scope"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations/{quotation_id}/issue",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotations/{quotation_id}/pdf",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket view scope; private, no-store, nosniff"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations/{quotation_id}/pdf",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations/{quotation_id}/reject",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations/{quotation_id}/send",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket update scope"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/releases",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "system_admin"
+      ],
+      "scope": "Ticket-approval roles."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/releases/{release_id}/reverse",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "system_admin"
+      ],
+      "scope": "Ticket-approval roles."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reports/materials",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows, reporting_manager team, others own."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reports/visits",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "report_scope: system_admin/master_data_admin all rows, reporting_manager team, others own."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/service-types",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/service-types",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Master-data roles."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/service-types/{service_type_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Master-data roles."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/stock-locations",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/stock-locations",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/stock-locations/{location_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Inventory roles."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/submissions",
+      "audience": "user",
+      "auth": "require_body_actor",
+      "roles": [],
+      "scope": "Actor from sender_phone/header; sender must be the active resolved actor."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/submissions/{submission_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Owner, or internal roles (approver/ticket-approver/inventory_user/website_admin)."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/submissions/{submission_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Owner only."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/submissions/{submission_id}/attachments",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Owner, or internal roles."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/submissions/{submission_id}/attachments",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Owner only."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/submissions/{submission_id}/extract",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Owner only."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/teams",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "System-admin only."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/teams",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "System-admin only."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/teams/{team_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "System-admin only."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Own tickets, plus managed manager/team tickets for ticket approvers; system_admin all."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets",
+      "audience": "user",
+      "auth": "require_body_actor",
+      "roles": [],
+      "scope": "Actor from visitor_phone/header (must agree); creates own ticket."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope: visitor, assigned manager, team manager approver, system_admin."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}/attachments",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/attachments",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope (visitor, assigned manager, system_admin)."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/commercial-release",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "system_admin"
+      ],
+      "scope": "Ticket-approval roles; releasable ticket status required."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/complete",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/decision",
+      "audience": "user",
+      "auth": "require_body_actor",
+      "roles": [],
+      "scope": "Actor from reviewer_phone/header; service-type approver roles or system_admin; assigned manager or system_admin."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/feedback",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}/materials",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/materials",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}/service-report",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/service-report/amend",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope plus TICKET_APPROVER_ROLES (reporting_manager/system_admin)."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}/service-report/pdf",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope; private, no-store, nosniff."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/service-report/pdf",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}/service-report/signed-copy",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope; private, no-store, nosniff."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/service-report/signed-copy",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}/service-report/versions",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/tickets/{ticket_id}/status",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope; lifecycle transitions enforced."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/tickets/{ticket_id}/verification",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket view scope."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/verification",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope; override/manager-only modes require TICKET_APPROVER_ROLES."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/verify-code",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope; rate-limited."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/users",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "System-admin only."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/users",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "System-admin only."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/users/register",
+      "audience": "service-only",
+      "auth": "service_only",
+      "roles": [],
+      "scope": "Service credential only; workload tokens require scope=service:machine."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/users/resolve",
+      "audience": "service-only",
+      "auth": "service_only",
+      "roles": [],
+      "scope": "Service credential only; workload tokens require scope=service:machine."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/users/{user_id}",
+      "audience": "service-only",
+      "auth": "service_only",
+      "roles": [],
+      "scope": "Service credential only; workload tokens require scope=service:machine."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/users/{user_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "System-admin only."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/visits",
+      "audience": "service-only",
+      "auth": "legacy_pilot_token",
+      "roles": [],
+      "scope": "Legacy pilot bearer token; LEGACY_ROUTES_ENABLED=false in production."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/visits",
+      "audience": "service-only",
+      "auth": "legacy_pilot_token",
+      "roles": [],
+      "scope": "Legacy pilot bearer token; LEGACY_ROUTES_ENABLED=false in production."
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/visits/{visit_id}",
+      "audience": "service-only",
+      "auth": "legacy_pilot_token",
+      "roles": [],
+      "scope": "Legacy pilot bearer token; LEGACY_ROUTES_ENABLED=false in production."
+    }
+  ],
+  "sign_off": {
+    "status": "signed_off",
+    "signed_off_by": "Security Lead",
+    "signed_off_at": "2026-12-20",
+    "scope": "Gate 0 security foundation: MW-13 route/audience matrix, no service-context bypass, MW-05 price/GST masking, MW-06 route/role/navigation alignment",
+    "evidence": [
+      "backend/tests/test_mw13_security.py",
+      "backend/tests/test_route_authorization_matrix.py",
+      "backend/tests/test_mw05_pricing_visibility.py",
+      "backend/tests/test_mw06_commercial_fields.py",
+      "dashboard/domain/access.test.ts",
+      "dashboard/infrastructure/dashboard-guards.test.ts",
+      "dashboard/infrastructure/route-config.test.ts",
+      "scripts/check_route_authorization_matrix.py"
+    ]
+  }
+}

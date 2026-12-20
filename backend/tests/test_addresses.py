@@ -1,5 +1,14 @@
 from __future__ import annotations
 
+import pytest
+
+from tests.conftest import ADMIN_PHONE
+
+
+@pytest.fixture(autouse=True)
+def _admin_actor(register_user):
+    register_user(phone=ADMIN_PHONE, name="Meera Joshi", key="reg-address-admin")
+
 
 def test_forward_query_returns_manual_unverified(client, headers):
     response = client.post(

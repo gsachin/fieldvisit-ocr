@@ -107,7 +107,7 @@ def test_stale_centre_update_is_rejected_after_later_approval(
                 "changes": changes,
                 "reason": "Correction.",
             },
-            headers={**headers, "Idempotency-Key": key},
+            headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": key},
         )
         assert response.status_code == 201, response.text
         return response.json()

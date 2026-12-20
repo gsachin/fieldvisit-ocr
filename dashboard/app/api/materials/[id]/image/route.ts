@@ -1,5 +1,10 @@
 import { fetchBinaryFile } from "@/infrastructure/api";
-import { getSession } from "@/infrastructure/auth";
+import { INVENTORY_ROLES, getSession, hasRole } from "@/infrastructure/auth";
+import {
+  deniedResponse,
+  privateFileHeaders,
+  upstreamErrorResponse,
+} from "@/infrastructure/bff-proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +14,10 @@ export async function GET(
 ) {
   const session = await getSession();
   if (!session) {
-    return new Response("Unauthorized", { status: 401 });
+    return deniedResponse("Unauthorized", 401);
+  }
+  if (!hasRole(session, INVENTORY_ROLES)) {
+    return deniedResponse("Forbidden", 403);
   }
   const { id } = await params;
   try {
@@ -17,19 +25,19 @@ export async function GET(
       `/v1/materials/${id}/image`,
       session.phone,
     );
-    const headers = new Headers();
-    headers.set(
-      "Content-Type",
-      upstream.headers.get("content-type") ?? "application/octet-stream",
-    );
+    const extra: Record<string, string> = {
+      "Content-Type":
+        upstream.headers.get("content-type") ?? "application/octet-stream",
+    };
+    const etag = upstream.headers.get("etag");
+    if (etag) extra.ETag = etag;
     // The master page must show an upload immediately; the API's 5-minute
     // private cache is for field clients, not this admin thumbnail proxy.
-    headers.set("Cache-Control", "private, no-store");
-    const etag = upstream.headers.get("etag");
-    if (etag) headers.set("ETag", etag);
-    headers.set("X-Content-Type-Options", "nosniff");
-    return new Response(upstream.body, { status: 200, headers });
-  } catch {
-    return new Response("Material image not found.", { status: 404 });
+    return new Response(upstream.body, {
+      status: 200,
+      headers: privateFileHeaders(extra),
+    });
+  } catch (error) {
+    return upstreamErrorResponse(error, "Material image not found.");
   }
 }

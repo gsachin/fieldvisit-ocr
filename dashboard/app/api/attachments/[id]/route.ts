@@ -1,5 +1,10 @@
 import { fetchAttachmentContent } from "@/infrastructure/api";
-import { getSession } from "@/infrastructure/auth";
+import { INTERNAL_ROLES, getSession, hasRole } from "@/infrastructure/auth";
+import {
+  deniedResponse,
+  privateFileHeaders,
+  upstreamErrorResponse,
+} from "@/infrastructure/bff-proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -9,21 +14,23 @@ export async function GET(
 ) {
   const session = await getSession();
   if (!session) {
-    return new Response("Unauthorized", { status: 401 });
+    return deniedResponse("Unauthorized", 401);
+  }
+  if (!hasRole(session, INTERNAL_ROLES)) {
+    return deniedResponse("Forbidden", 403);
   }
   const { id } = await params;
   try {
-    const upstream = await fetchAttachmentContent(id);
+    // Actor forwarded so the backend enforces record-level evidence scope.
+    const upstream = await fetchAttachmentContent(id, session.phone);
     return new Response(upstream.body, {
       status: 200,
-      headers: {
+      headers: privateFileHeaders({
         "Content-Type":
           upstream.headers.get("content-type") ?? "application/octet-stream",
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+      }),
     });
-  } catch {
-    return new Response("Attachment not found.", { status: 404 });
+  } catch (error) {
+    return upstreamErrorResponse(error, "Attachment not found.");
   }
 }

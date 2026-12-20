@@ -1069,6 +1069,12 @@ textarea {
   color: var(--green);
 }
 
+.banner-warn {
+  border-color: var(--amber-line);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
 .inline-link {
   color: var(--teal);
   text-decoration: underline;

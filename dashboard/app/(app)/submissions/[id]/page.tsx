@@ -39,6 +39,24 @@ const ADDRESS_FIELDS: [keyof AddressValues & string, string][] = [
 
 export const dynamic = "force-dynamic";
 
+async function loadSection<T>(
+  request: Promise<T>,
+  fallback: T,
+  label: string,
+  warnings: string[],
+): Promise<T> {
+  try {
+    return await request;
+  } catch (err) {
+    // A missing optional record (404, e.g. report not yet generated) is a
+    // normal empty state; auth/network/server failures are surfaced.
+    if (err instanceof ApiError && err.status === 404) return fallback;
+    warnings.push(label);
+    return fallback;
+  }
+}
+
+
 export default async function SubmissionPage({
   params,
 }: {
@@ -74,10 +92,16 @@ export default async function SubmissionPage({
     );
   }
 
-  const attachments = await apiGet<Attachment[]>(
-    `/v1/submissions/${submission.id}/attachments`,
-    session.phone,
-  ).catch(() => []);
+  const sectionWarnings: string[] = [];
+  const attachments = await loadSection(
+    apiGet<Attachment[]>(
+      `/v1/submissions/${submission.id}/attachments`,
+      session.phone,
+    ),
+    [] as Attachment[],
+    "evidence",
+    sectionWarnings,
+  );
   const extraction = submission.extraction ?? {};
   const address = extraction.address ?? {};
 
@@ -99,6 +123,16 @@ export default async function SubmissionPage({
           </div>
         }
       />
+
+      {sectionWarnings.length > 0 ? (
+        <div className="banner banner-warn" role="status">
+          Some sections could not be loaded for your role or session (
+          {sectionWarnings.join(", ")}).{" "}
+          <Link className="inline-link" href={`/submissions/${submission.id}`}>
+            Retry
+          </Link>
+        </div>
+      ) : null}
 
       <div className="case-grid">
         <div className="case-main">

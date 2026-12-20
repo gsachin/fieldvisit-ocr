@@ -54,9 +54,13 @@ class MaterialOut(BaseModel):
     default_stock_location: str | None = None
     default_location_id: UUID | None = None
     category: str | None = None
-    unit_price_minor: int = 0
+    # MW-05: pricing/GST are null for roles outside PRICE_ROLES; the flags
+    # tell the caller whether price/cost values may be relied on.
+    unit_price_minor: int | None = None
     hsn_sac: str | None = None
     gst_rate_bp: int | None = None
+    price_visible: bool = False
+    cost_visible: bool = False
     part_number: str | None = None
     barcode: str | None = None
     # MM-B: material-level minimum stock threshold (DG-MM-03).
@@ -88,6 +92,7 @@ class MaterialCreate(BaseModel):
 
 class MaterialList(BaseModel):
     items: list[MaterialOut]
+    next_cursor: str | None = None
 
 
 class MaterialUpdate(BaseModel):
@@ -259,19 +264,25 @@ class AvailabilityOut(BaseModel):
     new_quantity: float
     used_collected_quantity: float
     last_activity_at: datetime | None = None
+    # MW-03/MW-08: effective minimum threshold and derived stock status.
+    effective_minimum: float | None = None
+    stock_status: Literal[
+        "out_of_stock", "below_minimum", "in_stock", "no_minimum_set"
+    ] = "no_minimum_set"
 
 
 class AvailabilityList(BaseModel):
     items: list[AvailabilityOut]
     view: str | None = None
-    stale: bool = False
+    next_cursor: str | None = None
 
 
 class MaterialWithAvailability(BaseModel):
     """US-003 scan result: the part plus its current location availability.
 
-    Pricing/GST fields are null for roles without pricing access (TAC-4);
-    ``price_visible`` says whether the caller may rely on them.
+    Pricing/GST fields are null for roles without pricing access (TAC-4 /
+    MW-05); ``price_visible`` and ``cost_visible`` say whether the caller may
+    rely on sale-price and cost/valuation values respectively.
     """
 
     id: UUID
@@ -292,8 +303,8 @@ class MaterialWithAvailability(BaseModel):
     # private image endpoint (the storage key itself is never exposed).
     has_image: bool = False
     price_visible: bool = False
+    cost_visible: bool = False
     availability: list[AvailabilityOut] = Field(default_factory=list)
-    availability_stale: bool = False
 
 
 class InventoryHoldCreate(BaseModel):

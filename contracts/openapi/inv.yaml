@@ -27,7 +27,7 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
+  x-anita-source-sha256: 19a2f0dd651cfa7a9ef675508e4c50c5be1e9534a93434eb68926a51e90530f0
 paths:
   /v1/inventory/availability:
     get:
@@ -1210,6 +1210,10 @@ components:
         code:
           title: Code
           type: string
+        cost_visible:
+          default: false
+          title: Cost Visible
+          type: boolean
         default_location_id:
           anyOf:
           - format: uuid
@@ -1257,6 +1261,10 @@ components:
           - type: string
           - type: 'null'
           title: Part Number
+        price_visible:
+          default: false
+          title: Price Visible
+          type: boolean
         serialised:
           default: false
           title: Serialised
@@ -1265,9 +1273,10 @@ components:
           title: Unit
           type: string
         unit_price_minor:
-          default: 0
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Unit Price Minor
-          type: integer
       required:
       - id
       - code
@@ -1620,9 +1629,11 @@ components:
       description: 'US-003 scan result: the part plus its current location availability.
 
 
-        Pricing/GST fields are null for roles without pricing access (TAC-4);
+        Pricing/GST fields are null for roles without pricing access (TAC-4 /
 
-        ``price_visible`` says whether the caller may rely on them.'
+        MW-05); ``price_visible`` and ``cost_visible`` say whether the caller may
+
+        rely on sale-price and cost/valuation values respectively.'
       properties:
         active:
           title: Active
@@ -1649,6 +1660,10 @@ components:
         code:
           title: Code
           type: string
+        cost_visible:
+          default: false
+          title: Cost Visible
+          type: boolean
         default_location_id:
           anyOf:
           - format: uuid

@@ -9,7 +9,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.api.deps import ClientAuth, require_client
+from app.api.deps import ClientAuth, require_actor
 from app.api.v1.reports import report_scope
 from app.db.models.enums import RoleCode
 from app.db.session import get_db
@@ -37,7 +37,7 @@ def _filename(kind: str, date_from: date | None, date_to: date | None) -> str:
 @router.get("/visits", response_class=Response, responses=_EXPORT_RESPONSES)
 def export_visits(
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
@@ -68,6 +68,10 @@ def export_visits(
         team_user_ids=team_user_ids,
         request_id=getattr(request.state, "request_id", None),
     )
+    secure_headers = {
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
     if format == "json":
         return JSONResponse(
             jsonable_encoder(
@@ -76,13 +80,15 @@ def export_visits(
                     "row_count": len(items),
                     "row_cap": reports.EXPORT_ROW_LIMIT,
                 }
-            )
+            ),
+            headers=secure_headers,
         )
     return Response(
         content=csv_text,
         media_type="text/csv",
         headers={
             "Content-Disposition": f'attachment; filename="{_filename("visits", date_from, date_to)}"',
+            **secure_headers,
         },
     )
 
@@ -90,7 +96,7 @@ def export_visits(
 @router.get("/materials", response_class=Response, responses=_EXPORT_RESPONSES)
 def export_materials(
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
@@ -118,6 +124,10 @@ def export_materials(
         team_user_ids=team_user_ids,
         request_id=getattr(request.state, "request_id", None),
     )
+    secure_headers = {
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
     if format == "json":
         return JSONResponse(
             jsonable_encoder(
@@ -126,12 +136,14 @@ def export_materials(
                     "row_count": len(items),
                     "row_cap": reports.EXPORT_ROW_LIMIT,
                 }
-            )
+            ),
+            headers=secure_headers,
         )
     return Response(
         content=csv_text,
         media_type="text/csv",
         headers={
             "Content-Disposition": f'attachment; filename="{_filename("materials", date_from, date_to)}"',
+            **secure_headers,
         },
     )

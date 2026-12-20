@@ -62,7 +62,12 @@ def test_policy_matches_the_architecture_manifest() -> None:
     assert freshness == FRESHNESS_TARGETS
 
 
-def test_metrics_endpoint_exposes_sli_series(client, headers) -> None:
+def test_metrics_endpoint_exposes_sli_series(
+    client, headers, register_user
+) -> None:
+    from tests.conftest import ADMIN_PHONE
+
+    register_user(phone=ADMIN_PHONE, name="Meera Joshi", key="reg-sli-admin")
     response = client.get("/v1/service-types", headers=headers)
     assert response.status_code == 200, response.text
 

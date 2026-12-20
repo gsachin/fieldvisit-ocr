@@ -4501,6 +4501,11 @@
             "title": "Code",
             "type": "string"
           },
+          "cost_visible": {
+            "default": false,
+            "title": "Cost Visible",
+            "type": "boolean"
+          },
           "default_location_id": {
             "anyOf": [
               {
@@ -4593,6 +4598,11 @@
             ],
             "title": "Part Number"
           },
+          "price_visible": {
+            "default": false,
+            "title": "Price Visible",
+            "type": "boolean"
+          },
           "serialised": {
             "default": false,
             "title": "Serialised",
@@ -4603,9 +4613,15 @@
             "type": "string"
           },
           "unit_price_minor": {
-            "default": 0,
-            "title": "Unit Price Minor",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Minor"
           }
         },
         "required": [
@@ -5377,7 +5393,7 @@
         "type": "object"
       },
       "MaterialWithAvailability": {
-        "description": "US-003 scan result: the part plus its current location availability.\n\nPricing/GST fields are null for roles without pricing access (TAC-4);\n``price_visible`` says whether the caller may rely on them.",
+        "description": "US-003 scan result: the part plus its current location availability.\n\nPricing/GST fields are null for roles without pricing access (TAC-4 /\nMW-05); ``price_visible`` and ``cost_visible`` say whether the caller may\nrely on sale-price and cost/valuation values respectively.",
         "properties": {
           "active": {
             "title": "Active",
@@ -5420,6 +5436,11 @@
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "cost_visible": {
+            "default": false,
+            "title": "Cost Visible",
+            "type": "boolean"
           },
           "default_location_id": {
             "anyOf": [
@@ -11768,7 +11789,7 @@
     },
     "/v1/commercial/approval-inbox": {
       "get": {
-        "description": "Sequence-ready approval steps the caller can decide now.\n\nMirrors the register's actor scoping: a resolvable end user only\nsees steps for their roles/delegations (never their own documents);\na pure workload caller sees every sequence-ready pending step.",
+        "description": "Sequence-ready approval steps the caller can decide now.\n\nMirrors the register's actor scoping: only steps for the resolved\nactor's roles/delegations are returned, never their own documents.",
         "operationId": "list_approval_inbox_v1_commercial_approval_inbox_get",
         "parameters": [
           {

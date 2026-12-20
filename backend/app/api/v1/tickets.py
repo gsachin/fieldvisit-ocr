@@ -13,6 +13,8 @@ from app.api.uploads import read_upload_limited
 from app.api.deps import (
     TICKET_APPROVER_ROLES,
     ClientAuth,
+    actor_roles,
+    require_actor,
     require_client,
     resolve_actor,
 )
@@ -89,43 +91,34 @@ def _enforce_verification_rate_limits(
 
 
 def _scope(
-    db: Session, auth: ClientAuth
+    db: Session, actor: User
 ) -> tuple[bool, bool, set[uuid.UUID]]:
     """Return (is_ticket_approver, is_admin, managed_team_user_ids)."""
 
-    if auth.kind == "service":
-        return True, True, set()
-    assert auth.user is not None
-    roles = set(identity.role_codes(db, auth.user.id))
+    roles = actor_roles(db, actor)
     return (
         bool(roles & TICKET_APPROVER_ROLES),
         RoleCode.SYSTEM_ADMIN.value in roles,
-        identity.team_user_ids_for_manager(db, auth.user.id),
+        identity.team_user_ids_for_manager(db, actor.id),
     )
 
 
-def _ensure_view(db: Session, auth: ClientAuth, ticket: Ticket) -> None:
-    if auth.kind == "service":
-        return
-    assert auth.user is not None
-    is_approver, is_admin, team_user_ids = _scope(db, auth)
+def _ensure_view(db: Session, actor: User, ticket: Ticket) -> None:
+    is_approver, is_admin, team_user_ids = _scope(db, actor)
     ticket_service.ensure_can_view(
         ticket,
-        actor=auth.user,
+        actor=actor,
         is_approver=is_approver,
         is_admin=is_admin,
         team_user_ids=team_user_ids,
     )
 
 
-def _ensure_update(db: Session, auth: ClientAuth, ticket: Ticket) -> None:
-    if auth.kind == "service":
-        return
-    assert auth.user is not None
-    is_approver, is_admin, _ = _scope(db, auth)
+def _ensure_update(db: Session, actor: User, ticket: Ticket) -> None:
+    is_approver, is_admin, _ = _scope(db, actor)
     ticket_service.ensure_can_update(
         ticket,
-        actor=auth.user,
+        actor=actor,
         is_approver=is_approver,
         is_admin=is_admin,
     )
@@ -170,7 +163,7 @@ def create_ticket(
 
 @router.get("", response_model=TicketList)
 def list_tickets(
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     status: str | None = Query(default=None, max_length=30),
     centre_id: uuid.UUID | None = Query(default=None),
@@ -186,7 +179,8 @@ def list_tickets(
                 fields=[{"field": "status", "message": "Use a valid ticket status."}],
             ) from exc
 
-    is_approver, is_admin, team_user_ids = _scope(db, auth)
+    assert auth.user is not None
+    is_approver, is_admin, team_user_ids = _scope(db, auth.user)
     items, next_cursor = ticket_service.list_tickets(
         db,
         actor=auth.user,
@@ -204,11 +198,12 @@ def list_tickets(
 @router.get("/{ticket_id}", response_model=TicketOut)
 def get_ticket(
     ticket_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     return ticket_service.serialize_ticket(db, ticket, include_events=True)
 
 
@@ -217,11 +212,12 @@ def update_ticket_status(
     ticket_id: uuid.UUID,
     payload: TicketStatusUpdate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
@@ -231,7 +227,7 @@ def update_ticket_status(
         return idempotency.replay_response(replay)
 
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     ticket = ticket_service.update_status(
         db,
         ticket,
@@ -259,7 +255,7 @@ def decide_ticket(
     ticket_id: uuid.UUID,
     payload: TicketDecision,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -273,17 +269,16 @@ def decide_ticket(
         return idempotency.replay_response(replay)
 
     ticket = ticket_service.get_ticket(db, ticket_id)
-    if auth.kind == "user":
-        roles = set(identity.role_codes(db, reviewer.id))
-        required = ticket_service.required_approver_roles(db, ticket.service_type_id)
-        if not (roles & required) and RoleCode.SYSTEM_ADMIN.value not in roles:
-            raise forbidden("Your role is not an approver for this ticket type.")
-        if (
-            ticket.manager_user_id is not None
-            and ticket.manager_user_id != reviewer.id
-            and RoleCode.SYSTEM_ADMIN.value not in roles
-        ):
-            raise forbidden("Only the assigned manager can decide this ticket.")
+    roles = actor_roles(db, reviewer)
+    required = ticket_service.required_approver_roles(db, ticket.service_type_id)
+    if not (roles & required) and RoleCode.SYSTEM_ADMIN.value not in roles:
+        raise forbidden("Your role is not an approver for this ticket type.")
+    if (
+        ticket.manager_user_id is not None
+        and ticket.manager_user_id != reviewer.id
+        and RoleCode.SYSTEM_ADMIN.value not in roles
+    ):
+        raise forbidden("Only the assigned manager can decide this ticket.")
     ticket = ticket_service.decide(
         db,
         ticket,
@@ -309,11 +304,12 @@ def decide_ticket(
 @router.get("/{ticket_id}/attachments", response_model=list[AttachmentOut])
 def list_ticket_attachments(
     ticket_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     rows = db.scalars(
         select(Attachment)
         .where(Attachment.ticket_id == ticket.id)
@@ -328,13 +324,14 @@ async def upload_ticket_attachment(
     request: Request,
     kind: AttachmentKind = Form(...),
     file: UploadFile = File(...),
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     if kind not in TICKET_ATTACHMENT_KINDS:
         raise validation_error(
             "That evidence type cannot be attached to a ticket.",
@@ -388,11 +385,12 @@ async def upload_ticket_attachment(
 @router.get("/{ticket_id}/materials", response_model=MaterialTxnList)
 def list_ticket_materials(
     ticket_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     return {"items": inventory_service.list_ticket_materials(db, ticket.id)}
 
 
@@ -401,13 +399,14 @@ def add_ticket_material(
     ticket_id: uuid.UUID,
     payload: MaterialTxnCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
@@ -440,11 +439,12 @@ def add_ticket_material(
 @router.get("/{ticket_id}/verification", response_model=VerificationStatusOut)
 def get_ticket_verification(
     ticket_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     return verification_service.status_for(db, ticket)
 
 
@@ -452,29 +452,27 @@ def get_ticket_verification(
 def issue_ticket_verification(
     ticket_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     override_reason: str | None = Query(default=None, max_length=500),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
-    if override_reason is not None and auth.kind == "user":
-        assert auth.user is not None
-        override_roles = set(identity.role_codes(db, auth.user.id))
-        if not (override_roles & TICKET_APPROVER_ROLES):
+    _ensure_update(db, actor, ticket)
+    roles = actor_roles(db, actor)
+    if override_reason is not None:
+        if not (roles & TICKET_APPROVER_ROLES):
             raise forbidden(
                 "Only a manager or the service desk can override an unverified contact."
             )
-    if settings.verification_issue_requires_manager and auth.kind == "user":
-        assert auth.user is not None
-        roles = set(identity.role_codes(db, auth.user.id))
+    if settings.verification_issue_requires_manager:
         if not (roles & TICKET_APPROVER_ROLES):
             raise forbidden("Only a manager or the service desk can issue the code.")
         if (
             ticket.manager_user_id is not None
-            and ticket.manager_user_id != auth.user.id
+            and ticket.manager_user_id != actor.id
             and RoleCode.SYSTEM_ADMIN.value not in roles
         ):
             raise forbidden("Only the assigned manager can issue this ticket's code.")
@@ -507,12 +505,13 @@ def verify_ticket_code(
     ticket_id: uuid.UUID,
     payload: VerificationVerifyRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     _enforce_verification_rate_limits(request, ticket.id, actor)
     return verification_service.verify(
         db,
@@ -529,13 +528,14 @@ def complete_ticket(
     ticket_id: uuid.UUID,
     payload: TicketCompleteRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
@@ -588,18 +588,23 @@ def _pdf_response(target):
     return Response(
         content=content,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
 @router.get("/{ticket_id}/service-report", response_model=ServiceReportOut)
 def get_ticket_service_report(
     ticket_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     report = _report_or_404(db, ticket_id)
     return ticket_service.serialize_service_report(report)
 
@@ -609,13 +614,14 @@ def generate_ticket_service_report_pdf(
     ticket_id: uuid.UUID,
     payload: ServiceReportPdfGenerateRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = {"ticket_id": str(ticket_id), **payload.model_dump(mode="json")}
     key = idempotency.idempotency_key(request)
     replay = idempotency.get_replay(
@@ -640,12 +646,13 @@ def generate_ticket_service_report_pdf(
 def download_ticket_service_report_pdf(
     ticket_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     report = _report_or_404(db, ticket_id)
     return _pdf_response(ticket_service.service_report_pdf_download(db, report, settings))
 
@@ -655,13 +662,14 @@ async def upload_signed_report_copy(
     ticket_id: uuid.UUID,
     request: Request,
     file: UploadFile = File(...),
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     report = _report_or_404(db, ticket_id)
     content = await read_upload_limited(file, settings.ocr_max_bytes)
     sha = hashlib.sha256(content).hexdigest()
@@ -703,21 +711,21 @@ async def upload_signed_report_copy(
 def download_signed_report_copy(
     ticket_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     report = _report_or_404(db, ticket_id)
     return _pdf_response(ticket_service.signed_copy_download(db, report, settings))
 
 
-def _ensure_report_approver(db: Session, auth: ClientAuth, actor) -> None:
-    if auth.kind == "user":
-        roles = set(identity.role_codes(db, actor.id))
-        if not (roles & TICKET_APPROVER_ROLES) and RoleCode.SYSTEM_ADMIN.value not in roles:
-            raise forbidden("Amending a service report requires a manager role.")
+def _ensure_report_approver(db: Session, actor: User) -> None:
+    roles = actor_roles(db, actor)
+    if not (roles & TICKET_APPROVER_ROLES) and RoleCode.SYSTEM_ADMIN.value not in roles:
+        raise forbidden("Amending a service report requires a manager role.")
 
 
 @router.post("/{ticket_id}/service-report/amend", response_model=ServiceReportOut)
@@ -725,14 +733,15 @@ def amend_ticket_service_report(
     ticket_id: uuid.UUID,
     payload: ServiceReportAmendRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
-    _ensure_report_approver(db, auth, actor)
+    _ensure_view(db, actor, ticket)
+    _ensure_report_approver(db, actor)
     body = {"ticket_id": str(ticket_id), **payload.model_dump(mode="json")}
     key = idempotency.idempotency_key(request)
     replay = idempotency.get_replay(
@@ -759,11 +768,12 @@ def amend_ticket_service_report(
 @router.get("/{ticket_id}/service-report/versions", response_model=list[ServiceReportVersionOut])
 def list_ticket_service_report_versions(
     ticket_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     report = _report_or_404(db, ticket_id)
     rows = ticket_service.list_service_report_versions(db, report)
     return [ticket_service.serialize_service_report_version(r) for r in rows]
@@ -774,13 +784,14 @@ def submit_ticket_feedback(
     ticket_id: uuid.UUID,
     payload: TicketFeedbackRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(

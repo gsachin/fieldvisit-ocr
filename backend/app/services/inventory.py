@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import base64
 import hashlib
+import json
 import logging
 import re
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
@@ -30,15 +33,18 @@ from app.db.models import (
     InventoryTransaction,
     Material,
     PartsRelease,
+    Role,
     StockLocation,
     Ticket,
     TicketEvent,
     User,
+    UserRole,
 )
 from app.db.models.enums import (
     AttachmentKind,
     InventoryTxnStatus,
     InventoryTxnType,
+    RoleCode,
     TicketStatus,
     UserStatus,
 )
@@ -77,6 +83,119 @@ MATERIAL_IMAGE_TYPES = {
 }
 
 logger = logging.getLogger(__name__)
+
+# MW-05 / DEC-02 / DEC-07: one masking rule for material pricing everywhere.
+# Sale price/GST are visible to PRICE_ROLES; standard cost/valuation is
+# restricted to COST_ROLES. Service/workload callers act as the actor resolved
+# by MW-13, so there is no implicit service bypass.
+PRICE_ROLES = frozenset(
+    {
+        RoleCode.REPORTING_MANAGER.value,
+        RoleCode.MASTER_DATA_ADMIN.value,
+        RoleCode.SYSTEM_ADMIN.value,
+        RoleCode.INVENTORY_USER.value,
+    }
+)
+COST_ROLES = frozenset(
+    {
+        RoleCode.MASTER_DATA_ADMIN.value,
+        RoleCode.SYSTEM_ADMIN.value,
+    }
+)
+# Keys that carry cost/valuation data and follow COST_ROLES when present.
+_COST_KEYS = (
+    "cost_price_minor",
+    "received_cost_price_minor",
+    "valuation_minor",
+    "stock_value_minor",
+)
+
+# MW-06 / DEC-02: commercial fields are editable only by master-data/system
+# admins; inventory_user edits stock fields and sees commercial fields
+# read-only. Future commercial fields (cost_price_minor, chargeable) are
+# listed now so MW-04 inherits the same guard.
+COMMERCIAL_FIELDS = frozenset(
+    {
+        "unit_price_minor",
+        "gst_rate_bp",
+        "hsn_sac",
+        "cost_price_minor",
+        "chargeable",
+    }
+)
+
+
+@dataclass(frozen=True)
+class PricingVisibility:
+    price_visible: bool
+    cost_visible: bool
+    roles: frozenset[str]
+
+
+def pricing_visibility(db: Session, actor: User) -> PricingVisibility:
+    """Resolve the material pricing/cost visibility for an acting user."""
+
+    roles = frozenset(
+        db.scalars(
+            select(Role.code)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == actor.id)
+        ).all()
+    )
+    return PricingVisibility(
+        price_visible=bool(roles & PRICE_ROLES),
+        cost_visible=bool(roles & COST_ROLES),
+        roles=roles,
+    )
+
+
+def ensure_commercial_fields_allowed(
+    db: Session, actor: User, supplied_fields: set[str] | frozenset[str]
+) -> None:
+    """Reject commercial-field mutations from roles outside COMMERCIAL editors.
+
+    Only the presence of a commercial field in the request payload matters
+    (PATCH omit = unchanged); the UI omits disabled fields for
+    ``inventory_user``.
+    """
+
+    restricted = sorted(set(supplied_fields) & COMMERCIAL_FIELDS)
+    if not restricted:
+        return
+    if pricing_visibility(db, actor).roles & COST_ROLES:
+        return
+    raise AppError(
+        403,
+        "COMMERCIAL_FIELD_FORBIDDEN",
+        "Only master-data or system admins can edit commercial fields.",
+        title="Commercial field forbidden",
+        fields=[
+            {
+                "field": field,
+                "message": "Only master-data or system admins can edit this field.",
+            }
+            for field in restricted
+        ],
+        allowed_actions=["ask_administrator"],
+    )
+
+
+def mask_material_pricing(
+    data: dict[str, Any], visibility: PricingVisibility
+) -> dict[str, Any]:
+    """Apply the single MW-05 masking rule to a material-bearing payload."""
+
+    masked = dict(data)
+    masked["price_visible"] = visibility.price_visible
+    masked["cost_visible"] = visibility.cost_visible
+    if not visibility.price_visible:
+        masked["unit_price_minor"] = None
+        masked["gst_rate_bp"] = None
+    if not visibility.cost_visible:
+        for key in _COST_KEYS:
+            if key in masked:
+                masked[key] = None
+    return masked
 
 
 def normalize_barcode(value: str | None) -> str | None:
@@ -323,11 +442,20 @@ def ensure_location(
     return row
 
 
-def serialize_material(row: Material) -> dict[str, Any]:
+def serialize_material(
+    row: Material, *, visibility: PricingVisibility | None = None
+) -> dict[str, Any]:
+    """Serialize a material.
+
+    With ``visibility`` the response applies the MW-05 masking rule and carries
+    ``price_visible``/``cost_visible``. Without it (audit snapshots and other
+    internal callers) the raw stored values are preserved.
+    """
+
     default_code = (
         row.default_location.code if row.default_location is not None else None
     )
-    return {
+    data = {
         "id": row.id,
         "code": row.code,
         "name": row.name,
@@ -348,6 +476,34 @@ def serialize_material(row: Material) -> dict[str, Any]:
         "serialised": row.serialised,
         "has_image": row.image_storage_key is not None,
     }
+    if visibility is None:
+        return data
+    return mask_material_pricing(data, visibility)
+
+
+def _encode_pair_cursor(first: str, second: str) -> str:
+    raw = json.dumps([first, second], ensure_ascii=False).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii")
+
+
+def _decode_pair_cursor(cursor: str, field: str = "cursor") -> tuple[str, str]:
+    try:
+        raw = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+        pair = json.loads(raw)
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError("cursor shape")
+        first, second = str(pair[0]), str(pair[1])
+        return first, second
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise validation_error(
+            "Cursor is not valid.",
+            fields=[
+                {
+                    "field": field,
+                    "message": "Use the next_cursor value from the previous page.",
+                }
+            ],
+        ) from exc
 
 
 def list_materials(
@@ -356,7 +512,11 @@ def list_materials(
     q: str | None,
     limit: int,
     include_inactive: bool = False,
-) -> list[dict[str, Any]]:
+    visibility: PricingVisibility,
+    cursor: str | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """List materials (MW-03 keyset cursor on name + unique code)."""
+
     stmt = select(Material)
     if not include_inactive:
         stmt = stmt.where(Material.active.is_(True))
@@ -368,10 +528,31 @@ def list_materials(
                 Material.name.ilike(term),
             )
         )
+    if cursor:
+        after_name, after_code = _decode_pair_cursor(cursor)
+        stmt = stmt.where(
+            or_(
+                Material.name > after_name,
+                and_(
+                    Material.name == after_name,
+                    Material.code > after_code,
+                ),
+            )
+        )
     rows = db.scalars(
-        stmt.order_by(Material.name, Material.code).limit(limit)
+        stmt.order_by(Material.name.asc(), Material.code.asc()).limit(limit + 1)
     ).all()
-    return [serialize_material(row) for row in rows]
+    has_more = len(rows) > limit
+    page = rows[:limit]
+    next_cursor = (
+        _encode_pair_cursor(page[-1].name, page[-1].code)
+        if has_more and page
+        else None
+    )
+    return (
+        [serialize_material(row, visibility=visibility) for row in page],
+        next_cursor,
+    )
 
 
 def create_material(
@@ -883,14 +1064,10 @@ def material_with_availability(
     db: Session,
     material: Material,
     *,
-    include_pricing: bool,
+    visibility: PricingVisibility,
     location_id: uuid.UUID | None = None,
 ) -> dict[str, Any]:
-    data = serialize_material(material)
-    if not include_pricing:
-        data["unit_price_minor"] = None
-        data["gst_rate_bp"] = None
-    data["price_visible"] = include_pricing
+    data = serialize_material(material, visibility=visibility)
     projection = availability(
         db,
         material_id=material.id,
@@ -899,9 +1076,9 @@ def material_with_availability(
         location_id=location_id,
         view=None,
         limit=200,
+        include_inactive=not material.active,
     )
     data["availability"] = projection["items"]
-    data["availability_stale"] = projection["stale"]
     return data
 
 
@@ -1789,17 +1966,66 @@ def balances(
     *,
     material_id: uuid.UUID | None,
     stock_location: str | None,
+    include_zero: bool = True,
+    include_inactive: bool = False,
 ) -> list[dict[str, Any]]:
-    """Per (material, location) on-hand/proposed from the balance projection."""
+    """Per (material, location) on-hand/proposed read model (MW-03).
+
+    Existing ``inventory_balances`` rows are always included (subject to
+    filters). With ``include_zero`` (default true) active materials without a
+    balance row at their default location receive a read-side zero row; active
+    materials without a default location and without any balance row appear in
+    the ``Unassigned`` group (still no DB row is written). No material ×
+    location cartesian product is generated.
+    """
+
+    term = (stock_location or "").strip().casefold() or None
+    items: list[dict[str, Any]] = []
+    seen_keys: set[tuple[uuid.UUID, str]] = set()
+
+    def _append(
+        material: Material,
+        location_code: str,
+        balance: InventoryBalance | None,
+    ) -> None:
+        key = (material.id, location_code)
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        items.append(
+            {
+                "material_id": material.id,
+                "material_code": material.code,
+                "material_name": material.name,
+                "unit": material.unit,
+                "stock_location": location_code,
+                "on_hand": (
+                    float(Decimal(balance.on_hand or 0))
+                    if balance is not None
+                    else 0.0
+                ),
+                "proposed": (
+                    float(Decimal(balance.proposed_signed or 0))
+                    if balance is not None
+                    else 0.0
+                ),
+                "last_activity_at": (
+                    balance.last_activity_at if balance is not None else None
+                ),
+            }
+        )
+
+    # 1) Materialised rows (including the legacy NULL-location bucket).
     stmt = (
         select(InventoryBalance, Material, StockLocation)
         .join(Material, Material.id == InventoryBalance.material_id)
         .outerjoin(StockLocation, StockLocation.id == InventoryBalance.location_id)
     )
+    if not include_inactive:
+        stmt = stmt.where(Material.active.is_(True))
     if material_id is not None:
         stmt = stmt.where(InventoryBalance.material_id == material_id)
-    if stock_location:
-        term = stock_location.strip().casefold()
+    if term:
         stmt = stmt.where(
             func.lower(func.coalesce(StockLocation.code, "Unassigned")) == term
         )
@@ -1807,22 +2033,67 @@ def balances(
         Material.code.asc(),
         func.coalesce(StockLocation.code, "Unassigned").asc(),
     )
+    for balance, material, master in db.execute(stmt).all():
+        _append(
+            material,
+            master.code if master is not None else "Unassigned",
+            balance,
+        )
 
-    items = [
-        {
-            "material_id": material.id,
-            "material_code": material.code,
-            "material_name": material.name,
-            "unit": material.unit,
-            "stock_location": (
-                master.code if master is not None else "Unassigned"
-            ),
-            "on_hand": float(Decimal(balance.on_hand or 0)),
-            "proposed": float(Decimal(balance.proposed_signed or 0)),
-            "last_activity_at": balance.last_activity_at,
-        }
-        for balance, material, master in db.execute(stmt).all()
-    ]
+    if not include_zero:
+        items.sort(key=lambda row: (row["material_code"], row["stock_location"]))
+        return items
+
+    # 2) Zero row at the active default location when no balance row exists.
+    if term != "unassigned":
+        zero_default = (
+            select(Material, StockLocation)
+            .join(StockLocation, StockLocation.id == Material.default_location_id)
+            .where(StockLocation.active.is_(True))
+            .where(
+                ~select(InventoryBalance.id)
+                .where(
+                    InventoryBalance.material_id == Material.id,
+                    InventoryBalance.location_id == Material.default_location_id,
+                )
+                .exists()
+            )
+        )
+        if not include_inactive:
+            zero_default = zero_default.where(Material.active.is_(True))
+        if material_id is not None:
+            zero_default = zero_default.where(Material.id == material_id)
+        if term:
+            zero_default = zero_default.where(
+                func.lower(StockLocation.code) == term
+            )
+        zero_default = zero_default.order_by(
+            Material.code.asc(), StockLocation.code.asc()
+        )
+        for material, location in db.execute(zero_default).all():
+            _append(material, location.code, None)
+
+    # 3) "Unassigned" zero row for no-default-location materials with no
+    #    balance rows at all (summary only; availability omits these).
+    if term in (None, "unassigned"):
+        zero_unassigned = (
+            select(Material)
+            .where(Material.default_location_id.is_(None))
+            .where(
+                ~select(InventoryBalance.id)
+                .where(InventoryBalance.material_id == Material.id)
+                .exists()
+            )
+        )
+        if not include_inactive:
+            zero_unassigned = zero_unassigned.where(Material.active.is_(True))
+        if material_id is not None:
+            zero_unassigned = zero_unassigned.where(Material.id == material_id)
+        zero_unassigned = zero_unassigned.order_by(Material.code.asc())
+        for material in db.scalars(zero_unassigned).all():
+            _append(material, "Unassigned", None)
+
+    items.sort(key=lambda row: (row["material_code"], row["stock_location"]))
     return items
 
 
@@ -2075,6 +2346,24 @@ AVAILABILITY_VIEWS = {"new_for_replacement", "used_collected"}
 
 
 
+def _stock_status(available: Decimal, minimum: Decimal | None) -> tuple[str, float | None]:
+    """DEC-03-style stock status used by MW-03/MW-08.
+
+    A material with no stock (``available <= 0``) reports ``out_of_stock``
+    even when no threshold is configured (MW-03: "No stock recorded"); with
+    stock present and no effective minimum it reports ``no_minimum_set``.
+    """
+
+    effective = float(minimum) if minimum is not None else None
+    if available <= 0:
+        return "out_of_stock", effective
+    if minimum is None:
+        return "no_minimum_set", effective
+    if minimum > 0 and available < minimum:
+        return "below_minimum", effective
+    return "in_stock", effective
+
+
 def availability(
     db: Session,
     *,
@@ -2084,16 +2373,18 @@ def availability(
     location_id: uuid.UUID | None,
     view: str | None,
     limit: int = 200,
+    include_inactive: bool = False,
+    cursor: str | None = None,
 ) -> dict[str, Any]:
-    """Materialised availability projection (US-002 / TRD-03, F-03 follow-up).
+    """Materialised availability projection + read-side zero rows (MW-03).
 
-    ``on_hand`` comes from the balance projection; DG-MM-01 makes the buckets
-    condition-based: ``new_quantity`` is net signed new-condition stock and
-    ``used_quantity`` is the gross used/collected flow. Pending proposals
-    reduce ``available`` but never drive it below zero, and active holds
-    reduce it further without changing on-hand. Rows are never stale — the
-    projection is updated transactionally, and
-    ``rebuild-inventory-balances --check`` proves parity with the ledger.
+    Left-joins active materials to the balance projection and active stock
+    locations. An active material with a default location and no balance row
+    for that location gets a read-side zero row (no DB write). Materials with
+    no default location do not get a NULL-location row here; they appear in
+    the balances/stock-on-hand summary as ``Unassigned``. Rows carry
+    ``effective_minimum`` and ``stock_status`` for low-stock evaluation.
+    ``availability_stale`` was removed (no honest drift source until MW-15).
     """
 
     if view is not None and view not in AVAILABILITY_VIEWS:
@@ -2109,16 +2400,36 @@ def availability(
 
     expire_due_holds(db)
 
-    # Hot path: filter by the balance's location FK without an extra round
-    # trip. An unknown id is still rejected, but only when the lookup returns
-    # no rows (below).
-
     part_term = (part or "").strip().casefold()
     category_term = (category or "").strip().casefold()
+    after_mat: str | None = None
+    after_loc: str | None = None
+    if cursor:
+        after_mat, after_loc = _decode_pair_cursor(cursor)
 
-    # Active, unexpired holds folded into the same statement (correlated
-    # scalar subquery): `held` never changes on-hand and is tiny, but a
-    # separate aggregate would add a round trip to every availability read.
+    def _material_filters(stmt):
+        if not include_inactive:
+            stmt = stmt.where(Material.active.is_(True))
+        if part_term:
+            stmt = stmt.where(
+                or_(
+                    func.lower(func.coalesce(Material.code, "")).contains(
+                        part_term, autoescape=True
+                    ),
+                    func.lower(func.coalesce(Material.part_number, "")).contains(
+                        part_term, autoescape=True
+                    ),
+                    func.lower(func.coalesce(Material.barcode, "")).contains(
+                        part_term, autoescape=True
+                    ),
+                )
+            )
+        if category_term:
+            stmt = stmt.where(
+                func.lower(func.coalesce(Material.category, "")) == category_term
+            )
+        return stmt
+
     held_subquery = (
         select(func.coalesce(func.sum(InventoryHold.quantity), 0))
         .where(
@@ -2134,46 +2445,135 @@ def availability(
         .label("held")
     )
 
-    stmt = (
+    def _with_cursor(stmt, loc_expr):
+        if after_mat is None:
+            return stmt
+        return stmt.where(
+            or_(
+                Material.code > after_mat,
+                and_(Material.code == after_mat, loc_expr > (after_loc or "")),
+            )
+        )
+
+    # 1) Materialised balance rows.
+    loc_expr = func.coalesce(StockLocation.code, "Unassigned")
+    balance_stmt = (
         select(InventoryBalance, Material, StockLocation, held_subquery)
         .join(Material, Material.id == InventoryBalance.material_id)
         .outerjoin(StockLocation, StockLocation.id == InventoryBalance.location_id)
     )
+    balance_stmt = _material_filters(balance_stmt)
     if material_id is not None:
-        stmt = stmt.where(InventoryBalance.material_id == material_id)
-    if location_id is not None:
-        stmt = stmt.where(InventoryBalance.location_id == location_id)
-    if part_term:
-        stmt = stmt.where(
-            or_(
-                func.lower(func.coalesce(Material.code, "")).contains(
-                    part_term, autoescape=True
-                ),
-                func.lower(func.coalesce(Material.part_number, "")).contains(
-                    part_term, autoescape=True
-                ),
-                func.lower(func.coalesce(Material.barcode, "")).contains(
-                    part_term, autoescape=True
-                ),
-            )
+        balance_stmt = balance_stmt.where(
+            InventoryBalance.material_id == material_id
         )
-    if category_term:
-        stmt = stmt.where(
-            func.lower(func.coalesce(Material.category, "")) == category_term
+    if location_id is not None:
+        balance_stmt = balance_stmt.where(
+            InventoryBalance.location_id == location_id
         )
     if view == "new_for_replacement":
-        stmt = stmt.where(InventoryBalance.new_quantity > 0)
+        balance_stmt = balance_stmt.where(InventoryBalance.new_quantity > 0)
     elif view == "used_collected":
-        stmt = stmt.where(InventoryBalance.used_quantity > 0)
-    stmt = stmt.order_by(
-        Material.code.asc(),
-        func.coalesce(StockLocation.code, "Unassigned").asc(),
-    ).limit(limit)
-    rows = db.execute(stmt).all()
+        balance_stmt = balance_stmt.where(InventoryBalance.used_quantity > 0)
+    balance_stmt = _with_cursor(balance_stmt, loc_expr).order_by(
+        Material.code.asc(), loc_expr.asc()
+    ).limit(limit + 1)
+    balance_rows = db.execute(balance_stmt).all()
 
-    if location_id is not None and not rows:
-        # No rows for this kit/location: distinguish "unknown location" (422,
-        # unchanged contract) from "known location with no stock" (empty list).
+    # 2) Read-side zero rows at the active default location (never in views).
+    zero_rows = []
+    if view is None:
+        zero_stmt = (
+            select(Material, StockLocation)
+            .join(StockLocation, StockLocation.id == Material.default_location_id)
+            .where(StockLocation.active.is_(True))
+            .where(
+                ~select(InventoryBalance.id)
+                .where(
+                    InventoryBalance.material_id == Material.id,
+                    InventoryBalance.location_id == Material.default_location_id,
+                )
+                .exists()
+            )
+        )
+        zero_stmt = _material_filters(zero_stmt)
+        if material_id is not None:
+            zero_stmt = zero_stmt.where(Material.id == material_id)
+        if location_id is not None:
+            zero_stmt = zero_stmt.where(
+                Material.default_location_id == location_id
+            )
+        zero_stmt = _with_cursor(zero_stmt, StockLocation.code).order_by(
+            Material.code.asc(), StockLocation.code.asc()
+        ).limit(limit + 1)
+        zero_rows = db.execute(zero_stmt).all()
+
+    items: list[dict[str, Any]] = []
+
+    def _item(
+        material: Material,
+        master: StockLocation | None,
+        balance: InventoryBalance | None,
+        held_quantity: Decimal | None,
+    ) -> dict[str, Any]:
+        on_hand = Decimal(balance.on_hand or 0) if balance is not None else ZERO
+        new_quantity = (
+            Decimal(balance.new_quantity or 0) if balance is not None else ZERO
+        )
+        used_quantity = (
+            Decimal(balance.used_quantity or 0) if balance is not None else ZERO
+        )
+        proposed = (
+            max(ZERO, -Decimal(balance.proposed_signed or 0))
+            if balance is not None
+            else ZERO
+        )
+        held = max(ZERO, Decimal(held_quantity or 0))
+        available = max(ZERO, on_hand - proposed - held)
+        code = master.code if master is not None else "Unassigned"
+        status, effective_minimum = _stock_status(
+            available, material.minimum_level
+        )
+        return {
+            "material_id": material.id,
+            "material_code": material.code,
+            "material_name": material.name,
+            "part_number": material.part_number,
+            "category": material.category,
+            "unit": material.unit,
+            "location_id": master.id if master is not None else None,
+            "location_code": code,
+            "location_name": master.name if master is not None else code,
+            "location_kind": master.kind if master is not None else None,
+            "location_active": master.active if master is not None else None,
+            "on_hand": float(on_hand),
+            "proposed": float(proposed),
+            "held": float(held),
+            "available": float(available),
+            "new_quantity": float(new_quantity),
+            "used_collected_quantity": float(used_quantity),
+            "last_activity_at": (
+                balance.last_activity_at if balance is not None else None
+            ),
+            "effective_minimum": effective_minimum,
+            "stock_status": status,
+        }
+
+    for balance, material, master, held_quantity in balance_rows:
+        items.append(_item(material, master, balance, held_quantity))
+    for material, location in zero_rows:
+        items.append(_item(material, location, None, None))
+
+    items.sort(key=lambda row: (row["material_code"], row["location_code"]))
+    has_more = len(items) > limit
+    page = items[:limit]
+    next_cursor = (
+        _encode_pair_cursor(page[-1]["material_code"], page[-1]["location_code"])
+        if has_more and page
+        else None
+    )
+
+    if location_id is not None and not page:
         if db.get(StockLocation, location_id) is None:
             raise validation_error(
                 "Unknown stock location.",
@@ -2185,36 +2585,4 @@ def availability(
                 ],
             )
 
-    items: list[dict[str, Any]] = []
-    for balance, material, master, held_quantity in rows:
-        on_hand = Decimal(balance.on_hand or 0)
-        new_quantity = Decimal(balance.new_quantity or 0)
-        used_quantity = Decimal(balance.used_quantity or 0)
-        proposed = max(ZERO, -Decimal(balance.proposed_signed or 0))
-        held = max(ZERO, Decimal(held_quantity or 0))
-        available = max(ZERO, on_hand - proposed - held)
-        code = master.code if master is not None else "Unassigned"
-        items.append(
-            {
-                "material_id": material.id,
-                "material_code": material.code,
-                "material_name": material.name,
-                "part_number": material.part_number,
-                "category": material.category,
-                "unit": material.unit,
-                "location_id": master.id if master is not None else None,
-                "location_code": code,
-                "location_name": master.name if master is not None else code,
-                "location_kind": master.kind if master is not None else None,
-                "location_active": master.active if master is not None else None,
-                "on_hand": float(on_hand),
-                "proposed": float(proposed),
-                "held": float(held),
-                "available": float(available),
-                "new_quantity": float(new_quantity),
-                "used_collected_quantity": float(used_quantity),
-                "last_activity_at": balance.last_activity_at,
-            }
-        )
-
-    return {"items": items, "view": view, "stale": False}
+    return {"items": page, "view": view, "next_cursor": next_cursor}

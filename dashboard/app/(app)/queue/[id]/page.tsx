@@ -51,6 +51,24 @@ const ADDRESS_LABELS: Record<string, string> = {
 
 export const dynamic = "force-dynamic";
 
+async function loadSection<T>(
+  request: Promise<T>,
+  fallback: T,
+  label: string,
+  warnings: string[],
+): Promise<T> {
+  try {
+    return await request;
+  } catch (err) {
+    // A missing optional record (404, e.g. report not yet generated) is a
+    // normal empty state; auth/network/server failures are surfaced.
+    if (err instanceof ApiError && err.status === 404) return fallback;
+    warnings.push(label);
+    return fallback;
+  }
+}
+
+
 function createRows(request: ChangeRequest): DiffRow[] {
   const centre = request.proposed_values.centre ?? {};
   const address = request.proposed_values.address ?? {};
@@ -181,23 +199,39 @@ export default async function RequestPage({
     );
   }
 
+  const sectionWarnings: string[] = [];
   const submission = request.submission_id
-    ? await apiGet<Submission>(
-        `/v1/submissions/${request.submission_id}`,
-        session.phone,
-      ).catch(() => null)
+    ? await loadSection(
+        apiGet<Submission>(
+          `/v1/submissions/${request.submission_id}`,
+          session.phone,
+        ),
+        null,
+        "submission evidence",
+        sectionWarnings,
+      )
     : null;
   const attachments = submission
-    ? await apiGet<Attachment[]>(
-        `/v1/submissions/${submission.id}/attachments`,
-        session.phone,
-      ).catch(() => [])
+    ? await loadSection(
+        apiGet<Attachment[]>(
+          `/v1/submissions/${submission.id}/attachments`,
+          session.phone,
+        ),
+        [] as Attachment[],
+        "evidence photos",
+        sectionWarnings,
+      )
     : [];
-  const matches = await apiPost<MatchResponse>(
-    "/v1/centres/match",
-    matchBody(request),
-    session.phone,
-  ).catch(() => null);
+  const matches = await loadSection(
+    apiPost<MatchResponse>(
+      "/v1/centres/match",
+      matchBody(request),
+      session.phone,
+    ),
+    null,
+    "duplicate-centre matches",
+    sectionWarnings,
+  );
 
   const rows =
     request.kind === "create" ? createRows(request) : updateRows(request);
@@ -226,6 +260,15 @@ export default async function RequestPage({
       {error ? (
         <div className="banner banner-error" role="alert">
           {error}
+        </div>
+      ) : null}
+      {sectionWarnings.length > 0 ? (
+        <div className="banner banner-warn" role="status">
+          Some sections could not be loaded for your role or session (
+          {sectionWarnings.join(", ")}).{" "}
+          <Link className="inline-link" href={`/queue/${request.id}`}>
+            Retry
+          </Link>
         </div>
       ) : null}
 

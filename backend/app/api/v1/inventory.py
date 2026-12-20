@@ -8,9 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.api import idempotency
 from app.api.deps import (
+    INVENTORY_ROLES,
     ClientAuth,
+    actor_roles,
+    ensure_roles,
+    require_actor,
     require_client,
-    require_inventory_or_service,
+    require_inventory,
     resolve_actor,
 )
 from app.api.errors import AppError, forbidden, validation_error
@@ -36,21 +40,12 @@ from app.api_schemas.inventory import (
     StockLocationOut,
     StockLocationUpdate,
 )
+from app.db.models import User
 from app.db.models.enums import InventoryTxnStatus, InventoryTxnType, RoleCode
 from app.db.session import get_db
-from app.services import identity
 from app.services import inventory as inventory_service
 
 router = APIRouter(tags=["inventory"])
-
-# US-003 TAC-4: commercial values (price/GST) are hidden from roles without
-# pricing access (field engineers still see the part and availability).
-PRICE_ROLES = {
-    RoleCode.REPORTING_MANAGER.value,
-    RoleCode.MASTER_DATA_ADMIN.value,
-    RoleCode.SYSTEM_ADMIN.value,
-    RoleCode.INVENTORY_USER.value,
-}
 
 # US-004: a negative-stock override is an inventory controller / system action.
 OVERRIDE_ROLES = {
@@ -68,27 +63,32 @@ NON_FIELD_ROLES = {
 }
 
 
-def _field_location_scope(db: Session, auth: ClientAuth) -> uuid.UUID | None:
-    if auth.kind != "user" or auth.user is None:
+def _field_location_scope(db: Session, actor: User) -> uuid.UUID | None:
+    if actor_roles(db, actor) & NON_FIELD_ROLES:
         return None
-    roles = set(identity.role_codes(db, auth.user.id))
-    if roles & NON_FIELD_ROLES:
-        return None
-    return inventory_service.engineer_location_id(db, auth.user.id)
+    return inventory_service.engineer_location_id(db, actor.id)
 
 
 @router.get("/materials", response_model=MaterialList)
 def list_materials(
-    _auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     include_inactive: bool = Query(default=False),
+    cursor: str | None = Query(default=None, max_length=500),
 ):
-    items = inventory_service.list_materials(
-        db, q=q, limit=limit, include_inactive=include_inactive
+    assert auth.user is not None
+    visibility = inventory_service.pricing_visibility(db, auth.user)
+    items, next_cursor = inventory_service.list_materials(
+        db,
+        q=q,
+        limit=limit,
+        include_inactive=include_inactive,
+        visibility=visibility,
+        cursor=cursor,
     )
-    return {"items": items}
+    return {"items": items, "next_cursor": next_cursor}
 
 
 @router.get(
@@ -96,7 +96,7 @@ def list_materials(
 )
 def lookup_material_by_barcode(
     code: str,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     if inventory_service.normalize_barcode(code) is None:
@@ -124,16 +124,13 @@ def lookup_material_by_barcode(
             allowed_actions=["search_materials", "request_master_data"],
         )
 
-    price_visible = auth.kind == "service"
-    if not price_visible:
-        assert auth.user is not None
-        roles = set(identity.role_codes(db, auth.user.id))
-        price_visible = bool(roles & PRICE_ROLES)
+    assert auth.user is not None
+    visibility = inventory_service.pricing_visibility(db, auth.user)
     return inventory_service.material_with_availability(
         db,
         material,
-        include_pricing=price_visible,
-        location_id=_field_location_scope(db, auth),
+        visibility=visibility,
+        location_id=_field_location_scope(db, auth.user),
     )
 
 
@@ -141,10 +138,14 @@ def lookup_material_by_barcode(
 def create_material(
     payload: MaterialCreate,
     request: Request,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
+    inventory_service.ensure_commercial_fields_allowed(
+        db, actor, payload.model_fields_set
+    )
     settings = request.app.state.settings
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
@@ -160,7 +161,9 @@ def create_material(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = inventory_service.serialize_material(row)
+    result = inventory_service.serialize_material(
+        row, visibility=inventory_service.pricing_visibility(db, actor)
+    )
     idempotency.save_result(
         db,
         "materials.create",
@@ -179,10 +182,14 @@ def update_material(
     material_id: uuid.UUID,
     payload: MaterialUpdate,
     request: Request,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
+    inventory_service.ensure_commercial_fields_allowed(
+        db, actor, payload.model_fields_set
+    )
     settings = request.app.state.settings
     key = idempotency.idempotency_key(request)
     body = {
@@ -202,7 +209,9 @@ def update_material(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = inventory_service.serialize_material(row)
+    result = inventory_service.serialize_material(
+        row, visibility=inventory_service.pricing_visibility(db, actor)
+    )
     idempotency.save_result(
         db,
         "materials.update",
@@ -221,10 +230,11 @@ async def put_material_image(
     material_id: uuid.UUID,
     request: Request,
     file: UploadFile = File(...),
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     content = await read_upload_limited(
         file,
         inventory_service.MATERIAL_IMAGE_MAX_BYTES,
@@ -240,7 +250,9 @@ async def put_material_image(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    return inventory_service.serialize_material(row)
+    return inventory_service.serialize_material(
+        row, visibility=inventory_service.pricing_visibility(db, actor)
+    )
 
 
 def _etag_matches(if_none_match: str | None, etag: str) -> bool:
@@ -272,7 +284,7 @@ def _etag_matches(if_none_match: str | None, etag: str) -> bool:
 def get_material_image(
     material_id: uuid.UUID,
     request: Request,
-    _auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     mime, sha256 = inventory_service.material_image_metadata(
@@ -296,10 +308,11 @@ def get_material_image(
 def delete_material_image(
     material_id: uuid.UUID,
     request: Request,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     inventory_service.delete_material_image(
         db,
         material_id,
@@ -312,7 +325,7 @@ def delete_material_image(
 
 @router.get("/inventory/transactions", response_model=MaterialTxnList)
 def list_inventory_transactions(
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
     status: str | None = Query(default=None, max_length=20),
     ticket_id: uuid.UUID | None = Query(default=None),
@@ -375,7 +388,7 @@ def list_inventory_transactions(
 )
 def get_inventory_transaction(
     transaction_id: uuid.UUID,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
     row = inventory_service.get_transaction(db, transaction_id)
@@ -390,15 +403,19 @@ def decide_inventory_transaction(
     transaction_id: uuid.UUID,
     payload: MaterialTxnDecision,
     request: Request,
-    auth: ClientAuth = Depends(require_inventory_or_service),
+    _auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     reviewer = resolve_actor(request, db, payload.reviewer_phone)
-    override_authorised = auth.kind == "service"
-    if not override_authorised and auth.user is not None:
-        roles = set(identity.role_codes(db, auth.user.id))
-        override_authorised = bool(roles & OVERRIDE_ROLES)
+    ensure_roles(
+        db,
+        reviewer,
+        INVENTORY_ROLES,
+        "This action requires an inventory or master-data role.",
+    )
+    roles = actor_roles(db, reviewer)
+    override_authorised = bool(roles & OVERRIDE_ROLES)
     if payload.allow_negative and not override_authorised:
         raise forbidden(
             "Negative-stock override requires an inventory or system-admin role."
@@ -443,7 +460,7 @@ def decide_inventory_transaction(
 
 @router.get("/stock-locations", response_model=StockLocationList)
 def list_stock_locations(
-    _auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     include_inactive: bool = Query(default=False),
 ):
@@ -454,10 +471,11 @@ def list_stock_locations(
 def create_stock_location(
     payload: StockLocationCreate,
     request: Request,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     settings = request.app.state.settings
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
@@ -486,10 +504,11 @@ def update_stock_location(
     location_id: uuid.UUID,
     payload: StockLocationUpdate,
     request: Request,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     settings = request.app.state.settings
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
@@ -528,7 +547,7 @@ def update_stock_location(
 
 @router.get("/inventory/availability", response_model=AvailabilityList)
 def inventory_availability(
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     material_id: uuid.UUID | None = Query(default=None),
     part: str | None = Query(default=None, max_length=120),
@@ -536,8 +555,11 @@ def inventory_availability(
     location_id: uuid.UUID | None = Query(default=None),
     view: str | None = Query(default=None, max_length=30),
     limit: int = Query(default=200, ge=1, le=500),
+    include_inactive: bool = Query(default=False),
+    cursor: str | None = Query(default=None, max_length=500),
 ):
-    scope = _field_location_scope(db, auth)
+    assert auth.user is not None
+    scope = _field_location_scope(db, auth.user)
     if scope is not None:
         if location_id is not None and location_id != scope:
             raise forbidden("You can only view availability for your own kit.")
@@ -550,12 +572,14 @@ def inventory_availability(
         location_id=location_id,
         view=view,
         limit=limit,
+        include_inactive=include_inactive,
+        cursor=cursor,
     )
 
 
 @router.get("/inventory/holds", response_model=InventoryHoldList)
 def list_inventory_holds(
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
     status: str | None = Query(default=None, max_length=20),
     material_id: uuid.UUID | None = Query(default=None),
@@ -575,10 +599,11 @@ def list_inventory_holds(
 def create_inventory_hold(
     payload: InventoryHoldCreate,
     request: Request,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     settings = request.app.state.settings
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
@@ -611,10 +636,11 @@ def release_inventory_hold(
     hold_id: uuid.UUID,
     payload: InventoryHoldRelease,
     request: Request,
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     settings = request.app.state.settings
     key = idempotency.idempotency_key(request)
     body = {"hold_id": str(hold_id), **payload.model_dump(mode="json")}
@@ -643,14 +669,18 @@ def release_inventory_hold(
 
 @router.get("/inventory/balances", response_model=InventoryBalanceList)
 def inventory_balances(
-    _auth: ClientAuth = Depends(require_inventory_or_service),
+    _auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
     material_id: uuid.UUID | None = Query(default=None),
     stock_location: str | None = Query(default=None, max_length=120),
+    include_zero: bool = Query(default=True),
+    include_inactive: bool = Query(default=False),
 ):
     items = inventory_service.balances(
         db,
         material_id=material_id,
         stock_location=stock_location,
+        include_zero=include_zero,
+        include_inactive=include_inactive,
     )
     return {"items": items}

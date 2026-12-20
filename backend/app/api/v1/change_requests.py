@@ -9,7 +9,9 @@ from app.api import idempotency
 from app.api.deps import (
     APPROVER_ROLES,
     ClientAuth,
-    require_approver_or_service,
+    actor_roles,
+    ensure_roles,
+    require_actor,
     require_client,
     resolve_actor,
 )
@@ -23,18 +25,17 @@ from app.api_schemas.centres import (
     ProposalOut,
 )
 from app.services import centres as centre_service
-from app.services import identity
 
 router = APIRouter(prefix="/change-requests", tags=["change-requests"])
 
 
 def _is_approver(db, user) -> bool:
-    return bool(set(identity.role_codes(db, user.id)) & APPROVER_ROLES)
+    return bool(actor_roles(db, user) & APPROVER_ROLES)
 
 
 @router.get("", response_model=ChangeRequestList)
 def list_change_requests(
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     status: str | None = Query(default=None, max_length=20),
     kind: str | None = Query(default=None, max_length=20),
@@ -52,13 +53,12 @@ def list_change_requests(
             fields=[{"field": "status", "message": "Check the status and kind filters."}],
         ) from exc
 
-    # A field user may only see their own proposals. An approver or the service
-    # client may filter by any requester.
+    # A field user may only see their own proposals. An approver may filter
+    # by any requester; service/workload callers act as their resolved actor.
     effective_requester = requester_phone
-    if auth.kind == "user":
-        assert auth.user is not None
-        if not _is_approver(db, auth.user):
-            effective_requester = auth.user.phone
+    assert auth.user is not None
+    if not _is_approver(db, auth.user):
+        effective_requester = auth.user.phone
 
     items, next_cursor = centre_service.list_change_requests(
         db,
@@ -75,17 +75,16 @@ def list_change_requests(
 @router.get("/{request_id}", response_model=ProposalOut)
 def get_change_request(
     request_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     change_request = centre_service.get_change_request(db, request_id)
-    if auth.kind == "user":
-        assert auth.user is not None
-        if (
-            not _is_approver(db, auth.user)
-            and change_request.requester_user_id != auth.user.id
-        ):
-            raise forbidden("You can only view your own requests.")
+    assert auth.user is not None
+    if (
+        not _is_approver(db, auth.user)
+        and change_request.requester_user_id != auth.user.id
+    ):
+        raise forbidden("You can only view your own requests.")
     return centre_service.serialize_request(change_request, db)
 
 
@@ -94,11 +93,14 @@ def decide_change_request(
     request_id: uuid.UUID,
     payload: DecisionRequest,
     request: Request,
-    _auth: ClientAuth = Depends(require_approver_or_service),
+    _auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     reviewer = resolve_actor(request, db, payload.reviewer_phone)
+    ensure_roles(
+        db, reviewer, APPROVER_ROLES, "This action requires an approval role."
+    )
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(

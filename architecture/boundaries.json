@@ -3,99 +3,312 @@
     "forbidden_edges": [
       {
         "source_prefix": "app.api_schemas",
-        "target_prefixes": ["app.services", "app.api", "app.db.session", "app.main"],
+        "target_prefixes": [
+          "app.services",
+          "app.api",
+          "app.db.session",
+          "app.main"
+        ],
         "reason": "API schemas must not depend on services, HTTP routes, DB sessions or the app composition root"
       },
       {
         "source_prefix": "app.db",
-        "target_prefixes": ["app.services", "app.api", "app.api_schemas", "app.main"],
+        "target_prefixes": [
+          "app.services",
+          "app.api",
+          "app.api_schemas",
+          "app.main"
+        ],
         "reason": "DB models/session must not depend on services, HTTP or API schemas"
       },
       {
         "source_prefix": "app.extraction",
-        "target_prefixes": ["app.api", "app.db", "app.main"],
+        "target_prefixes": [
+          "app.api",
+          "app.db",
+          "app.main"
+        ],
         "reason": "Extraction must not depend on HTTP, DB or the composition root"
       },
       {
         "source_prefix": "app.integrations",
-        "target_prefixes": ["app.api", "app.services", "app.db", "app.main"],
+        "target_prefixes": [
+          "app.api",
+          "app.services",
+          "app.db",
+          "app.main"
+        ],
         "reason": "Provider adapters must not depend on HTTP, services, DB or the composition root"
       },
       {
         "source_prefix": "app.services",
-        "target_prefixes": ["app.api", "app.api_schemas", "app.main"],
+        "target_prefixes": [
+          "app.api",
+          "app.api_schemas",
+          "app.main"
+        ],
         "reason": "Services must not depend on HTTP routes/DTOs or the composition root; move shared errors and DTOs to the service contract"
       }
     ],
     "allowed_service_edges": [
-      ["auth", "identity"],
-      ["centre_contact", "audit"],
-      ["centre_contact", "identity"],
-      ["centre_contact", "notifications"],
-      ["centres", "audit"],
-      ["centres", "centre_contact"],
-      ["centres", "identity"],
-      ["centres", "notifications"],
-      ["commercial", "audit"],
-      ["commercial", "pagination"],
-      ["extraction", "audit"],
-      ["history", "inventory"],
-      ["history", "masters"],
-      ["history", "submissions"],
-      ["history", "tickets"],
-      ["identity", "audit"],
-      ["inventory", "audit"],
-      ["inventory", "notifications"],
-      ["inventory", "pagination"],
-      ["masters", "audit"],
-      ["masters", "pagination"],
-      ["matching", "identity"],
-      ["reports", "api.errors"],
-      ["reports", "audit"],
-      ["reports", "pagination"],
-      ["submissions", "audit"],
-      ["submissions", "identity"],
-      ["submissions", "notifications"],
-      ["tickets", "audit"],
-      ["tickets", "centres"],
-      ["tickets", "identity"],
-      ["tickets", "notifications"],
-      ["tickets", "pagination"],
-      ["verification", "audit"],
-      ["verification", "centres"],
-      ["verification", "notifications"]
+      [
+        "auth",
+        "identity"
+      ],
+      [
+        "centre_contact",
+        "audit"
+      ],
+      [
+        "centre_contact",
+        "identity"
+      ],
+      [
+        "centre_contact",
+        "notifications"
+      ],
+      [
+        "centres",
+        "audit"
+      ],
+      [
+        "centres",
+        "centre_contact"
+      ],
+      [
+        "centres",
+        "identity"
+      ],
+      [
+        "centres",
+        "notifications"
+      ],
+      [
+        "commercial",
+        "audit"
+      ],
+      [
+        "commercial",
+        "pagination"
+      ],
+      [
+        "extraction",
+        "audit"
+      ],
+      [
+        "history",
+        "inventory"
+      ],
+      [
+        "history",
+        "masters"
+      ],
+      [
+        "history",
+        "submissions"
+      ],
+      [
+        "history",
+        "tickets"
+      ],
+      [
+        "identity",
+        "audit"
+      ],
+      [
+        "inventory",
+        "audit"
+      ],
+      [
+        "inventory",
+        "notifications"
+      ],
+      [
+        "inventory",
+        "pagination"
+      ],
+      [
+        "masters",
+        "audit"
+      ],
+      [
+        "masters",
+        "pagination"
+      ],
+      [
+        "matching",
+        "identity"
+      ],
+      [
+        "reports",
+        "api.errors"
+      ],
+      [
+        "reports",
+        "audit"
+      ],
+      [
+        "reports",
+        "pagination"
+      ],
+      [
+        "submissions",
+        "audit"
+      ],
+      [
+        "submissions",
+        "identity"
+      ],
+      [
+        "submissions",
+        "notifications"
+      ],
+      [
+        "tickets",
+        "audit"
+      ],
+      [
+        "tickets",
+        "centres"
+      ],
+      [
+        "tickets",
+        "identity"
+      ],
+      [
+        "tickets",
+        "notifications"
+      ],
+      [
+        "tickets",
+        "pagination"
+      ],
+      [
+        "verification",
+        "audit"
+      ],
+      [
+        "verification",
+        "centres"
+      ],
+      [
+        "verification",
+        "notifications"
+      ]
     ],
     "baseline": [
-      ["app.integrations.geocoding.nominatim", "app.api.errors"],
-      ["app.integrations.geocoding.null", "app.api.errors"],
-      ["app.services.addresses", "app.api_schemas.addresses"],
-      ["app.services.centres", "app.api.errors"],
-      ["app.services.centres", "app.api_schemas.centres"],
-      ["app.services.centre_contact", "app.api.errors"],
-      ["app.services.commercial", "app.api.errors"],
-      ["app.services.commercial", "app.api_schemas.commercial"],
-      ["app.services.extraction", "app.api.errors"],
-      ["app.services.identity", "app.api.errors"],
-      ["app.services.inventory", "app.api.errors"],
-      ["app.services.inventory", "app.api_schemas.inventory"],
-      ["app.services.masters", "app.api.errors"],
-      ["app.services.masters", "app.api_schemas.masters"],
-      ["app.services.matching", "app.api_schemas.centres"],
-      ["app.services.pagination", "app.api.errors"],
-      ["app.services.reports", "app.api.errors"],
-      ["app.services.submissions", "app.api.errors"],
-      ["app.services.submissions", "app.api_schemas.submissions"],
-      ["app.services.tickets", "app.api.errors"],
-      ["app.services.tickets", "app.api_schemas.tickets"],
-      ["app.services.verification", "app.api.errors"]
+      [
+        "app.integrations.geocoding.nominatim",
+        "app.api.errors"
+      ],
+      [
+        "app.integrations.geocoding.null",
+        "app.api.errors"
+      ],
+      [
+        "app.services.addresses",
+        "app.api_schemas.addresses"
+      ],
+      [
+        "app.services.centres",
+        "app.api.errors"
+      ],
+      [
+        "app.services.centres",
+        "app.api_schemas.centres"
+      ],
+      [
+        "app.services.centre_contact",
+        "app.api.errors"
+      ],
+      [
+        "app.services.commercial",
+        "app.api.errors"
+      ],
+      [
+        "app.services.commercial",
+        "app.api_schemas.commercial"
+      ],
+      [
+        "app.services.extraction",
+        "app.api.errors"
+      ],
+      [
+        "app.services.identity",
+        "app.api.errors"
+      ],
+      [
+        "app.services.inventory",
+        "app.api.errors"
+      ],
+      [
+        "app.services.inventory",
+        "app.api_schemas.inventory"
+      ],
+      [
+        "app.services.masters",
+        "app.api.errors"
+      ],
+      [
+        "app.services.masters",
+        "app.api_schemas.masters"
+      ],
+      [
+        "app.services.matching",
+        "app.api_schemas.centres"
+      ],
+      [
+        "app.services.pagination",
+        "app.api.errors"
+      ],
+      [
+        "app.services.reports",
+        "app.api.errors"
+      ],
+      [
+        "app.services.submissions",
+        "app.api.errors"
+      ],
+      [
+        "app.services.submissions",
+        "app.api_schemas.submissions"
+      ],
+      [
+        "app.services.tickets",
+        "app.api.errors"
+      ],
+      [
+        "app.services.tickets",
+        "app.api_schemas.tickets"
+      ],
+      [
+        "app.services.verification",
+        "app.api.errors"
+      ]
     ]
   },
   "android": {
-    "forbidden_ui_importers": ["data", "db", "sync", "ocr", "location", "util"],
+    "forbidden_ui_importers": [
+      "data",
+      "db",
+      "sync",
+      "ocr",
+      "location",
+      "util"
+    ],
     "allowed_cross_feature_edges": [
-      ["edit", "review"],
-      ["review", "capture"],
-      ["service", "equipment"]
+      [
+        "edit",
+        "review"
+      ],
+      [
+        "review",
+        "capture"
+      ],
+      [
+        "service",
+        "equipment"
+      ]
     ],
     "expected_modules": [
       ":app",
@@ -122,26 +335,68 @@
     ],
     "module_rules": {
       ":app": [
-        ":core:domain", ":core:data", ":core:network", ":core:database",
-        ":core:security", ":core:capture", ":core:session", ":core:navigation",
-        ":core:notifications", ":core:ui",
-        ":feature:home", ":feature:centre", ":feature:equipment", ":feature:ticket",
-        ":feature:observation", ":feature:material", ":feature:quote",
-        ":feature:completion", ":feature:notifications", ":feature:history"
+        ":core:domain",
+        ":core:data",
+        ":core:network",
+        ":core:database",
+        ":core:security",
+        ":core:capture",
+        ":core:session",
+        ":core:navigation",
+        ":core:notifications",
+        ":core:ui",
+        ":feature:home",
+        ":feature:centre",
+        ":feature:equipment",
+        ":feature:ticket",
+        ":feature:observation",
+        ":feature:material",
+        ":feature:quote",
+        ":feature:completion",
+        ":feature:notifications",
+        ":feature:history"
       ],
       ":core:domain": [],
-      ":core:data": [":core:domain", ":core:network", ":core:database", ":core:security"],
-      ":core:network": [":core:domain"],
-      ":core:database": [":core:domain"],
-      ":core:security": [":core:domain"],
-      ":core:capture": [":core:domain", ":core:ui"],
-      ":core:session": [":core:domain", ":core:security"],
-      ":core:navigation": [":core:domain", ":core:ui"],
-      ":core:notifications": [":core:domain"],
-      ":core:ui": [":core:domain"],
+      ":core:data": [
+        ":core:domain",
+        ":core:network",
+        ":core:database",
+        ":core:security"
+      ],
+      ":core:network": [
+        ":core:domain"
+      ],
+      ":core:database": [
+        ":core:domain"
+      ],
+      ":core:security": [
+        ":core:domain"
+      ],
+      ":core:capture": [
+        ":core:domain",
+        ":core:ui"
+      ],
+      ":core:session": [
+        ":core:domain",
+        ":core:security"
+      ],
+      ":core:navigation": [
+        ":core:domain",
+        ":core:ui"
+      ],
+      ":core:notifications": [
+        ":core:domain"
+      ],
+      ":core:ui": [
+        ":core:domain"
+      ],
       "feature:*": [
-        ":core:domain", ":core:ui", ":core:navigation", ":core:session",
-        ":core:notifications", ":core:capture"
+        ":core:domain",
+        ":core:ui",
+        ":core:navigation",
+        ":core:session",
+        ":core:notifications",
+        ":core:capture"
       ]
     }
   },
@@ -149,121 +404,439 @@
     "layer_rules": [
       {
         "source_prefix": "app/",
-        "except_prefixes": ["app/api/"],
-        "forbidden_prefixes": ["infrastructure/"]
+        "except_prefixes": [
+          "app/api/"
+        ],
+        "forbidden_prefixes": [
+          "infrastructure/"
+        ]
       },
       {
         "source_prefix": "domain/",
-        "forbidden_prefixes": ["app/", "features/", "application/", "infrastructure/", "components/", "lib/"],
-        "forbidden_external_prefixes": ["react", "next"]
+        "forbidden_prefixes": [
+          "app/",
+          "features/",
+          "application/",
+          "infrastructure/",
+          "components/",
+          "lib/"
+        ],
+        "forbidden_external_prefixes": [
+          "react",
+          "next"
+        ]
       },
       {
         "source_prefix": "infrastructure/",
-        "forbidden_prefixes": ["app/", "features/", "application/", "components/"]
+        "forbidden_prefixes": [
+          "app/",
+          "features/",
+          "application/",
+          "components/"
+        ]
       },
       {
         "source_prefix": "application/",
-        "forbidden_prefixes": ["app/", "features/", "components/", "infrastructure/"]
+        "forbidden_prefixes": [
+          "app/",
+          "features/",
+          "components/",
+          "infrastructure/"
+        ]
       },
       {
         "source_prefix": "features/",
-        "forbidden_prefixes": ["app/", "infrastructure/"]
+        "forbidden_prefixes": [
+          "app/",
+          "infrastructure/"
+        ]
       },
       {
         "source_prefix": "components/ui/",
-        "forbidden_prefixes": ["app/", "features/", "application/", "infrastructure/", "domain/"]
+        "forbidden_prefixes": [
+          "app/",
+          "features/",
+          "application/",
+          "infrastructure/",
+          "domain/"
+        ]
       },
       {
         "source_prefix": "lib/",
-        "forbidden_prefixes": ["app/", "features/", "application/", "infrastructure/", "components/"]
+        "forbidden_prefixes": [
+          "app/",
+          "features/",
+          "application/",
+          "infrastructure/",
+          "components/"
+        ]
       }
     ],
     "baseline": [
-      ["app/(app)/centres/[id]/page.tsx", "infrastructure/api"],
-      ["app/(app)/centres/[id]/page.tsx", "infrastructure/auth"],
-      ["app/(app)/centres/page.tsx", "infrastructure/api"],
-      ["app/(app)/centres/page.tsx", "infrastructure/auth"],
-      ["app/(app)/inventory/[id]/actions.ts", "infrastructure/api"],
-      ["app/(app)/inventory/[id]/actions.ts", "infrastructure/auth"],
-      ["app/(app)/inventory/[id]/page.tsx", "infrastructure/api"],
-      ["app/(app)/inventory/[id]/page.tsx", "infrastructure/auth"],
-      ["app/(app)/inventory/locations/actions.ts", "infrastructure/api"],
-      ["app/(app)/inventory/locations/actions.ts", "infrastructure/auth"],
-      ["app/(app)/inventory/locations/page.tsx", "infrastructure/api"],
-      ["app/(app)/inventory/locations/page.tsx", "infrastructure/auth"],
-      ["app/(app)/inventory/page.tsx", "infrastructure/api"],
-      ["app/(app)/inventory/page.tsx", "infrastructure/auth"],
-      ["app/(app)/inventory/holds/actions.ts", "infrastructure/api"],
-      ["app/(app)/inventory/holds/actions.ts", "infrastructure/auth"],
-      ["app/(app)/inventory/holds/page.tsx", "infrastructure/api"],
-      ["app/(app)/inventory/holds/page.tsx", "infrastructure/auth"],
-      ["app/(app)/layout.tsx", "infrastructure/auth"],
-      ["app/(app)/equipment/review/actions.ts", "infrastructure/api"],
-      ["app/(app)/equipment/review/actions.ts", "infrastructure/auth"],
-      ["app/(app)/equipment/review/page.tsx", "infrastructure/api"],
-      ["app/(app)/equipment/review/page.tsx", "infrastructure/auth"],
-      ["app/(app)/admin/service-types/actions.ts", "infrastructure/api"],
-      ["app/(app)/admin/service-types/actions.ts", "infrastructure/auth"],
-      ["app/(app)/admin/service-types/page.tsx", "infrastructure/api"],
-      ["app/(app)/admin/service-types/page.tsx", "infrastructure/auth"],
-      ["app/(app)/admin/materials/actions.ts", "infrastructure/api"],
-      ["app/(app)/admin/materials/actions.ts", "infrastructure/auth"],
-      ["app/(app)/admin/materials/page.tsx", "infrastructure/api"],
-      ["app/(app)/admin/materials/page.tsx", "infrastructure/auth"],
-      ["app/(app)/admin/models/actions.ts", "infrastructure/api"],
-      ["app/(app)/admin/models/actions.ts", "infrastructure/auth"],
-      ["app/(app)/admin/models/page.tsx", "infrastructure/api"],
-      ["app/(app)/admin/models/page.tsx", "infrastructure/auth"],
-      ["app/(app)/admin/users/actions.ts", "infrastructure/api"],
-      ["app/(app)/admin/users/actions.ts", "infrastructure/auth"],
-      ["app/(app)/admin/users/page.tsx", "infrastructure/api"],
-      ["app/(app)/admin/users/page.tsx", "infrastructure/auth"],
-      ["app/(app)/admin/teams/actions.ts", "infrastructure/api"],
-      ["app/(app)/admin/teams/actions.ts", "infrastructure/auth"],
-      ["app/(app)/admin/teams/page.tsx", "infrastructure/api"],
-      ["app/(app)/admin/teams/page.tsx", "infrastructure/auth"],
-      ["app/(app)/admin/config/page.tsx", "infrastructure/api"],
-      ["app/(app)/admin/config/page.tsx", "infrastructure/auth"],
-      ["app/(app)/reports/page.tsx", "infrastructure/api"],
-      ["app/(app)/reports/page.tsx", "infrastructure/auth"],
-      ["app/(app)/no-access/page.tsx", "infrastructure/auth"],
-      ["app/(app)/queue/[id]/actions.ts", "infrastructure/api"],
-      ["app/(app)/queue/[id]/actions.ts", "infrastructure/auth"],
-      ["app/(app)/queue/[id]/page.tsx", "infrastructure/api"],
-      ["app/(app)/queue/[id]/page.tsx", "infrastructure/auth"],
-      ["app/(app)/queue/page.tsx", "infrastructure/api"],
-      ["app/(app)/queue/page.tsx", "infrastructure/auth"],
-      ["app/(app)/submissions/[id]/page.tsx", "infrastructure/api"],
-      ["app/(app)/submissions/[id]/page.tsx", "infrastructure/auth"],
-      ["app/(app)/tickets/[id]/actions.ts", "infrastructure/api"],
-      ["app/(app)/tickets/[id]/actions.ts", "infrastructure/auth"],
-      ["app/(app)/tickets/[id]/page.tsx", "infrastructure/api"],
-      ["app/(app)/tickets/[id]/page.tsx", "infrastructure/auth"],
-      ["app/(app)/tickets/page.tsx", "infrastructure/api"],
-      ["app/(app)/tickets/page.tsx", "infrastructure/auth"],
-      ["app/(app)/commercial/page.tsx", "infrastructure/api"],
-      ["app/(app)/commercial/page.tsx", "infrastructure/auth"],
-      ["app/(app)/commercial/finance-export/page.tsx", "infrastructure/api"],
-      ["app/(app)/commercial/finance-export/page.tsx", "infrastructure/auth"],
-      ["app/(app)/commercial/approvals/page.tsx", "infrastructure/api"],
-      ["app/(app)/commercial/approvals/page.tsx", "infrastructure/auth"],
-      ["app/(app)/commercial/approvals/actions.ts", "infrastructure/api"],
-      ["app/(app)/commercial/approvals/actions.ts", "infrastructure/auth"],
-      ["app/login/actions.ts", "infrastructure/api"],
-      ["app/login/actions.ts", "infrastructure/auth"],
-      ["app/login/actions.ts", "infrastructure/oidc"],
-      ["app/login/actions.ts", "infrastructure/session-policy"],
-      ["app/login/page.tsx", "infrastructure/auth"],
-      ["app/login/page.tsx", "infrastructure/oidc"],
-      ["app/auth/callback/route.ts", "infrastructure/auth"],
-      ["app/auth/callback/route.ts", "infrastructure/oidc"],
-      ["app/auth/callback/route.ts", "infrastructure/session-policy"],
-      ["app/page.tsx", "infrastructure/auth"],
-      ["components/DecisionForm.tsx", "app/(app)/queue/[id]/actions"],
-      ["components/MaterialDecisionForm.tsx", "app/(app)/inventory/[id]/actions"],
-      ["components/ModelReviewForm.tsx", "app/(app)/equipment/review/actions"],
-      ["components/Sidebar.tsx", "app/login/actions"],
-      ["components/TicketDecisionForm.tsx", "app/(app)/tickets/[id]/actions"]
+      [
+        "app/(app)/admin/config/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/config/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/models/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/models/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/models/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/models/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/service-types/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/service-types/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/service-types/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/service-types/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/teams/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/teams/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/teams/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/teams/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/users/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/users/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/users/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/users/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/centres/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/centres/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/centres/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/centres/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/commercial/approvals/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/commercial/approvals/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/commercial/approvals/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/commercial/approvals/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/commercial/finance-export/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/commercial/finance-export/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/commercial/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/commercial/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/equipment/review/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/equipment/review/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/equipment/review/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/equipment/review/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/[id]/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/[id]/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/holds/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/holds/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/holds/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/holds/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/locations/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/locations/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/locations/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/locations/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/materials/[id]/edit/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/materials/[id]/edit/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/materials/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/materials/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/materials/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/materials/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/materials/new/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/materials/new/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/materials/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/materials/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/layout.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/no-access/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/queue/[id]/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/queue/[id]/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/queue/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/queue/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/queue/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/queue/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/reports/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/reports/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/submissions/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/submissions/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/tickets/[id]/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/tickets/[id]/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/tickets/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/tickets/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/tickets/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/tickets/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/auth/callback/route.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/auth/callback/route.ts",
+        "infrastructure/oidc"
+      ],
+      [
+        "app/auth/callback/route.ts",
+        "infrastructure/session-policy"
+      ],
+      [
+        "app/login/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/login/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/login/actions.ts",
+        "infrastructure/oidc"
+      ],
+      [
+        "app/login/actions.ts",
+        "infrastructure/session-policy"
+      ],
+      [
+        "app/login/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/login/page.tsx",
+        "infrastructure/oidc"
+      ],
+      [
+        "app/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "components/DecisionForm.tsx",
+        "app/(app)/queue/[id]/actions"
+      ],
+      [
+        "components/MaterialDecisionForm.tsx",
+        "app/(app)/inventory/[id]/actions"
+      ],
+      [
+        "components/ModelReviewForm.tsx",
+        "app/(app)/equipment/review/actions"
+      ],
+      [
+        "components/Sidebar.tsx",
+        "app/login/actions"
+      ],
+      [
+        "components/TicketDecisionForm.tsx",
+        "app/(app)/tickets/[id]/actions"
+      ]
     ]
   }
 }

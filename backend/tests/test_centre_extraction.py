@@ -38,10 +38,11 @@ def test_extract_requires_actor(client, headers, register_user, make_submission)
     register_user()
     submission = make_submission(message_id="wamid-no-actor", key="sub-no-actor")
 
+    no_actor = {k: v for k, v in headers.items() if k != "X-Actor-Phone"}
     response = client.post(
         f"/v1/submissions/{submission['id']}/extract",
         json={"document_type": "centre_card"},
-        headers={**headers, "Idempotency-Key": "extract-no-actor"},
+        headers={**no_actor, "Idempotency-Key": "extract-no-actor"},
     )
     assert response.status_code == 401
     assert response.json()["code"] == "ACTOR_REQUIRED"

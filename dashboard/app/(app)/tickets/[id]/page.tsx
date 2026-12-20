@@ -59,6 +59,24 @@ function eventStatus(event: TicketEvent): string {
 
 export const dynamic = "force-dynamic";
 
+async function loadSection<T>(
+  request: Promise<T>,
+  fallback: T,
+  label: string,
+  warnings: string[],
+): Promise<T> {
+  try {
+    return await request;
+  } catch (err) {
+    // A missing optional record (404, e.g. report not yet generated) is a
+    // normal empty state; auth/network/server failures are surfaced.
+    if (err instanceof ApiError && err.status === 404) return fallback;
+    warnings.push(label);
+    return fallback;
+  }
+}
+
+
 export default async function TicketPage({
   params,
   searchParams,
@@ -94,24 +112,45 @@ export default async function TicketPage({
     );
   }
 
+  const sectionWarnings: string[] = [];
   const [materials, attachments, serviceReport, equipment] = await Promise.all([
-    apiGet<MaterialTransactionList>(
-      `/v1/tickets/${ticket.id}/materials`,
-      session.phone,
-    ).catch(() => ({ items: [], next_cursor: null })),
-    apiGet<Attachment[]>(
-      `/v1/tickets/${ticket.id}/attachments`,
-      session.phone,
-    ).catch(() => []),
-    apiGet<ServiceReport>(
-      `/v1/tickets/${ticket.id}/service-report`,
-      session.phone,
-    ).catch(() => null),
+    loadSection(
+      apiGet<MaterialTransactionList>(
+        `/v1/tickets/${ticket.id}/materials`,
+        session.phone,
+      ),
+      { items: [], next_cursor: null },
+      "materials",
+      sectionWarnings,
+    ),
+    loadSection(
+      apiGet<Attachment[]>(
+        `/v1/tickets/${ticket.id}/attachments`,
+        session.phone,
+      ),
+      [] as Attachment[],
+      "evidence",
+      sectionWarnings,
+    ),
+    loadSection(
+      apiGet<ServiceReport>(
+        `/v1/tickets/${ticket.id}/service-report`,
+        session.phone,
+      ),
+      null,
+      "service report",
+      sectionWarnings,
+    ),
     ticket.equipment_id
-      ? apiGet<Equipment>(
-          `/v1/equipment/${ticket.equipment_id}`,
-          session.phone,
-        ).catch(() => null)
+      ? loadSection(
+          apiGet<Equipment>(
+            `/v1/equipment/${ticket.equipment_id}`,
+            session.phone,
+          ),
+          null,
+          "linked equipment",
+          sectionWarnings,
+        )
       : Promise.resolve(null),
   ]);
 
@@ -147,6 +186,15 @@ export default async function TicketPage({
       {error ? (
         <div className="banner banner-error" role="alert">
           {error}
+        </div>
+      ) : null}
+      {sectionWarnings.length > 0 ? (
+        <div className="banner banner-warn" role="status">
+          Some sections could not be loaded for your role or session (
+          {sectionWarnings.join(", ")}).{" "}
+          <Link className="inline-link" href={`/tickets/${ticket.id}`}>
+            Retry
+          </Link>
         </div>
       ) : null}
 

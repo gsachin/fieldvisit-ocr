@@ -80,7 +80,8 @@ def test_availability_math_and_views(client, headers, approved_centre, mobile_he
     body = _availability(
         client, material_id=material["id"], location_id=location["id"]
     )
-    assert body["stale"] is False
+    assert "stale" not in body
+    assert body.get("next_cursor") is None
     row = body["items"][0]
     assert row["location_code"] == "L1-SITE"
     assert row["on_hand"] == 10
@@ -233,8 +234,9 @@ def test_availability_filters_by_part_and_category(
     assert bad_view.json()["code"] == "VALIDATION_FAILED"
 
 
-def test_stock_location_master_crud(client, register_user):
+def test_stock_location_master_crud(client, register_user, grant_role):
     register_user(phone=ADMIN_PHONE, name="Inventory Admin", key="us2-admin")
+    grant_role(ADMIN_PHONE, "master_data_admin")
     factory = client.app.state.session_factory
     with factory() as db:
         admin_row = db.scalar(select(User).where(User.phone == ADMIN_PHONE))

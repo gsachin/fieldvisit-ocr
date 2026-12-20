@@ -87,6 +87,13 @@ class Material(TimestampMixin, Base):
             sqlite_where=text("part_number IS NOT NULL"),
             postgresql_where=text("part_number IS NOT NULL"),
         ),
+        # MW-03: zero-stock read model looks up active materials by default
+        # location without scanning inactive rows.
+        Index(
+            "ix_materials_active_default_location",
+            "active",
+            "default_location_id",
+        ),
         CheckConstraint(
             "minimum_level IS NULL OR minimum_level >= 0",
             name="ck_materials_minimum_level_non_negative",

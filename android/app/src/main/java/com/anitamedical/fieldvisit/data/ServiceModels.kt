@@ -203,9 +203,13 @@ data class MaterialOut(
     val unit: String,
     val active: Boolean = true,
     @SerialName("default_stock_location") val defaultStockLocation: String? = null,
-    @SerialName("unit_price_minor") val unitPriceMinor: Int = 0,
+    // MW-05: pricing is masked (null) for roles outside PRICE_ROLES; the
+    // flags say whether values may be relied on / edited.
+    @SerialName("unit_price_minor") val unitPriceMinor: Int? = null,
     @SerialName("hsn_sac") val hsnSac: String? = null,
     @SerialName("gst_rate_bp") val gstRateBp: Int? = null,
+    @SerialName("price_visible") val priceVisible: Boolean = false,
+    @SerialName("cost_visible") val costVisible: Boolean = false,
     @SerialName("part_number") val partNumber: String? = null,
     val barcode: String? = null,
     // MM-E: absent from older responses; default false keeps the placeholder.
@@ -232,13 +236,15 @@ data class AvailabilityOut(
     @SerialName("new_quantity") val newQuantity: Double = 0.0,
     @SerialName("used_collected_quantity") val usedCollectedQuantity: Double = 0.0,
     @SerialName("last_activity_at") val lastActivityAt: String? = null,
+    @SerialName("effective_minimum") val effectiveMinimum: Double? = null,
+    @SerialName("stock_status") val stockStatus: String = "no_minimum_set",
 )
 
 @Serializable
 data class AvailabilityList(
     val items: List<AvailabilityOut> = emptyList(),
     val view: String? = null,
-    val stale: Boolean = false,
+    @SerialName("next_cursor") val nextCursor: String? = null,
 )
 
 @Serializable
@@ -257,8 +263,8 @@ data class MaterialWithAvailability(
     val serialised: Boolean = false,
     @SerialName("has_image") val hasImage: Boolean = false,
     @SerialName("price_visible") val priceVisible: Boolean = false,
+    @SerialName("cost_visible") val costVisible: Boolean = false,
     val availability: List<AvailabilityOut> = emptyList(),
-    @SerialName("availability_stale") val availabilityStale: Boolean = false,
 )
 
 @Serializable

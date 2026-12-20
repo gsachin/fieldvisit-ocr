@@ -186,7 +186,7 @@ def test_upload_endpoint_rejects_eicar(client, headers, register_user):
             "kind": "centre",
             "ocr_text": "EICAR TEST",
         },
-        headers={**headers, "Idempotency-Key": "eicar-sub"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "eicar-sub"},
     ).json()
     response = client.post(
         f"/v1/submissions/{created['id']}/attachments",

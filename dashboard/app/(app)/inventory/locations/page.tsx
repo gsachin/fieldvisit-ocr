@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
+import { stockStatusLabel } from "@/lib/format";
 import type {
   Availability,
   AvailabilityList,
@@ -205,7 +206,10 @@ export default async function InventoryLocationsPage({
         }
       >
         {availability.length === 0 ? (
-          <p className="muted">No ledger activity yet.</p>
+          <p className="muted">
+            No stock recorded yet for these materials. Record opening stock to
+            make stock available.
+          </p>
         ) : (
           <div className="ledger availability-ledger">
             <div className="ledger-head" aria-hidden="true">
@@ -224,7 +228,12 @@ export default async function InventoryLocationsPage({
               >
                 <span>
                   <span className="queue-title">{item.material_name}</span>
-                  <span className="queue-sub">{item.material_code}</span>
+                  <span className="queue-sub">
+                    {item.material_code} · {stockStatusLabel(item.stock_status)}
+                    {item.effective_minimum !== null
+                      ? ` · Min ${item.effective_minimum}`
+                      : ""}
+                  </span>
                 </span>
                 <span>{item.location_code}</span>
                 <span className="mono">

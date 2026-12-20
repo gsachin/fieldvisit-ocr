@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { homeRouteForRoles } from "@/domain/access";
 import { getSession } from "@/infrastructure/auth";
 
 export default async function Home() {
   const session = await getSession();
-  redirect(session ? "/queue" : "/login");
+  redirect(session ? homeRouteForRoles(session.roles) : "/login");
 }

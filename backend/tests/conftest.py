@@ -129,7 +129,9 @@ def client(engine, settings):
 
 @pytest.fixture
 def headers() -> dict[str, str]:
-    return {"X-Service-Key": SERVICE_KEY}
+    # Service-key transport with an explicit acting user (the dashboard BFF
+    # pattern). Tests that act as another user override X-Actor-Phone.
+    return {"X-Service-Key": SERVICE_KEY, "X-Actor-Phone": ADMIN_PHONE}
 
 
 @pytest.fixture
@@ -190,7 +192,7 @@ def make_submission(client, headers) -> Callable[..., dict[str, Any]]:
         response = client.post(
             "/v1/submissions",
             json=body,
-            headers={**headers, "Idempotency-Key": key},
+            headers={**headers, "X-Actor-Phone": phone, "Idempotency-Key": key},
         )
         assert response.status_code == 201, response.text
         return response.json()
@@ -259,7 +261,7 @@ def make_proposal(client, headers) -> Callable[..., dict[str, Any]]:
                 "address": address_body,
                 "location": {"latitude": 18.5204, "longitude": 73.8567},
             },
-            headers={**headers, "Idempotency-Key": key},
+            headers={**headers, "X-Actor-Phone": phone, "Idempotency-Key": key},
         )
         assert response.status_code == 201, response.text
         return response.json()
@@ -284,7 +286,11 @@ def decide_request(client, headers) -> Callable[..., dict[str, Any]]:
                 "comment": comment,
                 "reviewer_phone": reviewer_phone,
             },
-            headers={**headers, "Idempotency-Key": key},
+            headers={
+                **headers,
+                "X-Actor-Phone": reviewer_phone,
+                "Idempotency-Key": key,
+            },
         )
         assert response.status_code == 200, response.text
         return response.json()
@@ -361,7 +367,11 @@ def approved_centre(
 ) -> dict[str, Any]:
     register_user(phone=FIELD_PHONE, name="Rahul Sharma", key="reg-field")
     register_user(phone=ADMIN_PHONE, name="Meera Joshi", key="reg-admin")
-    grant_role(ADMIN_PHONE, "master_data_admin")
+    # The shared service-key test actor exercises the admin/BFF paths across
+    # every module; system_admin carries the ticket-approval/admin overrides
+    # without also adding a reporting-manager role to inbox assertions.
+    for role_code in ("master_data_admin", "system_admin"):
+        grant_role(ADMIN_PHONE, role_code)
 
     submission = make_submission()
     extract_submission(submission["id"])
@@ -369,6 +379,9 @@ def approved_centre(
     result = decide_request(proposal["id"])
     centre_id = result["centre_id"]
 
-    response = client.get(f"/v1/centres/{centre_id}", headers=headers)
+    response = client.get(
+        f"/v1/centres/{centre_id}",
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+    )
     assert response.status_code == 200, response.text
     return response.json()

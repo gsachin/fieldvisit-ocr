@@ -1,5 +1,10 @@
 import { ApiError, fetchBinaryFile } from "@/infrastructure/api";
 import { REPORT_VIEW_ROLES, getSession, hasRole } from "@/infrastructure/auth";
+import {
+  deniedResponse,
+  privateFileHeaders,
+  upstreamErrorResponse,
+} from "@/infrastructure/bff-proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -29,15 +34,15 @@ export async function GET(
 ) {
   const session = await getSession();
   if (!session) {
-    return new Response("Unauthorized", { status: 401 });
+    return deniedResponse("Unauthorized", 401);
   }
   if (!hasRole(session, REPORT_VIEW_ROLES)) {
-    return new Response("Forbidden", { status: 403 });
+    return deniedResponse("Forbidden", 403);
   }
 
   const { kind } = await params;
   if (kind !== "visits" && kind !== "materials") {
-    return new Response("Not found", { status: 404 });
+    return deniedResponse("Not found", 404);
   }
 
   const supplied = new URL(request.url).searchParams;
@@ -55,21 +60,19 @@ export async function GET(
     );
     return new Response(upstream.body, {
       status: 200,
-      headers: {
+      headers: privateFileHeaders({
         "Content-Type": upstream.headers.get("content-type") ?? "text/csv",
         "Content-Disposition":
           upstream.headers.get("content-disposition") ?? "attachment",
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+      }),
     });
   } catch (error) {
     if (error instanceof ApiError) {
-      return new Response(error.message, {
-        status: error.status >= 400 ? error.status : 502,
-        headers: { "Cache-Control": "private, no-store" },
-      });
+      return upstreamErrorResponse(error, "The export failed.");
     }
-    return new Response("The export failed.", { status: 502 });
+    return new Response("The export failed.", {
+      status: 502,
+      headers: privateFileHeaders({ "Content-Type": "text/plain; charset=utf-8" }),
+    });
   }
 }

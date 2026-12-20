@@ -205,6 +205,14 @@ def test_mobile_token_cannot_read_another_users_submission(
     assert response.json()["code"] == "FORBIDDEN"
 
 
-def test_service_key_still_works_for_operations(client, headers):
+def test_service_key_still_works_for_operations(client, headers, register_user):
+    from tests.conftest import ADMIN_PHONE
+
+    register_user(phone=ADMIN_PHONE, name="Meera Joshi", key="reg-mobile-admin")
     response = client.get("/v1/change-requests?status=pending", headers=headers)
     assert response.status_code == 200
+
+    no_actor = {k: v for k, v in headers.items() if k != "X-Actor-Phone"}
+    refused = client.get("/v1/change-requests?status=pending", headers=no_actor)
+    assert refused.status_code == 401, refused.text
+    assert refused.json()["code"] == "ACTOR_REQUIRED"

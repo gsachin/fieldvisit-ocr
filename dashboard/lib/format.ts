@@ -99,3 +99,32 @@ export function proposedAddress(request: ChangeRequest): AddressValues {
     {}
   );
 }
+
+export function formatInrFromPaise(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+  }).format(value / 100);
+}
+
+export function formatGstPercent(basisPoints: number | null | undefined): string {
+  if (basisPoints === null || basisPoints === undefined) return "—";
+  const percent = basisPoints / 100;
+  return `${Number.isInteger(percent) ? percent : percent.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")}%`;
+}
+
+export function stockStatusLabel(status: string | null | undefined): string {
+  switch (status) {
+    case "out_of_stock":
+      return "Out of stock";
+    case "below_minimum":
+      return "Below minimum";
+    case "in_stock":
+      return "In stock";
+    case "no_minimum_set":
+      return "No minimum set";
+    default:
+      return "—";
+  }
+}

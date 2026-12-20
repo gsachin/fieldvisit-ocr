@@ -1,19 +1,11 @@
 import Link from "next/link";
 
 import { logoutAction } from "@/app/login/actions";
+import { roleLabel } from "@/domain/access";
 import type { Session } from "@/domain/types";
 
 import { Brand } from "@/components/ui/Brand";
 import { NavLinks } from "./NavLinks";
-
-const ROLE_LABELS: Record<string, string> = {
-  field_visitor: "Field visitor",
-  reporting_manager: "Reporting manager",
-  master_data_admin: "Master data",
-  inventory_user: "Inventory",
-  website_admin: "Website",
-  system_admin: "System admin",
-};
 
 export function Sidebar({ session }: { session: Session }) {
   return (
@@ -26,7 +18,7 @@ export function Sidebar({ session }: { session: Session }) {
         <div>
           <div className="name">{session.name}</div>
           <div className="roles">
-            {session.roles.map((role) => ROLE_LABELS[role] ?? role).join(" · ")}
+            {session.roles.map((role) => roleLabel(role)).join(" · ")}
           </div>
         </div>
         <form action={logoutAction}>

@@ -2,7 +2,7 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5",
+    "sha256": "19a2f0dd651cfa7a9ef675508e4c50c5be1e9534a93434eb68926a51e90530f0",
     "openapi": "3.1.0",
     "operation_count": 123,
     "path_count": 97,

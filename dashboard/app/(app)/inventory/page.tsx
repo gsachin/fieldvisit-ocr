@@ -357,10 +357,23 @@ export default async function InventoryPage({
 
       <Panel
         title="Stock on hand"
-        aside={<span className="panel-aside">Approved ledger totals</span>}
+        aside={
+          <span className="panel-aside">
+            Approved ledger totals · includes zero-stock materials
+          </span>
+        }
       >
         {balances.length === 0 ? (
-          <p className="muted">No approved stock movements yet.</p>
+          <div className="empty">
+            <strong>No materials yet.</strong>
+            <span>
+              No stock recorded yet. Add a material, then record opening stock
+              to make stock available.
+            </span>
+            <Link className="btn btn-primary" href="/inventory/materials/new">
+              Add material
+            </Link>
+          </div>
         ) : (
           <div className="ledger">
             <div className="ledger-head" aria-hidden="true">
@@ -370,26 +383,53 @@ export default async function InventoryPage({
               <span>Proposed</span>
               <span>Last movement</span>
             </div>
-            {balances.map((item) => (
-              <div
-                className="ledger-row"
-                key={`${item.material_id}-${item.stock_location}`}
-              >
-                <span>
-                  <span className="queue-title">{item.material_name}</span>
-                  <span className="queue-sub">{item.material_code}</span>
-                </span>
-                <span>{item.stock_location}</span>
-                <span className="mono">
-                  {item.on_hand} {item.unit}
-                </span>
-                <span className="mono">
-                  {item.proposed > 0 ? "+" : ""}
-                  {item.proposed}
-                </span>
-                <span>{formatDateTime(item.last_activity_at)}</span>
-              </div>
-            ))}
+            {balances.map((item) => {
+              const isZero =
+                item.on_hand === 0 &&
+                item.proposed === 0 &&
+                !item.last_activity_at;
+              const unassigned = item.stock_location === "Unassigned";
+              return (
+                <div
+                  className="ledger-row"
+                  key={`${item.material_id}-${item.stock_location}`}
+                >
+                  <span>
+                    <Link
+                      className="queue-title inline-link"
+                      href={`/inventory/materials/${item.material_id}`}
+                    >
+                      {item.material_name}
+                    </Link>
+                    <span className="queue-sub">{item.material_code}</span>
+                  </span>
+                  <span>
+                    {unassigned && isZero
+                      ? "No default location"
+                      : item.stock_location}
+                    {unassigned && isZero ? (
+                      <Link
+                        className="queue-sub inline-link"
+                        href={`/inventory/materials/${item.material_id}/edit`}
+                      >
+                        Set default location
+                      </Link>
+                    ) : null}
+                  </span>
+                  <span className="mono">
+                    {item.on_hand} {item.unit}
+                    {isZero ? (
+                      <span className="queue-sub">No stock recorded</span>
+                    ) : null}
+                  </span>
+                  <span className="mono">
+                    {item.proposed > 0 ? "+" : ""}
+                    {item.proposed}
+                  </span>
+                  <span>{formatDateTime(item.last_activity_at)}</span>
+                </div>
+              );
+            })}
           </div>
         )}
       </Panel>

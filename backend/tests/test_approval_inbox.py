@@ -97,9 +97,15 @@ def test_inbox_sequence_ready_role_and_creator_filters(
     assert _inbox(client, _admin_headers(headers))["items"] == []
     # The engineer/creator sees nothing.
     assert _inbox(client, mobile_headers)["items"] == []
-    # Pure workload caller: unfiltered sequence-ready view.
-    service_inbox = _inbox(client, headers)
-    assert [entry["id"] for entry in service_inbox["items"]] == [seq1["id"]]
+    # A service-key/workload caller with no actor header fails closed.
+    no_actor = client.get(
+        "/v1/commercial/approval-inbox",
+        headers={k: v for k, v in headers.items() if k != "X-Actor-Phone"},
+    )
+    assert no_actor.status_code == 401, no_actor.text
+    assert no_actor.json()["code"] == "ACTOR_REQUIRED"
+    # With the admin actor header the inbox is role-scoped like a user JWT.
+    assert _inbox(client, headers)["items"] == []
 
     _decide(client, seq1["id"], manager_headers, "inbox-decide-1")
     assert _inbox(client, manager_headers)["items"] == []

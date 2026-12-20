@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
-from app.api.deps import ClientAuth, resolve_actor, require_system_admin_or_service
+from app.api.deps import ClientAuth, require_system_admin
 from app.api_schemas.iam import (
     TeamAdminOut,
     TeamCreateRequest,
@@ -23,7 +23,7 @@ router = APIRouter(tags=["iam"])
 
 @router.get("/users", response_model=list[UserAdminOut])
 def list_users(
-    _auth: ClientAuth = Depends(require_system_admin_or_service),
+    auth: ClientAuth = Depends(require_system_admin),
     db: Session = Depends(get_db),
     q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
@@ -35,11 +35,12 @@ def list_users(
 def create_user(
     payload: UserCreateRequest,
     request: Request,
-    _auth: ClientAuth = Depends(require_system_admin_or_service),
+    auth: ClientAuth = Depends(require_system_admin),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
@@ -79,10 +80,11 @@ def update_user(
     user_id: uuid.UUID,
     payload: UserUpdateRequest,
     request: Request,
-    _auth: ClientAuth = Depends(require_system_admin_or_service),
+    auth: ClientAuth = Depends(require_system_admin),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     user = identity.update_user_admin(
         db,
         user_id,
@@ -95,7 +97,7 @@ def update_user(
 
 @router.get("/teams", response_model=list[TeamAdminOut])
 def list_teams(
-    _auth: ClientAuth = Depends(require_system_admin_or_service),
+    auth: ClientAuth = Depends(require_system_admin),
     db: Session = Depends(get_db),
     limit: int = Query(default=200, ge=1, le=200),
 ):
@@ -106,11 +108,12 @@ def list_teams(
 def create_team(
     payload: TeamCreateRequest,
     request: Request,
-    _auth: ClientAuth = Depends(require_system_admin_or_service),
+    auth: ClientAuth = Depends(require_system_admin),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
@@ -145,10 +148,11 @@ def update_team(
     team_id: uuid.UUID,
     payload: TeamUpdateRequest,
     request: Request,
-    _auth: ClientAuth = Depends(require_system_admin_or_service),
+    auth: ClientAuth = Depends(require_system_admin),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     team = identity.update_team_admin(
         db,
         team_id,

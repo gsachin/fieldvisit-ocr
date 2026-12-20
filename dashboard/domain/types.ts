@@ -602,12 +602,20 @@ export interface Availability {
   new_quantity: number;
   used_collected_quantity: number;
   last_activity_at: string | null;
+  effective_minimum: number | null;
+  stock_status: StockStatus;
 }
+
+export type StockStatus =
+  | "out_of_stock"
+  | "below_minimum"
+  | "in_stock"
+  | "no_minimum_set";
 
 export interface AvailabilityList {
   items: Availability[];
   view: string | null;
-  stale: boolean;
+  next_cursor: string | null;
 }
 
 // Material master summary used by pickers that only need identity, not
@@ -624,6 +632,8 @@ export interface MaterialSummary {
   part_number?: string | null;
   barcode?: string | null;
   serialised?: boolean;
+  price_visible?: boolean;
+  cost_visible?: boolean;
 }
 
 export interface MaterialSummaryList {
@@ -642,9 +652,12 @@ export interface MaterialMaster {
   default_stock_location: string | null;
   default_location_id: string | null;
   category: string | null;
-  unit_price_minor: number;
+  // MW-05: null when the signed-in role may not see commercial pricing.
+  unit_price_minor: number | null;
   hsn_sac: string | null;
   gst_rate_bp: number | null;
+  price_visible: boolean;
+  cost_visible: boolean;
   part_number: string | null;
   barcode: string | null;
   minimum_level: number | null;
@@ -654,6 +667,7 @@ export interface MaterialMaster {
 
 export interface MaterialMasterList {
   items: MaterialMaster[];
+  next_cursor?: string | null;
 }
 
 // US-004/US-MM-12: a reservation that reduces availability but never on-hand.
