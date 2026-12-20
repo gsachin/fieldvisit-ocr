@@ -5,6 +5,8 @@
 **Code basis:** verified against repository `HEAD e7bd264` (static review; no application code changed)  
 **Master specification (personas, role matrix, journeys, screens, microcopy, UAT, migration):** [`01_Materials_Inventory_Workflow_PO_UX_Rectification_v1.0.md`](../01_Materials_Inventory_Workflow_PO_UX_Rectification_v1.0.md)
 
+**Plain-English workflow guide with Mermaid diagrams for MW-01–MW-20:** [`mw-functional-wf.md`](./mw-functional-wf.md) (current code behaviour is distinguished from target requirements).
+
 This folder contains one standalone specification per issue. Each document contains: issue, platform, existing implementation, resolved expected workflow, stories/MVP slice where applicable, missing/deviated items, validation steps, measurable acceptance + task-based usability test, migration/rollout and traceability. Shared cross-cutting content (personas, device/input modes, role matrix, journeys, screen blueprint `S1`–`S12`, error/microcopy standard, consolidated UAT, migration plan) lives once in the master specification; issue files link to the screens and journeys they use instead of repeating them.
 
 **Pack rules**
