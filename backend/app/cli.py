@@ -185,7 +185,16 @@ def _apply_migrations(settings: Settings) -> None:
 
 
 def _ensure_schema(settings: Settings, engine: Engine) -> bool:
-    """Create the schema when missing. Returns True when it was created."""
+    """Ensure the schema exists and is up to date.
+
+    Returns True when the schema was created from scratch. With
+    ``AUTO_CREATE_TABLES=true`` (tests/scripts) tables are created directly.
+    With ``AUTO_CREATE_TABLES=false`` (containers/production-style) Alembic
+    ``upgrade head`` runs even when the schema already exists, so an existing
+    database is upgraded before the ORM queries the new columns. Previously
+    only a missing schema was migrated, which left stale databases crashing
+    the backend on startup.
+    """
 
     has_schema = inspect(engine).has_table("users")
     if settings.auto_create_tables:
@@ -194,13 +203,12 @@ def _ensure_schema(settings: Settings, engine: Engine) -> bool:
             print("Created database schema.")
         return not has_schema
 
-    if has_schema:
-        print("AUTO_CREATE_TABLES=false; existing schema left unchanged.")
-        return False
-
     _apply_migrations(settings)
-    print("Applied Alembic migrations to the new database.")
-    return True
+    if has_schema:
+        print("Applied pending Alembic migrations to the existing database.")
+    else:
+        print("Applied Alembic migrations to the new database.")
+    return not has_schema
 
 
 def _seed_admin(session: Session, settings: Settings, args: argparse.Namespace) -> int:

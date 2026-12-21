@@ -44,7 +44,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ["notification_id"],
             ["notifications_outbox.id"],
-            name="fk_notification_inbox_states_notification_id_notifications_outbox",
+            name="fk_notification_inbox_notification_id_notifications",
             ondelete="CASCADE",
         ),
         sa.ForeignKeyConstraint(

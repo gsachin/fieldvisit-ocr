@@ -117,6 +117,45 @@ def test_init_db_applies_migrations_when_auto_create_is_disabled(
     assert users == []
 
 
+def test_init_db_upgrades_an_existing_stale_schema(cli_env, monkeypatch):
+    """A database left at an older Alembic revision is upgraded on init-db.
+
+    Reproduces the dev-stack failure where the container's ``init-db`` ran
+    against an existing schema missing newer columns (e.g. users.external_provider)
+    and crashed before applying migrations.
+    """
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+
+    monkeypatch.setenv("AUTO_CREATE_TABLES", "false")
+    monkeypatch.setenv("SEED_ADMIN_PHONE", "+919876543210")
+    monkeypatch.setenv("SEED_ADMIN_PASSWORD", "strong-password-123")
+
+    cli_env.parent.mkdir(parents=True, exist_ok=True)
+    backend_dir = Path(__file__).resolve().parents[1]
+    config = Config(str(backend_dir / "alembic.ini"))
+    config.set_main_option("script_location", str(backend_dir / "migrations"))
+    config.set_main_option("prepend_sys_path", str(backend_dir))
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{cli_env}")
+    command.upgrade(config, "0002")
+
+    assert main(["init-db"]) == 0
+
+    engine = create_engine(f"sqlite:///{cli_env}")
+    try:
+        inspector = inspect(engine)
+        assert "external_provider" in {
+            column["name"] for column in inspector.get_columns("users")
+        }
+        assert inspector.has_table("alembic_version")
+    finally:
+        engine.dispose()
+    _, _, users, _ = _read(cli_env)
+    assert any(user.phone == "+919876543210" for user in users)
+
+
 def test_init_db_creates_seed_admin_from_environment(cli_env, monkeypatch):
     monkeypatch.setenv("SEED_ADMIN_PHONE", "9876543210")
     monkeypatch.setenv("SEED_ADMIN_NAME", "Ops Admin")
