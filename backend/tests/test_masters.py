@@ -41,7 +41,7 @@ def _create_model(
     return response.json()
 
 
-def test_service_types_are_listed(client, headers):
+def test_service_types_are_listed(client, headers, approved_centre):
     response = client.get("/v1/service-types", headers=headers)
     assert response.status_code == 200, response.text
     codes = {item["code"]: item for item in response.json()}

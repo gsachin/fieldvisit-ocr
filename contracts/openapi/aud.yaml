@@ -26,9 +26,451 @@ info:
   - /v1/audit
   - /v1/audit/export
   - /v1/events/dlq
-  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
-paths: {}
+  x-anita-source-sha256: ac1e5fa22d0c866fe964482a26faf7189b29383ca720b96d912fbc5ecfd94bbe
+paths:
+  /v1/audit:
+    get:
+      description: Global role-masked audit viewer listing (MW-14).
+      operationId: list_audit_events_v1_audit_get
+      parameters:
+      - in: query
+        name: entity
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 60
+            type: string
+          - type: 'null'
+          title: Entity
+      - in: query
+        name: entity_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Entity Id
+      - in: query
+        name: action
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 80
+            type: string
+          - type: 'null'
+          title: Action
+      - in: query
+        name: actor
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: Actor
+      - in: query
+        name: actor_user_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Actor User Id
+      - in: query
+        name: actor_phone
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Actor Phone
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Audit Events
+      tags:
+      - audit
+  /v1/audit/entities/{entity}/{entity_id}:
+    get:
+      description: 'Entity history convenience endpoint (material history includes
+
+        related movement/hold/transfer/balance audit rows).'
+      operationId: list_entity_audit_events_v1_audit_entities__entity___entity_id__get
+      parameters:
+      - in: path
+        name: entity
+        required: true
+        schema:
+          maxLength: 60
+          minLength: 1
+          title: Entity
+          type: string
+      - in: path
+        name: entity_id
+        required: true
+        schema:
+          format: uuid
+          title: Entity Id
+          type: string
+      - in: query
+        name: action
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 80
+            type: string
+          - type: 'null'
+          title: Action
+      - in: query
+        name: actor
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: Actor
+      - in: query
+        name: actor_user_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Actor User Id
+      - in: query
+        name: actor_phone
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Actor Phone
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Entity Audit Events
+      tags:
+      - audit
+  /v1/audit/export:
+    get:
+      description: 'MW-14/DEC-07: safe CSV export (max 10,000 rows, no silent truncation).'
+      operationId: export_audit_events_v1_audit_export_get
+      parameters:
+      - in: query
+        name: entity
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 60
+            type: string
+          - type: 'null'
+          title: Entity
+      - in: query
+        name: entity_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Entity Id
+      - in: query
+        name: action
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 80
+            type: string
+          - type: 'null'
+          title: Action
+      - in: query
+        name: actor
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: Actor
+      - in: query
+        name: actor_user_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Actor User Id
+      - in: query
+        name: actor_phone
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Actor Phone
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date To
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: Filtered, role-masked audit events as safe CSV.
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export Audit Events
+      tags:
+      - audit
 components:
+  schemas:
+    AuditEventList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditEventOut'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      title: AuditEventList
+      type: object
+    AuditEventOut:
+      properties:
+        action:
+          title: Action
+          type: string
+        actor_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Name
+        actor_phone_masked:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Phone Masked
+        actor_roles:
+          items:
+            type: string
+          title: Actor Roles
+          type: array
+        actor_user_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Actor User Id
+        after:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: After
+        before:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Before
+        cost_visible:
+          default: false
+          title: Cost Visible
+          type: boolean
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        entity:
+          title: Entity
+          type: string
+        entity_id:
+          format: uuid
+          title: Entity Id
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        price_visible:
+          default: false
+          title: Price Visible
+          type: boolean
+        request_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Id
+        summary:
+          title: Summary
+          type: string
+      required:
+      - id
+      - created_at
+      - entity
+      - entity_id
+      - action
+      - summary
+      title: AuditEventOut
+      type: object
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          title: Detail
+          type: array
+      title: HTTPValidationError
+      type: object
+    ValidationError:
+      properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          title: Location
+          type: array
+        msg:
+          title: Message
+          type: string
+        type:
+          title: Error Type
+          type: string
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+      type: object
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

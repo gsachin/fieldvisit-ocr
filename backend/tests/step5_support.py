@@ -103,6 +103,8 @@ def create_material(
             "code": code,
             "name": name,
             "unit": unit,
+            # MW-04: chargeable and price are an explicit consistent pair.
+            "chargeable": unit_price_minor > 0,
             "unit_price_minor": unit_price_minor,
         },
         headers={

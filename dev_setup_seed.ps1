@@ -795,10 +795,15 @@ function Confirm-PartNumberPreflight([string]$Database) {
     # Migration 0025 adds a partial unique index on materials.part_number and
     # refuses to run while duplicates exist. Check first so an existing dev
     # database gets an actionable message instead of an Alembic traceback.
-    $duplicateSql = "SELECT CASE " +
-        "WHEN to_regclass('public.materials') IS NULL THEN 0 " +
-        "WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'materials' AND column_name = 'part_number') THEN 0 " +
-        "ELSE (SELECT count(*) FROM (SELECT part_number FROM materials WHERE part_number IS NOT NULL GROUP BY part_number HAVING count(*) > 1) AS duplicates) END"
+    # Query information_schema first: PostgreSQL analyses every branch of a
+    # CASE at parse time, so referencing materials.part_number before
+    # migration 0025 has run would fail even when the column is absent.
+    $hasColumn = [int](Get-DbScalar $Database "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'materials' AND column_name = 'part_number'")
+    if ($hasColumn -lt 1) {
+        Write-Info "Database ${Database}: no duplicate material part numbers (0025 preflight)"
+        return
+    }
+    $duplicateSql = "SELECT count(*) FROM (SELECT part_number FROM materials WHERE part_number IS NOT NULL GROUP BY part_number HAVING count(*) > 1) AS duplicates"
     $count = [int](Get-DbScalar $Database $duplicateSql)
     if ($count -gt 0) {
         $listSql = "SELECT part_number || ' (' || count(*) || ')' FROM materials WHERE part_number IS NOT NULL GROUP BY part_number HAVING count(*) > 1 ORDER BY part_number LIMIT 20"
@@ -908,6 +913,15 @@ function Install-DockerStack {
     $buildArgs = @("build")
     if ($Upgrade) { $buildArgs += "--pull" }
     Invoke-Dc -DcArgs $buildArgs
+    # Start only postgres first and bring anita up to date before the backend
+    # container starts. init-db runs on backend startup and selects every User
+    # column, so an existing volume behind the current migrations would crash
+    # the backend before it ever becomes healthy (and the migration step later
+    # in this script would never run).
+    Invoke-Dc @("up", "-d", "postgres")
+    Wait-Healthy "postgres"
+    Confirm-PartNumberPreflight "anita"
+    Invoke-Dc @("run", "--rm", "--no-deps", "backend", "alembic", "upgrade", "head")
     Invoke-Dc @("up", "-d")
     Wait-Healthy "postgres"
     Wait-Healthy "backend"

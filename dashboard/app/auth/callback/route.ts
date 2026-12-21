@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
+import { homeRouteForRoles } from "@/domain/access";
 import { SESSION_COOKIE } from "@/infrastructure/auth";
 import {
   IDP_TOKEN_COOKIE,
@@ -59,7 +60,9 @@ export async function GET(request: NextRequest) {
     const sessionJwt = await mintDashboardSession(user, maxAge);
     store.set(SESSION_COOKIE, sessionJwt, sessionCookieOptions(maxAge));
     store.set(IDP_TOKEN_COOKIE, tokens.accessToken, sessionCookieOptions(maxAge));
-    return NextResponse.redirect(new URL("/queue", request.url));
+    return NextResponse.redirect(
+      new URL(homeRouteForRoles(user.roles), request.url),
+    );
   } catch {
     return fail("Sign-in failed. Try again.");
   }

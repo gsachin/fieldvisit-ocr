@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 
 from app.security.workload import JwksWorkloadIdentityVerifier, WorkloadIdentityVerifier
-from tests.conftest import FIELD_PHONE
+from tests.conftest import ADMIN_PHONE, FIELD_PHONE
 from tests.step5_support import service_type
 
 
@@ -24,26 +24,55 @@ def _workload_token(secret: str) -> str:
     )
 
 
-def test_workload_token_authenticates_bff_and_actor(client, register_user):
+def test_workload_token_authenticates_bff_and_actor(
+    client, register_user, grant_role
+):
     register_user()
+    register_user(phone=ADMIN_PHONE, name="Meera Joshi", key="reg-workload-admin")
+    grant_role(ADMIN_PHONE, "master_data_admin")
     secret = "managed-workload-secret-at-least-32"
     client.app.state.workload_identity = WorkloadIdentityVerifier(
         secret, "anita-bff", "anita-api"
     )
     token = _workload_token(secret)
 
-    listed = client.get(
+    # A workload token with no actor fails closed on user-serving routes.
+    denied = client.get(
         "/v1/tickets",
         headers={"Authorization": f"Bearer {token}"},
     )
+    assert denied.status_code == 401, denied.text
+    assert denied.json()["code"] == "ACTOR_REQUIRED"
+
+    # With an actor header the workload caller sees that user's scoped rows.
+    listed = client.get(
+        "/v1/tickets",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-Actor-Id": FIELD_PHONE,
+        },
+    )
     assert listed.status_code == 200, listed.text
+
+    # Role checks use the resolved actor's DB roles, not the workload token.
+    forbidden = client.post(
+        "/v1/materials",
+        json={"code": "BFF-WORKLOAD-01", "name": "Workload material", "unit": "pcs"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-Actor-Id": FIELD_PHONE,
+            "Idempotency-Key": "workload-material-field",
+        },
+    )
+    assert forbidden.status_code == 403, forbidden.text
+    assert forbidden.json()["code"] == "FORBIDDEN"
 
     created = client.post(
         "/v1/materials",
         json={"code": "BFF-WORKLOAD-01", "name": "Workload material", "unit": "pcs"},
         headers={
             "Authorization": f"Bearer {token}",
-            "X-Actor-Id": FIELD_PHONE,
+            "X-Actor-Id": ADMIN_PHONE,
             "Idempotency-Key": "workload-material",
         },
     )
@@ -217,7 +246,16 @@ def test_jwks_token_authenticates_bff(client, register_user):
         fetcher=lambda url: {"keys": [jwk]},
     )
     token = _rs256_token(pem, "kid-1")
-    listed = client.get("/v1/tickets", headers={"Authorization": f"Bearer {token}"})
+    denied = client.get("/v1/tickets", headers={"Authorization": f"Bearer {token}"})
+    assert denied.status_code == 401, denied.text
+    assert denied.json()["code"] == "ACTOR_REQUIRED"
+    listed = client.get(
+        "/v1/tickets",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-Actor-Id": FIELD_PHONE,
+        },
+    )
     assert listed.status_code == 200, listed.text
 
 

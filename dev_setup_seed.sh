@@ -16,7 +16,16 @@ COMPOSE_DIR="$ROOT_DIR/deploy/local"
 COMPOSE_FILE="$COMPOSE_DIR/docker-compose.dev.yml"
 ENV_FILE="$COMPOSE_DIR/.env"
 ANDROID_DIR="$ROOT_DIR/android"
+BACKEND_DIR="$ROOT_DIR/backend"
+BACKEND_VENV="$BACKEND_DIR/.venv"
+BACKEND_VENV_PYTHON="$BACKEND_VENV/bin/python"
+BACKEND_REQUIREMENTS="$BACKEND_DIR/requirements-dev.txt"
 ANDROID_CMDLINE_TOOLS_VERSION="${ANITA_CMDLINE_TOOLS_VERSION:-11076708}"
+
+# Optional public URL for the dev backend, e.g. a cloudflared quick tunnel.
+# Override with ANITA_PUBLIC_URL. Quick-tunnel URLs change on every restart.
+PUBLIC_TUNNEL_URL="${ANITA_PUBLIC_URL:-https://hill-inner-designer-interest.trycloudflare.com}"
+PUBLIC_TUNNEL_URL="${PUBLIC_TUNNEL_URL%/}"
 
 CHECK_ONLY=0
 ASSUME_YES=0
@@ -236,7 +245,9 @@ software_report() {
   printf '%-14s %-48s %s\n' "----" "----" "-------"
   local cmd path version
   for cmd in git curl python3 node npm java docker adb sdkmanager psql; do
-    if have "$cmd"; then
+    if [ "$cmd" = "sdkmanager" ] && [ -n "$SDKMANAGER" ]; then
+      printf '%-14s %-48s %s\n' "$cmd" "$SDKMANAGER" "present"
+    elif have "$cmd"; then
       path="$(command -v "$cmd")"
       version="$(tool_version "$cmd" | tr -d '\r')"
       printf '%-14s %-48s %s\n' "$cmd" "$path" "$version"
@@ -290,6 +301,11 @@ check_readiness() {
   fi
   if [ -f "$ANDROID_DIR/local.properties" ]; then
     printf 'local.properties: %s\n' "$(tr '\n' ' ' < "$ANDROID_DIR/local.properties")"
+  fi
+  if [ -x "$BACKEND_VENV_PYTHON" ]; then
+    info "backend/.venv present"
+  else
+    warn "backend/.venv is missing; run without --check to create it"
   fi
   if have docker; then
     if docker info >/dev/null 2>&1; then
@@ -433,6 +449,27 @@ validate_base_prereqs() {
   if have jq; then
     info "jq: $(jq --version 2>/dev/null)"
   fi
+}
+
+initialize_backend_venv() {
+  # Host-side test environment. The Docker stack has its own Python image;
+  # this venv is what runs `backend/.venv/bin/python -m pytest tests`.
+  section "Backend virtualenv"
+  if [ ! -x "$BACKEND_VENV_PYTHON" ]; then
+    info "Creating backend/.venv"
+    if ! python3 -m venv "$BACKEND_VENV" || [ ! -x "$BACKEND_VENV_PYTHON" ]; then
+      die "Failed to create backend/.venv with python3. Delete a partial .venv and retry."
+    fi
+  else
+    info "backend/.venv already exists"
+  fi
+
+  info "Installing backend requirements-dev.txt"
+  "$BACKEND_VENV_PYTHON" -m pip install --disable-pip-version-check -q -r "$BACKEND_REQUIREMENTS" \
+    || die "Failed to install backend/requirements-dev.txt into backend/.venv."
+  "$BACKEND_VENV_PYTHON" -m pytest --version >/dev/null 2>&1 \
+    || die "pytest is not runnable in backend/.venv after installation."
+  info "backend/.venv is ready for pytest"
 }
 
 java_major() {
@@ -854,6 +891,13 @@ ensure_env_file() {
     value="$(env_get "$key")"
     [ -n "$value" ] || die "$key is empty in deploy/local/.env"
   done
+  # Secret length policy (cleanup ex-#28): production signing/verifier
+  # secrets must be at least 32 characters; enforce the same floor locally
+  # so a dev key cannot silently become an invalid production key.
+  for key in SERVICE_API_KEY JWT_SECRET; do
+    value="$(env_get "$key" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    [ "${#value}" -ge 32 ] || die "$key in deploy/local/.env must be at least 32 characters; update it (see deploy/local/.env.example)"
+  done
 }
 
 dc() {
@@ -896,6 +940,15 @@ build_and_start_stack() {
   else
     dc build
   fi
+  # Start only postgres first and bring anita up to date before the backend
+  # container starts. init-db runs on backend startup and selects every User
+  # column, so an existing volume behind the current migrations would crash
+  # the backend before it ever becomes healthy (and the migration step later
+  # in this script would never run).
+  dc up -d postgres
+  wait_for_healthy postgres
+  confirm_part_number_preflight anita
+  dc run --rm --no-deps backend alembic upgrade head
   dc up -d
   wait_for_healthy postgres
   wait_for_healthy backend
@@ -947,6 +1000,103 @@ url_encode() {
   python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"
 }
 
+get_test_database_url() {
+  local pg_password encoded
+  pg_password="$(env_get POSTGRES_PASSWORD)"
+  encoded="$(url_encode "$pg_password")"
+  printf 'postgresql+psycopg://anita:%s@postgres:5432/anita_test' "$encoded"
+}
+
+db_scalar() {
+  local db="$1" sql="$2"
+  dc exec -T postgres psql -U anita -d "$db" -v ON_ERROR_STOP=1 -tAc "$sql" \
+    | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+
+alembic_head() {
+  local raw line
+  raw="$(dc exec -T backend alembic heads 2>/dev/null || true)"
+  line="$(printf '%s\n' "$raw" | tr -d '\r' | awk '/\(head\)/ {print; exit}')"
+  if [ -n "$line" ]; then
+    printf '%s' "$line" | sed -E 's/^[[:space:]]*([0-9a-z]+).*/\1/'
+  fi
+}
+
+confirm_part_number_preflight() {
+  # Migration 0025 adds a partial unique index on materials.part_number and
+  # refuses to run while duplicates exist. Check first so an existing dev
+  # database gets an actionable message instead of an Alembic traceback.
+  local db="$1" has_column count list_sql details
+  # Query information_schema first: PostgreSQL analyses every branch of a CASE
+  # at parse time, so referencing materials.part_number before migration 0025
+  # has run would fail even when the column is absent.
+  has_column="$(db_scalar "$db" "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'materials' AND column_name = 'part_number'" | tr -d '[:space:]')"
+  if [ "${has_column:-0}" -lt 1 ] 2>/dev/null; then
+    info "Database ${db}: no duplicate material part numbers (0025 preflight)"
+    return 0
+  fi
+  count="$(db_scalar "$db" "SELECT count(*) FROM (SELECT part_number FROM materials WHERE part_number IS NOT NULL GROUP BY part_number HAVING count(*) > 1) AS duplicates" | tr -d '[:space:]')"
+  count="${count:-0}"
+  if [ "$count" -gt 0 ] 2>/dev/null; then
+    list_sql="SELECT part_number || ' (' || count(*) || ')' FROM materials WHERE part_number IS NOT NULL GROUP BY part_number HAVING count(*) > 1 ORDER BY part_number LIMIT 20"
+    details="$(db_scalar "$db" "$list_sql" | awk 'NF {printf "%s%s", sep, $0; sep=", "}')"
+    die "Database $db has $count duplicated part number(s); migration 0025 cannot create the unique part-number index. Resolve them first (see docs/sdlc/44-mm-migration-runbook.md and scripts/mm_migration_check.py --check). Duplicates: $details"
+  fi
+  info "Database ${db}: no duplicate material part numbers (0025 preflight)"
+}
+
+assert_database_schema() {
+  local db="$1" missing_sql missing index_sql index_count bad_condition
+  missing_sql="SELECT COALESCE(string_agg(e.table_name || '.' || e.column_name, ', ' ORDER BY e.table_name, e.column_name), '')
+FROM (VALUES
+('attachments','equipment_id'),
+('equipment','model_review_state'),('equipment','model_review_note'),('equipment','model_reviewed_by'),('equipment','model_reviewed_at'),
+('materials','description'),('materials','minimum_level'),('materials','image_storage_key'),('materials','image_mime'),('materials','image_sha256'),('materials','image_updated_at'),
+('inventory_transactions','condition')
+) AS e(table_name, column_name)
+WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name::text = e.table_name AND c.column_name::text = e.column_name)"
+  missing="$(db_scalar "$db" "$missing_sql")"
+  if [ -n "$missing" ]; then
+    die "Database $db is missing expected columns (migrations 0023-0026): $missing"
+  fi
+  index_sql="SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'ix_materials_part_number_unique' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
+  index_count="$(db_scalar "$db" "$index_sql" | tr -d '[:space:]')"
+  if [ "${index_count:-0}" -lt 1 ] 2>/dev/null; then
+    die "Database $db is missing the unique part-number index ix_materials_part_number_unique (migration 0025)."
+  fi
+  bad_condition="$(db_scalar "$db" "SELECT count(*) FROM inventory_transactions WHERE condition IS NULL OR condition NOT IN ('new', 'used')" | tr -d '[:space:]')"
+  if [ "${bad_condition:-0}" -gt 0 ] 2>/dev/null; then
+    die "Database $db has $bad_condition inventory transaction(s) without a valid condition (new/used)."
+  fi
+  info "Database ${db}: schema 0023-0026 present (columns, part-number index, condition values)"
+}
+
+assert_balance_projection() {
+  local db="$1" test_url="${2:-}"
+  local -a dc_args=(exec -T)
+  if [ -n "$test_url" ]; then
+    dc_args+=(-e "DATABASE_URL=$test_url")
+  fi
+  if ! dc "${dc_args[@]}" backend python -m app.cli rebuild-inventory-balances --check >/dev/null 2>&1; then
+    warn "$db inventory balance projection differs from the ledger; rebuilding"
+    dc "${dc_args[@]}" backend python -m app.cli rebuild-inventory-balances
+    if ! dc "${dc_args[@]}" backend python -m app.cli rebuild-inventory-balances --check >/dev/null 2>&1; then
+      die "Database $db inventory balance projection still differs from the ledger after rebuild."
+    fi
+  fi
+  info "${db}: inventory balance projection matches the ledger"
+}
+
+clear_demo_balance_projection() {
+  # seed-demo --reset deletes the demo materials, but inventory_balances keeps
+  # a foreign key to materials (no cascade). Clear the derived projection for
+  # the demo materials first; seed-demo rebuilds it with recompute_balances.
+  local sql
+  sql="DELETE FROM inventory_balances WHERE material_id IN (SELECT id FROM materials WHERE code IN ('MAT-DEMO-001', 'MAT-DEMO-002', 'MAT-DEMO-003'))"
+  db_scalar anita "$sql" >/dev/null
+  info "Cleared inventory balance rows for demo materials before reset"
+}
+
 create_databases() {
   section "Databases and migrations"
   local db
@@ -960,7 +1110,13 @@ create_databases() {
     fi
   done
 
-  local before after pg_password encoded test_url
+  # Migration 0025 (part-number unique index) refuses to run while duplicate
+  # part numbers exist; preflight both databases before upgrading.
+  for db in anita anita_test; do
+    confirm_part_number_preflight "$db"
+  done
+
+  local before after test_url
   before="$(dc exec -T backend alembic current 2>/dev/null | tail -1)"
   dc exec -T backend alembic upgrade head
   after="$(dc exec -T backend alembic current 2>/dev/null | tail -1)"
@@ -970,9 +1126,7 @@ create_databases() {
     info "anita migrated ${before:-empty} -> ${after:-unknown}"
   fi
 
-  pg_password="$(env_get POSTGRES_PASSWORD)"
-  encoded="$(url_encode "$pg_password")"
-  test_url="postgresql+psycopg://anita:${encoded}@postgres:5432/anita_test"
+  test_url="$(get_test_database_url)"
   before="$(dc exec -T -e "DATABASE_URL=$test_url" backend alembic current 2>/dev/null | tail -1)"
   dc exec -T -e "DATABASE_URL=$test_url" backend alembic upgrade head
   after="$(dc exec -T -e "DATABASE_URL=$test_url" backend alembic current 2>/dev/null | tail -1)"
@@ -989,7 +1143,9 @@ create_databases() {
 
 validate_databases() {
   section "Validate databases"
-  local db exists count version
+  local db exists count version current_token head test_url
+  head="$(alembic_head)"
+  test_url="$(get_test_database_url)"
   for db in anita anita_test; do
     exists="$(dc exec -T postgres psql -U anita -d postgres -tAc \
       "SELECT 1 FROM pg_database WHERE datname='$db'" | tr -d '[:space:]')"
@@ -998,8 +1154,18 @@ validate_databases() {
       "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'" | tr -d '[:space:]')"
     [ "${count:-0}" -gt 0 ] 2>/dev/null || die "Database $db has no tables."
     version="$(dc exec -T postgres psql -U anita -d "$db" -tAc \
-      "SELECT version_num FROM alembic_version" | tr -d '[:space:]')"
+      "SELECT version_num FROM alembic_version" | tr -d '\r' | awk 'NF {print $1; exit}')"
     [ -n "$version" ] || die "Database $db has no alembic_version."
+    current_token="$(printf '%s' "$version" | awk '{print $1}')"
+    if [ -n "$head" ] && [ "$current_token" != "$head" ]; then
+      die "Database $db is at migration $current_token but the backend head is $head."
+    fi
+    assert_database_schema "$db"
+    if [ "$db" = "anita_test" ]; then
+      assert_balance_projection "$db" "$test_url"
+    else
+      assert_balance_projection "$db"
+    fi
     printf '  %-12s %3s tables, migration %s\n' "$db" "$count" "$version"
   done
   info "Both databases are migrated"
@@ -1009,6 +1175,7 @@ seed_database() {
   section "Seed data"
   if [ "$RESET_DEMO" -eq 1 ]; then
     info "Recreating demo rows (--reset-demo)"
+    clear_demo_balance_projection
     dc exec -T backend python -m app.cli seed-demo --reset
   elif demo_seed_needed; then
     info "Some demo rows are missing; adding only those rows"
@@ -1020,6 +1187,7 @@ seed_database() {
   verify_databases
   validate_seed_data
   verify_users
+  validate_feature_endpoints
 }
 
 seed_user() {
@@ -1142,6 +1310,16 @@ validate_seed_data() {
   printf '  %-24s %s\n' "change requests" "$change_requests"
   printf '  %-24s %s\n' "users" "$users"
   printf '  %-24s %s\n' "roles" "$roles"
+  local condition_counts new_count used_count
+  condition_counts="$(db_scalar anita "SELECT (count(*) FILTER (WHERE condition = 'new'))::text || '|' || (count(*) FILTER (WHERE condition = 'used'))::text FROM inventory_transactions")"
+  IFS='|' read -r new_count used_count <<< "$condition_counts"
+  new_count="${new_count:-0}"
+  used_count="${used_count:-0}"
+  printf '  %-24s %s\n' "transactions new" "$new_count"
+  printf '  %-24s %s\n' "transactions used" "$used_count"
+  if [ "$new_count" -lt 1 ] || [ "$used_count" -lt 1 ]; then
+    die "Expected at least one new and one used inventory transaction in the demo data."
+  fi
   info "Demo data and dev accounts present"
 }
 
@@ -1178,15 +1356,155 @@ verify_users() {
   verify_login website_admin "$WEBSITE_PHONE" "$WEBSITE_PASSWORD"
 }
 
+validate_feature_endpoints() {
+  section "Validate new API surfaces"
+  local admin_phone admin_password output line
+  admin_phone="$(env_get SEED_ADMIN_PHONE)"
+  admin_password="$(env_get SEED_ADMIN_PASSWORD)"
+  if ! output="$(python3 - "$admin_phone" "$admin_password" <<'PY'
+import json
+import sys
+import urllib.request
+
+BASE = "http://127.0.0.1:18010"
+phone, password = sys.argv[1], sys.argv[2]
+lines = []
+
+
+def fail(message):
+    print(message)
+    sys.exit(1)
+
+
+def call(path, body=None, token=None):
+    headers = {}
+    data = None
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(body).encode("utf-8")
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = urllib.request.Request(BASE + path, data=data, headers=headers)
+    with urllib.request.urlopen(request, timeout=15) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+try:
+    login = call("/v1/auth/login", {"phone": phone, "password": password})
+except Exception as exc:
+    fail("Admin login failed during feature validation: %s" % exc)
+token = login.get("access_token") if isinstance(login, dict) else None
+if not token:
+    fail("Admin login returned no access token.")
+
+
+def get(path):
+    try:
+        return call(path, token=token)
+    except Exception as exc:
+        fail("GET %s failed: %s" % (path, exc))
+
+
+try:
+    spec = call("/openapi.json")
+except Exception as exc:
+    fail("Could not read /openapi.json: %s" % exc)
+paths = spec.get("paths") or {}
+for path in [
+    "/v1/users", "/v1/teams", "/v1/admin/config",
+    "/v1/reports/visits", "/v1/reports/materials",
+    "/v1/exports/visits", "/v1/exports/materials",
+    "/v1/materials/{material_id}/image",
+    "/v1/equipment/{equipment_id}/model-review",
+]:
+    if path not in paths:
+        fail("OpenAPI schema is missing path %s." % path)
+lines.append("OpenAPI includes admin, report, export, material-image and model-review paths")
+
+users = get("/v1/users?limit=200")
+if isinstance(users, dict):
+    users = users.get("items") or []
+if not any(isinstance(user, dict) and user.get("phone") == phone for user in users):
+    fail("GET /v1/users did not include the seeded system admin.")
+lines.append("GET /v1/users: %d account(s)" % len(users))
+
+get("/v1/teams")
+lines.append("GET /v1/teams: ok")
+
+config = get("/v1/admin/config")
+if not isinstance(config, dict) or config.get("runtime_editable") is not False:
+    fail("GET /v1/admin/config must report runtime_editable=false.")
+mandatory = config.get("mandatory_centre_fields") or []
+if len(mandatory) < 1:
+    fail("GET /v1/admin/config returned no mandatory centre fields.")
+templates = config.get("notification_template_keys") or []
+if "submission_received" not in templates or "verification_failed" not in templates:
+    fail("GET /v1/admin/config is missing the new notification templates.")
+lines.append("GET /v1/admin/config: %d mandatory field(s), %d notification template(s)" % (len(mandatory), len(templates)))
+
+service_types = get("/v1/service-types?include_inactive=true")
+if isinstance(service_types, dict):
+    service_types = service_types.get("items") or []
+codes = {item.get("code") for item in service_types if isinstance(item, dict)}
+for code in ["amc", "preventive", "breakdown"]:
+    if code not in codes:
+        fail("Reference service type '%s' is missing." % code)
+lines.append("GET /v1/service-types: %d type(s)" % len(service_types))
+
+models = get("/v1/models?limit=200")
+if isinstance(models, dict):
+    models = models.get("items") or []
+if not any(isinstance(model, dict) and model.get("product_code") == "MDL-DEMO-001" for model in models):
+    fail("Demo model MDL-DEMO-001 is missing.")
+lines.append("GET /v1/models: %d model(s)" % len(models))
+
+pending = get("/v1/equipment?model_review_state=pending&limit=1")
+if not isinstance(pending, dict) or "items" not in pending:
+    fail("GET /v1/equipment model-review filter returned no items list.")
+lines.append("GET /v1/equipment?model_review_state=pending: ok")
+
+visits = get("/v1/reports/visits?limit=100")
+if not isinstance(visits, dict) or "items" not in visits:
+    fail("GET /v1/reports/visits returned no items list.")
+visit_items = visits.get("items") or []
+if len(visit_items) < 3:
+    fail("GET /v1/reports/visits returned fewer than the 3 demo tickets.")
+lines.append("GET /v1/reports/visits: %d row(s)" % len(visit_items))
+
+export = get("/v1/exports/visits?format=json")
+try:
+    row_count = int(export.get("row_count") or 0) if isinstance(export, dict) else 0
+except (TypeError, ValueError):
+    row_count = 0
+if not isinstance(export, dict) or "row_count" not in export or row_count < 3:
+    fail("GET /v1/exports/visits did not return the demo tickets.")
+lines.append("GET /v1/exports/visits (JSON): %d row(s)" % row_count)
+
+print("\n".join(lines))
+PY
+)"; then
+    die "${output:-Feature endpoint validation failed.}"
+  fi
+  while IFS= read -r line; do
+    [ -n "$line" ] && info "$line"
+  done <<< "$output"
+}
+
 print_summary() {
   section "Ready"
   if [ "$SKIP_DOCKER" -eq 0 ]; then
     printf 'Dashboard:       http://127.0.0.1:3000\n'
     printf 'Backend API:     http://127.0.0.1:18010/docs\n'
     printf 'Health:          http://127.0.0.1:18010/health\n'
+    if [ -n "$PUBLIC_TUNNEL_URL" ]; then
+      printf 'Public tunnel:   %s\n' "$PUBLIC_TUNNEL_URL"
+      printf 'Public API docs: %s/docs\n' "$PUBLIC_TUNNEL_URL"
+    fi
     printf 'PostgreSQL:      127.0.0.1:55432  (database anita / anita_test, user anita)\n'
     printf 'Android emulator server URL: http://10.0.2.2:18010\n'
     printf 'Physical device: adb reverse tcp:18010 tcp:18010, then http://127.0.0.1:18010\n'
+    printf 'New areas:       /admin/materials, /equipment/review, /reports, /inventory (ledger filters), /inventory/holds\n'
+    printf 'Admin (scoped):  /admin/users, /admin/teams, /admin/models, /admin/service-types, /admin/config\n'
     printf '\n%sDev accounts (dev-only; change before sharing)%s\n' "$BOLD" "$RESET"
     printf '%-20s %-20s %s\n' "Role" "Phone" "Password"
     printf '%-20s %-20s %s\n' "----" "-----" "--------"
@@ -1222,6 +1540,7 @@ main() {
 
   install_base_prereqs
   validate_base_prereqs
+  initialize_backend_venv
 
   if [ "$SKIP_ANDROID" -eq 0 ]; then
     ensure_java

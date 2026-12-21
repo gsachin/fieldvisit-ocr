@@ -21,7 +21,7 @@ def _create_material(
     code: str,
     key: str,
     barcode: str | None = None,
-    default_stock_location: str | None = None,
+    default_location_id: str | None = None,
     part_number: str | None = None,
     description: str | None = None,
     minimum_level: float | None = None,
@@ -29,8 +29,8 @@ def _create_material(
     body: dict[str, Any] = {"code": code, "name": code, "unit": "pcs"}
     if barcode is not None:
         body["barcode"] = barcode
-    if default_stock_location is not None:
-        body["default_stock_location"] = default_stock_location
+    if default_location_id is not None:
+        body["default_location_id"] = default_location_id
     if part_number is not None:
         body["part_number"] = part_number
     if description is not None:
@@ -75,7 +75,10 @@ def _audit_rows(client, action: str) -> list[AuditLog]:
 def test_patch_updates_barcode_price_gst_and_audits(
     client, mobile_user, grant_role
 ):
-    auth = _inventory_headers(client, mobile_user, grant_role)
+    # DEC-02/MW-06: commercial fields (sale price/GST/HSN) are editable only
+    # by master-data/system admins; inventory_user edits stock fields only.
+    grant_role(MOBILE_PHONE, "master_data_admin")
+    auth = _login_headers(client, MOBILE_PHONE)
     material = _create_material(
         client, auth, code="PATCH-1", key="patch-create-1", barcode="890-0001"
     )
@@ -86,6 +89,7 @@ def test_patch_updates_barcode_price_gst_and_audits(
         json={
             "name": "Filter v2",
             "barcode": "890 0002",
+            "chargeable": True,
             "unit_price_minor": 12345,
             "gst_rate_bp": 1800,
         },
@@ -96,6 +100,7 @@ def test_patch_updates_barcode_price_gst_and_audits(
     assert body["code"] == "PATCH-1"
     assert body["name"] == "Filter v2"
     assert body["barcode"] == "8900002"
+    assert body["chargeable"] is True
     assert body["unit_price_minor"] == 12345
     assert body["gst_rate_bp"] == 1800
 
@@ -103,8 +108,69 @@ def test_patch_updates_barcode_price_gst_and_audits(
     assert len(audits) == 1
     assert audits[0].before["barcode"] == "8900001"
     assert audits[0].before["unit_price_minor"] == 0
+    assert audits[0].before["chargeable"] is False
     assert audits[0].after["barcode"] == "8900002"
     assert audits[0].after["unit_price_minor"] == 12345
+    assert audits[0].after["chargeable"] is True
+
+
+def test_inventory_user_cannot_edit_commercial_fields(
+    client, mobile_user, grant_role
+):
+    """DEC-02/MW-06: inventory_user edits stock fields, not pricing/tax."""
+    auth = _inventory_headers(client, mobile_user, grant_role)
+    material = _create_material(client, auth, code="COMM-1", key="comm-1")
+
+    # Crafted create/patch with any commercial field is rejected.
+    create_denied = client.post(
+        "/v1/materials",
+        json={
+            "code": "COMM-2",
+            "name": "Denied price",
+            "unit": "pcs",
+            "unit_price_minor": 100,
+        },
+        headers={**auth, "Idempotency-Key": "comm-create-denied"},
+    )
+    assert create_denied.status_code == 403, create_denied.text
+    assert create_denied.json()["code"] == "COMMERCIAL_FIELD_FORBIDDEN"
+    assert [row["field"] for row in create_denied.json()["fields"]] == [
+        "unit_price_minor"
+    ]
+
+    patch_denied = client.patch(
+        f"/v1/materials/{material['id']}",
+        json={
+            "name": "Stock rename still blocked?",
+            "unit_price_minor": 12345,
+            "gst_rate_bp": 1800,
+            "hsn_sac": "8481",
+        },
+        headers={**auth, "Idempotency-Key": "comm-patch-denied"},
+    )
+    assert patch_denied.status_code == 403, patch_denied.text
+    body = patch_denied.json()
+    assert body["code"] == "COMMERCIAL_FIELD_FORBIDDEN"
+    assert {row["field"] for row in body["fields"]} == {
+        "unit_price_minor",
+        "gst_rate_bp",
+        "hsn_sac",
+    }
+
+    # Stock-field patch still works and leaves commercial values untouched.
+    allowed = client.patch(
+        f"/v1/materials/{material['id']}",
+        json={"name": "Stock rename", "minimum_level": 3},
+        headers={**auth, "Idempotency-Key": "comm-patch-stock"},
+    )
+    assert allowed.status_code == 200, allowed.text
+    saved = allowed.json()
+    assert saved["name"] == "Stock rename"
+    assert saved["minimum_level"] == 3
+    assert saved["unit_price_minor"] == 0
+    assert saved["gst_rate_bp"] is None
+    assert saved["price_visible"] is True
+    assert saved["cost_visible"] is False
 
 
 def test_patch_rejects_duplicate_barcode(client, headers, mobile_user, grant_role):
@@ -124,7 +190,7 @@ def test_patch_rejects_duplicate_barcode(client, headers, mobile_user, grant_rol
     assert response.status_code == 409, response.text
     assert response.json()["code"] == "BARCODE_DUPLICATE"
 
-    lookup = client.get("/v1/materials/by-barcode/8902222", headers=headers)
+    lookup = client.get("/v1/materials/by-barcode/8902222", headers=auth)
     assert lookup.status_code == 200, lookup.text
     assert lookup.json()["id"] == second["id"]
 
@@ -162,7 +228,7 @@ def test_patch_is_idempotent(client, mobile_user, grant_role):
     auth = _inventory_headers(client, mobile_user, grant_role)
     material = _create_material(client, auth, code="IDEMP-1", key="idemp-1")
     request = {
-        "json": {"unit_price_minor": 500},
+        "json": {"minimum_level": 5},
         "headers": {**auth, "Idempotency-Key": "idemp-patch"},
     }
 
@@ -189,25 +255,31 @@ def test_patch_deactivate_removes_barcode_lookup(
     assert response.status_code == 200, response.text
     assert response.json()["active"] is False
 
-    lookup = client.get("/v1/materials/by-barcode/8909999", headers=headers)
+    lookup = client.get("/v1/materials/by-barcode/8909999", headers=auth)
     assert lookup.status_code == 404, lookup.text
     assert lookup.json()["code"] == "BARCODE_NOT_FOUND"
 
 
 def test_patch_can_clear_default_location(client, mobile_user, grant_role):
     auth = _inventory_headers(client, mobile_user, grant_role)
+    location = client.post(
+        "/v1/stock-locations",
+        json={"code": "STORE-A", "name": "Store A", "kind": "stores"},
+        headers={**auth, "Idempotency-Key": "loc-store-a"},
+    )
+    assert location.status_code == 201, location.text
     material = _create_material(
         client,
         auth,
         code="LOC-1",
         key="loc-1",
-        default_stock_location="STORE-A",
+        default_location_id=location.json()["id"],
     )
-    assert material["default_location_id"] is not None
+    assert material["default_location_id"] == location.json()["id"]
 
     response = client.patch(
         f"/v1/materials/{material['id']}",
-        json={"default_stock_location": None},
+        json={"default_location_id": None},
         headers={**auth, "Idempotency-Key": "loc-clear"},
     )
     assert response.status_code == 200, response.text

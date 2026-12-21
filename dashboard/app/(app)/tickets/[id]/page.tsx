@@ -8,7 +8,9 @@ import { StatusPill } from "@/components/StatusPill";
 import { TicketDecisionForm } from "@/components/TicketDecisionForm";
 import { ApiError, apiGet } from "@/infrastructure/api";
 import { TICKET_APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import { billingModeLabel, BILLING_MODE_OPTIONS } from "@/lib/commercial-release";
 import { formatDateTime, statusLabel } from "@/lib/format";
+import { movementQuantitySummary } from "@/lib/stock-movement";
 import type {
   Attachment,
   Equipment,
@@ -22,6 +24,7 @@ import type {
 import {
   amendServiceReportAction,
   regenerateServiceReportPdfAction,
+  updateTicketBillingModeAction,
   uploadSignedReportCopyAction,
 } from "./actions";
 
@@ -34,6 +37,7 @@ const EVENT_LABELS: Record<string, string> = {
   "ticket.material_proposed": "Material proposed",
   "ticket.material_approve": "Material approved",
   "ticket.material_reject": "Material rejected",
+  "ticket.billing_mode_changed": "Billing mode changed",
   "ticket.verification_issued": "Owner code issued",
   "ticket.verification_verified": "Owner verified",
   "ticket.verification_failed": "Owner verification failed",
@@ -59,16 +63,34 @@ function eventStatus(event: TicketEvent): string {
 
 export const dynamic = "force-dynamic";
 
+async function loadSection<T>(
+  request: Promise<T>,
+  fallback: T,
+  label: string,
+  warnings: string[],
+): Promise<T> {
+  try {
+    return await request;
+  } catch (err) {
+    // A missing optional record (404, e.g. report not yet generated) is a
+    // normal empty state; auth/network/server failures are surfaced.
+    if (err instanceof ApiError && err.status === 404) return fallback;
+    warnings.push(label);
+    return fallback;
+  }
+}
+
+
 export default async function TicketPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; updated?: string }>;
 }) {
   const session = await requireRole(TICKET_APPROVER_ROLES);
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, updated } = await searchParams;
 
   let ticket: Ticket | null = null;
   let loadError: string | null = null;
@@ -94,24 +116,45 @@ export default async function TicketPage({
     );
   }
 
+  const sectionWarnings: string[] = [];
   const [materials, attachments, serviceReport, equipment] = await Promise.all([
-    apiGet<MaterialTransactionList>(
-      `/v1/tickets/${ticket.id}/materials`,
-      session.phone,
-    ).catch(() => ({ items: [], next_cursor: null })),
-    apiGet<Attachment[]>(
-      `/v1/tickets/${ticket.id}/attachments`,
-      session.phone,
-    ).catch(() => []),
-    apiGet<ServiceReport>(
-      `/v1/tickets/${ticket.id}/service-report`,
-      session.phone,
-    ).catch(() => null),
+    loadSection(
+      apiGet<MaterialTransactionList>(
+        `/v1/tickets/${ticket.id}/materials`,
+        session.phone,
+      ),
+      { items: [], next_cursor: null },
+      "materials",
+      sectionWarnings,
+    ),
+    loadSection(
+      apiGet<Attachment[]>(
+        `/v1/tickets/${ticket.id}/attachments`,
+        session.phone,
+      ),
+      [] as Attachment[],
+      "evidence",
+      sectionWarnings,
+    ),
+    loadSection(
+      apiGet<ServiceReport>(
+        `/v1/tickets/${ticket.id}/service-report`,
+        session.phone,
+      ),
+      null,
+      "service report",
+      sectionWarnings,
+    ),
     ticket.equipment_id
-      ? apiGet<Equipment>(
-          `/v1/equipment/${ticket.equipment_id}`,
-          session.phone,
-        ).catch(() => null)
+      ? loadSection(
+          apiGet<Equipment>(
+            `/v1/equipment/${ticket.equipment_id}`,
+            session.phone,
+          ),
+          null,
+          "linked equipment",
+          sectionWarnings,
+        )
       : Promise.resolve(null),
   ]);
 
@@ -144,9 +187,24 @@ export default async function TicketPage({
         }
       />
 
+      {updated === "billing" ? (
+        <div className="banner banner-ok" role="status">
+          Ticket billing mode updated. The change is recorded in the audit trail
+          and ticket history.
+        </div>
+      ) : null}
       {error ? (
         <div className="banner banner-error" role="alert">
           {error}
+        </div>
+      ) : null}
+      {sectionWarnings.length > 0 ? (
+        <div className="banner banner-warn" role="status">
+          Some sections could not be loaded for your role or session (
+          {sectionWarnings.join(", ")}).{" "}
+          <Link className="inline-link" href={`/tickets/${ticket.id}`}>
+            Retry
+          </Link>
         </div>
       ) : null}
 
@@ -168,6 +226,10 @@ export default async function TicketPage({
               <div>
                 <dt>Service purpose</dt>
                 <dd>{ticket.service_type_label ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>Billing mode</dt>
+                <dd>{billingModeLabel(ticket.billing_mode)}</dd>
               </div>
               <div>
                 <dt>Equipment</dt>
@@ -254,6 +316,50 @@ export default async function TicketPage({
                 </p>
               </div>
             ) : null}
+          </Panel>
+
+          <Panel
+            title="Billing mode"
+            aside={
+              <span className="panel-aside">
+                {billingModeLabel(ticket.billing_mode)}
+              </span>
+            }
+          >
+            <p className="decision-comment">
+              Only customer-billable chargeable <strong>used</strong> or{" "}
+              <strong>replaced</strong> consumption needs an approved
+              quotation/PO parts release. Warranty, contract and internal
+              tickets skip the customer release gate; damage, returns,
+              adjustments, opening stock, receipts and transfers never need
+              one.
+            </p>
+            <form action={updateTicketBillingModeAction} className="billing-mode-form">
+              <input type="hidden" name="ticketId" value={ticket.id} />
+              <div className="field">
+                <label htmlFor="ticket-billing-mode">Ticket billing mode</label>
+                <select
+                  id="ticket-billing-mode"
+                  name="billingMode"
+                  defaultValue={ticket.billing_mode ?? "customer_billable"}
+                >
+                  {BILLING_MODE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="field-hint">
+                  Manager/system-admin change; recorded in ticket history and
+                  audit.
+                </span>
+              </div>
+              <div className="form-actions">
+                <button className="btn" type="submit">
+                  Update billing mode
+                </button>
+              </div>
+            </form>
           </Panel>
 
           {ticket.completion_notes ? (
@@ -387,8 +493,12 @@ export default async function TicketPage({
                         {item.material_name ?? item.material_code ?? "Material"}
                       </span>
                       <span className="queue-sub">
-                        {item.material_code ?? "—"} · {item.transaction_type}{" "}
-                        {item.quantity} {item.unit}
+                        {item.material_code ?? "—"} ·{" "}
+                        {movementQuantitySummary(
+                          item.transaction_type,
+                          item.quantity,
+                          item.unit,
+                        )}
                       </span>
                     </span>
                     <StatusPill status={item.status} />

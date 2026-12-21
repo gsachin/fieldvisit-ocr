@@ -6,14 +6,24 @@ import uuid
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api import idempotency
 from app.api.uploads import read_upload_limited
-from app.api.deps import TICKET_APPROVER_ROLES, ClientAuth, require_client, resolve_actor
-from app.api.errors import forbidden, not_found
-from app.db.models import Attachment, Submission, Ticket
-from app.db.models.enums import AttachmentKind
+from app.api.deps import (
+    INTERNAL_ROLES,
+    INVENTORY_ROLES,
+    TICKET_APPROVER_ROLES,
+    ClientAuth,
+    actor_roles,
+    require_actor,
+    require_client,
+    resolve_actor,
+)
+from app.api.errors import AppError, forbidden, not_found
+from app.db.models import Attachment, InventoryTransaction, Submission, Ticket, User
+from app.db.models.enums import AttachmentKind, RoleCode
 from app.db.session import get_db
 from app.services import identity
 from app.api_schemas.extraction import CentreExtractRequest
@@ -30,39 +40,54 @@ router = APIRouter(prefix="/submissions", tags=["submissions"])
 attachments_router = APIRouter(prefix="/attachments", tags=["attachments"])
 
 
-def _ensure_submission_access(auth: ClientAuth, submission: Submission) -> None:
-    if auth.kind == "service":
-        return
-    if auth.user is None or submission.user_id != auth.user.id:
+def _submission_visible_to(db: Session, actor: User, submission: Submission) -> bool:
+    if submission.user_id == actor.id:
+        return True
+    return bool(actor_roles(db, actor) & INTERNAL_ROLES)
+
+
+def _ensure_submission_access(db: Session, actor: User, submission: Submission) -> None:
+    if not _submission_visible_to(db, actor, submission):
         raise forbidden("You can only access your own submissions.")
 
 
+def _ensure_submission_write_access(actor: User, submission: Submission) -> None:
+    if submission.user_id != actor.id:
+        raise forbidden("You can only modify your own submissions.")
+
+
 def _ensure_attachment_access(
-    auth: ClientAuth,
     db: Session,
+    actor: User,
     attachment: Attachment,
 ) -> None:
-    if auth.kind == "service":
-        return
-    if auth.user is None:
-        raise forbidden("You can only access your own evidence.")
     if attachment.submission_id is not None:
         submission = db.get(Submission, attachment.submission_id)
-        if submission is not None and submission.user_id == auth.user.id:
+        if submission is not None and _submission_visible_to(db, actor, submission):
             return
     if attachment.ticket_id is not None:
         ticket = db.get(Ticket, attachment.ticket_id)
         if ticket is not None:
-            if ticket.visitor_user_id == auth.user.id:
+            if ticket.visitor_user_id == actor.id:
                 return
-            roles = set(identity.role_codes(db, auth.user.id))
+            roles = actor_roles(db, actor)
+            if RoleCode.SYSTEM_ADMIN.value in roles:
+                return
             if roles & TICKET_APPROVER_ROLES:
-                if ticket.manager_user_id == auth.user.id:
+                if ticket.manager_user_id == actor.id:
                     return
                 if ticket.visitor_user_id in identity.team_user_ids_for_manager(
-                    db, auth.user.id
+                    db, actor.id
                 ):
                     return
+    if actor_roles(db, actor) & INVENTORY_ROLES:
+        referenced = db.scalar(
+            select(InventoryTransaction.id)
+            .where(InventoryTransaction.evidence_attachment_id == attachment.id)
+            .limit(1)
+        )
+        if referenced is not None:
+            return
     raise forbidden("You can only access your own evidence.")
 
 
@@ -70,17 +95,23 @@ def _ensure_attachment_access(
 def create_submission(
     payload: SubmissionCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    if auth.kind == "user":
-        try:
-            sender = identity.normalize_phone(payload.sender_phone)
-        except ValueError:
-            sender = None
-        if sender and sender != auth.phone:
-            raise forbidden("The sender must match the signed-in user.")
+    # The sender is the acting user: a user JWT must match it, and a
+    # service/workload caller must name a real active user (body phone or
+    # actor headers, which must agree). An unregistered sender falls through
+    # to the service layer's 409 USER_NOT_REGISTERED contract.
+    try:
+        resolve_actor(request, db, payload.sender_phone)
+    except AppError as exc:
+        has_actor_header = any(
+            request.headers.get(name)
+            for name in ("X-Actor-Id", "X-Actor-Phone", "X-User-Token")
+        )
+        if not (exc.code == "ACTOR_NOT_FOUND" and not has_actor_header):
+            raise
 
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
@@ -117,11 +148,12 @@ def create_submission(
 @router.get("/{submission_id}", response_model=SubmissionOut)
 def get_submission(
     submission_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     submission = submission_service.get(db, submission_id)
-    _ensure_submission_access(auth, submission)
+    assert auth.user is not None
+    _ensure_submission_access(db, auth.user, submission)
     return submission_service.serialize(submission)
 
 
@@ -130,11 +162,12 @@ def patch_submission(
     submission_id: uuid.UUID,
     payload: SubmissionPatch,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     replay = idempotency.get_replay(
@@ -144,7 +177,7 @@ def patch_submission(
         return idempotency.replay_response(replay)
 
     submission = submission_service.get(db, submission_id)
-    _ensure_submission_access(auth, submission)
+    _ensure_submission_write_access(actor, submission)
     submission = submission_service.patch(
         db,
         submission,
@@ -170,11 +203,12 @@ def patch_submission(
 @router.get("/{submission_id}/attachments", response_model=list[AttachmentOut])
 def list_submission_attachments(
     submission_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     submission = submission_service.get(db, submission_id)
-    _ensure_submission_access(auth, submission)
+    assert auth.user is not None
+    _ensure_submission_access(db, auth.user, submission)
     attachments = submission_service.list_attachments(db, submission_id)
     return [submission_service.serialize_attachment(item) for item in attachments]
 
@@ -185,13 +219,14 @@ async def upload_attachment(
     request: Request,
     kind: AttachmentKind = Form(...),
     file: UploadFile = File(...),
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     submission = submission_service.get(db, submission_id)
-    _ensure_submission_access(auth, submission)
+    _ensure_submission_write_access(actor, submission)
 
     content = await read_upload_limited(file, settings.ocr_max_bytes)
     sha = hashlib.sha256(content).hexdigest()
@@ -237,11 +272,12 @@ async def extract_submission(
     submission_id: uuid.UUID,
     request: Request,
     extract_request: CentreExtractRequest | None = None,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     extract_request = extract_request or CentreExtractRequest()
     key = idempotency.idempotency_key(request)
     body = {"submission_id": str(submission_id), **extract_request.model_dump(mode="json")}
@@ -252,7 +288,7 @@ async def extract_submission(
         return idempotency.replay_response(replay)
 
     submission = submission_service.get(db, submission_id)
-    _ensure_submission_access(auth, submission)
+    _ensure_submission_write_access(actor, submission)
     result = await extraction_service.extract(
         db,
         submission,
@@ -282,13 +318,14 @@ async def extract_submission(
 @attachments_router.get("/{attachment_id}", response_model=AttachmentOut)
 def get_attachment(
     attachment_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:
         raise not_found("Attachment")
-    _ensure_attachment_access(auth, db, attachment)
+    assert auth.user is not None
+    _ensure_attachment_access(db, auth.user, attachment)
     return submission_service.serialize_attachment(attachment)
 
 
@@ -296,12 +333,20 @@ def get_attachment(
 def get_attachment_content(
     attachment_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     attachment = db.get(Attachment, attachment_id)
     if attachment is None:
         raise not_found("Attachment")
-    _ensure_attachment_access(auth, db, attachment)
+    assert auth.user is not None
+    _ensure_attachment_access(db, auth.user, attachment)
     content = request.app.state.storage.read(attachment.storage_key)
-    return Response(content=content, media_type=attachment.mime)
+    return Response(
+        content=content,
+        media_type=attachment.mime,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

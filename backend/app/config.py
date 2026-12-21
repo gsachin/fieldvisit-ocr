@@ -199,6 +199,17 @@ class Settings(BaseSettings):
     # D-03 freeze conditions are evidenced; families stay blocked until then).
     commercial_events_enabled: bool = False
 
+    # MW-10 / DEC-08: approval reminder/escalation SLA in organisation
+    # business hours (Mon–Fri 09:00–18:00 org timezone by default).
+    org_timezone: str = "Asia/Kolkata"
+    inventory_business_day_start: int = 9
+    inventory_business_day_end: int = 18
+    inventory_business_days: str = "mon,tue,wed,thu,fri"
+    inventory_approval_reminder_hours: int = 4
+    inventory_approval_escalation_hours: int = 24
+    # MW-11 / DEC-07: audit log retention (documented; purge job out of scope).
+    audit_retention_years: int = 7
+
     ocr_provider: str = "passthrough"
     ocr_max_bytes: int = 10_485_760
     ocr_languages: str = "en,hi,mr"

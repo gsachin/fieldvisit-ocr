@@ -12,8 +12,11 @@ from app.api.deps import (
     APPROVER_ROLES,
     TICKET_APPROVER_ROLES,
     ClientAuth,
-    require_client,
-    resolve_actor,
+    actor_roles,
+    require_actor,
+    require_approval_admin,
+    require_finance_reader,
+    require_ticket_approver,
 )
 from app.api.errors import AppError, conflict, forbidden
 from app.api_schemas.commercial import (
@@ -48,7 +51,7 @@ from app.api_schemas.commercial import (
     ReleaseCreate,
     ReleaseReverseRequest,
 )
-from app.db.models import Ticket
+from app.db.models import Ticket, User
 from app.db.models.enums import RoleCode, TicketStatus
 from app.db.session import get_db
 from app.services import audit
@@ -64,40 +67,25 @@ RELEASABLE_STATUSES = {
 }
 
 
-def _ensure_view(db: Session, auth: ClientAuth, ticket: Ticket) -> None:
-    if auth.kind == "service":
-        return
-    assert auth.user is not None
-    roles = set(identity.role_codes(db, auth.user.id))
+def _ensure_view(db: Session, actor: User, ticket: Ticket) -> None:
+    roles = actor_roles(db, actor)
     ticket_service.ensure_can_view(
         ticket,
-        actor=auth.user,
+        actor=actor,
         is_approver=bool(roles & TICKET_APPROVER_ROLES),
         is_admin=RoleCode.SYSTEM_ADMIN.value in roles,
-        team_user_ids=identity.team_user_ids_for_manager(db, auth.user.id),
+        team_user_ids=identity.team_user_ids_for_manager(db, actor.id),
     )
 
 
-def _ensure_update(db: Session, auth: ClientAuth, ticket: Ticket) -> None:
-    if auth.kind == "service":
-        return
-    assert auth.user is not None
-    roles = set(identity.role_codes(db, auth.user.id))
+def _ensure_update(db: Session, actor: User, ticket: Ticket) -> None:
+    roles = actor_roles(db, actor)
     ticket_service.ensure_can_update(
         ticket,
-        actor=auth.user,
+        actor=actor,
         is_approver=bool(roles & TICKET_APPROVER_ROLES),
         is_admin=RoleCode.SYSTEM_ADMIN.value in roles,
     )
-
-
-def _ensure_approver(db: Session, auth: ClientAuth, actor) -> None:
-    """Mirror the legacy commercial-release rule: user tokens need an
-    approval role; the service/workload path is already authenticated."""
-    if auth.kind == "user":
-        roles = set(identity.role_codes(db, actor.id))
-        if not (roles & TICKET_APPROVER_ROLES) and RoleCode.SYSTEM_ADMIN.value not in roles:
-            raise forbidden("This action requires a ticket-approval role.")
 
 
 def _replay(db: Session, request: Request, scope: str, body: dict):
@@ -125,11 +113,12 @@ def record_commercial_release(
     ticket_id: uuid.UUID,
     payload: CommercialReleaseCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_ticket_approver),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    reviewer = resolve_actor(request, db)
+    assert auth.user is not None
+    reviewer = auth.user
     ticket = ticket_service.get_ticket(db, ticket_id)
     if ticket.status not in RELEASABLE_STATUSES:
         raise conflict(
@@ -137,11 +126,6 @@ def record_commercial_release(
             "A commercial release requires an approved or in-progress ticket.",
             allowed_actions=["view_ticket"],
         )
-
-    if auth.kind == "user":
-        roles = set(identity.role_codes(db, reviewer.id))
-        if not (roles & TICKET_APPROVER_ROLES) and RoleCode.SYSTEM_ADMIN.value not in roles:
-            raise forbidden("This action requires a ticket-approval role.")
 
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
@@ -179,13 +163,14 @@ def record_commercial_release(
 def create_quotation(
     payload: QuotationCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     ticket = ticket_service.get_ticket(db, payload.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = payload.model_dump(mode="json")
     replay, key = _replay(db, request, "quotations.create", body)
     if replay is not None:
@@ -203,16 +188,14 @@ def create_quotation(
 def get_quotation(
     quotation_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_view(db, auth, ticket)
-    try:
-        actor = resolve_actor(request, db)
-    except Exception:
-        actor = None
+    assert auth.user is not None
+    actor = auth.user
+    _ensure_view(db, actor, ticket)
     if commercial_service._refresh_expiry(
         db, row, actor=actor, request_id=getattr(request.state, "request_id", None)
     ):
@@ -226,14 +209,15 @@ def update_quotation(
     quotation_id: uuid.UUID,
     payload: QuotationUpdate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = payload.model_dump(mode="json")
     replay, key = _replay(db, request, "quotations.update", {"id": str(quotation_id), **body})
     if replay is not None:
@@ -251,14 +235,15 @@ def update_quotation(
 def issue_quotation(
     quotation_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = {"id": str(quotation_id)}
     replay, key = _replay(db, request, "quotations.issue", body)
     if replay is not None:
@@ -284,13 +269,14 @@ def issue_quotation(
 def accept_quotation(
     quotation_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = {"id": str(quotation_id)}
     replay, key = _replay(db, request, "quotations.accept", body)
     if replay is not None:
@@ -308,13 +294,14 @@ def reject_quotation(
     quotation_id: uuid.UUID,
     payload: QuotationStatusRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = {"id": str(quotation_id), **payload.model_dump(mode="json")}
     replay, key = _replay(db, request, "quotations.reject", body)
     if replay is not None:
@@ -332,14 +319,15 @@ def reject_quotation(
 def amend_quotation(
     quotation_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = {"id": str(quotation_id)}
     replay, key = _replay(db, request, "quotations.amend", body)
     if replay is not None:
@@ -360,13 +348,14 @@ def amend_quotation(
 def create_purchase_order(
     payload: PurchaseOrderCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     quotation = commercial_service.get_quotation(db, payload.quotation_id)
     ticket = ticket_service.get_ticket(db, quotation.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = payload.model_dump(mode="json")
     replay, key = _replay(db, request, "purchase_orders.create", body)
     if replay is not None:
@@ -382,13 +371,14 @@ def create_purchase_order(
 @router.get("/purchase-orders/{po_id}", response_model=PurchaseOrderOut)
 def get_purchase_order(
     po_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     row = commercial_service.get_purchase_order(db, po_id)
     quotation = commercial_service.get_quotation(db, row.quotation_id)
     ticket = ticket_service.get_ticket(db, quotation.ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     return commercial_service.serialize_purchase_order(row, quotation)
 
 
@@ -397,14 +387,15 @@ def update_purchase_order(
     po_id: uuid.UUID,
     payload: PurchaseOrderUpdate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_purchase_order(db, po_id)
     quotation = commercial_service.get_quotation(db, row.quotation_id)
     ticket = ticket_service.get_ticket(db, quotation.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = {"id": str(po_id), **payload.model_dump(mode="json")}
     replay, key = _replay(db, request, "purchase_orders.update", body)
     if replay is not None:
@@ -422,12 +413,12 @@ def approve_purchase_order(
     po_id: uuid.UUID,
     payload: PurchaseOrderApproveRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_ticket_approver),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
-    _ensure_approver(db, auth, actor)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_purchase_order(db, po_id)
     body = {"id": str(po_id), **payload.model_dump(mode="json")}
     replay, key = _replay(db, request, "purchase_orders.approve", body)
@@ -451,11 +442,11 @@ def approve_purchase_order(
 def create_releases(
     payload: ReleaseCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_ticket_approver),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
-    _ensure_approver(db, auth, actor)
+    assert auth.user is not None
+    actor = auth.user
     body = payload.model_dump(mode="json")
     replay, key = _replay(db, request, "releases.create", body)
     if replay is not None:
@@ -476,14 +467,15 @@ def generate_quotation_pdf(
     quotation_id: uuid.UUID,
     payload: QuotationPdfGenerateRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = {"id": str(quotation_id), **payload.model_dump(mode="json")}
     replay, key = _replay(db, request, "quotations.pdf_generate", body)
     if replay is not None:
@@ -501,13 +493,14 @@ def generate_quotation_pdf(
 def download_quotation_pdf(
     quotation_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     target = commercial_service.pdf_download(db, row, settings)
     if target[0] == "redirect":
         return RedirectResponse(url=target[1], status_code=307)
@@ -515,7 +508,11 @@ def download_quotation_pdf(
     return Response(
         content=content,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
@@ -524,14 +521,15 @@ def send_quotation(
     quotation_id: uuid.UUID,
     payload: QuotationSendRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_update(db, auth, ticket)
+    _ensure_update(db, actor, ticket)
     body = {"id": str(quotation_id), **payload.model_dump(mode="json")}
     replay, key = _replay(db, request, "quotations.send", body)
     if replay is not None:
@@ -552,12 +550,13 @@ def send_quotation(
 @router.get("/quotations/{quotation_id}/deliveries", response_model=CommercialDeliveryEventList)
 def list_quotation_deliveries(
     quotation_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     rows = commercial_service.list_deliveries(db, quotation_id)
     return {"items": [commercial_service.serialize_delivery_event(r) for r in rows]}
 
@@ -568,7 +567,7 @@ _PO_STATUSES = {"draft", "approved", "rejected"}
 
 @router.get("/commercial/register", response_model=CommercialRegisterList)
 def commercial_register(
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     ticket_id: uuid.UUID | None = Query(default=None),
     centre_id: uuid.UUID | None = Query(default=None),
@@ -595,15 +594,12 @@ def commercial_register(
             title="Validation failed",
             fields=[{"field": "po_status", "message": "Use a known PO status."}],
         )
-    if auth.kind == "service":
-        actor, is_approver, is_admin, team_ids = None, True, True, None
-    else:
-        assert auth.user is not None
-        roles = set(identity.role_codes(db, auth.user.id))
-        actor = auth.user
-        is_approver = bool(roles & TICKET_APPROVER_ROLES)
-        is_admin = RoleCode.SYSTEM_ADMIN.value in roles
-        team_ids = identity.team_user_ids_for_manager(db, auth.user.id)
+    assert auth.user is not None
+    actor = auth.user
+    roles = actor_roles(db, actor)
+    is_approver = bool(roles & TICKET_APPROVER_ROLES)
+    is_admin = RoleCode.SYSTEM_ADMIN.value in roles
+    team_ids = identity.team_user_ids_for_manager(db, actor.id)
     items, next_cursor = commercial_service.list_commercial_register(
         db,
         actor=actor,
@@ -629,32 +625,10 @@ def commercial_register(
 # --- MOD-07 Phase 0: finance handoff export + outbox report ----------------
 
 
-def _ensure_finance_reader(db: Session, auth: ClientAuth, request: Request):
-    """Finance exports expose GSTINs and amounts across all tickets, so
-    they are gated to manager/admin roles (or a pure workload caller with
-    no end-user actor — the Phase 1 ERP-CONN automation path). When an
-    end-user actor is resolvable (user token, or present-both BFF), the
-    role gate applies to that actor."""
-    if auth.kind == "user":
-        assert auth.user is not None
-        actor = auth.user
-    else:
-        try:
-            actor = resolve_actor(request, db)
-        except AppError as exc:
-            if exc.code == "ACTOR_REQUIRED":
-                return None
-            raise
-    roles = set(identity.role_codes(db, actor.id))
-    if not (roles & APPROVER_ROLES):
-        raise forbidden("Finance exports require a manager or admin role.")
-    return actor
-
-
 @router.get("/commercial/finance-export", response_model=FinanceExportOut)
 def finance_export(
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_finance_reader),
     db: Session = Depends(get_db),
     from_date: date | None = Query(default=None, alias="from"),
     to_date: date | None = Query(default=None, alias="to"),
@@ -672,7 +646,8 @@ def finance_export(
             title="Validation failed",
             fields=[{"field": "from", "message": "from must be on or before to."}],
         )
-    actor = _ensure_finance_reader(db, auth, request)
+    assert auth.user is not None
+    actor = auth.user
     export = commercial_service.build_finance_export(
         db, from_date=from_date, to_date=to_date
     )
@@ -699,7 +674,11 @@ def finance_export(
         return Response(
             content=content,
             media_type="text/csv",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
         )
     return export
 
@@ -707,10 +686,9 @@ def finance_export(
 @router.get("/commercial/outbox-report", response_model=CommercialOutboxReportOut)
 def commercial_outbox_report(
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_finance_reader),
     db: Session = Depends(get_db),
 ):
-    _ensure_finance_reader(db, auth, request)
     settings = request.app.state.settings
     return commercial_service.commercial_outbox_report(db, settings=settings)
 
@@ -722,47 +700,31 @@ def _actor_roles(db: Session, actor) -> set[str]:
     return set(identity.role_codes(db, actor.id))
 
 
-def _ensure_admin(db: Session, auth: ClientAuth, actor) -> None:
-    if auth.kind == "user":
-        roles = _actor_roles(db, actor)
-        if not (roles & {"master_data_admin", "system_admin"}):
-            raise forbidden("Approval rule administration requires an admin role.")
-
-
 @router.get("/commercial/approval-inbox", response_model=ApprovalInboxList)
 def list_approval_inbox(
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
 ):
     """Sequence-ready approval steps the caller can decide now.
 
-    Mirrors the register's actor scoping: a resolvable end user only
-    sees steps for their roles/delegations (never their own documents);
-    a pure workload caller sees every sequence-ready pending step.
+    Mirrors the register's actor scoping: only steps for the resolved
+    actor's roles/delegations are returned, never their own documents.
     """
-    if auth.kind == "user":
-        assert auth.user is not None
-        actor = auth.user
-    else:
-        try:
-            actor = resolve_actor(request, db)
-        except AppError as exc:
-            if exc.code != "ACTOR_REQUIRED":
-                raise
-            actor = None
-    actor_roles = set(identity.role_codes(db, actor.id)) if actor else set()
+    assert auth.user is not None
+    actor = auth.user
+    caller_roles = actor_roles(db, actor)
     items, next_cursor = commercial_service.list_approval_inbox(
-        db, actor=actor, actor_roles=actor_roles, limit=limit, cursor=cursor
+        db, actor=actor, actor_roles=caller_roles, limit=limit, cursor=cursor
     )
     return {"items": items, "next_cursor": next_cursor}
 
 
 @router.get("/approval-rules", response_model=list[ApprovalRuleOut])
 def list_approval_rules(
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     scope: str | None = Query(default=None),
     active_only: bool = Query(default=False),
@@ -775,11 +737,11 @@ def list_approval_rules(
 def create_approval_rule(
     payload: ApprovalRuleCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_approval_admin),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
-    _ensure_admin(db, auth, actor)
+    assert auth.user is not None
+    actor = auth.user
     body = payload.model_dump(mode="json")
     replay, key = _replay(db, request, "approval_rules.create", body)
     if replay is not None:
@@ -797,11 +759,11 @@ def update_approval_rule(
     rule_id: uuid.UUID,
     payload: ApprovalRuleUpdate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_approval_admin),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
-    _ensure_admin(db, auth, actor)
+    assert auth.user is not None
+    actor = auth.user
     body = {"id": str(rule_id), **payload.model_dump(mode="json")}
     replay, key = _replay(db, request, "approval_rules.update", body)
     if replay is not None:
@@ -819,10 +781,11 @@ def update_approval_rule(
 def create_approval_delegation(
     payload: ApprovalDelegationCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     body = payload.model_dump(mode="json")
     replay, key = _replay(db, request, "approval_delegations.create", body)
     if replay is not None:
@@ -845,10 +808,11 @@ def create_approval_delegation(
 @router.get("/approval-delegations", response_model=list[ApprovalDelegationOut])
 def list_approval_delegations(
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     rows = commercial_service.list_delegations(db, actor)
     return [commercial_service.serialize_delegation(r) for r in rows]
 
@@ -858,10 +822,11 @@ def decide_approval(
     decision_id: uuid.UUID,
     payload: ApprovalDecisionRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     body = {"id": str(decision_id), **payload.model_dump(mode="json")}
     replay, key = _replay(db, request, "approval_decisions.decide", body)
     if replay is not None:
@@ -890,25 +855,27 @@ def _chain_response(db: Session, entity_type: str, entity_id: uuid.UUID) -> dict
 @router.get("/quotations/{quotation_id}/approvals", response_model=ApprovalChainOut)
 def get_quotation_approvals(
     quotation_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     return _chain_response(db, "quotation", quotation_id)
 
 
 @router.get("/purchase-orders/{po_id}/approvals", response_model=ApprovalChainOut)
 def get_purchase_order_approvals(
     po_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     row = commercial_service.get_purchase_order(db, po_id)
     quotation = commercial_service.get_quotation(db, row.quotation_id)
     ticket = ticket_service.get_ticket(db, quotation.ticket_id)
-    _ensure_view(db, auth, ticket)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
     return _chain_response(db, "purchase_order", po_id)
 
 
@@ -917,11 +884,11 @@ def reverse_release(
     release_id: uuid.UUID,
     payload: ReleaseReverseRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_ticket_approver),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
-    _ensure_approver(db, auth, actor)
+    assert auth.user is not None
+    actor = auth.user
     body = {"id": str(release_id), **payload.model_dump(mode="json")}
     replay, key = _replay(db, request, "releases.reverse", body)
     if replay is not None:

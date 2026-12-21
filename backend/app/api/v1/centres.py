@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from app.api import idempotency
 from app.api.deps import (
     ClientAuth,
-    require_approver_or_service,
+    require_actor,
+    require_approver,
     require_client,
     resolve_actor,
 )
@@ -35,7 +36,12 @@ router = APIRouter(prefix="/centres", tags=["centres"])
 
 
 @router.post("/match", response_model=MatchResponse)
-def match_centres(payload: MatchRequest, request: Request, db: Session = Depends(get_db)):
+def match_centres(
+    payload: MatchRequest,
+    request: Request,
+    _auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+):
     settings = request.app.state.settings
     candidates = matching.find_candidates(
         db,
@@ -50,6 +56,7 @@ def match_centres(payload: MatchRequest, request: Request, db: Session = Depends
 def create_proposal(
     payload: ProposalCreate,
     request: Request,
+    _auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -85,6 +92,7 @@ def create_proposal(
 
 @router.get("", response_model=CentreList)
 def list_centres(
+    _auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     q: str | None = Query(default=None, max_length=200),
     district: str | None = Query(default=None, max_length=120),
@@ -115,7 +123,11 @@ def list_centres(
 
 
 @router.get("/{centre_id}", response_model=CentreOut)
-def get_centre(centre_id: uuid.UUID, db: Session = Depends(get_db)):
+def get_centre(
+    centre_id: uuid.UUID,
+    _auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+):
     centre = centre_service.get_centre(db, centre_id)
     return centre_service.serialize_centre(centre)
 
@@ -125,6 +137,7 @@ def create_change_request(
     centre_id: uuid.UUID,
     payload: UpdateRequestCreate,
     request: Request,
+    _auth: ClientAuth = Depends(require_client),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -187,12 +200,13 @@ def issue_contact_verification(
     centre_id: uuid.UUID,
     payload: ContactVerificationIssue,
     request: Request,
-    auth: ClientAuth = Depends(require_approver_or_service),
+    auth: ClientAuth = Depends(require_approver),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     centre = centre_service.get_centre(db, centre_id)
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     _rate_limited(request, centre_id)
     record, code = contact_service.issue(
         db,
@@ -215,12 +229,13 @@ def verify_contact(
     centre_id: uuid.UUID,
     payload: ContactVerificationVerify,
     request: Request,
-    auth: ClientAuth = Depends(require_approver_or_service),
+    auth: ClientAuth = Depends(require_approver),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
     centre = centre_service.get_centre(db, centre_id)
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     contact_service.verify(
         db,
         centre,
@@ -238,7 +253,7 @@ def verify_contact(
 )
 def get_contact_verification(
     centre_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     centre = centre_service.get_centre(db, centre_id)

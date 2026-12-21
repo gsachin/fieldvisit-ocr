@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { homeRouteForRoles } from "@/domain/access";
 import { ApiError, apiPost } from "@/infrastructure/api";
 import { SESSION_COOKIE } from "@/infrastructure/auth";
 import {
@@ -53,7 +54,7 @@ export async function loginAction(formData: FormData) {
     data.access_token,
     sessionCookieOptions(Math.min(data.expires_in, SESSION_ABSOLUTE_SECONDS)),
   );
-  redirect("/queue");
+  redirect(homeRouteForRoles(data.user.roles));
 }
 
 export async function oidcLoginAction() {

@@ -1,8 +1,9 @@
+import { ProjectionHealthPanel } from "@/components/ProjectionHealthPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import { SYSTEM_ADMIN_ROLES, requireRole } from "@/infrastructure/auth";
-import type { AdminConfig } from "@/domain/types";
+import type { AdminConfig, AvailabilityList } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,25 @@ export default async function ConfigPage() {
   } catch (err) {
     error =
       err instanceof Error ? err.message : "The configuration could not load.";
+  }
+
+  // MW-15: read-only status metadata from availability; no automatic drift
+  // check on page load (the admin explicitly runs a check).
+  let projectionMeta: {
+    projection_status: "in_sync" | "stale" | "unknown";
+    projection_checked_at: string | null;
+  } = { projection_status: "unknown", projection_checked_at: null };
+  try {
+    const availability = await apiGet<AvailabilityList>(
+      "/v1/inventory/availability?limit=1",
+      session.phone,
+    );
+    projectionMeta = {
+      projection_status: availability.projection_status ?? "unknown",
+      projection_checked_at: availability.projection_checked_at ?? null,
+    };
+  } catch {
+    projectionMeta = { projection_status: "unknown", projection_checked_at: null };
   }
 
   return (
@@ -36,6 +56,8 @@ export default async function ConfigPage() {
         deployment environment and the reviewed template registry. Runtime
         editing is not enabled in this release.
       </div>
+
+      <ProjectionHealthPanel initial={projectionMeta} />
 
       {config ? (
         <>

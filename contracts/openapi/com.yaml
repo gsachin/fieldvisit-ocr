@@ -25,7 +25,7 @@ info:
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
   x-anita-planned-surface: []
-  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
+  x-anita-source-sha256: ac1e5fa22d0c866fe964482a26faf7189b29383ca720b96d912fbc5ecfd94bbe
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:
@@ -200,11 +200,9 @@ paths:
       description: 'Sequence-ready approval steps the caller can decide now.
 
 
-        Mirrors the register''s actor scoping: a resolvable end user only
+        Mirrors the register''s actor scoping: only steps for the resolved
 
-        sees steps for their roles/delegations (never their own documents);
-
-        a pure workload caller sees every sequence-ready pending step.'
+        actor''s roles/delegations are returned, never their own documents.'
       operationId: list_approval_inbox_v1_commercial_approval_inbox_get
       parameters:
       - in: query

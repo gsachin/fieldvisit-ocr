@@ -167,10 +167,12 @@ def test_password_login_disabled_in_oidc_mode(client, headers, approved_centre):
 
 
 def test_present_both_workload_plus_oidc_token_derives_actor(
-    client, headers, approved_centre
+    client, headers, approved_centre, grant_role
 ):
     """Phase 1 present-both: workload Authorization + X-User-Token."""
     from app.security.workload import WorkloadIdentityVerifier
+
+    grant_role(FIELD_PHONE, "inventory_user")
 
     jwk, pem = _rsa_jwk("kid-1")
     _oidc_mode(client, jwk)

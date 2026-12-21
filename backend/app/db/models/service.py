@@ -92,6 +92,14 @@ class Ticket(TimestampMixin, Base):
         default=ApprovalState.NOT_REQUIRED,
         nullable=False,
     )
+    # MW-02 / DEC-04: customer-billable consumption requires a parts release;
+    # warranty/contract/internal tickets are non-billable for the gate.
+    billing_mode: Mapped[str] = mapped_column(
+        String(30),
+        default="customer_billable",
+        server_default="customer_billable",
+        nullable=False,
+    )
     manager_user_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )

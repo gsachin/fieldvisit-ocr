@@ -1,11 +1,21 @@
 import { SignJWT } from "jose";
 import { cookies } from "next/headers";
 
-import { IDP_TOKEN_COOKIE } from "@/infrastructure/oidc";
+import {
+  buildBffIdentityHeaders,
+  resolveBffIdentityMode,
+} from "./bff-identity";
+import { IDP_TOKEN_COOKIE } from "./oidc";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://127.0.0.1:8010";
 const SERVICE_API_KEY = process.env.SERVICE_API_KEY ?? "";
-const BFF_IDENTITY_MODE = process.env.BFF_IDENTITY_MODE ?? "service_key";
+const BFF_IDENTITY_MODE = resolveBffIdentityMode(process.env.BFF_IDENTITY_MODE);
+if (BFF_IDENTITY_MODE === "service_key" && process.env.NODE_ENV !== "test") {
+  // Explicit local-dev fallback; production config refuses service_key.
+  console.warn(
+    "[bff] BFF_IDENTITY_MODE=service_key is a local-dev fallback. Use workload_identity in deployed environments.",
+  );
+}
 const WORKLOAD_IDENTITY_SECRET = process.env.WORKLOAD_IDENTITY_SECRET ?? "";
 const WORKLOAD_IDENTITY_ISSUER = process.env.WORKLOAD_IDENTITY_ISSUER ?? "anita-bff";
 const WORKLOAD_IDENTITY_AUDIENCE = process.env.WORKLOAD_IDENTITY_AUDIENCE ?? "anita-api";
@@ -114,6 +124,45 @@ export class ApiError extends Error {
   }
 }
 
+const SESSION_AUTH_CODES = new Set([
+  "SESSION_INVALID",
+  "ACTOR_REQUIRED",
+  "UNAUTHORIZED",
+]);
+
+const ROLE_DENIED_DETAILS: Record<string, string> = {
+  "This action requires an approval role.":
+    "Your role does not allow this action. Ask an administrator if you need access.",
+  "This action requires a ticket-approval role.":
+    "Your role does not allow this action. Ask an administrator if you need access.",
+  "This action requires an inventory or master-data role.":
+    "Your role does not allow this action. Ask an administrator if you need access.",
+  "This action requires a master-data or system-admin role.":
+    "Your role does not allow this action. Ask an administrator if you need access.",
+  "This action requires the system-admin role.":
+    "Your role does not allow this action. Ask an administrator if you need access.",
+};
+
+// UX-03: explain what happened and what to do instead of surfacing raw
+// authorization codes. The ApiError code is preserved for action handlers.
+function friendlyErrorMessage(
+  status: number,
+  code: string,
+  detail: string,
+): string {
+  if (SESSION_AUTH_CODES.has(code)) {
+    return "Your session has expired or could not be verified. Sign in again to continue.";
+  }
+  if (status === 403) {
+    if (detail.toLowerCase().includes("not active")) {
+      return "Your account is no longer active. Contact an administrator.";
+    }
+    const mapped = ROLE_DENIED_DETAILS[detail];
+    if (mapped) return mapped;
+  }
+  return detail;
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   try {
     const body = (await response.json()) as {
@@ -121,10 +170,12 @@ async function toApiError(response: Response): Promise<ApiError> {
       code?: string;
       fields?: { field: string; message: string }[];
     };
+    const code = body.code ?? "API_ERROR";
+    const detail = body.detail ?? `Request failed with status ${response.status}.`;
     return new ApiError(
-      body.detail ?? `Request failed with status ${response.status}.`,
+      friendlyErrorMessage(response.status, code, detail),
       response.status,
-      body.code ?? "API_ERROR",
+      code,
       body.fields ?? [],
     );
   } catch {
@@ -136,20 +187,24 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 async function headers(actorId?: string, json = false): Promise<HeadersInit> {
-  const result: Record<string, string> = {
-    Accept: "application/json",
-  };
+  let workload: string | undefined;
+  let idpToken: string | undefined;
   if (BFF_IDENTITY_MODE === "workload_identity") {
-    result.Authorization = `Bearer ${await workloadToken()}`;
-    if (actorId) result["X-Actor-Id"] = actorId;
+    workload = await workloadToken();
     // Present-both (ADR-003 Phase 1): forward the signed-in user's IdP
     // access token so the backend derives the actor from verified claims.
-    const idpToken = (await cookies()).get(IDP_TOKEN_COOKIE)?.value;
-    if (idpToken) result["X-User-Token"] = idpToken;
-  } else {
-    result["X-Service-Key"] = SERVICE_API_KEY;
-    if (actorId) result["X-Actor-Phone"] = actorId;
+    idpToken = (await cookies()).get(IDP_TOKEN_COOKIE)?.value;
   }
+  const result: Record<string, string> = {
+    Accept: "application/json",
+    ...buildBffIdentityHeaders({
+      mode: BFF_IDENTITY_MODE,
+      actorId,
+      workloadToken: workload,
+      serviceKey: SERVICE_API_KEY,
+      idpToken,
+    }),
+  };
   if (json) result["Content-Type"] = "application/json";
   return result;
 }
@@ -210,6 +265,21 @@ export async function apiPatch<T>(
   });
 }
 
+export async function apiPut<T>(
+  path: string,
+  body: unknown,
+  actorId?: string,
+  idempotencyKey?: string,
+): Promise<T> {
+  const extra: Record<string, string> = {};
+  if (idempotencyKey) extra["Idempotency-Key"] = idempotencyKey;
+  return request<T>(path, {
+    method: "PUT",
+    headers: { ...(await headers(actorId, true)), ...extra },
+    body: JSON.stringify(body),
+  });
+}
+
 export async function apiDelete<T = void>(
   path: string,
   actorId?: string,
@@ -223,9 +293,12 @@ export async function apiDelete<T = void>(
   });
 }
 
-export async function fetchAttachmentContent(id: string): Promise<Response> {
+export async function fetchAttachmentContent(
+  id: string,
+  actorId?: string,
+): Promise<Response> {
   const response = await fetch(`${API_BASE_URL}/v1/attachments/${id}/content`, {
-    headers: await headers(),
+    headers: await headers(actorId),
     cache: "no-store",
   });
   if (!response.ok) throw await toApiError(response);
@@ -244,8 +317,11 @@ export async function fetchBinaryFile(
   return response;
 }
 
-export async function fetchServiceReportFile(path: string): Promise<Response> {
-  return fetchBinaryFile(path);
+export async function fetchServiceReportFile(
+  path: string,
+  actorId?: string,
+): Promise<Response> {
+  return fetchBinaryFile(path, actorId);
 }
 
 async function uploadForm<T>(

@@ -1,0 +1,285 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import type { StockCountSession } from "@/domain/types";
+import { ApiError, apiPatch, apiPost } from "@/infrastructure/api";
+import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
+import {
+  INITIAL_CYCLE_COUNT_CREATE_STATE,
+  countErrorMapping,
+  validateCancelReason,
+  type CycleCountActionResult,
+  type CycleCountCreateState,
+} from "@/lib/cycle-counts";
+
+function text(formData: FormData, key: string): string {
+  return String(formData.get(key) ?? "").trim();
+}
+
+function failure(error: unknown, fallback: string): CycleCountActionResult {
+  if (error instanceof ApiError) {
+    const mapping = countErrorMapping({
+      code: error.code,
+      message: error.message,
+      fields: error.fields,
+    });
+    return {
+      session: null,
+      error: mapping.message,
+      code: mapping.code,
+      stale: mapping.stale,
+      details: mapping.details,
+    };
+  }
+  return {
+    session: null,
+    error: error instanceof Error && error.message ? error.message : fallback,
+    code: "UNKNOWN",
+    stale: false,
+    details: [],
+  };
+}
+
+function revalidateCountPaths(countId?: string): void {
+  revalidatePath("/inventory");
+  revalidatePath("/inventory/locations");
+  revalidatePath("/inventory/cycle-counts");
+  if (countId) revalidatePath(`/inventory/cycle-counts/${countId}`);
+}
+
+/** MW-20: create (and start) a count session from the setup form. */
+export async function createCountAction(
+  _previous: CycleCountCreateState,
+  formData: FormData,
+): Promise<CycleCountCreateState> {
+  const session = await requireRole(INVENTORY_ROLES);
+  const locationId = text(formData, "location_id");
+  const previousId = text(formData, "previous_count_id");
+  if (!locationId && !previousId) {
+    return {
+      ...INITIAL_CYCLE_COUNT_CREATE_STATE,
+      error: "Choose an active stock location.",
+      code: "VALIDATION_FAILED",
+    };
+  }
+  const scopeTypeRaw = text(formData, "scope_type");
+  const scopeType: "all" | "category" | "materials" =
+    scopeTypeRaw === "category" || scopeTypeRaw === "materials"
+      ? scopeTypeRaw
+      : "all";
+  const category = text(formData, "category");
+  const materialIds = formData
+    .getAll("material_ids")
+    .map((value) => String(value).trim())
+    .filter(Boolean);
+  const blindCount = formData.get("blind_count") === "on";
+  const note = text(formData, "note");
+  const payload: Record<string, unknown> = {
+    scope: {
+      type: scopeType,
+      category: scopeType === "category" ? category : null,
+      material_ids: scopeType === "materials" ? materialIds : [],
+    },
+    blind_count: blindCount,
+    note: note || null,
+    start: true,
+  };
+  if (locationId) payload.location_id = locationId;
+  if (previousId) payload.previous_count_id = previousId;
+  let created: StockCountSession;
+  try {
+    created = await apiPost<StockCountSession>(
+      "/v1/inventory/counts",
+      payload,
+      session.phone,
+    );
+  } catch (error) {
+    const result = failure(error, "The count session could not be started.");
+    return {
+      error: result.error,
+      code: result.code,
+      details: result.details,
+    };
+  }
+  revalidateCountPaths(created.id);
+  redirect(`/inventory/cycle-counts/${created.id}`);
+}
+
+export async function startCountAction(
+  countId: string,
+): Promise<CycleCountActionResult> {
+  const session = await requireRole(INVENTORY_ROLES);
+  if (!countId) {
+    return {
+      session: null,
+      error: "The count session was not specified.",
+      code: "VALIDATION_FAILED",
+      stale: false,
+      details: [],
+    };
+  }
+  try {
+    const updated = await apiPost<StockCountSession>(
+      `/v1/inventory/counts/${countId}/start`,
+      {},
+      session.phone,
+    );
+    revalidateCountPaths(countId);
+    return {
+      session: updated,
+      error: null,
+      code: null,
+      stale: false,
+      details: [],
+    };
+  } catch (error) {
+    return failure(error, "The count could not be started.");
+  }
+}
+
+export async function saveCountLineAction(
+  countId: string,
+  lineId: string,
+  countedQuantity: number | null,
+): Promise<CycleCountActionResult> {
+  const session = await requireRole(INVENTORY_ROLES);
+  if (!countId || !lineId) {
+    return {
+      session: null,
+      error: "The count line was not specified.",
+      code: "VALIDATION_FAILED",
+      stale: false,
+      details: [],
+    };
+  }
+  const body =
+    countedQuantity === null
+      ? { counted: false }
+      : { counted_quantity: countedQuantity };
+  try {
+    const updated = await apiPatch<StockCountSession>(
+      `/v1/inventory/counts/${countId}/lines/${lineId}`,
+      body,
+      session.phone,
+    );
+    revalidateCountPaths(countId);
+    return {
+      session: updated,
+      error: null,
+      code: null,
+      stale: false,
+      details: [],
+    };
+  } catch (error) {
+    return failure(error, "The counted quantity could not be saved.");
+  }
+}
+
+export async function submitCountAction(
+  countId: string,
+): Promise<CycleCountActionResult> {
+  const session = await requireRole(INVENTORY_ROLES);
+  if (!countId) {
+    return {
+      session: null,
+      error: "The count session was not specified.",
+      code: "VALIDATION_FAILED",
+      stale: false,
+      details: [],
+    };
+  }
+  try {
+    const updated = await apiPost<StockCountSession>(
+      `/v1/inventory/counts/${countId}/submit`,
+      {},
+      session.phone,
+    );
+    revalidateCountPaths(countId);
+    return {
+      session: updated,
+      error: null,
+      code: null,
+      stale: false,
+      details: [],
+    };
+  } catch (error) {
+    return failure(error, "The count could not be submitted.");
+  }
+}
+
+export async function refreshCountAction(
+  countId: string,
+): Promise<CycleCountActionResult> {
+  const session = await requireRole(INVENTORY_ROLES);
+  if (!countId) {
+    return {
+      session: null,
+      error: "The count session was not specified.",
+      code: "VALIDATION_FAILED",
+      stale: false,
+      details: [],
+    };
+  }
+  try {
+    const updated = await apiPost<StockCountSession>(
+      `/v1/inventory/counts/${countId}/refresh`,
+      {},
+      session.phone,
+    );
+    revalidateCountPaths(countId);
+    return {
+      session: updated,
+      error: null,
+      code: null,
+      stale: false,
+      details: [],
+    };
+  } catch (error) {
+    return failure(error, "The count snapshot could not be refreshed.");
+  }
+}
+
+export async function cancelCountAction(
+  countId: string,
+  reason: string,
+): Promise<CycleCountActionResult> {
+  const session = await requireRole(INVENTORY_ROLES);
+  const reasonError = validateCancelReason(reason);
+  if (!countId) {
+    return {
+      session: null,
+      error: "The count session was not specified.",
+      code: "VALIDATION_FAILED",
+      stale: false,
+      details: [],
+    };
+  }
+  if (reasonError) {
+    return {
+      session: null,
+      error: reasonError,
+      code: "VALIDATION_FAILED",
+      stale: false,
+      details: [],
+    };
+  }
+  try {
+    const updated = await apiPost<StockCountSession>(
+      `/v1/inventory/counts/${countId}/cancel`,
+      { reason: reason.trim() },
+      session.phone,
+    );
+    revalidateCountPaths(countId);
+    return {
+      session: updated,
+      error: null,
+      code: null,
+      stale: false,
+      details: [],
+    };
+  } catch (error) {
+    return failure(error, "The count could not be cancelled.");
+  }
+}

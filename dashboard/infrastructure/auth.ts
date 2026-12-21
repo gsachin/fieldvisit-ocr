@@ -6,42 +6,23 @@ import type { Session } from "../domain/types";
 import { SESSION_COOKIE } from "./session-policy";
 
 export { SESSION_COOKIE } from "./session-policy";
-export const APPROVER_ROLES = [
-  "reporting_manager",
-  "master_data_admin",
-  "system_admin",
-];
-
-export const TICKET_APPROVER_ROLES = [
-  "reporting_manager",
-  "system_admin",
-];
-
-export const INVENTORY_ROLES = [
-  "inventory_user",
-  "master_data_admin",
-  "system_admin",
-];
-
-export const MODEL_REVIEW_ROLES = ["master_data_admin", "system_admin"];
-
-export const MASTER_DATA_ROLES = ["master_data_admin", "system_admin"];
-
-export const SYSTEM_ADMIN_ROLES = ["system_admin"];
-
-export const REPORT_VIEW_ROLES = [
-  "reporting_manager",
-  "master_data_admin",
-  "system_admin",
-  "inventory_user",
-];
-
-export const INTERNAL_ROLES = [
-  ...APPROVER_ROLES,
-  ...TICKET_APPROVER_ROLES,
-  "inventory_user",
-  "website_admin",
-];
+export {
+  APPROVER_ROLES,
+  AUTHENTICATED_ROLES,
+  AUDIT_ROLES,
+  COST_ROLES,
+  INTERNAL_ROLES,
+  INVENTORY_ROLES,
+  MASTER_DATA_ROLES,
+  MODEL_REVIEW_ROLES,
+  OPENING_STOCK_ROLES,
+  OVERRIDE_ROLES,
+  RECEIPT_ROLES,
+  REPORT_VIEW_ROLES,
+  SYSTEM_ADMIN_ROLES,
+  TICKET_APPROVER_ROLES,
+  TRANSFER_ROLES,
+} from "../domain/access";
 
 function secretKey(): Uint8Array {
   // OIDC-minted dashboard sessions are signed with DASHBOARD_SESSION_SECRET;
@@ -82,7 +63,8 @@ export async function requireSession(): Promise<Session> {
 export async function requireRole(allowed: string[]): Promise<Session> {
   const session = await requireSession();
   if (!session.roles.some((role) => allowed.includes(role))) {
-    redirect("/no-access");
+    // Tell /no-access which roles were required so its message names them.
+    redirect(`/no-access?required=${encodeURIComponent(allowed.join(","))}`);
   }
   return session;
 }

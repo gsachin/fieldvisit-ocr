@@ -57,14 +57,34 @@ MESSAGE_TEMPLATES: dict[str, str] = {
         "Anita Medical: an outcome was recorded for ticket {ticket_code}."
     ),
     "material_pending_approval": (
-        "Anita Medical: material {material_code} ({quantity} {unit}) on "
-        "ticket {ticket_code} needs approval."
+        "Anita Medical: material {material_code} ({quantity} {unit})"
+        "{ticket_context}{location_context} needs approval."
+    ),
+    # MW-10: routed approval notifications.
+    "material_approval_reminder": (
+        "Anita Medical: reminder — material {material_code} ({quantity} {unit})"
+        "{ticket_context}{location_context} is still waiting for approval."
+    ),
+    "material_approval_escalation": (
+        "Anita Medical: escalation — material {material_code} ({quantity} {unit})"
+        "{ticket_context}{location_context} has been waiting for approval for "
+        "more than {hours} hours."
+    ),
+    "material_proposal_submitted": (
+        "Anita Medical: your material proposal {material_code} "
+        "({quantity} {unit}){ticket_context} was submitted for approval."
     ),
     "material_approved": (
         "Anita Medical: your material request was approved."
     ),
     "material_rejected": (
-        "Anita Medical: your material request was rejected."
+        "Anita Medical: your material request was rejected: {reason}"
+    ),
+    # MW-07: negative-stock overrides are broadcast to inventory controllers
+    # and system admins (excluding the approving actor and submitter).
+    "material_negative_override": (
+        "Anita Medical: negative stock approved for {material_code} "
+        "({quantity} {unit}) at {location}: {reason}"
     ),
     "centre_proposal_pending": (
         "Anita Medical: your centre change request is pending review."

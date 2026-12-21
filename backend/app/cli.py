@@ -910,20 +910,20 @@ def _rebuild_inventory_balances(args: argparse.Namespace) -> int:
         material_id = uuid.UUID(args.material_id) if args.material_id else None
         with factory() as db:
             if args.check:
-                drift = inventory_service.balance_drift(
+                status = inventory_service.projection_status(
                     db, material_id=material_id
                 )
-                if drift:
+                if status["drift_count"]:
                     print(
-                        f"inventory balances STALE: {len(drift)} mismatched field(s)",
+                        f"inventory balances STALE: {status['drift_count']} drift item(s)",
                         file=sys.stderr,
                     )
-                    for entry in drift[:20]:
+                    for entry in status["items"][:20]:
                         print(
                             "  material={material_id} location={location_id} "
-                            "{field}: expected={expected} actual={actual}".format(
-                                **entry
-                            ),
+                            "balance_on_hand={balance_on_hand} "
+                            "ledger_on_hand={ledger_on_hand} "
+                            "difference={difference}".format(**entry),
                             file=sys.stderr,
                         )
                     return 1
@@ -934,6 +934,33 @@ def _rebuild_inventory_balances(args: argparse.Namespace) -> int:
             )
             print(f"inventory balances rebuilt: {written} row(s)")
             return 0
+    finally:
+        engine.dispose()
+
+
+def _inventory_approval_reminders(args: argparse.Namespace) -> int:
+    """MW-10: enqueue due approval reminders/escalations for proposed moves."""
+    settings = Settings()
+    engine = build_engine(settings)
+    try:
+        if settings.auto_create_tables:
+            create_schema(engine)
+        factory = build_session_factory(engine)
+        now = None
+        if getattr(args, "now", None):
+            now = datetime.fromisoformat(args.now)
+            if now.tzinfo is None:
+                now = now.replace(tzinfo=timezone.utc)
+        with factory() as db:
+            result = inventory_service.process_inventory_approval_reminders(
+                db, now=now, settings=settings
+            )
+        print(
+            "Inventory approval reminders: "
+            f"{result['reminders_enqueued']} reminder(s), "
+            f"{result['escalations_enqueued']} escalation(s)."
+        )
+        return 0
     finally:
         engine.dispose()
 
@@ -1012,6 +1039,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Maximum pending rows to process in this run.",
     )
     dispatch.set_defaults(func=_dispatch_notifications)
+
+    reminders = subparsers.add_parser(
+        "inventory-approval-reminders",
+        help="Enqueue due approval reminders/escalations for proposed inventory movements (MW-10).",
+    )
+    reminders.add_argument(
+        "--now",
+        default=None,
+        help="Optional ISO-8601 clock override for backfills/tests.",
+    )
+    reminders.set_defaults(func=_inventory_approval_reminders)
 
     dispatch_events = subparsers.add_parser(
         "dispatch-commercial-events",

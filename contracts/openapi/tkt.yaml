@@ -32,7 +32,7 @@ info:
   - /job-status
   - /observations
   - /v1/ticket-types
-  x-anita-source-sha256: 0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5
+  x-anita-source-sha256: ac1e5fa22d0c866fe964482a26faf7189b29383ca720b96d912fbc5ecfd94bbe
 paths:
   /v1/tickets:
     get:
@@ -138,6 +138,40 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Get Ticket
+      tags:
+      - tickets
+  /v1/tickets/{ticket_id}/billing-mode:
+    patch:
+      description: 'MW-02: manager/system-admin edits the ticket billing context (audited).'
+      operationId: update_ticket_billing_mode_v1_tickets__ticket_id__billing_mode_patch
+      parameters:
+      - in: path
+        name: ticket_id
+        required: true
+        schema:
+          format: uuid
+          title: Ticket Id
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketBillingModeUpdate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Update Ticket Billing Mode
       tags:
       - tickets
   /v1/tickets/{ticket_id}/decision:
@@ -273,6 +307,21 @@ components:
           title: Shared At
       title: LocationOut
       type: object
+    TicketBillingModeUpdate:
+      additionalProperties: false
+      properties:
+        billing_mode:
+          enum:
+          - customer_billable
+          - warranty
+          - contract
+          - internal
+          title: Billing Mode
+          type: string
+      required:
+      - billing_mode
+      title: TicketBillingModeUpdate
+      type: object
     TicketCreate:
       additionalProperties: false
       properties:
@@ -404,6 +453,10 @@ components:
             type: string
           - type: 'null'
           title: Approved At
+        billing_mode:
+          default: customer_billable
+          title: Billing Mode
+          type: string
         cancelled_at:
           anyOf:
           - format: date-time

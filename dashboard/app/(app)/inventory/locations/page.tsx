@@ -5,6 +5,12 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
+import { stockStatusLabel } from "@/lib/format";
+import {
+  effectiveStockStatus,
+  minimumSourceLabel,
+  stockReorderLabel,
+} from "@/lib/inventory-stock";
 import type {
   Availability,
   AvailabilityList,
@@ -60,6 +66,9 @@ export default async function InventoryLocationsPage({
           <>
             <Link className="inline-link" href="/inventory">
               Inventory
+            </Link>
+            <Link className="inline-link" href="/inventory/cycle-counts">
+              Cycle counts
             </Link>
             <span>{locations.length}</span>
             <span className="meta-label">locations</span>
@@ -205,7 +214,10 @@ export default async function InventoryLocationsPage({
         }
       >
         {availability.length === 0 ? (
-          <p className="muted">No ledger activity yet.</p>
+          <p className="muted">
+            No stock recorded yet for these materials. Record opening stock to
+            make stock available.
+          </p>
         ) : (
           <div className="ledger availability-ledger">
             <div className="ledger-head" aria-hidden="true">
@@ -224,7 +236,23 @@ export default async function InventoryLocationsPage({
               >
                 <span>
                   <span className="queue-title">{item.material_name}</span>
-                  <span className="queue-sub">{item.material_code}</span>
+                  <span className="queue-sub">
+                    {item.material_code} ·{" "}
+                    {stockStatusLabel(effectiveStockStatus(item))}
+                    {item.effective_minimum !== null
+                      ? ` · Min ${item.effective_minimum} (${minimumSourceLabel(
+                          item.minimum_source ?? "material",
+                        )})`
+                      : ""}
+                    {` · ${stockReorderLabel(item.reorder_quantity)}`}
+                    {` · Incoming pending ${item.incoming_pending ?? 0}`}
+                    {(item.incoming_in_transit ?? 0) > 0 ||
+                    (item.outgoing_in_transit ?? 0) > 0
+                      ? ` · In transit in ${
+                          item.incoming_in_transit ?? 0
+                        } / out ${item.outgoing_in_transit ?? 0}`
+                      : ""}
+                  </span>
                 </span>
                 <span>{item.location_code}</span>
                 <span className="mono">

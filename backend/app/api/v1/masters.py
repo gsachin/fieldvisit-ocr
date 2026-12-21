@@ -9,12 +9,12 @@ from app.api import idempotency
 from app.api.deps import (
     TICKET_APPROVER_ROLES,
     ClientAuth,
-    require_approver_or_service,
-    require_client,
-    require_master_data_or_service,
-    require_model_reviewer_or_service,
-    require_system_admin_or_service,
-    resolve_actor,
+    actor_roles,
+    require_actor,
+    require_approver,
+    require_master_data,
+    require_model_reviewer,
+    require_system_admin,
 )
 from app.db.models.enums import RoleCode
 from app.services import identity
@@ -42,7 +42,7 @@ router = APIRouter(tags=["masters"])
 
 @router.get("/service-types", response_model=list[ServiceTypeOut])
 def list_service_types(
-    _auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     include_inactive: bool = Query(default=False),
 ):
@@ -53,10 +53,11 @@ def list_service_types(
 def create_service_type(
     payload: ServiceTypeCreate,
     request: Request,
-    _auth: ClientAuth = Depends(require_master_data_or_service),
+    auth: ClientAuth = Depends(require_master_data),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = master_service.create_service_type(
         db,
         payload,
@@ -71,10 +72,11 @@ def update_service_type(
     service_type_id: uuid.UUID,
     payload: ServiceTypeUpdate,
     request: Request,
-    _auth: ClientAuth = Depends(require_master_data_or_service),
+    auth: ClientAuth = Depends(require_master_data),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = master_service.update_service_type(
         db,
         service_type_id,
@@ -87,7 +89,7 @@ def update_service_type(
 
 @router.get("/models", response_model=list[ModelOut])
 def list_models(
-    _auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
@@ -105,10 +107,11 @@ def list_models(
 def create_model(
     payload: ModelCreate,
     request: Request,
-    _auth: ClientAuth = Depends(require_approver_or_service),
+    auth: ClientAuth = Depends(require_approver),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = master_service.create_model(
         db,
         payload,
@@ -123,10 +126,11 @@ def update_model(
     model_id: uuid.UUID,
     payload: ModelUpdate,
     request: Request,
-    _auth: ClientAuth = Depends(require_master_data_or_service),
+    auth: ClientAuth = Depends(require_master_data),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = master_service.update_model(
         db,
         model_id,
@@ -139,7 +143,7 @@ def update_model(
 
 @router.get("/equipment", response_model=EquipmentList)
 def list_equipment(
-    _auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     centre_id: uuid.UUID | None = Query(default=None),
     q: str | None = Query(default=None, max_length=200),
@@ -162,10 +166,11 @@ def list_equipment(
 def create_equipment(
     payload: EquipmentCreate,
     request: Request,
-    _auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
     settings = request.app.state.settings
@@ -198,7 +203,7 @@ def create_equipment(
 @router.get("/equipment/{equipment_id}", response_model=EquipmentOut)
 def get_equipment(
     equipment_id: uuid.UUID,
-    _auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     row = master_service.get_equipment(db, equipment_id)
@@ -210,10 +215,11 @@ def review_equipment_model(
     equipment_id: uuid.UUID,
     payload: ModelReviewRequest,
     request: Request,
-    _auth: ClientAuth = Depends(require_model_reviewer_or_service),
+    auth: ClientAuth = Depends(require_model_reviewer),
     db: Session = Depends(get_db),
 ):
-    actor = resolve_actor(request, db)
+    assert auth.user is not None
+    actor = auth.user
     row = master_service.review_equipment_model(
         db,
         equipment_id,
@@ -227,15 +233,12 @@ def review_equipment_model(
 @router.get("/equipment/{equipment_id}/history", response_model=EquipmentHistoryOut)
 def get_equipment_history(
     equipment_id: uuid.UUID,
-    auth: ClientAuth = Depends(require_client),
+    auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
     row = master_service.get_equipment(db, equipment_id)
-    if auth.kind == "service":
-        return history_service.equipment_history(db, row)
-
     assert auth.user is not None
-    roles = set(identity.role_codes(db, auth.user.id))
+    roles = actor_roles(db, auth.user)
     return history_service.equipment_history(
         db,
         row,
@@ -249,7 +252,7 @@ def get_equipment_history(
 @router.get("/admin/config", response_model=AdminConfigOut)
 def get_admin_config(
     request: Request,
-    _auth: ClientAuth = Depends(require_system_admin_or_service),
+    _auth: ClientAuth = Depends(require_system_admin),
 ):
     """Read-only configuration surface (FR-036d Option B: env stays authoritative)."""
     settings = request.app.state.settings

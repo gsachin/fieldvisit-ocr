@@ -7,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -122,10 +123,26 @@ class ApprovalDelegation(Base):
 
 class NotificationOutbox(Base):
     __tablename__ = "notifications_outbox"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_notifications_outbox_dedupe_key"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    phone: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    # MW-10: legacy/phone-only rows keep phone; new per-recipient rows carry
+    # recipient_user_id/recipient_phone and a dedupe key. phone is nullable so
+    # a user without a phone can still have a failed outbox record/audit.
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
     template_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    # MW-10: semantic event and recipient mapping for notification routing.
+    event: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    recipient_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    recipient_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     payload: Mapped[dict] = mapped_column(JSONType, default=dict, nullable=False)
     status: Mapped[NotificationStatus] = mapped_column(
         _enum(NotificationStatus, "notification_status", 20),
@@ -158,15 +175,74 @@ class NotificationOutbox(Base):
     last_error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
 
+class NotificationInboxState(TimestampMixin, Base):
+    """MW-16/DEC-08: per-user inbox read/dismiss state for routed notifications.
+
+    The immutable notification record stays in ``notifications_outbox`` (one
+    per recipient); this table stores only user-owned state. Rows are created
+    lazily on first read/dismiss, so legacy/outbox-only rows have no fake
+    historical read state and delivery failure never erases the inbox item.
+    """
+
+    __tablename__ = "notification_inbox_states"
+    __table_args__ = (
+        UniqueConstraint(
+            "notification_id",
+            "user_id",
+            name="uq_notification_inbox_states_notification_user",
+        ),
+        Index(
+            "ix_notification_inbox_states_user_state",
+            "user_id",
+            "read_at",
+            "dismissed_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    notification_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("notifications_outbox.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    read_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    dismissed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class AuditLog(Base):
     __tablename__ = "audit_log"
+    __table_args__ = (
+        # MW-11/DEC-07: entity history read index.
+        Index(
+            "ix_audit_log_entity_entity_created",
+            "entity",
+            "entity_id",
+            "created_at",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     entity: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
     entity_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
-    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    action: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )
     request_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     before: Mapped[dict | None] = mapped_column(JSONType, nullable=True)

@@ -16,6 +16,10 @@ export const LEDGER_TRANSACTION_TYPES = [
   "returned",
   "replaced",
   "adjustment",
+  "opening",
+  "received",
+  "transfer_out",
+  "transfer_in",
 ] as const;
 
 export type LedgerTransactionType = (typeof LEDGER_TRANSACTION_TYPES)[number];

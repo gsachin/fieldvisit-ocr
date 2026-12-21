@@ -49,6 +49,7 @@ class CommercialFormsTest {
         name = "CT filter",
         unit = "pcs",
         unitPriceMinor = 10000,
+        priceVisible = true,
         hsnSac = "8481",
         gstRateBp = 1800,
     )

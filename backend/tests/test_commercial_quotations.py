@@ -44,6 +44,27 @@ def _set_centre_tax(client, centre_id: str, *, gstin: str | None, state: str | N
         db.commit()
 
 
+def _stock_location_id(client, headers, code: str) -> str:
+    actor_headers = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    listed = client.get(
+        "/v1/stock-locations?include_inactive=true", headers=actor_headers
+    )
+    assert listed.status_code == 200, listed.text
+    for item in listed.json()["items"]:
+        if item["code"] == code:
+            return item["id"]
+    created = client.post(
+        "/v1/stock-locations",
+        json={"code": code, "name": code, "kind": "stores"},
+        headers={
+            **actor_headers,
+            "Idempotency-Key": f"loc-{code}",
+        },
+    )
+    assert created.status_code == 201, created.text
+    return created.json()["id"]
+
+
 def _create_material(client, headers, *, code: str, price: int, key: str, location="Central store"):
     response = client.post(
         "/v1/materials",
@@ -51,8 +72,9 @@ def _create_material(client, headers, *, code: str, price: int, key: str, locati
             "code": code,
             "name": code,
             "unit": "pcs",
+            "chargeable": price > 0,
             "unit_price_minor": price,
-            "default_stock_location": location,
+            "default_location_id": _stock_location_id(client, headers, location),
             "hsn_sac": "8481",
             "gst_rate_bp": 1800,
             "part_number": f"PN-{code}",

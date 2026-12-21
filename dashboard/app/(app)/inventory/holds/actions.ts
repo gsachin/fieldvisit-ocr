@@ -16,6 +16,9 @@ function messageFor(error: unknown, fallback: string): string {
   if (error.code === "HOLD_EXCEEDS_AVAILABLE") {
     return "Not enough available stock for that hold. Reduce the quantity or record opening stock.";
   }
+  if (error.code === "NEGATIVE_STOCK_HOLD_BLOCKED") {
+    return "This material has negative on-hand stock at that location. Clear the negative balance with a receipt or adjustment before creating holds.";
+  }
   if (error.code === "LOCATION_INACTIVE") {
     return "That stock location is inactive. Choose an active location.";
   }

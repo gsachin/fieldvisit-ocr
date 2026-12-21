@@ -75,6 +75,24 @@
       "notes": "Centre address master; no other service writes."
     },
     {
+      "table": "approval_decisions",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "COM",
+      "notes": "Append-only sequential approval steps for quotations/POs; role snapshotted per batch."
+    },
+    {
+      "table": "approval_delegations",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "COM",
+      "notes": "Time-boxed approver-role delegations; decisions record delegate and on-behalf-of."
+    },
+    {
       "table": "approval_rules",
       "service": "TKT",
       "steward": "Service operations",
@@ -111,6 +129,15 @@
       "notes": "Centre approval workflow; writes through MST."
     },
     {
+      "table": "centre_contact_verifications",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Restricted",
+      "retention": "8 years",
+      "write_path": "MST",
+      "notes": "R-03 OTP attempts for the centre primary contact: HMAC only, masked phone in APIs/audit, one pending row per centre; delivery code ciphertext lives on notifications_outbox and is purged."
+    },
+    {
       "table": "centres",
       "service": "MST",
       "steward": "Master-data admin",
@@ -120,13 +147,22 @@
       "notes": "Centre CRM ID master; status, merge and contract fields; one verified primary contact (R-03)."
     },
     {
-      "table": "centre_contact_verifications",
-      "service": "MST",
-      "steward": "Master-data admin",
-      "classification": "Restricted",
+      "table": "commercial_delivery_events",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Confidential",
       "retention": "8 years",
-      "write_path": "MST",
-      "notes": "R-03 OTP attempts for the centre primary contact: HMAC only, masked phone in APIs/audit, one pending row per centre; delivery code ciphertext lives on notifications_outbox and is purged."
+      "write_path": "COM",
+      "notes": "Append-only quotation delivery log; recipient stored masked, signed-link sends until PD-11 email lands."
+    },
+    {
+      "table": "commercial_outbox_events",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "COM",
+      "notes": "Transactional outbox with frozen-schema payloads; publication gated on D-03 evidence."
     },
     {
       "table": "commercial_releases",
@@ -138,13 +174,166 @@
       "notes": "Minimal BR-14 quotation/PO release gate for chargeable parts; full quotations/POs remain planned COM tables."
     },
     {
-      "table": "quotations",
+      "table": "equipment",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Confidential",
+      "retention": "Life of equipment + 8 years",
+      "write_path": "MST",
+      "notes": "Equipment CRM ID and serial; contract/software fields later."
+    },
+    {
+      "table": "external_refs",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "COM",
+      "notes": "Generic Anita-to-external finance mapping bridge (MOD-07 Phase 0, empty-but-owned; ERP-CONN writes in Phase 1). References with provenance only \u2014 no invoice/payment entities in Anita (ADR-014)."
+    },
+    {
+      "table": "idempotency_keys",
+      "service": "AUD",
+      "steward": "Platform",
+      "classification": "Confidential",
+      "retention": "72 hours (TTL)",
+      "write_path": "AUD",
+      "notes": "Shared replay store; scoped by actor and operation."
+    },
+    {
+      "table": "import_batch_errors",
+      "service": "AUD",
+      "steward": "Security / audit",
+      "classification": "Confidential",
+      "retention": "8 years (import audit records)",
+      "write_path": "AUD",
+      "notes": "MW-12 row/column validation errors for dry-run batches."
+    },
+    {
+      "table": "import_batch_rows",
+      "service": "AUD",
+      "steward": "Security / audit",
+      "classification": "Confidential",
+      "retention": "8 years (import audit records)",
+      "write_path": "AUD",
+      "notes": "MW-12 normalized staged rows and per-row apply result for a batch."
+    },
+    {
+      "table": "import_batches",
+      "service": "AUD",
+      "steward": "Security / audit",
+      "classification": "Confidential",
+      "retention": "8 years (import audit records)",
+      "write_path": "AUD",
+      "notes": "MW-12 dry-run/apply batch metadata, counts, status and preview; no business rows until atomic apply."
+    },
+    {
+      "table": "inventory_balances",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "Rebuildable projection; ledger retained 8 years",
+      "write_path": "INV",
+      "notes": "F-03 materialised availability read model keyed by material + resolved location FK; maintained in the ledger transaction, rebuildable via `rebuild-inventory-balances`, never written by another service."
+    },
+    {
+      "table": "inventory_holds",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "INV",
+      "notes": "US-004 holds (active/released/expired) with expiry audit; reduces available, never on-hand."
+    },
+    {
+      "table": "inventory_projection_checks",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "Life of platform (latest check per scope)",
+      "write_path": "INV",
+      "notes": "MW-15 last projection drift-check time/result per scope (global/material/location/material+location); metadata only, never alters ledger or balances."
+    },
+    {
+      "table": "inventory_transactions",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "INV",
+      "notes": "Append-only ledger; balances are derived and never dual-written."
+    },
+    {
+      "table": "material_location_minimums",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "Life of material/location",
+      "write_path": "INV",
+      "notes": "MW-08 per-location minimum-level overrides with global material fallback; inactive locations retain rows for history but are excluded from evaluation."
+    },
+    {
+      "table": "materials",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "Life of material",
+      "write_path": "INV",
+      "notes": "Part master; price/GST/HSN/barcode/category and default-location FK."
+    },
+    {
+      "table": "models",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Public",
+      "retention": "Life of product",
+      "write_path": "MST",
+      "notes": "Public only when website_published; otherwise internal master data."
+    },
+    {
+      "table": "notification_inbox_states",
+      "service": "NTF",
+      "steward": "Platform / notifications",
+      "classification": "Confidential",
+      "retention": "90 days",
+      "write_path": "NTF",
+      "notes": "MW-16 per-user inbox read/dismiss timestamps; one row per routed outbox notification and recipient; soft state only, no message copy or secrets."
+    },
+    {
+      "table": "notifications_outbox",
+      "service": "NTF",
+      "steward": "Platform / notifications",
+      "classification": "Confidential",
+      "retention": "90 days",
+      "write_path": "NTF",
+      "notes": "Phone and payload are PII; no verification codes; dispatcher and receipts pending."
+    },
+    {
+      "table": "parts_releases",
       "service": "COM",
       "steward": "Finance / Backend",
       "classification": "Confidential",
       "retention": "8 years",
       "write_path": "COM",
-      "notes": "GST quotation header; FY number assigned at issue; server-computed paise totals (MOD-04 Slice A)."
+      "notes": "Per-line release decisions against accepted quotations and approved POs (or audited exceptions)."
+    },
+    {
+      "table": "purchase_order_lines",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "COM",
+      "notes": "PO lines with server-computed taxable/tax/total paise."
+    },
+    {
+      "table": "purchase_orders",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "COM",
+      "notes": "Customer PO header; PAN masked in APIs/audit, GSTIN business-public; mismatch exceptions audited."
     },
     {
       "table": "quotation_lines",
@@ -165,157 +354,13 @@
       "notes": "Per-financial-year QTN sequence counters; no business data."
     },
     {
-      "table": "purchase_orders",
+      "table": "quotations",
       "service": "COM",
       "steward": "Finance / Backend",
       "classification": "Confidential",
       "retention": "8 years",
       "write_path": "COM",
-      "notes": "Customer PO header; PAN masked in APIs/audit, GSTIN business-public; mismatch exceptions audited."
-    },
-    {
-      "table": "purchase_order_lines",
-      "service": "COM",
-      "steward": "Finance / Backend",
-      "classification": "Confidential",
-      "retention": "8 years",
-      "write_path": "COM",
-      "notes": "PO lines with server-computed taxable/tax/total paise."
-    },
-    {
-      "table": "parts_releases",
-      "service": "COM",
-      "steward": "Finance / Backend",
-      "classification": "Confidential",
-      "retention": "8 years",
-      "write_path": "COM",
-      "notes": "Per-line release decisions against accepted quotations and approved POs (or audited exceptions)."
-    },
-    {
-      "table": "commercial_delivery_events",
-      "service": "COM",
-      "steward": "Finance / Backend",
-      "classification": "Confidential",
-      "retention": "8 years",
-      "write_path": "COM",
-      "notes": "Append-only quotation delivery log; recipient stored masked, signed-link sends until PD-11 email lands."
-    },
-    {
-      "table": "approval_decisions",
-      "service": "COM",
-      "steward": "Finance / Backend",
-      "classification": "Internal",
-      "retention": "8 years",
-      "write_path": "COM",
-      "notes": "Append-only sequential approval steps for quotations/POs; role snapshotted per batch."
-    },
-    {
-      "table": "approval_delegations",
-      "service": "COM",
-      "steward": "Finance / Backend",
-      "classification": "Internal",
-      "retention": "8 years",
-      "write_path": "COM",
-      "notes": "Time-boxed approver-role delegations; decisions record delegate and on-behalf-of."
-    },
-    {
-      "table": "commercial_outbox_events",
-      "service": "COM",
-      "steward": "Finance / Backend",
-      "classification": "Internal",
-      "retention": "8 years",
-      "write_path": "COM",
-      "notes": "Transactional outbox with frozen-schema payloads; publication gated on D-03 evidence."
-    },
-    {
-      "table": "equipment",
-      "service": "MST",
-      "steward": "Master-data admin",
-      "classification": "Confidential",
-      "retention": "Life of equipment + 8 years",
-      "write_path": "MST",
-      "notes": "Equipment CRM ID and serial; contract/software fields later."
-    },
-    {
-      "table": "external_refs",
-      "service": "COM",
-      "steward": "Finance / Backend",
-      "classification": "Internal",
-      "retention": "8 years",
-      "write_path": "COM",
-      "notes": "Generic Anita-to-external finance mapping bridge (MOD-07 Phase 0, empty-but-owned; ERP-CONN writes in Phase 1). References with provenance only — no invoice/payment entities in Anita (ADR-014)."
-    },
-    {
-      "table": "idempotency_keys",
-      "service": "AUD",
-      "steward": "Platform",
-      "classification": "Confidential",
-      "retention": "72 hours (TTL)",
-      "write_path": "AUD",
-      "notes": "Shared replay store; scoped by actor and operation."
-    },
-    {
-      "table": "inventory_transactions",
-      "service": "INV",
-      "steward": "Inventory controller",
-      "classification": "Confidential",
-      "retention": "8 years",
-      "write_path": "INV",
-      "notes": "Append-only ledger; balances are derived and never dual-written."
-    },
-    {
-      "table": "inventory_holds",
-      "service": "INV",
-      "steward": "Inventory controller",
-      "classification": "Internal",
-      "retention": "8 years",
-      "write_path": "INV",
-      "notes": "US-004 holds (active/released/expired) with expiry audit; reduces available, never on-hand."
-    },
-    {
-      "table": "inventory_balances",
-      "service": "INV",
-      "steward": "Inventory controller",
-      "classification": "Internal",
-      "retention": "Rebuildable projection; ledger retained 8 years",
-      "write_path": "INV",
-      "notes": "F-03 materialised availability read model keyed by material + resolved location FK; maintained in the ledger transaction, rebuildable via `rebuild-inventory-balances`, never written by another service."
-    },
-    {
-      "table": "materials",
-      "service": "INV",
-      "steward": "Inventory controller",
-      "classification": "Internal",
-      "retention": "Life of material",
-      "write_path": "INV",
-      "notes": "Part master; price/GST/HSN/barcode/category and default-location FK."
-    },
-    {
-      "table": "stock_locations",
-      "service": "INV",
-      "steward": "Inventory controller",
-      "classification": "Internal",
-      "retention": "Life of platform (deactivation only; history retained)",
-      "write_path": "INV",
-      "notes": "Stores/van/engineer location master; never deleted, only deactivated (US-002)."
-    },
-    {
-      "table": "models",
-      "service": "MST",
-      "steward": "Master-data admin",
-      "classification": "Public",
-      "retention": "Life of product",
-      "write_path": "MST",
-      "notes": "Public only when website_published; otherwise internal master data."
-    },
-    {
-      "table": "notifications_outbox",
-      "service": "NTF",
-      "steward": "Platform / notifications",
-      "classification": "Confidential",
-      "retention": "90 days",
-      "write_path": "NTF",
-      "notes": "Phone and payload are PII; no verification codes; dispatcher and receipts pending."
+      "notes": "GST quotation header; FY number assigned at issue; server-computed paise totals (MOD-04 Slice A)."
     },
     {
       "table": "roles",
@@ -327,15 +372,6 @@
       "notes": "Reference data for role codes."
     },
     {
-      "table": "service_reports",
-      "service": "CMP",
-      "steward": "Service operations / Backend",
-      "classification": "Confidential",
-      "retention": "8 years",
-      "write_path": "CMP",
-      "notes": "Immutable completion report snapshot with report number and signature reference; PDF rendering remains planned."
-    },
-    {
       "table": "service_report_versions",
       "service": "CMP",
       "steward": "Service operations / Backend",
@@ -345,6 +381,15 @@
       "notes": "Append-only amended snapshots; report number unchanged across versions (US-013)."
     },
     {
+      "table": "service_reports",
+      "service": "CMP",
+      "steward": "Service operations / Backend",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "CMP",
+      "notes": "Immutable completion report snapshot with report number and signature reference; PDF rendering remains planned."
+    },
+    {
       "table": "service_types",
       "service": "TKT",
       "steward": "Service operations",
@@ -352,6 +397,51 @@
       "retention": "8 years",
       "write_path": "TKT",
       "notes": "Seeded catalogue; tickets retain the historical type snapshot."
+    },
+    {
+      "table": "stock_count_lines",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "INV",
+      "notes": "MW-20 per-material/condition expected snapshot, counted quantity, variance and linked proposed adjustment id; immutable after session close."
+    },
+    {
+      "table": "stock_count_sessions",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "INV",
+      "notes": "MW-20 cycle count sessions: one active location, scope snapshot, blind flag, lifecycle actors/times, recount link; never posts stock directly."
+    },
+    {
+      "table": "stock_locations",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "Life of platform (deactivation only; history retained)",
+      "write_path": "INV",
+      "notes": "Stores/van/engineer location master; never deleted, only deactivated (US-002)."
+    },
+    {
+      "table": "stock_transfer_lines",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "INV",
+      "notes": "MW-19 transfer lines with condition, serials, in-transit quantity and paired ledger row links."
+    },
+    {
+      "table": "stock_transfers",
+      "service": "INV",
+      "steward": "Inventory controller",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "INV",
+      "notes": "MW-19 stock transfer header (dispatched/received/cancelled) linking source/destination locations and actors."
     },
     {
       "table": "submissions",
@@ -444,12 +534,6 @@
       "service": "NTF",
       "release": "R1.1",
       "notes": "Provider receipt, channel and status without the verification code."
-    },
-    {
-      "table": "import_batches",
-      "service": "AUD",
-      "release": "R2",
-      "notes": "Master-data import batch, counts, errors and rollback."
     },
     {
       "table": "report_jobs",

@@ -109,7 +109,13 @@ data class QuotationLineForm(
                 materialLabel = "${material.code} · ${material.name}",
                 description = material.name,
                 hsnSac = material.hsnSac.orEmpty(),
-                rateRupees = paiseToRupeesText(material.unitPriceMinor.toLong()),
+                // MW-05: only price-visible roles get a prefilled rate; other
+                // roles enter the negotiated rate manually.
+                rateRupees = if (material.priceVisible && material.unitPriceMinor != null) {
+                    paiseToRupeesText(material.unitPriceMinor.toLong())
+                } else {
+                    ""
+                },
                 gstPercent = material.gstRateBp?.let(::bpToPercentText) ?: "18",
                 unit = material.unit,
             )

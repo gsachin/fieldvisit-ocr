@@ -21,7 +21,7 @@ def test_proposal_does_not_create_centre(
 
     assert proposal["status"] == "pending"
     assert proposal["kind"] == "create"
-    assert client.get("/v1/centres", headers=headers).json()["items"] == []
+    assert client.get("/v1/centres", headers={**headers, "X-Actor-Phone": FIELD_PHONE}).json()["items"] == []
 
 
 def test_approval_creates_master_audit_and_outbox(
@@ -84,7 +84,7 @@ def test_update_requires_approval_and_increments_version(
             "changes": {"centre_name": "Shree Diagnostics & Imaging"},
             "reason": "Centre expanded.",
         },
-        headers={**headers, "Idempotency-Key": "update-1"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "update-1"},
     )
     assert response.status_code == 201, response.text
     change_request = response.json()
@@ -114,7 +114,7 @@ def test_update_rejects_blank_or_mistyped_required_fields(
             "requested_by_phone": FIELD_PHONE,
             "changes": {"centre_name": "   "},
         },
-        headers={**headers, "Idempotency-Key": "update-blank"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "update-blank"},
     )
     assert blank.status_code == 422, blank.text
     assert blank.json()["code"] == "VALIDATION_FAILED"
@@ -125,7 +125,7 @@ def test_update_rejects_blank_or_mistyped_required_fields(
             "requested_by_phone": FIELD_PHONE,
             "changes": {"phones": "not-a-list"},
         },
-        headers={**headers, "Idempotency-Key": "update-mistyped"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "update-mistyped"},
     )
     assert mistyped.status_code == 422, mistyped.text
     assert mistyped.json()["code"] == "VALIDATION_FAILED"
@@ -142,7 +142,7 @@ def test_non_reviewer_cannot_decide(
             "requested_by_phone": FIELD_PHONE,
             "changes": {"working_hours": "10 AM to 6 PM"},
         },
-        headers={**headers, "Idempotency-Key": "update-nonreviewer"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "update-nonreviewer"},
     )
     assert request_response.status_code == 201
 
@@ -152,7 +152,7 @@ def test_non_reviewer_cannot_decide(
             "decision": "approve",
             "reviewer_phone": FIELD_PHONE,
         },
-        headers={**headers, "Idempotency-Key": "decision-nonreviewer"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "decision-nonreviewer"},
     )
     assert response.status_code == 403
     assert response.json()["code"] == "FORBIDDEN"
@@ -184,7 +184,7 @@ def test_mandatory_fields_missing(
                 "pin": None,
             },
         },
-        headers={**headers, "Idempotency-Key": "proposal-mandatory"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "proposal-mandatory"},
     )
     assert response.status_code == 422
     body = response.json()
@@ -205,12 +205,12 @@ def test_queue_lists_pending_requests(
     extract_submission(submission["id"])
     make_proposal(submission["id"], key="proposal-queue")
 
-    pending = client.get("/v1/change-requests", headers=headers).json()
+    pending = client.get("/v1/change-requests", headers={**headers, "X-Actor-Phone": FIELD_PHONE}).json()
     assert len(pending["items"]) == 1
     assert pending["items"][0]["status"] == "pending"
 
     approved = client.get(
-        "/v1/change-requests?status=approved", headers=headers
+        "/v1/change-requests?status=approved", headers={**headers, "X-Actor-Phone": FIELD_PHONE}
     ).json()
     assert approved["items"] == []
 
@@ -230,7 +230,7 @@ def test_partial_address_update_preserves_omitted_fields(
             "changes": {},
             "address": {"pin": "411002"},
         },
-        headers={**headers, "Idempotency-Key": "partial-address-1"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "partial-address-1"},
     )
     assert created.status_code == 201, created.text
     assert created.json()["proposed_values"]["address"] == {"pin": "411002"}
@@ -257,7 +257,7 @@ def test_explicit_null_clears_optional_but_not_mandatory_address_field(
             "changes": {},
             "address": {"locality": None},
         },
-        headers={**headers, "Idempotency-Key": "partial-address-clear"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "partial-address-clear"},
     )
     assert cleared.status_code == 201, cleared.text
     decide_request(cleared.json()["id"], key="partial-address-clear-decide")
@@ -272,7 +272,7 @@ def test_explicit_null_clears_optional_but_not_mandatory_address_field(
             "changes": {},
             "address": {"pin": None},
         },
-        headers={**headers, "Idempotency-Key": "partial-address-blank-pin"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "partial-address-blank-pin"},
     )
     assert blanked_mandatory.status_code == 422, blanked_mandatory.text
     assert blanked_mandatory.json()["code"] == "MANDATORY_FIELDS_MISSING"

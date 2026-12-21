@@ -147,9 +147,10 @@ fun QuotationFormScreen(
                                 materialQuery = ""
                             },
                         ) {
+                            // MW-05: material pickers show identity only;
+                            // price/GST/cost are never rendered here.
                             Text(
-                                text = "${material.code} · ${material.name} — " +
-                                    formatPaise(material.unitPriceMinor.toLong()),
+                                text = "${material.code} · ${material.name}",
                             )
                         }
                     }

@@ -26,6 +26,7 @@ def _material(
             "unit": "pcs",
             "active": active,
             "barcode": barcode,
+            "chargeable": price > 0,
             "unit_price_minor": price,
             "gst_rate_bp": gst,
             "hsn_sac": "8481",
@@ -67,7 +68,7 @@ def test_known_barcode_is_canonical_and_returns_availability(
     assert body["code"] == "BC-1"
     assert body["barcode"] == "8901234567890"
     assert body["price_visible"] is True
-    assert body["availability_stale"] is False
+    assert "availability_stale" not in body
     assert sum(item["on_hand"] for item in body["availability"]) == 3
 
 
@@ -88,7 +89,11 @@ def test_pricing_hidden_from_roles_without_pricing_access(
     assert body["name"] == "BC-2 part"
 
 
-def test_unknown_barcode_returns_404_with_actions_and_creates_nothing(client):
+def test_unknown_barcode_returns_404_with_actions_and_creates_nothing(
+    client, register_user, grant_role
+):
+    register_user(phone=ADMIN_PHONE, name="Inventory Admin", key="bc-admin-0")
+    grant_role(ADMIN_PHONE, "master_data_admin")
     response = _lookup(client, "0000000000000")
     assert response.status_code == 404, response.text
     body = response.json()
@@ -105,8 +110,9 @@ def test_unknown_barcode_returns_404_with_actions_and_creates_nothing(client):
         assert db.scalar(select(func.count()).select_from(InventoryTransaction)) == 0
 
 
-def test_inactive_part_reports_inactive(client, register_user):
+def test_inactive_part_reports_inactive(client, register_user, grant_role):
     register_user(phone=ADMIN_PHONE, name="Inventory Admin", key="bc-admin-1")
+    grant_role(ADMIN_PHONE, "master_data_admin")
     _material(
         client, code="BC-3", barcode="BC30001", active=False, key="bc-3"
     )
@@ -117,8 +123,9 @@ def test_inactive_part_reports_inactive(client, register_user):
     assert body["fields"][0]["message"] == "inactive"
 
 
-def test_duplicate_barcode_rejected(client, register_user):
+def test_duplicate_barcode_rejected(client, register_user, grant_role):
     register_user(phone=ADMIN_PHONE, name="Inventory Admin", key="bc-admin-2")
+    grant_role(ADMIN_PHONE, "master_data_admin")
     _material(client, code="BC-4", barcode="8900000000001", key="bc-4")
     duplicate = client.post(
         "/v1/materials",
@@ -134,7 +141,9 @@ def test_duplicate_barcode_rejected(client, register_user):
     assert duplicate.json()["code"] == "BARCODE_DUPLICATE"
 
 
-def test_blank_barcode_is_validation_error(client):
+def test_blank_barcode_is_validation_error(client, register_user, grant_role):
+    register_user(phone=ADMIN_PHONE, name="Inventory Admin", key="bc-admin-3")
+    grant_role(ADMIN_PHONE, "master_data_admin")
     response = _lookup(client, "%20%20%20")
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "VALIDATION_FAILED"

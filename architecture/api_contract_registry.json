@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "0f52df6e2bb57e2003979f826498591005917b412d06bbf1541961ae13341dc5",
+    "sha256": "ac1e5fa22d0c866fe964482a26faf7189b29383ca720b96d912fbc5ecfd94bbe",
     "openapi": "3.1.0",
-    "operation_count": 123,
-    "path_count": 97,
+    "operation_count": 163,
+    "path_count": 134,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -136,7 +136,15 @@
         "PD-11",
         "D-08"
       ],
-      "implemented_operations": [],
+      "implemented_operations": [
+        "GET /v1/notifications",
+        "GET /v1/notifications/unread-count",
+        "POST /v1/notifications/read-all",
+        "GET /v1/notifications/outbox",
+        "POST /v1/notifications/outbox/{outbox_id}/retry",
+        "POST /v1/notifications/{notification_id}/read",
+        "POST /v1/notifications/{notification_id}/dismiss"
+      ],
       "planned_surface": [
         "internal dispatch/retry",
         "provider webhooks",
@@ -173,7 +181,11 @@
         "ADR-008",
         "ADR-009"
       ],
-      "implemented_operations": [],
+      "implemented_operations": [
+        "GET /v1/audit",
+        "GET /v1/audit/entities/{entity}/{entity_id}",
+        "GET /v1/audit/export"
+      ],
       "planned_surface": [
         "/v1/audit",
         "/v1/audit/export",
@@ -345,7 +357,8 @@
         "POST /v1/tickets",
         "GET /v1/tickets/{ticket_id}",
         "POST /v1/tickets/{ticket_id}/decision",
-        "PATCH /v1/tickets/{ticket_id}/status"
+        "PATCH /v1/tickets/{ticket_id}/status",
+        "PATCH /v1/tickets/{ticket_id}/billing-mode"
       ],
       "planned_surface": [
         "/v1/tickets/{ticket_id}/assignment",
@@ -392,6 +405,13 @@
         "GET /v1/tickets/{ticket_id}/materials",
         "POST /v1/tickets/{ticket_id}/materials",
         "GET /v1/inventory/balances",
+        "POST /v1/inventory/receipts",
+        "GET /v1/inventory/receipts",
+        "POST /v1/inventory/opening-stock",
+        "POST /v1/inventory/adjustments",
+        "GET /v1/inventory/pending-summary",
+        "POST /v1/inventory/projection-repair",
+        "GET /v1/inventory/projection-status",
         "GET /v1/inventory/transactions",
         "GET /v1/inventory/transactions/{transaction_id}",
         "POST /v1/inventory/transactions/{transaction_id}/decision",
@@ -402,7 +422,29 @@
         "GET /v1/materials/by-barcode/{code}",
         "GET /v1/inventory/holds",
         "POST /v1/inventory/holds",
-        "POST /v1/inventory/holds/{hold_id}/release"
+        "POST /v1/inventory/holds/{hold_id}/release",
+        "GET /v1/imports/templates/{dataset}",
+        "POST /v1/imports/dry-run",
+        "GET /v1/imports/{batch_id}",
+        "POST /v1/imports/{batch_id}/confirm",
+        "GET /v1/imports/{batch_id}/errors.csv",
+        "GET /v1/imports/{batch_id}/result.csv",
+        "POST /v1/inventory/transfers",
+        "GET /v1/inventory/transfers",
+        "GET /v1/inventory/transfers/{transfer_id}",
+        "POST /v1/inventory/transfers/{transfer_id}/receive",
+        "POST /v1/inventory/transfers/{transfer_id}/cancel",
+        "GET /v1/materials/{material_id}/location-minimums",
+        "PUT /v1/materials/{material_id}/location-minimums/{location_id}",
+        "GET /v1/inventory/stock-summary",
+        "POST /v1/inventory/counts/{count_id}/cancel",
+        "POST /v1/inventory/counts/{count_id}/submit",
+        "POST /v1/inventory/counts/{count_id}/refresh",
+        "PATCH /v1/inventory/counts/{count_id}/lines/{line_id}",
+        "POST /v1/inventory/counts/{count_id}/start",
+        "GET /v1/inventory/counts/{count_id}",
+        "GET /v1/inventory/counts",
+        "POST /v1/inventory/counts"
       ],
       "planned_surface": [
         "/v1/materials/by-barcode/{code}",

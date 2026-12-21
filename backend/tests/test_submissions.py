@@ -8,6 +8,10 @@ from tests.conftest import ADMIN_PHONE, FIELD_PHONE, SERVICE_KEY
 from tests.image_fixtures import image_bytes
 
 
+def _service_only(headers):
+    return {k: v for k, v in headers.items() if k != "X-Actor-Phone"}
+
+
 def test_create_submission_stores_location(client, headers, register_user):
     register_user()
     response = client.post(
@@ -24,7 +28,7 @@ def test_create_submission_stores_location(client, headers, register_user):
                 "shared_at": "2026-11-01T09:15:00Z",
             },
         },
-        headers={**headers, "Idempotency-Key": "sub-1"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-1"},
     )
     assert response.status_code == 201
     body = response.json()
@@ -44,7 +48,7 @@ def test_submission_without_location_is_allowed(client, headers, register_user):
             "kind": "centre",
             "ocr_text": "SHREE DIAGNOSTICS",
         },
-        headers={**headers, "Idempotency-Key": "sub-no-location"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-no-location"},
     )
     assert response.status_code == 201
     assert response.json()["location"] is None
@@ -61,14 +65,14 @@ def test_duplicate_message_id_returns_existing(client, headers, register_user):
     first = client.post(
         "/v1/submissions",
         json=payload,
-        headers={**headers, "Idempotency-Key": "sub-a"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-a"},
     )
     assert first.status_code == 201
 
     second = client.post(
         "/v1/submissions",
         json=payload,
-        headers={**headers, "Idempotency-Key": "sub-b"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-b"},
     )
     assert second.status_code == 200
     assert second.json()["id"] == first.json()["id"]
@@ -86,7 +90,7 @@ def test_duplicate_message_id_from_another_sender_is_rejected(
             "kind": "centre",
             "ocr_text": "SHREE DIAGNOSTICS",
         },
-        headers={**headers, "Idempotency-Key": "sub-shared-a"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-shared-a"},
     )
     assert first.status_code == 201, first.text
 
@@ -100,7 +104,7 @@ def test_duplicate_message_id_from_another_sender_is_rejected(
             "kind": "centre",
             "ocr_text": "OTHER CLINIC",
         },
-        headers={**headers, "Idempotency-Key": "sub-shared-b"},
+        headers={**headers, "X-Actor-Phone": other_phone, "Idempotency-Key": "sub-shared-b"},
     )
     assert second.status_code == 409, second.text
     assert second.json()["code"] == "MESSAGE_ID_CONFLICT"
@@ -117,14 +121,14 @@ def test_idempotent_replay_and_conflict(client, headers, register_user):
     first = client.post(
         "/v1/submissions",
         json=payload,
-        headers={**headers, "Idempotency-Key": "sub-replay"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-replay"},
     )
     assert first.status_code == 201
 
     replay = client.post(
         "/v1/submissions",
         json=payload,
-        headers={**headers, "Idempotency-Key": "sub-replay"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-replay"},
     )
     assert replay.status_code == 201
     assert replay.headers["Idempotent-Replay"] == "true"
@@ -133,7 +137,7 @@ def test_idempotent_replay_and_conflict(client, headers, register_user):
     conflict = client.post(
         "/v1/submissions",
         json={**payload, "message_id": "wamid-other"},
-        headers={**headers, "Idempotency-Key": "sub-replay"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-replay"},
     )
     assert conflict.status_code == 409
     assert conflict.json()["code"] == "IDEMPOTENCY_CONFLICT"
@@ -149,7 +153,7 @@ def test_patch_correction(client, headers, register_user):
             "kind": "centre",
             "ocr_text": "SHREE DIAGNOSTICS",
         },
-        headers={**headers, "Idempotency-Key": "sub-patch"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-patch"},
     ).json()
 
     response = client.patch(
@@ -177,7 +181,7 @@ def test_attachment_upload_and_content(client, headers, register_user):
             "kind": "centre",
             "ocr_text": "SHREE DIAGNOSTICS",
         },
-        headers={**headers, "Idempotency-Key": "sub-attachment"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-attachment"},
     ).json()
 
     content = image_bytes("JPEG")
@@ -198,7 +202,7 @@ def test_attachment_upload_and_content(client, headers, register_user):
 
     fetched = client.get(
         f"/v1/attachments/{attachment['id']}/content",
-        headers=headers,
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE},
     )
     assert fetched.status_code == 200
     assert fetched.content.startswith(b"\xff\xd8")
@@ -206,7 +210,7 @@ def test_attachment_upload_and_content(client, headers, register_user):
 
     listed = client.get(
         f"/v1/submissions/{created['id']}/attachments",
-        headers=headers,
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE},
     )
     assert listed.status_code == 200
     assert [item["id"] for item in listed.json()] == [attachment["id"]]
@@ -221,7 +225,7 @@ def test_unregistered_sender_is_rejected(client, headers):
             "kind": "centre",
             "ocr_text": "TEST",
         },
-        headers={**headers, "Idempotency-Key": "sub-unregistered"},
+        headers={**_service_only(headers), "Idempotency-Key": "sub-unregistered"},
     )
     assert response.status_code == 409
     assert response.json()["code"] == "USER_NOT_REGISTERED"
@@ -237,13 +241,13 @@ def test_patch_requires_actor(client, headers, register_user):
             "kind": "centre",
             "ocr_text": "TEST",
         },
-        headers={**headers, "Idempotency-Key": "sub-actor"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-actor"},
     ).json()
 
     response = client.patch(
         f"/v1/submissions/{created['id']}",
         json={"data": {"centre_name": "New"}},
-        headers={**headers, "Idempotency-Key": "patch-actor"},
+        headers={**_service_only(headers), "Idempotency-Key": "patch-actor"},
     )
     assert response.status_code == 401
     assert response.json()["code"] == "ACTOR_REQUIRED"
@@ -324,7 +328,7 @@ def test_concurrent_duplicate_insert_maps_to_conflict(
             "kind": "centre",
             "ocr_text": "mine",
         },
-        headers={**headers, "Idempotency-Key": "race-x-1"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "race-x-1"},
     )
     assert inserted, "competitor row was not inserted during the request"
     assert response.status_code == 409, response.text
@@ -356,7 +360,7 @@ def test_concurrent_duplicate_insert_same_sender_returns_winner(
             "kind": "centre",
             "ocr_text": "mine",
         },
-        headers={**headers, "Idempotency-Key": "race-y-1"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "race-y-1"},
     )
     assert response.status_code == 200, response.text
     assert response.json()["id"] == inserted[0]
@@ -372,7 +376,7 @@ def test_submission_creation_queues_a_received_notice(client, headers, register_
             "kind": "centre",
             "ocr_text": "SHREE DIAGNOSTICS",
         },
-        headers={**headers, "Idempotency-Key": "sub-notice"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-notice"},
     )
     assert response.status_code == 201, response.text
 
@@ -402,13 +406,13 @@ def test_duplicate_submission_does_not_queue_a_second_notice(
     first = client.post(
         "/v1/submissions",
         json=body,
-        headers={**headers, "Idempotency-Key": "sub-notice-1"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-notice-1"},
     )
     assert first.status_code == 201, first.text
     second = client.post(
         "/v1/submissions",
         json=body,
-        headers={**headers, "Idempotency-Key": "sub-notice-2"},
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE, "Idempotency-Key": "sub-notice-2"},
     )
     assert second.status_code == 200, second.text
 

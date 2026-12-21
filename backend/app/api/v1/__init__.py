@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import require_client
 from app.api.v1 import (
     addresses,
+    audit,
     auth,
     change_requests,
     centres,
@@ -12,8 +13,10 @@ from app.api.v1 import (
     exports,
     iam,
     identity,
+    imports,
     inventory,
     masters,
+    notifications,
     reports,
     submissions,
     tickets,
@@ -36,6 +39,9 @@ client_router.include_router(masters.router)
 client_router.include_router(tickets.router)
 client_router.include_router(commercial.router)
 client_router.include_router(inventory.router)
+client_router.include_router(imports.router)
 client_router.include_router(iam.router)
 client_router.include_router(reports.router)
 client_router.include_router(exports.router)
+client_router.include_router(audit.router)
+client_router.include_router(notifications.router)
