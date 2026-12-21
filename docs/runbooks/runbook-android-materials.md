@@ -5,7 +5,7 @@
 | Runbook ID | `RB-AND-MATERIALS` |
 | Platform | Anita Field Visit Android app |
 | Module | Add material to an in-progress ticket: search, barcode scan, availability, movement type, condition, material slip, submit proposal, submission receipt |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | US-001–US-004, US-008, MW-01, MW-02, MW-05, MW-10, UAT-08/12/21/22 |
 | Related runbooks | `runbook-android-service-tickets.md`, `runbook-dashboard-inventory.md`, `runbook-dashboard-materials.md` |
 

@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-ADMIN` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Users (`/admin/users`), Teams (`/admin/teams`), Configuration (`/admin/config`), Models (`/admin/models`), Service types (`/admin/service-types`), Model review (`/equipment/review`), Bulk import (`/admin/import`) |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | FR-001–FR-009 admin/IAM, T14 config, US-016 import, MW-12 bulk import, MW-15 projection health |
 | Related runbooks | `runbook-dashboard-access.md`, `runbook-dashboard-materials.md` |
 

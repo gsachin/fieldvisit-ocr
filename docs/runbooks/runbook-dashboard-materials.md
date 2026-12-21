@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-MATERIALS` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Materials (`/inventory/materials`), add/edit material, pricing/GST/cost, minimums, image, lifecycle, material history |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | MW-03, MW-04, MW-05, MW-06, MW-08, MW-09, MW-11, DEC-02, UAT-21 |
 | Related runbooks | `runbook-dashboard-inventory.md`, `runbook-dashboard-access.md` |
 

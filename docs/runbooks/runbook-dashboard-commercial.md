@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-COMMERCIAL` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Commercial register (`/commercial`), approval inbox (`/commercial/approvals`), finance export and outbox (`/commercial/finance-export`) |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | MOD-04 commercial (US-005–US-010), MOD-07 Phase 0 finance handoff, UAT-23/24/30 |
 | Related runbooks | `runbook-android-commercial.md`, `runbook-dashboard-tickets.md` |
 

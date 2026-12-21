@@ -5,16 +5,17 @@
 | Runbook ID | `RB-DASH-REPORTS` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Reports (`/reports`) — Visits and Materials tabs, filters, CSV/JSON exports |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | FR reporting/exports, UAT-30 (partial), DB-22 |
 | Related runbooks | `runbook-dashboard-access.md`, `runbook-dashboard-tickets.md` |
 
 ## 1. What you are testing
 
 The **Reports** page shows scoped visit and material-usage rows for a selected period and exposes
-CSV and JSON downloads of the same filtered data. Reports are **read-only** and have **no
-on-screen totals**; the header shows the number of rows returned. Backend caps results (500 rows
-for reports, 10,000 rows for exports) and records views/exports in the audit log.
+CSV and JSON downloads for the same filters. Reports are **read-only** and have **no on-screen
+totals**; the header shows the number of rows on the current page. Reports support cursor
+pagination, with up to 500 rows per page; exports have a separate 10,000-row cap. Views and
+exports are recorded in the audit log.
 
 - **Visits** tab — one row per ticket/visit in scope.
 - **Materials** tab — one row per material transaction in scope.
@@ -137,7 +138,8 @@ Use today's date as the report From/To range unless you intentionally test an em
   1. On **Reports**, apply a filter with rows (for example Visits, last 7 days).
   2. Right-click **JSON preview** (or click it) and open in a new tab.
   3. Confirm the response is valid JSON (browser shows JSON text or downloads a `.json` file)
-     containing the same rows/counts as the page.
+     containing rows that match the current filters. Do not expect a large export to equal only
+     the currently displayed page: exports can include later report pages up to their own cap.
   4. Return to Reports and confirm the tab and filters are unchanged.
 - **Expected result:** JSON export opens/downloads with valid JSON for the same filtered dataset;
   no error page or login redirect.
@@ -185,8 +187,9 @@ Use today's date as the report From/To range unless you intentionally test an em
   JSON only.
 - There are no ticket/quotation/PO/service-report/engineer reports in this baseline; only
   **Visits** and **Materials** tabs exist.
-- Backend caps results (500 rows for `/reports`, 10,000 rows for exports); a capped result does not
-  indicate missing data beyond the cap.
+- Reports return at most 500 rows per page and use a **Next page** cursor link; exports can include
+   more than the current page and cap separately at 10,000 rows. Do not treat the page row count as
+   the total matching records.
 - Date basis is the ticket/transaction **creation** date, not completion/decision date.
 - Date filters are submitted as calendar dates; the backend treats them as UTC boundaries.
 - **JSON preview** is a plain link; depending on browser settings JSON may display inline or

@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-INVENTORY` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Inventory (`/inventory`), record stock movement (`/inventory/new`), movement detail/decision (`/inventory/<id>`), stock holds (`/inventory/holds`), stock locations (`/inventory/locations`), projection health |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | MW-01 (opening/adjustments), MW-02 (release gate), MW-03 (zero stock), MW-07 (negative override), MW-08 (minimums), MW-10 (pending signal), MW-11 (history), MW-13, MW-15 (projection health), MW-17 (reject reasons), UAT-08/12/21/22 |
 | Related runbooks | `runbook-dashboard-materials.md`, `runbook-dashboard-stock-operations.md` |
 

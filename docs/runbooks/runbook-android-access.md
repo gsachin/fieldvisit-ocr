@@ -5,7 +5,7 @@
 | Runbook ID | `RB-AND-ACCESS` |
 | Platform | Anita Field Visit Android app (debug build, emulator or device) |
 | Module | Launch, sign in, server URL, connection test, session restore, sign out |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | FR-001–FR-005 auth, UAT-28/29 |
 | Related runbooks | `runbook-index.md`, `runbook-android-centre-capture.md` |
 

@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-NOTIF-AUDIT` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Notifications inbox and delivery monitor (`/notifications`), global audit viewer and CSV export (`/audit`) |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | MW-11 (audit history API), MW-14 (global audit viewer), MW-16 (notification inbox/delivery monitor), FR-070 audit, UAT-28/30 |
 | Related runbooks | `runbook-dashboard-materials.md`, `runbook-dashboard-inventory.md` |
 

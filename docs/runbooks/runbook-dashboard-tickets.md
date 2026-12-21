@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-TICKETS` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Ticket queue (`/tickets`), ticket detail (`/tickets/<id>`), manager decisions, billing mode, service report panel |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | FR-030–FR-040 tickets, US-011/012/013, UAT-09/10/25/26 |
 | Related runbooks | `runbook-dashboard-access.md`, `runbook-android-service-tickets.md`, `runbook-android-completion.md` |
 
@@ -278,6 +278,53 @@ a **Service report** panel.
 - **Evidence:** Ticket list showing the team ticket; decision result.
 - **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
 
+### RT-DASH-TKT-13 — Out-of-scope service report downloads are denied (P0)
+
+- **Role:** `reporting_manager` (Reporting Manager Dev), with `system_admin` for setup
+- **Precondition:** The test lead prepares two completed tickets with generated PDFs: one for a
+  member of Reporting Manager Dev's team (in-scope positive control) and one for a field user in a
+  different team (out-of-scope case). Provision the second synthetic field account using the
+  local setup process in `runbook-index.md` §2.2 (the dashboard user form does not set passwords);
+  create a second team in **Teams**, make Local Admin its manager, and assign that field user in
+  **Users**. Complete tickets using the Android service-ticket and completion runbooks. For the
+  signed-copy check, upload a synthetic signed copy to the out-of-scope ticket. Keep a separate
+  private browser window signed in as Local Admin for URL capture.
+- **Steps:**
+  1. In the Local Admin window, open the completed out-of-scope ticket and locate **Download PDF**.
+     Right-click it and choose **Copy link address**. If testing signed copy, also copy the
+     **Download signed copy** link after uploading the synthetic signed copy.
+  2. In a separate private window signed in as Reporting Manager Dev, open the in-scope completed
+     ticket and click **Download PDF**. Confirm that PDF opens/downloads successfully (positive
+     control).
+  3. Paste the copied out-of-scope PDF URL into the address bar and press Enter. Repeat with the
+     signed-copy URL when prepared.
+  4. Record the browser response/status. Confirm no PDF or signed-copy file is displayed or
+    downloaded.
+- **Expected result:** The in-scope positive control is available; requests for the other team's
+  report files are denied (for example 403/404) and return no file content. A denial must not
+  expose report bytes or redirect to an unrestricted download.
+- **Evidence:** In-scope success; out-of-scope URL and denial/status without file content.
+- **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
+
+### RT-DASH-TKT-14 — Out-of-scope evidence attachment is denied (P0)
+
+- **Role:** `reporting_manager` (Reporting Manager Dev), with `system_admin` for setup
+- **Precondition:** Use the out-of-scope completed ticket prepared for RT-DASH-TKT-13. It must
+  have a nameplate or evidence attachment. Keep a separate private browser window signed in as
+  Local Admin and a manager window signed in as Reporting Manager Dev.
+- **Steps:**
+  1. In the Local Admin window, open the ticket and click the nameplate/evidence thumbnail to
+     open the image. Copy the resulting `/api/attachments/<id>` URL from the address bar.
+  2. In the separate window, sign in as Reporting Manager Dev and paste the copied attachment URL
+     into the address bar.
+  3. Press Enter and record the browser response/status. Confirm the image is not displayed or
+    downloaded.
+- **Expected result:** The out-of-scope attachment request is denied (for example 403/404) and
+  returns no image/file content. The denial must not disclose whether the attachment exists beyond
+  the application's normal error response.
+- **Evidence:** Attachment URL and denial/status without file content.
+- **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
+
 ---
 
 ## 4. Known limitations / do not report
@@ -293,9 +340,9 @@ a **Service report** panel.
 - Ticket reject does not require a note in the backend; only **Return for correction** requires it.
 - The seeded completed ticket `TKT-DEMO-0003` has no service report because it is seeded directly;
   use a ticket completed through the Android flow to test the service report panel.
-- Evidence thumbnails and downloaded PDFs are served through dashboard BFF proxy routes; if an
-  attachment was uploaded by a different user and fails to load, record the exact HTTP error in
-  a defect rather than retrying with another role.
+- Evidence thumbnails and downloaded PDFs are served through dashboard BFF proxy routes. Their
+  record-level access is tested in RT-DASH-TKT-13 and -14; do not retry an out-of-scope URL with
+  another role except the designated Local Admin setup account.
 
 ## 5. Sign-off
 

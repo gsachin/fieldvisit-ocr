@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-CENTRES` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Centre approvals queue (`/queue`), request review and decision, submission evidence, approved centres (`/centres`) |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | DB-01–DB-05 centre review, FR-010–FR-020, UAT-01…07 |
 | Related runbooks | `runbook-dashboard-access.md`, `runbook-android-centre-capture.md` |
 

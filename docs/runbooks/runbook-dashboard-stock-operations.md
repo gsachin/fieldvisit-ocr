@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-STOCK-OPS` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Supplier receipts (`/inventory/receipts`), stock transfers (`/inventory/transfers`), cycle counts (`/inventory/cycle-counts`) |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | MW-18 (supplier receipts/GRN), MW-19 (stock transfers), MW-20 (cycle counts), UAT-08/12 |
 | Related runbooks | `runbook-dashboard-inventory.md`, `runbook-dashboard-materials.md` |
 
@@ -140,7 +140,7 @@ for a clean second run.
 ### RT-DASH-STK-04 — Dispatch a stock transfer (P0)
 
 - **Role:** `inventory_user` (Inventory User Dev)
-- **Precondition:** `CENTRAL-STORE` has at least 15 pcs of `REG-INV-001`; `REG-VAN-01` exists and
+- **Precondition:** `CENTRAL-STORE` has at least 3 pcs of `REG-INV-001`; `REG-VAN-01` exists and
   is active.
 - **Steps:**
   1. Open **Inventory → Transfers** (`/inventory/transfers`). Confirm title **Stock transfers**
@@ -161,7 +161,7 @@ for a clean second run.
       **Transfer dispatched. Stock left the source and is in transit until received at the
       destination or cancelled.**, status **Dispatched**, and a pill `3 in transit`.
   11. Open another tab to **Inventory → Stock on hand**:
-      - `CENTRAL-STORE` shows on hand reduced by 3 (for example 15 → 12) with outgoing in-transit.
+      - `CENTRAL-STORE` shows on hand reduced by 3 (for example 10 → 7) with outgoing in-transit.
       - `REG-VAN-01` does **not** have the stock on hand yet (it is in transit).
   12. Back on the transfer detail, confirm **Lines** shows the material, qty, condition, serials
       (if serialised), in transit qty, and **Out** ledger link; the **Out** link opens the transfer-out

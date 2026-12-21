@@ -5,7 +5,7 @@
 | Runbook ID | `RB-DASH-ACCESS` |
 | Platform | Dashboard web console (`http://127.0.0.1:3000`) |
 | Module | Sign in / sign out, role-based menu, direct-URL access control |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | DB-02 role matrix, DB-15 navigation, MW-06, UAT-28 |
 | Related runbooks | `runbook-index.md`, `runbook-dashboard-admin.md` |
 

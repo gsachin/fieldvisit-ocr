@@ -3,14 +3,18 @@
 | Item | Value |
 |---|---|
 | Document | Regression runbook pack (manual test execution) |
-| Version | 1.0 |
+| Version | 1.1 (reviewed against live navigation and workflows) |
 | Date | 2026-12-20 |
-| Code baseline | Repository `HEAD 9bb5b8e` (includes MW-01–MW-20 materials/inventory rectification) |
+| Application-code baseline | `9bb5b8e` (includes MW-01–MW-20 materials/inventory rectification) |
+| Audited source commit | `67f6454` (runbook pack only; application code baseline remains `9bb5b8e`) |
 | Audience | Manual testers running regression for the first time |
 | Scope | Dashboard operations console (desktop browser) and Anita Field Visit Android app |
 
 These runbooks are **execution scripts for manual regression testing**, not incident-response runbooks.
-The incident runbooks remain in `docs/runbooks/*.md` (`inventory.md`, `ticket.md`, etc.).
+The incident runbooks remain in `docs/runbooks/*.md` (`inventory.md`, `ticket.md`, etc.). The
+application-code baseline is the snapshot these cases were checked against; always record the
+actual build/commit under test. Older audit snapshots are not a current test oracle—verify expected
+navigation and behavior against this pack and the tested build.
 
 ---
 
@@ -206,7 +210,7 @@ These are **not implemented by design** in this baseline. If a test looks for th
 - Dashboard has **no** dedicated equipment list/detail/history page. Equipment is viewed on the
   ticket detail (nameplate thumbnail) and reviewed at **Model review** (`/equipment/review`).
 - Dashboard reports/exports support **CSV and JSON only** (no PDF/Excel), have no on-screen totals,
-  and cap results (500 rows reports, 10,000 rows exports).
+  and paginate report results (up to 500 rows per page); exports have a separate 10,000-row cap.
 - Dashboard has **no** finance role, billing, invoice, payment or website/catalogue screens.
 - The dashboard **session idle timeout is not enforced** (only the 8-hour absolute cookie expiry).
   Do not test an idle logout.
@@ -214,6 +218,8 @@ These are **not implemented by design** in this baseline. If a test looks for th
   the v1 centre/ticket flows.
 - Android push notifications and OTP sign-in are not implemented; owner code delivery may be
   logged by the local dev environment rather than sent by SMS.
+- Dashboard notifications, audit viewer, and bulk import are implemented in this baseline; use
+  their linked runbooks rather than treating them as missing modules.
 - The legacy dashboard route `/admin/materials` no longer exists; the canonical route is
   `/inventory/materials`.
 - The local dev stack uses HTTP and dev credentials. Do not test HTTPS redirects, real SMS,

@@ -5,7 +5,7 @@
 | Runbook ID | `RB-AND-COMMERCIAL` |
 | Platform | Anita Field Visit Android app |
 | Module | Ticket quotations list, quotation draft/form/edit, issue/accept/reject/amend, capture customer PO, PO approval |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | MOD-04 commercial (US-005–US-010), UAT-23/24/30 |
 | Related runbooks | `runbook-android-service-tickets.md`, `runbook-dashboard-commercial.md` |
 

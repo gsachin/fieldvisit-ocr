@@ -5,7 +5,7 @@
 | Runbook ID | `RB-AND-COMPLETION` |
 | Platform | Anita Field Visit Android app |
 | Module | Complete visit (`ticket/<id>/complete`), outcomes, completion evidence, owner verification code, service report (`ticket/<id>/service-report`), feedback |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | US-011–US-013, FR completion/service report, UAT-09/10/25/26 |
 | Related runbooks | `runbook-android-service-tickets.md`, `runbook-dashboard-tickets.md` |
 

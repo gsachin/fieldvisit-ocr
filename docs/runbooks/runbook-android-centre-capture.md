@@ -5,7 +5,7 @@
 | Runbook ID | `RB-AND-CENTRE` |
 | Platform | Anita Field Visit Android app |
 | Module | Capture centre photo/OCR, manual entry, review form, duplicate check, location, submit proposal, My proposals |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | FR-010–FR-020 centre capture/proposal, UAT-01…07 |
 | Related runbooks | `runbook-android-access.md`, `runbook-dashboard-centres.md` |
 

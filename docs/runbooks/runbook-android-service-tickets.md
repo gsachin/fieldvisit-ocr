@@ -5,7 +5,7 @@
 | Runbook ID | `RB-AND-SERVICE` |
 | Platform | Anita Field Visit Android app |
 | Module | Approved-centre search, installed equipment + nameplate capture, new service ticket, My tickets / Ticket queue, ticket detail, manager decision, start visit |
-| Code baseline | `HEAD 9bb5b8e` (2026-12-20) |
+| Application-code baseline | `9bb5b8e` (2026-12-20) |
 | Traces to | FR-025–FR-035 equipment/tickets, US-001–US-004, UAT-01…07 |
 | Related runbooks | `runbook-android-access.md`, `runbook-android-materials.md`, `runbook-dashboard-tickets.md` |
 
@@ -245,6 +245,26 @@ available, deny camera permission to reach **Enter details manually**, or type t
 - **Evidence:** Pending ticket detail as field visitor.
 - **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
 
+### RT-AND-SVC-10 — Master-data role cannot decide a ticket (P1, role-mismatch check)
+
+- **Role:** `master_data_admin` (Master Data Admin Dev), then `reporting_manager` for control
+- **Precondition:** A ticket raised by Field Visitor Dev is pending approval and assigned to
+  Reporting Manager Dev. Do not use a ticket that has already been decided.
+- **Steps:**
+  1. Sign in to Android as Master Data Admin Dev and open **My tickets**.
+  2. If a ticket queue or pending ticket is visible, open the pending ticket and check whether
+     **Approve visit**, **Return for correction**, or **Reject ticket** is shown.
+  3. If an action is shown, attempt one decision with a synthetic comment. Record the exact
+     response and confirm the ticket status remains **Pending approval** if the request is denied.
+  4. Sign in as Reporting Manager Dev and confirm the same pending ticket is available and the
+     manager decision controls are shown. Do not submit a decision in this case.
+- **Expected result:** Master-data admin must not complete a ticket decision; the server must deny
+  the action and leave the ticket unchanged. Ideally, the app also hides decision controls for
+  this role. If controls appear but the server denies the action, mark **FAIL** for the misleading
+  UI affordance and report it; do not treat a visible button as permission.
+- **Evidence:** Role, visible controls (or lack of them), exact denial, unchanged ticket status.
+- **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
+
 ---
 
 ## 4. Known limitations / do not report
@@ -262,8 +282,9 @@ available, deny camera permission to reach **Enter details manually**, or type t
   `runbook-android-completion.md`.
 - The Android manager decision screen is available to roles the app treats as approvers
   (`reporting_manager`, `master_data_admin`, `system_admin`), but the backend only allows the
-  ticket approver roles / assigned manager; use `reporting_manager` or `system_admin` for this
-  runbook.
+   ticket approver roles / assigned manager. Use `reporting_manager` or `system_admin` for normal
+   decision cases. If `master_data_admin` sees decision buttons, treat a failed decision as a
+   role/UI mismatch to report (do not mark it as an expected successful workflow).
 
 ## 5. Sign-off
 
