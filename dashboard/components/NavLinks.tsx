@@ -4,22 +4,49 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { activeNavHref, visibleNavLinks } from "@/domain/access";
+import { formatPendingBadge } from "@/lib/inventory-stock";
+import { formatUnreadBadge, unreadBadgeLabel } from "@/lib/notifications";
 
-export function NavLinks({ roles = [] }: { roles?: string[] }) {
+export function NavLinks({
+  roles = [],
+  pendingCount = null,
+  unreadCount = null,
+}: {
+  roles?: string[];
+  pendingCount?: number | null;
+  unreadCount?: number | null;
+}) {
   const pathname = usePathname();
   const visible = visibleNavLinks(roles);
   const activeHref = activeNavHref(pathname, visible);
+  const inventoryBadge = formatPendingBadge(pendingCount);
+  const notificationBadge = formatUnreadBadge(unreadCount);
   return (
     <nav className="nav" aria-label="Main">
       {visible.map((link) => {
         const active = activeHref === link.href;
+        const badge =
+          link.href === "/inventory"
+            ? inventoryBadge
+            : link.href === "/notifications"
+              ? notificationBadge
+              : "";
+        const badgeLabel =
+          link.href === "/notifications"
+            ? unreadBadgeLabel(unreadCount)
+            : `${pendingCount} pending inventory movements`;
         return (
           <Link
             key={link.href}
             href={link.href}
             aria-current={active ? "page" : undefined}
           >
-            {link.label}
+            <span>{link.label}</span>
+            {badge ? (
+              <span className="nav-badge" aria-label={badgeLabel}>
+                {badge}
+              </span>
+            ) : null}
           </Link>
         );
       })}

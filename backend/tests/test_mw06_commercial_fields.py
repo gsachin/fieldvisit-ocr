@@ -140,6 +140,7 @@ def test_master_data_and_system_admin_can_edit_commercial_fields(
     patched = client.patch(
         f"/v1/materials/{material['id']}",
         json={
+            "chargeable": True,
             "unit_price_minor": 12345,
             "gst_rate_bp": 1800,
             "hsn_sac": "8481",
@@ -161,6 +162,7 @@ def test_master_data_and_system_admin_can_edit_commercial_fields(
             "code": "MW06-WORKLOAD-ADMIN",
             "name": "Workload admin material",
             "unit": "pcs",
+            "chargeable": True,
             "unit_price_minor": 5000,
             "gst_rate_bp": 1200,
         },

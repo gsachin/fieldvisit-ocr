@@ -30,9 +30,538 @@ info:
   - internal dispatch/retry
   - provider webhooks
   - delivery receipts
-  x-anita-source-sha256: 19a2f0dd651cfa7a9ef675508e4c50c5be1e9534a93434eb68926a51e90530f0
-paths: {}
+  x-anita-source-sha256: ac1e5fa22d0c866fe964482a26faf7189b29383ca720b96d912fbc5ecfd94bbe
+paths:
+  /v1/notifications:
+    get:
+      description: List notifications addressed to the resolved actor (own rows only).
+      operationId: list_notifications_v1_notifications_get
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          default: all
+          enum:
+          - unread
+          - all
+          title: Status
+          type: string
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: include_dismissed
+        required: false
+        schema:
+          default: false
+          title: Include Dismissed
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationInboxList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Notifications
+      tags:
+      - notifications
+  /v1/notifications/outbox:
+    get:
+      description: 'System-admin delivery monitor: status/template/date filters, masked PII.'
+      operationId: list_notification_outbox_v1_notifications_outbox_get
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: template
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 80
+            type: string
+          - type: 'null'
+          title: Template
+      - in: query
+        name: template_key
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 80
+            type: string
+          - type: 'null'
+          title: Template Key
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Cursor
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 50
+          maximum: 200
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationOutboxList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Notification Outbox
+      tags:
+      - notifications
+  /v1/notifications/outbox/{outbox_id}/retry:
+    post:
+      description: System-admin retry of a failed outbox row (audited, idempotent).
+      operationId: retry_notification_outbox_v1_notifications_outbox__outbox_id__retry_post
+      parameters:
+      - in: path
+        name: outbox_id
+        required: true
+        schema:
+          format: uuid
+          title: Outbox Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationOutboxItemOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Retry Notification Outbox
+      tags:
+      - notifications
+  /v1/notifications/read-all:
+    post:
+      description: Idempotently mark every active unread notification for the actor read.
+      operationId: mark_all_notifications_read_v1_notifications_read_all_post
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationReadAllOut'
+          description: Successful Response
+      summary: Mark All Notifications Read
+      tags:
+      - notifications
+  /v1/notifications/unread-count:
+    get:
+      description: Accurate unread count for the resolved actor across all pages.
+      operationId: get_unread_notification_count_v1_notifications_unread_count_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationUnreadCountOut'
+          description: Successful Response
+      summary: Get Unread Notification Count
+      tags:
+      - notifications
+  /v1/notifications/{notification_id}/dismiss:
+    post:
+      description: Soft-dismiss one own notification (sets dismissed_at, never deletes).
+      operationId: dismiss_notification_v1_notifications__notification_id__dismiss_post
+      parameters:
+      - in: path
+        name: notification_id
+        required: true
+        schema:
+          format: uuid
+          title: Notification Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationInboxItemOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Dismiss Notification
+      tags:
+      - notifications
+  /v1/notifications/{notification_id}/read:
+    post:
+      description: Mark one own notification read; idempotent, per-user state only.
+      operationId: mark_notification_read_v1_notifications__notification_id__read_post
+      parameters:
+      - in: path
+        name: notification_id
+        required: true
+        schema:
+          format: uuid
+          title: Notification Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationInboxItemOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Mark Notification Read
+      tags:
+      - notifications
 components:
+  schemas:
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          title: Detail
+          type: array
+      title: HTTPValidationError
+      type: object
+    NotificationEntityLinkOut:
+      properties:
+        entity:
+          enum:
+          - transaction
+          - ticket
+          - material
+          title: Entity
+          type: string
+        entity_id:
+          format: uuid
+          title: Entity Id
+          type: string
+        href:
+          title: Href
+          type: string
+        label:
+          title: Label
+          type: string
+      required:
+      - entity
+      - entity_id
+      - href
+      - label
+      title: NotificationEntityLinkOut
+      type: object
+    NotificationInboxItemOut:
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        current_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Current Status
+        dismissed_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Dismissed At
+        entity_links:
+          items:
+            $ref: '#/components/schemas/NotificationEntityLinkOut'
+          title: Entity Links
+          type: array
+        event:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event
+        id:
+          format: uuid
+          title: Id
+          type: string
+        material_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Material Id
+        payload:
+          additionalProperties: true
+          title: Payload
+          type: object
+        read_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Read At
+        summary:
+          title: Summary
+          type: string
+        template_key:
+          title: Template Key
+          type: string
+        ticket_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Ticket Id
+        title:
+          title: Title
+          type: string
+        transaction_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Transaction Id
+        unread:
+          default: true
+          title: Unread
+          type: boolean
+      required:
+      - id
+      - template_key
+      - created_at
+      - title
+      - summary
+      title: NotificationInboxItemOut
+      type: object
+    NotificationInboxList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/NotificationInboxItemOut'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        unread_count:
+          default: 0
+          title: Unread Count
+          type: integer
+      title: NotificationInboxList
+      type: object
+    NotificationOutboxItemOut:
+      properties:
+        attempts:
+          default: 0
+          title: Attempts
+          type: integer
+        channel:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Channel
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        event:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event
+        id:
+          format: uuid
+          title: Id
+          type: string
+        last_error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error Code
+        next_attempt_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Next Attempt At
+        provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider
+        recipient_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recipient Name
+        recipient_phone_masked:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Recipient Phone Masked
+        recipient_user_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Recipient User Id
+        sent_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Sent At
+        status:
+          title: Status
+          type: string
+        template_key:
+          title: Template Key
+          type: string
+      required:
+      - id
+      - template_key
+      - status
+      - created_at
+      title: NotificationOutboxItemOut
+      type: object
+    NotificationOutboxList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/NotificationOutboxItemOut'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+      title: NotificationOutboxList
+      type: object
+    NotificationReadAllOut:
+      properties:
+        marked_read:
+          default: 0
+          title: Marked Read
+          type: integer
+        unread_count:
+          default: 0
+          title: Unread Count
+          type: integer
+        updated:
+          default: 0
+          title: Updated
+          type: integer
+      title: NotificationReadAllOut
+      type: object
+    NotificationUnreadCountOut:
+      properties:
+        count:
+          default: 0
+          title: Count
+          type: integer
+        unread_count:
+          default: 0
+          title: Unread Count
+          type: integer
+      title: NotificationUnreadCountOut
+      type: object
+    ValidationError:
+      properties:
+        ctx:
+          title: Context
+          type: object
+        input:
+          title: Input
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          title: Location
+          type: array
+        msg:
+          title: Message
+          type: string
+        type:
+          title: Error Type
+          type: string
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+      type: object
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

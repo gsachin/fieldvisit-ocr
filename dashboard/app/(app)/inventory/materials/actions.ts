@@ -6,17 +6,30 @@ import { redirect } from "next/navigation";
 import {
   ApiError,
   apiDelete,
+  apiGet,
   apiPatch,
   apiPost,
+  apiPut,
   apiPutForm,
 } from "@/infrastructure/api";
 import {
+  COST_ROLES,
   INVENTORY_ROLES,
   MASTER_DATA_ROLES,
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
-import type { MaterialMaster } from "@/domain/types";
+import type {
+  MaterialLocationMinimumList,
+  MaterialMaster,
+} from "@/domain/types";
+import {
+  diffLocationMinimums,
+  overrideMap,
+  parseLocationMinimumEntries,
+  type LocationMinimumChange,
+} from "@/lib/material-minimums";
+import { validateMaterialPricing } from "@/lib/material-pricing";
 
 const MATERIALS_PATH = "/inventory/materials";
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -49,7 +62,22 @@ function messageFor(error: unknown, fallback: string): string {
     case "MATERIAL_IMAGE_INVALID":
       return "Use a JPEG, PNG or WebP image.";
     case "COMMERCIAL_FIELD_FORBIDDEN":
-      return "Only master-data or system admins can edit pricing, GST or HSN/SAC.";
+      return "Only master-data or system admins can edit pricing, cost, chargeability, GST or HSN/SAC.";
+    case "LOCATION_ID_REQUIRED":
+      return "Choose a stock location from the list. Free-text locations are no longer accepted.";
+    case "LOCATION_INACTIVE":
+      return error.message;
+    case "MATERIAL_UNIT_LOCKED":
+      return "Unit cannot change because stock or ledger history exists for this material. Create a new material if the unit is different.";
+    case "MATERIAL_SERIALISED_LOCKED":
+      return "Serial tracking cannot change while stock, holds or pending movements exist.";
+    case "MATERIAL_HAS_STOCK":
+    case "MATERIAL_HAS_HOLDS":
+    case "MATERIAL_HAS_PENDING_TXNS":
+    case "MATERIAL_INACTIVE":
+      return error.message;
+    case "VALIDATION_FAILED":
+      return error.fields[0]?.message ?? error.message;
     case "FORBIDDEN":
       return "Your role cannot edit the material master.";
     default:
@@ -60,6 +88,7 @@ function messageFor(error: unknown, fallback: string): string {
 function readFields(
   formData: FormData,
   includeCommercial: boolean,
+  includeCost: boolean,
 ): ParsedFields {
   const name = text(formData, "name");
   const unit = text(formData, "unit");
@@ -100,34 +129,34 @@ function readFields(
     category: category || null,
     part_number: partNumber || null,
     barcode: barcode || null,
-    serialised: formData.get("serialised") === "on",
+    serialised:
+      formData.get("serialised") === "on" ||
+      formData.get("serialised") === "true",
     default_location_id: text(formData, "default_location_id") || null,
     minimum_level: minimumLevel,
   };
 
-  // DEC-02/MW-06: inventory_user edits stock fields only. Commercial fields
-  // are omitted entirely so PATCH leaves them unchanged and POST uses the
-  // backend defaults; the backend independently rejects any supplied
-  // commercial field with COMMERCIAL_FIELD_FORBIDDEN.
+  // DEC-02/MW-04/MW-06: inventory_user edits stock fields only. Commercial
+  // fields are omitted entirely so PATCH leaves them unchanged and POST uses
+  // the backend defaults; the backend independently rejects any supplied
+  // commercial field with COMMERCIAL_FIELD_FORBIDDEN. Cost is only parsed for
+  // COST_ROLES and is omitted for every other role.
   if (includeCommercial) {
-    const hsnSac = text(formData, "hsn_sac");
-    if (hsnSac.length > 20) {
-      return { error: "The HSN/SAC must be 20 characters or fewer." };
+    const pricing = validateMaterialPricing({
+      chargeable: formData.get("chargeable") === "on",
+      salePrice: text(formData, "sale_price"),
+      costPrice: text(formData, "cost_price"),
+      gstPercent: text(formData, "gst_rate_percent"),
+      hsnSac: text(formData, "hsn_sac"),
+      includeCost,
+    });
+    if (pricing.values === null) {
+      const firstError = Object.values(pricing.errors).find(
+        (message) => typeof message === "string" && message.length > 0,
+      );
+      return { error: firstError ?? "Check the pricing fields." };
     }
-    const gstRaw = text(formData, "gst_rate_bp");
-    let gstRateBp: number | null = null;
-    if (gstRaw) {
-      const parsed = Number(gstRaw);
-      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 10000) {
-        return {
-          error:
-            "GST rate must be a whole number between 0 and 10000 basis points.",
-        };
-      }
-      gstRateBp = parsed;
-    }
-    values.hsn_sac = hsnSac || null;
-    values.gst_rate_bp = gstRateBp;
+    Object.assign(values, pricing.values);
   }
   return { values };
 }
@@ -160,17 +189,56 @@ async function uploadImage(
   );
 }
 
+async function loadLocationMinimums(
+  materialId: string,
+  actorId: string,
+): Promise<Record<string, number | null>> {
+  const response = await apiGet<MaterialLocationMinimumList>(
+    `/v1/materials/${materialId}/location-minimums`,
+    actorId,
+  );
+  return overrideMap(response.items);
+}
+
+async function applyLocationMinimums(
+  materialId: string,
+  changes: readonly LocationMinimumChange[],
+  actorId: string,
+): Promise<string[]> {
+  const errors: string[] = [];
+  for (const change of changes) {
+    try {
+      await apiPut(
+        `/v1/materials/${materialId}/location-minimums/${change.locationId}`,
+        { minimum_level: change.minimumLevel },
+        actorId,
+      );
+    } catch (error) {
+      errors.push(
+        messageFor(error, "A per-location minimum could not be saved."),
+      );
+    }
+  }
+  return errors;
+}
+
 export async function createMaterialAction(formData: FormData) {
   const session = await requireRole(INVENTORY_ROLES);
   const includeCommercial = hasRole(session, MASTER_DATA_ROLES);
+  const includeCost = includeCommercial && hasRole(session, COST_ROLES);
   const code = text(formData, "code");
   if (!code) fail("Material code is required.");
   if (code.length > 80) fail("The material code must be 80 characters or fewer.");
 
-  const fields = readFields(formData, includeCommercial);
+  const fields = readFields(formData, includeCommercial, includeCost);
   if ("error" in fields) fail(fields.error);
   const image = readImage(formData);
   if ("error" in image) fail(image.error);
+  const parsedMinimums = parseLocationMinimumEntries(formData.entries());
+  if (parsedMinimums.error) fail(parsedMinimums.error);
+  const minimumChanges = diffLocationMinimums(parsedMinimums.values, {});
+  const createdChargeable =
+    includeCommercial && fields.values.chargeable === true;
 
   let material: MaterialMaster;
   try {
@@ -192,29 +260,63 @@ export async function createMaterialAction(formData: FormData) {
       imageError = messageFor(error, "The image could not be uploaded.");
     }
   }
+  const minimumErrors = await applyLocationMinimums(
+    material.id,
+    minimumChanges,
+    session.phone,
+  );
 
+  const problems: string[] = [];
+  if (imageError) problems.push(`the image failed: ${imageError}`);
+  if (minimumErrors.length > 0) {
+    problems.push(`per-location minimums failed: ${minimumErrors.join(" ")}`);
+  }
+  const chargeableQuery = createdChargeable ? "&chargeable=1" : "";
   revalidatePath(MATERIALS_PATH);
   revalidatePath("/inventory");
-  if (imageError) {
+  revalidatePath(`/inventory/materials/${material.id}`);
+  revalidatePath("/inventory/locations");
+  if (problems.length > 0) {
     redirect(
-      `${MATERIALS_PATH}?created=1&error=${encodeURIComponent(
-        `Material created, but the image failed: ${imageError}`,
+      `${MATERIALS_PATH}?created=1${chargeableQuery}&error=${encodeURIComponent(
+        `Material created, but ${problems.join("; ")}`,
       )}`,
     );
   }
-  redirect(`${MATERIALS_PATH}?created=1`);
+  redirect(`${MATERIALS_PATH}?created=1${chargeableQuery}`);
 }
 
 export async function updateMaterialAction(formData: FormData) {
   const session = await requireRole(INVENTORY_ROLES);
   const includeCommercial = hasRole(session, MASTER_DATA_ROLES);
+  const includeCost = includeCommercial && hasRole(session, COST_ROLES);
   const materialId = text(formData, "materialId");
   if (!materialId) fail("The material was not specified.");
+  const failUpdate = (message: string): never => {
+    redirect(
+      `/inventory/materials/${materialId}/edit?error=${encodeURIComponent(message)}`,
+    );
+  };
 
-  const fields = readFields(formData, includeCommercial);
-  if ("error" in fields) fail(fields.error);
+  const fields = readFields(formData, includeCommercial, includeCost);
+  if ("error" in fields) return failUpdate(fields.error);
   const image = readImage(formData);
-  if ("error" in image) fail(image.error);
+  if ("error" in image) return failUpdate(image.error);
+  const parsedMinimums = parseLocationMinimumEntries(formData.entries());
+  if (parsedMinimums.error) return failUpdate(parsedMinimums.error);
+
+  let existingMinimums: Record<string, number | null>;
+  try {
+    existingMinimums = await loadLocationMinimums(materialId, session.phone);
+  } catch (error) {
+    return failUpdate(
+      messageFor(error, "Current per-location minimums could not load."),
+    );
+  }
+  const minimumChanges = diffLocationMinimums(
+    parsedMinimums.values,
+    existingMinimums,
+  );
 
   // Re-sending an unchanged (possibly now-inactive) default location would
   // trip the backend's LOCATION_INACTIVE rule. Omit it unless it changed.
@@ -232,7 +334,7 @@ export async function updateMaterialAction(formData: FormData) {
       crypto.randomUUID(),
     );
   } catch (error) {
-    fail(messageFor(error, "The material could not be saved."));
+    failUpdate(messageFor(error, "The material could not be saved."));
   }
 
   let imageError: string | null = null;
@@ -243,13 +345,25 @@ export async function updateMaterialAction(formData: FormData) {
       imageError = messageFor(error, "The image could not be uploaded.");
     }
   }
+  const minimumErrors = await applyLocationMinimums(
+    materialId,
+    minimumChanges,
+    session.phone,
+  );
 
+  const problems: string[] = [];
+  if (imageError) problems.push(`the image failed: ${imageError}`);
+  if (minimumErrors.length > 0) {
+    problems.push(`per-location minimums failed: ${minimumErrors.join(" ")}`);
+  }
   revalidatePath(MATERIALS_PATH);
   revalidatePath("/inventory");
-  if (imageError) {
+  revalidatePath(`/inventory/materials/${materialId}`);
+  revalidatePath("/inventory/locations");
+  if (problems.length > 0) {
     redirect(
       `${MATERIALS_PATH}?updated=1&error=${encodeURIComponent(
-        `Material saved, but the image failed: ${imageError}`,
+        `Material saved, but ${problems.join("; ")}`,
       )}`,
     );
   }

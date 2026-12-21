@@ -105,12 +105,28 @@ class ApprovalState(str, Enum):
     RETURNED = "returned"
 
 
+# MW-02 / DEC-04: ticket billing context. Only customer_billable chargeable
+# used/replaced consumption needs a customer parts release.
+TICKET_BILLING_MODES = frozenset(
+    {"customer_billable", "warranty", "contract", "internal"}
+)
+DEFAULT_TICKET_BILLING_MODE = "customer_billable"
+
+
 class InventoryTxnType(str, Enum):
     USED = "used"
     DAMAGED = "damaged"
     RETURNED = "returned"
     REPLACED = "replaced"
     ADJUSTMENT = "adjustment"
+    # MW-01: direct-post opening stock (never created through the ticket path).
+    OPENING = "opening"
+    # MW-18: direct-post supplier receipt / GRN (never created via tickets).
+    RECEIVED = "received"
+    # MW-19: paired transfer movements (dispatch at source, receive/cancel at
+    # destination/source). UI kind is "transfer".
+    TRANSFER_OUT = "transfer_out"
+    TRANSFER_IN = "transfer_in"
 
 
 class InventoryTxnStatus(str, Enum):

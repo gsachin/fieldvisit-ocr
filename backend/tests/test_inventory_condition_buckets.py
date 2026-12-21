@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     InventoryBalance,
     InventoryTransaction,
-    Material,
     StockLocation,
     User,
 )
@@ -275,16 +274,23 @@ def test_migration_0026_backfills_conditions_and_rebuilds_balances(
             )
             db.add_all([admin, location])
             db.flush()
-            material = Material(
-                code="DG1-MIG",
-                name="Condition migration part",
-                unit="pcs",
-                active=True,
-                default_location_id=location.id,
+            # The ORM model also carries columns added by later migrations
+            # (0028 chargeable/cost_price_minor), so seed the 0025 schema with
+            # SQL limited to its columns.
+            material_id = uuid.uuid4()
+            db.execute(
+                text(
+                    "INSERT INTO materials "
+                    "(id, code, name, unit, active, default_location_id, "
+                    "unit_price_minor, serialised) "
+                    "VALUES (:id, 'DG1-MIG', 'Condition migration part', "
+                    "'pcs', 1, :location_id, 0, 0)"
+                ),
+                {
+                    "id": material_id.hex,
+                    "location_id": location.id.hex,
+                },
             )
-            db.add(material)
-            db.flush()
-            material_id = material.id
             # 2025 schema has no condition column: seed with SQL.
             rows = [
                 ("returned", Decimal("10")),

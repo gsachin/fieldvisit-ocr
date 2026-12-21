@@ -87,10 +87,10 @@ def test_new_material_and_transaction_write_fk_only(
         assert "stock_location" not in transaction_columns
 
 
-def test_legacy_location_input_still_resolves_to_the_fk(
+def test_legacy_free_text_location_is_rejected(
     client, headers, mobile_user, grant_role
 ):
-    """Old clients may still send the display string; it must become an FK."""
+    """DEC-05/MW-09: free-text default locations are no longer accepted."""
     auth = _inventory_headers(client, mobile_user, grant_role)
     created = client.post(
         "/v1/materials",
@@ -102,23 +102,54 @@ def test_legacy_location_input_still_resolves_to_the_fk(
         },
         headers={**auth, "Idempotency-Key": "legacy-material"},
     )
-    assert created.status_code == 201, created.text
-    assert created.json()["default_stock_location"] == "OLD-STORE"
-    material_id = created.json()["id"]
+    assert created.status_code == 422, created.text
+    assert created.json()["code"] == "LOCATION_ID_REQUIRED"
+
+    locations = client.get(
+        "/v1/stock-locations?include_inactive=true", headers=auth
+    )
+    assert locations.status_code == 200, locations.text
+    assert not any(
+        item["code"] == "OLD-STORE" for item in locations.json()["items"]
+    )
+
+    location = client.post(
+        "/v1/stock-locations",
+        json={"code": "LEGACY-OK", "name": "Legacy ok", "kind": "stores"},
+        headers={**auth, "Idempotency-Key": "legacy-loc"},
+    )
+    assert location.status_code == 201, location.text
+    material = client.post(
+        "/v1/materials",
+        json={
+            "code": "LEGACY-M2",
+            "name": "Legacy part 2",
+            "unit": "pcs",
+            "default_location_id": location.json()["id"],
+        },
+        headers={**auth, "Idempotency-Key": "legacy-material-2"},
+    )
+    assert material.status_code == 201, material.text
+    assert material.json()["default_stock_location"] == "LEGACY-OK"
 
     updated = client.patch(
-        f"/v1/materials/{material_id}",
+        f"/v1/materials/{material.json()['id']}",
         json={"default_stock_location": "OLD-STORE-2"},
         headers={**auth, "Idempotency-Key": "legacy-material-update"},
     )
-    assert updated.status_code == 200, updated.text
-    assert updated.json()["default_stock_location"] == "OLD-STORE-2"
+    assert updated.status_code == 422, updated.text
+    assert updated.json()["code"] == "LOCATION_ID_REQUIRED"
+
+    locations_after = client.get(
+        "/v1/stock-locations?include_inactive=true", headers=auth
+    ).json()["items"]
+    assert not any(item["code"] == "OLD-STORE-2" for item in locations_after)
 
     factory = client.app.state.session_factory
     with factory() as db:
-        row = db.scalar(select(Material).where(Material.code == "LEGACY-M1"))
+        row = db.scalar(select(Material).where(Material.code == "LEGACY-M2"))
         assert row is not None
-        assert row.default_location_id is not None
-        location = db.get(StockLocation, row.default_location_id)
-        assert location is not None
-        assert location.code == "OLD-STORE-2"
+        assert row.default_location_id == uuid.UUID(location.json()["id"])
+        stock_location = db.get(StockLocation, row.default_location_id)
+        assert stock_location is not None
+        assert stock_location.code == "LEGACY-OK"

@@ -26,7 +26,7 @@ info:
   - rate-limit policy
   - protected docs
   - per-service OpenAPI
-  x-anita-source-sha256: 19a2f0dd651cfa7a9ef675508e4c50c5be1e9534a93434eb68926a51e90530f0
+  x-anita-source-sha256: ac1e5fa22d0c866fe964482a26faf7189b29383ca720b96d912fbc5ecfd94bbe
 paths: {}
 components:
   securitySchemes:

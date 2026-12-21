@@ -1,27 +1,30 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     CHAR,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
     Integer,
+    JSON,
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
     text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, TimestampMixin, utcnow
+from app.db.base import Base, JSONType, TimestampMixin, utcnow
 from app.db.models.enums import InventoryTxnStatus, InventoryTxnType
 
 
@@ -67,6 +70,145 @@ class StockLocation(TimestampMixin, Base):
     )
 
 
+class MaterialLocationMinimum(TimestampMixin, Base):
+    """MW-08/DEC-03: per-location minimum-level override (fallback: material)."""
+
+    __tablename__ = "material_location_minimums"
+    __table_args__ = (
+        UniqueConstraint(
+            "material_id",
+            "location_id",
+            name="uq_material_location_minimums_material_location",
+        ),
+        CheckConstraint(
+            "minimum_level >= 0",
+            name="ck_material_location_minimums_non_negative",
+        ),
+        Index(
+            "ix_material_location_minimums_location_material",
+            "location_id",
+            "material_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    material_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("materials.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    location_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_locations.id"),
+        nullable=False,
+        index=True,
+    )
+    minimum_level: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
+
+
+class StockTransfer(TimestampMixin, Base):
+    """MW-19: paired stock transfer between two active stock locations."""
+
+    __tablename__ = "stock_transfers"
+    __table_args__ = (
+        Index("ix_stock_transfers_status_created", "status", "created_at"),
+        Index(
+            "ix_stock_transfers_source_destination",
+            "source_location_id",
+            "destination_location_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    source_location_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("stock_locations.id"), nullable=False, index=True
+    )
+    destination_location_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("stock_locations.id"), nullable=False, index=True
+    )
+    # dispatched | received | cancelled
+    status: Mapped[str] = mapped_column(
+        String(20), default="dispatched", nullable=False, index=True
+    )
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    cancel_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    dispatched_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    dispatched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    received_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    received_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    cancelled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class StockTransferLine(TimestampMixin, Base):
+    """One material+condition line of a stock transfer."""
+
+    __tablename__ = "stock_transfer_lines"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_stock_transfer_lines_quantity"),
+        CheckConstraint(
+            "in_transit_quantity >= 0",
+            name="ck_stock_transfer_lines_in_transit_non_negative",
+        ),
+        CheckConstraint(
+            "condition IN ('new', 'used')",
+            name="ck_stock_transfer_lines_condition",
+        ),
+        Index("ix_stock_transfer_lines_transfer_line", "transfer_id", "line_no"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    transfer_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_transfers.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    line_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    material_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("materials.id"), nullable=False, index=True
+    )
+    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
+    unit: Mapped[str] = mapped_column(String(20), nullable=False)
+    condition: Mapped[str] = mapped_column(String(10), nullable=False)
+    part_serials: Mapped[list] = mapped_column(JSONType, default=list, nullable=False)
+    # Derived in-transit bucket: quantity while dispatched, 0 after receive/cancel.
+    in_transit_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3), default=Decimal("0"), nullable=False
+    )
+    # First ledger row of the paired out/in movements (all serial rows share
+    # transfer_line_id). Plain UUIDs avoid a circular FK with the ledger table.
+    out_transaction_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), nullable=True
+    )
+    in_transaction_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), nullable=True
+    )
+
+
 class Material(TimestampMixin, Base):
     __tablename__ = "materials"
     # US-003: canonical barcode is unique when present (partial index; parts
@@ -98,6 +240,16 @@ class Material(TimestampMixin, Base):
             "minimum_level IS NULL OR minimum_level >= 0",
             name="ck_materials_minimum_level_non_negative",
         ),
+        # MW-04: explicit chargeability and optional standard cost.
+        CheckConstraint(
+            "cost_price_minor IS NULL OR cost_price_minor >= 0",
+            name="ck_materials_cost_price_non_negative",
+        ),
+        CheckConstraint(
+            "(chargeable AND unit_price_minor > 0) OR "
+            "(NOT chargeable AND unit_price_minor = 0)",
+            name="ck_materials_chargeable_price",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -113,7 +265,14 @@ class Material(TimestampMixin, Base):
         index=True,
     )
     category: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # MW-04: chargeable is explicit (never inferred from price at read time).
+    # chargeable=true requires unit_price_minor > 0; false requires 0.
+    chargeable: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
     unit_price_minor: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # MW-04: standard cost in paise for stock valuation; NULL = not set.
+    cost_price_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # MOD-04 master-data (D-05 extract fills these; nullable until then).
     hsn_sac: Mapped[str | None] = mapped_column(String(20), nullable=True)
     gst_rate_bp: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -142,7 +301,7 @@ class InventoryTransaction(TimestampMixin, Base):
     # Signed ledger (#32): only adjustments may carry a negative quantity.
     __table_args__ = (
         CheckConstraint(
-            "quantity <> 0 AND (quantity > 0 OR transaction_type = 'adjustment')",
+            "quantity <> 0 AND (quantity > 0 OR transaction_type IN ('adjustment', 'transfer_out'))",
             name="ck_inventory_quantity_positive",
         ),
         # DG-MM-01: the condition of the stock being moved. Legacy rows are
@@ -151,8 +310,24 @@ class InventoryTransaction(TimestampMixin, Base):
             "condition IN ('new', 'used')",
             name="ck_inventory_txn_condition",
         ),
+        # MW-04: optional received cost snapshot used by stock valuation.
+        CheckConstraint(
+            "received_cost_price_minor IS NULL OR received_cost_price_minor >= 0",
+            name="ck_inventory_txn_received_cost_non_negative",
+        ),
         # US-004: a used serial is unique within a centre. Returned/replaced
         # rows are exempt so a failed part can be replaced and re-stocked.
+        # MW-18: supplier receipt lookup/duplicate indexes.
+        Index(
+            "ix_inventory_txn_supplier_grn",
+            "supplier_name",
+            "grn_reference",
+        ),
+        Index(
+            "ix_inventory_txn_material_created",
+            "material_id",
+            "created_at",
+        ),
         Index(
             "ux_inventory_used_serial_centre",
             "centre_id",
@@ -184,7 +359,19 @@ class InventoryTransaction(TimestampMixin, Base):
     condition: Mapped[str] = mapped_column(String(10), nullable=False)
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
     unit: Mapped[str] = mapped_column(String(20), nullable=False)
+    # MW-04/MW-18: cost snapshot at receipt/opening; NULL falls back to the
+    # material's current standard cost when valuing stock.
+    received_cost_price_minor: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # MW-17/DEC-09: trimmed approval note or mandatory reject/withdraw reason
+    # recorded with the decision (legacy rows stay NULL).
+    decision_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # MW-18: supplier receipt / GRN references (received rows only).
+    supplier_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    grn_reference: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    invoice_reference: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    invoice_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    grn_line_no: Mapped[str | None] = mapped_column(String(40), nullable=True)
     evidence_attachment_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("attachments.id", ondelete="SET NULL"), nullable=True
     )
@@ -217,6 +404,14 @@ class InventoryTransaction(TimestampMixin, Base):
         index=True,
     )
     part_serial: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    # MW-10: submission-time routing flags (override-needed / no other
+    # approver available) exposed to the dashboard pending view.
+    override_required: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
+    no_approver_available: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
     # R-04: the FK is authoritative; the legacy string is a fallback only.
     location: Mapped["StockLocation | None"] = relationship(
         "StockLocation", foreign_keys=[location_id]
@@ -225,6 +420,195 @@ class InventoryTransaction(TimestampMixin, Base):
     # (negative-signed quantities only; legacy-gate transactions stay NULL).
     parts_release_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("parts_releases.id", ondelete="SET NULL"), nullable=True
+    )
+    # MW-02 / DEC-04: for returned movements, the original issue transaction
+    # whose consumption/release the return references (optional).
+    original_transaction_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("inventory_transactions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # MW-19: paired transfer links. transfer_group_id is the StockTransfer id;
+    # transfer_line_id is the StockTransferLine id (nullable on manual rows).
+    transfer_group_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_transfers.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    transfer_line_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_transfer_lines.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # MW-20: variance adjustments proposed from a cycle-count session/line.
+    count_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_count_sessions.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    count_line_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_count_lines.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+
+class StockCountSession(TimestampMixin, Base):
+    """MW-20: physical stock count session for one active location."""
+
+    __tablename__ = "stock_count_sessions"
+    __table_args__ = (
+        Index(
+            "ix_stock_count_sessions_status_created",
+            "status",
+            "created_at",
+        ),
+        Index(
+            "ix_stock_count_sessions_location_created",
+            "location_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    code: Mapped[str] = mapped_column(
+        String(32), unique=True, nullable=False, index=True
+    )
+    location_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_locations.id"),
+        nullable=False,
+        index=True,
+    )
+    # all | category | materials
+    scope_type: Mapped[str] = mapped_column(
+        String(20), default="all", nullable=False
+    )
+    scope_category: Mapped[str | None] = mapped_column(
+        String(80), nullable=True
+    )
+    scope_material_ids: Mapped[list] = mapped_column(
+        JSONType, default=list, nullable=False
+    )
+    blind_count: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="1", nullable=False
+    )
+    # draft | in_progress | submitted | closed | closed_with_rejections | cancelled
+    status: Mapped[str] = mapped_column(
+        String(30), default="draft", nullable=False, index=True
+    )
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    snapshot_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    submitted_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    closed_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    closed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    cancelled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    cancel_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    previous_count_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_count_sessions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+
+class StockCountLine(TimestampMixin, Base):
+    """MW-20: expected vs counted quantity for one material + condition."""
+
+    __tablename__ = "stock_count_lines"
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id",
+            "material_id",
+            "condition",
+            name="uq_stock_count_lines_session_material_condition",
+        ),
+        CheckConstraint(
+            "condition IN ('new', 'used')",
+            name="ck_stock_count_lines_condition",
+        ),
+        CheckConstraint(
+            "counted_quantity IS NULL OR counted_quantity >= 0",
+            name="ck_stock_count_lines_counted_non_negative",
+        ),
+        Index(
+            "ix_stock_count_lines_session_line",
+            "session_id",
+            "line_no",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_count_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    line_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    material_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("materials.id"),
+        nullable=False,
+        index=True,
+    )
+    condition: Mapped[str] = mapped_column(String(10), nullable=False)
+    unit: Mapped[str] = mapped_column(String(20), nullable=False)
+    expected_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3),
+        nullable=False,
+        default=Decimal("0"),
+        server_default="0",
+    )
+    counted_quantity: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 3), nullable=True
+    )
+    variance_quantity: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 3), nullable=True
+    )
+    adjustment_transaction_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), nullable=True, index=True
+    )
+    last_counted_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    last_counted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
 
@@ -288,6 +672,54 @@ class InventoryBalance(TimestampMixin, Base):
     )
     last_activity_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+class InventoryProjectionCheck(TimestampMixin, Base):
+    """MW-15: last projection drift-check metadata per scope.
+
+    Drives the honest ``projection_status`` on availability responses and the
+    admin drift panel. Kept as metadata only; never affects ledger/balances.
+    """
+
+    __tablename__ = "inventory_projection_checks"
+    __table_args__ = (
+        UniqueConstraint(
+            "scope_key",
+            name="uq_inventory_projection_checks_scope_key",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    scope_key: Mapped[str] = mapped_column(
+        String(120), nullable=False, index=True
+    )
+    material_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("materials.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("stock_locations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    checked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    in_sync: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="1", nullable=False
+    )
+    drift_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+    checked_materials: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0", nullable=False
+    )
+    drift_version: Mapped[str | None] = mapped_column(
+        String(80), nullable=True
     )
 
 

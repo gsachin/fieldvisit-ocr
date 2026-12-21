@@ -85,12 +85,7 @@ fun MaterialScreen(
         viewModel.clear()
         viewModel.search("")
     }
-    LaunchedEffect(submit.saved?.id) {
-        if (submit.saved != null) {
-            viewModel.consumeSaved()
-            onSaved()
-        }
-    }
+    val savedMaterial = submit.saved
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
@@ -113,6 +108,82 @@ fun MaterialScreen(
             },
             onClose = { scanning = false },
         )
+        return
+    }
+
+    // MW-10: show a clear submission receipt instead of silently popping
+    // back. The proposal waits for a different inventory approver; stock does
+    // not change until it is approved.
+    if (savedMaterial != null) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                AnitaTopBar(
+                    title = "Proposal submitted",
+                    subtitle = "Waiting for inventory approval",
+                    onBack = {
+                        viewModel.consumeSaved()
+                        onSaved()
+                    },
+                )
+            },
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = 12.dp,
+                    bottom = 32.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    AnitaCard {
+                        SectionLabel("Submission receipt")
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Material proposal submitted for approval",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        val quantity = if (savedMaterial.quantity < 0) {
+                            -savedMaterial.quantity
+                        } else {
+                            savedMaterial.quantity
+                        }
+                        Text(
+                            text = "${savedMaterial.materialName ?: savedMaterial.materialCode ?: "Material"} · " +
+                                "$quantity ${savedMaterial.unit}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "Status: Proposed · Reference ${savedMaterial.id.take(8)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "An inventory approver will review this movement. " +
+                                "Stock changes only after approval.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                item {
+                    PrimaryButton(
+                        text = "Back to ticket",
+                        onClick = {
+                            viewModel.consumeSaved()
+                            onSaved()
+                        },
+                    )
+                }
+            }
+        }
         return
     }
 
@@ -458,7 +529,7 @@ fun MaterialScreen(
 
             item {
                 PrimaryButton(
-                    text = "Add material",
+                    text = "Submit for approval",
                     onClick = { viewModel.submit(ticketId, form) },
                     enabled = form.selected != null && form.quantityValue() != null,
                     loading = submit.saving,
@@ -467,7 +538,7 @@ fun MaterialScreen(
 
             item {
                 Text(
-                    text = "The movement is proposed. An inventory user must approve it before stock changes.",
+                    text = "The movement is proposed for an inventory approver. You will see a submission receipt after saving; stock changes only after approval.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

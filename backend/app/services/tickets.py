@@ -199,6 +199,7 @@ def serialize_ticket(
         ),
         "status": ticket.status.value,
         "approval_state": ticket.approval_state.value,
+        "billing_mode": ticket.billing_mode,
         "manager_user_id": ticket.manager_user_id,
         "summary": ticket.summary,
         "completion_notes": ticket.completion_notes,
@@ -397,6 +398,7 @@ def create_ticket(
         ),
         manager_user_id=manager_id,
         summary=payload.summary,
+        billing_mode="customer_billable",
         submitted_at=now,
         approved_at=None if needs_approval else now,
     )
@@ -493,6 +495,62 @@ def list_tickets(
         encode_cursor(page[-1].created_at, page[-1].id) if has_more and page else None
     )
     return [serialize_ticket(db, row) for row in page], next_cursor
+
+
+def update_billing_mode(
+    db: Session,
+    ticket: Ticket,
+    *,
+    billing_mode: str,
+    actor: User,
+    request_id: str | None = None,
+) -> Ticket:
+    """MW-02: change ticket billing context with ticket event + audit."""
+
+    from app.db.models.enums import TICKET_BILLING_MODES
+
+    if billing_mode not in TICKET_BILLING_MODES:
+        raise validation_error(
+            "Unknown billing mode.",
+            fields=[
+                {
+                    "field": "billing_mode",
+                    "message": (
+                        "Use customer_billable, warranty, contract or internal."
+                    ),
+                }
+            ],
+        )
+    locked = db.scalar(
+        select(Ticket).where(Ticket.id == ticket.id).with_for_update()
+    )
+    if locked is not None:
+        ticket = locked
+    previous = ticket.billing_mode or "customer_billable"
+    if previous != billing_mode:
+        ticket.billing_mode = billing_mode
+        _add_event(
+            db,
+            ticket,
+            event_type="ticket.billing_mode_changed",
+            actor_id=actor.id,
+            from_status=ticket.status,
+            to_status=ticket.status,
+            payload={"from": previous, "to": billing_mode},
+        )
+        audit.record(
+            db,
+            entity="ticket",
+            entity_id=ticket.id,
+            action="ticket.billing_mode_changed",
+            actor_user_id=actor.id,
+            before={"billing_mode": previous},
+            after={"billing_mode": billing_mode},
+            request_id=request_id,
+        )
+        db.commit()
+        db.refresh(ticket)
+    return ticket
 
 
 def update_status(

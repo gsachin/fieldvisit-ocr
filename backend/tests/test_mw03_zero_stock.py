@@ -13,7 +13,7 @@ import uuid
 
 from sqlalchemy import func, select
 
-from app.db.models import InventoryBalance
+from app.db.models import InventoryBalance, Material
 from tests.step5_support import add_material, approve_material, in_progress_ticket, seed_stock
 
 
@@ -94,8 +94,10 @@ def test_new_material_zero_row_without_db_write(client, headers, approved_centre
     assert _balance_row_count(client, material["id"]) == 0
 
     body = _availability(client, headers, material_id=material["id"])
-    assert "stale" not in body
-    assert "projection_status" not in body
+    # MW-15: availability reports honest unknown projection status before any
+    # drift check, without writing a balance row.
+    assert body["projection_status"] == "unknown"
+    assert body["projection_checked_at"] is None
     assert body["next_cursor"] is None
     assert len(body["items"]) == 1
     row = body["items"][0]
@@ -131,7 +133,8 @@ def test_new_material_zero_row_without_db_write(client, headers, approved_centre
     assert scanned.status_code == 200, scanned.text
     scan_body = scanned.json()
     assert "availability_stale" not in scan_body
-    assert "projection_status" not in scan_body
+    assert scan_body["projection_status"] == "unknown"
+    assert scan_body["projection_checked_at"] is None
     assert len(scan_body["availability"]) == 1
     assert scan_body["availability"][0]["on_hand"] == 0
     assert scan_body["availability"][0]["stock_status"] == "out_of_stock"
@@ -255,7 +258,8 @@ def test_default_location_change_keeps_explicit_location_stock(
         ("ZS-B", 0),
     ]
     assert rows[0]["stock_status"] == "no_minimum_set"
-    assert rows[1]["stock_status"] == "out_of_stock"
+    # MW-08/DEC-03: no effective minimum (null) is no_minimum_set even at zero.
+    assert rows[1]["stock_status"] == "no_minimum_set"
     balances = _balances(client, headers, material_id=material["id"])["items"]
     assert [(row["stock_location"], row["on_hand"]) for row in balances] == [
         ("ZS-A", 3),
@@ -286,12 +290,13 @@ def test_inactive_material_excluded_unless_include_inactive(
         quantity=4,
         key="zs-t3-stock",
     )
-    deactivated = client.patch(
-        f"/v1/materials/{material['id']}",
-        json={"active": False},
-        headers={**headers, "Idempotency-Key": "zs-m4-off"},
-    )
-    assert deactivated.status_code == 200, deactivated.text
+    # MW-09 blocks deactivating a material that still has stock; model a
+    # legacy inactive-with-stock row directly to verify inactive exclusion.
+    with client.app.state.session_factory() as db:
+        row = db.get(Material, uuid.UUID(material["id"]))
+        assert row is not None
+        row.active = False
+        db.commit()
 
     assert _availability(client, headers, material_id=material["id"])["items"] == []
     assert _balances(client, headers, material_id=material["id"])["items"] == []
@@ -360,7 +365,7 @@ def test_stock_status_boundaries_and_pending_hold_effects(
 
     rejected = client.post(
         f"/v1/inventory/transactions/{pending.json()['id']}/decision",
-        json={"decision": "reject", "comment": "Not used.", "reviewer_phone": "+919812345678"},
+        json={"decision": "reject", "comment": "Not used here.", "reviewer_phone": "+919812345678"},
         headers={**headers, "Idempotency-Key": "zs-bnd-reject"},
     )
     assert rejected.status_code == 200, rejected.text
@@ -384,8 +389,8 @@ def test_stock_status_boundaries_and_pending_hold_effects(
     assert held_row["stock_status"] == "below_minimum"
     assert held_row["on_hand"] == 5
 
-    # No threshold: zero stock is still out_of_stock; positive stock is
-    # no_minimum_set (MW-03 "No stock recorded" visibility).
+    # MW-08/DEC-03: no effective minimum (null) is no_minimum_set even at
+    # zero stock (excluded from low-stock filter/count).
     no_min_location = _location(client, headers, "ZS-NOMIN", key="zs-nomin")
     no_min = _material(
         client,
@@ -396,7 +401,7 @@ def test_stock_status_boundaries_and_pending_hold_effects(
     )
     zero_row = _availability(client, headers, material_id=no_min["id"])["items"][0]
     assert zero_row["effective_minimum"] is None
-    assert zero_row["stock_status"] == "out_of_stock"
+    assert zero_row["stock_status"] == "no_minimum_set"
     positive = add_material(
         client,
         mobile_headers,

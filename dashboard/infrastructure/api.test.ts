@@ -32,10 +32,10 @@ describe("BFF api actor forwarding (MW-13)", () => {
     global.fetch = fetchMock as unknown as typeof fetch;
     const api = await import("./api");
 
-    await api.fetchAttachmentContent("att-1", "+919800000001");
+    await api.fetchAttachmentContent("att-1", "+919700000001");
     await api.fetchServiceReportFile(
       "/v1/tickets/t-1/service-report/pdf",
-      "+919800000001",
+      "+919700000001",
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -45,8 +45,8 @@ describe("BFF api actor forwarding (MW-13)", () => {
       const headers = init.headers as Record<string, string>;
       expect(url.startsWith("http://api.test/")).toBe(true);
       expect(headers.Authorization).toMatch(/^Bearer /);
-      expect(headers["X-Actor-Id"]).toBe("+919800000001");
-      expect(headers["X-Actor-Phone"]).toBe("+919800000001");
+      expect(headers["X-Actor-Id"]).toBe("+919700000001");
+      expect(headers["X-Actor-Phone"]).toBe("+919700000001");
       expect(headers["X-Service-Key"]).toBeUndefined();
     }
   });
@@ -60,12 +60,12 @@ describe("BFF api actor forwarding (MW-13)", () => {
     global.fetch = fetchMock as unknown as typeof fetch;
     const api = await import("./api");
 
-    await api.fetchAttachmentContent("att-1", "+919800000002");
+    await api.fetchAttachmentContent("att-1", "+919876543210");
 
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     const headers = init.headers as Record<string, string>;
     expect(headers["X-Service-Key"]).toBe("service-key");
-    expect(headers["X-Actor-Phone"]).toBe("+919800000002");
+    expect(headers["X-Actor-Phone"]).toBe("+919876543210");
     expect(headers.Authorization).toBeUndefined();
   });
 
@@ -94,7 +94,7 @@ describe("BFF api actor forwarding (MW-13)", () => {
     const api = await import("./api");
 
     await expect(
-      api.apiGet("/v1/tickets", "+919800000001"),
+      api.apiGet("/v1/tickets", "+919700000001"),
     ).rejects.toMatchObject({
       status: 401,
       code: "SESSION_INVALID",
@@ -102,7 +102,7 @@ describe("BFF api actor forwarding (MW-13)", () => {
         "Your session has expired or could not be verified. Sign in again to continue.",
     });
     await expect(
-      api.apiGet("/v1/tickets", "+919800000001"),
+      api.apiGet("/v1/tickets", "+919700000001"),
     ).rejects.toMatchObject({
       status: 403,
       code: "FORBIDDEN",

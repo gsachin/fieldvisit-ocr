@@ -21,6 +21,12 @@ class TicketCreate(BaseModel):
     location: LocationIn | None = None
 
 
+class TicketBillingModeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    billing_mode: Literal["customer_billable", "warranty", "contract", "internal"]
+
+
 class TicketStatusUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -116,6 +122,7 @@ class TicketOut(BaseModel):
     service_type_label: str | None = None
     status: str
     approval_state: str
+    billing_mode: str = "customer_billable"
     manager_user_id: UUID | None = None
     summary: str | None = None
     completion_notes: str | None = None

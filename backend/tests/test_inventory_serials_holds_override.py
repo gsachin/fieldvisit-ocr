@@ -418,15 +418,17 @@ def test_negative_stock_override_is_role_gated_and_audited(
     )
     assert used.status_code == 201, used.text
 
+    # Self-approval is forbidden (DEC-09): the proposal was submitted by the
+    # mobile user, so the decision is made by the admin actor.
     blocked = _decide(
-        client, auth, used.json()["id"], key="override-blocked"
+        client, headers, used.json()["id"], key="override-blocked"
     )
     assert blocked.status_code == 409, blocked.text
     assert blocked.json()["code"] == "NEGATIVE_STOCK_BLOCKED"
 
     approved = _decide(
         client,
-        auth,
+        headers,
         used.json()["id"],
         key="override-approved",
         allow_negative=True,

@@ -21,7 +21,7 @@ def _create_material(
     code: str,
     key: str,
     barcode: str | None = None,
-    default_stock_location: str | None = None,
+    default_location_id: str | None = None,
     part_number: str | None = None,
     description: str | None = None,
     minimum_level: float | None = None,
@@ -29,8 +29,8 @@ def _create_material(
     body: dict[str, Any] = {"code": code, "name": code, "unit": "pcs"}
     if barcode is not None:
         body["barcode"] = barcode
-    if default_stock_location is not None:
-        body["default_stock_location"] = default_stock_location
+    if default_location_id is not None:
+        body["default_location_id"] = default_location_id
     if part_number is not None:
         body["part_number"] = part_number
     if description is not None:
@@ -89,6 +89,7 @@ def test_patch_updates_barcode_price_gst_and_audits(
         json={
             "name": "Filter v2",
             "barcode": "890 0002",
+            "chargeable": True,
             "unit_price_minor": 12345,
             "gst_rate_bp": 1800,
         },
@@ -99,6 +100,7 @@ def test_patch_updates_barcode_price_gst_and_audits(
     assert body["code"] == "PATCH-1"
     assert body["name"] == "Filter v2"
     assert body["barcode"] == "8900002"
+    assert body["chargeable"] is True
     assert body["unit_price_minor"] == 12345
     assert body["gst_rate_bp"] == 1800
 
@@ -106,8 +108,10 @@ def test_patch_updates_barcode_price_gst_and_audits(
     assert len(audits) == 1
     assert audits[0].before["barcode"] == "8900001"
     assert audits[0].before["unit_price_minor"] == 0
+    assert audits[0].before["chargeable"] is False
     assert audits[0].after["barcode"] == "8900002"
     assert audits[0].after["unit_price_minor"] == 12345
+    assert audits[0].after["chargeable"] is True
 
 
 def test_inventory_user_cannot_edit_commercial_fields(
@@ -258,18 +262,24 @@ def test_patch_deactivate_removes_barcode_lookup(
 
 def test_patch_can_clear_default_location(client, mobile_user, grant_role):
     auth = _inventory_headers(client, mobile_user, grant_role)
+    location = client.post(
+        "/v1/stock-locations",
+        json={"code": "STORE-A", "name": "Store A", "kind": "stores"},
+        headers={**auth, "Idempotency-Key": "loc-store-a"},
+    )
+    assert location.status_code == 201, location.text
     material = _create_material(
         client,
         auth,
         code="LOC-1",
         key="loc-1",
-        default_stock_location="STORE-A",
+        default_location_id=location.json()["id"],
     )
-    assert material["default_location_id"] is not None
+    assert material["default_location_id"] == location.json()["id"]
 
     response = client.patch(
         f"/v1/materials/{material['id']}",
-        json={"default_stock_location": None},
+        json={"default_location_id": None},
         headers={**auth, "Idempotency-Key": "loc-clear"},
     )
     assert response.status_code == 200, response.text

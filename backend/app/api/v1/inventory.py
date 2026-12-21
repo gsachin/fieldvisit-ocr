@@ -15,11 +15,16 @@ from app.api.deps import (
     require_actor,
     require_client,
     require_inventory,
+    require_opening_stock,
+    require_receipt,
+    require_system_admin,
+    require_transfer,
     resolve_actor,
 )
 from app.api.errors import AppError, forbidden, validation_error
 from app.api.uploads import read_upload_limited
 from app.api_schemas.inventory import (
+    AdjustmentCreate,
     AvailabilityList,
     InventoryBalanceList,
     InventoryHoldCreate,
@@ -28,6 +33,9 @@ from app.api_schemas.inventory import (
     InventoryHoldRelease,
     MaterialCreate,
     MaterialList,
+    MaterialLocationMinimumList,
+    MaterialLocationMinimumOut,
+    MaterialLocationMinimumUpdate,
     MaterialOut,
     MaterialTxnCreate,
     MaterialTxnDecision,
@@ -35,10 +43,26 @@ from app.api_schemas.inventory import (
     MaterialTxnOut,
     MaterialUpdate,
     MaterialWithAvailability,
+    OpeningStockCreate,
+    PendingSummaryOut,
+    ProjectionRepairOut,
+    ProjectionRepairRequest,
+    ProjectionStatusOut,
+    StockCountCancel,
+    StockCountCreate,
+    StockCountLineUpdate,
+    StockCountSessionList,
+    StockCountSessionOut,
     StockLocationCreate,
     StockLocationList,
     StockLocationOut,
     StockLocationUpdate,
+    StockSummaryOut,
+    StockTransferCancelRequest,
+    StockTransferCreate,
+    StockTransferList,
+    StockTransferOut,
+    SupplierReceiptCreate,
 )
 from app.db.models import User
 from app.db.models.enums import InventoryTxnStatus, InventoryTxnType, RoleCode
@@ -134,6 +158,45 @@ def lookup_material_by_barcode(
     )
 
 
+@router.get(
+    "/materials/{material_id}/location-minimums",
+    response_model=MaterialLocationMinimumList,
+)
+def list_material_location_minimums(
+    material_id: uuid.UUID,
+    _auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    """MW-08: per-location minimum overrides for a material."""
+
+    return {"items": inventory_service.list_location_minimums(db, material_id)}
+
+
+@router.put(
+    "/materials/{material_id}/location-minimums/{location_id}",
+    response_model=MaterialLocationMinimumOut,
+)
+def set_material_location_minimum(
+    material_id: uuid.UUID,
+    location_id: uuid.UUID,
+    payload: MaterialLocationMinimumUpdate,
+    request: Request,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    """MW-08: set (or clear with null) a per-location minimum override."""
+
+    assert auth.user is not None
+    return inventory_service.set_location_minimum(
+        db,
+        material_id,
+        location_id,
+        payload.minimum_level,
+        actor=auth.user,
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
 @router.post("/materials", response_model=MaterialOut, status_code=201)
 def create_material(
     payload: MaterialCreate,
@@ -161,8 +224,8 @@ def create_material(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = inventory_service.serialize_material(
-        row, visibility=inventory_service.pricing_visibility(db, actor)
+    result = inventory_service.material_response(
+        db, row, visibility=inventory_service.pricing_visibility(db, actor)
     )
     idempotency.save_result(
         db,
@@ -209,8 +272,8 @@ def update_material(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = inventory_service.serialize_material(
-        row, visibility=inventory_service.pricing_visibility(db, actor)
+    result = inventory_service.material_response(
+        db, row, visibility=inventory_service.pricing_visibility(db, actor)
     )
     idempotency.save_result(
         db,
@@ -250,8 +313,8 @@ async def put_material_image(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    return inventory_service.serialize_material(
-        row, visibility=inventory_service.pricing_visibility(db, actor)
+    return inventory_service.material_response(
+        db, row, visibility=inventory_service.pricing_visibility(db, actor)
     )
 
 
@@ -361,7 +424,8 @@ def list_inventory_transactions(
                     {
                         "field": "transaction_type",
                         "message": (
-                            "Use used, damaged, returned, replaced or adjustment."
+                            "Use used, damaged, returned, replaced, "
+                            "adjustment or opening."
                         ),
                     }
                 ],
@@ -378,8 +442,393 @@ def list_inventory_transactions(
         date_to=date_to,
         limit=limit,
         cursor=cursor,
+        include_cost=inventory_service.pricing_visibility(db, auth.user).cost_visible,
     )
     return {"items": items, "next_cursor": next_cursor}
+
+
+@router.post(
+    "/inventory/transfers",
+    response_model=StockTransferOut,
+    status_code=201,
+)
+def create_stock_transfer(
+    payload: StockTransferCreate,
+    request: Request,
+    auth: ClientAuth = Depends(require_transfer),
+    db: Session = Depends(get_db),
+):
+    """MW-19: create and dispatch a stock transfer (paired transfer_out)."""
+
+    assert auth.user is not None
+    actor = auth.user
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "inventory.transfer.dispatch",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    transfer = inventory_service.create_stock_transfer(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_transfer(db, transfer)
+    idempotency.save_result(
+        db,
+        "inventory.transfer.dispatch",
+        key,
+        body,
+        201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.get("/inventory/transfers", response_model=StockTransferList)
+def list_stock_transfers(
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+    status: str | None = Query(default=None, max_length=20),
+    source_location_id: uuid.UUID | None = Query(default=None),
+    destination_location_id: uuid.UUID | None = Query(default=None),
+    material_id: uuid.UUID | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None),
+):
+    assert auth.user is not None
+    items, next_cursor = inventory_service.list_transfers(
+        db,
+        status=status,
+        source_location_id=source_location_id,
+        destination_location_id=destination_location_id,
+        material_id=material_id,
+        limit=limit,
+        cursor=cursor,
+    )
+    return {"items": items, "next_cursor": next_cursor}
+
+
+@router.get(
+    "/inventory/transfers/{transfer_id}", response_model=StockTransferOut
+)
+def get_stock_transfer(
+    transfer_id: uuid.UUID,
+    _auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    transfer = inventory_service.get_transfer(db, transfer_id)
+    return inventory_service.serialize_transfer(db, transfer)
+
+
+@router.post(
+    "/inventory/transfers/{transfer_id}/receive",
+    response_model=StockTransferOut,
+)
+def receive_stock_transfer(
+    transfer_id: uuid.UUID,
+    request: Request,
+    auth: ClientAuth = Depends(require_transfer),
+    db: Session = Depends(get_db),
+):
+    """MW-19: receive all lines at the destination (paired transfer_in)."""
+
+    assert auth.user is not None
+    actor = auth.user
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = {"transfer_id": str(transfer_id)}
+    replay = idempotency.get_replay(
+        db,
+        "inventory.transfer.receive",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    transfer = inventory_service.receive_stock_transfer(
+        db,
+        transfer_id,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_transfer(db, transfer)
+    idempotency.save_result(
+        db,
+        "inventory.transfer.receive",
+        key,
+        body,
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.post(
+    "/inventory/transfers/{transfer_id}/cancel",
+    response_model=StockTransferOut,
+)
+def cancel_stock_transfer(
+    transfer_id: uuid.UUID,
+    payload: StockTransferCancelRequest,
+    request: Request,
+    auth: ClientAuth = Depends(require_transfer),
+    db: Session = Depends(get_db),
+):
+    """MW-19: cancel a dispatched transfer before receipt."""
+
+    assert auth.user is not None
+    actor = auth.user
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = {"transfer_id": str(transfer_id), **payload.model_dump(mode="json")}
+    replay = idempotency.get_replay(
+        db,
+        "inventory.transfer.cancel",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    transfer = inventory_service.cancel_stock_transfer(
+        db,
+        transfer_id,
+        reason=payload.reason,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_transfer(db, transfer)
+    idempotency.save_result(
+        db,
+        "inventory.transfer.cancel",
+        key,
+        body,
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.post(
+    "/inventory/receipts",
+    response_model=MaterialTxnOut,
+    status_code=201,
+)
+def create_supplier_receipt(
+    payload: SupplierReceiptCreate,
+    request: Request,
+    auth: ClientAuth = Depends(require_receipt),
+    db: Session = Depends(get_db),
+):
+    """MW-18: direct-post a supplier receipt / GRN (received movement)."""
+
+    assert auth.user is not None
+    actor = auth.user
+    commercial_fields = set(payload.model_fields_set)
+    if payload.received_cost_price_minor is None:
+        # Explicit null carries no snapshot; only a non-null cost is restricted.
+        commercial_fields.discard("received_cost_price_minor")
+    inventory_service.ensure_commercial_fields_allowed(
+        db, actor, commercial_fields
+    )
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "inventory.supplier_receipt",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.create_supplier_receipt(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_transaction(
+        db,
+        row,
+        include_cost=inventory_service.pricing_visibility(db, actor).cost_visible,
+    )
+    idempotency.save_result(
+        db,
+        "inventory.supplier_receipt",
+        key,
+        body,
+        201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.get("/inventory/receipts", response_model=MaterialTxnList)
+def list_supplier_receipts(
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+    supplier: str | None = Query(default=None, max_length=120),
+    material_id: uuid.UUID | None = Query(default=None),
+    date_from: datetime | None = Query(default=None),
+    date_to: datetime | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None),
+):
+    """MW-18: paginated supplier receipt list (filter supplier/date/material)."""
+
+    assert auth.user is not None
+    items, next_cursor = inventory_service.list_transactions(
+        db,
+        status=None,
+        ticket_id=None,
+        material_id=material_id,
+        transaction_type=InventoryTxnType.RECEIVED.value,
+        location_id=None,
+        centre_id=None,
+        date_from=date_from,
+        date_to=date_to,
+        supplier=supplier,
+        limit=limit,
+        cursor=cursor,
+        include_cost=inventory_service.pricing_visibility(db, auth.user).cost_visible,
+    )
+    return {"items": items, "next_cursor": next_cursor}
+
+
+@router.post(
+    "/inventory/opening-stock",
+    response_model=MaterialTxnOut,
+    status_code=201,
+)
+def create_opening_stock(
+    payload: OpeningStockCreate,
+    request: Request,
+    auth: ClientAuth = Depends(require_opening_stock),
+    db: Session = Depends(get_db),
+):
+    """MW-01.1: direct-post opening stock once per material/location."""
+
+    assert auth.user is not None
+    actor = auth.user
+    inventory_service.ensure_commercial_fields_allowed(
+        db, actor, payload.model_fields_set
+    )
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "inventory.opening_stock",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.create_opening_stock(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_transaction(
+        db,
+        row,
+        include_cost=inventory_service.pricing_visibility(db, actor).cost_visible,
+    )
+    idempotency.save_result(
+        db,
+        "inventory.opening_stock",
+        key,
+        body,
+        201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.post(
+    "/inventory/adjustments",
+    response_model=MaterialTxnOut,
+    status_code=201,
+)
+def create_adjustment(
+    payload: AdjustmentCreate,
+    request: Request,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    """MW-01.2: propose an adjustment (increase/decrease) for second-person approval."""
+
+    assert auth.user is not None
+    actor = auth.user
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "inventory.adjustment.propose",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.create_adjustment(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_transaction(
+        db,
+        row,
+        include_cost=inventory_service.pricing_visibility(db, actor).cost_visible,
+    )
+    idempotency.save_result(
+        db,
+        "inventory.adjustment.propose",
+        key,
+        body,
+        201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
 
 
 @router.get(
@@ -391,8 +840,13 @@ def get_inventory_transaction(
     auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
+    assert auth.user is not None
     row = inventory_service.get_transaction(db, transaction_id)
-    return inventory_service.serialize_transaction(db, row)
+    return inventory_service.serialize_transaction(
+        db,
+        row,
+        include_cost=inventory_service.pricing_visibility(db, auth.user).cost_visible,
+    )
 
 
 @router.post(
@@ -418,7 +872,8 @@ def decide_inventory_transaction(
     override_authorised = bool(roles & OVERRIDE_ROLES)
     if payload.allow_negative and not override_authorised:
         raise forbidden(
-            "Negative-stock override requires an inventory or system-admin role."
+            "Your role cannot approve negative-stock overrides. Ask an "
+            "inventory user or system admin."
         )
     key = idempotency.idempotency_key(request)
     body = payload.model_dump(mode="json")
@@ -442,9 +897,14 @@ def decide_inventory_transaction(
         reviewer=reviewer,
         allow_negative=payload.allow_negative,
         override_reason=payload.override_reason,
+        expected_projected=payload.expected_projected,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = inventory_service.serialize_transaction(db, row)
+    result = inventory_service.serialize_transaction(
+        db,
+        row,
+        include_cost=inventory_service.pricing_visibility(db, reviewer).cost_visible,
+    )
     idempotency.save_result(
         db,
         "inventory.transaction.decision",
@@ -545,6 +1005,26 @@ def update_stock_location(
     return result
 
 
+@router.get("/inventory/stock-summary", response_model=StockSummaryOut)
+def inventory_stock_summary(
+    _auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+    material_id: uuid.UUID | None = Query(default=None),
+    location_id: uuid.UUID | None = Query(default=None),
+    part: str | None = Query(default=None, max_length=120),
+    category: str | None = Query(default=None, max_length=80),
+):
+    """MW-08: low-stock count/reorder aggregate consistent with availability."""
+
+    return inventory_service.stock_summary(
+        db,
+        material_id=material_id,
+        location_id=location_id,
+        part=part,
+        category=category,
+    )
+
+
 @router.get("/inventory/availability", response_model=AvailabilityList)
 def inventory_availability(
     auth: ClientAuth = Depends(require_actor),
@@ -554,6 +1034,7 @@ def inventory_availability(
     category: str | None = Query(default=None, max_length=80),
     location_id: uuid.UUID | None = Query(default=None),
     view: str | None = Query(default=None, max_length=30),
+    stock_status: str | None = Query(default=None, max_length=30),
     limit: int = Query(default=200, ge=1, le=500),
     include_inactive: bool = Query(default=False),
     cursor: str | None = Query(default=None, max_length=500),
@@ -571,6 +1052,7 @@ def inventory_availability(
         category=category,
         location_id=location_id,
         view=view,
+        stock_status=stock_status,
         limit=limit,
         include_inactive=include_inactive,
         cursor=cursor,
@@ -667,6 +1149,57 @@ def release_inventory_hold(
     return result
 
 
+@router.get("/inventory/pending-summary", response_model=PendingSummaryOut)
+def inventory_pending_summary(
+    _auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    """MW-01.3: accurate server count/oldest age of proposed movements."""
+
+    return inventory_service.pending_summary(db)
+
+
+@router.get("/inventory/projection-status", response_model=ProjectionStatusOut)
+def inventory_projection_status(
+    _auth: ClientAuth = Depends(require_system_admin),
+    db: Session = Depends(get_db),
+    material_id: uuid.UUID | None = Query(default=None),
+    location_id: uuid.UUID | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+):
+    """MW-15: system-admin projection drift check (metadata recorded)."""
+
+    return inventory_service.projection_status(
+        db,
+        material_id=material_id,
+        location_id=location_id,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post("/inventory/projection-repair", response_model=ProjectionRepairOut)
+def inventory_projection_repair(
+    payload: ProjectionRepairRequest,
+    request: Request,
+    auth: ClientAuth = Depends(require_system_admin),
+    db: Session = Depends(get_db),
+):
+    """MW-15: admin-only, reasoned projection rebuild from the ledger."""
+
+    assert auth.user is not None
+    return inventory_service.repair_projection(
+        db,
+        actor=auth.user,
+        reason=payload.reason,
+        material_id=payload.material_id,
+        location_id=payload.location_id,
+        expected_drift_version=payload.expected_drift_version,
+        request_id=getattr(request.state, "request_id", None),
+    )
+
+
 @router.get("/inventory/balances", response_model=InventoryBalanceList)
 def inventory_balances(
     _auth: ClientAuth = Depends(require_inventory),
@@ -684,3 +1217,154 @@ def inventory_balances(
         include_inactive=include_inactive,
     )
     return {"items": items}
+
+
+# --- MW-20 / DEC-01: cycle count sessions and variance proposals ----------
+
+
+@router.post(
+    "/inventory/counts", response_model=StockCountSessionOut, status_code=201
+)
+def create_inventory_count(
+    payload: StockCountCreate,
+    request: Request,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    """Create a draft count session for one active location/scope."""
+
+    assert auth.user is not None
+    session = inventory_service.create_count_session(
+        db,
+        payload,
+        actor=auth.user,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return inventory_service.serialize_count_session(db, session)
+
+
+@router.get("/inventory/counts", response_model=StockCountSessionList)
+def list_inventory_counts(
+    _auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+    status: str | None = Query(default=None, max_length=30),
+    location_id: uuid.UUID | None = Query(default=None),
+    cursor: str | None = Query(default=None, max_length=500),
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    items, next_cursor = inventory_service.list_count_sessions(
+        db,
+        status=status,
+        location_id=location_id,
+        cursor=cursor,
+        limit=limit,
+    )
+    return {"items": items, "next_cursor": next_cursor}
+
+
+@router.get(
+    "/inventory/counts/{count_id}", response_model=StockCountSessionOut
+)
+def get_inventory_count(
+    count_id: uuid.UUID,
+    _auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    session = inventory_service.get_count_session(db, count_id)
+    return inventory_service.serialize_count_session(db, session)
+
+
+@router.post(
+    "/inventory/counts/{count_id}/start", response_model=StockCountSessionOut
+)
+def start_inventory_count(
+    count_id: uuid.UUID,
+    request: Request,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    assert auth.user is not None
+    session = inventory_service.start_count_session(
+        db,
+        count_id,
+        actor=auth.user,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return inventory_service.serialize_count_session(db, session)
+
+
+@router.patch(
+    "/inventory/counts/{count_id}/lines/{line_id}",
+    response_model=StockCountSessionOut,
+)
+def update_inventory_count_line(
+    count_id: uuid.UUID,
+    line_id: uuid.UUID,
+    payload: StockCountLineUpdate,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    assert auth.user is not None
+    session = inventory_service.update_count_line(
+        db,
+        count_id,
+        line_id,
+        payload,
+        actor=auth.user,
+    )
+    return inventory_service.serialize_count_session(db, session)
+
+
+@router.post(
+    "/inventory/counts/{count_id}/refresh", response_model=StockCountSessionOut
+)
+def refresh_inventory_count(
+    count_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    assert auth.user is not None
+    session = inventory_service.refresh_count_session(
+        db, count_id, actor=auth.user
+    )
+    return inventory_service.serialize_count_session(db, session)
+
+
+@router.post(
+    "/inventory/counts/{count_id}/submit", response_model=StockCountSessionOut
+)
+def submit_inventory_count(
+    count_id: uuid.UUID,
+    request: Request,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    assert auth.user is not None
+    session = inventory_service.submit_count_session(
+        db,
+        count_id,
+        actor=auth.user,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return inventory_service.serialize_count_session(db, session)
+
+
+@router.post(
+    "/inventory/counts/{count_id}/cancel", response_model=StockCountSessionOut
+)
+def cancel_inventory_count(
+    count_id: uuid.UUID,
+    payload: StockCountCancel,
+    request: Request,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    assert auth.user is not None
+    session = inventory_service.cancel_count_session(
+        db,
+        count_id,
+        payload,
+        actor=auth.user,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return inventory_service.serialize_count_session(db, session)

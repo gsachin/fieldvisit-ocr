@@ -1,10 +1,11 @@
 import Link from "next/link";
 
-import { MaterialFormFields } from "@/components/MaterialFormFields";
+import { MaterialForm } from "@/components/MaterialForm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import {
+  COST_ROLES,
   INVENTORY_ROLES,
   MASTER_DATA_ROLES,
   hasRole,
@@ -19,6 +20,7 @@ export const dynamic = "force-dynamic";
 export default async function NewMaterialPage() {
   const session = await requireRole(INVENTORY_ROLES);
   const canEditCommercial = hasRole(session, MASTER_DATA_ROLES);
+  const canViewCost = hasRole(session, COST_ROLES);
 
   let locations: StockLocation[] = [];
   let loadError: string | null = null;
@@ -54,16 +56,15 @@ export default async function NewMaterialPage() {
       ) : null}
 
       <Panel title="Material details">
-        <form action={createMaterialAction}>
-          <MaterialFormFields
-            locations={locations}
-            idPrefix="new-material"
-            canEditCommercial={canEditCommercial}
-          />
-          <button className="btn btn-primary" type="submit">
-            Create material
-          </button>
-        </form>
+        <MaterialForm
+          action={createMaterialAction}
+          locations={locations}
+          idPrefix="new-material"
+          canEditCommercial={canEditCommercial}
+          canViewCost={canViewCost}
+          mode="create"
+          submitLabel="Create material"
+        />
       </Panel>
     </>
   );

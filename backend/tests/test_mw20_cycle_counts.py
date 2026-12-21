@@ -1,0 +1,1021 @@
+"""MW-20 / DEC-01: cycle counts, variance proposals and second-person approval.
+
+Covers:
+
+* session create/start lifecycle, scope selection (all/category/materials,
+  inactive exclusion), line snapshot per material/condition, blind default
+  hiding expected/variance until submit and blind-off showing live variance;
+* autosave/resume line updates, counted-zero vs uncounted, idempotent updates;
+* submit with +2/-1 variances creates proposed adjustment rows linked to the
+  count session/line with count code reason; stock unchanged until approval;
+* self-approval forbidden (SELF_APPROVAL_FORBIDDEN); second inventory user
+  approval updates stock and closes session; rejection leaves stock unchanged
+  and closes with rejections;
+* zero-variance submit closes immediately with no adjustments;
+* stale snapshot detection (COUNT_STOCK_CHANGED listing movements), refresh
+  clearing affected counts, re-count and successful submit;
+* cancel only before submit with reason, closed/submitted immutability and
+  recount link to previous closed session;
+* per-condition variance math (new decrease/used increase), duplicate
+  material/condition safety, ledger/projection stays consistent;
+* role gates + workload actor resolution (MW-13), audit lifecycle events,
+  migration 0040 upgrade/downgrade.
+"""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, inspect, select
+
+from app.db.models import (
+    AuditLog,
+    InventoryBalance,
+    InventoryTransaction,
+    StockCountLine,
+    StockCountSession,
+)
+from app.db.models.enums import InventoryTxnStatus
+from app.services import inventory as inventory_service
+from tests.test_mw13_security import (
+    _install_workload,
+    _register_and_login,
+    _workload_headers,
+)
+
+INV1_PHONE = "+919700000601"
+INV2_PHONE = "+919700000602"
+MDA_PHONE = "+919700000603"
+SYS_PHONE = "+919700000604"
+WEB_PHONE = "+919700000605"
+MGR_PHONE = "+919700000606"
+BACKEND_DIR = __import__("pathlib").Path(__file__).resolve().parents[1]
+
+
+def _users(client, register_user):
+    out = {}
+    for key, phone, roles in (
+        ("inv1", INV1_PHONE, ("inventory_user",)),
+        ("inv2", INV2_PHONE, ("inventory_user",)),
+        ("mda", MDA_PHONE, ("master_data_admin",)),
+        ("sys", SYS_PHONE, ("system_admin",)),
+        ("website", WEB_PHONE, ("website_admin",)),
+        ("manager", MGR_PHONE, ("reporting_manager",)),
+    ):
+        headers, user_id = _register_and_login(
+            client,
+            register_user,
+            phone,
+            name=f"MW20 {key}",
+            roles=roles,
+            key=f"mw20-{key}",
+        )
+        out[key] = (headers, user_id)
+    return out
+
+
+def _location(client, headers, code: str, *, key: str):
+    response = client.post(
+        "/v1/stock-locations",
+        json={"code": code, "name": f"{code} store", "kind": "stores"},
+        headers={**headers, "Idempotency-Key": f"{key}-loc"},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _material(
+    client,
+    headers,
+    code: str,
+    *,
+    location_id: str | None = None,
+    category: str | None = None,
+    active: bool = True,
+    key: str,
+):
+    body: dict[str, object] = {
+        "code": code,
+        "name": f"{code} part",
+        "unit": "pcs",
+        "active": active,
+    }
+    if location_id:
+        body["default_location_id"] = location_id
+    if category:
+        body["category"] = category
+    response = client.post(
+        "/v1/materials",
+        json=body,
+        headers={**headers, "Idempotency-Key": f"{key}-mat"},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _opening(
+    client,
+    headers,
+    material_id: str,
+    location_id: str,
+    qty: float,
+    *,
+    key: str,
+    condition: str = "new",
+):
+    response = client.post(
+        "/v1/inventory/opening-stock",
+        json={
+            "material_id": material_id,
+            "location_id": location_id,
+            "quantity": qty,
+            "condition": condition,
+            "reason": "Opening stock for cycle count fixture",
+        },
+        headers={**headers, "Idempotency-Key": f"{key}-open"},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _receipt(
+    client,
+    headers,
+    material_id: str,
+    location_id: str,
+    qty: float,
+    *,
+    key: str,
+):
+    response = client.post(
+        "/v1/inventory/receipts",
+        json={
+            "material_id": material_id,
+            "location_id": location_id,
+            "quantity": qty,
+            "condition": "new",
+            "supplier_name": "Count fixture supplier",
+            "grn_reference": f"{key}-GRN",
+        },
+        headers={**headers, "Idempotency-Key": f"{key}-receipt"},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def _create_count(client, headers, payload: dict):
+    return client.post("/v1/inventory/counts", json=payload, headers=headers)
+
+
+def _start(client, headers, count_id: str):
+    return client.post(f"/v1/inventory/counts/{count_id}/start", headers=headers)
+
+
+def _detail(client, headers, count_id: str):
+    return client.get(f"/v1/inventory/counts/{count_id}", headers=headers)
+
+
+def _patch_line(client, headers, count_id: str, line_id: str, body: dict):
+    return client.patch(
+        f"/v1/inventory/counts/{count_id}/lines/{line_id}",
+        json=body,
+        headers=headers,
+    )
+
+
+def _line(session: dict, code: str, condition: str) -> dict:
+    return next(
+        line
+        for line in session["lines"]
+        if line["material_code"] == code and line["condition"] == condition
+    )
+
+
+def _submit(client, headers, count_id: str):
+    return client.post(f"/v1/inventory/counts/{count_id}/submit", headers=headers)
+
+
+def _decide(
+    client,
+    headers,
+    transaction_id: str,
+    *,
+    key: str,
+    decision: str = "approve",
+    comment: str | None = None,
+):
+    body: dict[str, object] = {"decision": decision}
+    if comment is not None:
+        body["comment"] = comment
+    return client.post(
+        f"/v1/inventory/transactions/{transaction_id}/decision",
+        json=body,
+        headers={**headers, "Idempotency-Key": key},
+    )
+
+
+def _balance(client, material_id: str, location_id: str) -> InventoryBalance | None:
+    with client.app.state.session_factory() as db:
+        return db.scalar(
+            select(InventoryBalance).where(
+                InventoryBalance.material_id == uuid.UUID(material_id),
+                InventoryBalance.location_id == uuid.UUID(location_id),
+            )
+        )
+
+
+def _audit_actions(client, entity_id: str) -> list[str]:
+    with client.app.state.session_factory() as db:
+        rows = db.scalars(
+            select(AuditLog)
+            .where(AuditLog.entity_id == uuid.UUID(entity_id))
+            .order_by(AuditLog.created_at, AuditLog.id)
+        ).all()
+        return [row.action for row in rows]
+
+
+def test_blind_count_lifecycle_autosave_resume_and_zero_variance_close(
+    client, headers, register_user
+) -> None:
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    location = _location(client, inv1, "MW20-BLIND-LOC", key="mw20-blind")
+    material_a = _material(
+        client, inv1, "MW20-A", location_id=location["id"], key="mw20-a"
+    )
+    material_b = _material(
+        client, inv1, "MW20-B", location_id=location["id"], key="mw20-b"
+    )
+    inactive = _material(
+        client,
+        inv1,
+        "MW20-OLD",
+        location_id=location["id"],
+        active=False,
+        key="mw20-old",
+    )
+    _opening(client, inv1, material_a["id"], location["id"], 5, key="mw20-a-open")
+
+    created = _create_count(
+        client,
+        inv1,
+        {"location_id": location["id"], "scope": {"type": "all"}},
+    )
+    assert created.status_code == 201, created.text
+    session = created.json()
+    assert session["status"] == "draft"
+    assert session["blind_count"] is True
+    assert session["code"].startswith("CNT-")
+    assert session["lines"] == []
+    assert session["scope"]["type"] == "all"
+
+    started = _start(client, inv1, session["id"])
+    assert started.status_code == 200, started.text
+    started_body = started.json()
+    assert started_body["status"] == "in_progress"
+    assert started_body["line_count"] == 4  # A/B x new/used; inactive excluded
+    assert {line["material_code"] for line in started_body["lines"]} == {
+        "MW20-A",
+        "MW20-B",
+    }
+    assert inactive["id"] not in {
+        line["material_id"] for line in started_body["lines"]
+    }
+    # Blind mode never exposes expected/variance while counting.
+    for line in started_body["lines"]:
+        assert line["expected_quantity"] is None
+        assert line["expected_on_hand"] is None
+        assert line["variance_quantity"] is None
+        assert line["status"] == "not_counted"
+        assert line["counted"] is False
+    assert started_body["variance_count"] == 0
+
+    # Autosave / resume: count A new=5, A used=0, B new=0; leave B used uncounted.
+    a_new = _line(started_body, "MW20-A", "new")
+    a_used = _line(started_body, "MW20-A", "used")
+    b_new = _line(started_body, "MW20-B", "new")
+    b_used = _line(started_body, "MW20-B", "used")
+    patched = _patch_line(
+        client, inv1, session["id"], a_new["id"], {"counted_quantity": 5}
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["counted_line_count"] == 1
+    a_new_after = _line(patched.json(), "MW20-A", "new")
+    assert a_new_after["counted"] is True
+    assert a_new_after["counted_quantity"] == 5
+    assert a_new_after["status"] == "counted"
+    assert a_new_after["expected_quantity"] is None
+    # Idempotent repeat update.
+    repeat = _patch_line(
+        client, inv1, session["id"], a_new["id"], {"counted_quantity": 5}
+    )
+    assert repeat.status_code == 200
+    assert _line(repeat.json(), "MW20-A", "new")["counted_quantity"] == 5
+    # Counted zero explicitly clears uncounted state.
+    assert _patch_line(
+        client, inv1, session["id"], a_used["id"], {"counted_quantity": 0}
+    ).status_code == 200
+    assert _patch_line(
+        client, inv1, session["id"], b_new["id"], {"counted_quantity": 0}
+    ).status_code == 200
+    # Marking uncounted then counting again works.
+    uncount = _patch_line(
+        client, inv1, session["id"], b_new["id"], {"counted": False}
+    )
+    assert uncount.status_code == 200
+    assert _line(uncount.json(), "MW20-B", "new")["counted"] is False
+    assert _patch_line(
+        client, inv1, session["id"], b_new["id"], {"counted_quantity": 0}
+    ).status_code == 200
+    # Resume across request.
+    resumed = _detail(client, inv1, session["id"]).json()
+    assert resumed["counted_line_count"] == 3
+    assert _line(resumed, "MW20-A", "new")["counted_quantity"] == 5
+    assert _line(resumed, "MW20-B", "used")["status"] == "not_counted"
+    assert b_used["id"]
+
+    # Zero-variance submit (uncounted B used excluded) closes immediately.
+    submitted = _submit(client, inv1, session["id"])
+    assert submitted.status_code == 200, submitted.text
+    body = submitted.json()
+    assert body["status"] == "closed"
+    assert body["submitted_by"] == users["inv1"][1]
+    assert body["closed_by"] == users["inv1"][1]
+    assert body["submitted_at"] is not None
+    assert body["closed_at"] is not None
+    assert body["adjustment_count"] == 0
+    assert body["variance_count"] == 0
+    assert body["match_count"] == 3
+    assert body["counted_line_count"] == 3
+    a_new_final = _line(body, "MW20-A", "new")
+    assert a_new_final["expected_quantity"] == 5
+    assert a_new_final["expected_on_hand"] == 5
+    assert a_new_final["counted_quantity"] == 5
+    assert a_new_final["variance_quantity"] == 0
+    assert a_new_final["status"] == "match"
+    assert _line(body, "MW20-B", "used")["status"] == "not_counted"
+    assert _line(body, "MW20-B", "used")["expected_quantity"] == 0
+    # Stock unchanged; no adjustments created.
+    with client.app.state.session_factory() as db:
+        assert (
+            db.scalars(
+                select(InventoryTransaction).where(
+                    InventoryTransaction.count_session_id
+                    == uuid.UUID(session["id"])
+                )
+            ).all()
+            == []
+        )
+    actions = _audit_actions(client, session["id"])
+    assert "inventory_count.started" in actions
+    assert "inventory_count.submitted" in actions
+    assert "inventory_count.closed" in actions
+    assert "inventory_count.variance_proposed" not in actions
+
+    # Closed session is immutable.
+    assert (
+        _patch_line(
+            client, inv1, session["id"], a_new["id"], {"counted_quantity": 1}
+        ).status_code
+        == 409
+    )
+    assert _submit(client, inv1, session["id"]).status_code == 409
+    cancel_closed = client.post(
+        f"/v1/inventory/counts/{session['id']}/cancel",
+        json={"reason": "Closed count cannot be cancelled"},
+        headers=inv1,
+    )
+    assert cancel_closed.status_code == 409
+
+    # Blind off: expected/variance visible while counting, audited blind=false.
+    open_session = _create_count(
+        client,
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {"type": "materials", "material_ids": [material_a["id"]]},
+            "blind_count": False,
+            "note": "Supervisor observed count",
+        },
+    )
+    assert open_session.status_code == 201, open_session.text
+    open_started = _start(client, inv1, open_session.json()["id"])
+    assert open_started.status_code == 200, open_started.text
+    open_body = open_started.json()
+    assert open_body["blind_count"] is False
+    open_a_new = _line(open_body, "MW20-A", "new")
+    assert open_a_new["expected_quantity"] == 5
+    assert open_body["line_count"] == 2
+    live = _patch_line(
+        client, inv1, open_session.json()["id"], open_a_new["id"], {"counted_quantity": 3}
+    )
+    assert live.status_code == 200, live.text
+    live_line = _line(live.json(), "MW20-A", "new")
+    assert live_line["variance_quantity"] == -2
+    assert live_line["status"] == "variance"
+    with client.app.state.session_factory() as db:
+        audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.entity_id == uuid.UUID(open_session.json()["id"]),
+                AuditLog.action == "inventory_count.started",
+            )
+        )
+        assert audit is not None
+        assert audit.after["blind_count"] is False
+
+
+def test_variance_adjustments_self_approval_close_and_recount(
+    client, headers, register_user
+) -> None:
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    inv2 = users["inv2"][0]
+    location = _location(client, inv1, "MW20-VAR-LOC", key="mw20-var")
+    material_a = _material(
+        client, inv1, "MW20-VA", location_id=location["id"], key="mw20-va"
+    )
+    material_b = _material(
+        client, inv1, "MW20-VB", location_id=location["id"], key="mw20-vb"
+    )
+    _opening(client, inv1, material_a["id"], location["id"], 5, key="mw20-va-open")
+    _opening(client, inv1, material_b["id"], location["id"], 3, key="mw20-vb-open")
+
+    created = _create_count(
+        client,
+        inv1,
+        {"location_id": location["id"], "start": True},
+    )
+    assert created.status_code == 201, created.text
+    session = created.json()
+    assert session["status"] == "in_progress"
+    count_id = session["id"]
+    # +2 on A (5 -> 7), -1 on B (3 -> 2).
+    assert _patch_line(
+        client,
+        inv1,
+        count_id,
+        _line(session, "MW20-VA", "new")["id"],
+        {"counted_quantity": 7},
+    ).status_code == 200
+    assert _patch_line(
+        client,
+        inv1,
+        count_id,
+        _line(session, "MW20-VB", "new")["id"],
+        {"counted_quantity": 2},
+    ).status_code == 200
+
+    submitted = _submit(client, inv1, count_id)
+    assert submitted.status_code == 200, submitted.text
+    body = submitted.json()
+    assert body["status"] == "submitted"
+    assert body["variance_count"] == 2
+    assert body["adjustment_count"] == 2
+    assert body["pending_adjustment_count"] == 2
+    assert body["approved_adjustment_count"] == 0
+    assert body["rejected_adjustment_count"] == 0
+    assert body["submitted_by"] == users["inv1"][1]
+    a_line = _line(body, "MW20-VA", "new")
+    b_line = _line(body, "MW20-VB", "new")
+    assert a_line["variance_quantity"] == 2
+    assert a_line["adjustment_status"] == "proposed"
+    assert b_line["variance_quantity"] == -1
+    assert a_line["adjustment_transaction_id"] != b_line["adjustment_transaction_id"]
+
+    with client.app.state.session_factory() as db:
+        txns = db.scalars(
+            select(InventoryTransaction)
+            .where(InventoryTransaction.count_session_id == uuid.UUID(count_id))
+            .order_by(InventoryTransaction.material_id)
+        ).all()
+        assert len(txns) == 2
+        by_material = {txn.material_id: txn for txn in txns}
+        a_txn = by_material[uuid.UUID(material_a["id"])]
+        b_txn = by_material[uuid.UUID(material_b["id"])]
+        assert a_txn.transaction_type.value == "adjustment"
+        assert a_txn.status == InventoryTxnStatus.PROPOSED
+        assert a_txn.quantity == Decimal("2.000")
+        assert a_txn.condition == "new"
+        assert session["code"] in (a_txn.reason or "")
+        assert a_txn.count_line_id == uuid.UUID(a_line["id"])
+        assert b_txn.quantity == Decimal("-1.000")
+        assert b_txn.count_line_id == uuid.UUID(b_line["id"])
+    # Stock on_hand unchanged while proposed; proposed pending delta applied.
+    bal_a = _balance(client, material_a["id"], location["id"])
+    bal_b = _balance(client, material_b["id"], location["id"])
+    assert bal_a is not None and Decimal(bal_a.on_hand) == Decimal("5")
+    assert bal_b is not None and Decimal(bal_b.on_hand) == Decimal("3")
+    assert Decimal(bal_a.proposed_signed) == Decimal("2")
+    assert Decimal(bal_b.proposed_signed) == Decimal("-1")
+
+    # Movement serialization exposes count reference.
+    detail_txn = client.get(
+        f"/v1/inventory/transactions/{a_txn.id}", headers=inv1
+    )
+    assert detail_txn.status_code == 200, detail_txn.text
+    assert detail_txn.json()["count_session_id"] == count_id
+    assert detail_txn.json()["count_code"] == session["code"]
+
+    # Submitter cannot approve their own count variance.
+    self_approve = _decide(
+        client, inv1, str(a_txn.id), key="mw20-self", decision="approve"
+    )
+    assert self_approve.status_code == 409, self_approve.text
+    assert self_approve.json()["code"] == "SELF_APPROVAL_FORBIDDEN"
+
+    # Another inventory user approves A; session waits for B.
+    approve_a = _decide(
+        client,
+        inv2,
+        str(a_txn.id),
+        key="mw20-approve-a",
+        decision="approve",
+        comment="Count variance verified",
+    )
+    assert approve_a.status_code == 200, approve_a.text
+    mid = _detail(client, inv1, count_id).json()
+    assert mid["status"] == "submitted"
+    assert mid["approved_adjustment_count"] == 1
+    assert mid["pending_adjustment_count"] == 1
+    assert _line(mid, "MW20-VA", "new")["adjustment_status"] == "approved"
+    assert _line(mid, "MW20-VB", "new")["adjustment_status"] == "proposed"
+    bal_a = _balance(client, material_a["id"], location["id"])
+    assert bal_a is not None and Decimal(bal_a.on_hand) == Decimal("7")
+    bal_b = _balance(client, material_b["id"], location["id"])
+    assert bal_b is not None and Decimal(bal_b.on_hand) == Decimal("3")
+
+    # Rejecting B leaves stock unchanged and closes with rejections.
+    reject_b = _decide(
+        client,
+        inv2,
+        str(b_txn.id),
+        key="mw20-reject-b",
+        decision="reject",
+        comment="Recount before writing off this shortage",
+    )
+    assert reject_b.status_code == 200, reject_b.text
+    final = _detail(client, inv1, count_id).json()
+    assert final["status"] == "closed_with_rejections"
+    assert final["approved_adjustment_count"] == 1
+    assert final["rejected_adjustment_count"] == 1
+    assert final["pending_adjustment_count"] == 0
+    assert final["closed_by"] == users["inv2"][1]
+    assert final["closed_at"] is not None
+    assert _line(final, "MW20-VB", "new")["adjustment_status"] == "rejected"
+    assert _line(final, "MW20-VB", "new")["variance_quantity"] == -1
+    bal_b = _balance(client, material_b["id"], location["id"])
+    assert bal_b is not None and Decimal(bal_b.on_hand) == Decimal("3")
+    assert InventoryBalance is not None
+    with client.app.state.session_factory() as db:
+        assert inventory_service.balance_drift(db) == []
+    actions = _audit_actions(client, count_id)
+    assert actions.count("inventory_count.variance_proposed") == 2
+    assert "inventory_count.submitted" in actions
+    assert "inventory_count.closed" in actions
+
+    # Recount: new draft linked to previous closed session, copying scope/blind.
+    recount = _create_count(
+        client, inv1, {"previous_count_id": count_id}
+    )
+    assert recount.status_code == 201, recount.text
+    recount_body = recount.json()
+    assert recount_body["previous_count_id"] == count_id
+    assert recount_body["location_id"] == location["id"]
+    assert recount_body["scope"]["type"] == "all"
+    assert recount_body["blind_count"] is True
+    assert recount_body["status"] == "draft"
+    # Previous closed session remains immutable and unchanged.
+    previous = _detail(client, inv1, count_id).json()
+    assert previous["status"] == "closed_with_rejections"
+    assert previous["line_count"] == final["line_count"]
+
+
+def test_stale_count_stock_changed_refresh_and_recount_line(
+    client, headers, register_user
+) -> None:
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    location = _location(client, inv1, "MW20-STALE-LOC", key="mw20-stale")
+    material_a = _material(
+        client, inv1, "MW20-STALE-A", location_id=location["id"], key="mw20-sa"
+    )
+    material_b = _material(
+        client, inv1, "MW20-STALE-B", location_id=location["id"], key="mw20-sb"
+    )
+    _opening(client, inv1, material_a["id"], location["id"], 5, key="mw20-sa-open")
+    _opening(client, inv1, material_b["id"], location["id"], 2, key="mw20-sb-open")
+    created = _create_count(
+        client,
+        inv1,
+        {"location_id": location["id"], "start": True},
+    )
+    session = created.json()
+    count_id = session["id"]
+    assert _patch_line(
+        client,
+        inv1,
+        count_id,
+        _line(session, "MW20-STALE-A", "new")["id"],
+        {"counted_quantity": 4},
+    ).status_code == 200
+    assert _patch_line(
+        client,
+        inv1,
+        count_id,
+        _line(session, "MW20-STALE-B", "new")["id"],
+        {"counted_quantity": 2},
+    ).status_code == 200
+
+    # Stock changes after snapshot (approved supplier receipt +2 A).
+    receipt = _receipt(
+        client, inv1, material_a["id"], location["id"], 2, key="mw20-stale"
+    )
+    stale = _submit(client, inv1, count_id)
+    assert stale.status_code == 409, stale.text
+    stale_body = stale.json()
+    assert stale_body["code"] == "COUNT_STOCK_CHANGED"
+    assert "MW20-STALE-A" in str(stale_body)
+    assert receipt["id"] in str(stale_body)
+    assert "refresh_count" in stale_body["allowed_actions"]
+    # No adjustments or status change from the failed submit.
+    with client.app.state.session_factory() as db:
+        assert (
+            db.scalars(
+                select(InventoryTransaction).where(
+                    InventoryTransaction.count_session_id == uuid.UUID(count_id)
+                )
+            ).all()
+            == []
+        )
+        session_row = db.get(StockCountSession, uuid.UUID(count_id))
+        assert session_row is not None and session_row.status == "in_progress"
+
+    # Refresh updates expected on affected line and clears its stale count;
+    # unaffected counted line remains counted.
+    refreshed = client.post(
+        f"/v1/inventory/counts/{count_id}/refresh", headers=inv1
+    )
+    assert refreshed.status_code == 200, refreshed.text
+    refresh_body = refreshed.json()
+    a_line = _line(refresh_body, "MW20-STALE-A", "new")
+    b_line = _line(refresh_body, "MW20-STALE-B", "new")
+    assert a_line["counted"] is False
+    assert a_line["counted_quantity"] is None
+    assert b_line["counted"] is True
+    assert b_line["counted_quantity"] == 2
+    assert refresh_body["counted_line_count"] == 1
+
+    # Re-count A at the new expected 7 -> zero variance submit succeeds.
+    assert _patch_line(
+        client, inv1, count_id, a_line["id"], {"counted_quantity": 7}
+    ).status_code == 200
+    submitted = _submit(client, inv1, count_id)
+    assert submitted.status_code == 200, submitted.text
+    final = submitted.json()
+    assert final["status"] == "closed"
+    assert final["variance_count"] == 0
+    assert _line(final, "MW20-STALE-A", "new")["expected_quantity"] == 7
+    assert _line(final, "MW20-STALE-A", "new")["variance_quantity"] == 0
+
+
+def test_per_condition_variance_and_projection_consistency(
+    client, headers, register_user
+) -> None:
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    inv2 = users["inv2"][0]
+    location = _location(client, inv1, "MW20-COND-LOC", key="mw20-cond")
+    material = _material(
+        client, inv1, "MW20-COND", location_id=location["id"], key="mw20-cond"
+    )
+    _opening(client, inv1, material["id"], location["id"], 5, key="mw20-cond-open")
+    session = _create_count(
+        client,
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {"type": "materials", "material_ids": [material["id"]]},
+            "start": True,
+        },
+    ).json()
+    count_id = session["id"]
+    new_line = _line(session, "MW20-COND", "new")
+    used_line = _line(session, "MW20-COND", "used")
+    assert _patch_line(
+        client, inv1, count_id, new_line["id"], {"counted_quantity": 3}
+    ).status_code == 200
+    assert _patch_line(
+        client, inv1, count_id, used_line["id"], {"counted_quantity": 2}
+    ).status_code == 200
+    submitted = _submit(client, inv1, count_id)
+    assert submitted.status_code == 200, submitted.text
+    body = submitted.json()
+    assert body["variance_count"] == 2
+    new_final = _line(body, "MW20-COND", "new")
+    used_final = _line(body, "MW20-COND", "used")
+    assert new_final["expected_quantity"] == 5
+    assert new_final["variance_quantity"] == -2
+    assert used_final["expected_quantity"] == 0
+    assert used_final["variance_quantity"] == 2
+    with client.app.state.session_factory() as db:
+        txns = db.scalars(
+            select(InventoryTransaction).where(
+                InventoryTransaction.count_session_id == uuid.UUID(count_id)
+            )
+        ).all()
+        by_condition = {txn.condition: txn for txn in txns}
+        assert by_condition["new"].quantity == Decimal("-2.000")
+        assert by_condition["used"].quantity == Decimal("2.000")
+        new_tx = by_condition["new"]
+        used_tx = by_condition["used"]
+    for tx in (new_tx, used_tx):
+        decision = _decide(
+            client,
+            inv2,
+            str(tx.id),
+            key=f"mw20-cond-approve-{tx.condition}",
+            decision="approve",
+        )
+        assert decision.status_code == 200, decision.text
+    closed = _detail(client, inv1, count_id).json()
+    assert closed["status"] == "closed"
+    bal = _balance(client, material["id"], location["id"])
+    assert bal is not None and Decimal(bal.on_hand) == Decimal("5")
+    with client.app.state.session_factory() as db:
+        assert inventory_service.balance_drift(db) == []
+        status = inventory_service.projection_status(
+            db, material_id=uuid.UUID(material["id"])
+        )
+        assert status["in_sync"] is True
+
+
+def test_cancel_recount_category_roles_workload_and_inactive_scope(
+    client, headers, register_user
+) -> None:
+    _install_workload(client)
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    location = _location(client, inv1, "MW20-ROLE-LOC", key="mw20-role")
+    active = _material(
+        client,
+        inv1,
+        "MW20-ROLE-A",
+        location_id=location["id"],
+        category="Filters",
+        key="mw20-ra",
+    )
+    other = _material(
+        client,
+        inv1,
+        "MW20-ROLE-B",
+        location_id=location["id"],
+        category="Probes",
+        key="mw20-rb",
+    )
+    inactive = _material(
+        client,
+        inv1,
+        "MW20-ROLE-OLD",
+        location_id=location["id"],
+        category="Filters",
+        active=False,
+        key="mw20-ro",
+    )
+    assert inactive["active"] is False
+    _opening(client, inv1, active["id"], location["id"], 1, key="mw20-ra-open")
+
+    # Role gates: inventory/mda/system allowed; field/website/manager denied.
+    for denied in (users["website"][0], users["manager"][0]):
+        assert client.get("/v1/inventory/counts", headers=denied).status_code == 403
+        assert (
+            _create_count(
+                client, denied, {"location_id": location["id"]}
+            ).status_code
+            == 403
+        )
+    assert client.get("/v1/inventory/counts", headers=users["mda"][0]).status_code == 200
+    assert client.get("/v1/inventory/counts", headers=users["sys"][0]).status_code == 200
+    # Workload parity + missing actor fail closed.
+    workload_list = client.get(
+        "/v1/inventory/counts", headers=_workload_headers(INV1_PHONE)
+    )
+    assert workload_list.status_code == 200, workload_list.text
+    assert client.get("/v1/inventory/counts", headers=_workload_headers()).status_code == 401
+    missing = _create_count(
+        client, _workload_headers(), {"location_id": location["id"]}
+    )
+    assert missing.status_code == 401
+    assert missing.json()["code"] == "ACTOR_REQUIRED"
+
+    # Inactive location rejected.
+    with client.app.state.session_factory() as db:
+        from app.db.models import StockLocation
+
+        loc = db.get(StockLocation, uuid.UUID(location["id"]))
+        assert loc is not None
+        loc.active = False
+        db.commit()
+    inactive_loc = _create_count(
+        client, inv1, {"location_id": location["id"]}
+    )
+    assert inactive_loc.status_code == 422
+    assert inactive_loc.json()["code"] == "LOCATION_INACTIVE"
+    with client.app.state.session_factory() as db:
+        loc = db.get(StockLocation, uuid.UUID(location["id"]))
+        assert loc is not None
+        loc.active = True
+        db.commit()
+
+    # Category scope excludes inactive and other-category materials.
+    category = _create_count(
+        client,
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {"type": "category", "category": "Filters"},
+            "start": True,
+        },
+    )
+    assert category.status_code == 201, category.text
+    cat_lines = category.json()["lines"]
+    assert {line["material_code"] for line in cat_lines} == {"MW20-ROLE-A"}
+    assert all(line["condition"] in {"new", "used"} for line in cat_lines)
+    # Explicit inactive material rejected.
+    bad_scope = _create_count(
+        client,
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {"type": "materials", "material_ids": [inactive["id"]]},
+            "start": True,
+        },
+    )
+    assert bad_scope.status_code == 422
+
+    # Zero-expected active material can be selected and counted for found stock.
+    zero_session = _create_count(
+        client,
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {
+                "type": "materials",
+                "material_ids": [other["id"]],
+            },
+            "start": True,
+        },
+    ).json()
+    zero_line = _line(zero_session, "MW20-ROLE-B", "new")
+    assert _patch_line(
+        client, inv1, zero_session["id"], zero_line["id"], {"counted_quantity": 3}
+    ).status_code == 200
+    submitted = _submit(client, inv1, zero_session["id"])
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["variance_count"] == 1
+    assert _line(submitted.json(), "MW20-ROLE-B", "new")["variance_quantity"] == 3
+
+    # Cancel: reason required, draft and in-progress allowed, submitted denied.
+    draft = _create_count(
+        client, inv1, {"location_id": location["id"]}
+    ).json()
+    blank = client.post(
+        f"/v1/inventory/counts/{draft['id']}/cancel",
+        json={"reason": "          "},
+        headers=inv1,
+    )
+    assert blank.status_code == 422
+    cancelled = client.post(
+        f"/v1/inventory/counts/{draft['id']}/cancel",
+        json={"reason": "Location stocktake no longer needed"},
+        headers=inv1,
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["status"] == "cancelled"
+    assert cancelled.json()["cancel_reason"] == "Location stocktake no longer needed"
+    assert cancelled.json()["cancelled_by"] == users["inv1"][1]
+    assert "inventory_count.cancelled" in _audit_actions(client, draft["id"])
+    assert _start(client, inv1, draft["id"]).status_code == 409
+    # Cancel an in-progress session with counted lines -> no adjustments.
+    in_progress = _create_count(
+        client,
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {"type": "materials", "material_ids": [active["id"]]},
+            "start": True,
+        },
+    ).json()
+    assert _patch_line(
+        client,
+        inv1,
+        in_progress["id"],
+        _line(in_progress, "MW20-ROLE-A", "new")["id"],
+        {"counted_quantity": 0},
+    ).status_code == 200
+    cancelled_ip = client.post(
+        f"/v1/inventory/counts/{in_progress['id']}/cancel",
+        json={"reason": "Stocktake stopped before completion"},
+        headers=inv1,
+    )
+    assert cancelled_ip.status_code == 200, cancelled_ip.text
+    assert cancelled_ip.json()["status"] == "cancelled"
+    with client.app.state.session_factory() as db:
+        assert (
+            db.scalars(
+                select(InventoryTransaction).where(
+                    InventoryTransaction.count_session_id
+                    == uuid.UUID(in_progress["id"])
+                )
+            ).all()
+            == []
+        )
+    # Submitted session cannot be cancelled.
+    submitted_cancel = client.post(
+        f"/v1/inventory/counts/{zero_session['id']}/cancel",
+        json={"reason": "Should not cancel after submission"},
+        headers=inv1,
+    )
+    assert submitted_cancel.status_code == 409
+    assert submitted_cancel.json()["code"] == "COUNT_NOT_CANCELLABLE"
+
+
+def test_migration_0040_stock_count_tables(tmp_path, monkeypatch) -> None:
+    db_path = tmp_path / "migration-0040.db"
+    url = f"sqlite:///{db_path}"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    config.set_main_option("prepend_sys_path", str(BACKEND_DIR))
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "0039")
+    engine = create_engine(url)
+    try:
+        assert "stock_count_sessions" not in inspect(engine).get_table_names()
+        assert "stock_count_lines" not in inspect(engine).get_table_names()
+        command.upgrade(config, "head")
+        inspector = inspect(engine)
+        tables = set(inspector.get_table_names())
+        assert {"stock_count_sessions", "stock_count_lines"} <= tables
+        session_cols = {
+            col["name"] for col in inspector.get_columns("stock_count_sessions")
+        }
+        assert {
+            "code",
+            "location_id",
+            "scope_type",
+            "scope_category",
+            "scope_material_ids",
+            "blind_count",
+            "status",
+            "created_by",
+            "started_at",
+            "snapshot_at",
+            "submitted_by",
+            "submitted_at",
+            "closed_by",
+            "closed_at",
+            "cancelled_by",
+            "cancelled_at",
+            "cancel_reason",
+            "previous_count_id",
+        } <= session_cols
+        line_cols = {
+            col["name"] for col in inspector.get_columns("stock_count_lines")
+        }
+        assert {
+            "session_id",
+            "line_no",
+            "material_id",
+            "condition",
+            "unit",
+            "expected_quantity",
+            "counted_quantity",
+            "variance_quantity",
+            "adjustment_transaction_id",
+            "last_counted_by",
+            "last_counted_at",
+        } <= line_cols
+        txn_cols = {
+            col["name"] for col in inspector.get_columns("inventory_transactions")
+        }
+        assert {"count_session_id", "count_line_id"} <= txn_cols
+        uniques = inspector.get_unique_constraints("stock_count_lines")
+        assert any(
+            set(unique["column_names"])
+            == {"session_id", "material_id", "condition"}
+            for unique in uniques
+        )
+        command.downgrade(config, "0039")
+        inspector = inspect(engine)
+        assert "stock_count_sessions" not in inspector.get_table_names()
+        assert "stock_count_lines" not in inspector.get_table_names()
+        txn_cols = {
+            col["name"] for col in inspector.get_columns("inventory_transactions")
+        }
+        assert "count_session_id" not in txn_cols
+        assert "count_line_id" not in txn_cols
+    finally:
+        engine.dispose()

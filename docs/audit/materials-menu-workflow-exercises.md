@@ -31,13 +31,13 @@ Run inside the backend container (or from `backend/` with the app env):
 ```bash
 cd deploy/local
 docker compose --env-file .env -f docker-compose.dev.yml exec backend \
-  python -m app.cli create-user --phone +919900000001 --name "Ex Master Data" --role master_data_admin --password 'ExercisePass1!'
+  python -m app.cli create-user --phone +915000000001 --name "Ex Master Data" --role master_data_admin --password 'ExercisePass1!'
 docker compose --env-file .env -f docker-compose.dev.yml exec backend \
-  python -m app.cli create-user --phone +919900000002 --name "Ex Inventory User" --role inventory_user --password 'ExercisePass1!'
+  python -m app.cli create-user --phone +915000000002 --name "Ex Inventory User" --role inventory_user --password 'ExercisePass1!'
 docker compose --env-file .env -f docker-compose.dev.yml exec backend \
-  python -m app.cli create-user --phone +919900000003 --name "Ex Reporting Mgr" --role reporting_manager --password 'ExercisePass1!'
+  python -m app.cli create-user --phone +915000000003 --name "Ex Reporting Mgr" --role reporting_manager --password 'ExercisePass1!'
 docker compose --env-file .env -f docker-compose.dev.yml exec backend \
-  python -m app.cli create-user --phone +919900000004 --name "Ex Field Visitor" --role field_visitor --password 'ExercisePass1!'
+  python -m app.cli create-user --phone +915000000004 --name "Ex Field Visitor" --role field_visitor --password 'ExercisePass1!'
 ```
 For API checks get a token:
 ```bash

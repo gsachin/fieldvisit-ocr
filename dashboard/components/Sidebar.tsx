@@ -7,13 +7,25 @@ import type { Session } from "@/domain/types";
 import { Brand } from "@/components/ui/Brand";
 import { NavLinks } from "./NavLinks";
 
-export function Sidebar({ session }: { session: Session }) {
+export function Sidebar({
+  session,
+  pendingCount = null,
+  unreadCount = null,
+}: {
+  session: Session;
+  pendingCount?: number | null;
+  unreadCount?: number | null;
+}) {
   return (
     <aside className="sidebar">
       <Link href="/queue" className="brand-link">
         <Brand />
       </Link>
-      <NavLinks roles={session.roles} />
+      <NavLinks
+        roles={session.roles}
+        pendingCount={pendingCount}
+        unreadCount={unreadCount}
+      />
       <div className="sidebar-user">
         <div>
           <div className="name">{session.name}</div>

@@ -101,7 +101,7 @@ export function proposedAddress(request: ChangeRequest): AddressValues {
 }
 
 export function formatInrFromPaise(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -109,7 +109,9 @@ export function formatInrFromPaise(value: number | null | undefined): string {
 }
 
 export function formatGstPercent(basisPoints: number | null | undefined): string {
-  if (basisPoints === null || basisPoints === undefined) return "—";
+  if (basisPoints === null || basisPoints === undefined || !Number.isFinite(basisPoints)) {
+    return "—";
+  }
   const percent = basisPoints / 100;
   return `${Number.isInteger(percent) ? percent : percent.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")}%`;
 }
@@ -124,6 +126,8 @@ export function stockStatusLabel(status: string | null | undefined): string {
       return "In stock";
     case "no_minimum_set":
       return "No minimum set";
+    case "negative_exception":
+      return "Negative stock — exception";
     default:
       return "—";
   }

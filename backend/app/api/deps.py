@@ -33,6 +33,17 @@ INVENTORY_ROLES = {
     RoleCode.SYSTEM_ADMIN.value,
 }
 
+# DEC-01 / MW-01.1: opening stock is direct-posted only by inventory users or
+# system admins (a master-data admin needs one of those roles too).
+OPENING_STOCK_ROLES = {
+    RoleCode.INVENTORY_USER.value,
+    RoleCode.SYSTEM_ADMIN.value,
+}
+# DEC-01 / MW-18: supplier receipts are direct-posted by the same roles.
+RECEIPT_ROLES = OPENING_STOCK_ROLES
+# DEC-01 / MW-19: transfer dispatch/receive/cancel use stock-posting roles.
+TRANSFER_ROLES = RECEIPT_ROLES
+
 # Model review is a master-data function; reporting managers do not curate models.
 MASTER_DATA_ROLES = {
     RoleCode.MASTER_DATA_ADMIN.value,
@@ -419,6 +430,18 @@ require_ticket_approver = require_roles(
 )
 require_inventory = require_roles(
     INVENTORY_ROLES, "This action requires an inventory or master-data role."
+)
+require_opening_stock = require_roles(
+    OPENING_STOCK_ROLES,
+    "This action requires an inventory user or system-admin role.",
+)
+require_receipt = require_roles(
+    RECEIPT_ROLES,
+    "This action requires an inventory user or system-admin role.",
+)
+require_transfer = require_roles(
+    TRANSFER_ROLES,
+    "This action requires an inventory user or system-admin role.",
 )
 require_master_data = require_roles(
     MASTER_DATA_ROLES, "This action requires a master-data or system-admin role."

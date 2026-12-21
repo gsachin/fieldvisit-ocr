@@ -26,6 +26,7 @@ def _material(
             "unit": "pcs",
             "active": active,
             "barcode": barcode,
+            "chargeable": price > 0,
             "unit_price_minor": price,
             "gst_rate_bp": gst,
             "hsn_sac": "8481",

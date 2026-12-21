@@ -8,13 +8,20 @@ import { SESSION_COOKIE } from "./session-policy";
 export { SESSION_COOKIE } from "./session-policy";
 export {
   APPROVER_ROLES,
+  AUTHENTICATED_ROLES,
+  AUDIT_ROLES,
+  COST_ROLES,
   INTERNAL_ROLES,
   INVENTORY_ROLES,
   MASTER_DATA_ROLES,
   MODEL_REVIEW_ROLES,
+  OPENING_STOCK_ROLES,
+  OVERRIDE_ROLES,
+  RECEIPT_ROLES,
   REPORT_VIEW_ROLES,
   SYSTEM_ADMIN_ROLES,
   TICKET_APPROVER_ROLES,
+  TRANSFER_ROLES,
 } from "../domain/access";
 
 function secretKey(): Uint8Array {

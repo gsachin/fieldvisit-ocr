@@ -334,6 +334,7 @@ export interface Ticket {
   service_type_label: string | null;
   status: string;
   approval_state: string;
+  billing_mode?: string;
   manager_user_id: string | null;
   summary: string | null;
   completion_notes: string | null;
@@ -376,6 +377,7 @@ export interface MaterialTransaction {
   quantity: number;
   unit: string;
   reason: string | null;
+  decision_comment?: string | null;
   evidence_attachment_id: string | null;
   status: string;
   submitted_by: string;
@@ -384,7 +386,78 @@ export interface MaterialTransaction {
   approved_by_name: string | null;
   approved_at: string | null;
   stock_location: string | null;
+  location_id?: string | null;
+  part_serial?: string | null;
+  parts_release_id?: string | null;
+  original_transaction_id?: string | null;
+  // MW-02: server-derived commercial-release context.
+  material_chargeable?: boolean;
+  ticket_billing_mode?: string | null;
+  release_required?: boolean;
+  // MW-18: supplier receipt / GRN fields (received rows only).
+  supplier_name?: string | null;
+  grn_reference?: string | null;
+  invoice_reference?: string | null;
+  invoice_date?: string | null;
+  grn_line_no?: string | null;
+  received_cost_price_minor?: number | null;
+  // MW-19: paired transfer links (null for non-transfer rows).
+  transfer_group_id?: string | null;
+  transfer_line_id?: string | null;
+  // MW-10: submission-time approval routing flags.
+  override_required?: boolean;
+  no_approver_available?: boolean;
   created_at: string;
+}
+
+export interface StockTransferLine {
+  id: string;
+  line_no: number;
+  material_id: string;
+  material_code: string | null;
+  material_name: string | null;
+  quantity: number;
+  unit: string;
+  condition: string;
+  part_serials: string[];
+  in_transit_quantity: number;
+  out_transaction_id: string | null;
+  in_transaction_id: string | null;
+}
+
+export interface StockTransfer {
+  id: string;
+  transfer_group_id: string;
+  code: string;
+  status: string;
+  source_location_id: string;
+  source_location_code: string | null;
+  source_location_name: string | null;
+  source_location_kind: string | null;
+  destination_location_id: string;
+  destination_location_code: string | null;
+  destination_location_name: string | null;
+  destination_location_kind: string | null;
+  reason: string;
+  cancel_reason: string | null;
+  created_by: string;
+  created_by_name: string | null;
+  created_at: string;
+  dispatched_by: string;
+  dispatched_by_name: string | null;
+  dispatched_at: string;
+  received_by: string | null;
+  received_by_name: string | null;
+  received_at: string | null;
+  cancelled_by: string | null;
+  cancelled_by_name: string | null;
+  cancelled_at: string | null;
+  lines: StockTransferLine[];
+}
+
+export interface StockTransferList {
+  items: StockTransfer[];
+  next_cursor: string | null;
 }
 
 export interface MaterialTransactionList {
@@ -401,10 +474,105 @@ export interface InventoryBalance {
   on_hand: number;
   proposed: number;
   last_activity_at: string | null;
+  // MW-08: optional availability threshold projection on balance rows.
+  minimum_level?: number | null;
+  minimum_source?: "material" | "location" | "none";
+  stock_status?: StockStatus;
+  reorder_quantity?: number;
+  // MW-07: on-hand below zero is an audited exception state.
+  negative_exception?: boolean;
 }
 
 export interface InventoryBalanceList {
   items: InventoryBalance[];
+}
+
+export interface PendingSummary {
+  pending_count: number;
+  oldest_age_minutes: number | null;
+  // MW-10: pending subsets surfaced in the Inventory header/notices.
+  override_pending_count?: number;
+  no_approver_pending_count?: number;
+}
+
+// MW-11: role-masked audit read events for material/movement history tabs.
+export interface AuditEvent {
+  id: string;
+  created_at: string;
+  entity: string;
+  entity_id: string;
+  action: string;
+  actor_user_id: string | null;
+  actor_name: string | null;
+  actor_phone_masked: string | null;
+  actor_roles: string[];
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  request_id: string | null;
+  summary: string;
+  price_visible: boolean;
+  cost_visible: boolean;
+}
+
+export interface AuditEventList {
+  items: AuditEvent[];
+  next_cursor: string | null;
+}
+
+export interface ImportError {
+  line: number;
+  column: string;
+  code: string;
+  message: string;
+  value: string | null;
+}
+
+export interface ImportPreviewRow {
+  line: number;
+  material_code: string;
+  material_name: string | null;
+  location_code: string;
+  quantity: number;
+  unit: string | null;
+  current_on_hand: number | null;
+  projected_on_hand: number | null;
+  condition: string | null;
+  reason: string | null;
+}
+
+export interface ImportResultRow {
+  line: number;
+  action: string;
+  reference: string;
+  status: string;
+  message: string | null;
+  entity_id: string | null;
+}
+
+export interface ImportBatch {
+  id: string;
+  dataset: string;
+  mode: string;
+  filename: string;
+  file_sha256: string;
+  status: string;
+  row_count: number;
+  create_count: number;
+  update_count: number;
+  skip_count: number;
+  error_count: number;
+  created_by: string;
+  created_by_name: string | null;
+  applied_by: string | null;
+  applied_by_name: string | null;
+  created_at: string;
+  validated_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  error_message: string | null;
+  errors: ImportError[];
+  preview: ImportPreviewRow[];
+  result_rows: ImportResultRow[];
 }
 
 export interface CommercialRegisterItem {
@@ -604,6 +772,17 @@ export interface Availability {
   last_activity_at: string | null;
   effective_minimum: number | null;
   stock_status: StockStatus;
+  // MW-08/DEC-03: effective minimum source, reorder quantity and pending
+  // incoming (not counted in available until approved).
+  minimum_level?: number | null;
+  minimum_source?: "material" | "location" | "none";
+  reorder_quantity?: number;
+  incoming_pending?: number;
+  // MW-07: on-hand below zero is an audited exception state.
+  negative_exception?: boolean;
+  // MW-19: dispatched transfer quantities not yet received/cancelled.
+  incoming_in_transit?: number;
+  outgoing_in_transit?: number;
 }
 
 export type StockStatus =
@@ -616,6 +795,90 @@ export interface AvailabilityList {
   items: Availability[];
   view: string | null;
   next_cursor: string | null;
+  // MW-15: honest projection status from the last drift check within TTL.
+  projection_status?: "in_sync" | "stale" | "unknown";
+  projection_checked_at?: string | null;
+}
+
+// MW-15 / DEC-07: projection drift status + admin-only repair.
+export interface ProjectionDriftField {
+  field: string;
+  balance: number;
+  ledger: number;
+  difference: number;
+}
+
+export interface ProjectionDriftItem {
+  material_id: string;
+  material_code: string | null;
+  location_id: string | null;
+  location_code: string | null;
+  balance_on_hand: number;
+  ledger_on_hand: number;
+  balance_proposed: number;
+  ledger_proposed: number;
+  balance_new_quantity: number;
+  ledger_new_quantity: number;
+  balance_used_quantity: number;
+  ledger_used_quantity: number;
+  difference: number;
+  fields: ProjectionDriftField[];
+}
+
+export interface ProjectionStatus {
+  checked_at: string;
+  in_sync: boolean;
+  projection_status: "in_sync" | "stale";
+  checked_materials: number;
+  checked_pairs: number;
+  drift_count: number;
+  drift_version: string;
+  items: ProjectionDriftItem[];
+  next_offset: number | null;
+}
+
+export interface ProjectionRepairScope {
+  material_id: string | null;
+  location_id: string | null;
+  scope_key: string;
+}
+
+export interface ProjectionRepair {
+  repaired: boolean;
+  checked_at: string;
+  scope: ProjectionRepairScope;
+  reason: string;
+  before_drift_count: number;
+  after_drift_count: number;
+  corrected_balances: number;
+  recomputed_balances: number;
+  ledger_changed: boolean;
+  before: ProjectionDriftItem[];
+  after: ProjectionDriftItem[];
+  drift_version_after: string;
+}
+
+// MW-08: per-location minimum overrides (location override > material global).
+export interface MaterialLocationMinimum {
+  location_id: string;
+  location_code: string;
+  location_name: string;
+  location_kind: string;
+  location_active: boolean;
+  minimum_level: number | null;
+}
+
+export interface MaterialLocationMinimumList {
+  items: MaterialLocationMinimum[];
+}
+
+export interface StockSummary {
+  below_minimum: number;
+  out_of_stock: number;
+  low_stock: number;
+  in_stock: number;
+  no_minimum_set: number;
+  reorder_total: number;
 }
 
 // Material master summary used by pickers that only need identity, not
@@ -632,6 +895,7 @@ export interface MaterialSummary {
   part_number?: string | null;
   barcode?: string | null;
   serialised?: boolean;
+  chargeable?: boolean;
   price_visible?: boolean;
   cost_visible?: boolean;
 }
@@ -652,8 +916,12 @@ export interface MaterialMaster {
   default_stock_location: string | null;
   default_location_id: string | null;
   category: string | null;
-  // MW-05: null when the signed-in role may not see commercial pricing.
+  // MW-04/MW-05: chargeable is explicit; pricing and cost/valuation are masked
+  // to null for roles without PRICE_ROLES / COST_ROLES access.
+  chargeable: boolean;
   unit_price_minor: number | null;
+  cost_price_minor: number | null;
+  stock_value_minor: number | null;
   hsn_sac: string | null;
   gst_rate_bp: number | null;
   price_visible: boolean;
@@ -690,4 +958,142 @@ export interface InventoryHold {
 
 export interface InventoryHoldList {
   items: InventoryHold[];
+}
+
+// MW-16 / DEC-08: per-user notification inbox + admin delivery monitor.
+export interface NotificationEntityLink {
+  entity: "transaction" | "ticket" | "material";
+  entity_id: string;
+  href: string;
+  label: string;
+}
+
+export interface NotificationInboxItem {
+  id: string;
+  template_key: string;
+  event: string | null;
+  created_at: string;
+  read_at: string | null;
+  dismissed_at: string | null;
+  unread: boolean;
+  title: string;
+  summary: string;
+  payload: Record<string, unknown>;
+  entity_links: NotificationEntityLink[];
+  transaction_id: string | null;
+  ticket_id: string | null;
+  material_id: string | null;
+  current_status: string | null;
+}
+
+export interface NotificationInboxList {
+  items: NotificationInboxItem[];
+  next_cursor: string | null;
+  unread_count: number;
+}
+
+export interface NotificationUnreadCount {
+  unread_count: number;
+  count: number;
+}
+
+export interface NotificationOutboxItem {
+  id: string;
+  template_key: string;
+  event: string | null;
+  status: string;
+  attempts: number;
+  next_attempt_at: string | null;
+  channel: string | null;
+  provider: string | null;
+  last_error_code: string | null;
+  created_at: string;
+  sent_at: string | null;
+  recipient_user_id: string | null;
+  recipient_name: string | null;
+  recipient_phone_masked: string | null;
+}
+
+export interface NotificationOutboxList {
+  items: NotificationOutboxItem[];
+  next_cursor: string | null;
+}
+
+// MW-20 / DEC-01: cycle count sessions, lines and variance proposals.
+export interface StockCountScope {
+  type: "all" | "category" | "materials";
+  category: string | null;
+  material_ids: string[];
+}
+
+export interface StockCountLine {
+  id: string;
+  session_id: string;
+  line_no: number;
+  material_id: string;
+  material_code: string | null;
+  material_name: string | null;
+  material_barcode: string | null;
+  material_part_number: string | null;
+  condition: "new" | "used";
+  unit: string;
+  counted: boolean;
+  expected_quantity: number | null;
+  expected_on_hand: number | null;
+  counted_quantity: number | null;
+  variance_quantity: number | null;
+  status: "not_counted" | "counted" | "match" | "variance";
+  adjustment_transaction_id: string | null;
+  adjustment_status: string | null;
+  last_counted_by: string | null;
+  last_counted_by_name: string | null;
+  last_counted_at: string | null;
+}
+
+export interface StockCountSession {
+  id: string;
+  code: string;
+  location_id: string;
+  location_code: string | null;
+  location_name: string | null;
+  scope: StockCountScope;
+  blind_count: boolean;
+  status:
+    | "draft"
+    | "in_progress"
+    | "submitted"
+    | "closed"
+    | "closed_with_rejections"
+    | "cancelled";
+  note: string | null;
+  created_by: string;
+  created_by_name: string | null;
+  created_at: string;
+  started_at: string | null;
+  snapshot_at: string | null;
+  submitted_by: string | null;
+  submitted_by_name: string | null;
+  submitted_at: string | null;
+  closed_by: string | null;
+  closed_by_name: string | null;
+  closed_at: string | null;
+  cancelled_by: string | null;
+  cancelled_by_name: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  previous_count_id: string | null;
+  line_count: number;
+  counted_line_count: number;
+  match_count: number;
+  variance_count: number;
+  adjustment_count: number;
+  pending_adjustment_count: number;
+  approved_adjustment_count: number;
+  rejected_adjustment_count: number;
+  lines: StockCountLine[];
+}
+
+export interface StockCountSessionList {
+  items: StockCountSession[];
+  next_cursor: string | null;
 }

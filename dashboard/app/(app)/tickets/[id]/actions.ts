@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { ApiError, apiPost, apiUploadForm } from "@/infrastructure/api";
+import { ApiError, apiPatch, apiPost, apiUploadForm } from "@/infrastructure/api";
 import { TICKET_APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { decisionSchema } from "@/domain/schemas";
 import type { ServiceReport, Ticket } from "@/domain/types";
@@ -51,6 +51,43 @@ export async function decideTicketAction(formData: FormData) {
   revalidatePath("/tickets");
   revalidatePath(`/tickets/${ticketId}`);
   redirect(`/tickets?decided=${decision}`);
+}
+
+export async function updateTicketBillingModeAction(formData: FormData) {
+  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const ticketId = String(formData.get("ticketId") ?? "").trim();
+  const billingMode = String(formData.get("billingMode") ?? "").trim();
+  if (
+    !ticketId ||
+    !["customer_billable", "warranty", "contract", "internal"].includes(
+      billingMode,
+    )
+  ) {
+    redirect(
+      `/tickets/${ticketId || ""}?error=${encodeURIComponent(
+        "Choose customer billable, warranty, contract or internal.",
+      )}`,
+    );
+  }
+  try {
+    await apiPatch<Ticket>(
+      `/v1/tickets/${ticketId}/billing-mode`,
+      { billing_mode: billingMode },
+      session.phone,
+      crypto.randomUUID(),
+    );
+  } catch (error) {
+    const message =
+      error instanceof ApiError
+        ? error.code === "FORBIDDEN"
+          ? "Your role cannot change the ticket billing mode."
+          : error.message
+        : "The ticket billing mode could not be updated.";
+    redirect(`/tickets/${ticketId}?error=${encodeURIComponent(message)}`);
+  }
+  revalidatePath(`/tickets/${ticketId}`);
+  revalidatePath("/tickets");
+  redirect(`/tickets/${ticketId}?updated=billing`);
 }
 
 export async function regenerateServiceReportPdfAction(formData: FormData) {

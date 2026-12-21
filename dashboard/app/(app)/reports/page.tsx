@@ -6,6 +6,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
 import { REPORT_VIEW_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
+import { movementTypeLabel } from "@/lib/stock-movement";
 import type {
   MaterialReportPage,
   MaterialReportRow,
@@ -24,7 +25,17 @@ const VISIT_STATUSES = [
   "rejected",
   "cancelled",
 ];
-const TXN_TYPES = ["used", "damaged", "returned", "replaced", "adjustment"];
+const TXN_TYPES = [
+  "used",
+  "damaged",
+  "returned",
+  "replaced",
+  "adjustment",
+  "opening",
+  "received",
+  "transfer_out",
+  "transfer_in",
+];
 const TXN_STATUSES = ["proposed", "approved", "rejected"];
 
 const VISIT_COLUMNS = "150px 120px 200px 140px 150px 190px 140px 110px";
@@ -169,7 +180,7 @@ export default async function ReportsPage({
                   <option value="">Any type</option>
                   {TXN_TYPES.map((type) => (
                     <option key={type} value={type}>
-                      {type}
+                      {movementTypeLabel(type, 1)}
                     </option>
                   ))}
                 </select>
@@ -291,7 +302,7 @@ export default async function ReportsPage({
               <span>
                 {row.material_name} · {row.material_code}
               </span>
-              <span>{row.transaction_type}</span>
+              <span>{movementTypeLabel(row.transaction_type, row.quantity)}</span>
               <span>
                 {row.quantity} {row.unit}
               </span>

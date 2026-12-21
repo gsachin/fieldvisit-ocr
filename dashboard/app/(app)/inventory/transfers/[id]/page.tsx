@@ -1,0 +1,336 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { ConfirmActionForm } from "@/components/ConfirmActionForm";
+import { TransferCancelForm } from "@/components/TransferCancelForm";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Panel } from "@/components/ui/Panel";
+import { StatusPill } from "@/components/StatusPill";
+import { ApiError, apiGet } from "@/infrastructure/api";
+import {
+  INVENTORY_ROLES,
+  TRANSFER_ROLES,
+  hasRole,
+  requireRole,
+} from "@/infrastructure/auth";
+import { formatDateTime } from "@/lib/format";
+import type { StockTransfer } from "@/domain/types";
+
+import { receiveTransferAction } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function TransferDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    error?: string;
+    dispatched?: string;
+    received?: string;
+    cancelled?: string;
+  }>;
+}) {
+  const session = await requireRole(INVENTORY_ROLES);
+  const canTransfer = hasRole(session, TRANSFER_ROLES);
+  const { id } = await params;
+  const { error, dispatched, received, cancelled } = await searchParams;
+
+  let transfer: StockTransfer | null = null;
+  let loadError: string | null = null;
+  try {
+    transfer = await apiGet<StockTransfer>(
+      `/v1/inventory/transfers/${id}`,
+      session.phone,
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) notFound();
+    loadError =
+      err instanceof Error ? err.message : "The transfer could not load.";
+  }
+  if (!transfer) {
+    return (
+      <>
+        <PageHeader title="Transfer unavailable" />
+        <div className="banner banner-error" role="alert">
+          {loadError ?? "The transfer could not load."}
+        </div>
+        <Link className="btn" href="/inventory/transfers">
+          Back to transfers
+        </Link>
+      </>
+    );
+  }
+  const isDispatched = transfer.status === "dispatched";
+  const totalQty = transfer.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const inTransit = transfer.lines.reduce(
+    (sum, line) => sum + line.in_transit_quantity,
+    0,
+  );
+
+  return (
+    <>
+      <div className="crumb">
+        <Link href="/inventory/transfers">Transfers</Link>
+        <span aria-hidden="true">/</span>
+        <span>{transfer.code}</span>
+      </div>
+      <PageHeader
+        title={transfer.code}
+        subtitle={`${transfer.source_location_code ?? "source"} → ${
+          transfer.destination_location_code ?? "destination"
+        } · ${transfer.lines.length} line${
+          transfer.lines.length === 1 ? "" : "s"
+        } · ${Number(totalQty.toFixed(3))} units`}
+        meta={
+          <div className="header-pills">
+            <StatusPill status={transfer.status} />
+            {inTransit > 0 ? (
+              <span className="pill pill-pending">
+                {Number(inTransit.toFixed(3))} in transit
+              </span>
+            ) : null}
+          </div>
+        }
+      />
+
+      {dispatched === "1" ? (
+        <div className="banner banner-ok" role="status">
+          <strong>Transfer dispatched.</strong> Stock left the source and is in
+          transit until received at the destination or cancelled.
+        </div>
+      ) : null}
+      {received === "1" ? (
+        <div className="banner banner-ok" role="status">
+          <strong>Transfer received.</strong> Stock was added at the
+          destination and cleared from in-transit.
+        </div>
+      ) : null}
+      {cancelled === "1" ? (
+        <div className="banner banner-ok" role="status">
+          <strong>Transfer cancelled.</strong> Stock and serials were returned
+          to the source location.
+        </div>
+      ) : null}
+      {error ? (
+        <div className="banner banner-error" role="alert">
+          {error}
+        </div>
+      ) : null}
+
+      <div className="case-grid">
+        <div className="case-main">
+          <Panel title="Transfer">
+            <dl className="kv two-col">
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <StatusPill status={transfer.status} />
+                </dd>
+              </div>
+              <div>
+                <dt>Reason</dt>
+                <dd>{transfer.reason}</dd>
+              </div>
+              <div>
+                <dt>Source</dt>
+                <dd>
+                  {transfer.source_location_code ?? "—"}
+                  {transfer.source_location_name
+                    ? ` · ${transfer.source_location_name}`
+                    : ""}
+                  {transfer.source_location_kind
+                    ? ` (${transfer.source_location_kind})`
+                    : ""}
+                </dd>
+              </div>
+              <div>
+                <dt>Destination</dt>
+                <dd>
+                  {transfer.destination_location_code ?? "—"}
+                  {transfer.destination_location_name
+                    ? ` · ${transfer.destination_location_name}`
+                    : ""}
+                  {transfer.destination_location_kind
+                    ? ` (${transfer.destination_location_kind})`
+                    : ""}
+                </dd>
+              </div>
+              <div>
+                <dt>Created by</dt>
+                <dd>
+                  {transfer.created_by_name ?? "—"} ·{" "}
+                  {formatDateTime(transfer.created_at)}
+                </dd>
+              </div>
+              <div>
+                <dt>Dispatched by</dt>
+                <dd>
+                  {transfer.dispatched_by_name ?? "—"} ·{" "}
+                  {formatDateTime(transfer.dispatched_at)}
+                </dd>
+              </div>
+              <div>
+                <dt>Received by</dt>
+                <dd>
+                  {transfer.received_by_name
+                    ? `${transfer.received_by_name} · ${formatDateTime(
+                        transfer.received_at,
+                      )}`
+                    : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>Cancelled by</dt>
+                <dd>
+                  {transfer.cancelled_by_name
+                    ? `${transfer.cancelled_by_name} · ${formatDateTime(
+                        transfer.cancelled_at,
+                      )}`
+                    : "—"}
+                </dd>
+              </div>
+            </dl>
+            {transfer.cancel_reason ? (
+              <div className="callout callout-warn">
+                <strong>Cancellation reason</strong>
+                <p>{transfer.cancel_reason}</p>
+              </div>
+            ) : null}
+          </Panel>
+
+          <Panel title="Lines">
+            <div className="ledger">
+              <div className="ledger-head" aria-hidden="true">
+                <span>Material</span>
+                <span>Qty</span>
+                <span>Condition</span>
+                <span>Serials</span>
+                <span>In transit</span>
+                <span>Ledger</span>
+              </div>
+              {transfer.lines.map((line) => (
+                <div className="ledger-row" key={line.id}>
+                  <span>
+                    <span className="queue-title">
+                      {line.material_name ?? line.material_code ?? "Material"}
+                    </span>
+                    <span className="queue-sub">
+                      {line.material_code ?? "—"} · line {line.line_no}
+                    </span>
+                  </span>
+                  <span className="mono">
+                    {line.quantity} {line.unit}
+                  </span>
+                  <span>{line.condition}</span>
+                  <span className="mono">
+                    {line.part_serials.length > 0
+                      ? line.part_serials.join(", ")
+                      : "—"}
+                  </span>
+                  <span className="mono">
+                    {line.in_transit_quantity > 0
+                      ? `${line.in_transit_quantity} ${line.unit}`
+                      : "—"}
+                  </span>
+                  <span>
+                    {line.out_transaction_id ? (
+                      <Link
+                        className="inline-link"
+                        href={`/inventory/${line.out_transaction_id}`}
+                      >
+                        Out
+                      </Link>
+                    ) : null}
+                    {line.out_transaction_id && line.in_transaction_id ? " · " : null}
+                    {line.in_transaction_id ? (
+                      <Link
+                        className="inline-link"
+                        href={`/inventory/${line.in_transaction_id}`}
+                      >
+                        In
+                      </Link>
+                    ) : null}
+                    {!line.out_transaction_id && !line.in_transaction_id
+                      ? "—"
+                      : null}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </div>
+
+        <aside className="case-side">
+          {canTransfer && isDispatched ? (
+            <>
+              <Panel
+                title="Receive transfer"
+                aside={<span className="panel-aside">Receive all lines</span>}
+              >
+                <p className="decision-comment">
+                  Confirm the lines, quantities and serials arrived at{" "}
+                  <strong>{transfer.destination_location_code ?? "destination"}</strong>.
+                  Receiving adds the stock at the destination atomically; partial
+                  receipt is not supported.
+                </p>
+                <ConfirmActionForm
+                  action={receiveTransferAction}
+                  hidden={{ transferId: transfer.id }}
+                  triggerLabel="Receive transfer"
+                  triggerClassName="btn btn-primary btn-block"
+                  title="Confirm transfer receipt"
+                  confirmLabel="Confirm receive"
+                  pendingLabel="Receiving…"
+                >
+                  <p>
+                    Receive {transfer.lines.length} line
+                    {transfer.lines.length === 1 ? "" : "s"} at{" "}
+                    {transfer.destination_location_code ?? "destination"}:
+                  </p>
+                  <ul>
+                    {transfer.lines.map((line) => (
+                      <li key={line.id}>
+                        {line.material_code ?? line.material_name} ·{" "}
+                        {line.quantity} {line.unit} ({line.condition})
+                        {line.part_serials.length > 0
+                          ? ` · serials ${line.part_serials.join(", ")}`
+                          : ""}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="field-hint">
+                    Mismatch or damage? Cancel the transfer before receipt, or
+                    use an adjustment after receipt.
+                  </p>
+                </ConfirmActionForm>
+              </Panel>
+
+              <Panel
+                title="Cancel transfer"
+                aside={<span className="panel-aside">Before receipt</span>}
+              >
+                <TransferCancelForm transferId={transfer.id} />
+              </Panel>
+            </>
+          ) : (
+            <Panel title="Transfer actions">
+              {isDispatched ? (
+                <p className="muted">
+                  Only inventory users or system admins can receive or cancel
+                  this transfer.
+                </p>
+              ) : (
+                <p className="muted">
+                  This transfer is {transfer.status}. Corrections after receipt
+                  use an adjustment or a transfer back.
+                </p>
+              )}
+            </Panel>
+          )}
+        </aside>
+      </div>
+    </>
+  );
+}

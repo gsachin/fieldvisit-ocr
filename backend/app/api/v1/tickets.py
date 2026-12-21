@@ -16,6 +16,7 @@ from app.api.deps import (
     actor_roles,
     require_actor,
     require_client,
+    require_ticket_approver,
     resolve_actor,
 )
 from app.api.errors import AppError, forbidden, not_found, validation_error
@@ -26,6 +27,7 @@ from app.api_schemas.tickets import (
     ServiceReportOut,
     ServiceReportPdfGenerateRequest,
     ServiceReportVersionOut,
+    TicketBillingModeUpdate,
     TicketCompleteRequest,
     TicketCreate,
     TicketDecision,
@@ -205,6 +207,54 @@ def get_ticket(
     assert auth.user is not None
     _ensure_view(db, auth.user, ticket)
     return ticket_service.serialize_ticket(db, ticket, include_events=True)
+
+
+@router.patch("/{ticket_id}/billing-mode", response_model=TicketOut)
+def update_ticket_billing_mode(
+    ticket_id: uuid.UUID,
+    payload: TicketBillingModeUpdate,
+    request: Request,
+    auth: ClientAuth = Depends(require_ticket_approver),
+    db: Session = Depends(get_db),
+):
+    """MW-02: manager/system-admin edits the ticket billing context (audited)."""
+
+    settings = request.app.state.settings
+    assert auth.user is not None
+    actor = auth.user
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "tickets.billing_mode",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    ticket = ticket_service.update_billing_mode(
+        db,
+        ticket,
+        billing_mode=payload.billing_mode,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = ticket_service.serialize_ticket(db, ticket, include_events=True)
+    idempotency.save_result(
+        db,
+        "tickets.billing_mode",
+        key,
+        body,
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
 
 
 @router.patch("/{ticket_id}/status", response_model=TicketOut)
@@ -391,7 +441,15 @@ def list_ticket_materials(
     ticket = ticket_service.get_ticket(db, ticket_id)
     assert auth.user is not None
     _ensure_view(db, auth.user, ticket)
-    return {"items": inventory_service.list_ticket_materials(db, ticket.id)}
+    return {
+        "items": inventory_service.list_ticket_materials(
+            db,
+            ticket.id,
+            include_cost=inventory_service.pricing_visibility(
+                db, auth.user
+            ).cost_visible,
+        )
+    }
 
 
 @router.post("/{ticket_id}/materials", response_model=MaterialTxnOut, status_code=201)
@@ -422,7 +480,11 @@ def add_ticket_material(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = inventory_service.serialize_transaction(db, row)
+    result = inventory_service.serialize_transaction(
+        db,
+        row,
+        include_cost=inventory_service.pricing_visibility(db, actor).cost_visible,
+    )
     idempotency.save_result(
         db,
         "tickets.materials",

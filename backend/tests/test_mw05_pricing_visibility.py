@@ -45,6 +45,7 @@ def _priced_material(client, *, code="MW05-MAT", price=12345, gst=1800, barcode=
             "code": code,
             "name": f"{code} part",
             "unit": "pcs",
+            "chargeable": price > 0,
             "unit_price_minor": price,
             "gst_rate_bp": gst,
             "hsn_sac": "8481",
@@ -159,6 +160,7 @@ def test_mutation_responses_follow_the_same_masking_rule(
             {}
             if role == "inventory_user"
             else {
+                "chargeable": True,
                 "unit_price_minor": 12345,
                 "gst_rate_bp": 1800,
                 "hsn_sac": "8481",
@@ -189,6 +191,7 @@ def test_mutation_responses_follow_the_same_masking_rule(
             admin_patch = client.patch(
                 f"/v1/materials/{material_id}",
                 json={
+                    "chargeable": True,
                     "unit_price_minor": 12345,
                     "gst_rate_bp": 1800,
                     "hsn_sac": "8481",

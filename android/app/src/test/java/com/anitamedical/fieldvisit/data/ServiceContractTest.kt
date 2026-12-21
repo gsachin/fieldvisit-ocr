@@ -32,6 +32,7 @@ class ServiceContractTest {
               "service_type_label": "AMC",
               "status": "pending_approval",
               "approval_state": "pending",
+              "billing_mode": "warranty",
               "summary": "Annual maintenance visit",
               "created_at": "2026-11-01T09:00:00Z",
               "events": [
@@ -53,6 +54,7 @@ class ServiceContractTest {
         assertEquals("Shree Diagnostics", ticket.centreName)
         assertEquals("AMS-778812", ticket.equipmentLabel)
         assertEquals("pending_approval", ticket.status)
+        assertEquals("warranty", ticket.billingMode)
         assertEquals(1, ticket.events.size)
         assertEquals("ticket.created", ticket.events[0].eventType)
     }
@@ -122,7 +124,7 @@ class ServiceContractTest {
             """{"ticket_id":"ticket-1","status":"pending","attempts":0,"max_attempts":5,"expires_at":"2026-11-01T10:00:00Z","verified_at":null,"delivery_channel":"sms","delivery_status":"sent","masked_recipient":"••• ••• 210","delivered_at":null}""",
         )
         val material = json.decodeFromString<MaterialTxnOut>(
-            """{"id":"txn-1","material_id":"material-1","material_code":"FILTER-CT-01","material_name":"CT filter","transaction_type":"used","quantity":2.0,"unit":"pcs","status":"approved","submitted_by_name":"Field User","created_at":"2026-11-01T09:00:00Z"}""",
+            """{"id":"txn-1","material_id":"material-1","material_code":"FILTER-CT-01","material_name":"CT filter","transaction_type":"used","quantity":2.0,"unit":"pcs","status":"approved","decision_comment":"Checked against the slip.","material_chargeable":true,"ticket_billing_mode":"customer_billable","release_required":true,"supplier_name":"MedSupply","grn_reference":"GRN-001","invoice_reference":"INV-1","invoice_date":"2026-12-01","grn_line_no":"1","received_cost_price_minor":50000,"transfer_group_id":null,"transfer_line_id":null,"override_required":true,"no_approver_available":true,"submitted_by_name":"Field User","created_at":"2026-11-01T09:00:00Z"}""",
         )
 
         assertEquals("123456", issued.code)
@@ -137,6 +139,16 @@ class ServiceContractTest {
         assertEquals("FILTER-CT-01", material.materialCode)
         assertEquals(2.0, material.quantity, 0.001)
         assertEquals("approved", material.status)
+        assertEquals("Checked against the slip.", material.decisionComment)
+        assertTrue(material.materialChargeable)
+        assertTrue(material.releaseRequired)
+        assertEquals("customer_billable", material.ticketBillingMode)
+        assertEquals("MedSupply", material.supplierName)
+        assertEquals("GRN-001", material.grnReference)
+        assertEquals("2026-12-01", material.invoiceDate)
+        assertEquals(50000, material.receivedCostPriceMinor)
+        assertTrue(material.overrideRequired)
+        assertTrue(material.noApproverAvailable)
     }
 
     @Test
@@ -169,9 +181,33 @@ class ServiceContractTest {
         val lookup = json.decodeFromString<MaterialWithAvailability>(
             """{"id":"m-1","code":"P-1","name":"Filter","unit":"pcs","has_image":true,"availability":[]}""",
         )
+        val priced = json.decodeFromString<MaterialOut>(
+            """{"id":"m-3","code":"P-3","name":"Priced","unit":"pcs","chargeable":true,"unit_price_minor":123456,"cost_price_minor":80000,"stock_value_minor":240000,"price_visible":true,"cost_visible":true}""",
+        )
+        val exception = json.decodeFromString<AvailabilityOut>(
+            """{"material_id":"m-1","material_code":"P-1","material_name":"Filter","unit":"pcs","location_code":"STORE","location_name":"Store","on_hand":-2.0,"available":0.0,"negative_exception":true,"incoming_in_transit":3.0,"minimum_level":5.0,"minimum_source":"material","reorder_quantity":5.0,"incoming_pending":1.0}""",
+        )
+        val legacyAvailability = json.decodeFromString<AvailabilityOut>(
+            """{"material_id":"m-1","material_code":"P-1","material_name":"Filter","unit":"pcs","location_code":"STORE","location_name":"Store"}""",
+        )
 
         assertTrue(withImage.hasImage)
         assertFalse(legacy.hasImage)
         assertTrue(lookup.hasImage)
+        assertTrue(priced.chargeable)
+        assertEquals(123456, priced.unitPriceMinor)
+        assertEquals(80000, priced.costPriceMinor)
+        assertEquals(240000, priced.stockValueMinor)
+        assertTrue(exception.negativeException)
+        assertEquals(3.0, exception.incomingInTransit, 0.001)
+        assertEquals(5.0, exception.minimumLevel!!, 0.001)
+        assertEquals("material", exception.minimumSource)
+        assertEquals(5.0, exception.reorderQuantity, 0.001)
+        assertEquals(1.0, exception.incomingPending, 0.001)
+        assertFalse(legacyAvailability.negativeException)
+        assertEquals(0.0, legacyAvailability.outgoingInTransit, 0.001)
+        assertEquals("none", legacyAvailability.minimumSource)
+        assertEquals(0.0, legacyAvailability.reorderQuantity, 0.001)
+        assertEquals(0.0, legacyAvailability.incomingPending, 0.001)
     }
 }

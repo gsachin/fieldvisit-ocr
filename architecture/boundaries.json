@@ -116,6 +116,14 @@
         "audit"
       ],
       [
+        "imports",
+        "audit"
+      ],
+      [
+        "imports",
+        "inventory"
+      ],
+      [
         "inventory",
         "audit"
       ],
@@ -138,6 +146,14 @@
       [
         "matching",
         "identity"
+      ],
+      [
+        "notifications",
+        "audit"
+      ],
+      [
+        "notifications",
+        "pagination"
       ],
       [
         "reports",
@@ -210,16 +226,16 @@
         "app.api_schemas.addresses"
       ],
       [
+        "app.services.centre_contact",
+        "app.api.errors"
+      ],
+      [
         "app.services.centres",
         "app.api.errors"
       ],
       [
         "app.services.centres",
         "app.api_schemas.centres"
-      ],
-      [
-        "app.services.centre_contact",
-        "app.api.errors"
       ],
       [
         "app.services.commercial",
@@ -236,6 +252,14 @@
       [
         "app.services.identity",
         "app.api.errors"
+      ],
+      [
+        "app.services.imports",
+        "app.api.errors"
+      ],
+      [
+        "app.services.imports",
+        "app.api_schemas.inventory"
       ],
       [
         "app.services.inventory",
@@ -256,6 +280,10 @@
       [
         "app.services.matching",
         "app.api_schemas.centres"
+      ],
+      [
+        "app.services.notifications",
+        "app.api.errors"
       ],
       [
         "app.services.pagination",
@@ -482,6 +510,22 @@
         "infrastructure/auth"
       ],
       [
+        "app/(app)/admin/import/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/import/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/import/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/import/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
         "app/(app)/admin/models/actions.ts",
         "infrastructure/api"
       ],
@@ -543,6 +587,14 @@
       ],
       [
         "app/(app)/admin/users/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/audit/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/audit/page.tsx",
         "infrastructure/auth"
       ],
       [
@@ -626,6 +678,38 @@
         "infrastructure/auth"
       ],
       [
+        "app/(app)/inventory/cycle-counts/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/cycle-counts/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/cycle-counts/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/cycle-counts/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/cycle-counts/new/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/cycle-counts/new/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/cycle-counts/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/cycle-counts/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
         "app/(app)/inventory/holds/actions.ts",
         "infrastructure/api"
       ],
@@ -698,12 +782,96 @@
         "infrastructure/auth"
       ],
       [
+        "app/(app)/inventory/new/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/new/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/new/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/new/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
         "app/(app)/inventory/page.tsx",
         "infrastructure/api"
       ],
       [
         "app/(app)/inventory/page.tsx",
         "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/projection-actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/projection-actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/receipts/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/receipts/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/receipts/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/receipts/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/transfers/[id]/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/transfers/[id]/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/transfers/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/transfers/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/transfers/new/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/transfers/new/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/transfers/new/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/transfers/new/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/inventory/transfers/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/inventory/transfers/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/layout.tsx",
+        "infrastructure/api"
       ],
       [
         "app/(app)/layout.tsx",
@@ -711,6 +879,22 @@
       ],
       [
         "app/(app)/no-access/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/notifications/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/notifications/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/notifications/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/notifications/page.tsx",
         "infrastructure/auth"
       ],
       [
@@ -818,6 +1002,14 @@
         "infrastructure/auth"
       ],
       [
+        "components/CycleCountCreateForm.tsx",
+        "app/(app)/inventory/cycle-counts/actions"
+      ],
+      [
+        "components/CycleCountSheet.tsx",
+        "app/(app)/inventory/cycle-counts/actions"
+      ],
+      [
         "components/DecisionForm.tsx",
         "app/(app)/queue/[id]/actions"
       ],
@@ -830,12 +1022,32 @@
         "app/(app)/equipment/review/actions"
       ],
       [
+        "components/ProjectionHealthPanel.tsx",
+        "app/(app)/inventory/projection-actions"
+      ],
+      [
         "components/Sidebar.tsx",
         "app/login/actions"
       ],
       [
+        "components/StockMovementForm.tsx",
+        "app/(app)/inventory/new/actions"
+      ],
+      [
+        "components/SupplierReceiptForm.tsx",
+        "app/(app)/inventory/receipts/actions"
+      ],
+      [
         "components/TicketDecisionForm.tsx",
         "app/(app)/tickets/[id]/actions"
+      ],
+      [
+        "components/TransferCancelForm.tsx",
+        "app/(app)/inventory/transfers/[id]/actions"
+      ],
+      [
+        "components/TransferWizard.tsx",
+        "app/(app)/inventory/transfers/new/actions"
       ]
     ]
   }

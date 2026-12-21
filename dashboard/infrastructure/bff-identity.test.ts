@@ -22,14 +22,14 @@ describe("BFF identity mode (MW-13)", () => {
   it("workload mode forwards the workload bearer plus both actor headers", () => {
     const headers = buildBffIdentityHeaders({
       mode: "workload_identity",
-      actorId: "+919800000001",
+      actorId: "+919700000001",
       workloadToken: "workload-token",
       serviceKey: "should-not-be-used",
       idpToken: "idp-token",
     });
     expect(headers.Authorization).toBe("Bearer workload-token");
-    expect(headers["X-Actor-Id"]).toBe("+919800000001");
-    expect(headers["X-Actor-Phone"]).toBe("+919800000001");
+    expect(headers["X-Actor-Id"]).toBe("+919700000001");
+    expect(headers["X-Actor-Phone"]).toBe("+919700000001");
     expect(headers["X-User-Token"]).toBe("idp-token");
     expect(headers["X-Service-Key"]).toBeUndefined();
   });
@@ -37,12 +37,12 @@ describe("BFF identity mode (MW-13)", () => {
   it("service_key mode forwards the actor phone and never a bearer", () => {
     const headers = buildBffIdentityHeaders({
       mode: "service_key",
-      actorId: "+919800000001",
+      actorId: "+919700000001",
       serviceKey: "local-key",
       workloadToken: "should-not-be-used",
     });
     expect(headers["X-Service-Key"]).toBe("local-key");
-    expect(headers["X-Actor-Phone"]).toBe("+919800000001");
+    expect(headers["X-Actor-Phone"]).toBe("+919700000001");
     expect(headers.Authorization).toBeUndefined();
   });
 

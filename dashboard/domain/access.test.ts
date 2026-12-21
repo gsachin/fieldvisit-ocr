@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   APPROVER_ROLES,
+  AUTHENTICATED_ROLES,
+  AUDIT_ROLES as AUDIT_ROLE_SET,
   INTERNAL_ROLES,
   INVENTORY_ROLES,
   NAV_LINKS,
+  OVERRIDE_ROLES,
+  RECEIPT_ROLES,
   REPORT_VIEW_ROLES,
+  TRANSFER_ROLES,
   TICKET_APPROVER_ROLES,
   activeNavHref,
   canAccessPath,
@@ -28,13 +33,17 @@ const MATRIX: Record<string, string[]> = {
   "/inventory/materials": INVENTORY_ROLES,
   "/inventory/materials/new": INVENTORY_ROLES,
   "/inventory": INVENTORY_ROLES,
+  "/inventory/receipts": INVENTORY_ROLES,
+  "/inventory/transfers": INVENTORY_ROLES,
+  "/inventory/cycle-counts": INVENTORY_ROLES,
   "/inventory/locations": INVENTORY_ROLES,
   "/queue": APPROVER_ROLES,
   "/tickets": TICKET_APPROVER_ROLES,
   "/commercial": APPROVER_ROLES,
   "/centres": INTERNAL_ROLES,
   "/reports": REPORT_VIEW_ROLES,
-  "/audit": AUDIT_ROLES,
+  "/notifications": AUTHENTICATED_ROLES,
+  "/audit": AUDIT_ROLE_SET,
   "/admin/import": AUDIT_ROLES,
 };
 
@@ -62,6 +71,42 @@ describe("MW-06 route role matrix", () => {
   });
 });
 
+describe("MW-14 global audit roles", () => {
+  it("allows only master_data_admin and system_admin", () => {
+    expect(AUDIT_ROLE_SET).toEqual(["master_data_admin", "system_admin"]);
+    expect(visibleNavLinks(["inventory_user"]).map((l) => l.href)).not.toContain(
+      "/audit",
+    );
+    expect(visibleNavLinks(["reporting_manager"]).map((l) => l.href)).not.toContain(
+      "/audit",
+    );
+    expect(visibleNavLinks(["master_data_admin"]).map((l) => l.href)).toContain(
+      "/audit",
+    );
+  });
+});
+
+describe("MW-19 stock transfer roles", () => {
+  it("dispatches/receives/cancels only for inventory_user and system_admin", () => {
+    expect(TRANSFER_ROLES).toEqual(["inventory_user", "system_admin"]);
+    expect(TRANSFER_ROLES).not.toContain("master_data_admin");
+  });
+});
+
+describe("MW-18 supplier receipt roles", () => {
+  it("direct-posts only for inventory_user and system_admin", () => {
+    expect(RECEIPT_ROLES).toEqual(["inventory_user", "system_admin"]);
+    expect(RECEIPT_ROLES).not.toContain("master_data_admin");
+  });
+});
+
+describe("MW-07 negative-stock override roles", () => {
+  it("allows only inventory_user and system_admin", () => {
+    expect(OVERRIDE_ROLES).toEqual(["inventory_user", "system_admin"]);
+    expect(OVERRIDE_ROLES).not.toContain("master_data_admin");
+  });
+});
+
 describe("MW-06 truthful navigation", () => {
   it("renders only links the role can open (no /no-access dead links)", () => {
     for (const role of ALL_ROLES) {
@@ -77,13 +122,20 @@ describe("MW-06 truthful navigation", () => {
     const hrefs = (roles: string[]) =>
       visibleNavLinks(roles).map((link) => link.href);
 
-    expect(hrefs(["field_visitor"])).toEqual([]);
-    expect(hrefs(["website_admin"])).toEqual(["/centres"]);
+    expect(hrefs(["field_visitor"])).toEqual(["/notifications"]);
+    expect(hrefs(["website_admin"])).toEqual([
+      "/centres",
+      "/notifications",
+    ]);
     expect(hrefs(["inventory_user"])).toEqual([
       "/inventory",
       "/inventory/materials",
+      "/inventory/receipts",
+      "/inventory/transfers",
+      "/inventory/cycle-counts",
       "/centres",
       "/reports",
+      "/notifications",
     ]);
     expect(hrefs(["reporting_manager"])).toEqual([
       "/queue",
@@ -91,17 +143,24 @@ describe("MW-06 truthful navigation", () => {
       "/commercial",
       "/centres",
       "/reports",
+      "/notifications",
     ]);
     expect(hrefs(["master_data_admin"])).toEqual([
       "/queue",
       "/commercial",
       "/inventory",
       "/inventory/materials",
+      "/inventory/receipts",
+      "/inventory/transfers",
+      "/inventory/cycle-counts",
       "/centres",
       "/reports",
+      "/notifications",
+      "/audit",
       "/equipment/review",
       "/admin/models",
       "/admin/service-types",
+      "/admin/import",
     ]);
     expect(hrefs(["system_admin"])).toEqual(
       NAV_LINKS.map((link) => link.href),
@@ -123,13 +182,19 @@ describe("MW-06 truthful navigation", () => {
       "/inventory/materials",
     );
     expect(activeNavHref("/inventory/holds", inventoryLinks)).toBe("/inventory");
+    expect(activeNavHref("/inventory/receipts", inventoryLinks)).toBe(
+      "/inventory/receipts",
+    );
+    expect(activeNavHref("/inventory/transfers", inventoryLinks)).toBe(
+      "/inventory/transfers",
+    );
     expect(activeNavHref("/queue/123", visibleNavLinks(["reporting_manager"]))).toBe(
       "/queue",
     );
   });
 
-  it("lands each role on a permitted home (or /no-access for field visitors)", () => {
-    expect(homeRouteForRoles(["field_visitor"])).toBe("/no-access");
+  it("lands each role on a permitted home (all authenticated roles can open notifications)", () => {
+    expect(homeRouteForRoles(["field_visitor"])).toBe("/notifications");
     expect(homeRouteForRoles(["website_admin"])).toBe("/centres");
     expect(homeRouteForRoles(["inventory_user"])).toBe("/inventory");
     expect(homeRouteForRoles(["reporting_manager"])).toBe("/queue");

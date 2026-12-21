@@ -356,6 +356,7 @@ def test_same_user_sees_identical_scope_across_identity_modes(
             "name": "MW13 material",
             "unit": "pcs",
             "barcode": "MW130001",
+            "chargeable": True,
             "unit_price_minor": 12345,
             "gst_rate_bp": 1800,
         },

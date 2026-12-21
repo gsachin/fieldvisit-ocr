@@ -265,6 +265,21 @@ export async function apiPatch<T>(
   });
 }
 
+export async function apiPut<T>(
+  path: string,
+  body: unknown,
+  actorId?: string,
+  idempotencyKey?: string,
+): Promise<T> {
+  const extra: Record<string, string> = {};
+  if (idempotencyKey) extra["Idempotency-Key"] = idempotencyKey;
+  return request<T>(path, {
+    method: "PUT",
+    headers: { ...(await headers(actorId, true)), ...extra },
+    body: JSON.stringify(body),
+  });
+}
+
 export async function apiDelete<T = void>(
   path: string,
   actorId?: string,

@@ -17,6 +17,7 @@ from app.db.models.control import (
     ApprovalRule,
     AuditLog,
     IdempotencyKey,
+    NotificationInboxState,
     NotificationOutbox,
 )
 from app.db.models.enums import (
@@ -38,14 +39,21 @@ from app.db.models.enums import (
     UserStatus,
 )
 from app.db.models.finance import ExternalRef
+from app.db.models.imports import ImportBatch, ImportBatchError, ImportBatchRow
 from app.db.models.identity import Role, Team, TeamMember, User, UserRole
 from app.db.models.intake import Attachment, Submission
 from app.db.models.inventory import (
     InventoryBalance,
     InventoryHold,
+    InventoryProjectionCheck,
     InventoryTransaction,
     Material,
+    MaterialLocationMinimum,
+    StockCountLine,
+    StockCountSession,
     StockLocation,
+    StockTransfer,
+    StockTransferLine,
 )
 from app.db.models.master import (
     Address,
@@ -103,11 +111,21 @@ __all__ = [
     "EquipmentModel",
     "ExternalRef",
     "IdempotencyKey",
+    "ImportBatch",
+    "ImportBatchError",
+    "ImportBatchRow",
     "InventoryTransaction",
     "InventoryHold",
     "InventoryBalance",
+    "InventoryProjectionCheck",
     "Material",
+    "MaterialLocationMinimum",
+    "StockCountLine",
+    "StockCountSession",
     "StockLocation",
+    "StockTransfer",
+    "StockTransferLine",
+    "NotificationInboxState",
     "NotificationOutbox",
     "Role",
     "ServiceReport",

@@ -156,6 +156,8 @@ data class TicketOut(
     @SerialName("service_type_label") val serviceTypeLabel: String? = null,
     val status: String = "submitted",
     @SerialName("approval_state") val approvalState: String = "pending",
+    // MW-02: customer_billable | warranty | contract | internal.
+    @SerialName("billing_mode") val billingMode: String = "customer_billable",
     @SerialName("manager_user_id") val managerUserId: String? = null,
     val summary: String? = null,
     @SerialName("completion_notes") val completionNotes: String? = null,
@@ -203,9 +205,13 @@ data class MaterialOut(
     val unit: String,
     val active: Boolean = true,
     @SerialName("default_stock_location") val defaultStockLocation: String? = null,
-    // MW-05: pricing is masked (null) for roles outside PRICE_ROLES; the
-    // flags say whether values may be relied on / edited.
+    // MW-04/MW-05: chargeable is explicit; pricing/cost are masked (null)
+    // for roles outside PRICE_ROLES / COST_ROLES, and the flags say whether
+    // values may be relied on / edited.
+    @SerialName("chargeable") val chargeable: Boolean = false,
     @SerialName("unit_price_minor") val unitPriceMinor: Int? = null,
+    @SerialName("cost_price_minor") val costPriceMinor: Int? = null,
+    @SerialName("stock_value_minor") val stockValueMinor: Int? = null,
     @SerialName("hsn_sac") val hsnSac: String? = null,
     @SerialName("gst_rate_bp") val gstRateBp: Int? = null,
     @SerialName("price_visible") val priceVisible: Boolean = false,
@@ -238,6 +244,17 @@ data class AvailabilityOut(
     @SerialName("last_activity_at") val lastActivityAt: String? = null,
     @SerialName("effective_minimum") val effectiveMinimum: Double? = null,
     @SerialName("stock_status") val stockStatus: String = "no_minimum_set",
+    // MW-08/DEC-03: effective minimum source, reorder quantity and pending
+    // incoming (not counted in available until approved).
+    @SerialName("minimum_level") val minimumLevel: Double? = null,
+    @SerialName("minimum_source") val minimumSource: String = "none",
+    @SerialName("reorder_quantity") val reorderQuantity: Double = 0.0,
+    @SerialName("incoming_pending") val incomingPending: Double = 0.0,
+    // MW-07: negative on-hand is an audited exception state.
+    @SerialName("negative_exception") val negativeException: Boolean = false,
+    // MW-19: dispatched transfer quantities not yet received/cancelled.
+    @SerialName("incoming_in_transit") val incomingInTransit: Double = 0.0,
+    @SerialName("outgoing_in_transit") val outgoingInTransit: Double = 0.0,
 )
 
 @Serializable
@@ -258,6 +275,11 @@ data class MaterialWithAvailability(
     @SerialName("part_number") val partNumber: String? = null,
     val barcode: String? = null,
     @SerialName("hsn_sac") val hsnSac: String? = null,
+    @SerialName("gst_rate_bp") val gstRateBp: Int? = null,
+    @SerialName("chargeable") val chargeable: Boolean = false,
+    @SerialName("unit_price_minor") val unitPriceMinor: Int? = null,
+    @SerialName("cost_price_minor") val costPriceMinor: Int? = null,
+    @SerialName("stock_value_minor") val stockValueMinor: Int? = null,
     @SerialName("default_stock_location") val defaultStockLocation: String? = null,
     @SerialName("default_location_id") val defaultLocationId: String? = null,
     val serialised: Boolean = false,
@@ -298,12 +320,33 @@ data class MaterialTxnOut(
     val quantity: Double = 0.0,
     val unit: String = "",
     val reason: String? = null,
+    @SerialName("decision_comment") val decisionComment: String? = null,
     @SerialName("evidence_attachment_id") val evidenceAttachmentId: String? = null,
     val status: String = "proposed",
     @SerialName("submitted_by_name") val submittedByName: String? = null,
     @SerialName("approved_by_name") val approvedByName: String? = null,
     @SerialName("approved_at") val approvedAt: String? = null,
     @SerialName("stock_location") val stockLocation: String? = null,
+    // MW-02: server-derived commercial-release context and return linkage.
+    @SerialName("parts_release_id") val partsReleaseId: String? = null,
+    @SerialName("original_transaction_id") val originalTransactionId: String? = null,
+    @SerialName("material_chargeable") val materialChargeable: Boolean = false,
+    @SerialName("ticket_billing_mode") val ticketBillingMode: String? = null,
+    @SerialName("release_required") val releaseRequired: Boolean = false,
+    // MW-18: supplier receipt / GRN fields and cost snapshot (cost masked for
+    // non-cost roles by the server).
+    @SerialName("supplier_name") val supplierName: String? = null,
+    @SerialName("grn_reference") val grnReference: String? = null,
+    @SerialName("invoice_reference") val invoiceReference: String? = null,
+    @SerialName("invoice_date") val invoiceDate: String? = null,
+    @SerialName("grn_line_no") val grnLineNo: String? = null,
+    @SerialName("received_cost_price_minor") val receivedCostPriceMinor: Int? = null,
+    // MW-19: paired transfer links (null for non-transfer rows).
+    @SerialName("transfer_group_id") val transferGroupId: String? = null,
+    @SerialName("transfer_line_id") val transferLineId: String? = null,
+    // MW-10: submission-time approval routing flags.
+    @SerialName("override_required") val overrideRequired: Boolean = false,
+    @SerialName("no_approver_available") val noApproverAvailable: Boolean = false,
     @SerialName("created_at") val createdAt: String = "",
 )
 
