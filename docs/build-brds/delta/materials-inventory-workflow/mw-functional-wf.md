@@ -37,6 +37,8 @@ flowchart TD
     R -->|Reject| RJ["Mark rejected; do not apply the proposed stock change"]
 ```
 
+**Target behaviour Comment :** An authorised user can create indent form where this user should able to fill the material details  like name, model, manufacture, material category like X-Ray Accessories, Chemicals, Radiology Agents, Consumable Chemicals from combobox. This will come from material category master table created by system admin user, ials along with quantities and the a tickt in web application for chooses an active material and location, then records either opening stock or an adjustment. Opening stock posts directly once for that material/location. An adjustment waits for approval by a different inventory-authorised user. Approved movements update the ledger and balance.
+
 **Evidence:** [MW-01 issue specification](./MW-01_opening_stock_receipt_adjustment_workflow_v1.0.md); current movement types in [enums.py](../../../../backend/app/db/models/enums.py), transaction read/decision routes in [inventory.py](../../../../backend/app/api/v1/inventory.py), and the dashboard Inventory page in [page.tsx](<../../../../dashboard/app/(app)/inventory/page.tsx>). The opening-stock eligibility, direct-post and second-person approval rules above are target requirements from MW-01 and DEC-01, not current features.
 
 ## MW-02 — Ask for a customer release only for billable use
