@@ -490,6 +490,11 @@ BUILT_IN_APPROVAL_TITLES = {
     "material_approved": "Material request approved",
     "material_rejected": "Material request rejected",
     "material_negative_override": "Negative stock override approved",
+    # G09 / MDA-100: centre proposal decision notifications (requester inbox).
+    "centre_proposal_pending": "Centre change request pending",
+    "centre_proposal_approved": "Centre change request approved",
+    "centre_proposal_rejected": "Centre change request rejected",
+    "centre_proposal_returned": "Centre change request returned",
 }
 
 
@@ -708,6 +713,22 @@ def _notification_title_summary(
             f"Negative stock approved for {material_code} ({quantity_text}) at "
             f"{location_label}: {reason or 'override approved'}."
         )
+    elif template_key in {
+        "centre_proposal_approved",
+        "centre_proposal_rejected",
+        "centre_proposal_returned",
+    }:
+        verb = {
+            "centre_proposal_approved": "approved",
+            "centre_proposal_rejected": "rejected",
+            "centre_proposal_returned": "returned for correction",
+        }[template_key]
+        summary = f"Your centre change request was {verb}."
+        note = payload.get("comment")
+        if note:
+            summary = f"{summary} Reviewer note: {note}"
+    elif template_key == "centre_proposal_pending":
+        summary = "Your centre change request is pending review."
     elif template_key in MESSAGE_TEMPLATES:
         try:
             summary = render_template(template_key, payload, None)

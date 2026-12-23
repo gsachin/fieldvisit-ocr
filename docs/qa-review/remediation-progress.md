@@ -180,3 +180,52 @@ Files:
 Verification:
 - `npm run typecheck`, `npm run lint`, `npm run test` (30 files, **240 tests passed**), `npm run build` — all pass.
 - Not performed: authenticated-browser visual/keyboard checks and 390/768/1440px `scrollWidth` measurements (no authenticated session); QA-104 mixed-condition dataset still unavailable. 390px shell overflow stays Blocked per the review.
+
+## 9. Batch 5 — Wave 2 G09 centre queue / duplicates / readiness / correction (12 P0)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bugs | Change |
+|---|---|
+| MDA-073 | `GET /v1/change-requests` now returns scoped `counts` per status (approver: all; non-approver: own requests, respecting kind/centre/requester filters). Queue header shows the real status total and tabs read `Pending (N) · Approved (N) · Returned (N) · Rejected (N)`. |
+| MDA-074 | Queue pages at 50 with the backend cursor: `Load older` preserves status, `Newest first` resets, URL carries cursor, aside shows `N shown of total`; 101st+ request reachable. |
+| MDA-075 | Validated `returnTo` (`/queue` status/cursor only, same-app) is threaded through row links, detail crumb/back, retry link and decision redirects (`#queue-result`); untrusted values fall back to status-only. |
+| MDA-076 | Decision redirect carries `decided` + `request`; queue fetches the request and renders a named banner (centre name + outcome) with `Open centre record` / `Open request` links and `Back to pending (N left)`. |
+| MDA-077 | `DecisionForm` moved to `useActionState` with a controlled reviewer note (preserved on error), inline validation errors, final-decision confirmation dialogs for Return/Reject/Link/Reject-as-duplicate, and a stable hidden `Idempotency-Key` per mounted form (reused on retry). |
+| MDA-100 | Reject (and reject-as-duplicate) now require a non-blank note server-side; centre decision notifications enqueue `recipient_user_id`/`recipient_phone`/`event`/`dedupe_key` with curated titles/summaries so they appear in the requester `/notifications` inbox; outcome banner + Back to pending count; stable idempotency key. Tests cover inbox title/summary. |
+| MDA-078, MDA-090, MDA-097 | `GET /v1/change-requests/{id}` includes server-side `readiness` for pending requests: mandatory fields, tax IDs, centre-code availability, centre version/stale check, duplicate matches (amber) plus blockers. Queue detail renders an **Approval readiness** checklist; Approve is disabled on red blockers (with an explanatory banner and Return guidance); stale version callout shown. |
+| MDA-096 | Added `duplicate_of_centre_id` column (migration `0041`) + `duplicate_candidate_id`/`duplicate_of_centre_id` in `ProposalOut`. Decision API accepts `link_duplicate` / `reject_duplicate` with `duplicate_centre_id` (no new centre created; link resolution recorded; audited; requester notified). Plain Approve is gated with `409 DUPLICATE_MATCH_UNACKNOWLEDGED` when matches/flagged duplicate exist unless `duplicate_acknowledged=true` (audited). UI exposes stored flagged duplicate, candidate select, Link to this centre, Reject as duplicate, and an explicit acknowledgement checkbox before Approve. Merge remains unsupported (deferred decision). |
+| MDA-098 | Centre detail now has a **Propose correction** form (current vs proposed hints, only changed centre/address fields sent, required validation, inline errors, preserved values on failure, idempotent POST to `/v1/centres/{id}/change-requests`, lands in the same queue) and a **Contact verification** panel (status/masked phone/expiry/attempts; issue + verify forms only for approval roles; status-only for others). |
+| MDA-099 | Queue detail adds **Previous requests for this centre** (`GET /v1/change-requests?centre_id=`), current vs prepared centre version, stale warning, last approved change, and audit/version-history link (`/audit?entity=centre&entity_id=`) for audit roles. Centre detail Record panel adds version/last approved/history link and a Change requests panel. |
+
+Files:
+- Backend: `app/db/models/master.py`, `migrations/versions/0041_centre_change_request_duplicate_of.py`, `app/api_schemas/centres.py`, `app/services/centres.py`, `app/services/notifications.py`, `app/api/v1/change_requests.py`, `tests/test_g09_queue.py` (new, 4 tests).
+- Contracts: `docs/openapi.json` updated via `check_openapi_contract.py --update`, `architecture/api_contract_registry.json` sha/counts refreshed (fixes the prior sha mismatch), all `contracts/openapi/*.yaml` regenerated, `docs/sdlc/plan-state.md` and `22-codebase-status-review.md` doc counts refreshed.
+- Dashboard: `lib/queue.ts` (+ tests), `lib/centre-correction.ts` (+ tests), `app/(app)/queue/page.tsx`, `app/(app)/queue/[id]/page.tsx`, `app/(app)/queue/[id]/actions.ts`, `components/DecisionForm.tsx`, `app/(app)/centres/[id]/page.tsx`, `app/(app)/centres/[id]/actions.ts` (new), `components/CentreCorrectionForm.tsx` (new), `components/ContactVerificationPanel.tsx` (new), `domain/types.ts`.
+- Tests: `components/DecisionForm.test.ts` (4), `components/QueuePages.test.ts` (5), `components/CentreDetail.test.ts` (5), `lib/queue.test.ts` (4), `lib/centre-correction.test.ts` (5).
+
+Verification:
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run test` (35 files, **263 tests passed**), `npm run build` — all pass.
+- Backend targeted: `pytest tests/test_g09_queue.py tests/test_centres.py tests/test_mw10_approval_notifications.py tests/test_mw16_notification_inbox.py tests/test_centre_contact_verification.py -q` → **35 passed**.
+- Contracts: OpenAPI strict PASSED; API contract registry PASSED; generated service OpenAPI current (12 files); route authorization matrix PASSED; doc counts match the tree.
+- Full backend suite: recorded in §10 after completion.
+- Limitations: merge-kind duplicate resolution remains unsupported (explicitly deferred in the plan); `d-iu-117` submitter-role policy for correction requests is still undecided (centre form/action use `CENTRE_ROLES`; backend POST retains existing actor resolution); migration `0041` was added but not applied to any live DB in this environment; browser visual/keyboard checks not run.
+
+## 10. Full backend suite after Batch 5 (G09)
+
+Command: `backend/.venv/Scripts/python.exe -m pytest -q` (from `backend/`, after
+all G09 backend changes).
+
+Result: **1 failed, 552 passed, 3 skipped** in 423.00s.
+
+- The 3 skipped are the PostgreSQL integration tests without
+  `TEST_POSTGRES_DATABASE_URL`.
+- The single failure is the same pre-existing time-of-day flake reported in
+  §5: `tests/test_reports.py::test_visit_report_filters_by_status_district_and_dates`
+  (`date_to=yesterday` mixes local `date.today()` with UTC report day
+  boundaries — IU-132; unrelated to G09 and reproduces in isolation).
+- `python -m pytest scripts/tests -q` (from repo root): **170 passed** (the
+  prior `source.sha256` registry failure is resolved by the snapshot/registry
+  refresh).
+- `alembic upgrade head` on a scratch SQLite database reached revision `0041`
+  cleanly (migration adds `duplicate_of_centre_id`).

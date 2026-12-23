@@ -111,6 +111,31 @@ class UpdateRequestCreate(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
 
 
+class ReadinessCheckOut(BaseModel):
+    key: str
+    label: str
+    status: Literal["ok", "warning", "blocked"]
+    detail: str | None = None
+
+
+class ReadinessDuplicateOut(BaseModel):
+    centre_id: UUID
+    centre_name: str
+    centre_code: str | None = None
+    score: float
+    reasons: list[str] = Field(default_factory=list)
+
+
+class ChangeRequestReadinessOut(BaseModel):
+    ready: bool
+    blockers: list[str] = Field(default_factory=list)
+    checks: list[ReadinessCheckOut] = Field(default_factory=list)
+    duplicates: list[ReadinessDuplicateOut] = Field(default_factory=list)
+    duplicate_candidate_id: UUID | None = None
+    current_centre_version: int | None = None
+    expected_centre_version: int | None = None
+
+
 class ProposalOut(BaseModel):
     id: UUID
     centre_id: UUID | None = None
@@ -128,6 +153,11 @@ class ProposalOut(BaseModel):
     decision_comment: str | None = None
     created_at: datetime
     decided_at: datetime | None = None
+    # G09 / MDA-096: duplicate resolution trail (request flag + resolved link).
+    duplicate_candidate_id: UUID | None = None
+    duplicate_of_centre_id: UUID | None = None
+    # G09 / MDA-078/090/097: populated on the pending request detail.
+    readiness: ChangeRequestReadinessOut | None = None
 
 
 class CentreAddressOut(BaseModel):
@@ -197,19 +227,28 @@ class ContactVerificationOut(BaseModel):
 class ChangeRequestList(BaseModel):
     items: list[ProposalOut]
     next_cursor: str | None = None
+    # G09 / MDA-073: scoped request counts per status for the queue tabs.
+    counts: dict[str, int] = Field(default_factory=dict)
 
 
 class DecisionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    decision: Literal["approve", "reject", "return"]
+    decision: Literal[
+        "approve", "reject", "return", "link_duplicate", "reject_duplicate"
+    ]
     comment: str | None = Field(default=None, max_length=2000)
     reviewer_phone: str | None = Field(default=None, max_length=24)
+    # G09 / MDA-096: existing centre for Link / Reject as duplicate and the
+    # explicit acknowledgement required to approve past a duplicate match.
+    duplicate_centre_id: UUID | None = None
+    duplicate_acknowledged: bool = False
 
 
 class DecisionResponse(BaseModel):
     request: ProposalOut
     centre_id: UUID | None = None
+    duplicate_of_centre_id: UUID | None = None
 
 
 class ChangeRequestFilter(BaseModel):

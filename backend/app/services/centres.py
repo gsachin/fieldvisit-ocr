@@ -28,7 +28,7 @@ from app.db.models.enums import (
     ChangeRequestStatus,
     RoleCode,
 )
-from app.api_schemas.centres import ProposalCreate, UpdateRequestCreate
+from app.api_schemas.centres import MatchRequest, ProposalCreate, UpdateRequestCreate
 from app.finance.gst import (
     gstin_state_code,
     is_valid_pan,
@@ -36,7 +36,7 @@ from app.finance.gst import (
     normalize_gstin,
     normalize_pan,
 )
-from app.services import audit, identity, notifications
+from app.services import audit, identity, matching, notifications
 
 ALLOWED_UPDATE_FIELDS = {
     "centre_name",
@@ -252,6 +252,17 @@ def serialize_centre(centre: Centre) -> dict[str, Any]:
     }
 
 
+def _optional_uuid(value: Any) -> uuid.UUID | None:
+    if isinstance(value, uuid.UUID):
+        return value
+    if isinstance(value, str) and value.strip():
+        try:
+            return uuid.UUID(value.strip())
+        except ValueError:
+            return None
+    return None
+
+
 def serialize_request(request: CentreChangeRequest, db: Session | None = None) -> dict[str, Any]:
     requester = db.get(User, request.requester_user_id) if db is not None else None
     reviewer = (
@@ -276,6 +287,11 @@ def serialize_request(request: CentreChangeRequest, db: Session | None = None) -
         "decision_comment": request.decision_comment,
         "created_at": request.created_at,
         "decided_at": request.decided_at,
+        "duplicate_candidate_id": _optional_uuid(
+            (request.proposed_values or {}).get("duplicate_candidate_id")
+        ),
+        "duplicate_of_centre_id": getattr(request, "duplicate_of_centre_id", None),
+        "readiness": None,
     }
 
 
@@ -291,6 +307,328 @@ def _mandatory_missing(proposed: dict[str, Any], mandatory: set[str]) -> list[st
         "address.district": bool(address.get("district")),
     }
     return sorted(field for field in mandatory if not checks.get(field, False))
+
+
+def _duplicate_match_request(request: CentreChangeRequest) -> MatchRequest:
+    props = request.proposed_values or {}
+    centre = props.get("centre") or {}
+    address = props.get("address") or {}
+    location = props.get("location") or {}
+    address_text = " ".join(
+        str(address.get(key) or "")
+        for key in (
+            "line1",
+            "line2",
+            "locality",
+            "district",
+            "state",
+            "pin",
+            "post_office",
+            "post_office_name",
+        )
+    ).strip()
+    latitude = location.get("latitude", centre.get("latitude"))
+    longitude = location.get("longitude", centre.get("longitude"))
+    phones = centre.get("phones") or []
+    return MatchRequest(
+        centre_name=(centre.get("centre_name") or None),
+        centre_code=(centre.get("centre_code") or None),
+        phones=[str(phone) for phone in phones if phone][:10],
+        pin=(str(address.get("pin")) if address.get("pin") else None),
+        address_text=address_text[:500] or None,
+        latitude=float(latitude)
+        if isinstance(latitude, (int, float))
+        else None,
+        longitude=float(longitude)
+        if isinstance(longitude, (int, float))
+        else None,
+    )
+
+
+def duplicate_candidates_for_request(
+    db: Session,
+    request: CentreChangeRequest,
+    *,
+    threshold: float | None,
+    limit: int = 5,
+) -> list[dict[str, Any]]:
+    """G09 / MDA-090/096/097: high-score existing centres for a create request."""
+
+    if threshold is None or request.kind != ChangeRequestKind.CREATE:
+        return []
+    try:
+        match_request = _duplicate_match_request(request)
+    except Exception:
+        return []
+    candidates = matching.find_candidates(
+        db, match_request, threshold=threshold, limit=limit
+    )
+    return [
+        candidate
+        for candidate in candidates
+        if candidate.get("centre_id") != request.centre_id
+    ]
+
+
+def change_request_readiness(
+    db: Session,
+    request: CentreChangeRequest,
+    *,
+    mandatory_fields: set[str],
+    duplicate_threshold: float | None = None,
+    duplicate_limit: int = 5,
+) -> dict[str, Any]:
+    """G09 / MDA-078/090/097: server-side pre-flight checks for Approve.
+
+    Returns per-check green/amber/red results, blocker codes, duplicate
+    candidates and version context. ``ready`` is false when any red blocker
+    exists; duplicates are amber warnings requiring acknowledgement or a
+    duplicate resolution instead of a plain Approve.
+    """
+
+    props = request.proposed_values or {}
+    checks: list[dict[str, Any]] = []
+    blockers: list[str] = []
+    current_version: int | None = None
+    expected_version: int | None = None
+
+    def add_check(key: str, label: str, status: str, detail: str | None) -> None:
+        checks.append(
+            {"key": key, "label": label, "status": status, "detail": detail}
+        )
+        if status == "blocked":
+            blockers.append(key)
+
+    if request.kind == ChangeRequestKind.CREATE:
+        missing = _mandatory_missing(props, mandatory_fields)
+        if missing:
+            add_check(
+                "mandatory_fields",
+                "Mandatory fields",
+                "blocked",
+                "MANDATORY_FIELDS_MISSING",
+            )
+            blockers[-1] = "MANDATORY_FIELDS_MISSING"
+            checks[-1]["detail"] = (
+                "Missing mandatory: " + ", ".join(missing)
+            )
+        else:
+            add_check(
+                "mandatory_fields",
+                "Mandatory fields",
+                "ok",
+                "All mandatory fields are present.",
+            )
+
+        centre_data = props.get("centre") or {}
+        try:
+            _validate_tax_ids(centre_data)
+        except AppError as exc:
+            messages = [field["message"] for field in exc.fields] or [exc.detail]
+            add_check(
+                "tax_ids",
+                "Tax IDs",
+                "blocked",
+                "; ".join(messages),
+            )
+            blockers[-1] = "INVALID_TAX_ID"
+        else:
+            add_check("tax_ids", "Tax IDs", "ok", "GSTIN/PAN format is valid.")
+
+        centre_code = _normalized_centre_code(centre_data.get("centre_code"))
+        if centre_code is None:
+            add_check(
+                "centre_code",
+                "Centre code",
+                "ok",
+                "No centre code supplied; one is not required.",
+            )
+        else:
+            stmt = select(Centre.id).where(
+                func.lower(Centre.centre_code) == centre_code.casefold()
+            )
+            if db.scalar(stmt) is not None:
+                add_check(
+                    "centre_code",
+                    "Centre code",
+                    "blocked",
+                    f"Centre code {centre_code} already exists.",
+                )
+                blockers[-1] = "CENTRE_CODE_EXISTS"
+            else:
+                add_check(
+                    "centre_code",
+                    "Centre code",
+                    "ok",
+                    "Centre code is available.",
+                )
+        add_check(
+            "centre_version",
+            "Centre version",
+            "ok",
+            "New centre — no existing version to compare.",
+        )
+    else:
+        centre = (
+            db.get(Centre, request.centre_id) if request.centre_id else None
+        )
+        if centre is None:
+            add_check(
+                "centre_version",
+                "Centre version",
+                "blocked",
+                "The centre for this update request was not found.",
+            )
+            blockers[-1] = "CENTRE_NOT_FOUND"
+            add_check(
+                "mandatory_fields",
+                "Mandatory fields",
+                "ok",
+                "Not evaluated — centre is missing.",
+            )
+            add_check("tax_ids", "Tax IDs", "ok", "Not evaluated — centre is missing.")
+            add_check("centre_code", "Centre code", "ok", "Not evaluated — centre is missing.")
+        else:
+            changes = props.get("changes") or {}
+            address_data = props.get("address")
+            missing = _required_missing_after_update(
+                centre,
+                changes,
+                address_data if isinstance(address_data, dict) else {},
+                mandatory_fields,
+            )
+            if missing:
+                add_check(
+                    "mandatory_fields",
+                    "Mandatory fields",
+                    "blocked",
+                    "Missing mandatory: " + ", ".join(missing),
+                )
+                blockers[-1] = "MANDATORY_FIELDS_MISSING"
+            else:
+                add_check(
+                    "mandatory_fields",
+                    "Mandatory fields",
+                    "ok",
+                    "All mandatory fields remain present after the update.",
+                )
+            try:
+                _validate_update_changes(changes)
+            except AppError as exc:
+                messages = [field["message"] for field in exc.fields] or [
+                    exc.detail
+                ]
+                add_check("tax_ids", "Tax IDs", "blocked", "; ".join(messages))
+                blockers[-1] = "INVALID_TAX_ID"
+            else:
+                add_check(
+                    "tax_ids", "Tax IDs", "ok", "Tax ID changes are valid."
+                )
+            effective_code = (
+                _normalized_centre_code(changes.get("centre_code"))
+                if "centre_code" in changes
+                else _normalized_centre_code(centre.centre_code)
+            )
+            if effective_code is None:
+                add_check(
+                    "centre_code",
+                    "Centre code",
+                    "ok",
+                    "No centre code supplied; one is not required.",
+                )
+            else:
+                stmt = select(Centre.id).where(
+                    func.lower(Centre.centre_code) == effective_code.casefold(),
+                    Centre.id != centre.id,
+                )
+                if db.scalar(stmt) is not None:
+                    add_check(
+                        "centre_code",
+                        "Centre code",
+                        "blocked",
+                        f"Centre code {effective_code} already exists.",
+                    )
+                    blockers[-1] = "CENTRE_CODE_EXISTS"
+                else:
+                    add_check(
+                        "centre_code",
+                        "Centre code",
+                        "ok",
+                        "Centre code is available.",
+                    )
+            current_version = centre.version
+            raw_expected = (request.previous_values or {}).get("centre_version")
+            expected_version = (
+                int(raw_expected) if raw_expected is not None else None
+            )
+            if (
+                expected_version is not None
+                and expected_version != current_version
+            ):
+                add_check(
+                    "centre_version",
+                    "Centre version",
+                    "blocked",
+                    f"Centre is now version {current_version}; this request was prepared for version {expected_version}.",
+                )
+                blockers[-1] = "STALE_CHANGE_REQUEST"
+            else:
+                add_check(
+                    "centre_version",
+                    "Centre version",
+                    "ok",
+                    f"Prepared for version {expected_version if expected_version is not None else current_version}; centre is at version {current_version}.",
+                )
+
+    duplicates = duplicate_candidates_for_request(
+        db,
+        request,
+        threshold=duplicate_threshold,
+        limit=duplicate_limit,
+    )
+    flagged_duplicate = _optional_uuid(
+        props.get("duplicate_candidate_id")
+    )
+    if duplicates:
+        add_check(
+            "duplicates",
+            "Possible duplicates",
+            "warning",
+            f"{len(duplicates)} existing centre(s) match this proposal. Link to an existing centre, reject as duplicate, or acknowledge before approving.",
+        )
+    elif flagged_duplicate is not None:
+        add_check(
+            "duplicates",
+            "Possible duplicates",
+            "warning",
+            "The requester flagged a possible duplicate centre. Review it or acknowledge before approving.",
+        )
+    else:
+        add_check(
+            "duplicates",
+            "Possible duplicates",
+            "ok",
+            "No existing centre matches this proposal above the threshold.",
+        )
+
+    return {
+        "ready": not blockers,
+        "blockers": blockers,
+        "checks": checks,
+        "duplicates": [
+            {
+                "centre_id": candidate["centre_id"],
+                "centre_name": candidate["centre_name"],
+                "centre_code": candidate.get("centre_code"),
+                "score": float(candidate.get("score", 0.0)),
+                "reasons": list(candidate.get("reasons") or []),
+            }
+            for candidate in duplicates
+        ],
+        "duplicate_candidate_id": flagged_duplicate,
+        "current_centre_version": current_version,
+        "expected_centre_version": expected_version,
+    }
 
 
 def create_proposal(
@@ -504,21 +842,13 @@ def create_update_request(
     return request
 
 
-def list_change_requests(
-    db: Session,
+def _change_request_scope_filters(
+    stmt,
     *,
-    status: str | None,
     kind: str | None,
     centre_id: uuid.UUID | None,
     requester_phone: str | None,
-    limit: int,
-    cursor: str | None,
-) -> tuple[list[dict[str, Any]], str | None]:
-    stmt = select(CentreChangeRequest).order_by(
-        CentreChangeRequest.created_at.desc(), CentreChangeRequest.id.desc()
-    )
-    if status:
-        stmt = stmt.where(CentreChangeRequest.status == status)
+):
     if kind:
         stmt = stmt.where(CentreChangeRequest.kind == kind)
     if centre_id:
@@ -534,6 +864,27 @@ def list_change_requests(
         stmt = stmt.join(User, CentreChangeRequest.requester_user_id == User.id).where(
             User.phone == normalized
         )
+    return stmt
+
+
+def list_change_requests(
+    db: Session,
+    *,
+    status: str | None,
+    kind: str | None,
+    centre_id: uuid.UUID | None,
+    requester_phone: str | None,
+    limit: int,
+    cursor: str | None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    stmt = select(CentreChangeRequest).order_by(
+        CentreChangeRequest.created_at.desc(), CentreChangeRequest.id.desc()
+    )
+    if status:
+        stmt = stmt.where(CentreChangeRequest.status == status)
+    stmt = _change_request_scope_filters(
+        stmt, kind=kind, centre_id=centre_id, requester_phone=requester_phone
+    )
     if cursor:
         created_at, row_id = _decode_cursor(cursor)
         stmt = stmt.where(
@@ -552,6 +903,29 @@ def list_change_requests(
         _encode_cursor(page[-1].created_at, page[-1].id) if has_more and page else None
     )
     return [serialize_request(row, db) for row in page], next_cursor
+
+
+def count_change_requests(
+    db: Session,
+    *,
+    kind: str | None,
+    centre_id: uuid.UUID | None,
+    requester_phone: str | None,
+) -> dict[str, int]:
+    """G09 / MDA-073: scoped counts per status for the queue tabs."""
+
+    stmt = select(
+        CentreChangeRequest.status, func.count(CentreChangeRequest.id)
+    ).select_from(CentreChangeRequest)
+    stmt = _change_request_scope_filters(
+        stmt, kind=kind, centre_id=centre_id, requester_phone=requester_phone
+    )
+    stmt = stmt.group_by(CentreChangeRequest.status)
+    counts = {status.value: 0 for status in ChangeRequestStatus}
+    for status_value, total in db.execute(stmt).all():
+        key = status_value.value if hasattr(status_value, "value") else str(status_value)
+        counts[key] = int(total)
+    return counts
 
 
 def get_change_request(db: Session, request_id: uuid.UUID) -> CentreChangeRequest:
@@ -680,6 +1054,9 @@ def decide(
     reviewer: User,
     mandatory_fields: set[str],
     request_id: str | None = None,
+    duplicate_threshold: float | None = None,
+    duplicate_centre_id: uuid.UUID | None = None,
+    duplicate_acknowledged: bool = False,
 ) -> tuple[CentreChangeRequest, uuid.UUID | None]:
     _assert_reviewer(db, reviewer)
     # Defect #19 / RM-018: lock the request row so concurrent decisions
@@ -694,16 +1071,66 @@ def decide(
             "Only a pending request can be decided.",
             allowed_actions=["view_request"],
         )
-    if decision == "return" and not (comment and comment.strip()):
+    if decision in {"return", "reject", "reject_duplicate"} and not (
+        comment and comment.strip()
+    ):
+        if decision == "return":
+            detail = "A comment is required when returning a request for correction."
+            field_message = "Explain what needs correction."
+        elif decision == "reject":
+            detail = "A note is required when rejecting a request."
+            field_message = "Explain why the request is rejected."
+        else:
+            detail = "A note is required when rejecting a request as a duplicate."
+            field_message = "Explain which existing centre this duplicates."
         raise validation_error(
-            "A comment is required when returning a request for correction.",
-            fields=[{"field": "comment", "message": "Explain what needs correction."}],
+            detail,
+            fields=[{"field": "comment", "message": field_message}],
         )
 
     center_id: uuid.UUID | None = request.centre_id
     before_snapshot: dict[str, Any] | None = None
 
-    if decision == "approve":
+    if decision in {"link_duplicate", "reject_duplicate"}:
+        if request.kind != ChangeRequestKind.CREATE:
+            raise validation_error(
+                "Duplicate resolution applies only to new-centre proposals.",
+                fields=[
+                    {
+                        "field": "decision",
+                        "message": "Use approve, return or reject for update requests.",
+                    }
+                ],
+            )
+        dup_id = duplicate_centre_id or _optional_uuid(
+            (request.proposed_values or {}).get("duplicate_candidate_id")
+        )
+        if dup_id is None:
+            raise validation_error(
+                "Choose the existing centre this request duplicates.",
+                fields=[
+                    {
+                        "field": "duplicate_centre_id",
+                        "message": "Choose an existing centre.",
+                    }
+                ],
+            )
+        duplicate = db.get(Centre, dup_id)
+        if duplicate is None:
+            raise validation_error(
+                "The selected duplicate centre was not found.",
+                fields=[
+                    {
+                        "field": "duplicate_centre_id",
+                        "message": "Choose an existing centre.",
+                    }
+                ],
+            )
+        request.duplicate_of_centre_id = duplicate.id
+        if decision == "link_duplicate":
+            center_id = duplicate.id
+            request.centre_id = duplicate.id
+    elif decision == "approve":
         if request.kind == ChangeRequestKind.CREATE:
             proposed = request.proposed_values
             missing = _mandatory_missing(proposed, mandatory_fields)
@@ -715,6 +1142,47 @@ def decide(
             location = proposed.get("location") or {}
             centre_code = _normalized_centre_code(centre_data.get("centre_code"))
             _assert_centre_code_available(db, centre_code)
+            flagged_duplicate = _optional_uuid(
+                proposed.get("duplicate_candidate_id")
+            )
+            matched_duplicates = duplicate_candidates_for_request(
+                db, request, threshold=duplicate_threshold, limit=5
+            )
+            if not duplicate_acknowledged and (
+                matched_duplicates or flagged_duplicate is not None
+            ):
+                raise conflict(
+                    "DUPLICATE_MATCH_UNACKNOWLEDGED",
+                    "Possible duplicate centre(s) were found for this proposal. "
+                    "Link to an existing centre, reject as duplicate, or confirm "
+                    "this is a new centre.",
+                    allowed_actions=[
+                        "confirm_new_centre",
+                        "link_duplicate",
+                        "reject_duplicate",
+                    ],
+                )
+            if duplicate_acknowledged and (
+                matched_duplicates or flagged_duplicate is not None
+            ):
+                audit.record(
+                    db,
+                    entity="change_request",
+                    entity_id=request.id,
+                    action="change_request.duplicate_acknowledged",
+                    actor_user_id=reviewer.id,
+                    after={
+                        "duplicate_acknowledged": True,
+                        "candidate_ids": [
+                            str(candidate["centre_id"])
+                            for candidate in matched_duplicates
+                        ],
+                        "flagged_candidate_id": str(flagged_duplicate)
+                        if flagged_duplicate is not None
+                        else None,
+                    },
+                    request_id=request_id,
+                )
 
             address = Address(
                 line1=address_data.get("line1") or "",
@@ -861,7 +1329,9 @@ def decide(
 
     status = {
         "approve": ChangeRequestStatus.APPROVED,
+        "link_duplicate": ChangeRequestStatus.APPROVED,
         "reject": ChangeRequestStatus.REJECTED,
+        "reject_duplicate": ChangeRequestStatus.REJECTED,
         "return": ChangeRequestStatus.RETURNED,
     }[decision]
 
@@ -870,19 +1340,34 @@ def decide(
     request.decision_comment = comment
     request.decided_at = datetime.now(timezone.utc)
 
+    duplicate_of = getattr(request, "duplicate_of_centre_id", None)
     requester = db.get(User, request.requester_user_id)
     if requester is not None:
         notifications.enqueue(
             db,
             phone=requester.phone,
+            recipient_user_id=requester.id,
+            recipient_phone=requester.phone,
             template_key=f"centre_proposal_{status.value}",
+            event=f"centre_change_request_{status.value}",
+            dedupe_key=f"centre_change_request:{request.id}:{status.value}",
             payload={
                 "request_id": str(request.id),
                 "centre_id": str(center_id) if center_id else None,
+                "duplicate_of_centre_id": str(duplicate_of)
+                if duplicate_of is not None
+                else None,
                 "comment": comment,
             },
         )
 
+    resolution = (
+        "duplicate_linked"
+        if decision == "link_duplicate"
+        else "duplicate_rejected"
+        if decision == "reject_duplicate"
+        else None
+    )
     audit.record(
         db,
         entity="change_request",
@@ -890,7 +1375,14 @@ def decide(
         action=f"change_request.{status.value}",
         actor_user_id=reviewer.id,
         before={"status": ChangeRequestStatus.PENDING.value},
-        after={"status": status.value, "comment": comment},
+        after={
+            "status": status.value,
+            "comment": comment,
+            "duplicate_of_centre_id": str(duplicate_of)
+            if duplicate_of is not None
+            else None,
+            "resolution": resolution,
+        },
         request_id=request_id,
     )
     db.commit()

@@ -1,0 +1,636 @@
+"""G09 centre queue/decision P0 regression tests (MDA-073..078, 090, 096,
+097, 100).
+
+Covers scoped tab counts + cursor paging, reject-note enforcement, requester
+notification inbox delivery, readiness pre-flight, and duplicate resolution
+(link / reject / acknowledged approve).
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import func, select
+
+from app.db.models import (
+    Address,
+    AuditLog,
+    Centre,
+    CentreChangeRequest,
+    NotificationOutbox,
+    User,
+)
+from app.db.models.enums import ChangeRequestKind, ChangeRequestStatus
+from tests.conftest import ADMIN_PHONE, FIELD_PHONE
+
+OTHER_PHONE = "+919700000111"
+
+
+def _submission_with_proposal(
+    client,
+    make_submission,
+    extract_submission,
+    make_proposal,
+    *,
+    phone: str = FIELD_PHONE,
+    suffix: str,
+    centre: dict | None = None,
+    address: dict | None = None,
+):
+    submission = make_submission(
+        phone=phone, message_id=f"g09-sub-{suffix}", key=f"g09-sub-{suffix}"
+    )
+    extract_submission(
+        submission["id"], phone=phone, key=f"g09-extract-{suffix}"
+    )
+    return make_proposal(
+        submission["id"],
+        phone=phone,
+        key=f"g09-proposal-{suffix}",
+        centre=centre,
+        address=address,
+    )
+
+
+def _decide(client, headers, request_id: str, *, key: str, **payload):
+    body = {
+        "decision": "approve",
+        "comment": "Verified.",
+        "reviewer_phone": ADMIN_PHONE,
+        **payload,
+    }
+    return client.post(
+        f"/v1/change-requests/{request_id}/decision",
+        json=body,
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE, "Idempotency-Key": key},
+    )
+
+
+def _seed_admin_and_field(client, register_user, grant_role):
+    register_user(phone=FIELD_PHONE, key="g09-reg-field")
+    register_user(phone=ADMIN_PHONE, name="Meera Joshi", key="g09-reg-admin")
+    grant_role(ADMIN_PHONE, "master_data_admin")
+
+
+def test_queue_counts_scope_and_cursor_paging(
+    client,
+    headers,
+    register_user,
+    grant_role,
+    make_submission,
+    extract_submission,
+    make_proposal,
+    decide_request,
+):
+    _seed_admin_and_field(client, register_user, grant_role)
+    register_user(phone=OTHER_PHONE, name="Other Field", key="g09-reg-other")
+
+    approved = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="approved",
+        centre={
+            "centre_name": "Alpha Diagnostics",
+            "phones": ["+919876543210"],
+            "centre_code": None,
+        },
+    )
+    result = _decide(client, headers, approved["id"], key="g09-approve")
+    assert result.status_code == 200, result.text
+
+    returned = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="returned",
+        centre={
+            "centre_name": "Beta Diagnostics",
+            "phones": ["+919876543210"],
+            "centre_code": None,
+        },
+    )
+    decided_return = _decide(
+        client,
+        headers,
+        returned["id"],
+        key="g09-return",
+        decision="return",
+        comment="Fix the district spelling.",
+    )
+    assert decided_return.status_code == 200, decided_return.text
+
+    rejected = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="rejected",
+        centre={
+            "centre_name": "Gamma Diagnostics",
+            "phones": ["+919876543210"],
+            "centre_code": None,
+        },
+    )
+    decided_reject = _decide(
+        client,
+        headers,
+        rejected["id"],
+        key="g09-reject",
+        decision="reject",
+        comment="Not a serviceable centre.",
+    )
+    assert decided_reject.status_code == 200, decided_reject.text
+
+    pending_ids = []
+    for index in range(3):
+        proposal = _submission_with_proposal(
+            client,
+            make_submission,
+            extract_submission,
+            make_proposal,
+            suffix=f"pending-{index}",
+            centre={
+                "centre_name": f"Pending Clinic {index}",
+                "phones": ["+919876543210"],
+                "centre_code": None,
+            },
+        )
+        pending_ids.append(proposal["id"])
+
+    # Another engineer's pending request must not appear in the FIELD scope.
+    _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        phone=OTHER_PHONE,
+        suffix="other",
+        centre={
+            "centre_name": "Other Engineer Clinic",
+            "phones": ["+919876543210"],
+            "centre_code": None,
+        },
+    )
+
+    admin_headers = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    first_page = client.get(
+        "/v1/change-requests?status=pending&limit=2", headers=admin_headers
+    )
+    assert first_page.status_code == 200, first_page.text
+    body = first_page.json()
+    assert body["counts"] == {
+        "pending": 4,
+        "approved": 1,
+        "returned": 1,
+        "rejected": 1,
+    }
+    assert len(body["items"]) == 2
+    assert body["next_cursor"]
+
+    second_page = client.get(
+        f"/v1/change-requests?status=pending&limit=2&cursor={body['next_cursor']}",
+        headers=admin_headers,
+    )
+    assert second_page.status_code == 200, second_page.text
+    body2 = second_page.json()
+    assert len(body2["items"]) == 2
+    assert body2["next_cursor"] is None
+    seen = {item["id"] for item in body["items"]} | {
+        item["id"] for item in body2["items"]
+    }
+    assert len(seen) == 4
+    assert set(pending_ids) <= seen
+
+    # Non-approver counts are scoped to their own requests.
+    field_page = client.get(
+        "/v1/change-requests?status=pending&limit=50",
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE},
+    )
+    assert field_page.status_code == 200, field_page.text
+    field_body = field_page.json()
+    assert field_body["counts"]["pending"] == 3
+    assert field_body["counts"]["approved"] == 1
+    assert field_body["counts"]["returned"] == 1
+    assert field_body["counts"]["rejected"] == 1
+    assert all(
+        item["requester_phone"] != OTHER_PHONE for item in field_body["items"]
+    )
+
+
+def test_reject_note_required_and_requester_notification_inbox(
+    client,
+    headers,
+    register_user,
+    grant_role,
+    make_submission,
+    extract_submission,
+    make_proposal,
+):
+    _seed_admin_and_field(client, register_user, grant_role)
+    proposal = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="reject-note",
+        centre={
+            "centre_name": "Reject Note Clinic",
+            "phones": ["+919876543210"],
+            "centre_code": None,
+        },
+    )
+    admin = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+
+    for index, comment in enumerate((None, "   ")):
+        blank = client.post(
+            f"/v1/change-requests/{proposal['id']}/decision",
+            json={
+                "decision": "reject",
+                "comment": comment,
+                "reviewer_phone": ADMIN_PHONE,
+            },
+            headers={**admin, "Idempotency-Key": f"g09-blank-reject-{index}"},
+        )
+        assert blank.status_code == 422, blank.text
+        assert blank.json()["code"] == "VALIDATION_FAILED"
+        assert blank.json()["fields"][0]["field"] == "comment"
+
+    still_pending = client.get(
+        f"/v1/change-requests/{proposal['id']}", headers=admin
+    )
+    assert still_pending.json()["status"] == "pending"
+
+    rejected = _decide(
+        client,
+        headers,
+        proposal["id"],
+        key="g09-reject-ok",
+        decision="reject",
+        comment="Already covered by an approved centre.",
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["request"]["status"] == "rejected"
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        requester = db.scalar(select(User).where(User.phone == FIELD_PHONE))
+        assert requester is not None
+        row = db.scalar(
+            select(NotificationOutbox).where(
+                NotificationOutbox.template_key == "centre_proposal_rejected"
+            )
+        )
+        assert row is not None
+        assert row.recipient_user_id == requester.id
+        assert row.recipient_phone == requester.phone
+        assert row.event == "centre_change_request_rejected"
+        assert row.dedupe_key == f"centre_change_request:{proposal['id']}:rejected"
+        assert row.payload["request_id"] == proposal["id"]
+        assert row.payload["comment"] == "Already covered by an approved centre."
+
+    inbox = client.get(
+        "/v1/notifications",
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE},
+    )
+    assert inbox.status_code == 200, inbox.text
+    items = inbox.json()["items"]
+    match = next(
+        (
+            item
+            for item in items
+            if item.get("template_key") == "centre_proposal_rejected"
+        ),
+        None,
+    )
+    assert match is not None
+    assert match["title"] == "Centre change request rejected"
+    assert "Already covered by an approved centre." in match["summary"]
+
+
+def test_readiness_preflight_ready_stale_duplicate_code_and_mandatory(
+    client,
+    headers,
+    approved_centre,
+    register_user,
+    make_submission,
+    extract_submission,
+    make_proposal,
+    decide_request,
+):
+    admin = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    centre_id = approved_centre["id"]
+
+    # Clean new-centre proposal with a unique name/code is ready.
+    unique_address = {
+        "line1": "99 Hill Road",
+        "line2": None,
+        "locality": "College Road",
+        "district": "Nashik",
+        "state": "Maharashtra",
+        "pin": "422001",
+        "post_office": "Nashik",
+        "post_office_name": "Nashik",
+    }
+    unique = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="ready",
+        centre={
+            "centre_name": "Unique Ready Diagnostics",
+            "phones": ["+919700099001"],
+            "centre_code": "READY-001",
+        },
+        address=unique_address,
+    )
+    detail = client.get(f"/v1/change-requests/{unique['id']}", headers=admin)
+    assert detail.status_code == 200, detail.text
+    readiness = detail.json()["readiness"]
+    assert readiness["ready"] is True
+    assert readiness["blockers"] == []
+    checks = {check["key"]: check for check in readiness["checks"]}
+    assert set(checks) == {
+        "mandatory_fields",
+        "tax_ids",
+        "centre_code",
+        "centre_version",
+        "duplicates",
+    }
+    assert checks["centre_code"]["status"] == "ok"
+    assert checks["mandatory_fields"]["status"] == "ok"
+
+    # Duplicate centre code is a red blocker before approval.
+    approve_first = _decide(client, headers, unique["id"], key="g09-ready-approve")
+    assert approve_first.status_code == 200, approve_first.text
+    duplicate_code = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="dup-code",
+        centre={
+            "centre_name": "Unique Ready Diagnostics",
+            "phones": ["+919700099001"],
+            "centre_code": "READY-001",
+        },
+        address=unique_address,
+    )
+    dup_detail = client.get(
+        f"/v1/change-requests/{duplicate_code['id']}", headers=admin
+    ).json()
+    assert dup_detail["readiness"]["ready"] is False
+    assert "CENTRE_CODE_EXISTS" in dup_detail["readiness"]["blockers"]
+    dup_checks = {check["key"]: check for check in dup_detail["readiness"]["checks"]}
+    assert dup_checks["centre_code"]["status"] == "blocked"
+    assert dup_checks["duplicates"]["status"] == "warning"
+    assert dup_detail["readiness"]["duplicates"]
+
+    # Stale update readiness: request prepared for version 1, centre now v2.
+    stale_a = client.post(
+        f"/v1/centres/{centre_id}/change-requests",
+        json={
+            "requested_by_phone": FIELD_PHONE,
+            "changes": {"centre_name": "Renamed A"},
+            "reason": "Correction A.",
+        },
+        headers={
+            **headers,
+            "X-Actor-Phone": FIELD_PHONE,
+            "Idempotency-Key": "g09-stale-a",
+        },
+    )
+    stale_b = client.post(
+        f"/v1/centres/{centre_id}/change-requests",
+        json={
+            "requested_by_phone": FIELD_PHONE,
+            "changes": {"working_hours": "8 AM to 9 PM"},
+            "reason": "Correction B.",
+        },
+        headers={
+            **headers,
+            "X-Actor-Phone": FIELD_PHONE,
+            "Idempotency-Key": "g09-stale-b",
+        },
+    )
+    assert stale_a.status_code == 201 and stale_b.status_code == 201
+    ready_update = client.get(
+        f"/v1/change-requests/{stale_a.json()['id']}", headers=admin
+    ).json()["readiness"]
+    assert ready_update["ready"] is True
+    assert ready_update["current_centre_version"] == 1
+    assert ready_update["expected_centre_version"] == 1
+    approve_a = _decide(client, headers, stale_a.json()["id"], key="g09-stale-approve")
+    assert approve_a.status_code == 200, approve_a.text
+
+    stale_detail = client.get(
+        f"/v1/change-requests/{stale_b.json()['id']}", headers=admin
+    ).json()["readiness"]
+    assert stale_detail["ready"] is False
+    assert "STALE_CHANGE_REQUEST" in stale_detail["blockers"]
+    stale_check = {
+        check["key"]: check for check in stale_detail["checks"]
+    }["centre_version"]
+    assert stale_check["status"] == "blocked"
+    assert "version 2" in stale_check["detail"]
+
+    # Directly inserted proposals with missing mandatory fields / bad tax IDs.
+    with client.app.state.session_factory() as db:
+        requester = db.scalar(select(User).where(User.phone == FIELD_PHONE))
+        assert requester is not None
+        missing = CentreChangeRequest(
+            kind=ChangeRequestKind.CREATE,
+            proposed_values={
+                "centre": {"centre_name": "Missing Pin Clinic", "phones": ["+919876543210"]},
+                "address": {"line1": "1 Road", "district": "Pune"},
+            },
+            requester_user_id=requester.id,
+            status=ChangeRequestStatus.PENDING,
+        )
+        bad_tax = CentreChangeRequest(
+            kind=ChangeRequestKind.CREATE,
+            proposed_values={
+                "centre": {
+                    "centre_name": "Bad Tax Clinic",
+                    "phones": ["+919876543210"],
+                    "gstin": "BADGSTIN",
+                },
+                "address": {
+                    "line1": "1 Road",
+                    "district": "Pune",
+                    "pin": "411001",
+                },
+            },
+            requester_user_id=requester.id,
+            status=ChangeRequestStatus.PENDING,
+        )
+        db.add_all([missing, bad_tax])
+        db.commit()
+        missing_id, bad_tax_id = str(missing.id), str(bad_tax.id)
+    missing_detail = client.get(
+        f"/v1/change-requests/{missing_id}", headers=admin
+    ).json()["readiness"]
+    assert missing_detail["ready"] is False
+    assert "MANDATORY_FIELDS_MISSING" in missing_detail["blockers"]
+    missing_check = {
+        check["key"]: check for check in missing_detail["checks"]
+    }["mandatory_fields"]
+    assert "address.pin" in missing_check["detail"]
+    bad_tax_detail = client.get(
+        f"/v1/change-requests/{bad_tax_id}", headers=admin
+    ).json()["readiness"]
+    assert bad_tax_detail["ready"] is False
+    assert "INVALID_TAX_ID" in bad_tax_detail["blockers"]
+
+
+def test_duplicate_resolution_link_reject_and_acknowledged_approve(
+    client,
+    headers,
+    approved_centre,
+    make_submission,
+    extract_submission,
+    make_proposal,
+):
+    # approved_centre registers FIELD_PHONE + the admin (master_data_admin /
+    # system_admin) and creates the existing "Shree Diagnostics" centre.
+    duplicate_centre_id = approved_centre["id"]
+    factory = client.app.state.session_factory
+
+    def count_centres() -> int:
+        with factory() as db:
+            return int(db.scalar(select(func.count()).select_from(Centre)) or 0)
+
+    centres_before = count_centres()
+    assert centres_before == 1
+
+    # Matching proposal (same name/pin/phones) -> duplicate warning in detail.
+    proposal = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="duplicate-1",
+    )
+    admin = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    detail = client.get(f"/v1/change-requests/{proposal['id']}", headers=admin)
+    assert detail.status_code == 200, detail.text
+    readiness = detail.json()["readiness"]
+    assert readiness["ready"] is True  # duplicate is amber, not red
+    assert readiness["duplicates"]
+    assert readiness["duplicates"][0]["centre_id"] == duplicate_centre_id
+    assert {
+        check["key"]: check for check in readiness["checks"]
+    }["duplicates"]["status"] == "warning"
+
+    # Plain Approve without acknowledgement is blocked.
+    unack = _decide(client, headers, proposal["id"], key="g09-dup-unack")
+    assert unack.status_code == 409, unack.text
+    assert unack.json()["code"] == "DUPLICATE_MATCH_UNACKNOWLEDGED"
+    assert "link_duplicate" in unack.json()["allowed_actions"]
+
+    # Link to the existing centre: no new centre, resolution recorded + audited.
+    linked = _decide(
+        client,
+        headers,
+        proposal["id"],
+        key="g09-dup-link",
+        decision="link_duplicate",
+        duplicate_centre_id=duplicate_centre_id,
+        comment="Existing approved centre.",
+    )
+    assert linked.status_code == 200, linked.text
+    linked_body = linked.json()
+    assert linked_body["request"]["status"] == "approved"
+    assert linked_body["centre_id"] == duplicate_centre_id
+    assert linked_body["duplicate_of_centre_id"] == duplicate_centre_id
+    assert linked_body["request"]["duplicate_of_centre_id"] == duplicate_centre_id
+    assert count_centres() == centres_before
+
+    # Reject as duplicate requires a note, records duplicate_of_centre_id.
+    reject_proposal = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="duplicate-2",
+    )
+    blank = _decide(
+        client,
+        headers,
+        reject_proposal["id"],
+        key="g09-dup-reject-blank",
+        decision="reject_duplicate",
+        comment="   ",
+        duplicate_centre_id=duplicate_centre_id,
+    )
+    assert blank.status_code == 422, blank.text
+    rejected = _decide(
+        client,
+        headers,
+        reject_proposal["id"],
+        key="g09-dup-reject",
+        decision="reject_duplicate",
+        duplicate_centre_id=duplicate_centre_id,
+        comment="Same centre as the approved record.",
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["request"]["status"] == "rejected"
+    assert (
+        rejected.json()["request"]["duplicate_of_centre_id"]
+        == duplicate_centre_id
+    )
+    assert count_centres() == centres_before
+
+    # Explicit acknowledgement lets Approve create a new centre, audited.
+    ack_proposal = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="duplicate-3",
+    )
+    approved = _decide(
+        client,
+        headers,
+        ack_proposal["id"],
+        key="g09-dup-ack",
+        duplicate_acknowledged=True,
+        comment="Confirmed this is a separate new branch.",
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["request"]["status"] == "approved"
+    assert count_centres() == centres_before + 1
+
+    with factory() as db:
+        ack_audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "change_request.duplicate_acknowledged",
+                AuditLog.entity_id == uuid.UUID(ack_proposal["id"]),
+            )
+        )
+        assert ack_audit is not None
+        assert ack_audit.after["duplicate_acknowledged"] is True
+        link_audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "change_request.approved",
+                AuditLog.entity_id == uuid.UUID(proposal["id"]),
+            )
+        )
+        assert link_audit is not None
+        assert link_audit.after["resolution"] == "duplicate_linked"
+        assert link_audit.after["duplicate_of_centre_id"] == duplicate_centre_id
+        rejected_audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "change_request.rejected",
+                AuditLog.entity_id == uuid.UUID(reject_proposal["id"]),
+            )
+        )
+        assert rejected_audit is not None
+        assert rejected_audit.after["resolution"] == "duplicate_rejected"
+        addresses = db.scalar(select(func.count()).select_from(Address))
+        # Existing centre + the one new centre from the acknowledged approve;
+        # link/reject-as-duplicate created no centre or address.
+        assert addresses == 2

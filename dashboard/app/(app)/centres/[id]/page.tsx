@@ -1,23 +1,40 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CentreCorrectionForm } from "@/components/CentreCorrectionForm";
+import { ContactVerificationPanel } from "@/components/ContactVerificationPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
 import { ApiError, apiGet } from "@/infrastructure/api";
-import { CENTRE_ROLES, requireRole } from "@/infrastructure/auth";
-import { formatDateTime, formatValue } from "@/lib/format";
-import type { Centre } from "@/domain/types";
+import {
+  APPROVER_ROLES,
+  AUDIT_ROLES,
+  CENTRE_ROLES,
+  hasRole,
+  requireRole,
+} from "@/infrastructure/auth";
+import { formatDateTime, formatValue, kindLabel } from "@/lib/format";
+import { queueRequestHref } from "@/lib/queue";
+import type {
+  Centre,
+  CentreContactVerification,
+  ChangeRequest,
+  ChangeRequestList,
+} from "@/domain/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function CentrePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ correction?: string; verification?: string }>;
 }) {
   const session = await requireRole(CENTRE_ROLES);
   const { id } = await params;
+  const { correction } = await searchParams;
 
   let centre: Centre | null = null;
   let error: string | null = null;
@@ -43,6 +60,28 @@ export default async function CentrePage({
     );
   }
 
+  let verification: CentreContactVerification | null = null;
+  try {
+    verification = await apiGet<CentreContactVerification>(
+      `/v1/centres/${id}/contact-verification`,
+      session.phone,
+    );
+  } catch {
+    verification = null;
+  }
+  let changeRequests: ChangeRequest[] = [];
+  try {
+    const response = await apiGet<ChangeRequestList>(
+      `/v1/change-requests?centre_id=${id}&limit=20`,
+      session.phone,
+    );
+    changeRequests = response.items;
+  } catch {
+    changeRequests = [];
+  }
+  const canVerify = hasRole(session, APPROVER_ROLES);
+  const canViewAudit = hasRole(session, AUDIT_ROLES);
+
   return (
     <>
       <div className="crumb">
@@ -61,6 +100,16 @@ export default async function CentrePage({
           </div>
         }
       />
+
+      {correction === "1" ? (
+        <div className="banner banner-ok" role="status">
+          Correction request submitted — it is now in the{" "}
+          <Link className="inline-link" href="/queue?status=pending">
+            Centre approvals queue
+          </Link>
+          .
+        </div>
+      ) : null}
 
       <div className="case-grid">
         <div className="case-main">
@@ -112,6 +161,17 @@ export default async function CentrePage({
               <p className="muted">No services recorded.</p>
             )}
           </Panel>
+
+          <Panel
+            title="Propose correction"
+            aside={
+              <span className="panel-aside">
+                Submits a request to the Centre approvals queue
+              </span>
+            }
+          >
+            <CentreCorrectionForm centre={centre} />
+          </Panel>
         </div>
 
         <aside className="case-side">
@@ -142,11 +202,28 @@ export default async function CentrePage({
             </dl>
           </Panel>
 
+          <Panel title="Contact verification">
+            <ContactVerificationPanel
+              centreId={centre.id}
+              status={verification}
+              canApprove={canVerify}
+              defaultPhone={centre.phones[0] ?? ""}
+            />
+          </Panel>
+
           <Panel title="Record">
             <dl className="kv">
               <div>
                 <dt>Centre ID</dt>
                 <dd className="mono">{centre.id}</dd>
+              </div>
+              <div>
+                <dt>Version</dt>
+                <dd>v{centre.version}</dd>
+              </div>
+              <div>
+                <dt>Last approved</dt>
+                <dd>{formatDateTime(centre.approved_at)}</dd>
               </div>
               <div>
                 <dt>Approved</dt>
@@ -161,6 +238,62 @@ export default async function CentrePage({
                 </dd>
               </div>
             </dl>
+            {canViewAudit ? (
+              <p className="field-hint">
+                <Link
+                  className="inline-link"
+                  href={`/audit?entity=centre&entity_id=${centre.id}`}
+                >
+                  View centre audit / version history
+                </Link>
+              </p>
+            ) : null}
+          </Panel>
+
+          <Panel
+            title="Change requests"
+            aside={
+              changeRequests.length > 0 ? (
+                <span className="panel-aside">
+                  {changeRequests.length} shown
+                </span>
+              ) : undefined
+            }
+          >
+            {changeRequests.length === 0 ? (
+              <p className="muted">
+                No change requests recorded for this centre yet.
+              </p>
+            ) : (
+              <ul className="plain-list previous-requests">
+                {changeRequests.map((item) => (
+                  <li key={item.id}>
+                    <StatusPill status={item.status} />{" "}
+                    {canVerify ? (
+                      <Link
+                        className="inline-link"
+                        href={queueRequestHref(
+                          item.id,
+                          "/queue?status=pending",
+                        )}
+                      >
+                        {kindLabel(item.kind)} request {item.id.slice(0, 8)}
+                      </Link>
+                    ) : (
+                      <span>
+                        {kindLabel(item.kind)} request {item.id.slice(0, 8)}
+                      </span>
+                    )}{" "}
+                    · {formatDateTime(item.decided_at ?? item.created_at)}
+                    {item.decision_comment ? (
+                      <span className="queue-sub">
+                        Note: {item.decision_comment}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
         </aside>
       </div>

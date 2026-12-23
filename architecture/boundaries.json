@@ -81,6 +81,10 @@
       ],
       [
         "centres",
+        "matching"
+      ],
+      [
+        "centres",
         "notifications"
       ],
       [
@@ -1000,6 +1004,22 @@
       [
         "app/page.tsx",
         "infrastructure/auth"
+      ],
+      [
+        "app/(app)/centres/[id]/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/centres/[id]/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "components/CentreCorrectionForm.tsx",
+        "app/(app)/centres/[id]/actions"
+      ],
+      [
+        "components/ContactVerificationPanel.tsx",
+        "app/(app)/centres/[id]/actions"
       ],
       [
         "components/CycleCountCreateForm.tsx",

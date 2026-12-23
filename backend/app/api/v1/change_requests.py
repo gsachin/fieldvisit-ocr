@@ -69,15 +69,23 @@ def list_change_requests(
         limit=limit,
         cursor=cursor,
     )
-    return {"items": items, "next_cursor": next_cursor}
+    counts = centre_service.count_change_requests(
+        db,
+        kind=kind_value,
+        centre_id=centre_id,
+        requester_phone=effective_requester,
+    )
+    return {"items": items, "next_cursor": next_cursor, "counts": counts}
 
 
 @router.get("/{request_id}", response_model=ProposalOut)
 def get_change_request(
     request_id: uuid.UUID,
+    request: Request,
     auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
 ):
+    settings = request.app.state.settings
     change_request = centre_service.get_change_request(db, request_id)
     assert auth.user is not None
     if (
@@ -85,7 +93,16 @@ def get_change_request(
         and change_request.requester_user_id != auth.user.id
     ):
         raise forbidden("You can only view your own requests.")
-    return centre_service.serialize_request(change_request, db)
+    result = centre_service.serialize_request(change_request, db)
+    if change_request.status == ChangeRequestStatus.PENDING:
+        result["readiness"] = centre_service.change_request_readiness(
+            db,
+            change_request,
+            mandatory_fields=settings.mandatory_centre_field_set,
+            duplicate_threshold=settings.match_threshold,
+            duplicate_limit=settings.match_limit,
+        )
+    return result
 
 
 @router.post("/{request_id}/decision", response_model=DecisionResponse)
@@ -118,10 +135,16 @@ def decide_change_request(
         reviewer=reviewer,
         mandatory_fields=settings.mandatory_centre_field_set,
         request_id=getattr(request.state, "request_id", None),
+        duplicate_threshold=settings.match_threshold,
+        duplicate_centre_id=payload.duplicate_centre_id,
+        duplicate_acknowledged=payload.duplicate_acknowledged,
     )
     result = {
         "request": centre_service.serialize_request(change_request, db),
         "centre_id": centre_id,
+        "duplicate_of_centre_id": getattr(
+            change_request, "duplicate_of_centre_id", None
+        ),
     }
     idempotency.save_result(
         db,

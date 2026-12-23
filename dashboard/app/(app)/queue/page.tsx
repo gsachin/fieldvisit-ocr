@@ -11,36 +11,53 @@ import {
   requestCentreName,
   requestDistrict,
 } from "@/lib/format";
-import type { ChangeRequestList } from "@/domain/types";
-
-const STATUSES = ["pending", "approved", "returned", "rejected"] as const;
-type Status = (typeof STATUSES)[number];
-
-const DECIDED: Record<string, string> = {
-  approve: "approved",
-  reject: "rejected",
-  return: "returned",
-};
+import {
+  QUEUE_PAGE_LIMIT,
+  QUEUE_STATUSES,
+  decisionOutcomeLabel,
+  isQueueDecision,
+  parseQueueRequestId,
+  parseQueueStatus,
+  queueRequestHref,
+  queueReturnTo,
+  queueStatusLabel,
+  validateQueueReturnTo,
+} from "@/lib/queue";
+import type { ChangeRequest, ChangeRequestList } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function QueuePage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; decided?: string; error?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    cursor?: string;
+    decided?: string;
+    request?: string;
+    returnTo?: string;
+    error?: string;
+  }>;
 }) {
   const session = await requireRole(APPROVER_ROLES);
   const params = await searchParams;
-  const requested = params.status ?? "pending";
-  const status: Status = (STATUSES as readonly string[]).includes(requested)
-    ? (requested as Status)
-    : "pending";
+  const status = parseQueueStatus(params.status);
+  const cursor = (params.cursor ?? "").trim() || null;
+  const decided =
+    params.decided && isQueueDecision(params.decided) ? params.decided : null;
+  const decidedRequestId = parseQueueRequestId(params.request);
+
+  const query = new URLSearchParams({
+    status,
+    limit: String(QUEUE_PAGE_LIMIT),
+  });
+  if (cursor) query.set("cursor", cursor);
 
   let data: ChangeRequestList | null = null;
   let error: string | null = null;
   try {
     data = await apiGet<ChangeRequestList>(
-      `/v1/change-requests?status=${status}&limit=100`,
+      `/v1/change-requests?${query.toString()}`,
       session.phone,
     );
   } catch (err) {
@@ -48,7 +65,30 @@ export default async function QueuePage({
       err instanceof Error ? err.message : "The approval queue could not load.";
   }
 
+  let decidedRequest: ChangeRequest | null = null;
+  if (decided && decidedRequestId) {
+    try {
+      decidedRequest = await apiGet<ChangeRequest>(
+        `/v1/change-requests/${decidedRequestId}`,
+        session.phone,
+      );
+    } catch {
+      decidedRequest = null;
+    }
+  }
+
   const items = data?.items ?? [];
+  const counts = data?.counts ?? {};
+  const nextCursor = data?.next_cursor ?? null;
+  const statusCount = counts[status];
+  const returnTo = validateQueueReturnTo(
+    queueReturnTo({ status, cursor }),
+    status,
+  );
+  const pendingSuffix =
+    counts.pending !== undefined ? ` (${counts.pending} left)` : "";
+  const centreLinkId =
+    decidedRequest?.duplicate_of_centre_id ?? decidedRequest?.centre_id ?? null;
 
   return (
     <>
@@ -57,15 +97,49 @@ export default async function QueuePage({
         subtitle="Proposed centres and updates waiting for a decision."
         meta={
           <>
-            <span>{items.length}</span>
+            <span>{statusCount ?? "—"}</span>
             <span className="meta-label">{status}</span>
           </>
         }
       />
 
-      {params.decided && DECIDED[params.decided] ? (
-        <div className="banner banner-ok" role="status">
-          Request {DECIDED[params.decided]}.
+      {decided ? (
+        <div id="queue-result" className="banner banner-ok" role="status">
+          {decidedRequest ? (
+            <>
+              <strong>{requestCentreName(decidedRequest)}</strong>{" "}
+              {decisionOutcomeLabel(decided)}.{" "}
+              {["approve", "link_duplicate"].includes(decided) &&
+              centreLinkId ? (
+                <>
+                  <Link
+                    className="inline-link"
+                    href={`/centres/${centreLinkId}`}
+                  >
+                    Open centre record
+                  </Link>{" "}
+                </>
+              ) : null}
+              {["return", "reject", "reject_duplicate"].includes(decided) ? (
+                <>
+                  <Link
+                    className="inline-link"
+                    href={queueRequestHref(
+                      decidedRequest.id,
+                      validateQueueReturnTo(params.returnTo, status),
+                    )}
+                  >
+                    Open request
+                  </Link>{" "}
+                </>
+              ) : null}
+            </>
+          ) : (
+            <>Request {decisionOutcomeLabel(decided)}. </>
+          )}
+          <Link className="inline-link" href="/queue?status=pending">
+            Back to pending{pendingSuffix}
+          </Link>
         </div>
       ) : null}
       {params.error ? (
@@ -76,13 +150,14 @@ export default async function QueuePage({
 
       <div className="queue-toolbar">
         <div className="filters" aria-label="Filter by status">
-          {STATUSES.map((entry) => (
+          {QUEUE_STATUSES.map((entry) => (
             <Link
               key={entry}
               href={`/queue?status=${entry}`}
               aria-current={entry === status ? "page" : undefined}
             >
-              {entry.charAt(0).toUpperCase() + entry.slice(1)}
+              {queueStatusLabel(entry)}
+              {counts[entry] !== undefined ? ` (${counts[entry]})` : ""}
             </Link>
           ))}
         </div>
@@ -91,7 +166,10 @@ export default async function QueuePage({
       {error ? (
         <div className="banner banner-error" role="alert">
           {error}{" "}
-          <Link className="inline-link" href={`/queue?status=${status}`}>
+          <Link
+            className="inline-link"
+            href={queueReturnTo({ status, cursor })}
+          >
             Retry
           </Link>
         </div>
@@ -119,7 +197,7 @@ export default async function QueuePage({
           {items.map((item) => (
             <Link
               key={item.id}
-              href={`/queue/${item.id}`}
+              href={queueRequestHref(item.id, returnTo)}
               className="queue-row"
             >
               <span className="queue-kind">
@@ -143,6 +221,30 @@ export default async function QueuePage({
               </span>
             </Link>
           ))}
+          {nextCursor || cursor ? (
+            <div className="ledger-pager">
+              <span className="muted">
+                {items.length} shown
+                {statusCount !== undefined ? ` of ${statusCount}` : ""}
+              </span>
+              {cursor ? (
+                <Link
+                  className="btn"
+                  href={queueReturnTo({ status })}
+                >
+                  Newest first
+                </Link>
+              ) : null}
+              {nextCursor ? (
+                <Link
+                  className="btn"
+                  href={queueReturnTo({ status, cursor: nextCursor })}
+                >
+                  Load older
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </>

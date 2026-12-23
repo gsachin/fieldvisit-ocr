@@ -9,7 +9,12 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
 import { ApiError, apiGet, apiPost } from "@/infrastructure/api";
-import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import {
+  APPROVER_ROLES,
+  AUDIT_ROLES,
+  hasRole,
+  requireRole,
+} from "@/infrastructure/auth";
 import {
   addressText,
   formatDateTime,
@@ -19,12 +24,20 @@ import {
   relativeAge,
   requestCentreName,
 } from "@/lib/format";
+import {
+  queueRequestHref,
+  validateQueueReturnTo,
+  type QueueStatus,
+} from "@/lib/queue";
 import type {
   AddressValues,
   Attachment,
+  Centre,
   CentreValues,
   ChangeRequest,
+  ChangeRequestList,
   MatchResponse,
+  ReadinessDuplicate,
   Submission,
 } from "@/domain/types";
 
@@ -156,6 +169,19 @@ function DecisionSummary({ request }: { request: ChangeRequest }) {
             </dd>
           </div>
         ) : null}
+        {request.duplicate_of_centre_id ? (
+          <div>
+            <dt>Duplicate of</dt>
+            <dd>
+              <Link
+                className="inline-link"
+                href={`/centres/${request.duplicate_of_centre_id}`}
+              >
+                Open existing centre
+              </Link>
+            </dd>
+          </div>
+        ) : null}
       </dl>
     </div>
   );
@@ -166,11 +192,11 @@ export default async function RequestPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; returnTo?: string }>;
 }) {
   const session = await requireRole(APPROVER_ROLES);
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, returnTo: returnToRaw } = await searchParams;
 
   let request: ChangeRequest | null = null;
   let loadError: string | null = null;
@@ -185,6 +211,10 @@ export default async function RequestPage({
       err instanceof Error ? err.message : "The request could not load.";
   }
 
+  const fallbackReturnTo = validateQueueReturnTo(
+    returnToRaw,
+    (request?.status ?? "pending") as QueueStatus,
+  );
   if (!request) {
     return (
       <>
@@ -192,12 +222,16 @@ export default async function RequestPage({
         <div className="banner banner-error" role="alert">
           {loadError ?? "The request could not load."}
         </div>
-        <Link className="btn" href="/queue">
+        <Link className="btn" href={fallbackReturnTo}>
           Back to the queue
         </Link>
       </>
     );
   }
+  const returnTo = validateQueueReturnTo(
+    returnToRaw,
+    request.status as QueueStatus,
+  );
 
   const sectionWarnings: string[] = [];
   const submission = request.submission_id
@@ -233,13 +267,74 @@ export default async function RequestPage({
     sectionWarnings,
   );
 
+  const centreRecordId = request.centre_id;
+  const centreRecord = centreRecordId
+    ? await loadSection(
+        apiGet<Centre>(`/v1/centres/${centreRecordId}`, session.phone),
+        null,
+        "centre record",
+        sectionWarnings,
+      )
+    : null;
+  const previousRequests = centreRecordId
+    ? await loadSection(
+        apiGet<ChangeRequestList>(
+          `/v1/change-requests?centre_id=${centreRecordId}&limit=20`,
+          session.phone,
+        ),
+        { items: [] as ChangeRequest[], next_cursor: null, counts: {} },
+        "previous requests for this centre",
+        sectionWarnings,
+      )
+    : null;
+
   const rows =
     request.kind === "create" ? createRows(request) : updateRows(request);
+  const readiness = request.readiness ?? null;
+  const storedDuplicateId =
+    request.duplicate_candidate_id ??
+    request.proposed_values.duplicate_candidate_id ??
+    null;
+  const duplicateCandidates: ReadinessDuplicate[] =
+    request.kind !== "create"
+      ? []
+      : readiness && readiness.duplicates.length > 0
+        ? readiness.duplicates
+        : (matches?.candidates ?? [])
+            .filter((candidate) => candidate.centre_id !== request.centre_id)
+            .map((candidate) => ({
+              centre_id: candidate.centre_id,
+              centre_name: candidate.centre_name,
+              centre_code: candidate.centre_code ?? null,
+              score: candidate.score,
+              reasons: candidate.reasons,
+            }));
+  const blockers = readiness?.blockers ?? [];
+  const approveBlocked = readiness ? !readiness.ready : false;
+  const expectedVersion =
+    request.previous_values?.centre_version !== undefined
+      ? Number(request.previous_values.centre_version)
+      : (readiness?.expected_centre_version ?? null);
+  const currentVersion = centreRecord?.version ?? readiness?.current_centre_version ?? null;
+  const staleVersion =
+    expectedVersion !== null &&
+    currentVersion !== null &&
+    expectedVersion !== currentVersion;
+  const canViewAudit = hasRole(session, AUDIT_ROLES);
+  const lastApproved =
+    previousRequests?.items.find(
+      (item) => item.status === "approved" && item.id !== request.id,
+    ) ?? null;
+  const flaggedCandidate = storedDuplicateId
+    ? duplicateCandidates.find(
+        (candidate) => candidate.centre_id === storedDuplicateId,
+      )
+    : null;
 
   return (
     <>
       <div className="crumb">
-        <Link href="/queue">Centre approvals</Link>
+        <Link href={returnTo}>Centre approvals</Link>
         <span aria-hidden="true">/</span>
         <span>{kindLabel(request.kind)}</span>
       </div>
@@ -266,7 +361,7 @@ export default async function RequestPage({
         <div className="banner banner-warn" role="status">
           Some sections could not be loaded for your role or session (
           {sectionWarnings.join(", ")}).{" "}
-          <Link className="inline-link" href={`/queue/${request.id}`}>
+          <Link className="inline-link" href={queueRequestHref(request.id, returnTo)}>
             Retry
           </Link>
         </div>
@@ -335,13 +430,194 @@ export default async function RequestPage({
         </div>
 
         <aside className="case-side">
+          {request.status === "pending" ? (
+            <Panel
+              title="Approval readiness"
+              aside={
+                <span className="panel-aside">
+                  {readiness
+                    ? readiness.ready
+                      ? "Ready for approval"
+                      : "Blocked"
+                    : "Unavailable"}
+                </span>
+              }
+            >
+              {readiness ? (
+                <div className="readiness">
+                  <ul className="plain-list readiness-list">
+                    {readiness.checks.map((check) => (
+                      <li
+                        key={check.key}
+                        className={`readiness-check readiness-${check.status}`}
+                      >
+                        <StatusPill
+                          status={
+                            check.status === "blocked"
+                              ? "rejected"
+                              : check.status === "warning"
+                                ? "pending"
+                                : "approved"
+                          }
+                          label={
+                            check.status === "blocked"
+                              ? "Blocked"
+                              : check.status === "warning"
+                                ? "Warning"
+                                : "OK"
+                          }
+                        />
+                        <span>
+                          <strong>{check.label}</strong>
+                          {check.detail ? ` — ${check.detail}` : null}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {staleVersion ? (
+                    <div className="callout callout-warn" role="alert">
+                      <strong>Centre changed since this request was prepared.</strong>{" "}
+                      The centre is now version {currentVersion}; this request was
+                      prepared for version {expectedVersion}. Return it for
+                      correction so a fresh request can be submitted.
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="muted">
+                  Readiness checks are unavailable. Approve may fail if mandatory
+                  fields, the centre code, tax IDs or the centre version are
+                  invalid.
+                </p>
+              )}
+            </Panel>
+          ) : null}
+
           <Panel title="Decision">
             {request.status === "pending" ? (
-              <DecisionForm requestId={request.id} />
+              <DecisionForm
+                requestId={request.id}
+                returnTo={returnTo}
+                approveBlocked={approveBlocked}
+                blockers={blockers}
+                duplicateCandidates={duplicateCandidates}
+                flaggedDuplicateId={
+                  request.kind === "create" ? storedDuplicateId : null
+                }
+              />
             ) : (
               <DecisionSummary request={request} />
             )}
           </Panel>
+
+          {centreRecordId ? (
+            <Panel
+              title="Previous requests for this centre"
+              aside={
+                centreRecord ? (
+                  <span className="panel-aside">
+                    v{centreRecord.version} · approved{" "}
+                    {formatDateTime(centreRecord.approved_at)}
+                  </span>
+                ) : undefined
+              }
+            >
+              {centreRecord ? (
+                <dl className="kv">
+                  <div>
+                    <dt>Centre</dt>
+                    <dd>
+                      <Link
+                        className="inline-link"
+                        href={`/centres/${centreRecord.id}`}
+                      >
+                        {centreRecord.centre_name}
+                      </Link>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Current version</dt>
+                    <dd>
+                      v{centreRecord.version}
+                      {expectedVersion !== null
+                        ? ` · this request prepared for v${expectedVersion}`
+                        : ""}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Last approved change</dt>
+                    <dd>
+                      {lastApproved
+                        ? `${formatDateTime(lastApproved.decided_at)} · ${
+                            lastApproved.reviewer_name ?? "—"
+                          }${
+                            lastApproved.decision_comment
+                              ? ` — ${lastApproved.decision_comment}`
+                              : ""
+                          }`
+                        : `${formatDateTime(centreRecord.approved_at)} · ${
+                            centreRecord.centre_name
+                          }`}
+                    </dd>
+                  </div>
+                  {staleVersion ? (
+                    <div>
+                      <dt>Version check</dt>
+                      <dd>
+                        <span className="field-error">
+                          Stale — centre is now v{currentVersion}; request was
+                          prepared for v{expectedVersion}.
+                        </span>
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ) : (
+                <p className="muted">Centre record unavailable.</p>
+              )}
+              {canViewAudit && centreRecord ? (
+                <p className="field-hint">
+                  <Link
+                    className="inline-link"
+                    href={`/audit?entity=centre&entity_id=${centreRecord.id}`}
+                  >
+                    View centre audit / version history
+                  </Link>
+                </p>
+              ) : null}
+              {previousRequests ? (
+                previousRequests.items.length === 0 ? (
+                  <p className="muted">No requests recorded for this centre yet.</p>
+                ) : (
+                  <ul className="plain-list previous-requests">
+                    {previousRequests.items.map((item) => (
+                      <li key={item.id}>
+                        <StatusPill status={item.status} />{" "}
+                        <Link
+                          className="inline-link"
+                          href={queueRequestHref(item.id, returnTo)}
+                        >
+                          {kindLabel(item.kind)} request {item.id.slice(0, 8)}
+                        </Link>{" "}
+                        · {formatDateTime(item.decided_at ?? item.created_at)}
+                        {item.reviewer_name ? ` · ${item.reviewer_name}` : ""}
+                        {item.id === request.id ? (
+                          <span className="queue-sub">This request</span>
+                        ) : null}
+                        {item.decision_comment ? (
+                          <span className="queue-sub">
+                            Note: {item.decision_comment}
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : (
+                <p className="muted">Previous requests unavailable.</p>
+              )}
+            </Panel>
+          ) : null}
 
           <Panel title="Evidence">
             <AttachmentGrid items={attachments} />
@@ -354,6 +630,14 @@ export default async function RequestPage({
           </Panel>
 
           <Panel title="Possible duplicates">
+            {storedDuplicateId ? (
+              <p className="field-hint">
+                Requester flagged a possible duplicate
+                {flaggedCandidate
+                  ? `: ${flaggedCandidate.centre_name}.`
+                  : ` (centre ${storedDuplicateId.slice(0, 8)}).`}
+              </p>
+            ) : null}
             {matches ? (
               <MatchList
                 candidates={matches.candidates}
@@ -389,6 +673,23 @@ export default async function RequestPage({
                 <dt>Request ID</dt>
                 <dd className="mono">{request.id}</dd>
               </div>
+              {centreRecord ? (
+                <div>
+                  <dt>Centre version</dt>
+                  <dd>
+                    v{centreRecord.version}
+                    {expectedVersion !== null
+                      ? ` (request prepared for v${expectedVersion})`
+                      : ""}
+                  </dd>
+                </div>
+              ) : null}
+              {storedDuplicateId ? (
+                <div>
+                  <dt>Flagged duplicate</dt>
+                  <dd className="mono">{storedDuplicateId}</dd>
+                </div>
+              ) : null}
             </dl>
           </Panel>
         </aside>

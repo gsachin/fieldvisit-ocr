@@ -216,7 +216,21 @@ class CentreChangeRequest(TimestampMixin, Base):
     decision_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    centre: Mapped[Centre | None] = relationship("Centre", lazy="joined")
+    centre: Mapped[Centre | None] = relationship(
+        "Centre",
+        lazy="joined",
+        foreign_keys="CentreChangeRequest.centre_id",
+    )
+    # MDA-096: when a create request is resolved against an existing centre
+    # (linked as duplicate or rejected as duplicate) record that centre here.
+    # It is a plain FK column (no relationship) so the row lock in decide()
+    # stays scoped to centre_change_requests (RM-018).
+    duplicate_of_centre_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("centres.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
 
 class EquipmentModel(TimestampMixin, Base):

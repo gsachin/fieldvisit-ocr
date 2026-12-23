@@ -54,12 +54,37 @@ export interface ProposalValues {
   duplicate_candidate_id?: string;
 }
 
+export interface ReadinessCheck {
+  key: string;
+  label: string;
+  status: "ok" | "warning" | "blocked";
+  detail: string | null;
+}
+
+export interface ReadinessDuplicate {
+  centre_id: string;
+  centre_name: string;
+  centre_code: string | null;
+  score: number;
+  reasons: string[];
+}
+
+export interface ChangeRequestReadiness {
+  ready: boolean;
+  blockers: string[];
+  checks: ReadinessCheck[];
+  duplicates: ReadinessDuplicate[];
+  duplicate_candidate_id: string | null;
+  current_centre_version: number | null;
+  expected_centre_version: number | null;
+}
+
 export interface ChangeRequest {
   id: string;
   centre_id: string | null;
   kind: "create" | "update" | "merge";
   status: "pending" | "approved" | "rejected" | "returned";
-  previous_values: { centre?: CentreValues; address?: AddressValues } | null;
+  previous_values: { centre?: CentreValues; address?: AddressValues; centre_version?: number } | null;
   proposed_values: ProposalValues;
   reason: string | null;
   requester_user_id: string;
@@ -71,11 +96,27 @@ export interface ChangeRequest {
   decision_comment: string | null;
   created_at: string;
   decided_at: string | null;
+  duplicate_candidate_id?: string | null;
+  duplicate_of_centre_id?: string | null;
+  readiness?: ChangeRequestReadiness | null;
 }
 
 export interface ChangeRequestList {
   items: ChangeRequest[];
   next_cursor: string | null;
+  counts?: Record<string, number>;
+}
+
+export interface CentreContactVerification {
+  centre_id: string;
+  status: string;
+  verified: boolean;
+  masked_phone: string | null;
+  verified_at: string | null;
+  expires_at: string | null;
+  attempts_remaining: number | null;
+  allowed_actions: string[];
+  code?: string | null;
 }
 
 export interface CentreAddress {
@@ -308,6 +349,7 @@ export interface MatchResponse {
 export interface DecisionResponse {
   request: ChangeRequest;
   centre_id: string | null;
+  duplicate_of_centre_id?: string | null;
 }
 
 export interface TicketEvent {

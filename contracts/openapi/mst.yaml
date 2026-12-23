@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: ac1e5fa22d0c866fe964482a26faf7189b29383ca720b96d912fbc5ecfd94bbe
+  x-anita-source-sha256: 87b5788b0a4e2cb9a6dd3c3947abdb103124523779f2c9c16c11e7e8230e2243
 paths:
   /v1/address/resolve:
     post:
@@ -1188,6 +1188,11 @@ components:
       type: object
     ChangeRequestList:
       properties:
+        counts:
+          additionalProperties:
+            type: integer
+          title: Counts
+          type: object
         items:
           items:
             $ref: '#/components/schemas/ProposalOut'
@@ -1201,6 +1206,46 @@ components:
       required:
       - items
       title: ChangeRequestList
+      type: object
+    ChangeRequestReadinessOut:
+      properties:
+        blockers:
+          items:
+            type: string
+          title: Blockers
+          type: array
+        checks:
+          items:
+            $ref: '#/components/schemas/ReadinessCheckOut'
+          title: Checks
+          type: array
+        current_centre_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Current Centre Version
+        duplicate_candidate_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Duplicate Candidate Id
+        duplicates:
+          items:
+            $ref: '#/components/schemas/ReadinessDuplicateOut'
+          title: Duplicates
+          type: array
+        expected_centre_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Expected Centre Version
+        ready:
+          title: Ready
+          type: boolean
+      required:
+      - ready
+      title: ChangeRequestReadinessOut
       type: object
     ContactVerificationIssue:
       additionalProperties: false
@@ -1291,8 +1336,20 @@ components:
           - approve
           - reject
           - return
+          - link_duplicate
+          - reject_duplicate
           title: Decision
           type: string
+        duplicate_acknowledged:
+          default: false
+          title: Duplicate Acknowledged
+          type: boolean
+        duplicate_centre_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Duplicate Centre Id
         reviewer_phone:
           anyOf:
           - maxLength: 24
@@ -1311,6 +1368,12 @@ components:
             type: string
           - type: 'null'
           title: Centre Id
+        duplicate_of_centre_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Duplicate Of Centre Id
         request:
           $ref: '#/components/schemas/ProposalOut'
       required:
@@ -1964,6 +2027,18 @@ components:
           - type: string
           - type: 'null'
           title: Decision Comment
+        duplicate_candidate_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Duplicate Candidate Id
+        duplicate_of_centre_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Duplicate Of Centre Id
         id:
           format: uuid
           title: Id
@@ -1981,6 +2056,10 @@ components:
           additionalProperties: true
           title: Proposed Values
           type: object
+        readiness:
+          anyOf:
+          - $ref: '#/components/schemas/ChangeRequestReadinessOut'
+          - type: 'null'
         reason:
           anyOf:
           - type: string
@@ -2028,6 +2107,60 @@ components:
       - requester_user_id
       - created_at
       title: ProposalOut
+      type: object
+    ReadinessCheckOut:
+      properties:
+        detail:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Detail
+        key:
+          title: Key
+          type: string
+        label:
+          title: Label
+          type: string
+        status:
+          enum:
+          - ok
+          - warning
+          - blocked
+          title: Status
+          type: string
+      required:
+      - key
+      - label
+      - status
+      title: ReadinessCheckOut
+      type: object
+    ReadinessDuplicateOut:
+      properties:
+        centre_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Code
+        centre_id:
+          format: uuid
+          title: Centre Id
+          type: string
+        centre_name:
+          title: Centre Name
+          type: string
+        reasons:
+          items:
+            type: string
+          title: Reasons
+          type: array
+        score:
+          title: Score
+          type: number
+      required:
+      - centre_id
+      - centre_name
+      - score
+      title: ReadinessDuplicateOut
       type: object
     ServiceTypeCreate:
       additionalProperties: false
