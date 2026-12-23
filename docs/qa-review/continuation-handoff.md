@@ -260,6 +260,7 @@ Required source inputs:
   [`../qa-reg-todos-WIP-status.md`](../qa-reg-todos-WIP-status.md)
 - Append-only review records: [`review_results.jsonl`](./review_results.jsonl)
 - Progress/setup log: [`review_progress.md`](./review_progress.md)
+- Consolidated final report (protocol item 12): [`final-report.md`](./final-report.md)
 - Account/data/decision/document blockers:
   [`open-items.md`](./open-items.md)
 
