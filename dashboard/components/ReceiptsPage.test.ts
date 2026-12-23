@@ -1,0 +1,234 @@
+// @vitest-environment jsdom
+/**
+ * G05 receipts page: material resolution beyond the first 200 (MDA-150/
+ * MDA-181), dedicated picker/receipts grids with data labels (MDA-149/
+ * MDA-180) and truncation hints.
+ */
+
+import { act, createElement, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+}));
+
+vi.mock("@/infrastructure/api", () => ({
+  ApiError: class ApiError extends Error {
+    status = 500;
+    code = "UNKNOWN";
+  },
+  apiGet: (...args: unknown[]) => mocks.apiGet(...args),
+}));
+
+vi.mock("@/infrastructure/auth", () => ({
+  COST_ROLES: ["master_data_admin", "system_admin"],
+  INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
+  RECEIPT_ROLES: ["inventory_user", "system_admin"],
+  requireRole: async () => ({
+    userId: "user-1",
+    name: "Inventory User",
+    phone: "+919700000001",
+    roles: ["inventory_user"],
+  }),
+  hasRole: (session: { roles: string[] }, allowed: string[]) =>
+    session.roles.some((role) => allowed.includes(role)),
+}));
+
+vi.mock("@/app/(app)/inventory/receipts/actions", () => ({
+  createSupplierReceiptAction: vi.fn(async () => ({
+    error: null,
+    code: null,
+    existingReceiptId: null,
+    fieldErrors: {},
+  })),
+}));
+
+import SupplierReceiptsPage from "../app/(app)/inventory/receipts/page";
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
+function material(index: number) {
+  return {
+    id: `mat-${index}`,
+    code: `MAT-${String(index).padStart(3, "0")}`,
+    name: `Material ${index}`,
+    description: null,
+    unit: "pcs",
+    active: true,
+    default_stock_location: "LOC-A",
+    default_location_id: "loc-a",
+    category: "Filters",
+    chargeable: true,
+    unit_price_minor: null,
+    cost_price_minor: null,
+    stock_value_minor: null,
+    hsn_sac: null,
+    gst_rate_bp: null,
+    price_visible: false,
+    cost_visible: false,
+    part_number: null,
+    barcode: null,
+    minimum_level: null,
+    serialised: false,
+    has_image: false,
+  };
+}
+
+const catalogPage1 = Array.from({ length: 200 }, (_, index) =>
+  material(index + 1),
+);
+const material201 = material(201);
+
+const locations = [
+  {
+    id: "loc-a",
+    code: "LOC-A",
+    name: "Central store",
+    kind: "stores",
+    active: true,
+    user_id: null,
+    warehouse_location_id: null,
+  },
+];
+
+const receipts = [
+  {
+    id: "txn-1",
+    material_id: "mat-201",
+    material_code: "MAT-201",
+    material_name: "Material 201",
+    quantity: 5,
+    unit: "pcs",
+    supplier_name: "MedSupply",
+    grn_reference: "GRN-1",
+    invoice_reference: "INV-1",
+    invoice_date: "2026-12-01",
+    grn_line_no: "1",
+    stock_location: "LOC-A",
+    created_at: "2026-12-01T10:00:00Z",
+    transaction_type: "received",
+  },
+];
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  mocks.apiGet.mockReset();
+  mocks.apiGet.mockImplementation(async (path: string) => {
+    if (path === "/v1/stock-locations") return { items: locations };
+    if (path === "/v1/materials?limit=200") {
+      return { items: catalogPage1, next_cursor: "cursor-2" };
+    }
+    if (path === "/v1/materials?limit=200&cursor=cursor-2") {
+      return { items: [material201], next_cursor: null };
+    }
+    if (path.startsWith("/v1/inventory/availability")) {
+      return {
+        items: [
+          {
+            material_id: "mat-201",
+            unit: "pcs",
+            location_id: "loc-a",
+            location_code: "LOC-A",
+            on_hand: 10,
+            available: 10,
+          },
+        ],
+        view: null,
+        next_cursor: null,
+      };
+    }
+    if (path.startsWith("/v1/inventory/receipts")) {
+      return { items: receipts, next_cursor: null };
+    }
+    if (path.startsWith("/v1/inventory/transactions/")) {
+      return receipts[0];
+    }
+    throw new Error(`unexpected apiGet ${path}`);
+  });
+});
+
+afterEach(async () => {
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
+});
+
+async function renderPage(params: Record<string, string> = {}) {
+  const element = (await SupplierReceiptsPage({
+    searchParams: Promise.resolve(params),
+  })) as ReactElement;
+  await act(async () => {
+    root.render(element);
+  });
+}
+
+describe("G05 receipts page", () => {
+  it("resolves a selected material beyond the first 200 by paging the catalogue", async () => {
+    await renderPage({ material_id: "mat-201" });
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/materials?limit=200&cursor=cursor-2",
+      "+919700000001",
+    );
+    expect(container.textContent).toContain("MAT-201 · Material 201");
+    expect(container.textContent).not.toContain(
+      "That material is not active or could not be found",
+    );
+  });
+
+  it("renders dedicated picker/receipts grids with data labels and truncation hints", async () => {
+    await renderPage({});
+    const picker = container.querySelector(".receipt-picker");
+    expect(picker).not.toBeNull();
+    expect(picker?.querySelectorAll(".ledger-row").length).toBe(50);
+    expect(
+      picker?.querySelector('.ledger-row span[data-label="Material"]'),
+    ).not.toBeNull();
+    expect(container.textContent).toContain(
+      "Showing 50 active materials (more exist; 200+ loaded in this view)",
+    );
+    expect(container.textContent).toContain(
+      "The filter lists the first 200 active materials",
+    );
+
+    const ledger = container.querySelector(".receipts-ledger");
+    expect(ledger).not.toBeNull();
+    const labels = Array.from(
+      ledger?.querySelectorAll(".ledger-row > span") ?? [],
+    ).map((span) => span.getAttribute("data-label"));
+    expect(labels).toEqual([
+      "When",
+      "Supplier",
+      "Reference",
+      "Material",
+      "Qty",
+      "Location",
+      "Open",
+    ]);
+  });
+
+  it("carries draft header params through the picker material links", async () => {
+    await renderPage({
+      supplier: "MedSupply",
+      grn: "GRN-9",
+      location_id: "loc-a",
+    });
+    const pickerLink = container.querySelector(
+      '.receipt-picker .ledger-row a[href*="material_id=mat-1"]',
+    );
+    expect(pickerLink).not.toBeNull();
+    const href = pickerLink?.getAttribute("href") ?? "";
+    const params = new URLSearchParams(href.split("?")[1]);
+    expect(params.get("material_id")).toBe("mat-1");
+    expect(params.get("supplier")).toBe("MedSupply");
+    expect(params.get("grn")).toBe("GRN-9");
+    expect(params.get("location_id")).toBe("loc-a");
+  });
+});

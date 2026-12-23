@@ -1,9 +1,13 @@
 // MW-18 / DEC-01: pure validation and error mapping for the S10 supplier
 // receipt / GRN form. Mirrors backend SupplierReceiptCreate rules.
 
+import type { Availability } from "../domain/types";
 import { isIsoDate } from "./finance-export";
 import { parseRupeesToPaise } from "./material-pricing";
-import { parseStockQuantity } from "./stock-movement";
+import {
+  parseStockQuantity,
+  projectedStockOnHand,
+} from "./stock-movement";
 
 export const RECEIPT_PAGE_LIMIT = "50";
 export const SUPPLIER_MAX = 120;
@@ -248,3 +252,121 @@ export const INITIAL_SUPPLIER_RECEIPT_STATE: SupplierReceiptActionState = {
   existingReceiptId: null,
   fieldErrors: {},
 };
+
+// --- G05 supplier receipt picker draft helpers (MDA-152/MDA-183) ----------
+
+export interface ReceiptDraft {
+  supplier?: string | null;
+  grn?: string | null;
+  invoiceReference?: string | null;
+  invoiceDate?: string | null;
+  grnLineNo?: string | null;
+  locationId?: string | null;
+}
+
+/**
+ * Query for the receipt picker preserving typed header values. The
+ * "Choose another material" link builds this from live form state so
+ * supplier/GRN/invoice/date/line/location survive the picker round-trip.
+ */
+export function buildReceiptDraftQuery(draft: ReceiptDraft): string {
+  const params = new URLSearchParams();
+  if (draft.supplier && draft.supplier.trim()) {
+    params.set("supplier", draft.supplier);
+  }
+  if (draft.grn && draft.grn.trim()) params.set("grn", draft.grn);
+  if (draft.invoiceReference && draft.invoiceReference.trim()) {
+    params.set("invoice_reference", draft.invoiceReference);
+  }
+  if (draft.invoiceDate && draft.invoiceDate.trim()) {
+    params.set("invoice_date", draft.invoiceDate);
+  }
+  if (draft.grnLineNo && draft.grnLineNo.trim()) {
+    params.set("grn_line_no", draft.grnLineNo);
+  }
+  if (draft.locationId && draft.locationId.trim()) {
+    params.set("location_id", draft.locationId);
+  }
+  return params.toString();
+}
+
+export function receiptPickerHref(draft: ReceiptDraft = {}): string {
+  const query = buildReceiptDraftQuery(draft);
+  return query ? `/inventory/receipts?${query}` : "/inventory/receipts";
+}
+
+export function receiptMaterialHref(
+  materialId: string,
+  draft: ReceiptDraft = {},
+): string {
+  const params = new URLSearchParams(buildReceiptDraftQuery(draft));
+  params.set("material_id", materialId);
+  return `/inventory/receipts?${params.toString()}`;
+}
+
+// --- G05 receipt stock preview (IU-055/IU-059/MDA-151/MDA-182) -------------
+
+export interface ReceiptStockPreview {
+  /** True when a location has been chosen; false shows a "choose" prompt. */
+  locationSelected: boolean;
+  locationCode: string;
+  hasStockRow: boolean;
+  onHand: number;
+  available: number | null;
+  projected: number | null;
+}
+
+/**
+ * Derive the stock-impact preview for the *selected* location only.
+ * Never falls back to the material default location or another availability
+ * row: a location with no projection row yet shows on-hand 0 and a projected
+ * on-hand equal to the receipt quantity.
+ */
+export function resolveReceiptStockPreview(input: {
+  availability: Pick<
+    Availability,
+    "location_id" | "location_code" | "on_hand" | "available"
+  >[];
+  locationId: string;
+  selectedLocationCode?: string | null;
+  quantity: string;
+}): ReceiptStockPreview {
+  const parsed = parseStockQuantity(input.quantity);
+  const quantity = parsed.ok ? parsed.value : null;
+  if (!input.locationId) {
+    return {
+      locationSelected: false,
+      locationCode: input.selectedLocationCode ?? "",
+      hasStockRow: false,
+      onHand: 0,
+      available: null,
+      projected: null,
+    };
+  }
+  const row =
+    input.availability.find((item) => item.location_id === input.locationId) ??
+    null;
+  const locationCode =
+    row?.location_code ??
+    input.selectedLocationCode ??
+    "Selected location";
+  if (row === null) {
+    return {
+      locationSelected: true,
+      locationCode,
+      hasStockRow: false,
+      onHand: 0,
+      available: null,
+      projected: quantity,
+    };
+  }
+  return {
+    locationSelected: true,
+    locationCode,
+    hasStockRow: true,
+    onHand: row.on_hand,
+    available: row.available,
+    projected:
+      quantity === null ? null : projectedStockOnHand(row.on_hand, quantity),
+  };
+}

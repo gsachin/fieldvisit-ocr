@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   receiptErrorMapping,
+  receiptMaterialHref,
+  receiptPickerHref,
+  resolveReceiptStockPreview,
   validateSupplierReceipt,
   type SupplierReceiptInput,
 } from "./supplier-receipts";
@@ -140,5 +143,133 @@ describe("MW-18 receipt error mapping", () => {
         fields: [{ field: "grn_reference", message: "Value error, Enter a GRN reference." }],
       }).message,
     ).toBe("Enter a GRN reference.");
+  });
+});
+
+describe("G05 receipt picker draft hrefs (MDA-152/MDA-183)", () => {
+  it("preserves typed header values and location in the picker link", () => {
+    const href = receiptPickerHref({
+      supplier: "MedSupply",
+      grn: "GRN-001",
+      invoiceReference: "INV-9",
+      invoiceDate: "2026-12-01",
+      grnLineNo: "2",
+      locationId: "loc-1",
+    });
+    expect(href.startsWith("/inventory/receipts?")).toBe(true);
+    const params = new URLSearchParams(href.split("?")[1]);
+    expect(params.get("supplier")).toBe("MedSupply");
+    expect(params.get("grn")).toBe("GRN-001");
+    expect(params.get("invoice_reference")).toBe("INV-9");
+    expect(params.get("invoice_date")).toBe("2026-12-01");
+    expect(params.get("grn_line_no")).toBe("2");
+    expect(params.get("location_id")).toBe("loc-1");
+  });
+
+  it("omits blank draft values and keeps draft params on material links", () => {
+    expect(receiptPickerHref({})).toBe("/inventory/receipts");
+    expect(
+      receiptPickerHref({ supplier: "  ", grn: "", locationId: "" }),
+    ).toBe("/inventory/receipts");
+    const materialHref = receiptMaterialHref("mat-201", {
+      supplier: "MedSupply",
+      grn: "GRN-001",
+      locationId: "loc-1",
+    });
+    const params = new URLSearchParams(materialHref.split("?")[1]);
+    expect(params.get("material_id")).toBe("mat-201");
+    expect(params.get("supplier")).toBe("MedSupply");
+    expect(params.get("grn")).toBe("GRN-001");
+    expect(params.get("location_id")).toBe("loc-1");
+  });
+});
+
+describe("G05 receipt stock preview (IU-055/IU-059/MDA-151/MDA-182)", () => {
+  const availability = [
+    {
+      location_id: "loc-default",
+      location_code: "LOC-DEFAULT",
+      on_hand: 10,
+      available: 8,
+    },
+    {
+      location_id: "loc-other",
+      location_code: "LOC-OTHER",
+      on_hand: 99,
+      available: 99,
+    },
+  ];
+
+  it("previews only the selected location's row", () => {
+    const preview = resolveReceiptStockPreview({
+      availability,
+      locationId: "loc-default",
+      selectedLocationCode: "LOC-DEFAULT",
+      quantity: "5",
+    });
+    expect(preview).toEqual({
+      locationSelected: true,
+      locationCode: "LOC-DEFAULT",
+      hasStockRow: true,
+      onHand: 10,
+      available: 8,
+      projected: 15,
+    });
+  });
+
+  it("shows 0 to quantity when the selected location has no stock row", () => {
+    const preview = resolveReceiptStockPreview({
+      availability,
+      locationId: "loc-new",
+      selectedLocationCode: "LOC-NEW",
+      quantity: "7",
+    });
+    expect(preview).toEqual({
+      locationSelected: true,
+      locationCode: "LOC-NEW",
+      hasStockRow: false,
+      onHand: 0,
+      available: null,
+      projected: 7,
+    });
+  });
+
+  it("never falls back to the default or first availability row", () => {
+    const preview = resolveReceiptStockPreview({
+      availability,
+      locationId: "loc-new",
+      selectedLocationCode: "LOC-NEW",
+      quantity: "",
+    });
+    expect(preview.hasStockRow).toBe(false);
+    expect(preview.onHand).toBe(0);
+    expect(preview.projected).toBeNull();
+  });
+
+  it("prompts for a location and handles invalid or blank quantities", () => {
+    expect(
+      resolveReceiptStockPreview({
+        availability,
+        locationId: "",
+        selectedLocationCode: null,
+        quantity: "5",
+      }).locationSelected,
+    ).toBe(false);
+    expect(
+      resolveReceiptStockPreview({
+        availability,
+        locationId: "loc-default",
+        selectedLocationCode: "LOC-DEFAULT",
+        quantity: "abc",
+      }).projected,
+    ).toBeNull();
+    expect(
+      resolveReceiptStockPreview({
+        availability,
+        locationId: "loc-other",
+        selectedLocationCode: null,
+        quantity: "1",
+      }).locationCode,
+    ).toBe("LOC-OTHER");
   });
 });

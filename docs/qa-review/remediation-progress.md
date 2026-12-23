@@ -132,3 +132,29 @@ Files:
 Verification:
 - `npm run typecheck`, `npm run lint`, `npm run test` (26 files, 213 tests passed), `npm run build` — all pass.
 - Not performed: authenticated-browser visual/keyboard checks at 390/768/1440px (no authenticated browser session available; Playwright suite remains login-a11y only). The component uses existing responsive CSS; `.count-line-failed` only changes border colour.
+
+## 7. Batch 3 — Wave 2 G05 supplier receipts group (11 P0)
+
+**Status: fixed in the working tree (uncommitted).** Batch 3 from the plan's
+execution order (the decision-gated Wave 1B items RM-039/RM-048/MDA-302 remain
+on hold pending DEC-01 / equipment read-scope decisions).
+
+| Bugs | Change |
+|---|---|
+| IU-055, IU-059, MDA-151, MDA-182 | `resolveReceiptStockPreview` previews the **selected location only**: no fallback to `default_location_id` or `availability[0]`; a location without a projection row shows `on hand 0 → projected on hand <quantity>`; preview shows `As of <page-render time>`. Component regression tests cover the wrong-location scenario and the no-row 0→qty case. |
+| MDA-150, MDA-181 | Selecting a material beyond the first 200 now pages the active catalogue with the backend keyset cursor (`/v1/materials?limit=200&cursor=…`, up to 100 pages) instead of failing lookup. Picker shows a count/truncation hint; search-result truncation hint; the receipts Material filter shows a hint when the first 200 are truncated. No backend contract change (no `GET /materials/{id}` existed). |
+| MDA-152, MDA-183 | `Choose another material` link is built from live form state (`receiptPickerHref`) so supplier/GRN/invoice/date/line/location survive the picker round-trip; picker search/material links carry the same draft params. Tested in component + page tests. |
+| MDA-153 | Quantity no longer `autoFocus` (picker scan input keeps focus for wedge scanning); Enter in a field moves to the next control (last field focuses Save receipt); Ctrl/Cmd+Enter submits `Save & add another`; `.receipt-form-grid` is single-column; receipt form inputs/selects/buttons and picker/receipt buttons get 44px minimum height; keyboard hint added. |
+| MDA-149, MDA-180 | Dedicated `.receipt-picker` (4-col) and `.receipts-ledger` (7-col, horizontal overflow at mid widths) grids; `data-label` on every picker and receipt cell; mobile (≤760px) rows stack with visible labels via `::before`; picker "Receive this material" button no longer squeezed in a 110px column. |
+
+Files:
+- `dashboard/components/SupplierReceiptForm.tsx`
+- `dashboard/app/(app)/inventory/receipts/page.tsx`
+- `dashboard/lib/supplier-receipts.ts`
+- `dashboard/app/globals.css`
+- Tests: `dashboard/lib/supplier-receipts.test.ts` (+4 tests), `dashboard/components/SupplierReceiptForm.test.ts` (new, 5 tests), `dashboard/components/ReceiptsPage.test.ts` (new, 3 tests).
+
+Verification:
+- `npm run typecheck`, `npm run lint`, `npm run test` (28 files, **227 tests passed**), `npm run build` — all pass.
+- Not performed: authenticated-browser visual checks at 390/768/1440px (no authenticated session). Layout/markup is covered by the page test (classes, cell data labels, hints) and CSS review; pixel/scroll widths unmeasured.
+- Out of this batch: save & add another still drops `grn_line_no` / detail re-record params (IU-058/IU-060, G05 P2); receipt list location filter/search/total/page-size (IU-061); cost/Location picker kind (IU-068); etc.

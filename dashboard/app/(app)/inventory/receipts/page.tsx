@@ -74,6 +74,7 @@ export default async function SupplierReceiptsPage({
   }
 
   let catalog: MaterialMaster[] = [];
+  let catalogNextCursor: string | null = null;
   let catalogError: string | null = null;
   try {
     const response = await apiGet<MaterialMasterList>(
@@ -81,6 +82,7 @@ export default async function SupplierReceiptsPage({
       session.phone,
     );
     catalog = response.items;
+    catalogNextCursor = response.next_cursor ?? null;
   } catch (err) {
     catalogError =
       err instanceof Error ? err.message : "Materials could not load.";
@@ -90,14 +92,45 @@ export default async function SupplierReceiptsPage({
   let materialError: string | null = null;
   let candidates: MaterialMaster[] = [];
   let searchError: string | null = null;
+  let searchNextCursor: string | null = null;
 
   if (canRecord) {
     if (requestedMaterialId) {
       selectedMaterial =
         catalog.find((material) => material.id === requestedMaterialId) ?? null;
+      let lookupError: string | null = null;
+      // MDA-150/MDA-181: a material beyond the first 200 is resolved by
+      // paging the active catalogue with the keyset cursor (no silent 200
+      // cap when a picker/search result is selected).
+      if (!selectedMaterial && catalogNextCursor) {
+        let cursor: string | null = catalogNextCursor;
+        let pages = 0;
+        while (!selectedMaterial && cursor && pages < 100) {
+          try {
+            const pageResponse: MaterialMasterList =
+              await apiGet<MaterialMasterList>(
+                `/v1/materials?limit=200&cursor=${encodeURIComponent(cursor)}`,
+                session.phone,
+              );
+            selectedMaterial =
+              pageResponse.items.find(
+                (material) => material.id === requestedMaterialId,
+              ) ?? null;
+            cursor = pageResponse.next_cursor ?? null;
+            pages += 1;
+          } catch (err) {
+            lookupError =
+              err instanceof Error
+                ? err.message
+                : "Materials could not load.";
+            break;
+          }
+        }
+      }
       if (!selectedMaterial) {
-        materialError =
-          "That material is not active or could not be found. Choose an active material below.";
+        materialError = lookupError
+          ? `That material could not be loaded: ${lookupError}`
+          : "That material is not active or could not be found. Choose an active material below.";
       }
     } else if (q) {
       try {
@@ -106,6 +139,7 @@ export default async function SupplierReceiptsPage({
           session.phone,
         );
         candidates = response.items;
+        searchNextCursor = response.next_cursor ?? null;
         if (candidates.length === 0) {
           try {
             const scanned = await apiGet<{ id: string; code: string }>(
@@ -119,6 +153,7 @@ export default async function SupplierReceiptsPage({
             candidates = byCode.items.filter(
               (material) => material.id === scanned.id,
             );
+            searchNextCursor = null;
             if (candidates.length === 1) {
               selectedMaterial = candidates[0];
               candidates = [];
@@ -261,6 +296,10 @@ export default async function SupplierReceiptsPage({
   }
 
   const candidateList = q ? candidates : catalog.slice(0, 50);
+  const pickerTruncated =
+    !q && (catalog.length > 50 || Boolean(catalogNextCursor));
+  const catalogTruncated = Boolean(catalogNextCursor);
+  const searchTruncated = Boolean(q && searchNextCursor);
 
   return (
     <>
@@ -335,7 +374,7 @@ export default async function SupplierReceiptsPage({
               locations={locations}
               availability={availabilityRows}
               canViewCost={canViewCost}
-              chooseAnotherHref={chooseAnotherHref()}
+              previewAsOf={formatDateTime(new Date().toISOString())}
               defaults={{
                 supplier: params.supplier ?? "",
                 grn: params.grn ?? "",
@@ -389,6 +428,23 @@ export default async function SupplierReceiptsPage({
               Supplier, GRN, invoice and location values are preserved while
               you choose the next material for rapid entry.
             </p>
+            {!q && candidateList.length > 0 ? (
+              <p className="field-hint">
+                Showing {candidateList.length} active material
+                {candidateList.length === 1 ? "" : "s"}
+                {pickerTruncated
+                  ? ` (more exist; ${catalog.length}${catalogNextCursor ? "+" : ""} loaded in this view)`
+                  : ""}
+                . Use the scan/search box above to find materials beyond this
+                list.
+              </p>
+            ) : null}
+            {searchTruncated ? (
+              <p className="field-hint">
+                Showing the first {candidates.length} matches. Refine the search
+                to find other materials.
+              </p>
+            ) : null}
             {candidateList.length === 0 ? (
               <EmptyState
                 title={q ? "No active material matches" : "No active materials"}
@@ -399,7 +455,7 @@ export default async function SupplierReceiptsPage({
                 }
               />
             ) : (
-              <div className="ledger">
+              <div className="ledger receipt-picker">
                 <div className="ledger-head" aria-hidden="true">
                   <span>Material</span>
                   <span>Unit</span>
@@ -408,16 +464,18 @@ export default async function SupplierReceiptsPage({
                 </div>
                 {candidateList.map((material) => (
                   <div className="ledger-row" key={material.id}>
-                    <span>
+                    <span data-label="Material">
                       <span className="queue-title">{material.name}</span>
                       <span className="queue-sub">
                         {material.code}
                         {material.serialised ? " · serialised" : ""}
                       </span>
                     </span>
-                    <span>{material.unit}</span>
-                    <span>{material.default_stock_location ?? "—"}</span>
-                    <span>
+                    <span data-label="Unit">{material.unit}</span>
+                    <span data-label="Default location">
+                      {material.default_stock_location ?? "—"}
+                    </span>
+                    <span data-label="Select">
                       <Link
                         className="btn"
                         href={materialHref(material.id)}
@@ -477,6 +535,12 @@ export default async function SupplierReceiptsPage({
                 </option>
               ))}
             </select>
+            {catalogTruncated ? (
+              <span className="field-hint">
+                The filter lists the first {catalog.length} active materials.
+                Use the material search above for receipts beyond this list.
+              </span>
+            ) : null}
           </div>
           <div className="field">
             <label htmlFor="filter-from">From</label>
@@ -528,7 +592,7 @@ export default async function SupplierReceiptsPage({
             }
           />
         ) : (
-          <div className="ledger">
+          <div className="ledger receipts-ledger">
             <div className="ledger-head" aria-hidden="true">
               <span>When</span>
               <span>Supplier</span>
@@ -540,9 +604,13 @@ export default async function SupplierReceiptsPage({
             </div>
             {receipts.map((receipt) => (
               <div className="ledger-row" key={receipt.id}>
-                <span>{formatDateTime(receipt.created_at)}</span>
-                <span>{receipt.supplier_name ?? "—"}</span>
-                <span>
+                <span data-label="When">
+                  {formatDateTime(receipt.created_at)}
+                </span>
+                <span data-label="Supplier">
+                  {receipt.supplier_name ?? "—"}
+                </span>
+                <span data-label="Reference">
                   {receipt.grn_reference
                     ? `GRN ${receipt.grn_reference}`
                     : `Invoice ${receipt.invoice_reference ?? "—"}`}
@@ -555,17 +623,19 @@ export default async function SupplierReceiptsPage({
                     <span className="queue-sub">Line {receipt.grn_line_no}</span>
                   ) : null}
                 </span>
-                <span>
+                <span data-label="Material">
                   <span className="queue-title">
                     {receipt.material_name ?? receipt.material_code ?? "Material"}
                   </span>
                   <span className="queue-sub">{receipt.material_code ?? "—"}</span>
                 </span>
-                <span className="mono">
+                <span data-label="Qty" className="mono">
                   {receipt.quantity} {receipt.unit}
                 </span>
-                <span>{receipt.stock_location ?? "Unassigned"}</span>
-                <span>
+                <span data-label="Location">
+                  {receipt.stock_location ?? "Unassigned"}
+                </span>
+                <span data-label="Open">
                   <Link
                     className="inline-link"
                     href={`/inventory/${receipt.id}`}

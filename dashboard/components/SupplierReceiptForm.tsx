@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, type FormEvent } from "react";
+import {
+  useActionState,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type Ref,
+} from "react";
 import { useFormStatus } from "react-dom";
 
 import { createSupplierReceiptAction } from "@/app/(app)/inventory/receipts/actions";
@@ -13,26 +20,27 @@ import type {
 import {
   INITIAL_SUPPLIER_RECEIPT_STATE,
   RECEIPT_NOTE_MAX,
+  receiptPickerHref,
+  resolveReceiptStockPreview,
   validateSupplierReceipt,
   type ReceiptFieldErrors,
 } from "@/lib/supplier-receipts";
-import {
-  parseStockQuantity,
-  projectedStockOnHand,
-} from "@/lib/stock-movement";
 
 function PendingButton({
   value,
   label,
   className,
+  buttonRef,
 }: {
   value: string;
   label: string;
   className: string;
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   const { pending } = useFormStatus();
   return (
     <button
+      ref={buttonRef}
       type="submit"
       name="intent"
       value={value}
@@ -59,7 +67,7 @@ export function SupplierReceiptForm({
   availability,
   canViewCost,
   defaults,
-  chooseAnotherHref,
+  previewAsOf,
 }: {
   material: MaterialMaster;
   locations: StockLocation[];
@@ -73,7 +81,7 @@ export function SupplierReceiptForm({
     grnLineNo: string;
     locationId: string;
   };
-  chooseAnotherHref: string;
+  previewAsOf: string;
 }) {
   const [state, formAction] = useActionState(
     createSupplierReceiptAction,
@@ -93,25 +101,29 @@ export function SupplierReceiptForm({
   const [costPrice, setCostPrice] = useState("");
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [errors, setErrors] = useState<ReceiptFieldErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const addAnotherButtonRef = useRef<HTMLButtonElement>(null);
 
-  const parsedQuantity = parseStockQuantity(quantity);
-  const stockRow =
-    availability.find((row) => row.location_id === locationId) ??
-    availability.find(
-      (row) => row.location_id === material.default_location_id,
-    ) ??
-    availability[0] ??
-    null;
   const selectedLocation = locations.find(
     (location) => location.id === locationId,
   );
-  const previewLocation = stockRow?.location_code ??
-    selectedLocation?.code ??
-    "location";
-  const projected =
-    stockRow && parsedQuantity.ok
-      ? projectedStockOnHand(stockRow.on_hand, parsedQuantity.value)
-      : null;
+  // Preview only the selected location; never fall back to the default
+  // location or another availability row (IU-055/IU-059/MDA-151/MDA-182).
+  const preview = resolveReceiptStockPreview({
+    availability,
+    locationId,
+    selectedLocationCode: selectedLocation?.code ?? null,
+    quantity,
+  });
+  const chooseAnotherHref = receiptPickerHref({
+    supplier: supplierName,
+    grn: grnReference,
+    invoiceReference,
+    invoiceDate,
+    grnLineNo,
+    locationId,
+  });
   const effectiveErrors: ReceiptFieldErrors = {
     ...state.fieldErrors,
     ...errors,
@@ -130,6 +142,71 @@ export function SupplierReceiptForm({
     reason: "receipt-note",
     received_cost_price_minor: "receipt-cost",
   };
+
+  function formControls(
+    form: HTMLFormElement,
+  ): Array<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement> {
+    return Array.from(form.elements).filter(
+      (
+        element,
+      ): element is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement => {
+        if (element instanceof HTMLInputElement) {
+          if (
+            ["hidden", "submit", "button", "reset", "checkbox", "radio"].includes(
+              element.type,
+            )
+          ) {
+            return false;
+          }
+          return !element.disabled;
+        }
+        if (
+          element instanceof HTMLSelectElement ||
+          element instanceof HTMLTextAreaElement
+        ) {
+          return !element.disabled;
+        }
+        return false;
+      },
+    );
+  }
+
+  function handleFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if (event.key !== "Enter") return;
+    const form = event.currentTarget;
+    if (event.ctrlKey || event.metaKey) {
+      // Ctrl/Cmd+Enter saves and starts another receipt (S10 scanner flow).
+      event.preventDefault();
+      const addAnother =
+        addAnotherButtonRef.current ??
+        form.querySelector<HTMLButtonElement>(
+          'button[name="intent"][value="add_another"]',
+        );
+      if (addAnother) {
+        if (typeof form.requestSubmit === "function") {
+          form.requestSubmit(addAnother);
+        } else {
+          addAnother.click();
+        }
+      }
+      return;
+    }
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    if (target.tagName === "TEXTAREA" || target.tagName === "BUTTON") return;
+    if (target.tagName !== "INPUT" && target.tagName !== "SELECT") return;
+    event.preventDefault();
+    const controls = formControls(form);
+    const index = controls.indexOf(
+      target as HTMLInputElement | HTMLSelectElement,
+    );
+    const next = index >= 0 ? controls[index + 1] : undefined;
+    if (next) {
+      next.focus();
+    } else {
+      saveButtonRef.current?.focus();
+    }
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const validation = validateSupplierReceipt({
@@ -161,9 +238,11 @@ export function SupplierReceiptForm({
 
   return (
     <form
+      ref={formRef}
       action={formAction}
       className="receipt-form"
       onSubmit={handleSubmit}
+      onKeyDown={handleFormKeyDown}
     >
       <input type="hidden" name="materialId" value={material.id} />
       <input
@@ -204,13 +283,7 @@ export function SupplierReceiptForm({
         </p>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-          gap: "12px",
-        }}
-      >
+      <div className="receipt-form-grid">
         <div className="field">
           <label htmlFor="receipt-location">Stock location</label>
           <select
@@ -251,7 +324,6 @@ export function SupplierReceiptForm({
             name="quantity"
             inputMode="decimal"
             required
-            autoFocus
             value={quantity}
             onChange={(event) => {
               setQuantity(event.target.value);
@@ -455,18 +527,26 @@ export function SupplierReceiptForm({
 
       <div className="callout" role="status">
         <strong>Stock impact preview</strong>
-        {stockRow ? (
+        <p className="field-hint">As of {previewAsOf}</p>
+        {!preview.locationSelected ? (
+          <p>Choose a stock location to preview the stock impact.</p>
+        ) : preview.hasStockRow ? (
           <p>
-            {previewLocation}: on hand {stockRow.on_hand} {stockRow.unit},
-            available {stockRow.available} {stockRow.unit}
-            {projected !== null
-              ? ` → projected on hand ${projected} ${stockRow.unit} after this receipt`
+            {preview.locationCode}: on hand {preview.onHand} {material.unit}
+            {preview.available !== null
+              ? `, available ${preview.available} ${material.unit}`
+              : ""}
+            {preview.projected !== null
+              ? ` → projected on hand ${preview.projected} ${material.unit} after this receipt`
               : ". Enter a quantity to preview the projected on hand."}
           </p>
         ) : (
           <p>
-            Current stock for the selected location is unavailable; the receipt
-            still posts and the balance is re-checked by the server.
+            {preview.locationCode}: on hand 0 {material.unit} (no stock record
+            at this location yet)
+            {preview.projected !== null
+              ? ` → projected on hand ${preview.projected} ${material.unit} after this receipt`
+              : ". Enter a quantity to preview the projected on hand."}
           </p>
         )}
         <p className="field-hint">
@@ -481,13 +561,19 @@ export function SupplierReceiptForm({
           value="save"
           label="Save receipt"
           className="btn btn-primary"
+          buttonRef={saveButtonRef}
         />
         <PendingButton
           value="add_another"
           label="Save & add another"
           className="btn"
+          buttonRef={addAnotherButtonRef}
         />
       </div>
+      <p className="field-hint">
+        Press Enter to move to the next field. Press Ctrl+Enter (or Cmd+Enter)
+        to save and add another receipt.
+      </p>
     </form>
   );
 }

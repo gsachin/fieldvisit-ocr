@@ -1851,6 +1851,85 @@ a.stock-summary-card:hover,
   }
 }
 
+/* G05 supplier receipts: dedicated picker/ledger grids + mobile labels
+   (MDA-149/MDA-150/MDA-153/MDA-180/MDA-181). */
+.receipt-picker .ledger-head,
+.receipt-picker .ledger-row {
+  grid-template-columns: minmax(220px, 1.6fr) 70px minmax(140px, 1fr) 180px;
+  gap: 10px;
+}
+
+.receipts-ledger {
+  overflow-x: auto;
+}
+
+.receipts-ledger .ledger-head,
+.receipts-ledger .ledger-row {
+  grid-template-columns:
+    minmax(130px, 0.9fr) minmax(130px, 1fr) minmax(160px, 1.2fr)
+    minmax(170px, 1.3fr) 90px minmax(120px, 0.9fr) 70px;
+  gap: 12px;
+  min-width: 980px;
+}
+
+.receipt-picker .btn,
+.receipts-ledger .btn {
+  min-height: 44px;
+}
+
+.receipt-form .receipt-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.receipt-form input:not([type="hidden"]),
+.receipt-form select,
+.receipt-form textarea,
+.receipt-form .btn {
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .receipts-ledger {
+    overflow-x: visible;
+  }
+
+  .receipt-picker .ledger-row,
+  .receipts-ledger .ledger-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .receipt-picker .ledger-row > span,
+  .receipts-ledger .ledger-row > span,
+  .receipt-picker .ledger-row > span:nth-child(3),
+  .receipt-picker .ledger-row > span:nth-child(4),
+  .receipts-ledger .ledger-row > span:nth-child(3),
+  .receipts-ledger .ledger-row > span:nth-child(4),
+  .receipts-ledger .ledger-row > span:nth-child(5) {
+    grid-column: auto;
+    display: block;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+
+  .receipt-picker .ledger-row > span::before,
+  .receipts-ledger .ledger-row > span::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}
+
 .material-list {
   display: flex;
   flex-direction: column;
