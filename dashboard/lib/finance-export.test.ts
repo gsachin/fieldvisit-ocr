@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  FinanceExportWindowError,
   buildFinanceExportQuery,
+  financeExportWindowError,
   formatAgeSeconds,
   isIsoDate,
 } from "./finance-export";
@@ -22,6 +24,35 @@ describe("isIsoDate", () => {
   });
 });
 
+describe("financeExportWindowError", () => {
+  it("accepts blank and valid windows", () => {
+    expect(financeExportWindowError(null, null)).toBeNull();
+    expect(financeExportWindowError("", "")).toBeNull();
+    expect(financeExportWindowError("2026-12-01", null)).toBeNull();
+    expect(financeExportWindowError(null, "2026-12-31")).toBeNull();
+    expect(financeExportWindowError("2026-12-01", "2026-12-31")).toBeNull();
+    expect(financeExportWindowError("2026-12-31", "2026-12-31")).toBeNull();
+  });
+
+  it("rejects invalid, half-invalid and reversed windows", () => {
+    expect(financeExportWindowError("2026-02-31", null)).toBe(
+      "Enter a valid From date.",
+    );
+    expect(financeExportWindowError(null, "not-a-date")).toBe(
+      "Enter a valid To date.",
+    );
+    expect(financeExportWindowError("2026-01-01", "2026-02-31")).toBe(
+      "Enter a valid To date.",
+    );
+    expect(financeExportWindowError("2026-02-31", "2026-12-31")).toBe(
+      "Enter a valid From date.",
+    );
+    expect(financeExportWindowError("2026-12-31", "2026-12-01")).toBe(
+      "From must be on or before To.",
+    );
+  });
+});
+
 describe("buildFinanceExportQuery", () => {
   it("keeps only allow-listed window and format parameters", () => {
     const query = buildFinanceExportQuery({
@@ -36,19 +67,39 @@ describe("buildFinanceExportQuery", () => {
     expect([...params.keys()].sort()).toEqual(["format", "from", "to"]);
   });
 
-  it("drops invalid dates and defaults unknown formats to json", () => {
-    const query = buildFinanceExportQuery({
-      from: "2026-13-01",
-      to: "../v1/anything",
-      format: "xml",
-    });
-    const params = new URLSearchParams(query);
-    expect(params.get("from")).toBeNull();
-    expect(params.get("to")).toBeNull();
-    expect(params.get("format")).toBe("json");
+  it("throws on invalid, half-invalid or reversed windows instead of widening", () => {
+    expect(() =>
+      buildFinanceExportQuery({ from: "2026-13-01", format: "json" }),
+    ).toThrow(FinanceExportWindowError);
+    expect(() =>
+      buildFinanceExportQuery({ to: "../v1/anything", format: "json" }),
+    ).toThrow("Enter a valid To date.");
+    expect(() =>
+      buildFinanceExportQuery({
+        from: "2026-01-01",
+        to: "2026-02-31",
+        format: "csv",
+      }),
+    ).toThrow("Enter a valid To date.");
+    expect(() =>
+      buildFinanceExportQuery({
+        from: "2026-12-31",
+        to: "2026-12-01",
+        format: "csv",
+      }),
+    ).toThrow("From must be on or before To.");
   });
 
-  it("always carries a format", () => {
+  it("defaults unknown formats to json", () => {
+    const query = buildFinanceExportQuery({
+      from: "2026-12-01",
+      to: "2026-12-31",
+      format: "xml",
+    });
+    expect(new URLSearchParams(query).get("format")).toBe("json");
+  });
+
+  it("always carries a format for an empty window", () => {
     expect(buildFinanceExportQuery({}).toString()).toBe("format=json");
   });
 });

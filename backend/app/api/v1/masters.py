@@ -220,6 +220,19 @@ def review_equipment_model(
 ):
     assert auth.user is not None
     actor = auth.user
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "equipment.model_review",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
     row = master_service.review_equipment_model(
         db,
         equipment_id,
@@ -227,7 +240,18 @@ def review_equipment_model(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    return master_service.serialize_equipment(db, row)
+    result = master_service.serialize_equipment(db, row)
+    idempotency.save_result(
+        db,
+        "equipment.model_review",
+        key,
+        body,
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
 
 
 @router.get("/equipment/{equipment_id}/history", response_model=EquipmentHistoryOut)

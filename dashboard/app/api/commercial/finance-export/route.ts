@@ -5,7 +5,10 @@ import {
   privateFileHeaders,
   upstreamErrorResponse,
 } from "@/infrastructure/bff-proxy";
-import { buildFinanceExportQuery } from "@/lib/finance-export";
+import {
+  buildFinanceExportQuery,
+  financeExportWindowError,
+} from "@/lib/finance-export";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +28,22 @@ export async function GET(request: Request) {
     return deniedResponse("Forbidden", 403);
   }
   const params = new URL(request.url).searchParams;
+  const from = params.get("from");
+  const to = params.get("to");
+  const windowError = financeExportWindowError(from, to);
+  if (windowError) {
+    // RM-029: never forward an invalid/reversed/half-invalid window (the old
+    // helper silently dropped the bad bound and widened the export).
+    return new Response(windowError, {
+      status: 400,
+      headers: privateFileHeaders({
+        "Content-Type": "text/plain; charset=utf-8",
+      }),
+    });
+  }
   const query = buildFinanceExportQuery({
-    from: params.get("from"),
-    to: params.get("to"),
+    from,
+    to,
     format: params.get("format"),
   });
   try {

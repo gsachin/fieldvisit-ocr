@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from app.api import idempotency
 from app.api.deps import (
     ClientAuth,
-    require_actor,
     require_approver,
+    require_centre_read,
     require_client,
     resolve_actor,
 )
@@ -39,7 +39,7 @@ router = APIRouter(prefix="/centres", tags=["centres"])
 def match_centres(
     payload: MatchRequest,
     request: Request,
-    _auth: ClientAuth = Depends(require_actor),
+    _auth: ClientAuth = Depends(require_centre_read),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -92,7 +92,7 @@ def create_proposal(
 
 @router.get("", response_model=CentreList)
 def list_centres(
-    _auth: ClientAuth = Depends(require_actor),
+    _auth: ClientAuth = Depends(require_centre_read),
     db: Session = Depends(get_db),
     q: str | None = Query(default=None, max_length=200),
     district: str | None = Query(default=None, max_length=120),
@@ -125,7 +125,7 @@ def list_centres(
 @router.get("/{centre_id}", response_model=CentreOut)
 def get_centre(
     centre_id: uuid.UUID,
-    _auth: ClientAuth = Depends(require_actor),
+    _auth: ClientAuth = Depends(require_centre_read),
     db: Session = Depends(get_db),
 ):
     centre = centre_service.get_centre(db, centre_id)
@@ -253,7 +253,7 @@ def verify_contact(
 )
 def get_contact_verification(
     centre_id: uuid.UUID,
-    _auth: ClientAuth = Depends(require_actor),
+    _auth: ClientAuth = Depends(require_centre_read),
     db: Session = Depends(get_db),
 ):
     centre = centre_service.get_centre(db, centre_id)

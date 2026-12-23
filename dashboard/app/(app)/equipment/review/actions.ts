@@ -27,12 +27,18 @@ export async function reviewModelAction(formData: FormData) {
       `/equipment/review?error=${encodeURIComponent("Choose a catalogue model to link.")}`,
     );
   }
+  if (decision === "reject" && !note) {
+    redirect(
+      `/equipment/review?error=${encodeURIComponent("Add a note explaining why the printed model text is rejected.")}`,
+    );
+  }
 
   try {
     await apiPost<Equipment>(
       `/v1/equipment/${equipmentId}/model-review`,
       { decision, model_id: modelId, note },
       session.phone,
+      crypto.randomUUID(),
     );
   } catch (error) {
     const message =

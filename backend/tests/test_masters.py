@@ -378,7 +378,11 @@ def test_review_links_free_text_to_a_catalogue_model(client, headers, approved_c
             "model_id": model["id"],
             "note": "Matched on the nameplate photo.",
         },
-        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+        headers={
+            **headers,
+            "X-Actor-Phone": ADMIN_PHONE,
+            "Idempotency-Key": "eq-ft-2-review",
+        },
     )
     assert response.status_code == 200, response.text
     equipment = response.json()
@@ -409,7 +413,11 @@ def test_review_can_approve_or_reject_the_free_text(client, headers, approved_ce
     approved = client.post(
         f"/v1/equipment/{approved_row['id']}/model-review",
         json={"decision": "approve_text"},
-        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+        headers={
+            **headers,
+            "X-Actor-Phone": ADMIN_PHONE,
+            "Idempotency-Key": "eq-ft-3-review",
+        },
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["model_review_state"] == "approved"
@@ -425,11 +433,173 @@ def test_review_can_approve_or_reject_the_free_text(client, headers, approved_ce
     rejected = client.post(
         f"/v1/equipment/{rejected_row['id']}/model-review",
         json={"decision": "reject", "note": "Not an Anita model."},
-        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+        headers={
+            **headers,
+            "X-Actor-Phone": ADMIN_PHONE,
+            "Idempotency-Key": "eq-ft-4-review",
+        },
     )
     assert rejected.status_code == 200, rejected.text
     assert rejected.json()["model_review_state"] == "rejected"
     assert rejected.json()["model_review_note"] == "Not an Anita model."
+
+
+def test_second_model_review_returns_conflict_without_overwrite(
+    client, headers, approved_centre
+):
+    created = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-7",
+        key="eq-ft-7",
+    ).json()
+    first = client.post(
+        f"/v1/equipment/{created['id']}/model-review",
+        json={"decision": "approve_text", "note": "Nameplate checked."},
+        headers={
+            **headers,
+            "X-Actor-Phone": ADMIN_PHONE,
+            "Idempotency-Key": "eq-ft-7-review-1",
+        },
+    )
+    assert first.status_code == 200, first.text
+    reviewed_at = first.json()["model_reviewed_at"]
+    reviewed_by = first.json()["model_reviewed_by"]
+
+    second = client.post(
+        f"/v1/equipment/{created['id']}/model-review",
+        json={"decision": "reject", "note": "Trying to overwrite."},
+        headers={
+            **headers,
+            "X-Actor-Phone": ADMIN_PHONE,
+            "Idempotency-Key": "eq-ft-7-review-2",
+        },
+    )
+    assert second.status_code == 409, second.text
+    assert second.json()["code"] == "EQUIPMENT_REVIEW_ALREADY_DECIDED"
+
+    current = client.get(f"/v1/equipment/{created['id']}", headers=headers)
+    assert current.status_code == 200, current.text
+    body = current.json()
+    assert body["model_review_state"] == "approved"
+    assert body["model_review_note"] == "Nameplate checked."
+    assert body["model_reviewed_by"] == reviewed_by
+    assert body["model_reviewed_at"] == reviewed_at
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        reviews = [
+            row
+            for row in db.scalars(select(AuditLog)).all()
+            if row.action == "equipment.model_reviewed"
+            and str(row.entity_id) == created["id"]
+        ]
+    assert len(reviews) == 1
+
+
+def test_model_review_reject_requires_a_note(client, headers, approved_centre):
+    created = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-8",
+        key="eq-ft-8",
+    ).json()
+    for index, note in enumerate((None, "   ")):
+        response = client.post(
+            f"/v1/equipment/{created['id']}/model-review",
+            json={"decision": "reject", "note": note},
+            headers={
+                **headers,
+                "X-Actor-Phone": ADMIN_PHONE,
+                "Idempotency-Key": f"eq-ft-8-blank-{index}",
+            },
+        )
+        assert response.status_code == 422, response.text
+        assert response.json()["code"] == "VALIDATION_FAILED"
+
+    pending = client.get(f"/v1/equipment/{created['id']}", headers=headers).json()
+    assert pending["model_review_state"] == "pending"
+    assert pending["model_reviewed_by"] is None
+    assert pending["model_reviewed_at"] is None
+
+
+def test_model_review_idempotent_replay_and_conflict(
+    client, headers, approved_centre
+):
+    created = _save_free_text_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        serial="AMS-FT-9",
+        key="eq-ft-9",
+    ).json()
+    json_body = {"decision": "approve_text", "note": "Looks right."}
+    request_headers = {
+        **headers,
+        "X-Actor-Phone": ADMIN_PHONE,
+        "Idempotency-Key": "eq-ft-9-review",
+    }
+    first = client.post(
+        f"/v1/equipment/{created['id']}/model-review",
+        json=json_body,
+        headers=request_headers,
+    )
+    assert first.status_code == 200, first.text
+
+    replay = client.post(
+        f"/v1/equipment/{created['id']}/model-review",
+        json=json_body,
+        headers=request_headers,
+    )
+    assert replay.status_code == 200, replay.text
+    assert replay.headers.get("Idempotent-Replay") == "true"
+    assert replay.json()["model_review_state"] == "approved"
+
+    conflict = client.post(
+        f"/v1/equipment/{created['id']}/model-review",
+        json={"decision": "reject", "note": "Different body."},
+        headers=request_headers,
+    )
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["code"] == "IDEMPOTENCY_CONFLICT"
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        reviews = [
+            row
+            for row in db.scalars(select(AuditLog)).all()
+            if row.action == "equipment.model_reviewed"
+            and str(row.entity_id) == created["id"]
+        ]
+    assert len(reviews) == 1
+
+
+def test_catalogued_model_review_is_rejected_as_already_decided(
+    client, headers, approved_centre
+):
+    model = _create_model(client, headers)
+    created = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        key="eq-ft-10",
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["model_review_state"] == "not_required"
+    response = client.post(
+        f"/v1/equipment/{created.json()['id']}/model-review",
+        json={"decision": "approve_text"},
+        headers={
+            **headers,
+            "X-Actor-Phone": ADMIN_PHONE,
+            "Idempotency-Key": "eq-ft-10-review",
+        },
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "EQUIPMENT_REVIEW_ALREADY_DECIDED"
 
 
 def test_review_requires_a_master_data_role(

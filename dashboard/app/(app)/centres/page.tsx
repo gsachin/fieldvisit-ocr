@@ -3,7 +3,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiGet } from "@/infrastructure/api";
-import { INTERNAL_ROLES, requireRole } from "@/infrastructure/auth";
+import { CENTRE_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
 import type { CentreList } from "@/domain/types";
 
@@ -14,7 +14,7 @@ export default async function CentresPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const session = await requireRole(INTERNAL_ROLES);
+  const session = await requireRole(CENTRE_ROLES);
   const { q } = await searchParams;
   const query = (q ?? "").trim();
   const suffix = query ? `&q=${encodeURIComponent(query)}` : "";

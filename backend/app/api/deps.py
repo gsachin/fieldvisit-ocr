@@ -61,6 +61,14 @@ INTERNAL_ROLES = APPROVER_ROLES | TICKET_APPROVER_ROLES | {
     RoleCode.WEBSITE_ADMIN.value,
 }
 
+# MDA-263 / MDA-269 / BRD v1.0 §2.3 Centre master matrix: approvers (manager
+# read, master-data/system-admin yes), inventory read, and the Android field
+# app (field_visitor). Website admin has NO centre master access — catalogue
+# publication only. Mirrors dashboard CENTRE_ROLES plus field_visitor.
+CENTRE_READ_ROLES = APPROVER_ROLES | INVENTORY_ROLES | {
+    RoleCode.FIELD_VISITOR.value,
+}
+
 # Machine-only endpoints (identity register/resolve) require a service
 # credential. Workload tokens must carry this explicit scope claim; the local
 # dev service key is only enabled outside production (config guard).
@@ -457,6 +465,10 @@ require_finance_reader = require_roles(
 )
 require_system_admin = require_roles(
     SYSTEM_ADMIN_ROLES, "This action requires the system-admin role."
+)
+require_centre_read = require_roles(
+    CENTRE_READ_ROLES,
+    "This action requires a role that may view the centre master.",
 )
 
 

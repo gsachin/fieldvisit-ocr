@@ -11,14 +11,47 @@ export function isIsoDate(value: string | null | undefined): value is string {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+export class FinanceExportWindowError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "FinanceExportWindowError";
+  }
+}
+
+/**
+ * Validate the handoff window. Blank bounds mean "unbounded"; any non-blank
+ * bound must be a real ISO calendar date and From must not be after To.
+ * Returns a user-facing message, or null when the window is valid.
+ */
+export function financeExportWindowError(
+  from?: string | null,
+  to?: string | null,
+): string | null {
+  const fromRaw = from ?? "";
+  const toRaw = to ?? "";
+  if (fromRaw && !isIsoDate(fromRaw)) return "Enter a valid From date.";
+  if (toRaw && !isIsoDate(toRaw)) return "Enter a valid To date.";
+  if (fromRaw && toRaw && fromRaw > toRaw) return "From must be on or before To.";
+  return null;
+}
+
+/**
+ * Build the allow-listed export query. Strict: an invalid, reversed or
+ * half-invalid window throws instead of silently dropping the bound (which
+ * previously widened the export to all dates — RM-029).
+ */
 export function buildFinanceExportQuery(input: {
   from?: string | null;
   to?: string | null;
   format?: string | null;
 }): string {
+  const from = input.from ?? "";
+  const to = input.to ?? "";
+  const error = financeExportWindowError(from, to);
+  if (error) throw new FinanceExportWindowError(error);
   const query = new URLSearchParams();
-  if (isIsoDate(input.from)) query.set("from", input.from);
-  if (isIsoDate(input.to)) query.set("to", input.to);
+  if (from) query.set("from", from);
+  if (to) query.set("to", to);
   query.set("format", input.format === "csv" ? "csv" : "json");
   return query.toString();
 }

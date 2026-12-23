@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-from app.db.models import CommercialOutboxEvent, PartsRelease
+from app.db.models import ApprovalDecision, AuditLog, CommercialOutboxEvent, PartsRelease
 from app.services import auth as auth_service
 from app.services.commercial import dispatch_pending_commercial_events
 from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD
@@ -519,3 +519,190 @@ def test_commercial_outbox_recorded_and_gated_dispatch(
         db.refresh(event)
         assert event.status == "published"
         assert event.published_at is not None
+
+
+def test_multi_step_rejection_cancels_sibling_steps_and_hides_from_inbox(
+    client, headers, approved_centre, mobile_headers, register_user
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    _, manager_headers = _user_headers(
+        client, register_user, MANAGER_PHONE, "Mgr", "slice-c-multi-mgr", ["reporting_manager"]
+    )
+    _make_rule(client, headers, role="reporting_manager", sequence=1, key="multi-rule-1")
+    _make_rule(
+        client,
+        headers,
+        role="master_data_admin",
+        sequence=2,
+        key="multi-rule-2",
+        threshold_type="total_paise_gte",
+        threshold_value=1,
+    )
+    _, _, quote_id = _draft_quote(
+        client, headers, approved_centre, mobile_headers, key="multi"
+    )
+
+    issued = _issue(client, quote_id, mobile_headers, "multi-issue-1")
+    assert issued.status_code == 200, issued.text
+    assert issued.json()["status"] == "pending_approval"
+    chain = _chain(client, quote_id, mobile_headers)
+    first_id, second_id = chain["items"][0]["id"], chain["items"][1]["id"]
+
+    inbox_manager = client.get("/v1/commercial/approval-inbox", headers=manager_headers)
+    assert inbox_manager.status_code == 200, inbox_manager.text
+    assert [item["id"] for item in inbox_manager.json()["items"]] == [first_id]
+    inbox_admin = client.get(
+        "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
+    )
+    assert inbox_admin.status_code == 200, inbox_admin.text
+    assert [item["id"] for item in inbox_admin.json()["items"]] == []
+
+    rejected = client.post(
+        f"/v1/approval-decisions/{first_id}/decision",
+        json={"decision": "rejected", "reason": "Discount too high."},
+        headers={**manager_headers, "Idempotency-Key": "multi-reject-1"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "rejected"
+
+    after = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
+    assert after.json()["status"] == "draft"
+    chain_after = _chain(client, quote_id, mobile_headers)
+    assert chain_after["entity_status"] == "draft"
+    statuses = {item["id"]: item["status"] for item in chain_after["items"]}
+    assert statuses == {first_id: "rejected", second_id: "cancelled"}
+    cancelled_item = next(i for i in chain_after["items"] if i["id"] == second_id)
+    assert "rejected at step 1" in (cancelled_item["reason"] or "")
+
+    # Neither the remaining sibling nor any stale row is actionable.
+    inbox_manager = client.get("/v1/commercial/approval-inbox", headers=manager_headers)
+    assert [item["id"] for item in inbox_manager.json()["items"]] == []
+    inbox_admin = client.get(
+        "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
+    )
+    assert [item["id"] for item in inbox_admin.json()["items"]] == []
+    orphan = client.post(
+        f"/v1/approval-decisions/{second_id}/decision",
+        json={"decision": "approved"},
+        headers={**_admin_headers(headers), "Idempotency-Key": "multi-orphan-approve"},
+    )
+    assert orphan.status_code == 409, orphan.text
+    assert orphan.json()["code"] == "APPROVAL_ALREADY_DECIDED"
+    still_draft = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
+    assert still_draft.json()["status"] == "draft"
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        cancelled_row = db.get(ApprovalDecision, uuid.UUID(second_id))
+        assert cancelled_row is not None
+        assert cancelled_row.status == "cancelled"
+        cancel_audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "approval.cancelled",
+                AuditLog.entity_id == uuid.UUID(second_id),
+            )
+        )
+        assert cancel_audit is not None
+
+    # Re-submission opens batch 2; only its fresh pending steps are actionable.
+    reissued = _issue(client, quote_id, mobile_headers, "multi-issue-2")
+    assert reissued.status_code == 200, reissued.text
+    assert reissued.json()["status"] == "pending_approval"
+    chain2 = _chain(client, quote_id, mobile_headers)
+    assert chain2["batch"] == 2
+    assert [i["status"] for i in chain2["items"]] == ["pending", "pending"]
+    assert {i["id"] for i in chain2["items"]}.isdisjoint({first_id, second_id})
+
+    inbox_manager = client.get("/v1/commercial/approval-inbox", headers=manager_headers)
+    assert [item["id"] for item in inbox_manager.json()["items"]] == [
+        chain2["items"][0]["id"]
+    ]
+    inbox_admin = client.get(
+        "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
+    )
+    assert [item["id"] for item in inbox_admin.json()["items"]] == []
+
+    step1 = client.post(
+        f"/v1/approval-decisions/{chain2['items'][0]['id']}/decision",
+        json={"decision": "approved"},
+        headers={**manager_headers, "Idempotency-Key": "multi-b2-step1"},
+    )
+    assert step1.status_code == 200, step1.text
+    inbox_admin = client.get(
+        "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
+    )
+    assert [item["id"] for item in inbox_admin.json()["items"]] == [
+        chain2["items"][1]["id"]
+    ]
+    step2 = client.post(
+        f"/v1/approval-decisions/{chain2['items'][1]['id']}/decision",
+        json={"decision": "approved"},
+        headers={**_admin_headers(headers), "Idempotency-Key": "multi-b2-step2"},
+    )
+    assert step2.status_code == 200, step2.text
+    final = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
+    assert final.json()["status"] == "issued"
+
+
+def test_reissue_cancels_leftover_pending_rows_from_previous_batch(
+    client, headers, approved_centre, mobile_headers, register_user
+):
+    _configure_seller(client)
+    _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
+    _, manager_headers = _user_headers(
+        client, register_user, MANAGER_PHONE, "Mgr", "slice-c-stale-mgr", ["reporting_manager"]
+    )
+    _make_rule(client, headers, role="reporting_manager", sequence=1, key="stale-rule-1")
+    _make_rule(
+        client,
+        headers,
+        role="master_data_admin",
+        sequence=2,
+        key="stale-rule-2",
+        threshold_type="total_paise_gte",
+        threshold_value=1,
+    )
+    _, _, quote_id = _draft_quote(
+        client, headers, approved_centre, mobile_headers, key="stale"
+    )
+    assert _issue(client, quote_id, mobile_headers, "stale-issue-1").status_code == 200
+    chain = _chain(client, quote_id, mobile_headers)
+    first_id, second_id = chain["items"][0]["id"], chain["items"][1]["id"]
+    rejected = client.post(
+        f"/v1/approval-decisions/{first_id}/decision",
+        json={"decision": "rejected", "reason": "Not acceptable."},
+        headers={**manager_headers, "Idempotency-Key": "stale-reject"},
+    )
+    assert rejected.status_code == 200, rejected.text
+
+    # Simulate a legacy stale pending row left behind by the pre-fix flow.
+    factory = client.app.state.session_factory
+    with factory() as db:
+        stale = db.get(ApprovalDecision, uuid.UUID(second_id))
+        assert stale is not None
+        stale.status = "pending"
+        stale.reason = None
+        stale.decided_at = None
+        db.commit()
+
+    reissued = _issue(client, quote_id, mobile_headers, "stale-issue-2")
+    assert reissued.status_code == 200, reissued.text
+    assert reissued.json()["status"] == "pending_approval"
+
+    with factory() as db:
+        stale = db.get(ApprovalDecision, uuid.UUID(second_id))
+        assert stale is not None
+        assert stale.status == "cancelled"
+        assert "superseded" in (stale.reason or "")
+    inbox_admin = client.get(
+        "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
+    )
+    assert all(item["id"] != second_id for item in inbox_admin.json()["items"])
+    orphan = client.post(
+        f"/v1/approval-decisions/{second_id}/decision",
+        json={"decision": "approved"},
+        headers={**_admin_headers(headers), "Idempotency-Key": "stale-orphan"},
+    )
+    assert orphan.status_code == 409, orphan.text
+    assert orphan.json()["code"] == "APPROVAL_ALREADY_DECIDED"

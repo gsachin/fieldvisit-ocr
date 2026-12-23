@@ -719,6 +719,72 @@ def _create_pending_decisions(db: Session, entity_type: str, entity_id: uuid.UUI
     return rows
 
 
+def _cancel_pending_decisions(
+    db: Session,
+    rows: list[ApprovalDecision],
+    *,
+    actor_user_id: uuid.UUID | None,
+    reason: str,
+    request_id: str | None = None,
+    exclude_id: uuid.UUID | None = None,
+) -> int:
+    """Cancel still-pending steps so they can never be decided (RM-044).
+
+    Used when one step rejects the chain (sibling steps) and when a new
+    submission opens a fresh batch (leftover steps from an older batch). The
+    cancelled row is terminal, retains the reason and is audited.
+    """
+
+    cancelled = 0
+    for item in rows:
+        if item.status != "pending":
+            continue
+        if exclude_id is not None and item.id == exclude_id:
+            continue
+        item.status = "cancelled"
+        item.reason = reason
+        item.decided_at = _now()
+        db.flush()
+        audit.record(
+            db,
+            entity="approval_decision",
+            entity_id=item.id,
+            action="approval.cancelled",
+            actor_user_id=actor_user_id,
+            after={**serialize_approval_decision(item), "cancel_reason": reason},
+            request_id=request_id,
+        )
+        cancelled += 1
+    return cancelled
+
+
+def _cancel_stale_pending_decisions(
+    db: Session,
+    entity_type: str,
+    entity_id: uuid.UUID,
+    *,
+    actor_user_id: uuid.UUID | None,
+    reason: str,
+    request_id: str | None = None,
+) -> int:
+    rows = list(
+        db.scalars(
+            select(ApprovalDecision).where(
+                ApprovalDecision.entity_type == entity_type,
+                ApprovalDecision.entity_id == entity_id,
+                ApprovalDecision.status == "pending",
+            )
+        ).all()
+    )
+    return _cancel_pending_decisions(
+        db,
+        rows,
+        actor_user_id=actor_user_id,
+        reason=reason,
+        request_id=request_id,
+    )
+
+
 def serialize_approval_decision(row: ApprovalDecision) -> dict[str, Any]:
     return {
         "id": row.id,
@@ -897,6 +963,23 @@ def decide_approval(
             allowed_actions=["view_approvals"],
         )
     entity = _lock_entity(db, row.entity_type, row.entity_id)
+    # RM-044: a pending row from a rejected/stale chain or an older batch must
+    # never be actionable. Current chains only exist while the entity itself
+    # is pending approval and the row belongs to the latest batch.
+    latest_batch = db.scalar(
+        select(func.max(ApprovalDecision.batch)).where(
+            ApprovalDecision.entity_type == row.entity_type,
+            ApprovalDecision.entity_id == row.entity_id,
+        )
+    )
+    if getattr(entity, "status", None) != "pending_approval" or (
+        latest_batch is not None and int(latest_batch) != int(row.batch)
+    ):
+        raise conflict(
+            "APPROVAL_ALREADY_DECIDED",
+            "This approval step is no longer active.",
+            allowed_actions=["view_approvals"],
+        )
     earlier_pending = db.scalar(
         select(ApprovalDecision.id).where(
             ApprovalDecision.entity_type == row.entity_type,
@@ -963,6 +1046,17 @@ def decide_approval(
         ).all()
     )
     if decision == "rejected":
+        cancelled_steps = _cancel_pending_decisions(
+            db,
+            batch_rows,
+            actor_user_id=actor.id,
+            reason=(
+                "Cancelled: approval chain rejected at step "
+                f"{row.sequence_no}."
+            ),
+            request_id=request_id,
+            exclude_id=row.id,
+        )
         entity.status = "draft"
         db.flush()
         audit.record(
@@ -971,7 +1065,11 @@ def decide_approval(
             entity_id=entity.id,
             action=f"{row.entity_type}.approval_rejected",
             actor_user_id=actor.id,
-            after={"status": "draft", "batch": row.batch},
+            after={
+                "status": "draft",
+                "batch": row.batch,
+                "cancelled_steps": cancelled_steps,
+            },
             request_id=request_id,
         )
     elif all(item.status == "approved" for item in batch_rows):
@@ -1125,6 +1223,14 @@ def issue_quotation(
         "discount_bp_gte": (result["discount_paise"] * 10000 // gross) if gross else 0,
         "value_paise_gte": result["total_paise"],
     }
+    _cancel_stale_pending_decisions(
+        db,
+        "quotation",
+        quotation.id,
+        actor_user_id=actor.id,
+        reason="Cancelled: superseded by a new approval submission.",
+        request_id=request_id,
+    )
     rules = _matched_rules(db, "quotation", metrics)
     if rules:
         quotation.status = "pending_approval"
@@ -1617,6 +1723,14 @@ def approve_purchase_order(
         "discount_bp_gte": 0,
         "value_paise_gte": po.value_paise,
     }
+    _cancel_stale_pending_decisions(
+        db,
+        "purchase_order",
+        po.id,
+        actor_user_id=actor.id,
+        reason="Cancelled: superseded by a new approval submission.",
+        request_id=request_id,
+    )
     rules = _matched_rules(db, "purchase_order", metrics)
     if rules:
         po.status = "pending_approval"
@@ -2785,6 +2899,18 @@ def list_approval_inbox(
         )
         .correlate(ApprovalDecision)
     )
+    # RM-044: only pending steps of the latest batch whose entity is still
+    # pending_approval are actionable; cancelled/older-batch rows never show.
+    latest_row = aliased(ApprovalDecision)
+    latest_batch = (
+        select(func.max(latest_row.batch))
+        .where(
+            latest_row.entity_type == ApprovalDecision.entity_type,
+            latest_row.entity_id == ApprovalDecision.entity_id,
+        )
+        .correlate(ApprovalDecision)
+        .scalar_subquery()
+    )
 
     stmt = (
         select(ApprovalDecision, Quotation, PurchaseOrder, PoQuotation, Ticket, Centre)
@@ -2812,6 +2938,19 @@ def list_approval_inbox(
             Centre.id == func.coalesce(Quotation.centre_id, PoQuotation.centre_id),
         )
         .where(ApprovalDecision.status == "pending")
+        .where(ApprovalDecision.batch == latest_batch)
+        .where(
+            or_(
+                and_(
+                    ApprovalDecision.entity_type == "quotation",
+                    Quotation.status == "pending_approval",
+                ),
+                and_(
+                    ApprovalDecision.entity_type == "purchase_order",
+                    PurchaseOrder.status == "pending_approval",
+                ),
+            )
+        )
         .where(~earlier_pending)
         .order_by(ApprovalDecision.created_at.asc(), ApprovalDecision.id.asc())
     )

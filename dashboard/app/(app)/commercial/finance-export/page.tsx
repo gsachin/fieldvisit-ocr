@@ -7,9 +7,9 @@ import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
 import {
   buildFinanceExportQuery,
+  financeExportWindowError,
   formatAgeSeconds,
   formatPaise,
-  isIsoDate,
 } from "@/lib/finance-export";
 import type {
   CommercialOutboxReport,
@@ -35,14 +35,7 @@ export default async function FinanceExportPage({
   const toRaw = params.to ?? "";
   const hasWindow = Boolean(fromRaw || toRaw);
 
-  let windowError: string | null = null;
-  if (fromRaw && !isIsoDate(fromRaw)) {
-    windowError = "Enter a valid From date.";
-  } else if (toRaw && !isIsoDate(toRaw)) {
-    windowError = "Enter a valid To date.";
-  } else if (fromRaw && toRaw && fromRaw > toRaw) {
-    windowError = "From must be on or before To.";
-  }
+  const windowError = financeExportWindowError(fromRaw, toRaw);
 
   let summary: FinanceExport | null = null;
   let summaryError: string | null = null;
@@ -124,20 +117,45 @@ export default async function FinanceExportPage({
             <input id="export-to" name="to" type="date" defaultValue={toRaw} />
           </div>
           <p className="field-hint">
-            Leave both blank to export all dates. The end date covers the
-            whole day. Each preview and download is recorded in the audit
-            log.
+            Scope: <strong>{hasWindow ? "Selected window" : "All dates"}</strong>
+            . This is a company-wide export covering every centre, intended
+            for the finance handoff. Leave both dates blank to export all
+            dates; the end date covers the whole day. Each preview and
+            download is recorded in the audit log.
           </p>
           <div className="queue-toolbar">
             <button className="btn" type="submit">
-              Show counts
+              Preview counts
             </button>
-            <a className="btn btn-primary" href={downloadHref("csv")}>
-              Download CSV
-            </a>
-            <a className="btn" href={downloadHref("json")}>
-              Download JSON
-            </a>
+            {windowError ? (
+              <>
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                >
+                  Download CSV
+                </button>
+                <button
+                  className="btn"
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                >
+                  Download JSON
+                </button>
+              </>
+            ) : (
+              <>
+                <a className="btn btn-primary" href={downloadHref("csv")}>
+                  Download CSV
+                </a>
+                <a className="btn" href={downloadHref("json")}>
+                  Download JSON
+                </a>
+              </>
+            )}
           </div>
         </form>
       </Panel>

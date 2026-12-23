@@ -1,0 +1,105 @@
+# QA remediation progress — Wave 1A / Batch 1
+
+**Prepared:** 2026-12-24
+**Branch:** `manual-qa-fix` (working tree; changes are **not committed**)
+**Source plan:** [`remediation-plan.md`](./remediation-plan.md) §3.1 (Wave 1A)
+
+Scope of this batch: the 10 Wave 1A P0 items (RM-018, RM-019, RM-021, IU-040,
+IU-048, MDA-299, RM-044, RM-029, MDA-263, MDA-269). The review-only restriction
+was lifted for implementation at the user's direction. No historical review
+records (`review_results.jsonl`, workbook copy) were edited.
+
+## 1. Status
+
+| Bug | Status | Summary |
+|---|---|---|
+| RM-018 | Fixed | `locked_change_request_stmt` defers the joined `centre` relationship and locks only `centre_change_requests` (`populate_existing` refresh). SQL-compile regression test added. PostgreSQL runtime test added (skips without a PG URL). |
+| RM-019 | Harness added | `backend/tests/test_centres_postgres.py` runs against `TEST_POSTGRES_DATABASE_URL` (disposable schema per test); CI `backend-tests` job now starts `postgres:16-alpine` and sets the variable. |
+| RM-021 | Post-fix assertions added | PostgreSQL tests assert single centre/address/audit rows + notification, replay idempotency, blank return note 422, return/reject paths, concurrent one-success/one-409. Runtime execution still needs a PostgreSQL run (see §4). |
+| IU-040 | Fixed (backend) | `create_stock_transfer` validates requested quantity per `(material, condition)` bucket under the existing locks and rejects with `TRANSFER_SOURCE_INSUFFICIENT` (condition-specific message); `_apply_balance_delta` refuses to drive a transfer condition bucket negative. Tests added for the 50 new + 2 used scenario and the new-bucket case. |
+| IU-048 | Backend prong fixed; UI prong deferred | Backend condition-bucket enforcement is the shared root (IU-040). Transfer-wizard preview/bucket figures/blocking state/allowed-action UI remain Wave 2 per the plan (§4.2). |
+| MDA-299 | Fixed | Equipment row lock, pending-state guard (`409 EQUIPMENT_REVIEW_ALREADY_DECIDED`), reject note required server-side and in the dashboard action/form, `Idempotency-Key` claim/replay with same-key/different-body conflict. Tests added. |
+| RM-044 | Fixed | Rejection cancels sibling pending steps; reissue cancels leftover pending rows from older batches; inbox/decide only accept the latest batch while the entity is `pending_approval`; cancellation audited. Multi-step + stale-row tests added. |
+| RM-029 | Fixed | Strict shared date-window validation (`financeExportWindowError` / throwing `buildFinanceExportQuery`); page disables downloads and shows scope/audience; proxy returns 400 without calling the backend; tests updated. |
+| MDA-263 | Fixed | Dashboard `CENTRE_ROLES` excludes `website_admin` (nav/route/pages/submissions unchanged); backend `CENTRE_READ_ROLES` gates centre list/detail/match/contact-verification GET (website admin denied, field app/approvers/inventory retained). Tests added. |
+| MDA-269 | Fixed (duplicate) | Same change as MDA-263; closed together. |
+
+## 2. Files changed
+
+Backend:
+- `backend/app/services/centres.py` — RM-018 scoped lock (`locked_change_request_stmt`).
+- `backend/app/services/inventory.py` — IU-040 per-condition validation + bucket floor (and `stock_state_at_location(..., include_conditions=True)`).
+- `backend/app/services/masters.py`, `backend/app/api/v1/masters.py` — MDA-299 lock/state guard/reject note/idempotency.
+- `backend/app/services/commercial.py` — RM-044 cancellation/latest-batch/entity-status guards.
+- `backend/app/api/deps.py`, `backend/app/api/v1/centres.py` — MDA-263/269 `CENTRE_READ_ROLES` / `require_centre_read`.
+- Tests: `backend/tests/test_centres_postgres.py` (new), `backend/tests/test_centre_roles.py` (new), `backend/tests/test_mw19_stock_transfers.py` (+2 condition-bucket tests), `backend/tests/test_masters.py` (+4 review tests and idempotency keys on existing review calls), `backend/tests/test_commercial_slice_c.py` (+2 multi-step/stale-batch tests).
+
+Dashboard:
+- `dashboard/lib/finance-export.ts`, `dashboard/lib/finance-export.test.ts`, `dashboard/app/(app)/commercial/finance-export/page.tsx`, `dashboard/app/api/commercial/finance-export/route.ts` — RM-029.
+- `dashboard/domain/access.ts`, `dashboard/domain/access.test.ts`, `dashboard/infrastructure/auth.ts`, `dashboard/infrastructure/dashboard-guards.test.ts`, `dashboard/app/(app)/centres/page.tsx`, `dashboard/app/(app)/centres/[id]/page.tsx` — MDA-263/269 `CENTRE_ROLES`.
+- `dashboard/app/(app)/equipment/review/actions.ts`, `dashboard/components/ModelReviewForm.tsx` — MDA-299 dashboard reject-note validation and idempotency key.
+
+CI:
+- `.github/workflows/architecture.yml` — backend-tests job PostgreSQL service + `TEST_POSTGRES_DATABASE_URL` (RM-019).
+
+## 3. Test evidence
+
+Targeted runs (local, Windows, backend `.venv` / dashboard Node):
+- `pytest tests/test_centres_postgres.py tests/test_centres.py tests/test_medium_low_defects.py -q` → passed; PG tests skipped (no URL).
+- `pytest tests/test_mw19_stock_transfers.py -q` → 10 passed (includes new IU-040 tests).
+- `pytest tests/test_masters.py -q` → 21 passed.
+- `pytest tests/test_commercial_slice_c.py tests/test_approval_inbox.py tests/test_commercial_quotations.py -q` → 22 passed.
+- `pytest tests/test_centre_roles.py tests/test_centres.py tests/test_centre_contact_verification.py tests/test_matching.py -q` → 24 passed.
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run test` (206 passed), `npm run build` → passed; `npx vitest run lib/finance-export.test.ts` → 9 passed.
+- Root checks: OpenAPI contract PASSED, architecture boundaries PASSED, route authorization matrix PASSED (164 routes), generated service OpenAPI current, contract parity OK.
+- Pre-existing failures unchanged: `check_api_contract_registry.py` (`source.sha256` vs `docs/openapi.json`, recorded in the review baseline); `check_pii.py --all` reports 7 pre-existing GSTIN findings in `test_mw11_audit_history.py` / `test_mw14_audit_viewer_export.py` (none in changed files).
+
+Full backend suite: see §5 (recorded on completion).
+
+## 4. Environment-limited items (not claimed as runtime-verified)
+
+- **PostgreSQL (RM-018/RM-019/RM-021):** no local PostgreSQL server or running Docker
+  daemon was available, so the PostgreSQL integration tests were **skipped**
+  locally. The SQL-compile regression test runs and passes on every backend test
+  run. Run the PostgreSQL tests with:
+  `TEST_POSTGRES_DATABASE_URL=postgresql+psycopg://<user>:<pass>@<host>:5432/<testdb>`
+  (each test creates and drops its own schema; do not point at production). The
+  CI backend-tests job now provisions `postgres:16-alpine` for this.
+- **IU-040 data audit:** QA/prod databases were not available; the read-only
+  check for existing negative `used_quantity` rows and the PostgreSQL
+  concurrency verification remain to be run against a real database.
+- **IU-048 UI:** preview always rendered/missing-row 0, New/Used bucket figures,
+  blocking shortfall, `allowed_actions` links and per-line totals are Wave 2
+  work (§4.2 of the plan), not done in this batch.
+- **RM-029 extras not done:** date presets/side-by-side layout, all-dates export
+  confirmation, and moving/relabelling the Commercial outbox admin panel were
+  listed in the plan's fix description but are UX follow-ups; the P0 acceptance
+  (invalid/reversed/half-invalid windows export nothing) is implemented and tested.
+- **MDA-263 no-BRD-delta confirmation:** implemented per approved BRD v1.0 §2.3
+  and control book §3.3 (Website: no centre master; catalogue publication only).
+  No BRD delta granting website_admin centre access was found. Centre creation
+  routes (proposals/change-requests) remain ungated per pending decision
+  `d-iu-117`; website_admin still has no centre read access.
+
+## 5. Full backend suite
+
+Command: `backend/.venv/Scripts/python.exe -m pytest -q` (from `backend/`; started
+after all backend application changes, before the two final IU-040 test cases
+were appended to `test_mw19_stock_transfers.py`, which were then run separately
+— 10 passed).
+
+Result: **1 failed, 546 passed, 3 skipped** in 424.81s (3 skipped = the
+PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`).
+
+- Failure: `tests/test_reports.py::test_visit_report_filters_by_status_district_and_dates`
+  (`date_to=yesterday` returned the visit just created). This is an
+  environment/time-of-day flake unrelated to Wave 1A: the test computes
+  `date.today()` in local time (IST, 2026-12-24 01:xx) while the reports
+  service filters by UTC day boundaries (visit created 2026-12-23 ~19:45 UTC);
+  the UTC-vs-local report date boundary is the existing IU-132 finding. No file
+  changed in this batch touches reports, tickets or time handling. The 547
+  collected tests include the 9 new/expanded tests added in this batch
+  (`test_centres_postgres` 1 pass + 3 skip, `test_centre_roles` 2,
+  `test_masters` +4, `test_commercial_slice_c` +2).
+- Note: `pytest`'s non-zero exit was masked by the output pipe in the
+  background runner; the summary line above is the authoritative result.

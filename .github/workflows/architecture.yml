@@ -29,6 +29,25 @@ jobs:
   backend-tests:
     name: Backend tests
     runs-on: ubuntu-latest
+    services:
+      # RM-019: PostgreSQL is required for the change-request decision locking
+      # tests (SQLite ignores FOR UPDATE and cannot catch RM-018). Each test
+      # creates and drops its own schema in this disposable database.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: anita
+          POSTGRES_PASSWORD: anita_test_password
+          POSTGRES_DB: anita_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anita -d anita_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_POSTGRES_DATABASE_URL: postgresql+psycopg://anita:anita_test_password@localhost:5432/anita_test
     steps:
       - name: Check out
         uses: actions/checkout@v4

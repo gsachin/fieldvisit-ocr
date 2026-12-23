@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
 import { ApiError, apiGet } from "@/infrastructure/api";
-import { INTERNAL_ROLES, requireRole } from "@/infrastructure/auth";
+import { CENTRE_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, formatValue } from "@/lib/format";
 import type { Centre } from "@/domain/types";
 
@@ -16,7 +16,7 @@ export default async function CentrePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await requireRole(INTERNAL_ROLES);
+  const session = await requireRole(CENTRE_ROLES);
   const { id } = await params;
 
   let centre: Centre | null = null;

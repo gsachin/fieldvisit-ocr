@@ -69,6 +69,12 @@ export const INTERNAL_ROLES = [
   "website_admin",
 ];
 
+// MDA-263 / MDA-269 / BRD v1.0 §2.3 Centre master matrix: reporting_manager
+// (read), master_data_admin, inventory_user (read), system_admin. Website
+// admin has NO centre master access (catalogue publication only). Mirrors
+// backend CENTRE_READ_ROLES minus the field app role.
+export const CENTRE_ROLES = [...APPROVER_ROLES, "inventory_user"];
+
 export const ROLE_LABELS: Record<string, string> = {
   field_visitor: "Field visitor",
   reporting_manager: "Reporting manager",
@@ -115,7 +121,7 @@ export const NAV_LINKS: NavLink[] = [
     label: "Cycle counts",
     roles: INVENTORY_ROLES,
   },
-  { href: "/centres", label: "Centres", roles: INTERNAL_ROLES },
+  { href: "/centres", label: "Centres", roles: CENTRE_ROLES },
   { href: "/reports", label: "Reports", roles: REPORT_VIEW_ROLES },
   { href: "/notifications", label: "Notifications", roles: AUTHENTICATED_ROLES },
   { href: "/audit", label: "Audit", roles: AUDIT_ROLES },
@@ -154,7 +160,7 @@ export const ROUTE_ACCESS: Record<string, readonly string[]> = {
   "/inventory/cycle-counts": INVENTORY_ROLES,
   "/inventory/locations": INVENTORY_ROLES,
   "/inventory/holds": INVENTORY_ROLES,
-  "/centres": INTERNAL_ROLES,
+  "/centres": CENTRE_ROLES,
   "/submissions": INTERNAL_ROLES,
   "/reports": REPORT_VIEW_ROLES,
   "/notifications": AUTHENTICATED_ROLES,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { reviewModelAction } from "@/app/(app)/equipment/review/actions";
@@ -21,12 +22,18 @@ export function ModelReviewForm({
   equipmentId: string;
   models: Model[];
 }) {
+  const [decision, setDecision] = useState("link");
   return (
     <form action={reviewModelAction} className="decision-form">
       <input type="hidden" name="equipmentId" value={equipmentId} />
       <div className="field">
         <label htmlFor={`decision-${equipmentId}`}>Decision</label>
-        <select id={`decision-${equipmentId}`} name="decision" defaultValue="link">
+        <select
+          id={`decision-${equipmentId}`}
+          name="decision"
+          value={decision}
+          onChange={(event) => setDecision(event.target.value)}
+        >
           <option value="link">Link to a catalogue model</option>
           <option value="approve_text">Approve the printed text</option>
           <option value="reject">Reject the printed text</option>
@@ -47,12 +54,19 @@ export function ModelReviewForm({
         </span>
       </div>
       <div className="field">
-        <label htmlFor={`note-${equipmentId}`}>Review note</label>
+        <label htmlFor={`note-${equipmentId}`}>
+          Review note{decision === "reject" ? " (required)" : ""}
+        </label>
         <input
           id={`note-${equipmentId}`}
           name="note"
           maxLength={500}
-          placeholder="What did you check on the nameplate?"
+          required={decision === "reject"}
+          placeholder={
+            decision === "reject"
+              ? "Required: why is the printed text rejected?"
+              : "What did you check on the nameplate?"
+          }
         />
       </div>
       <div className="decision-actions">

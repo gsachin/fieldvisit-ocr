@@ -370,6 +370,20 @@ def get_equipment(db: Session, equipment_id: uuid.UUID) -> Equipment:
     return row
 
 
+def locked_equipment_stmt(equipment_id: uuid.UUID):
+    """Row-lock one equipment record for a model-review decision (MDA-299).
+
+    The lock serialises concurrent reviewers; the pending-state guard below
+    then lets exactly one decision through.
+    """
+
+    return (
+        select(Equipment)
+        .where(Equipment.id == equipment_id)
+        .with_for_update()
+    )
+
+
 def _resolve_nameplate_attachment(
     db: Session, attachment_id: uuid.UUID, *, actor: User
 ) -> Attachment:
@@ -590,7 +604,20 @@ def review_equipment_model(
     actor: User,
     request_id: str | None = None,
 ) -> Equipment:
-    row = get_equipment(db, equipment_id)
+    row = db.scalar(locked_equipment_stmt(equipment_id))
+    if row is None:
+        raise not_found("Equipment")
+    # MDA-299: only a pending review can be decided. A retry/second reviewer
+    # must not silently overwrite the recorded state, reviewer and timestamp.
+    if row.model_review_state != ModelReviewState.PENDING.value:
+        raise conflict(
+            "EQUIPMENT_REVIEW_ALREADY_DECIDED",
+            (
+                "This equipment model review is already "
+                f"{row.model_review_state}; only a pending review can be decided."
+            ),
+            allowed_actions=["view_equipment"],
+        )
     before = serialize_equipment(db, row)
 
     if payload.decision == "link":
@@ -623,6 +650,17 @@ def review_equipment_model(
             )
         state = ModelReviewState.APPROVED.value
     else:
+        if not (payload.note or "").strip():
+            raise validation_error(
+                "Add a note explaining why the printed model text is rejected.",
+                fields=[
+                    {
+                        "field": "note",
+                        "message": "A review note is required when rejecting.",
+                    }
+                ],
+                allowed_actions=["add_review_note"],
+            )
         state = ModelReviewState.REJECTED.value
 
     row.model_review_state = state

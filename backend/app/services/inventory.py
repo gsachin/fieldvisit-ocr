@@ -1923,13 +1923,16 @@ def stock_state_at_location(
     location: StockLocation,
     *,
     for_update: bool = False,
+    include_conditions: bool = False,
 ) -> dict[str, Decimal]:
     """Current on-hand/proposed/held/available at one location (MW-01.1).
 
     Uses the materialised balance when present, falling back to the approved
     ledger for legacy rows without a projection. Held sums active, unexpired
     holds. This mirrors the availability read model so stale-preview checks
-    compare like-for-like figures.
+    compare like-for-like figures. With ``include_conditions`` the per-condition
+    bucket quantities (``new_quantity`` / ``used_quantity``) are included too
+    (IU-040 transfer guard); other callers keep the original four-key shape.
     """
 
     balance = _get_balance(db, material.id, location.id, for_update=for_update)
@@ -1953,12 +1956,24 @@ def stock_state_at_location(
             held += Decimal(hold.quantity or 0)
     held = max(ZERO, held)
     available = max(ZERO, on_hand - proposed - held)
-    return {
+    state = {
         "on_hand": on_hand,
         "proposed": proposed,
         "held": held,
         "available": available,
     }
+    if include_conditions:
+        if balance is not None:
+            state["new_quantity"] = Decimal(balance.new_quantity or 0)
+            state["used_quantity"] = Decimal(balance.used_quantity or 0)
+        else:
+            # Legacy rows without a projection: derive the buckets from the
+            # same approved/proposed ledger fold the repair path uses.
+            totals = _fold_ledger(db, material_id=material.id)
+            entry = totals.get((material.id, location.id)) or {}
+            state["new_quantity"] = Decimal(entry.get("new_quantity", ZERO) or 0)
+            state["used_quantity"] = Decimal(entry.get("used_quantity", ZERO) or 0)
+    return state
 
 
 def create_opening_stock(
@@ -3231,6 +3246,7 @@ def create_stock_transfer(
     seen_serials: set[str] = set()
     normalized_lines: list[dict[str, Any]] = []
     requested_by_material: dict[uuid.UUID, Decimal] = {}
+    requested_by_condition: dict[tuple[uuid.UUID, str], Decimal] = {}
 
     for index, line in enumerate(payload.lines):
         material = material_map.get(line.material_id)
@@ -3343,6 +3359,9 @@ def create_stock_transfer(
         requested_by_material[material.id] = (
             requested_by_material.get(material.id, ZERO) + quantity
         )
+        requested_by_condition[(material.id, condition)] = (
+            requested_by_condition.get((material.id, condition), ZERO) + quantity
+        )
         normalized_lines.append(
             {
                 "material": material,
@@ -3357,7 +3376,7 @@ def create_stock_transfer(
     for material_id in sorted(requested_by_material, key=str):
         material = material_map[material_id]
         state = stock_state_at_location(
-            db, material, source, for_update=True
+            db, material, source, for_update=True, include_conditions=True
         )
         requested = requested_by_material[material_id]
         if requested > state["available"]:
@@ -3374,6 +3393,34 @@ def create_stock_transfer(
                     "adjust_stock",
                 ],
             )
+        # IU-040: the total-available check above ignores condition buckets,
+        # so a line could overdraw one bucket and drive it negative (e.g.
+        # 30 used dispatched from 50 new + 2 used). Validate every requested
+        # condition against that bucket under the same locks.
+        for bucket_condition in ("new", "used"):
+            condition_requested = requested_by_condition.get(
+                (material_id, bucket_condition), ZERO
+            )
+            if condition_requested <= ZERO:
+                continue
+            bucket_available = state[
+                "new_quantity" if bucket_condition == "new" else "used_quantity"
+            ]
+            if condition_requested > bucket_available:
+                raise conflict(
+                    "TRANSFER_SOURCE_INSUFFICIENT",
+                    (
+                        f"Only {float(bucket_available):g} {material.unit} of "
+                        f"{material.code} in {bucket_condition} condition is "
+                        f"available at {source.code}. Reduce the transfer "
+                        "quantity or record stock for that condition."
+                    ),
+                    allowed_actions=[
+                        "reduce_quantity",
+                        "record_opening_stock",
+                        "adjust_stock",
+                    ],
+                )
 
     for line in normalized_lines:
         material = line["material"]
@@ -4067,6 +4114,22 @@ def _apply_balance_delta(
             balance.used_quantity = Decimal(balance.used_quantity or 0) + approved
         else:
             balance.used_quantity = Decimal(balance.used_quantity or 0) + abs(approved)
+        if signed_condition:
+            updated_bucket = (
+                Decimal(balance.new_quantity or 0)
+                if resolved == "new"
+                else Decimal(balance.used_quantity or 0)
+            )
+            if updated_bucket < ZERO:
+                # IU-040 defence in depth: a transfer must never drive its
+                # condition bucket negative. The service guard rejects this
+                # before any row is written; keep the projection invariant
+                # here too (covers serialised lines/concurrent writers).
+                raise conflict(
+                    "TRANSFER_SOURCE_INSUFFICIENT",
+                    "The transfer would take a stock condition below zero.",
+                    allowed_actions=["reduce_quantity", "record_opening_stock"],
+                )
     if proposed:
         balance.proposed_signed = Decimal(balance.proposed_signed or 0) + proposed
     if occurred_at is not None:

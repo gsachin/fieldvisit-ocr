@@ -4,7 +4,7 @@ import {
   APPROVER_ROLES,
   AUTHENTICATED_ROLES,
   AUDIT_ROLES as AUDIT_ROLE_SET,
-  INTERNAL_ROLES,
+  CENTRE_ROLES,
   INVENTORY_ROLES,
   NAV_LINKS,
   OVERRIDE_ROLES,
@@ -40,7 +40,7 @@ const MATRIX: Record<string, string[]> = {
   "/queue": APPROVER_ROLES,
   "/tickets": TICKET_APPROVER_ROLES,
   "/commercial": APPROVER_ROLES,
-  "/centres": INTERNAL_ROLES,
+  "/centres": CENTRE_ROLES,
   "/reports": REPORT_VIEW_ROLES,
   "/notifications": AUTHENTICATED_ROLES,
   "/audit": AUDIT_ROLE_SET,
@@ -123,10 +123,7 @@ describe("MW-06 truthful navigation", () => {
       visibleNavLinks(roles).map((link) => link.href);
 
     expect(hrefs(["field_visitor"])).toEqual(["/notifications"]);
-    expect(hrefs(["website_admin"])).toEqual([
-      "/centres",
-      "/notifications",
-    ]);
+    expect(hrefs(["website_admin"])).toEqual(["/notifications"]);
     expect(hrefs(["inventory_user"])).toEqual([
       "/inventory",
       "/inventory/materials",
@@ -167,6 +164,24 @@ describe("MW-06 truthful navigation", () => {
     );
   });
 
+  it("denies website_admin centre master access (MDA-263/MDA-269)", () => {
+    expect(CENTRE_ROLES).not.toContain("website_admin");
+    expect(canAccessPath(["website_admin"], "/centres")).toBe(false);
+    expect(canAccessPath(["website_admin"], "/centres/abc")).toBe(false);
+    expect(
+      visibleNavLinks(["website_admin"]).map((link) => link.href),
+    ).not.toContain("/centres");
+    expect(homeRouteForRoles(["website_admin"])).not.toBe("/centres");
+    for (const role of [
+      "reporting_manager",
+      "master_data_admin",
+      "inventory_user",
+      "system_admin",
+    ]) {
+      expect(canAccessPath([role], "/centres")).toBe(true);
+    }
+  });
+
   it("never includes legacy /admin/materials", () => {
     expect(NAV_LINKS.some((link) => link.href === "/admin/materials")).toBe(
       false,
@@ -195,7 +210,7 @@ describe("MW-06 truthful navigation", () => {
 
   it("lands each role on a permitted home (all authenticated roles can open notifications)", () => {
     expect(homeRouteForRoles(["field_visitor"])).toBe("/notifications");
-    expect(homeRouteForRoles(["website_admin"])).toBe("/centres");
+    expect(homeRouteForRoles(["website_admin"])).toBe("/notifications");
     expect(homeRouteForRoles(["inventory_user"])).toBe("/inventory");
     expect(homeRouteForRoles(["reporting_manager"])).toBe("/queue");
     expect(homeRouteForRoles(["master_data_admin"])).toBe("/queue");

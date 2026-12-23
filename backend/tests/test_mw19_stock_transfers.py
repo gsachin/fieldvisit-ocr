@@ -1176,3 +1176,230 @@ def test_migration_0034_transfer_tables_and_enum(
         assert "transfer_out" not in checks_after
     finally:
         engine.dispose()
+
+
+def _adjust_used_increase(
+    client,
+    proposer,
+    approver,
+    *,
+    material_id: str,
+    location_id: str,
+    quantity: float,
+    key: str,
+) -> dict:
+    created = client.post(
+        "/v1/inventory/adjustments",
+        json={
+            "material_id": material_id,
+            "location_id": location_id,
+            "direction": "increase",
+            "quantity": quantity,
+            "condition": "used",
+            "reason": "Used stock collected and returned to store",
+        },
+        headers={**proposer, "Idempotency-Key": f"{key}-propose"},
+    )
+    assert created.status_code == 201, created.text
+    decided = client.post(
+        f"/v1/inventory/transactions/{created.json()['id']}/decision",
+        json={"decision": "approve", "comment": "Counted by second approver."},
+        headers={**approver, "Idempotency-Key": f"{key}-approve"},
+    )
+    assert decided.status_code == 200, decided.text
+    return decided.json()
+
+
+def test_condition_bucket_overdraw_is_blocked_and_buckets_stay_non_negative(
+    client, headers, approved_centre, register_user
+) -> None:
+    """IU-040: 30 used from 50 new + 2 used must be rejected, not corrupt."""
+
+    users = _users(client, register_user)
+    inv_a = users["inv_a"][0]
+    inv_b = users["inv_b"][0]
+    source = _location(client, headers, "MW19-BUCKET-STORE", key="mw19-bucket-store")
+    destination = _location(
+        client,
+        headers,
+        "MW19-BUCKET-VAN",
+        key="mw19-bucket-van",
+        kind="van",
+        warehouse_location_id=source["id"],
+    )
+    material = _material(
+        client,
+        headers,
+        "MW19-BUCKET-MAT",
+        location_id=source["id"],
+        key="mw19-bucket-mat",
+    )
+    _opening(
+        client,
+        headers,
+        material["id"],
+        source["id"],
+        50,
+        condition="new",
+        key="mw19-bucket-open",
+    )
+    _adjust_used_increase(
+        client,
+        inv_a,
+        inv_b,
+        material_id=material["id"],
+        location_id=source["id"],
+        quantity=2,
+        key="mw19-bucket-used",
+    )
+    before = _availability(client, headers, material["id"], source["id"])
+    assert before["on_hand"] == 52
+    assert before["new_quantity"] == 50
+    assert before["used_collected_quantity"] == 2
+    assert before["available"] == 52
+
+    blocked = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[
+            {"material_id": material["id"], "quantity": 30, "condition": "used"}
+        ],
+        key="mw19-bucket-overdraw",
+    )
+    assert blocked.status_code == 409, blocked.text
+    body = blocked.json()
+    assert body["code"] == "TRANSFER_SOURCE_INSUFFICIENT"
+    assert "used condition" in body["detail"]
+    assert "2 pcs" in body["detail"]
+    assert set(body["allowed_actions"]) >= {"record_opening_stock", "reduce_quantity"}
+
+    after = _availability(client, headers, material["id"], source["id"])
+    assert after["on_hand"] == 52
+    assert after["new_quantity"] == 50
+    assert after["used_collected_quantity"] == 2
+    factory = client.app.state.session_factory
+    with factory() as db:
+        assert db.scalar(select(StockTransfer)) is None
+        assert (
+            db.scalar(
+                select(InventoryTransaction).where(
+                    InventoryTransaction.transaction_type
+                    == InventoryTxnType.TRANSFER_OUT
+                )
+            )
+            is None
+        )
+        assert inventory_service.balance_drift(db) == []
+
+    # Within the used bucket (2 of 2) still succeeds and leaves 0 used.
+    allowed = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[
+            {"material_id": material["id"], "quantity": 2, "condition": "used"}
+        ],
+        key="mw19-bucket-used-ok",
+    )
+    assert allowed.status_code == 201, allowed.text
+    used_after = _availability(client, headers, material["id"], source["id"])
+    assert used_after["on_hand"] == 50
+    assert used_after["new_quantity"] == 50
+    assert used_after["used_collected_quantity"] == 0
+    with factory() as db:
+        assert inventory_service.balance_drift(db) == []
+
+    # Another used line is now blocked even though total stock is 50.
+    again = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[
+            {"material_id": material["id"], "quantity": 1, "condition": "used"}
+        ],
+        key="mw19-bucket-used-empty",
+    )
+    assert again.status_code == 409, again.text
+    assert again.json()["code"] == "TRANSFER_SOURCE_INSUFFICIENT"
+
+
+def test_new_condition_bucket_overdraw_blocked_when_other_bucket_has_stock(
+    client, headers, approved_centre, register_user
+) -> None:
+    users = _users(client, register_user)
+    inv_a = users["inv_a"][0]
+    inv_b = users["inv_b"][0]
+    source = _location(client, headers, "MW19-NEWB-STORE", key="mw19-newb-store")
+    destination = _location(
+        client,
+        headers,
+        "MW19-NEWB-VAN",
+        key="mw19-newb-van",
+        kind="van",
+        warehouse_location_id=source["id"],
+    )
+    material = _material(
+        client,
+        headers,
+        "MW19-NEWB-MAT",
+        location_id=source["id"],
+        key="mw19-newb-mat",
+    )
+    _opening(
+        client,
+        headers,
+        material["id"],
+        source["id"],
+        3,
+        condition="new",
+        key="mw19-newb-open",
+    )
+    _adjust_used_increase(
+        client,
+        inv_a,
+        inv_b,
+        material_id=material["id"],
+        location_id=source["id"],
+        quantity=5,
+        key="mw19-newb-used",
+    )
+    before = _availability(client, headers, material["id"], source["id"])
+    assert before["on_hand"] == 8
+    assert before["new_quantity"] == 3
+    assert before["used_collected_quantity"] == 5
+
+    blocked = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[
+            {"material_id": material["id"], "quantity": 4, "condition": "new"}
+        ],
+        key="mw19-newb-overdraw",
+    )
+    assert blocked.status_code == 409, blocked.text
+    body = blocked.json()
+    assert body["code"] == "TRANSFER_SOURCE_INSUFFICIENT"
+    assert "new condition" in body["detail"]
+    assert "3 pcs" in body["detail"]
+
+    allowed = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[
+            {"material_id": material["id"], "quantity": 3, "condition": "new"}
+        ],
+        key="mw19-newb-ok",
+    )
+    assert allowed.status_code == 201, allowed.text
+    after = _availability(client, headers, material["id"], source["id"])
+    assert after["on_hand"] == 5
+    assert after["new_quantity"] == 0
+    assert after["used_collected_quantity"] == 5

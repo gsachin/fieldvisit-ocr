@@ -5,9 +5,9 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.api.errors import AppError, conflict, forbidden, not_found, validation_error
 from app.db.models import (
@@ -648,6 +648,29 @@ def _assert_centre_code_available(
         )
 
 
+def locked_change_request_stmt(request_id: uuid.UUID) -> Select:
+    """Row-lock one change request without locking its joined centre (RM-018).
+
+    ``CentreChangeRequest.centre`` is ``lazy="joined"`` and nullable (new-centre
+    requests have ``centre_id IS NULL``), so an unrestricted ``FOR UPDATE``
+    turns into ``LEFT OUTER JOIN centres ... FOR UPDATE`` and PostgreSQL rejects
+    it with ``FeatureNotSupported`` (FOR UPDATE on the nullable side of an
+    outer join). Defer the relationship so the lock covers only
+    ``centre_change_requests``. ``populate_existing`` refreshes an instance
+    already loaded in the session (the route fetches the request before this
+    lock), so a waiting caller re-reads the committed status instead of a stale
+    identity-map copy.
+    """
+
+    return (
+        select(CentreChangeRequest)
+        .options(lazyload(CentreChangeRequest.centre))
+        .where(CentreChangeRequest.id == request_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
 def decide(
     db: Session,
     request: CentreChangeRequest,
@@ -659,13 +682,10 @@ def decide(
     request_id: str | None = None,
 ) -> tuple[CentreChangeRequest, uuid.UUID | None]:
     _assert_reviewer(db, reviewer)
-    # Defect #19: lock the request row so concurrent decisions serialize;
-    # the second caller re-reads PENDING only after the first commits.
-    locked = db.scalar(
-        select(CentreChangeRequest)
-        .where(CentreChangeRequest.id == request.id)
-        .with_for_update()
-    )
+    # Defect #19 / RM-018: lock the request row so concurrent decisions
+    # serialize; the second caller re-reads PENDING only after the first
+    # commits. Keep the lock scoped to the request row (no outer-join lock).
+    locked = db.scalar(locked_change_request_stmt(request.id))
     if locked is not None:
         request = locked
     if request.status != ChangeRequestStatus.PENDING:
