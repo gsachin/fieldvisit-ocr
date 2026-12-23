@@ -37,17 +37,39 @@ export default async function NewCycleCountPage({
       err instanceof Error ? err.message : "Stock locations could not load.";
   }
 
+  // MDA-237/IU-108: page through the whole active material master instead of
+  // silently stopping at the first 200 rows (material 201+ must be selectable).
   let materials: MaterialMaster[] = [];
   let materialsError: string | null = null;
-  try {
-    const response = await apiGet<MaterialMasterList>(
-      "/v1/materials?limit=200",
-      session.phone,
-    );
-    materials = response.items.filter((material) => material.active);
-  } catch (err) {
-    materialsError =
-      err instanceof Error ? err.message : "Materials could not load.";
+  {
+    const seenCursors = new Set<string>();
+    let cursor = "";
+    for (let page = 0; page < 100; page += 1) {
+      const query = new URLSearchParams({ limit: "200" });
+      if (cursor) query.set("cursor", cursor);
+      try {
+        const response = await apiGet<MaterialMasterList>(
+          `/v1/materials?${query.toString()}`,
+          session.phone,
+        );
+        materials = materials.concat(
+          response.items.filter((material) => material.active),
+        );
+        const next = response.next_cursor ?? "";
+        if (!next) break;
+        if (seenCursors.has(next)) {
+          materialsError =
+            "The material list cursor repeated; only the loaded materials are shown.";
+          break;
+        }
+        seenCursors.add(next);
+        cursor = next;
+      } catch (err) {
+        materialsError =
+          err instanceof Error ? err.message : "Materials could not load.";
+        break;
+      }
+    }
   }
 
   let previous: StockCountSession | null = null;
@@ -134,12 +156,32 @@ export default async function NewCycleCountPage({
 
       {locationsError ? (
         <div className="banner banner-error" role="alert">
-          {locationsError}
+          {locationsError}{" "}
+          <Link
+            className="inline-link"
+            href={
+              previousId
+                ? `/inventory/cycle-counts/new?previous=${encodeURIComponent(previousId)}`
+                : "/inventory/cycle-counts/new"
+            }
+          >
+            Retry
+          </Link>
         </div>
       ) : null}
       {materialsError ? (
         <div className="banner banner-warn" role="status">
-          {materialsError}
+          {materialsError}{" "}
+          <Link
+            className="inline-link"
+            href={
+              previousId
+                ? `/inventory/cycle-counts/new?previous=${encodeURIComponent(previousId)}`
+                : "/inventory/cycle-counts/new"
+            }
+          >
+            Retry loading materials
+          </Link>
         </div>
       ) : null}
       {previousError ? (
@@ -162,6 +204,7 @@ export default async function NewCycleCountPage({
           locations={locations}
           materials={materials}
           previous={previous}
+          materialsError={materialsError}
         />
       </Panel>
     </>

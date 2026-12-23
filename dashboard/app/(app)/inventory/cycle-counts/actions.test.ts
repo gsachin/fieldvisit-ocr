@@ -51,6 +51,7 @@ vi.mock("@/infrastructure/api", () => ({
 
 import {
   createCountAction,
+  previewCountSetupAction,
   previewRefreshCountAction,
   saveCountLineAction,
 } from "@/app/(app)/inventory/cycle-counts/actions";
@@ -151,5 +152,78 @@ describe("cycle-count create action recount lock (MDA-207)", () => {
       note: null,
       start: true,
     });
+  });
+});
+
+
+describe("cycle-count setup preview action (MDA-206/MDA-226/IU-106)", () => {
+  it("posts the location/scope setup and returns the line count", async () => {
+    mocks.apiPost.mockResolvedValueOnce({
+      location_id: "loc-1",
+      location_code: "LOC-1",
+      location_name: "Central store",
+      scope: { type: "materials", category: null, material_ids: ["mat-1"] },
+      material_count: 1,
+      line_count: 2,
+    });
+    const result = await previewCountSetupAction({
+      locationId: "loc-1",
+      scope: { type: "materials", material_ids: ["mat-1"] },
+    });
+    expect(mocks.apiPost).toHaveBeenCalledWith(
+      "/v1/inventory/counts/preview",
+      {
+        location_id: "loc-1",
+        scope: {
+          type: "materials",
+          category: null,
+          material_ids: ["mat-1"],
+        },
+      },
+      "+919700000001",
+    );
+    expect(result.error).toBeNull();
+    expect(result.preview?.line_count).toBe(2);
+  });
+
+  it("posts only previous_count_id for a locked recount preview", async () => {
+    mocks.apiPost.mockResolvedValueOnce({
+      location_id: "loc-1",
+      location_code: "LOC-1",
+      location_name: "Central store",
+      scope: { type: "all", category: null, material_ids: [] },
+      material_count: 2,
+      line_count: 4,
+    });
+    await previewCountSetupAction({ previousCountId: "prev-1" });
+    expect(mocks.apiPost).toHaveBeenCalledWith(
+      "/v1/inventory/counts/preview",
+      { previous_count_id: "prev-1" },
+      "+919700000001",
+    );
+  });
+
+  it("validates missing location locally without calling the API", async () => {
+    mocks.apiPost.mockClear();
+    const result = await previewCountSetupAction({});
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+    expect(result.error).toContain("Choose a stock location");
+  });
+
+  it("maps setup preview API errors to count error details", async () => {
+    mocks.apiPost.mockRejectedValueOnce(
+      new mocks.MockApiError(
+        "Only active materials can be counted.",
+        "VALIDATION_FAILED",
+        [{ field: "material_ids", message: "Choose active materials." }],
+      ),
+    );
+    const result = await previewCountSetupAction({
+      locationId: "loc-1",
+      scope: { type: "materials", material_ids: ["inactive-id"] },
+    });
+    expect(result.preview).toBeNull();
+    expect(result.code).toBe("VALIDATION_FAILED");
+    expect(result.error).toContain("Choose active materials.");
   });
 });

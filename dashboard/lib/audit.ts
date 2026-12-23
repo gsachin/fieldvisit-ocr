@@ -24,6 +24,7 @@ export const AUDIT_MDA_ENTITIES = [
   "inventory_hold",
   "stock_location",
   "stock_transfer",
+  "stock_count_session",
   "import_batch",
   "centre",
   "model",
@@ -75,6 +76,8 @@ export function auditEventEntityLink(
       return { href: "/inventory/locations", label: "View locations" };
     case "stock_transfer":
       return { href: `/inventory/transfers/${id}`, label: "View transfer" };
+    case "stock_count_session":
+      return { href: `/inventory/cycle-counts/${id}`, label: "View cycle count" };
     case "import_batch":
       return { href: "/admin/import", label: "View import" };
     case "ticket":

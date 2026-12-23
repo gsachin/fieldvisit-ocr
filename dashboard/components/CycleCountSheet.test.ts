@@ -591,10 +591,10 @@ describe("CycleCountSheet G06 scanner and recovery UX", () => {
 
     const help = cards[0].querySelector(".count-line-help") as HTMLElement;
     expect(help.id).toBe("count-line-help-new1");
-    expect(help.textContent).toContain("Counted zero = checked, found none");
-    expect(help.textContent).toContain("Not counted = skipped");
-    const zeroButton = buttonIn(cards[0], "Counted zero");
-    const skipButton = buttonIn(cards[0], "Not counted");
+    expect(help.textContent).toContain("Found 0 = checked, found none");
+    expect(help.textContent).toContain("Skip line = excluded from submit");
+    const zeroButton = buttonIn(cards[0], "Found 0");
+    const skipButton = buttonIn(cards[0], "Skip line");
     expect(zeroButton.getAttribute("aria-describedby")).toBe(help.id);
     expect(skipButton.getAttribute("aria-describedby")).toBe(help.id);
     expect(zeroButton.getAttribute("title")).toContain("records 0");
@@ -644,6 +644,9 @@ describe("CycleCountSheet G06 scanner and recovery UX", () => {
       refreshResult.resolve(ok(refreshed));
     });
     expect(dialog.hasAttribute("open")).toBe(false);
+    expect(container.textContent).toContain(
+      "Snapshot updated — 1 counted line changed; recount: FIL-A (New)",
+    );
     expect(container.textContent).toContain("Recount needed");
     expect(input("a").value).toBe("");
     expect(input("a").closest(".count-line-card")?.className).toContain(
@@ -823,5 +826,172 @@ describe("cycle count approver pre-check and result metadata (MDA-239/241)", () 
     ).toBeTruthy();
     expect(container.textContent).toContain("Counted by");
     expect(container.textContent).toContain("Asha Rao");
+  });
+});
+
+
+describe("cycle count submit dialog, outcomes and cancel dialog (MDA-212/MDA-214/MDA-224/MDA-225/MDA-230/MDA-231/MDA-245)", () => {
+  it("lists uncounted lines and shows the non-blind variance summary before submit", async () => {
+    const lines = [
+      makeLine("a", "FIL-A", 8, { expected_quantity: 10, status: "variance" }),
+      makeLine("b", "FIL-B", 5, { expected_quantity: 5, status: "match" }),
+      makeLine("c", "FIL-C", null, { expected_quantity: 10, status: "not_counted" }),
+    ];
+    const session = makeSession(lines, {
+      blind_count: false,
+      counted_line_count: 2,
+      line_count: 3,
+      match_count: 1,
+      variance_count: 1,
+    });
+    await render(session);
+    const toolbarSubmit = submitToolbarButton();
+    expect(toolbarSubmit.getAttribute("aria-describedby")).toBe(
+      "count-submit-hint",
+    );
+    await act(async () => {
+      toolbarSubmit.click();
+    });
+    const dialog = dialogByLabelledBy("count-submit-title");
+    expect(dialog.textContent).toContain("Uncounted lines excluded (1)");
+    expect(dialog.textContent).toContain("FIL-C");
+    expect(dialog.textContent).toContain("Variance summary");
+    expect(dialog.textContent).toContain("1 line differs");
+    expect(dialog.textContent).toContain("+0 increase");
+    expect(dialog.textContent).toContain("-2 decrease");
+    const confirm = buttonIn(dialog, "Submit count");
+    expect(confirm.getAttribute("aria-describedby")).toBe(
+      "count-submit-dialog-summary",
+    );
+  });
+
+  it("shows blind reveal wording on this screen and hides variance summary while blind", async () => {
+    const session = makeSession(
+      [makeLine("a", "FIL-A", null, { expected_quantity: 5 })],
+      { blind_count: true },
+    );
+    await render(session);
+    await act(async () => {
+      submitToolbarButton().click();
+    });
+    const dialog = dialogByLabelledBy("count-submit-title");
+    expect(dialog.textContent).toContain(
+      "revealed after submission on this screen",
+    );
+    expect(dialog.textContent).not.toContain("Variance summary");
+    expect(dialog.textContent).toContain("Uncounted lines excluded");
+  });
+
+  it("distinguishes auto-close from approved close and renders an outcome timeline", async () => {
+    const zero = makeSession([], {
+      status: "closed",
+      variance_count: 0,
+      adjustment_count: 0,
+      created_at: "2026-12-01T09:00:00Z",
+      created_by_name: "Ravi Kumar",
+      started_at: "2026-12-01T09:05:00Z",
+      snapshot_at: "2026-12-01T09:05:00Z",
+      submitted_at: "2026-12-01T10:00:00Z",
+      submitted_by_name: "Ravi Kumar",
+      closed_at: "2026-12-01T10:00:00Z",
+      closed_by_name: "Ravi Kumar",
+    });
+    await render(zero);
+    expect(container.textContent).toContain(
+      "Count closed automatically — no variances found.",
+    );
+    expect(container.textContent).toContain("Count timeline");
+    expect(container.textContent).toContain("Count created");
+    expect(container.textContent).toContain("Counting started");
+    expect(container.textContent).toContain("Submitted for approval");
+    expect(container.textContent).toContain("Ravi Kumar");
+    const refresh = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Refresh status",
+    );
+    expect(refresh?.getAttribute("href")).toBe(
+      "/inventory/cycle-counts/count-1",
+    );
+
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    const approved = makeSession([], {
+      status: "closed",
+      variance_count: 1,
+      adjustment_count: 1,
+      approved_adjustment_count: 1,
+      rejected_adjustment_count: 0,
+      pending_adjustment_count: 0,
+    });
+    await render(approved);
+    expect(container.textContent).toContain(
+      "Count closed — 1 variance adjustment approved by another inventory user (1 approved, 0 rejected).",
+    );
+    expect(container.textContent).toContain(
+      "Adjustment decisions: 1 approved · 0 rejected · 0 pending",
+    );
+  });
+
+  it("says another inventory user must approve and updates the submitted copy", async () => {
+    const session = makeSession([], {
+      status: "submitted",
+      pending_adjustment_count: 2,
+      variance_count: 2,
+      adjustment_count: 2,
+      other_approver_available: true,
+    });
+    await render(session);
+    expect(container.textContent).toContain(
+      "another inventory user must approve 2 variance adjustments",
+    );
+    expect(container.textContent).not.toContain("awaiting second-person approval");
+  });
+
+  it("labels the cancel dialog Keep count open and clears a typed reason on close", async () => {
+    const session = makeSession([makeLine("a", "FIL-A", null)]);
+    await render(session);
+    await act(async () => {
+      buttonByText("Cancel count").click();
+    });
+    let dialog = dialogByLabelledBy("count-cancel-title");
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(
+      Array.from(dialog.querySelectorAll("button")).some(
+        (button) => button.textContent?.trim() === "Keep counting",
+      ),
+    ).toBe(false);
+    const textarea = dialog.querySelector(
+      "#count-cancel-reason",
+    ) as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      "value",
+    )?.set;
+    await act(async () => {
+      setter?.call(textarea, "Entered by mistake");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      buttonIn(dialog, "Keep count open").click();
+    });
+    expect(dialog.hasAttribute("open")).toBe(false);
+    await act(async () => {
+      buttonByText("Cancel count").click();
+    });
+    dialog = dialogByLabelledBy("count-cancel-title");
+    expect(
+      (dialog.querySelector("#count-cancel-reason") as HTMLTextAreaElement).value,
+    ).toBe("");
+  });
+
+  it("uses the recommended blind-count label in the line helper", async () => {
+    const session = makeSession([makeLine("a", "FIL-A", null)], {
+      blind_count: true,
+    });
+    await render(session);
+    expect(container.textContent).toContain(
+      "Hide system stock from the counter (blind count)",
+    );
   });
 });

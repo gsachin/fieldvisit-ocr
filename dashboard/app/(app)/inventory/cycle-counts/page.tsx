@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/format";
 import {
   COUNT_STATUS_OPTIONS,
   buildCountsHref,
+  countListHasFilters,
   countListMatchLabel,
   countListVarianceLabel,
   countProgressLabel,
@@ -31,6 +32,9 @@ export default async function CycleCountsPage({
   searchParams: Promise<{
     status?: string;
     location_id?: string;
+    q?: string;
+    date_from?: string;
+    date_to?: string;
     cursor?: string;
   }>;
 }) {
@@ -54,24 +58,37 @@ export default async function CycleCountsPage({
 
   let locations: { id: string; code: string; name: string; active: boolean }[] =
     [];
+  let locationsError: string | null = null;
   try {
     const response = await apiGet<StockLocationList>(
       "/v1/stock-locations?include_inactive=true",
       session.phone,
     );
     locations = response.items;
-  } catch {
+  } catch (err) {
     locations = [];
+    locationsError =
+      err instanceof Error
+        ? err.message
+        : "Location filter options could not load.";
   }
 
   const items: StockCountSession[] = result.items;
   const clearHref = "/inventory/cycle-counts";
+  const hasFilters = countListHasFilters(parsed.filters);
+  const retryHref = buildCountsHref({
+    status: parsed.filters.status,
+    locationId: parsed.filters.location_id,
+    q: parsed.filters.q,
+    dateFrom: parsed.filters.date_from,
+    dateTo: parsed.filters.date_to,
+  });
 
   return (
     <>
       <PageHeader
         title="Cycle counts"
-        subtitle="Physical stock counts create proposed variance adjustments for second-person approval — stock never posts directly from a count."
+        subtitle="Physical stock counts create proposed variance adjustments — another inventory user must approve them; stock never posts directly from a count."
         meta={
           <>
             <Link className="btn btn-primary" href="/inventory/cycle-counts/new">
@@ -96,11 +113,45 @@ export default async function CycleCountsPage({
         </div>
       ) : null}
 
+      <section
+        className="callout count-glossary"
+        aria-labelledby="count-glossary-title"
+      >
+        <h2 id="count-glossary-title" className="count-glossary-title">
+          How cycle counts work
+        </h2>
+        <ul className="plain-list">
+          <li>
+            <strong>Variance adjustment</strong> — the difference between
+            physically counted stock and expected system stock. It becomes a
+            proposed adjustment when the count is submitted.
+          </li>
+          <li>
+            <strong>Another inventory user must approve</strong> — the
+            submitter cannot approve their own variance adjustments; a second
+            inventory user or system admin approves or rejects each one before
+            stock changes.
+          </li>
+          <li>
+            <strong>Blind count</strong> — hides expected quantities and
+            variances from the counter until submit. <em>Visible expected</em>{" "}
+            shows expected stock and live variances during counting. Count rows
+            labelled <strong>blind</strong> hide expected stock; rows labelled{" "}
+            <strong>visible expected</strong> show it to the counter.
+          </li>
+          <li>
+            <strong>Adjustments column</strong> — appears after submission;
+            draft and in-progress counts have no adjustments yet.
+          </li>
+        </ul>
+      </section>
+
       <Panel
         title="Count sessions"
         aside={
           <span className="panel-aside">
-            {items.length} shown · newest first
+            {items.length} shown
+            {hasFilters ? " · filtered" : ""} · newest first
           </span>
         }
       >
@@ -139,11 +190,40 @@ export default async function CycleCountsPage({
               ))}
             </select>
           </div>
+          <div className="field">
+            <label htmlFor="count-code-filter">Count code</label>
+            <input
+              id="count-code-filter"
+              name="q"
+              type="search"
+              maxLength={100}
+              defaultValue={parsed.filters.q}
+              placeholder="e.g. CNT-2026"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="count-from-filter">Created from</label>
+            <input
+              id="count-from-filter"
+              name="date_from"
+              type="date"
+              defaultValue={parsed.filters.date_from}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="count-to-filter">Created to</label>
+            <input
+              id="count-to-filter"
+              name="date_to"
+              type="date"
+              defaultValue={parsed.filters.date_to}
+            />
+          </div>
           <div className="ledger-actions">
             <button className="btn btn-primary" type="submit">
               Apply filters
             </button>
-            {parsed.filters.status || parsed.filters.location_id ? (
+            {hasFilters ? (
               <Link className="btn" href={clearHref}>
                 Clear
               </Link>
@@ -151,10 +231,50 @@ export default async function CycleCountsPage({
           </div>
         </form>
 
+        {locationsError ? (
+          <div className="banner banner-warn" role="status">
+            {locationsError} Location filter shows only &ldquo;All
+            locations&rdquo;.{" "}
+            <Link className="inline-link" href={retryHref}>
+              Retry
+            </Link>
+          </div>
+        ) : null}
+
         {items.length === 0 && !error ? (
           <EmptyState
-            title="No cycle counts yet"
-            body="Start a count for a store, van or engineer kit to compare physical stock with the system balance. Differences become proposed adjustments."
+            title={
+              hasFilters
+                ? "No cycle counts match these filters"
+                : "No cycle counts yet"
+            }
+            body={
+              hasFilters
+                ? "No count sessions match the selected status, location, count code or date range. Clear the filters or start a new count."
+                : "Start a count for a store, van or engineer kit to compare physical stock with the system balance. Differences become proposed adjustments."
+            }
+            action={
+              hasFilters ? (
+                <div className="decision-actions">
+                  <Link className="btn" href={clearHref}>
+                    Clear filters
+                  </Link>
+                  <Link
+                    className="btn btn-primary"
+                    href="/inventory/cycle-counts/new"
+                  >
+                    New count
+                  </Link>
+                </div>
+              ) : (
+                <Link
+                  className="btn btn-primary"
+                  href="/inventory/cycle-counts/new"
+                >
+                  New count
+                </Link>
+              )
+            }
           />
         ) : items.length > 0 ? (
           <div className="audit-table-wrap">
@@ -215,12 +335,28 @@ export default async function CycleCountsPage({
                       </span>
                     </td>
                     <td>
-                      {item.adjustment_count} total
-                      <span className="queue-sub">
-                        {item.pending_adjustment_count} pending ·{" "}
-                        {item.approved_adjustment_count} approved ·{" "}
-                        {item.rejected_adjustment_count} rejected
-                      </span>
+                      {item.status === "draft" || item.status === "in_progress" ? (
+                        <>
+                          <span className="muted">—</span>
+                          <span className="queue-sub">Not submitted yet</span>
+                        </>
+                      ) : item.adjustment_count === 0 ? (
+                        <>
+                          <span className="muted">No adjustments</span>
+                          <span className="queue-sub">
+                            Submitted count · no variances
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          {item.adjustment_count} total
+                          <span className="queue-sub">
+                            {item.pending_adjustment_count} pending ·{" "}
+                            {item.approved_adjustment_count} approved ·{" "}
+                            {item.rejected_adjustment_count} rejected
+                          </span>
+                        </>
+                      )}
                     </td>
                     <td>
                       <StatusPill
@@ -271,6 +407,9 @@ export default async function CycleCountsPage({
                   href={buildCountsHref({
                     status: parsed.filters.status,
                     locationId: parsed.filters.location_id,
+                    q: parsed.filters.q,
+                    dateFrom: parsed.filters.date_from,
+                    dateTo: parsed.filters.date_to,
                   })}
                 >
                   First page
@@ -282,6 +421,9 @@ export default async function CycleCountsPage({
                   href={buildCountsHref({
                     status: parsed.filters.status,
                     locationId: parsed.filters.location_id,
+                    q: parsed.filters.q,
+                    dateFrom: parsed.filters.date_from,
+                    dateTo: parsed.filters.date_to,
                     cursor: result.next_cursor,
                   })}
                 >

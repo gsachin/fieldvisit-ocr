@@ -8130,13 +8130,25 @@ def _same_count_scope(
     return _key(expected) == _key(requested)
 
 
-def create_count_session(
-    db: Session,
-    payload: StockCountCreate,
-    *,
-    actor: User,
-    request_id: str | None = None,
-) -> StockCountSession:
+def _resolve_count_setup(
+    db: Session, payload: StockCountCreate
+) -> tuple[
+    StockCountSession | None,
+    StockLocation,
+    dict[str, Any],
+    bool,
+]:
+    """Resolve and validate location/scope/blind for create and preview.
+
+    MDA-207/MDA-236: linked recounts are locked to the previous count's
+    location, scope and blind setting, rejecting crafted overrides.
+    """
+
+    locked_error = conflict(
+        "RECOUNT_LOCKED",
+        "A recount is locked to the location, scope and blind setting of the previous count.",
+        allowed_actions=["view_previous_count", "start_new_count"],
+    )
     previous: StockCountSession | None = None
     if payload.previous_count_id is not None:
         previous = _load_count_session(db, payload.previous_count_id)
@@ -8145,11 +8157,7 @@ def create_count_session(
         and payload.location_id is not None
         and payload.location_id != previous.location_id
     ):
-        raise conflict(
-            "RECOUNT_LOCKED",
-            "A recount is locked to the location, scope and blind setting of the previous count.",
-            allowed_actions=["view_previous_count", "start_new_count"],
-        )
+        raise locked_error
     location_id = payload.location_id or (
         previous.location_id if previous is not None else None
     )
@@ -8179,11 +8187,7 @@ def create_count_session(
     if previous is not None:
         scope = _scope_from_session(previous)
         if scope_fields_set and not _same_count_scope(scope, requested_scope):
-            raise conflict(
-                "RECOUNT_LOCKED",
-                "A recount is locked to the location, scope and blind setting of the previous count.",
-                allowed_actions=["view_previous_count", "start_new_count"],
-            )
+            raise locked_error
     else:
         scope = requested_scope
     blind_count = payload.blind_count
@@ -8193,11 +8197,48 @@ def create_count_session(
             "blind_count" in provided_fields
             and bool(payload.blind_count) != blind_count
         ):
-            raise conflict(
-                "RECOUNT_LOCKED",
-                "A recount is locked to the location, scope and blind setting of the previous count.",
-                allowed_actions=["view_previous_count", "start_new_count"],
-            )
+            raise locked_error
+    return previous, location, scope, blind_count
+
+
+def preview_count_scope(db: Session, payload: StockCountCreate) -> dict[str, Any]:
+    """MDA-206/MDA-226: compute the setup preview without creating a session."""
+
+    _previous, location, scope, _blind_count = _resolve_count_setup(db, payload)
+    material_ids = [
+        value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))
+        for value in (scope.get("material_ids") or [])
+    ]
+    normalized_scope = {
+        "type": scope["type"],
+        "category": scope.get("category"),
+        "material_ids": material_ids,
+    }
+    expected_totals = _approved_condition_totals(db, location.id)
+    materials = _count_scope_materials(
+        db,
+        location=location,
+        scope=normalized_scope,
+        expected_totals=expected_totals,
+    )
+    return {
+        "location_id": location.id,
+        "location_code": location.code,
+        "location_name": location.name,
+        "scope": normalized_scope,
+        "material_count": len(materials),
+        "line_count": len(materials) * len(COUNT_CONDITIONS),
+    }
+
+
+def create_count_session(
+    db: Session,
+    payload: StockCountCreate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> StockCountSession:
+    previous, location, scope, blind_count = _resolve_count_setup(db, payload)
     session = StockCountSession(
         code=_count_code(),
         location_id=location.id,
@@ -8895,6 +8936,9 @@ def list_count_sessions(
     *,
     status: str | None = None,
     location_id: uuid.UUID | None = None,
+    q: str | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
     cursor: str | None = None,
     limit: int = 50,
     actor_id: uuid.UUID | None = None,
@@ -8909,12 +8953,42 @@ def list_count_sessions(
                 }
             ],
         )
+    if (
+        date_from is not None
+        and date_to is not None
+        and _hold_aware(date_from) > _hold_aware(date_to)
+    ):
+        raise validation_error(
+            "The date range is invalid.",
+            fields=[
+                {
+                    "field": "date_from",
+                    "message": "date_from must be on or before date_to.",
+                }
+            ],
+        )
     safe_limit = max(1, min(int(limit), 200))
     stmt = select(StockCountSession)
     if status:
         stmt = stmt.where(StockCountSession.status == status)
     if location_id is not None:
         stmt = stmt.where(StockCountSession.location_id == location_id)
+    if q:
+        term = " ".join(q.split()).strip().casefold()
+        if term:
+            stmt = stmt.where(
+                func.lower(StockCountSession.code).contains(
+                    term, autoescape=True
+                )
+            )
+    if date_from is not None:
+        stmt = stmt.where(
+            StockCountSession.created_at >= _hold_aware(date_from)
+        )
+    if date_to is not None:
+        stmt = stmt.where(
+            StockCountSession.created_at <= _hold_aware(date_to)
+        )
     if cursor:
         created_at, row_id = decode_cursor(cursor)
         stmt = stmt.where(

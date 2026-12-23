@@ -1317,3 +1317,12 @@ export interface StockCountSessionList {
   items: StockCountSession[];
   next_cursor: string | null;
 }
+
+export interface StockCountPreview {
+  location_id: string;
+  location_code: string | null;
+  location_name: string | null;
+  scope: StockCountScope;
+  material_count: number;
+  line_count: number;
+}

@@ -51,6 +51,7 @@ from app.api_schemas.inventory import (
     StockCountCancel,
     StockCountCreate,
     StockCountLineUpdate,
+    StockCountPreviewOut,
     StockCountRefreshPreviewOut,
     StockCountSessionList,
     StockCountSessionOut,
@@ -1254,6 +1255,9 @@ def list_inventory_counts(
     db: Session = Depends(get_db),
     status: str | None = Query(default=None, max_length=30),
     location_id: uuid.UUID | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=100),
+    date_from: datetime | None = Query(default=None),
+    date_to: datetime | None = Query(default=None),
     cursor: str | None = Query(default=None, max_length=500),
     limit: int = Query(default=50, ge=1, le=200),
 ):
@@ -1262,11 +1266,27 @@ def list_inventory_counts(
         db,
         status=status,
         location_id=location_id,
+        q=q,
+        date_from=date_from,
+        date_to=date_to,
         cursor=cursor,
         limit=limit,
         actor_id=auth.user.id,
     )
     return {"items": items, "next_cursor": next_cursor}
+
+
+@router.post(
+    "/inventory/counts/preview", response_model=StockCountPreviewOut
+)
+def preview_inventory_count(
+    payload: StockCountCreate,
+    _auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    """MDA-206/MDA-226: pre-flight material/line count without creating."""
+
+    return inventory_service.preview_count_scope(db, payload)
 
 
 @router.get(

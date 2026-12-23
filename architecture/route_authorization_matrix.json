@@ -540,7 +540,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "MW-20 list count sessions for INVENTORY_ROLES resolved actor; status/location filters; cursor/limit pagination; blind in-progress sessions hide expected/variance counts; no cross-role access."
+      "scope": "MW-20 list count sessions for INVENTORY_ROLES resolved actor; status/location/q/date_from/date_to filters; cursor/limit pagination; blind in-progress sessions hide expected/variance counts; no cross-role access."
     },
     {
       "method": "POST",
@@ -553,6 +553,18 @@
         "system_admin"
       ],
       "scope": "MW-20/DEC-01 create draft or started cycle count session for INVENTORY_ROLES resolved actor; one active location; scope all/category/materials (inactive excluded; materials validated active); blind_count default true; optional previous_count_id recount link; start=true snapshots expected per material/condition and writes inventory_count.started audit."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inventory/counts/preview",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "MDA-206/MDA-226 read-only pre-flight preview for INVENTORY_ROLES resolved actor; resolves location/scope/recount lock exactly as creation and returns material_count/line_count without creating a session."
     },
     {
       "method": "GET",

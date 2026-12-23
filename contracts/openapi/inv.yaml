@@ -27,7 +27,7 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: 2000bb1f1ce377aa47c111486fc6c146caade1410ab06953369f280935bdee6d
+  x-anita-source-sha256: ede61e9dc190172a1cbd514bb6ffc53bb20cc82a3f57f0fc0300d7e32a064ced
 paths:
   /v1/imports/dry-run:
     post:
@@ -385,6 +385,33 @@ paths:
           - type: 'null'
           title: Location Id
       - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 100
+            type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: date_from
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date From
+      - in: query
+        name: date_to
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date To
+      - in: query
         name: cursor
         required: false
         schema:
@@ -441,6 +468,32 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Create Inventory Count
+      tags:
+      - inventory
+  /v1/inventory/counts/preview:
+    post:
+      description: 'MDA-206/MDA-226: pre-flight material/line count without creating.'
+      operationId: preview_inventory_count_v1_inventory_counts_preview_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockCountCreate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountPreviewOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Preview Inventory Count
       tags:
       - inventory
   /v1/inventory/counts/{count_id}:
@@ -3935,6 +3988,38 @@ components:
           - type: 'null'
           title: Counted Quantity
       title: StockCountLineUpdate
+      type: object
+    StockCountPreviewOut:
+      description: 'MDA-206/MDA-226: pre-flight scope preview before starting a count.'
+      properties:
+        line_count:
+          default: 0
+          title: Line Count
+          type: integer
+        location_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location Code
+        location_id:
+          format: uuid
+          title: Location Id
+          type: string
+        location_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location Name
+        material_count:
+          default: 0
+          title: Material Count
+          type: integer
+        scope:
+          $ref: '#/components/schemas/StockCountScopeOut'
+      required:
+      - location_id
+      - scope
+      title: StockCountPreviewOut
       type: object
     StockCountRefreshPreviewOut:
       description: Structured stale details used for refresh confirmation and recovery.

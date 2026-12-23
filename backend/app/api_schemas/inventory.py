@@ -892,6 +892,17 @@ class StockCountSessionList(BaseModel):
     next_cursor: str | None = None
 
 
+class StockCountPreviewOut(BaseModel):
+    """MDA-206/MDA-226: pre-flight scope preview before starting a count."""
+
+    location_id: UUID
+    location_code: str | None = None
+    location_name: str | None = None
+    scope: StockCountScopeOut
+    material_count: int = 0
+    line_count: int = 0
+
+
 class StockCountStaleLineOut(BaseModel):
     line_id: UUID
     material_id: UUID

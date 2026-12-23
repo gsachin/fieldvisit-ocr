@@ -2,7 +2,11 @@
 // Backend enforces lifecycle, variance math, stale checks, roles and
 // second-person approval; helpers format labels and parse/build URLs.
 
-import type { StockCountLine, StockCountSession } from "../domain/types";
+import type {
+  StockCountLine,
+  StockCountPreview,
+  StockCountSession,
+} from "../domain/types";
 import { isLedgerCursor } from "./inventory-ledger";
 
 const COUNT_UUID_PATTERN =
@@ -257,6 +261,13 @@ export interface CountRefreshPreview {
 
 export interface CountRefreshPreviewResult {
   preview: CountRefreshPreview | null;
+  error: string | null;
+  code: string | null;
+  details: string[];
+}
+
+export interface CountSetupPreviewResult {
+  preview: StockCountPreview | null;
   error: string | null;
   code: string | null;
   details: string[];
@@ -542,12 +553,41 @@ export function countErrorMapping(input: {
 export interface CountListFilters {
   status: string;
   location_id: string;
+  q: string;
+  date_from: string;
+  date_to: string;
   cursor: string;
+}
+
+const COUNT_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function validIsoDate(value: string): boolean {
+  if (!COUNT_DATE_PATTERN.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+export function countListHasFilters(
+  filters: Pick<CountListFilters, "status" | "location_id" | "q" | "date_from" | "date_to">,
+): boolean {
+  return Boolean(
+    filters.status ||
+      filters.location_id ||
+      filters.q ||
+      filters.date_from ||
+      filters.date_to,
+  );
 }
 
 export function parseCountListFilters(input: {
   status?: string;
   location_id?: string;
+  q?: string;
+  date_from?: string;
+  date_to?: string;
   cursor?: string;
 }): {
   filters: CountListFilters;
@@ -561,26 +601,56 @@ export function parseCountListFilters(input: {
   )
     ? rawStatus
     : "";
-  const locationId = (input.location_id ?? "").trim();
+  const rawLocation = (input.location_id ?? "").trim();
+  const locationId =
+    rawLocation && COUNT_UUID_PATTERN.test(rawLocation) ? rawLocation : "";
+  const q = (input.q ?? "").trim();
+  const rawFrom = (input.date_from ?? "").trim();
+  const rawTo = (input.date_to ?? "").trim();
+  const dateFrom = rawFrom && validIsoDate(rawFrom) ? rawFrom : "";
+  const dateTo = rawTo && validIsoDate(rawTo) ? rawTo : "";
   const rawCursor = (input.cursor ?? "").trim();
   const cursor = rawCursor && isLedgerCursor(rawCursor) ? rawCursor : "";
   let error: string | null = null;
   if (rawStatus && !status) {
     error = "Choose a valid count status filter.";
+  } else if (rawLocation && !locationId) {
+    error = "Location filter must be a valid location ID.";
+  } else if (q.length > 100) {
+    error = "Search must be 100 characters or fewer.";
+  } else if (rawFrom && !dateFrom) {
+    error = "From date must be a valid date (YYYY-MM-DD).";
+  } else if (rawTo && !dateTo) {
+    error = "To date must be a valid date (YYYY-MM-DD).";
+  } else if (dateFrom && dateTo && dateFrom > dateTo) {
+    error = "From date must be on or before To date.";
   } else if (rawCursor && !cursor) {
     error = "The page cursor is not valid. Start from the newest counts.";
   }
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (locationId) params.set("location_id", locationId);
+  if (q && q.length <= 100) params.set("q", q);
+  if (dateFrom) params.set("date_from", `${dateFrom}T00:00:00.000Z`);
+  if (dateTo) params.set("date_to", `${dateTo}T23:59:59.999Z`);
   if (cursor) params.set("cursor", cursor);
   params.set("limit", "50");
   const pageParams = new URLSearchParams();
   if (status) pageParams.set("status", status);
   if (locationId) pageParams.set("location_id", locationId);
+  if (q && q.length <= 100) pageParams.set("q", q);
+  if (dateFrom) pageParams.set("date_from", dateFrom);
+  if (dateTo) pageParams.set("date_to", dateTo);
   if (cursor) pageParams.set("cursor", cursor);
   return {
-    filters: { status, location_id: locationId, cursor },
+    filters: {
+      status,
+      location_id: locationId,
+      q: q.length <= 100 ? q : "",
+      date_from: dateFrom,
+      date_to: dateTo,
+      cursor,
+    },
     query: params.toString(),
     pageQuery: pageParams.toString(),
     error,
@@ -590,11 +660,17 @@ export function parseCountListFilters(input: {
 export function buildCountsHref(input: {
   status?: string;
   locationId?: string;
+  q?: string;
+  dateFrom?: string;
+  dateTo?: string;
   cursor?: string | null;
 }): string {
   const params = new URLSearchParams();
   if (input.status) params.set("status", input.status);
   if (input.locationId) params.set("location_id", input.locationId);
+  if (input.q) params.set("q", input.q);
+  if (input.dateFrom) params.set("date_from", input.dateFrom);
+  if (input.dateTo) params.set("date_to", input.dateTo);
   if (input.cursor && isLedgerCursor(input.cursor)) {
     params.set("cursor", input.cursor);
   }

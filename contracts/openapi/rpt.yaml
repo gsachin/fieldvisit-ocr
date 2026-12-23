@@ -25,7 +25,7 @@ info:
   - Billing remains out of committed scope under ADR-014.
   x-anita-planned-surface:
   - /v1/catalogue/*
-  x-anita-source-sha256: 2000bb1f1ce377aa47c111486fc6c146caade1410ab06953369f280935bdee6d
+  x-anita-source-sha256: ede61e9dc190172a1cbd514bb6ffc53bb20cc82a3f57f0fc0300d7e32a064ced
 paths:
   /v1/exports/materials:
     get:

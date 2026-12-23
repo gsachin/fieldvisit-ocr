@@ -13,6 +13,7 @@ import {
   countListMatchLabel,
   countListVarianceLabel,
   countMovementLabel,
+  countListHasFilters,
   countProgressLabel,
   countRevealsExpected,
   countScopeLabel,
@@ -189,27 +190,82 @@ describe("MW-20 cycle count helpers", () => {
   });
 
   it("parses and builds count list filters and hrefs", () => {
+    const locationId = "11111111-1111-1111-1111-111111111111";
     const parsed = parseCountListFilters({
       status: "in_progress",
-      location_id: "loc-1",
+      location_id: locationId,
+      q: "CNT-2026",
+      date_from: "2026-12-01",
+      date_to: "2026-12-31",
     });
     expect(parsed.error).toBeNull();
     expect(parsed.filters).toEqual({
       status: "in_progress",
-      location_id: "loc-1",
+      location_id: locationId,
+      q: "CNT-2026",
+      date_from: "2026-12-01",
+      date_to: "2026-12-31",
       cursor: "",
     });
     expect(parsed.query).toContain("status=in_progress");
-    expect(parsed.query).toContain("location_id=loc-1");
+    expect(parsed.query).toContain(`location_id=${locationId}`);
+    expect(parsed.query).toContain("q=CNT-2026");
+    expect(parsed.query).toContain("date_from=2026-12-01T00%3A00%3A00.000Z");
+    expect(parsed.query).toContain("date_to=2026-12-31T23%3A59%3A59.999Z");
     expect(parsed.query).toContain("limit=50");
     const badStatus = parseCountListFilters({ status: "bogus" });
     expect(badStatus.error).toContain("valid count status");
     const badCursor = parseCountListFilters({ cursor: "bad" });
     expect(badCursor.error).toContain("cursor is not valid");
-    expect(buildCountsHref({})).toBe("/inventory/cycle-counts");
-    expect(buildCountsHref({ status: "closed", locationId: "loc-1" })).toBe(
-      "/inventory/cycle-counts?status=closed&location_id=loc-1",
+    const badLocation = parseCountListFilters({ location_id: "not-a-uuid" });
+    expect(badLocation.error).toContain("valid location ID");
+    expect(badLocation.filters.location_id).toBe("");
+    expect(parseCountListFilters({ date_from: "2026-02-30" }).error).toContain(
+      "From date must be a valid date",
     );
+    expect(parseCountListFilters({ date_to: "12/31/2026" }).error).toContain(
+      "To date must be a valid date",
+    );
+    expect(
+      parseCountListFilters({
+        date_from: "2026-12-31",
+        date_to: "2026-12-01",
+      }).error,
+    ).toContain("on or before");
+    expect(parseCountListFilters({ q: "x".repeat(101) }).error).toContain(
+      "100 characters or fewer",
+    );
+    expect(buildCountsHref({})).toBe("/inventory/cycle-counts");
+    expect(buildCountsHref({ status: "closed", locationId })).toBe(
+      `/inventory/cycle-counts?status=closed&location_id=${locationId}`,
+    );
+    expect(
+      buildCountsHref({
+        q: "CNT-1",
+        dateFrom: "2026-12-01",
+        dateTo: "2026-12-31",
+      }),
+    ).toBe(
+      "/inventory/cycle-counts?q=CNT-1&date_from=2026-12-01&date_to=2026-12-31",
+    );
+    expect(
+      countListHasFilters({
+        status: "",
+        location_id: "",
+        q: "",
+        date_from: "",
+        date_to: "",
+      }),
+    ).toBe(false);
+    expect(
+      countListHasFilters({
+        status: "",
+        location_id: "",
+        q: "CNT",
+        date_from: "",
+        date_to: "",
+      }),
+    ).toBe(true);
   });
 });
 

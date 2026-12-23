@@ -1255,3 +1255,183 @@ def test_count_audit_history_entity_and_pending_filter(
     )
     assert other.status_code == 200, other.text
     assert other.json()["items"] == []
+
+
+def test_count_preview_scope_and_recount_lock(client, register_user) -> None:
+    """MDA-206/MDA-226/IU-106: pre-flight material/line count without creating
+    a session, with the same recount lock as creation."""
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    website = users["website"][0]
+    location = _location(client, inv1, "MW20-PREV-LOC", key="mw20-prev")
+    other_location = _location(client, inv1, "MW20-PREV-OTHER", key="mw20-prev-other")
+    _material(
+        client,
+        inv1,
+        "MW20-PREV-A",
+        location_id=location["id"],
+        category="CatA",
+        key="mw20-prev-a",
+    )
+    _material(
+        client,
+        inv1,
+        "MW20-PREV-B",
+        location_id=location["id"],
+        category="CatB",
+        key="mw20-prev-b",
+    )
+    _material(
+        client,
+        inv1,
+        "MW20-PREV-OFF",
+        location_id=location["id"],
+        active=False,
+        key="mw20-prev-off",
+    )
+
+    def _preview(headers, payload: dict):
+        return client.post(
+            "/v1/inventory/counts/preview", json=payload, headers=headers
+        )
+
+    all_scope = _preview(inv1, {"location_id": location["id"], "scope": {"type": "all"}})
+    assert all_scope.status_code == 200, all_scope.text
+    assert all_scope.json()["material_count"] == 2
+    assert all_scope.json()["line_count"] == 4
+    assert all_scope.json()["location_code"] == "MW20-PREV-LOC"
+
+    category = _preview(
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {"type": "category", "category": "CatA"},
+        },
+    )
+    assert category.status_code == 200, category.text
+    assert category.json()["material_count"] == 1
+    assert category.json()["line_count"] == 2
+
+    selected = _preview(
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {
+                "type": "materials",
+                "material_ids": [
+                    next(
+                        row["id"]
+                        for row in client.get("/v1/materials", headers=inv1).json()["items"]
+                        if row["code"] == "MW20-PREV-B"
+                    )
+                ],
+            },
+        },
+    )
+    assert selected.status_code == 200, selected.text
+    assert selected.json()["material_count"] == 1
+    assert selected.json()["line_count"] == 2
+
+    empty_selected = _preview(
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {"type": "materials", "material_ids": []},
+        },
+    )
+    assert empty_selected.status_code == 422, empty_selected.text
+
+    denied = _preview(website, {"location_id": location["id"]})
+    assert denied.status_code == 403, denied.text
+
+    # Preview never creates a count session.
+    assert _detail_list(client, inv1).json()["items"] == []
+
+    previous = _create_count(
+        client,
+        inv1,
+        {
+            "location_id": location["id"],
+            "scope": {"type": "category", "category": "CatA"},
+            "blind_count": False,
+        },
+    )
+    assert previous.status_code == 201, previous.text
+    previous_id = previous.json()["id"]
+    recount = _preview(inv1, {"previous_count_id": previous_id})
+    assert recount.status_code == 200, recount.text
+    assert recount.json()["location_id"] == location["id"]
+    assert recount.json()["scope"]["type"] == "category"
+    assert recount.json()["scope"]["category"] == "CatA"
+    assert recount.json()["material_count"] == 1
+    bad_override = _preview(
+        inv1,
+        {"previous_count_id": previous_id, "location_id": other_location["id"]},
+    )
+    assert bad_override.status_code == 409, bad_override.text
+    assert bad_override.json()["code"] == "RECOUNT_LOCKED"
+
+
+def _detail_list(client, headers):
+    return client.get("/v1/inventory/counts", headers=headers)
+
+
+def test_count_list_search_and_date_filters(client, headers, register_user) -> None:
+    """MDA-223/MDA-242/IU-108: count-code search and created-date filtering."""
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    location = _location(client, inv1, "MW20-LIST-LOC", key="mw20-list")
+    first = _create_count(client, inv1, {"location_id": location["id"]})
+    second = _create_count(client, inv1, {"location_id": location["id"]})
+    assert first.status_code == 201 and second.status_code == 201
+    first_code = first.json()["code"]
+    second_code = second.json()["code"]
+
+    found = client.get(
+        "/v1/inventory/counts",
+        params={"q": first_code.lower()},
+        headers=inv1,
+    )
+    assert found.status_code == 200, found.text
+    assert [item["code"] for item in found.json()["items"]] == [first_code]
+
+    none = client.get(
+        "/v1/inventory/counts", params={"q": "NO-SUCH-COUNT"}, headers=inv1
+    )
+    assert none.status_code == 200, none.text
+    assert none.json()["items"] == []
+
+    from datetime import date, timedelta
+
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    in_window = client.get(
+        "/v1/inventory/counts",
+        params={
+            "date_from": f"{yesterday}T00:00:00Z",
+            "date_to": f"{tomorrow}T23:59:59Z",
+        },
+        headers=inv1,
+    )
+    assert in_window.status_code == 200, in_window.text
+    assert {item["code"] for item in in_window.json()["items"]} == {
+        first_code,
+        second_code,
+    }
+    future = client.get(
+        "/v1/inventory/counts",
+        params={"date_from": f"{tomorrow}T00:00:00Z"},
+        headers=inv1,
+    )
+    assert future.status_code == 200, future.text
+    assert future.json()["items"] == []
+    reversed_range = client.get(
+        "/v1/inventory/counts",
+        params={
+            "date_from": f"{tomorrow}T00:00:00Z",
+            "date_to": f"{yesterday}T00:00:00Z",
+        },
+        headers=inv1,
+    )
+    assert reversed_range.status_code == 422, reversed_range.text
+    assert reversed_range.json()["code"] == "VALIDATION_FAILED"

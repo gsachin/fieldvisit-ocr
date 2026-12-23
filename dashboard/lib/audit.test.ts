@@ -41,6 +41,12 @@ describe("MW-11/MW-14 audit helpers", () => {
       auditEventEntityLink({ entity: "stock_transfer", entity_id: TXN_ID })?.href,
     ).toBe(`/inventory/transfers/${TXN_ID}`);
     expect(
+      auditEventEntityLink({ entity: "stock_count_session", entity_id: TXN_ID }),
+    ).toEqual({
+      href: `/inventory/cycle-counts/${TXN_ID}`,
+      label: "View cycle count",
+    });
+    expect(
       auditEventEntityLink({ entity: "import_batch", entity_id: TXN_ID })?.href,
     ).toBe("/admin/import");
     expect(

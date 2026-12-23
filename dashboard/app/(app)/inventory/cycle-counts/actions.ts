@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import type { StockCountSession } from "@/domain/types";
+import type { StockCountPreview, StockCountSession } from "@/domain/types";
 import { ApiError, apiGet, apiPatch, apiPost } from "@/infrastructure/api";
 import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
 import {
@@ -12,6 +12,7 @@ import {
   parseCountRefreshPreview,
   validateCancelReason,
   type CountRefreshPreviewResult,
+  type CountSetupPreviewResult,
   type CycleCountActionResult,
   type CycleCountCreateState,
 } from "@/lib/cycle-counts";
@@ -115,6 +116,69 @@ export async function createCountAction(
   }
   revalidateCountPaths(created.id);
   redirect(`/inventory/cycle-counts/${created.id}`);
+}
+
+/** MDA-206/MDA-226/IU-106: pre-flight scope review (material/line count). */
+export async function previewCountSetupAction(input: {
+  locationId?: string | null;
+  scope?: {
+    type: "all" | "category" | "materials";
+    category?: string | null;
+    material_ids?: string[];
+  };
+  previousCountId?: string | null;
+}): Promise<CountSetupPreviewResult> {
+  const session = await requireRole(INVENTORY_ROLES);
+  const body: Record<string, unknown> = {};
+  if (input.previousCountId) {
+    body.previous_count_id = input.previousCountId;
+  } else {
+    if (!input.locationId) {
+      return {
+        preview: null,
+        error: "Choose a stock location to review the count scope.",
+        code: "VALIDATION_FAILED",
+        details: [],
+      };
+    }
+    body.location_id = input.locationId;
+    body.scope = {
+      type: input.scope?.type ?? "all",
+      category: input.scope?.category ?? null,
+      material_ids: input.scope?.material_ids ?? [],
+    };
+  }
+  try {
+    const preview = await apiPost<StockCountPreview>(
+      "/v1/inventory/counts/preview",
+      body,
+      session.phone,
+    );
+    return { preview, error: null, code: null, details: [] };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const mapping = countErrorMapping({
+        code: error.code,
+        message: error.message,
+        fields: error.fields,
+      });
+      return {
+        preview: null,
+        error: mapping.message,
+        code: mapping.code,
+        details: mapping.details,
+      };
+    }
+    return {
+      preview: null,
+      error:
+        error instanceof Error && error.message
+          ? error.message
+          : "The setup review could not load.",
+      code: "UNKNOWN",
+      details: [],
+    };
+  }
 }
 
 export async function startCountAction(

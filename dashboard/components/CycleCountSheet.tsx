@@ -68,6 +68,76 @@ function errorState(
   return { message: error, details, code, stale, staleDetails };
 }
 
+function CountTimeline({ session }: { session: StockCountSession }) {
+  const events: { label: string; detail: string; at: string | null }[] = [
+    {
+      label: "Count created",
+      detail: session.created_by_name ?? "—",
+      at: session.created_at,
+    },
+  ];
+  if (session.started_at) {
+    events.push({
+      label: "Counting started",
+      detail: "Expected stock snapshot captured",
+      at: session.started_at,
+    });
+  }
+  if (session.snapshot_at) {
+    events.push({
+      label: "Expected stock snapshot recorded",
+      detail: "",
+      at: session.snapshot_at,
+    });
+  }
+  if (session.submitted_at) {
+    events.push({
+      label: "Submitted for approval",
+      detail: session.submitted_by_name ?? "—",
+      at: session.submitted_at,
+    });
+  }
+  if (session.closed_at) {
+    events.push({
+      label: "Closed",
+      detail: session.closed_by_name ?? "—",
+      at: session.closed_at,
+    });
+  }
+  if (session.cancelled_at) {
+    events.push({
+      label: "Cancelled",
+      detail: session.cancelled_by_name ?? "—",
+      at: session.cancelled_at,
+    });
+  }
+  return (
+    <section className="count-timeline" aria-labelledby="count-timeline-title">
+      <h3 id="count-timeline-title" className="count-timeline-title">
+        Count timeline
+      </h3>
+      <ol className="count-timeline-list">
+        {events.map((event, index) => (
+          <li key={`${event.label}-${index}`} className="count-timeline-item">
+            <span className="count-timeline-label">{event.label}</span>
+            <span className="queue-sub">
+              {formatDateTime(event.at)}
+              {event.detail ? ` · ${event.detail}` : ""}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {session.adjustment_count > 0 ? (
+        <p className="field-hint">
+          Adjustment decisions: {session.approved_adjustment_count} approved ·{" "}
+          {session.rejected_adjustment_count} rejected ·{" "}
+          {session.pending_adjustment_count} pending
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const [session, setSession] = useState<StockCountSession>(initial);
   const [lineValues, setLineValues] = useState<Record<string, string>>(() =>
@@ -694,16 +764,28 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
         : preview
           ? clearedCountedLines(preview).map((line) => line.line_id)
           : [];
+    const currentSession = sessionRef.current;
+    const previewCleared = preview ? clearedCountedLines(preview) : [];
+    const clearedLabels = clearedIds.map((lineId) => {
+      const previewLine = previewCleared.find((line) => line.line_id === lineId);
+      if (previewLine) {
+        return `${previewLine.material_code ?? previewLine.material_id} (${conditionLabel(previewLine.condition)})`;
+      }
+      const line = currentSession.lines.find((item) => item.id === lineId);
+      return line
+        ? `${line.material_code ?? line.material_id} (${conditionLabel(line.condition)})`
+        : lineId.slice(0, 8);
+    });
     applySession(result.session);
     markRecountNeeded(clearedIds);
     focusScanInput();
     const clearedCount = clearedIds.length;
     setNotice(
       clearedCount > 0
-        ? `Snapshot refreshed — ${clearedCount} counted line${
+        ? `Snapshot updated — ${clearedCount} counted line${
             clearedCount === 1 ? "" : "s"
-          } cleared and marked Recount needed.`
-        : "Snapshot refreshed — expected quantities updated; no counted lines were cleared.",
+          } changed; recount: ${clearedLabels.join(", ")}`
+        : "Snapshot updated — expected quantities changed; no counted lines were cleared.",
     );
     setRefreshPreview(null);
   }
@@ -757,10 +839,16 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
       setCancelError(result.error ?? "The count could not be cancelled.");
       return;
     }
-    cancelDialogRef.current?.close();
+    closeCancelDialog();
     applySession(result.session);
     setNotice("Count cancelled — no adjustments were created.");
     headingRef.current?.focus();
+  }
+
+  function closeCancelDialog() {
+    setCancelReason("");
+    setCancelError(null);
+    cancelDialogRef.current?.close();
   }
 
   const refreshCleared = refreshPreview
@@ -773,6 +861,30 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
       scopeMaterialNames[line.material_id] = label;
     }
   }
+  const uncountedDialogLines = session.lines.filter(
+    (line) => !line.counted || line.counted_quantity === null,
+  );
+  const varianceDialogLines = session.blind_count
+    ? []
+    : session.lines.filter(
+        (line) =>
+          line.counted_quantity !== null &&
+          line.expected_quantity !== null &&
+          Number(line.counted_quantity) !== Number(line.expected_quantity),
+      );
+  const varianceIncreaseTotal = varianceDialogLines.reduce((total, line) => {
+    const delta =
+      Number(line.counted_quantity) - Number(line.expected_quantity);
+    return delta > 0 ? total + delta : total;
+  }, 0);
+  const varianceDecreaseTotal = varianceDialogLines.reduce((total, line) => {
+    const delta =
+      Number(line.counted_quantity) - Number(line.expected_quantity);
+    return delta < 0 ? total + delta : total;
+  }, 0);
+  const zeroVarianceClose =
+    session.status === "closed" &&
+    (session.variance_count === 0 || session.adjustment_count === 0);
 
   return (
     <div className="cycle-count-sheet">
@@ -963,10 +1075,10 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               </span>
               <span className="field-hint">
                 {session.blind_count
-                  ? "Blind count — expected quantities and variances stay hidden until submit."
+                  ? "Hide system stock from the counter (blind count) — expected quantities and variances are revealed after submit."
                   : `Blind count off — ${liveVarianceCount} live variance${
                       liveVarianceCount === 1 ? "" : "s"
-                    } visible.`}
+                    } visible; expected stock is shown while counting.`}
               </span>
             </div>
             <form
@@ -1038,6 +1150,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 className="btn btn-primary"
                 onClick={() => submitDialogRef.current?.showModal()}
                 disabled={!canSubmitNow}
+                aria-describedby="count-submit-hint"
               >
                 Submit count
               </button>
@@ -1058,18 +1171,15 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               {scanNotice}
             </p>
           ) : null}
-          {hasUnsavedLines ? (
-            <p className="field-hint" role="status">
-              {hasFailedLine
+          <p id="count-submit-hint" className="field-hint" role="status">
+            {hasUnsavedLines
+              ? hasFailedLine
                 ? "Some lines are not saved. Fix or retry them before submitting."
-                : "Unsaved changes — leave the field, press Enter, or use a count button to save before submitting."}
-            </p>
-          ) : !canSubmit ? (
-            <p className="field-hint">
-              Count at least one line (enter 0 or use Counted zero) to submit.
-              Uncounted lines are excluded.
-            </p>
-          ) : null}
+                : "Unsaved changes — leave the field, press Enter, or use a count button to save before submitting."
+              : !canSubmit
+                ? "Count at least one line (enter 0 or use Found 0) to submit. Uncounted lines are excluded from submit."
+                : "Submit count to create proposed adjustments; another inventory user must approve them before stock changes."}
+          </p>
 
           {visibleLines.length === 0 ? (
             <EmptyState
@@ -1236,7 +1346,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                             void persistLine(line.id, "0");
                           }}
                         >
-                          Counted zero
+                          Found 0
                         </button>
                         <button
                           type="button"
@@ -1251,7 +1361,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                             void persistLine(line.id, "");
                           }}
                         >
-                          Not counted
+                          Skip line
                         </button>
                         {saving ? (
                           <span className="field-hint" role="status">
@@ -1297,11 +1407,10 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                         ) : null}
                       </div>
                       <p id={helpId} className="count-line-help">
-                        <strong>Counted zero</strong> = checked, found none
-                        (records 0; any difference from expected creates a
-                        variance adjustment on submit).{" "}
-                        <strong>Not counted</strong> = skipped (excluded from
-                        submit).
+                        <strong>Found 0</strong> = checked, found none (records
+                        0; any difference from expected will propose an
+                        adjustment on submit).{" "}
+                        <strong>Skip line</strong> = excluded from submit.
                       </p>
                     </div>
                   </li>
@@ -1322,11 +1431,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
             <strong>{countStatusLabel(session.status)}</strong>
             {session.status === "submitted" ? (
               <p>
-                Count submitted — awaiting second-person approval for{" "}
+                Count submitted — another inventory user must approve{" "}
                 {session.pending_adjustment_count} variance adjustment
                 {session.pending_adjustment_count === 1 ? "" : "s"}. Stock does
-                not change until each adjustment is approved by a different
-                inventory user.{" "}
+                not change until then; the submitter cannot approve their own
+                adjustments.{" "}
                 <Link
                   className="inline-link"
                   href={`/inventory?count=${session.id}#pending-approvals`}
@@ -1337,13 +1446,20 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
             ) : null}
             {session.status === "closed" ? (
               <p>
-                Count closed. No variance adjustments are awaiting a decision.
+                {zeroVarianceClose
+                  ? "Count closed automatically — no variances found. No stock adjustment was needed."
+                  : `Count closed — ${session.adjustment_count} variance adjustment${
+                      session.adjustment_count === 1 ? "" : "s"
+                    } approved by another inventory user (${session.approved_adjustment_count} approved, ${session.rejected_adjustment_count} rejected).`}
               </p>
             ) : null}
             {session.status === "closed_with_rejections" ? (
               <p>
-                Count closed with rejected variances — rejected adjustments
-                left stock unchanged and are recorded in this report.
+                Count closed with rejected variances —{" "}
+                {session.approved_adjustment_count} approved,{" "}
+                {session.rejected_adjustment_count} rejected. Rejected
+                adjustments left stock unchanged and are recorded in this
+                report.
               </p>
             ) : null}
             {session.status === "cancelled" ? (
@@ -1364,6 +1480,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               inventory approver or system admin is assigned.
             </div>
           ) : null}
+          <CountTimeline session={session} />
           <dl className="count-summary">
             <div>
               <dt>Location</dt>
@@ -1564,6 +1681,12 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 Start recount
               </Link>
             ) : null}
+            <Link
+              className="btn"
+              href={`/inventory/cycle-counts/${session.id}`}
+            >
+              Refresh status
+            </Link>
             <Link className="btn" href="/inventory/cycle-counts">
               All cycle counts
             </Link>
@@ -1678,18 +1801,17 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
         <h2 id="count-submit-title" className="confirm-dialog-title">
           Submit count {session.code}
         </h2>
-        <div className="confirm-dialog-body">
+        <div className="confirm-dialog-body" id="count-submit-dialog-summary">
           <p>
             <strong>
               {session.counted_line_count} of {session.line_count} lines counted.
             </strong>{" "}
-            {session.line_count - session.counted_line_count} uncounted line
-            {session.line_count - session.counted_line_count === 1 ? "" : "s"}{" "}
-            will be excluded.
+            {uncountedDialogLines.length} uncounted line
+            {uncountedDialogLines.length === 1 ? "" : "s"} will be excluded.
           </p>
           <p>
             Any difference from expected stock creates a proposed adjustment.
-            A different inventory user must approve or reject it; stock changes
+            Another inventory user must approve or reject it; stock changes
             only after approval.
           </p>
           {session.other_approver_available === false ? (
@@ -1700,11 +1822,42 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               assigned. You can still submit and assign an approver first.
             </div>
           ) : null}
-          {session.blind_count ? (
+          {!session.blind_count ? (
+            <div className="count-variance-summary">
+              <strong>Variance summary</strong>{" "}
+              {varianceDialogLines.length === 0 ? (
+                <span>No differences from expected stock.</span>
+              ) : (
+                <span>
+                  {varianceDialogLines.length} line
+                  {varianceDialogLines.length === 1 ? "" : "s"}{" "}
+                  {varianceDialogLines.length === 1 ? "differs" : "differ"} ·{" "}
+                  +{formatCountQuantity(varianceIncreaseTotal)} increase ·{" "}
+                  {formatCountVariance(varianceDecreaseTotal)} decrease
+                </span>
+              )}
+            </div>
+          ) : (
             <p>
               Blind count: expected quantities and variances are revealed after
-              submission.
+              submission on this screen.
             </p>
+          )}
+          {uncountedDialogLines.length > 0 ? (
+            <div className="count-dialog-lines-block">
+              <strong>
+                Uncounted lines excluded ({uncountedDialogLines.length})
+              </strong>
+              <ul className="count-dialog-lines">
+                {uncountedDialogLines.map((line) => (
+                  <li key={line.id}>
+                    {line.material_code ?? line.material_id}
+                    {line.material_name ? ` · ${line.material_name}` : ""} ·{" "}
+                    {conditionLabel(line.condition)}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
         </div>
         <div className="decision-actions confirm-dialog-actions">
@@ -1721,6 +1874,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
             className="btn btn-primary"
             onClick={() => void handleSubmit()}
             disabled={submitPending || !canSubmitNow}
+            aria-describedby="count-submit-dialog-summary"
           >
             {submitPending ? "Submitting…" : "Submit count"}
           </button>
@@ -1731,6 +1885,10 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
         ref={cancelDialogRef}
         className="confirm-dialog count-dialog"
         aria-labelledby="count-cancel-title"
+        onClose={() => {
+          setCancelReason("");
+          setCancelError(null);
+        }}
       >
         <h2 id="count-cancel-title" className="confirm-dialog-title">
           Cancel count {session.code}
@@ -1766,10 +1924,10 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
           <button
             type="button"
             className="btn"
-            onClick={() => cancelDialogRef.current?.close()}
+            onClick={closeCancelDialog}
             disabled={cancelPending}
           >
-            Keep counting
+            Keep count open
           </button>
           <button
             type="button"
