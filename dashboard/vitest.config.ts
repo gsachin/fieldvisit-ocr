@@ -18,6 +18,7 @@ export default defineConfig({
       "infrastructure/**/*.test.ts",
       "lib/**/*.test.ts",
       "components/**/*.test.ts",
+      "app/**/*.test.ts",
     ],
   },
 });

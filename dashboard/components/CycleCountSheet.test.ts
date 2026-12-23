@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const actionMocks = vi.hoisted(() => ({
   cancelCountAction: vi.fn(),
+  previewRefreshCountAction: vi.fn(),
   refreshCountAction: vi.fn(),
   saveCountLineAction: vi.fn(),
   startCountAction: vi.fn(),
@@ -26,10 +27,22 @@ import { CycleCountSheet } from "./CycleCountSheet";
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
+if (typeof HTMLDialogElement !== "undefined") {
+  HTMLDialogElement.prototype.showModal = function showModal(
+    this: HTMLDialogElement,
+  ) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+}
+
 function makeLine(
   id: string,
   code: string,
   countedQuantity: number | null = null,
+  overrides: Partial<StockCountLine> = {},
 ): StockCountLine {
   return {
     id,
@@ -42,7 +55,6 @@ function makeLine(
     material_part_number: null,
     condition: "new",
     unit: "pcs",
-    system_quantity: null,
     expected_quantity: 10,
     counted_quantity: countedQuantity,
     variance_quantity:
@@ -53,6 +65,7 @@ function makeLine(
     last_counted_at: null,
     adjustment_transaction_id: null,
     adjustment_status: null,
+    ...overrides,
   } as unknown as StockCountLine;
 }
 
@@ -78,7 +91,10 @@ function withCounted(
   } as StockCountSession;
 }
 
-function makeSession(lines: StockCountLine[]): StockCountSession {
+function makeSession(
+  lines: StockCountLine[],
+  overrides: Partial<StockCountSession> = {},
+): StockCountSession {
   return {
     id: "count-1",
     code: "CNT-001",
@@ -89,6 +105,7 @@ function makeSession(lines: StockCountLine[]): StockCountSession {
     scope: { type: "all", category: null, material_ids: [] },
     blind_count: false,
     note: null,
+    snapshot_at: null,
     line_count: lines.length,
     counted_line_count: lines.filter((line) => line.counted).length,
     match_count: 0,
@@ -103,6 +120,7 @@ function makeSession(lines: StockCountLine[]): StockCountSession {
     closed_by_name: null,
     cancel_reason: null,
     lines,
+    ...overrides,
   } as unknown as StockCountSession;
 }
 
@@ -136,6 +154,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   actionMocks.cancelCountAction.mockReset();
+  actionMocks.previewRefreshCountAction.mockReset();
   actionMocks.refreshCountAction.mockReset();
   actionMocks.saveCountLineAction.mockReset();
   actionMocks.startCountAction.mockReset();
@@ -200,6 +219,73 @@ function buttonByText(label: string): HTMLButtonElement {
 function submitToolbarButton(): HTMLButtonElement {
   return buttonByText("Submit count");
 }
+
+function scanInput(): HTMLInputElement {
+  const element = container.querySelector(
+    "#count-scan-input",
+  ) as HTMLInputElement | null;
+  if (!element) throw new Error("missing scan input");
+  return element;
+}
+
+async function submitScanForm() {
+  const form = container.querySelector("form.count-scan");
+  if (!form) throw new Error("missing scan form");
+  await act(async () => {
+    form.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+  });
+}
+
+function dialogByLabelledBy(id: string): HTMLDialogElement {
+  const dialog = container.querySelector(
+    `dialog[aria-labelledby="${id}"]`,
+  ) as HTMLDialogElement | null;
+  if (!dialog) throw new Error(`missing dialog ${id}`);
+  return dialog;
+}
+
+function buttonIn(element: ParentNode, label: string): HTMLButtonElement {
+  const found = Array.from(element.querySelectorAll("button")).find(
+    (button) => button.textContent?.trim() === label,
+  );
+  if (!found) throw new Error(`missing button ${label}`);
+  return found as HTMLButtonElement;
+}
+
+const stalePreview = {
+  snapshot_at: "2026-12-01T10:00:00Z",
+  stale_lines: [
+    {
+      line_id: "a",
+      material_id: "mat-a",
+      material_code: "FIL-A",
+      material_name: "FIL-A",
+      condition: "new",
+      unit: "pcs",
+      snapshot_expected: 5,
+      current_expected: 7,
+      counted: true,
+      counted_quantity: 4,
+    },
+  ],
+  movements: [
+    {
+      id: "txn-1",
+      material_id: "mat-a",
+      material_code: "FIL-A",
+      material_name: "FIL-A",
+      transaction_type: "received",
+      condition: "new",
+      quantity: 2,
+      approved_at: "2026-12-01T10:05:00Z",
+      created_at: "2026-12-01T10:05:00Z",
+    },
+  ],
+  cleared_counted_line_count: 1,
+  cleared_counted_line_ids: ["a"],
+};
 
 describe("CycleCountSheet autosave queue", () => {
   it("persists a queued edit on line B while line A's save is in flight", async () => {
@@ -357,5 +443,310 @@ describe("CycleCountSheet autosave queue", () => {
     // issue a second PATCH.
     await blur(input("a"));
     expect(actionMocks.saveCountLineAction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CycleCountSheet G06 scanner and recovery UX", () => {
+  it("autofocuses the scan bar and runs scan -> qty -> Enter -> next scan without errors", async () => {
+    const initial = makeSession([
+      makeLine("a", "FIL-A", null, { material_barcode: "BC-A" }),
+      makeLine("b", "FIL-B", null, { material_barcode: "BC-B" }),
+    ]);
+    const saveA = deferred<CycleCountActionResult>();
+    const saveB = deferred<CycleCountActionResult>();
+    actionMocks.saveCountLineAction
+      .mockImplementationOnce(() => saveA.promise)
+      .mockImplementationOnce(() => saveB.promise);
+
+    await render(initial);
+    // MDA-210: in-progress sheet autofocuses the scan bar.
+    expect(document.activeElement).toBe(scanInput());
+    expect(container.querySelector(".count-sheet-toolbar")).not.toBeNull();
+
+    await type(scanInput(), "BC-A");
+    await submitScanForm();
+    expect(document.activeElement).toBe(input("a"));
+
+    await type(input("a"), "4");
+    await pressEnter(input("a"));
+    expect(actionMocks.saveCountLineAction).toHaveBeenCalledWith(
+      "count-1",
+      "a",
+      4,
+    );
+    await act(async () => {
+      saveA.resolve(ok(withCounted(initial, { a: 4 })));
+    });
+    // Enter saves and returns focus to the scan bar for the next wedge scan.
+    expect(document.activeElement).toBe(scanInput());
+
+    await type(scanInput(), "BC-B");
+    await submitScanForm();
+    expect(document.activeElement).toBe(input("b"));
+    await type(input("b"), "3");
+    await pressEnter(input("b"));
+    await act(async () => {
+      saveB.resolve(ok(withCounted(withCounted(initial, { a: 4 }), { b: 3 })));
+    });
+    expect(input("a").value).toBe("4");
+    expect(input("b").value).toBe("3");
+    expect(container.textContent).not.toContain(
+      "Enter a counted quantity of 0 or more",
+    );
+  });
+
+  it("shows a multi-match disambiguation notice instead of jumping to the first line", async () => {
+    const initial = makeSession([
+      makeLine("a", "FIL-A", null, { material_barcode: "BC-A" }),
+      makeLine("b", "FIL-B", null, { material_barcode: "BC-B" }),
+    ]);
+    await render(initial);
+    await type(scanInput(), "FIL");
+    await submitScanForm();
+    expect(document.activeElement).toBe(scanInput());
+    expect(scanInput().value).toBe("FIL");
+    expect(container.textContent).toContain("2 count lines match “FIL”");
+    expect(container.querySelectorAll(".count-line-card").length).toBe(2);
+
+    // A unique exact barcode clears the filter and opens that line.
+    await type(scanInput(), "BC-B");
+    await submitScanForm();
+    expect(scanInput().value).toBe("");
+    expect(document.activeElement).toBe(input("b"));
+  });
+
+  it("redirects a wedge scan burst typed into a quantity field to the scan bar", async () => {
+    const initial = makeSession([
+      makeLine("a", "123456", null, { material_barcode: "123456" }),
+    ]);
+    await render(initial);
+    await act(async () => {
+      input("a").focus();
+    });
+    expect(document.activeElement).toBe(input("a"));
+    await act(async () => {
+      for (const key of "123456") {
+        (document.activeElement as HTMLElement).dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+    });
+    expect(input("a").value).toBe("");
+    expect(scanInput().value).toBe("123456");
+    expect(document.activeElement).toBe(scanInput());
+    expect(container.textContent).toContain(
+      "Scan captured in the quantity field",
+    );
+    // No silent save of the barcode as a quantity.
+    await act(async () => {
+      input("a").blur();
+    });
+    expect(actionMocks.saveCountLineAction).not.toHaveBeenCalled();
+
+    await submitScanForm();
+    expect(document.activeElement).toBe(input("a"));
+  });
+
+  it("renders prominent condition badges, line action help and counted-value pills", async () => {
+    const initial = makeSession([
+      makeLine("new1", "FIL-N", 0, {
+        condition: "new",
+        status: "counted",
+      }),
+      makeLine("used1", "FIL-U", 7, {
+        condition: "used",
+        expected_quantity: 5,
+        variance_quantity: 2,
+        status: "variance",
+      }),
+      makeLine("nc", "FIL-X", null, { condition: "used" }),
+    ]);
+    await render(initial);
+    const cards = Array.from(
+      container.querySelectorAll(".count-line-card"),
+    ) as HTMLElement[];
+    expect(
+      cards[0].querySelector("h3 .count-condition-badge")?.textContent,
+    ).toBe("New");
+    expect(
+      cards[1].querySelector("h3 .count-condition-badge")?.textContent,
+    ).toBe("Used / collected");
+    // Condition is no longer repeated as muted meta text.
+    expect(cards[0].querySelector(".count-line-meta")?.textContent).not.toContain(
+      "New",
+    );
+    expect(
+      cards[0].querySelector(".count-line-head .pill")?.textContent,
+    ).toContain("Counted · 0");
+    expect(
+      cards[1].querySelector(".count-line-head .pill")?.textContent,
+    ).toContain("Variance · 7");
+    expect(
+      cards[2].querySelector(".count-line-head .pill")?.textContent,
+    ).toContain("Not counted");
+
+    const help = cards[0].querySelector(".count-line-help") as HTMLElement;
+    expect(help.id).toBe("count-line-help-new1");
+    expect(help.textContent).toContain("Counted zero = checked, found none");
+    expect(help.textContent).toContain("Not counted = skipped");
+    const zeroButton = buttonIn(cards[0], "Counted zero");
+    const skipButton = buttonIn(cards[0], "Not counted");
+    expect(zeroButton.getAttribute("aria-describedby")).toBe(help.id);
+    expect(skipButton.getAttribute("aria-describedby")).toBe(help.id);
+    expect(zeroButton.getAttribute("title")).toContain("records 0");
+  });
+
+  it("shows the snapshot time, previews cleared counted lines and marks them Recount needed", async () => {
+    const initial = makeSession(
+      [makeLine("a", "FIL-A", 4, { expected_quantity: 5 })],
+      { snapshot_at: "2026-12-01T10:00:00Z" },
+    );
+    actionMocks.previewRefreshCountAction.mockResolvedValueOnce({
+      preview: stalePreview,
+      error: null,
+      code: null,
+      details: [],
+    });
+    const refreshed = {
+      ...withCounted(initial, { a: null }),
+      snapshot_at: "2026-12-02T09:00:00Z",
+      cleared_line_ids: ["a"],
+      cleared_counted_line_count: 1,
+    };
+    const refreshResult = deferred<CycleCountActionResult>();
+    actionMocks.refreshCountAction.mockImplementationOnce(
+      () => refreshResult.promise,
+    );
+
+    await render(initial);
+    expect(container.textContent).toContain("Snapshot captured");
+    await act(async () => {
+      buttonByText("Refresh snapshot").click();
+    });
+    expect(actionMocks.previewRefreshCountAction).toHaveBeenCalledWith(
+      "count-1",
+    );
+    const dialog = dialogByLabelledBy("count-refresh-title");
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.textContent).toContain("1 counted line will be cleared");
+    expect(dialog.textContent).toContain("FIL-A");
+    expect(dialog.textContent).toContain("counted 4 pcs");
+
+    await act(async () => {
+      buttonByText("Refresh & recount 1 line").click();
+    });
+    expect(actionMocks.refreshCountAction).toHaveBeenCalledWith("count-1");
+    await act(async () => {
+      refreshResult.resolve(ok(refreshed));
+    });
+    expect(dialog.hasAttribute("open")).toBe(false);
+    expect(container.textContent).toContain("Recount needed");
+    expect(input("a").value).toBe("");
+    expect(input("a").closest(".count-line-card")?.className).toContain(
+      "count-line-recount",
+    );
+
+    const saveAgain = deferred<CycleCountActionResult>();
+    actionMocks.saveCountLineAction.mockImplementationOnce(
+      () => saveAgain.promise,
+    );
+    await type(input("a"), "7");
+    await pressEnter(input("a"));
+    await act(async () => {
+      saveAgain.resolve(ok(withCounted(refreshed, { a: 7 })));
+    });
+    expect(container.textContent).not.toContain("Recount needed");
+  });
+
+  it("renders structured stale recovery cards, movement links and refreshes from the error CTA", async () => {
+    const initial = makeSession([
+      makeLine("a", "FIL-A", 4, { expected_quantity: 5 }),
+    ]);
+    const submitResult = deferred<CycleCountActionResult>();
+    actionMocks.submitCountAction.mockImplementationOnce(
+      () => submitResult.promise,
+    );
+    await render(initial);
+    await act(async () => {
+      submitToolbarButton().click();
+    });
+    const submitDialog = dialogByLabelledBy("count-submit-title");
+    await act(async () => {
+      buttonIn(submitDialog, "Submit count").click();
+    });
+    await act(async () => {
+      submitResult.resolve({
+        session: null,
+        error:
+          "Stock changed at this location since the count snapshot. Refresh the affected lines and re-count them before submitting.",
+        code: "COUNT_STOCK_CHANGED",
+        stale: true,
+        details: ["raw backend detail should not show"],
+        staleDetails: stalePreview,
+      });
+    });
+
+    expect(container.textContent).toContain("Lines with changed stock");
+    expect(container.textContent).toContain("FIL-A");
+    expect(container.textContent).toContain("Snapshot expected 5 pcs");
+    expect(container.textContent).toContain("current expected 7 pcs");
+    expect(container.textContent).toContain("will be cleared on refresh");
+    expect(container.textContent).toContain("Supplier receipt +2");
+    expect(container.textContent).not.toContain(
+      "raw backend detail should not show",
+    );
+    const movementLink = Array.from(container.querySelectorAll("a")).find(
+      (link) => link.textContent?.trim() === "View movement",
+    );
+    expect(movementLink?.getAttribute("href")).toBe("/inventory/txn-1");
+
+    await act(async () => {
+      buttonByText("Jump to line").click();
+    });
+    expect(document.activeElement).toBe(input("a"));
+    expect(input("a").closest(".count-line-card")?.className).toContain(
+      "count-line-highlighted",
+    );
+
+    // The recovery CTA reuses the structured stale details without a new call.
+    await act(async () => {
+      buttonByText("Refresh & recount 1 line").click();
+    });
+    expect(actionMocks.previewRefreshCountAction).not.toHaveBeenCalled();
+    const refreshDialog = dialogByLabelledBy("count-refresh-title");
+    expect(refreshDialog.hasAttribute("open")).toBe(true);
+    expect(refreshDialog.textContent).toContain(
+      "1 counted line will be cleared",
+    );
+  });
+
+  it("keeps the scanner loop working on a 40-line count sheet", async () => {
+    const lines = Array.from({ length: 40 }, (_, index) =>
+      makeLine(`l${index}`, `FIL-${index}`, null, {
+        material_barcode: `BC-${index}`,
+      }),
+    );
+    const initial = makeSession(lines);
+    const save = deferred<CycleCountActionResult>();
+    actionMocks.saveCountLineAction.mockImplementationOnce(() => save.promise);
+    await render(initial);
+    expect(container.querySelectorAll(".count-line-card").length).toBe(40);
+
+    await type(scanInput(), "BC-39");
+    await submitScanForm();
+    expect(document.activeElement).toBe(input("l39"));
+    await type(input("l39"), "2");
+    await pressEnter(input("l39"));
+    await act(async () => {
+      save.resolve(ok(withCounted(initial, { l39: 2 })));
+    });
+    expect(document.activeElement).toBe(scanInput());
+    expect(container.textContent).not.toContain(
+      "Enter a counted quantity of 0 or more",
+    );
   });
 });

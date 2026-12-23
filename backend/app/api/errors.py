@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -18,6 +19,9 @@ class AppError(Exception):
     allowed_actions: list[str] = field(default_factory=list)
     missing_fields: list[str] = field(default_factory=list)
     headers: dict[str, str] = field(default_factory=dict)
+    # Optional structured problem extension (e.g. cycle-count stale line/movement
+    # details) merged into the problem JSON alongside the standard keys.
+    extra: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         super().__init__(self.detail)
@@ -38,6 +42,9 @@ def problem_response(request: Request, exc: AppError) -> JSONResponse:
         content["fields"] = exc.fields
     if exc.missing_fields:
         content["missing_fields"] = exc.missing_fields
+    if exc.extra:
+        for key, value in exc.extra.items():
+            content.setdefault(key, value)
     headers = dict(exc.headers)
     if request_id:
         headers.setdefault("X-Request-ID", request_id)

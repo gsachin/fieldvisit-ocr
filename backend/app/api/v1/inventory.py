@@ -51,6 +51,7 @@ from app.api_schemas.inventory import (
     StockCountCancel,
     StockCountCreate,
     StockCountLineUpdate,
+    StockCountRefreshPreviewOut,
     StockCountSessionList,
     StockCountSessionOut,
     StockLocationCreate,
@@ -1315,6 +1316,20 @@ def update_inventory_count_line(
     return inventory_service.serialize_count_session(db, session)
 
 
+@router.get(
+    "/inventory/counts/{count_id}/refresh-preview",
+    response_model=StockCountRefreshPreviewOut,
+)
+def preview_inventory_count_refresh(
+    count_id: uuid.UUID,
+    _auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    """MDA-222: preview which lines/counts a snapshot refresh will clear."""
+
+    return inventory_service.preview_count_refresh(db, count_id)
+
+
 @router.post(
     "/inventory/counts/{count_id}/refresh", response_model=StockCountSessionOut
 )
@@ -1324,10 +1339,13 @@ def refresh_inventory_count(
     db: Session = Depends(get_db),
 ):
     assert auth.user is not None
-    session = inventory_service.refresh_count_session(
+    session, cleared_ids = inventory_service.refresh_count_session(
         db, count_id, actor=auth.user
     )
-    return inventory_service.serialize_count_session(db, session)
+    payload = inventory_service.serialize_count_session(db, session)
+    payload["cleared_line_ids"] = cleared_ids
+    payload["cleared_counted_line_count"] = len(cleared_ids)
+    return payload
 
 
 @router.post(

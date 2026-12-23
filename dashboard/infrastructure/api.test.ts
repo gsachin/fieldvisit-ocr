@@ -109,4 +109,35 @@ describe("BFF api actor forwarding (MW-13)", () => {
       message: "Your account is no longer active. Contact an administrator.",
     });
   });
+
+  it("keeps structured problem extensions such as stale count details", async () => {
+    const stale = {
+      snapshot_at: "2026-12-01T10:00:00Z",
+      stale_lines: [{ line_id: "a", counted: true }],
+      movements: [],
+      cleared_counted_line_count: 1,
+      cleared_counted_line_ids: ["a"],
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          code: "COUNT_STOCK_CHANGED",
+          detail: "Stock changed at this location since the count snapshot.",
+          fields: [{ field: "stale_lines", message: "raw" }],
+          stale,
+        }),
+        { status: 409, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const api = await import("./api");
+
+    await expect(
+      api.apiPost("/v1/inventory/counts/c-1/submit", {}, "+919700000001"),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "COUNT_STOCK_CHANGED",
+      extra: { stale },
+    });
+  });
 });

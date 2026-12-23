@@ -292,6 +292,9 @@ def test_blind_count_lifecycle_autosave_resume_and_zero_variance_close(
         assert line["status"] == "not_counted"
         assert line["counted"] is False
     assert started_body["variance_count"] == 0
+    # MDA-233: blind in-progress sessions also suppress match_count (the API
+    # returns 0 rather than leaking a real match total before submit).
+    assert started_body["match_count"] == 0
 
     # Autosave / resume: count A new=5, A used=0, B new=0; leave B used uncounted.
     a_new = _line(started_body, "MW20-A", "new")
@@ -303,6 +306,8 @@ def test_blind_count_lifecycle_autosave_resume_and_zero_variance_close(
     )
     assert patched.status_code == 200, patched.text
     assert patched.json()["counted_line_count"] == 1
+    assert patched.json()["match_count"] == 0
+    assert patched.json()["variance_count"] == 0
     a_new_after = _line(patched.json(), "MW20-A", "new")
     assert a_new_after["counted"] is True
     assert a_new_after["counted_quantity"] == 5
@@ -640,6 +645,31 @@ def test_stale_count_stock_changed_refresh_and_recount_line(
     assert "MW20-STALE-A" in str(stale_body)
     assert receipt["id"] in str(stale_body)
     assert "refresh_count" in stale_body["allowed_actions"]
+    # MDA-222: structured stale details for recovery cards and refresh preview.
+    stale_info = stale_body["stale"]
+    assert stale_info["cleared_counted_line_count"] == 1
+    stale_entry = stale_info["stale_lines"][0]
+    assert stale_entry["material_code"] == "MW20-STALE-A"
+    assert stale_entry["material_name"]
+    assert stale_entry["condition"] == "new"
+    assert stale_entry["counted"] is True
+    assert stale_entry["counted_quantity"] == 4
+    assert stale_entry["snapshot_expected"] == 5
+    assert stale_entry["current_expected"] == 7
+    assert stale_info["movements"][0]["id"] == receipt["id"]
+    assert stale_info["movements"][0]["transaction_type"]
+    assert stale_info["movements"][0]["material_code"] == "MW20-STALE-A"
+    preview = client.get(
+        f"/v1/inventory/counts/{count_id}/refresh-preview", headers=inv1
+    )
+    assert preview.status_code == 200, preview.text
+    preview_body = preview.json()
+    assert preview_body["cleared_counted_line_count"] == 1
+    assert preview_body["stale_lines"][0]["line_id"] == stale_entry["line_id"]
+    assert preview_body["movements"][0]["id"] == receipt["id"]
+    # Preview is read-only: the counted line is still counted until refresh.
+    unchanged = _detail(client, inv1, count_id).json()
+    assert _line(unchanged, "MW20-STALE-A", "new")["counted_quantity"] == 4
     # No adjustments or status change from the failed submit.
     with client.app.state.session_factory() as db:
         assert (
@@ -667,6 +697,8 @@ def test_stale_count_stock_changed_refresh_and_recount_line(
     assert b_line["counted"] is True
     assert b_line["counted_quantity"] == 2
     assert refresh_body["counted_line_count"] == 1
+    assert refresh_body["cleared_counted_line_count"] == 1
+    assert refresh_body["cleared_line_ids"] == [a_line["id"]]
 
     # Re-count A at the new expected 7 -> zero variance submit succeeds.
     assert _patch_line(

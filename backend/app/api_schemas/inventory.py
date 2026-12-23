@@ -870,9 +870,47 @@ class StockCountSessionOut(BaseModel):
     pending_adjustment_count: int = 0
     approved_adjustment_count: int = 0
     rejected_adjustment_count: int = 0
+    # MDA-222: populated by the refresh action response; empty/0 elsewhere.
+    cleared_line_ids: list[UUID] = Field(default_factory=list)
+    cleared_counted_line_count: int = 0
     lines: list[StockCountLineOut] = Field(default_factory=list)
 
 
 class StockCountSessionList(BaseModel):
     items: list[StockCountSessionOut] = Field(default_factory=list)
     next_cursor: str | None = None
+
+
+class StockCountStaleLineOut(BaseModel):
+    line_id: UUID
+    material_id: UUID
+    material_code: str | None = None
+    material_name: str | None = None
+    condition: str
+    unit: str | None = None
+    snapshot_expected: float
+    current_expected: float
+    counted: bool = False
+    counted_quantity: float | None = None
+
+
+class StockCountStaleMovementOut(BaseModel):
+    id: UUID
+    material_id: UUID
+    material_code: str | None = None
+    material_name: str | None = None
+    transaction_type: str
+    condition: str
+    quantity: float
+    approved_at: datetime | None = None
+    created_at: datetime | None = None
+
+
+class StockCountRefreshPreviewOut(BaseModel):
+    """Structured stale details used for refresh confirmation and recovery."""
+
+    snapshot_at: datetime | None = None
+    stale_lines: list[StockCountStaleLineOut] = Field(default_factory=list)
+    movements: list[StockCountStaleMovementOut] = Field(default_factory=list)
+    cleared_counted_line_count: int = 0
+    cleared_counted_line_ids: list[UUID] = Field(default_factory=list)

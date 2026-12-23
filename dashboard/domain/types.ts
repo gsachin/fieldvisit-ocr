@@ -1132,6 +1132,9 @@ export interface StockCountSession {
   pending_adjustment_count: number;
   approved_adjustment_count: number;
   rejected_adjustment_count: number;
+  // MDA-222: populated by the refresh action response only.
+  cleared_line_ids?: string[];
+  cleared_counted_line_count?: number;
   lines: StockCountLine[];
 }
 

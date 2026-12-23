@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildCountsHref,
+  clearedCountedLines,
+  conditionBadgeClass,
   countCanCancel,
   countCanRecount,
   countCanSubmit,
   countErrorMapping,
   countLineMatchesSearch,
   countLinePendingLabel,
+  countListMatchLabel,
+  countListVarianceLabel,
+  countMovementLabel,
   countProgressLabel,
+  countRevealsExpected,
   countScopeLabel,
   countStatusLabel,
   countHasUnsavedLines,
@@ -16,12 +22,19 @@ import {
   conditionLabel,
   formatCountQuantity,
   formatCountVariance,
+  isQuantityKeyAllowed,
+  isWedgeScanBurst,
   lineHasUnsavedChanges,
+  linePillLabel,
   lineServerValue,
   lineStatusLabel,
   parseCountListFilters,
+  parseCountRefreshPreview,
   parseCountedInput,
+  refreshConfirmLabel,
   validateCancelReason,
+  WEDGE_SCAN_MAX_KEY_GAP_MS,
+  WEDGE_SCAN_MIN_CHARS,
 } from "./cycle-counts";
 
 describe("MW-20 cycle count helpers", () => {
@@ -258,5 +271,167 @@ describe("count line save state helpers (MDA-211/MDA-220/MDA-234)", () => {
         a: { status: "failed", message: "Network down" },
       }),
     ).toBe(true);
+  });
+});
+
+describe("G06 scanner, condition and blind-list helpers", () => {
+  it("hides match counts until blind sessions are submitted (MDA-233)", () => {
+    expect(
+      countRevealsExpected({ blind_count: true, status: "in_progress" }),
+    ).toBe(false);
+    expect(countRevealsExpected({ blind_count: true, status: "draft" })).toBe(
+      false,
+    );
+    expect(
+      countRevealsExpected({ blind_count: true, status: "submitted" }),
+    ).toBe(true);
+    expect(countRevealsExpected({ blind_count: true, status: "closed" })).toBe(
+      true,
+    );
+    expect(
+      countRevealsExpected({ blind_count: false, status: "in_progress" }),
+    ).toBe(true);
+
+    expect(
+      countListVarianceLabel({
+        blind_count: true,
+        status: "in_progress",
+        variance_count: 0,
+      }),
+    ).toBe("Hidden (blind)");
+    expect(
+      countListMatchLabel({
+        blind_count: true,
+        status: "in_progress",
+        match_count: 0,
+      }),
+    ).toBe("Matches hidden until submit");
+    expect(
+      countListMatchLabel({
+        blind_count: true,
+        status: "draft",
+        match_count: 0,
+      }),
+    ).toBe("Matches hidden until submit");
+    expect(
+      countListMatchLabel({
+        blind_count: true,
+        status: "submitted",
+        match_count: 3,
+      }),
+    ).toBe("3 match");
+    expect(
+      countListVarianceLabel({
+        blind_count: false,
+        status: "in_progress",
+        variance_count: 2,
+      }),
+    ).toBe("2");
+    expect(
+      countListMatchLabel({
+        blind_count: false,
+        status: "in_progress",
+        match_count: 4,
+      }),
+    ).toBe("4 match");
+  });
+
+  it("labels condition badges and line pills with counted values", () => {
+    expect(conditionBadgeClass("new")).toBe("count-condition-new");
+    expect(conditionBadgeClass("used")).toBe("count-condition-used");
+    expect(
+      linePillLabel({ status: "counted", counted_quantity: 0 }),
+    ).toBe("Counted · 0");
+    expect(
+      linePillLabel({ status: "variance", counted_quantity: 7 }),
+    ).toBe("Variance · 7");
+    expect(
+      linePillLabel({ status: "not_counted", counted_quantity: null }),
+    ).toBe("Not counted");
+  });
+
+  it("detects wedge scan bursts and quantity keystrokes", () => {
+    expect(WEDGE_SCAN_MIN_CHARS).toBe(6);
+    expect(WEDGE_SCAN_MAX_KEY_GAP_MS).toBe(45);
+    expect(isWedgeScanBurst(5, 1)).toBe(false);
+    expect(isWedgeScanBurst(6, 1)).toBe(true);
+    expect(isWedgeScanBurst(6, 45)).toBe(true);
+    expect(isWedgeScanBurst(6, 80)).toBe(false);
+    expect(isQuantityKeyAllowed("7")).toBe(true);
+    expect(isQuantityKeyAllowed(".")).toBe(true);
+    expect(isQuantityKeyAllowed("a")).toBe(false);
+    expect(isQuantityKeyAllowed("Enter")).toBe(false);
+  });
+
+  it("parses structured refresh preview and formats recovery labels", () => {
+    const preview = parseCountRefreshPreview({
+      snapshot_at: "2026-12-01T10:00:00Z",
+      stale_lines: [
+        {
+          line_id: "a",
+          material_id: "mat-a",
+          material_code: "FIL-A",
+          material_name: "Filter A",
+          condition: "new",
+          unit: "pcs",
+          snapshot_expected: 5,
+          current_expected: 7,
+          counted: true,
+          counted_quantity: 4,
+        },
+        {
+          line_id: "b",
+          material_id: "mat-b",
+          material_code: "FIL-B",
+          material_name: null,
+          condition: "used",
+          unit: "pcs",
+          snapshot_expected: 0,
+          current_expected: 1,
+          counted: false,
+          counted_quantity: null,
+        },
+      ],
+      movements: [
+        {
+          id: "txn-1",
+          material_id: "mat-a",
+          material_code: "FIL-A",
+          material_name: "Filter A",
+          transaction_type: "received",
+          condition: "new",
+          quantity: 2,
+          approved_at: "2026-12-01T10:05:00Z",
+          created_at: null,
+        },
+      ],
+      cleared_counted_line_count: 1,
+      cleared_counted_line_ids: ["a"],
+    });
+    expect(preview).not.toBeNull();
+    expect(preview?.stale_lines).toHaveLength(2);
+    expect(preview?.stale_lines[0].counted).toBe(true);
+    expect(preview?.stale_lines[0].counted_quantity).toBe(4);
+    expect(preview?.movements[0].quantity).toBe(2);
+    expect(clearedCountedLines(preview!).map((line) => line.line_id)).toEqual([
+      "a",
+    ]);
+    expect(refreshConfirmLabel(preview!)).toBe("Refresh & recount 1 line");
+    expect(
+      refreshConfirmLabel({
+        stale_lines: preview!.stale_lines,
+        cleared_counted_line_count: 0,
+      }),
+    ).toBe("Refresh & recount 1 line");
+    expect(
+      refreshConfirmLabel({
+        stale_lines: [],
+        cleared_counted_line_count: 0,
+      }),
+    ).toBe("Refresh snapshot");
+    expect(countMovementLabel("received")).toBe("Supplier receipt");
+    expect(countMovementLabel("custom")).toBe("custom");
+    expect(parseCountRefreshPreview(null)).toBeNull();
+    expect(parseCountRefreshPreview({ stale_lines: "bad" })).toBeNull();
   });
 });

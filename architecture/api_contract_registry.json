@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "87b5788b0a4e2cb9a6dd3c3947abdb103124523779f2c9c16c11e7e8230e2243",
+    "sha256": "5d4ca2476c35dc02d6183326f4a630742339ded469d8cf6eb106b4b9776cf8c9",
     "openapi": "3.1.0",
-    "operation_count": 163,
-    "path_count": 134,
+    "operation_count": 164,
+    "path_count": 135,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -440,6 +440,7 @@
         "POST /v1/inventory/counts/{count_id}/cancel",
         "POST /v1/inventory/counts/{count_id}/submit",
         "POST /v1/inventory/counts/{count_id}/refresh",
+        "GET /v1/inventory/counts/{count_id}/refresh-preview",
         "PATCH /v1/inventory/counts/{count_id}/lines/{line_id}",
         "POST /v1/inventory/counts/{count_id}/start",
         "GET /v1/inventory/counts/{count_id}",

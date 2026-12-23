@@ -10,6 +10,8 @@ import { formatDateTime } from "@/lib/format";
 import {
   COUNT_STATUS_OPTIONS,
   buildCountsHref,
+  countListMatchLabel,
+  countListVarianceLabel,
   countProgressLabel,
   countScopeLabel,
   countStatusLabel,
@@ -207,13 +209,9 @@ export default async function CycleCountsPage({
                     </td>
                     <td>{countProgressLabel(item)}</td>
                     <td>
-                      {item.status === "draft" || item.status === "in_progress"
-                        ? item.blind_count
-                          ? "Hidden (blind)"
-                          : `${item.variance_count}`
-                        : item.variance_count}
+                      {countListVarianceLabel(item)}
                       <span className="queue-sub">
-                        {item.match_count} match
+                        {countListMatchLabel(item)}
                       </span>
                     </td>
                     <td>

@@ -72,12 +72,12 @@ describe("G09 centre correction helpers", () => {
 
   it("sends GSTIN/PAN only when explicitly typed (masked in API)", () => {
     const values = centreToCorrectionValues(centre);
-    values.gstin = "27ABCDE1234F1Z5";
-    values.pan = "ABCDE1234F";
+    values.gstin = "TEST-GSTIN-INPUT";
+    values.pan = "TEST-PAN-INPUT";
     const diff = buildCentreCorrectionDiff(centre, values);
     expect(diff.changes).toEqual({
-      gstin: "27ABCDE1234F1Z5",
-      pan: "ABCDE1234F",
+      gstin: "TEST-GSTIN-INPUT",
+      pan: "TEST-PAN-INPUT",
     });
   });
 

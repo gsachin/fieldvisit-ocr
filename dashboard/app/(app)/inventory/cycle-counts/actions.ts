@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { StockCountSession } from "@/domain/types";
-import { ApiError, apiPatch, apiPost } from "@/infrastructure/api";
+import { ApiError, apiGet, apiPatch, apiPost } from "@/infrastructure/api";
 import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
 import {
   INITIAL_CYCLE_COUNT_CREATE_STATE,
   countErrorMapping,
+  parseCountRefreshPreview,
   validateCancelReason,
+  type CountRefreshPreviewResult,
   type CycleCountActionResult,
   type CycleCountCreateState,
 } from "@/lib/cycle-counts";
@@ -25,12 +27,14 @@ function failure(error: unknown, fallback: string): CycleCountActionResult {
       message: error.message,
       fields: error.fields,
     });
+    const extra = (error as { extra?: Record<string, unknown> }).extra;
     return {
       session: null,
       error: mapping.message,
       code: mapping.code,
       stale: mapping.stale,
       details: mapping.details,
+      staleDetails: parseCountRefreshPreview(extra?.stale),
     };
   }
   return {
@@ -238,6 +242,60 @@ export async function refreshCountAction(
     };
   } catch (error) {
     return failure(error, "The count snapshot could not be refreshed.");
+  }
+}
+
+/** MDA-222: preview which lines/counted entries a snapshot refresh clears. */
+export async function previewRefreshCountAction(
+  countId: string,
+): Promise<CountRefreshPreviewResult> {
+  const session = await requireRole(INVENTORY_ROLES);
+  if (!countId) {
+    return {
+      preview: null,
+      error: "The count session was not specified.",
+      code: "VALIDATION_FAILED",
+      details: [],
+    };
+  }
+  try {
+    const raw = await apiGet<unknown>(
+      `/v1/inventory/counts/${countId}/refresh-preview`,
+      session.phone,
+    );
+    const preview = parseCountRefreshPreview(raw);
+    if (!preview) {
+      return {
+        preview: null,
+        error: "The refresh preview could not be read. Reload the count.",
+        code: "INVALID_RESPONSE",
+        details: [],
+      };
+    }
+    return { preview, error: null, code: null, details: [] };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const mapping = countErrorMapping({
+        code: error.code,
+        message: error.message,
+        fields: error.fields,
+      });
+      return {
+        preview: null,
+        error: mapping.message,
+        code: mapping.code,
+        details: mapping.details,
+      };
+    }
+    return {
+      preview: null,
+      error:
+        error instanceof Error && error.message
+          ? error.message
+          : "The refresh preview could not load.",
+      code: "UNKNOWN",
+      details: [],
+    };
   }
 }
 

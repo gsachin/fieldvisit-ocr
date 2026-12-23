@@ -27,7 +27,7 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: 87b5788b0a4e2cb9a6dd3c3947abdb103124523779f2c9c16c11e7e8230e2243
+  x-anita-source-sha256: 5d4ca2476c35dc02d6183326f4a630742339ded469d8cf6eb106b4b9776cf8c9
 paths:
   /v1/imports/dry-run:
     post:
@@ -568,6 +568,34 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Refresh Inventory Count
+      tags:
+      - inventory
+  /v1/inventory/counts/{count_id}/refresh-preview:
+    get:
+      description: 'MDA-222: preview which lines/counts a snapshot refresh will clear.'
+      operationId: preview_inventory_count_refresh_v1_inventory_counts__count_id__refresh_preview_get
+      parameters:
+      - in: path
+        name: count_id
+        required: true
+        schema:
+          format: uuid
+          title: Count Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockCountRefreshPreviewOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Preview Inventory Count Refresh
       tags:
       - inventory
   /v1/inventory/counts/{count_id}/start:
@@ -3899,6 +3927,37 @@ components:
           title: Counted Quantity
       title: StockCountLineUpdate
       type: object
+    StockCountRefreshPreviewOut:
+      description: Structured stale details used for refresh confirmation and recovery.
+      properties:
+        cleared_counted_line_count:
+          default: 0
+          title: Cleared Counted Line Count
+          type: integer
+        cleared_counted_line_ids:
+          items:
+            format: uuid
+            type: string
+          title: Cleared Counted Line Ids
+          type: array
+        movements:
+          items:
+            $ref: '#/components/schemas/StockCountStaleMovementOut'
+          title: Movements
+          type: array
+        snapshot_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Snapshot At
+        stale_lines:
+          items:
+            $ref: '#/components/schemas/StockCountStaleLineOut'
+          title: Stale Lines
+          type: array
+      title: StockCountRefreshPreviewOut
+      type: object
     StockCountScopeIn:
       additionalProperties: false
       properties:
@@ -3994,6 +4053,16 @@ components:
           - type: string
           - type: 'null'
           title: Cancelled By Name
+        cleared_counted_line_count:
+          default: 0
+          title: Cleared Counted Line Count
+          type: integer
+        cleared_line_ids:
+          items:
+            format: uuid
+            type: string
+          title: Cleared Line Ids
+          type: array
         closed_at:
           anyOf:
           - format: date-time
@@ -4129,6 +4198,106 @@ components:
       - created_by
       - created_at
       title: StockCountSessionOut
+      type: object
+    StockCountStaleLineOut:
+      properties:
+        condition:
+          title: Condition
+          type: string
+        counted:
+          default: false
+          title: Counted
+          type: boolean
+        counted_quantity:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Counted Quantity
+        current_expected:
+          title: Current Expected
+          type: number
+        line_id:
+          format: uuid
+          title: Line Id
+          type: string
+        material_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Material Code
+        material_id:
+          format: uuid
+          title: Material Id
+          type: string
+        material_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Material Name
+        snapshot_expected:
+          title: Snapshot Expected
+          type: number
+        unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unit
+      required:
+      - line_id
+      - material_id
+      - condition
+      - snapshot_expected
+      - current_expected
+      title: StockCountStaleLineOut
+      type: object
+    StockCountStaleMovementOut:
+      properties:
+        approved_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Approved At
+        condition:
+          title: Condition
+          type: string
+        created_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Created At
+        id:
+          format: uuid
+          title: Id
+          type: string
+        material_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Material Code
+        material_id:
+          format: uuid
+          title: Material Id
+          type: string
+        material_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Material Name
+        quantity:
+          title: Quantity
+          type: number
+        transaction_type:
+          title: Transaction Type
+          type: string
+      required:
+      - id
+      - material_id
+      - transaction_type
+      - condition
+      - quantity
+      title: StockCountStaleMovementOut
       type: object
     StockLocationCreate:
       additionalProperties: false

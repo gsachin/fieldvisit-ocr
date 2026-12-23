@@ -109,18 +109,22 @@ export class ApiError extends Error {
   status: number;
   code: string;
   fields: { field: string; message: string }[];
+  /** Full problem+json body (structured extensions such as `stale`). */
+  extra: Record<string, unknown>;
 
   constructor(
     message: string,
     status: number,
     code = "API_ERROR",
     fields: { field: string; message: string }[] = [],
+    extra: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.extra = extra;
   }
 }
 
@@ -169,6 +173,7 @@ async function toApiError(response: Response): Promise<ApiError> {
       detail?: string;
       code?: string;
       fields?: { field: string; message: string }[];
+      [key: string]: unknown;
     };
     const code = body.code ?? "API_ERROR";
     const detail = body.detail ?? `Request failed with status ${response.status}.`;
@@ -176,7 +181,8 @@ async function toApiError(response: Response): Promise<ApiError> {
       friendlyErrorMessage(response.status, code, detail),
       response.status,
       code,
-      body.fields ?? [],
+      Array.isArray(body.fields) ? body.fields : [],
+      body as Record<string, unknown>,
     );
   } catch {
     return new ApiError(

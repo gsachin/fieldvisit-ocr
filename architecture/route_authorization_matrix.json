@@ -560,7 +560,19 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "MW-20 in-progress snapshot refresh for INVENTORY_ROLES resolved actor; recomputes expected from approved ledger for current lines, updates changed expected and clears those counted quantities for re-count; advances snapshot_at."
+      "scope": "MW-20 in-progress snapshot refresh for INVENTORY_ROLES resolved actor; recomputes expected from approved ledger for current lines, updates changed expected and clears those counted quantities for re-count; advances snapshot_at; response includes cleared_line_ids/cleared_counted_line_count."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/inventory/counts/{count_id}/refresh-preview",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "MDA-222 read-only in-progress refresh preview for INVENTORY_ROLES resolved actor; reports stale lines (snapshot vs current expected, counted flag/quantity), supporting movements and cleared counted ids without mutating the session; non-in-progress returns 409 COUNT_NOT_IN_PROGRESS."
     },
     {
       "method": "POST",

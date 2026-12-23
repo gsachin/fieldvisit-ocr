@@ -8243,12 +8243,34 @@ def update_count_line(
     return session
 
 
+def preview_count_refresh(
+    db: Session,
+    count_id: uuid.UUID,
+) -> dict[str, Any]:
+    """MDA-222: non-mutating preview of lines a snapshot refresh will affect.
+
+    Used by the sheet's manual refresh confirmation and stale-recovery cards so
+    the user sees how many counted lines will be cleared before confirming.
+    """
+
+    session = _load_count_session(db, count_id)
+    if session.status != "in_progress":
+        raise conflict(
+            "COUNT_NOT_IN_PROGRESS",
+            f"Count {session.code} is {session.status}; only an in-progress count can refresh its snapshot.",
+            allowed_actions=["view_count"],
+        )
+    lines = _count_lines_for_session(db, session.id)
+    stale_lines, movements = _stale_count_details(db, session, lines)
+    return _stale_payload(session, stale_lines, movements)
+
+
 def refresh_count_session(
     db: Session,
     count_id: uuid.UUID,
     *,
     actor: User,
-) -> StockCountSession:
+) -> tuple[StockCountSession, list[uuid.UUID]]:
     session = _load_count_session(db, count_id, for_update=True)
     if session.status != "in_progress":
         raise conflict(
@@ -8261,11 +8283,14 @@ def refresh_count_session(
     expected_totals = _approved_condition_totals(
         db, session.location_id, material_ids=material_ids
     )
+    cleared_counted_ids: list[uuid.UUID] = []
     for line in lines:
         current = _qty_3(
             expected_totals.get((line.material_id, line.condition), ZERO)
         )
         if _qty_3(line.expected_quantity or 0) != current:
+            if line.counted_quantity is not None:
+                cleared_counted_ids.append(line.id)
             line.expected_quantity = current
             line.counted_quantity = None
             line.variance_quantity = None
@@ -8274,7 +8299,29 @@ def refresh_count_session(
     session.snapshot_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(session)
-    return session
+    return session, cleared_counted_ids
+
+
+def _stale_payload(
+    session: StockCountSession,
+    stale_lines: list[dict[str, Any]],
+    movements: list[dict[str, Any]],
+) -> dict[str, Any]:
+    snapshot_at = (
+        _hold_aware(session.snapshot_at)
+        if session.snapshot_at is not None
+        else None
+    )
+    cleared_ids = [
+        entry["line_id"] for entry in stale_lines if entry.get("counted")
+    ]
+    return {
+        "snapshot_at": snapshot_at.isoformat() if snapshot_at is not None else None,
+        "stale_lines": stale_lines,
+        "movements": movements[:20],
+        "cleared_counted_line_count": len(cleared_ids),
+        "cleared_counted_line_ids": cleared_ids,
+    }
 
 
 def _stale_count_details(
@@ -8307,9 +8354,19 @@ def _stale_count_details(
                     "material_code": (
                         material.code if material is not None else None
                     ),
+                    "material_name": (
+                        material.name if material is not None else None
+                    ),
                     "condition": line.condition,
+                    "unit": line.unit,
                     "snapshot_expected": float(snapshot),
                     "current_expected": float(current),
+                    "counted": line.counted_quantity is not None,
+                    "counted_quantity": (
+                        float(line.counted_quantity)
+                        if line.counted_quantity is not None
+                        else None
+                    ),
                 }
             )
     snapshot_at = (
@@ -8338,6 +8395,9 @@ def _stale_count_details(
                     "material_id": str(row.material_id),
                     "material_code": (
                         material.code if material is not None else None
+                    ),
+                    "material_name": (
+                        material.name if material is not None else None
                     ),
                     "transaction_type": row.transaction_type.value,
                     "condition": row.condition,
@@ -8437,6 +8497,7 @@ def submit_count_session(
             title="Count stock changed",
             fields=fields,
             allowed_actions=["refresh_count"],
+            extra={"stale": _stale_payload(session, stale_lines, movements)},
         )
     material_ids = sorted({line.material_id for line in lines}, key=str)
     materials = {

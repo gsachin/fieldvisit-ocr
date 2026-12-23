@@ -115,18 +115,234 @@ export function countScopeLabel(
   return "All active materials at location";
 }
 
+/** Whether expected quantities, variances and match counts are visible. */
+export function countRevealsExpected(
+  session: Pick<StockCountSession, "blind_count" | "status">,
+): boolean {
+  return (
+    !session.blind_count ||
+    ["submitted", "closed", "closed_with_rejections"].includes(session.status)
+  );
+}
+
 export function countVisibleVarianceCount(
   session: Pick<StockCountSession, "lines" | "blind_count" | "status">,
 ): number {
-  const reveal =
-    !session.blind_count ||
-    ["submitted", "closed", "closed_with_rejections"].includes(session.status);
-  if (!reveal) return 0;
+  if (!countRevealsExpected(session)) return 0;
   return session.lines.filter(
     (line) => line.counted && line.expected_quantity !== null &&
       line.counted_quantity !== null &&
       Number(line.counted_quantity) !== Number(line.expected_quantity),
   ).length;
+}
+
+// MDA-233 / MDA-204 / IU-100: the list row must never render the real
+// match_count for a blind draft/in-progress session (the API returns 0 for
+// that state, so "0 match" would mislead the user).
+export function countListVarianceLabel(
+  session: Pick<StockCountSession, "blind_count" | "status" | "variance_count">,
+): string {
+  if (
+    (session.status === "draft" || session.status === "in_progress") &&
+    session.blind_count
+  ) {
+    return "Hidden (blind)";
+  }
+  return String(session.variance_count);
+}
+
+export function countListMatchLabel(
+  session: Pick<StockCountSession, "blind_count" | "status" | "match_count">,
+): string {
+  if (!countRevealsExpected(session)) return "Matches hidden until submit";
+  return `${session.match_count} match`;
+}
+
+// MDA-218: condition is a prominent badge in the line heading rather than
+// muted meta text, so new vs used cards are distinct at a glance.
+export function conditionBadgeClass(condition: string): string {
+  return condition === "used" ? "count-condition-used" : "count-condition-new";
+}
+
+// MDA-219: the line status pill reflects both state and the user's counted
+// value (blind-safe: only the counted value, never expected/variance).
+export function linePillLabel(
+  line: Pick<StockCountLine, "status" | "counted_quantity">,
+): string {
+  const base = lineStatusLabel(line.status);
+  if (line.counted_quantity === null || line.counted_quantity === undefined) {
+    return base;
+  }
+  return `${base} · ${formatCountQuantity(line.counted_quantity)}`;
+}
+
+// MDA-210/217/232: keyboard-wedge detection for quantity inputs. A scanner
+// emits a burst of characters within a few milliseconds of each other; a
+// human typing at a quantity field never reaches this rate for 6+ keys.
+export const WEDGE_SCAN_MAX_KEY_GAP_MS = 45;
+export const WEDGE_SCAN_MIN_CHARS = 6;
+
+export function isWedgeScanBurst(
+  charCount: number,
+  maxGapMs: number,
+): boolean {
+  return charCount >= WEDGE_SCAN_MIN_CHARS && maxGapMs <= WEDGE_SCAN_MAX_KEY_GAP_MS;
+}
+
+export function isQuantityKeyAllowed(key: string): boolean {
+  return key.length === 1 && /[0-9.]/.test(key);
+}
+
+export const COUNT_MOVEMENT_LABELS: Record<string, string> = {
+  received: "Supplier receipt",
+  opening: "Opening stock",
+  adjustment: "Stock adjustment",
+  transfer_in: "Transfer in",
+  transfer_out: "Transfer out",
+  used: "Used issue",
+  damaged: "Damaged write-off",
+  returned: "Return",
+  replaced: "Replacement",
+};
+
+export function countMovementLabel(type: string): string {
+  return COUNT_MOVEMENT_LABELS[type] ?? type;
+}
+
+// MDA-222: structured stale details returned with COUNT_STOCK_CHANGED and by
+// the refresh-preview endpoint.
+export interface CountStaleLine {
+  line_id: string;
+  material_id: string;
+  material_code: string | null;
+  material_name: string | null;
+  condition: string;
+  unit: string | null;
+  snapshot_expected: number;
+  current_expected: number;
+  counted: boolean;
+  counted_quantity: number | null;
+}
+
+export interface CountStaleMovement {
+  id: string;
+  material_id: string;
+  material_code: string | null;
+  material_name: string | null;
+  transaction_type: string;
+  condition: string;
+  quantity: number;
+  approved_at: string | null;
+  created_at: string | null;
+}
+
+export interface CountRefreshPreview {
+  snapshot_at: string | null;
+  stale_lines: CountStaleLine[];
+  movements: CountStaleMovement[];
+  cleared_counted_line_count: number;
+  cleared_counted_line_ids: string[];
+}
+
+export interface CountRefreshPreviewResult {
+  preview: CountRefreshPreview | null;
+  error: string | null;
+  code: string | null;
+  details: string[];
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function nullableString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function finiteNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+export function parseCountRefreshPreview(
+  value: unknown,
+): CountRefreshPreview | null {
+  const payload = record(value);
+  if (!payload) return null;
+  if (!Array.isArray(payload.stale_lines)) return null;
+  const staleLines: CountStaleLine[] = [];
+  for (const item of payload.stale_lines) {
+    const row = record(item);
+    if (!row || typeof row.line_id !== "string") continue;
+    staleLines.push({
+      line_id: row.line_id,
+      material_id: nullableString(row.material_id) ?? "",
+      material_code: nullableString(row.material_code),
+      material_name: nullableString(row.material_name),
+      condition: nullableString(row.condition) ?? "",
+      unit: nullableString(row.unit),
+      snapshot_expected: finiteNumber(row.snapshot_expected) ?? 0,
+      current_expected: finiteNumber(row.current_expected) ?? 0,
+      counted: Boolean(row.counted),
+      counted_quantity: finiteNumber(row.counted_quantity),
+    });
+  }
+  const movements: CountStaleMovement[] = [];
+  if (Array.isArray(payload.movements)) {
+    for (const item of payload.movements) {
+      const row = record(item);
+      if (!row || typeof row.id !== "string") continue;
+      movements.push({
+        id: row.id,
+        material_id: nullableString(row.material_id) ?? "",
+        material_code: nullableString(row.material_code),
+        material_name: nullableString(row.material_name),
+        transaction_type: nullableString(row.transaction_type) ?? "",
+        condition: nullableString(row.condition) ?? "",
+        quantity: finiteNumber(row.quantity) ?? 0,
+        approved_at: nullableString(row.approved_at),
+        created_at: nullableString(row.created_at),
+      });
+    }
+  }
+  const countedIds = staleLines
+    .filter((line) => line.counted)
+    .map((line) => line.line_id);
+  const rawCount = finiteNumber(payload.cleared_counted_line_count);
+  return {
+    snapshot_at: nullableString(payload.snapshot_at),
+    stale_lines: staleLines,
+    movements,
+    cleared_counted_line_count:
+      rawCount !== null ? rawCount : countedIds.length,
+    cleared_counted_line_ids: Array.isArray(payload.cleared_counted_line_ids)
+      ? payload.cleared_counted_line_ids.filter(
+          (id): id is string => typeof id === "string",
+        )
+      : countedIds,
+  };
+}
+
+export function clearedCountedLines(
+  preview: Pick<CountRefreshPreview, "stale_lines">,
+): CountStaleLine[] {
+  return preview.stale_lines.filter((line) => line.counted);
+}
+
+export function refreshConfirmLabel(
+  preview: Pick<CountRefreshPreview, "cleared_counted_line_count" | "stale_lines">,
+): string {
+  const count =
+    preview.cleared_counted_line_count ||
+    clearedCountedLines(preview).length;
+  if (count <= 0) return "Refresh snapshot";
+  return `Refresh & recount ${count} line${count === 1 ? "" : "s"}`;
 }
 
 export function countLineMatchesSearch(
@@ -180,6 +396,7 @@ export interface CycleCountActionResult {
   code: string | null;
   stale: boolean;
   details: string[];
+  staleDetails?: CountRefreshPreview | null;
 }
 
 export interface CycleCountCreateState {
@@ -199,6 +416,7 @@ export interface CountErrorMapping {
   code: string;
   stale: boolean;
   details: string[];
+  staleDetails?: CountRefreshPreview | null;
 }
 
 export function countErrorMapping(input: {

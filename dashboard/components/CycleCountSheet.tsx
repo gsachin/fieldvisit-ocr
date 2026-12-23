@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import {
   cancelCountAction,
+  previewRefreshCountAction,
   refreshCountAction,
   saveCountLineAction,
   startCountAction,
@@ -15,6 +16,9 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import type { StockCountLine, StockCountSession } from "@/domain/types";
 import { formatDateTime } from "@/lib/format";
 import {
+  WEDGE_SCAN_MAX_KEY_GAP_MS,
+  clearedCountedLines,
+  conditionBadgeClass,
   conditionLabel,
   countCanCancel,
   countCanRecount,
@@ -22,17 +26,23 @@ import {
   countHasUnsavedLines,
   countIsEditable,
   countLineMatchesSearch,
+  countMovementLabel,
   countProgressLabel,
   countStatusLabel,
   countVisibleVarianceCount,
   formatCountQuantity,
   formatCountVariance,
+  isQuantityKeyAllowed,
+  isWedgeScanBurst,
+  linePillLabel,
   lineServerValue,
   lineStatusLabel,
   parseCountedInput,
+  refreshConfirmLabel,
   validateCancelReason,
   type CountErrorMapping,
   type CountLineSaveState,
+  type CountRefreshPreview,
   type CycleCountActionResult,
 } from "@/lib/cycle-counts";
 
@@ -47,8 +57,14 @@ function valuesFromSession(session: StockCountSession): Record<string, string> {
   return values;
 }
 
-function errorState(error: string, details: string[] = [], code = "UNKNOWN", stale = false): CountErrorMapping {
-  return { message: error, details, code, stale };
+function errorState(
+  error: string,
+  details: string[] = [],
+  code = "UNKNOWN",
+  stale = false,
+  staleDetails: CountRefreshPreview | null = null,
+): CountErrorMapping {
+  return { message: error, details, code, stale, staleDetails };
 }
 
 export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
@@ -68,11 +84,32 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [submitPending, setSubmitPending] = useState(false);
   const [cancelPending, setCancelPending] = useState(false);
+  const [scanNotice, setScanNotice] = useState<string | null>(null);
+  const [recountLineIds, setRecountLineIds] = useState<string[]>([]);
+  const [highlightedLineId, setHighlightedLineId] = useState<string | null>(
+    null,
+  );
+  const [focusRequest, setFocusRequest] = useState<{
+    lineId: string;
+    nonce: number;
+  } | null>(null);
+  const [refreshPreview, setRefreshPreview] =
+    useState<CountRefreshPreview | null>(null);
+  const [previewPending, setPreviewPending] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef("");
   const lineInputRefs = useRef<Map<string, HTMLInputElement | null>>(new Map());
   const submitDialogRef = useRef<HTMLDialogElement>(null);
   const cancelDialogRef = useRef<HTMLDialogElement>(null);
+  const refreshDialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const suppressBlurSaveRef = useRef<Set<string>>(new Set());
+  const wedgeBurstRef = useRef<
+    Map<
+      string,
+      { chars: string; lastTs: number; maxGap: number; baseValue: string }
+    >
+  >(new Map());
   // Refs mirror the latest values for the async save queue so a save started on
   // one line never reads a stale closure for another line's edit.
   const sessionRef = useRef(session);
@@ -115,6 +152,51 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     !submitPending &&
     activeSaveLineId === null &&
     !hasUnsavedLines;
+
+  // MDA-210 / MDA-217 / MDA-232: scanner-first entry — focus the scan bar as
+  // soon as an in-progress sheet loads (including after Start count).
+  useEffect(() => {
+    if (session.status === "in_progress") {
+      searchInputRef.current?.focus();
+    }
+  }, [session.id, session.status]);
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const input = lineInputRefs.current.get(focusRequest.lineId);
+    if (!input) return;
+    input.focus();
+    input.select();
+    const card = input.closest(".count-line-card");
+    if (card && typeof card.scrollIntoView === "function") {
+      card.scrollIntoView({ block: "nearest" });
+    }
+  }, [focusRequest]);
+
+  function setSearchValue(value: string) {
+    searchRef.current = value;
+    setSearch(value);
+  }
+
+  function focusScanInput() {
+    searchInputRef.current?.focus();
+    searchInputRef.current?.select();
+  }
+
+  function markRecountNeeded(lineIds: string[]) {
+    if (lineIds.length === 0) return;
+    setRecountLineIds((current) =>
+      Array.from(new Set([...current, ...lineIds])),
+    );
+  }
+
+  function clearRecountFor(lineId: string) {
+    setRecountLineIds((current) =>
+      current.includes(lineId)
+        ? current.filter((id) => id !== lineId)
+        : current,
+    );
+  }
 
   function setBusyState(value: boolean) {
     busyRef.current = value;
@@ -178,6 +260,9 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     setSession(next);
     setAllLineValues(valuesFromSession(next));
     resetSaveQueue();
+    setHighlightedLineId(null);
+    wedgeBurstRef.current.clear();
+    suppressBlurSaveRef.current.clear();
   }
 
   function showFailure(result: {
@@ -185,6 +270,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     details?: string[];
     code?: string | null;
     stale?: boolean;
+    staleDetails?: CountRefreshPreview | null;
   }) {
     setError(
       errorState(
@@ -192,6 +278,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
         result.details ?? [],
         result.code ?? "UNKNOWN",
         Boolean(result.stale),
+        result.staleDetails ?? null,
       ),
     );
   }
@@ -237,6 +324,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
       ) {
         setLineState(lineId, null);
       }
+      clearRecountFor(lineId);
       resolveWaiters(lineId, true);
       return Promise.resolve(true);
     }
@@ -356,6 +444,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
             status: "saved",
             savedAt: new Date().toLocaleTimeString(),
           });
+          clearRecountFor(lineId);
           setActiveSaveLineId(null);
           resolveWaiters(lineId, true);
         } else {
@@ -378,11 +467,14 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   }
 
   function focusNextLine(lineId: string) {
-    const ordered = session.lines;
+    const ordered = sessionRef.current.lines;
+    const currentSearch = searchRef.current.trim();
     const index = ordered.findIndex((line) => line.id === lineId);
     for (let cursor = index + 1; cursor < ordered.length; cursor += 1) {
       const next = ordered[cursor];
-      if (search.trim() && !countLineMatchesSearch(next, search)) continue;
+      if (currentSearch && !countLineMatchesSearch(next, currentSearch)) {
+        continue;
+      }
       const input = lineInputRefs.current.get(next.id);
       if (input) {
         input.focus();
@@ -390,7 +482,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
         return;
       }
     }
-    searchInputRef.current?.focus();
+    focusScanInput();
+  }
+
+  function focusLineRequest(lineId: string) {
+    setFocusRequest({ lineId, nonce: Date.now() });
   }
 
   async function handleLineKeyDown(
@@ -399,42 +495,129 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   ) {
     if (event.key !== "Enter") return;
     event.preventDefault();
+    const moveToNext = event.altKey;
     const saved = await persistLine(
       line.id,
       lineValuesRef.current[line.id] ?? "",
     );
-    if (saved) focusNextLine(line.id);
+    if (!saved) return;
+    // MDA-210 / MDA-217 / MDA-232: default to scanner-first flow — Enter saves
+    // and returns focus to the scan bar so the next wedge scan cannot land in
+    // the quantity input. Alt+Enter keeps keyboard-only row-by-row entry.
+    if (moveToNext) {
+      focusNextLine(line.id);
+    } else {
+      focusScanInput();
+    }
+  }
+
+  function handleQuantityKeyDown(
+    event: KeyboardEvent<HTMLInputElement>,
+    line: StockCountLine,
+  ) {
+    if (event.key === "Enter") {
+      void handleLineKeyDown(event, line);
+      return;
+    }
+    if (
+      event.key === "Escape" ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.key.length !== 1
+    ) {
+      wedgeBurstRef.current.delete(line.id);
+      return;
+    }
+    const now = Date.now();
+    const previous = wedgeBurstRef.current.get(line.id);
+    const continuing =
+      previous !== undefined &&
+      now - previous.lastTs <= WEDGE_SCAN_MAX_KEY_GAP_MS;
+    const burst =
+      continuing && previous
+        ? {
+            chars: previous.chars + event.key,
+            lastTs: now,
+            maxGap: Math.max(previous.maxGap, now - previous.lastTs),
+            baseValue: previous.baseValue,
+          }
+        : {
+            chars: event.key,
+            lastTs: now,
+            maxGap: 0,
+            baseValue:
+              lineValuesRef.current[line.id] ?? lineServerValue(line),
+          };
+    wedgeBurstRef.current.set(line.id, burst);
+    if (isWedgeScanBurst(burst.chars.length, burst.maxGap)) {
+      // A wedge scanner fired while a quantity field had focus: reject the
+      // burst from the quantity, restore the field, and redirect it to the
+      // scan bar without saving or raising a parse error.
+      event.preventDefault();
+      wedgeBurstRef.current.delete(line.id);
+      suppressBlurSaveRef.current.add(line.id);
+      setLineValue(line.id, burst.baseValue);
+      setError(null);
+      setSearchValue(burst.chars);
+      setScanNotice(
+        `Scan captured in the quantity field — press Enter to open “${burst.chars}”.`,
+      );
+      focusScanInput();
+      return;
+    }
+    if (!isQuantityKeyAllowed(event.key)) {
+      event.preventDefault();
+    }
   }
 
   function handleScan() {
-    const term = search.trim();
+    const term = searchRef.current.trim();
     if (!term) return;
     const lower = term.toLowerCase();
-    const matches = session.lines.filter((line) =>
+    const matches = sessionRef.current.lines.filter((line) =>
       countLineMatchesSearch(line, term),
     );
-    const exact = matches.find(
+    const exactMatches = matches.filter(
       (line) =>
         (line.material_barcode ?? "").toLowerCase() === lower ||
         (line.material_part_number ?? "").toLowerCase() === lower ||
         (line.material_code ?? "").toLowerCase() === lower,
     );
-    const target = exact ?? matches[0];
-    if (!target) {
-      setError(
-        errorState(
-          `No count line matches “${term}”. Check the barcode or search an active material in this scope.`,
-        ),
-      );
+    if (exactMatches.length === 1) {
+      const target = exactMatches[0];
+      setError(null);
+      setScanNotice(null);
+      setSearchValue("");
+      focusLineRequest(target.id);
       return;
     }
-    setError(null);
-    setSearch("");
-    requestAnimationFrame(() => {
-      const input = lineInputRefs.current.get(target.id);
-      input?.focus();
-      input?.select();
-    });
+    if (exactMatches.length > 1 || matches.length > 1) {
+      const count = exactMatches.length > 1 ? exactMatches.length : matches.length;
+      // MDA-217: ambiguous scans keep the filter visible and list candidates
+      // instead of silently jumping to the first match.
+      setError(null);
+      setSearchValue(term);
+      setScanNotice(
+        `${count} count lines match “${term}” — choose a line below or scan the exact barcode.`,
+      );
+      focusScanInput();
+      return;
+    }
+    if (matches.length === 1) {
+      const target = matches[0];
+      setError(null);
+      setScanNotice(null);
+      setSearchValue("");
+      focusLineRequest(target.id);
+      return;
+    }
+    setError(
+      errorState(
+        `No count line matches “${term}”. Check the barcode or search an active material in this scope.`,
+      ),
+    );
+    setScanNotice(null);
   }
 
   async function handleStart() {
@@ -452,21 +635,76 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     setNotice("Count started — expected stock snapshot captured.");
   }
 
+  async function handlePreviewRefresh() {
+    if (
+      busyRef.current ||
+      queueRunningRef.current ||
+      previewPending ||
+      sessionRef.current.status !== "in_progress"
+    ) {
+      return;
+    }
+    setPreviewPending(true);
+    setScanNotice(null);
+    const result = await previewRefreshCountAction(sessionRef.current.id);
+    setPreviewPending(false);
+    if (result.error || !result.preview) {
+      showFailure(result);
+      return;
+    }
+    setRefreshPreview(result.preview);
+    refreshDialogRef.current?.showModal();
+  }
+
+  function openStaleRefreshDialog() {
+    const details = error?.staleDetails ?? null;
+    if (!details) {
+      void handlePreviewRefresh();
+      return;
+    }
+    setRefreshPreview(details);
+    refreshDialogRef.current?.showModal();
+  }
+
+  function jumpToLine(lineId: string) {
+    setSearchValue("");
+    setHighlightedLineId(lineId);
+    focusLineRequest(lineId);
+  }
+
   async function handleRefresh() {
     if (busyRef.current || queueRunningRef.current) return;
+    const preview = refreshPreview;
     setBusyState(true);
     setError(null);
     setNotice(null);
     const result = await refreshCountAction(sessionRef.current.id);
     setBusyState(false);
+    setScanNotice(null);
+    refreshDialogRef.current?.close();
     if (result.error || !result.session) {
       showFailure(result);
       return;
     }
+    const clearedIds =
+      result.session.cleared_line_ids &&
+      result.session.cleared_line_ids.length > 0
+        ? result.session.cleared_line_ids
+        : preview
+          ? clearedCountedLines(preview).map((line) => line.line_id)
+          : [];
     applySession(result.session);
+    markRecountNeeded(clearedIds);
+    focusScanInput();
+    const clearedCount = clearedIds.length;
     setNotice(
-      "Snapshot refreshed. Re-count the cleared affected lines before submitting.",
+      clearedCount > 0
+        ? `Snapshot refreshed — ${clearedCount} counted line${
+            clearedCount === 1 ? "" : "s"
+          } cleared and marked Recount needed.`
+        : "Snapshot refreshed — expected quantities updated; no counted lines were cleared.",
     );
+    setRefreshPreview(null);
   }
 
   async function handleSubmit() {
@@ -497,11 +735,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     submitDialogRef.current?.close();
     if (result.error || !result.session) {
       showFailure(result);
-      requestAnimationFrame(() => headingRef.current?.focus());
+      headingRef.current?.focus();
       return;
     }
     applySession(result.session);
-    requestAnimationFrame(() => headingRef.current?.focus());
+    headingRef.current?.focus();
   }
 
   async function handleCancel() {
@@ -521,8 +759,12 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     cancelDialogRef.current?.close();
     applySession(result.session);
     setNotice("Count cancelled — no adjustments were created.");
-    requestAnimationFrame(() => headingRef.current?.focus());
+    headingRef.current?.focus();
   }
+
+  const refreshCleared = refreshPreview
+    ? clearedCountedLines(refreshPreview)
+    : [];
 
   return (
     <div className="cycle-count-sheet">
@@ -532,22 +774,120 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
       {error ? (
         <div className="banner banner-error" role="alert">
           <strong>{error.message}</strong>
-          {error.details.length > 0 ? (
+          {error.details.length > 0 && !error.staleDetails ? (
             <ul className="plain-list">
               {error.details.map((detail, index) => (
                 <li key={`${index}-${detail}`}>{detail}</li>
               ))}
             </ul>
           ) : null}
-          {error.stale ? (
+          {error.stale && error.staleDetails ? (
+            <div className="count-stale-recovery">
+              <p className="field-hint">
+                Snapshot captured{" "}
+                {error.staleDetails.snapshot_at
+                  ? formatDateTime(error.staleDetails.snapshot_at)
+                  : "—"}
+              </p>
+              {error.staleDetails.stale_lines.length > 0 ? (
+                <>
+                  <h3 className="count-stale-heading">
+                    Lines with changed stock
+                  </h3>
+                  <ul className="count-stale-lines">
+                    {error.staleDetails.stale_lines.map((staleLine) => (
+                      <li key={staleLine.line_id} className="count-stale-line">
+                        <div className="count-stale-line-head">
+                          <strong>
+                            {staleLine.material_code ?? staleLine.material_id}
+                          </strong>{" "}
+                          {staleLine.material_name ?? ""}
+                          <span
+                            className={`count-condition-badge ${conditionBadgeClass(
+                              staleLine.condition,
+                            )}`}
+                          >
+                            {conditionLabel(staleLine.condition)}
+                          </span>
+                        </div>
+                        <div className="field-hint">
+                          Snapshot expected{" "}
+                          {formatCountQuantity(staleLine.snapshot_expected)}
+                          {staleLine.unit ? ` ${staleLine.unit}` : ""} → current
+                          expected{" "}
+                          {formatCountQuantity(staleLine.current_expected)}
+                          {staleLine.unit ? ` ${staleLine.unit}` : ""} ·{" "}
+                          {staleLine.counted
+                            ? `Counted ${formatCountQuantity(
+                                staleLine.counted_quantity,
+                              )} — will be cleared on refresh`
+                            : "Not counted"}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => jumpToLine(staleLine.line_id)}
+                        >
+                          Jump to line
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {error.staleDetails.movements.length > 0 ? (
+                <>
+                  <h3 className="count-stale-heading">
+                    Stock movements since the snapshot
+                  </h3>
+                  <ul className="count-stale-movements">
+                    {error.staleDetails.movements.map((movement) => (
+                      <li key={movement.id}>
+                        <span>
+                          {countMovementLabel(movement.transaction_type)}{" "}
+                          {formatCountVariance(movement.quantity)} ·{" "}
+                          {movement.material_code ?? movement.material_id}{" "}
+                          {movement.material_name ?? ""} (
+                          {conditionLabel(movement.condition)})
+                          {movement.approved_at
+                            ? ` · ${formatDateTime(movement.approved_at)}`
+                            : movement.created_at
+                              ? ` · ${formatDateTime(movement.created_at)}`
+                              : ""}
+                        </span>{" "}
+                        <Link
+                          className="inline-link"
+                          href={`/inventory/${movement.id}`}
+                        >
+                          View movement
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              <div className="decision-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={openStaleRefreshDialog}
+                  disabled={busy || activeSaveLineId !== null}
+                >
+                  {refreshConfirmLabel(error.staleDetails)}
+                </button>
+              </div>
+            </div>
+          ) : error.stale ? (
             <div className="decision-actions">
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => void handleRefresh()}
-                disabled={busy || activeSaveLineId !== null}
+                onClick={() => void handlePreviewRefresh()}
+                disabled={busy || previewPending || activeSaveLineId !== null}
               >
-                {busy ? "Refreshing…" : "Refresh snapshot & recount affected lines"}
+                {busy || previewPending
+                  ? "Refreshing…"
+                  : "Refresh snapshot & recount affected lines"}
               </button>
             </div>
           ) : null}
@@ -607,6 +947,12 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
           <div className="count-sheet-toolbar">
             <div className="count-progress" aria-live="polite">
               <strong>{countProgressLabel(session)}</strong>
+              <span className="field-hint count-snapshot">
+                Snapshot captured{" "}
+                {session.snapshot_at
+                  ? formatDateTime(session.snapshot_at)
+                  : "—"}
+              </span>
               <span className="field-hint">
                 {session.blind_count
                   ? "Blind count — expected quantities and variances stay hidden until submit."
@@ -630,7 +976,10 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 id="count-scan-input"
                 type="search"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearchValue(event.target.value);
+                  setScanNotice(null);
+                }}
                 placeholder="Scan barcode or search code/name, press Enter"
                 autoComplete="off"
               />
@@ -656,8 +1005,26 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                   All changes saved {latestSavedAt}
                 </span>
               ) : (
-                <span className="field-hint">Autosaves on blur or Enter</span>
+                <span className="field-hint">
+                  Enter saves &amp; returns to scan · Alt+Enter next line · blur
+                  autosaves
+                </span>
               )}
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void handlePreviewRefresh()}
+                disabled={
+                  busy ||
+                  previewPending ||
+                  activeSaveLineId !== null ||
+                  hasQueuedLine ||
+                  hasUnsavedLines
+                }
+                title="Review which lines will be refreshed before changing the snapshot"
+              >
+                {previewPending ? "Checking snapshot…" : "Refresh snapshot"}
+              </button>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -678,6 +1045,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               </button>
             </div>
           </div>
+          {scanNotice ? (
+            <p className="field-hint count-scan-notice" role="status">
+              {scanNotice}
+            </p>
+          ) : null}
           {hasUnsavedLines ? (
             <p className="field-hint" role="status">
               {hasFailedLine
@@ -731,23 +1103,40 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                       ? "Saving…"
                       : queued
                         ? "Unsaved"
-                        : lineStatusLabel(line.status);
+                        : linePillLabel(line);
+                const recountNeeded = recountLineIds.includes(line.id);
+                const highlighted = highlightedLineId === line.id;
+                const helpId = `count-line-help-${line.id}`;
                 return (
                   <li
                     key={line.id}
                     className={`count-line-card ${
                       line.counted ? "count-line-counted" : ""
-                    } ${failed || invalid ? "count-line-failed" : ""}`}
+                    } ${failed || invalid ? "count-line-failed" : ""} ${
+                      recountNeeded ? "count-line-recount" : ""
+                    } ${highlighted ? "count-line-highlighted" : ""}`}
                   >
                     <div className="count-line-main">
                       <div className="count-line-head">
                         <h3 className="count-line-title">
-                          {line.material_code ?? "Material"} · {line.material_name ?? ""}
+                          <span
+                            className={`count-condition-badge ${conditionBadgeClass(
+                              line.condition,
+                            )}`}
+                          >
+                            {conditionLabel(line.condition)}
+                          </span>{" "}
+                          <span>
+                            {line.material_code ?? "Material"} ·{" "}
+                            {line.material_name ?? ""}
+                          </span>
                         </h3>
                         <StatusPill status={pillStatus} label={pillLabel} />
+                        {recountNeeded ? (
+                          <StatusPill status="pending" label="Recount needed" />
+                        ) : null}
                       </div>
                       <div className="count-line-meta">
-                        <span>{conditionLabel(line.condition)}</span>
                         <span>Unit: {line.unit}</span>
                         {line.material_barcode ? (
                           <span>Barcode: {line.material_barcode}</span>
@@ -797,6 +1186,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                           value={value}
                           disabled={controlsDisabled}
                           aria-invalid={failed || invalid}
+                          aria-describedby={helpId}
+                          onFocus={() => {
+                            suppressBlurSaveRef.current.delete(line.id);
+                            wedgeBurstRef.current.delete(line.id);
+                          }}
                           onChange={(event) => {
                             const nextValue = event.target.value;
                             setLineValue(line.id, nextValue);
@@ -809,10 +1203,15 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                             }
                           }}
                           onBlur={(event) => {
+                            wedgeBurstRef.current.delete(line.id);
+                            if (suppressBlurSaveRef.current.has(line.id)) {
+                              suppressBlurSaveRef.current.delete(line.id);
+                              return;
+                            }
                             void persistLine(line.id, event.target.value);
                           }}
                           onKeyDown={(event) =>
-                            void handleLineKeyDown(event, line)
+                            handleQuantityKeyDown(event, line)
                           }
                           aria-label={`Counted ${conditionLabel(line.condition).toLowerCase()} quantity for ${line.material_code ?? "material"} in ${line.unit}`}
                         />
@@ -820,6 +1219,8 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                           type="button"
                           className="btn"
                           disabled={controlsDisabled}
+                          aria-describedby={helpId}
+                          title="Checked, found none — records 0 as the counted quantity."
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setError(null);
@@ -833,6 +1234,8 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                           type="button"
                           className="btn"
                           disabled={controlsDisabled}
+                          aria-describedby={helpId}
+                          title="Skip this line — excluded from the count submission."
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setError(null);
@@ -881,9 +1284,17 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                         ) : dirty ? (
                           <span className="field-hint" role="status">
                             Unsaved — leave the field or press Enter to save
+                            and scan next
                           </span>
                         ) : null}
                       </div>
+                      <p id={helpId} className="count-line-help">
+                        <strong>Counted zero</strong> = checked, found none
+                        (records 0; any difference from expected creates a
+                        variance adjustment on submit).{" "}
+                        <strong>Not counted</strong> = skipped (excluded from
+                        submit).
+                      </p>
                     </div>
                   </li>
                 );
@@ -1089,6 +1500,102 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
           </div>
         </section>
       ) : null}
+
+      <dialog
+        ref={refreshDialogRef}
+        className="confirm-dialog count-dialog"
+        aria-labelledby="count-refresh-title"
+      >
+        <h2 id="count-refresh-title" className="confirm-dialog-title">
+          Refresh snapshot for {session.code}
+        </h2>
+        <div className="confirm-dialog-body">
+          {refreshPreview ? (
+            <>
+              <p>
+                Snapshot captured{" "}
+                {refreshPreview.snapshot_at
+                  ? formatDateTime(refreshPreview.snapshot_at)
+                  : "—"}
+                .
+              </p>
+              {refreshPreview.stale_lines.length === 0 ? (
+                <p>
+                  No expected quantities changed since the snapshot. No counted
+                  lines will be cleared.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    <strong>
+                      {refreshPreview.stale_lines.length} line
+                      {refreshPreview.stale_lines.length === 1 ? "" : "s"}{" "}
+                      changed
+                    </strong>{" "}
+                    at this location since the snapshot. Refreshing updates
+                    expected quantities; counted entries on changed lines are
+                    cleared and must be recounted.
+                  </p>
+                  {refreshCleared.length > 0 ? (
+                    <>
+                      <p>
+                        <strong>
+                          {refreshCleared.length} counted line
+                          {refreshCleared.length === 1 ? "" : "s"} will be
+                          cleared:
+                        </strong>
+                      </p>
+                      <ul className="plain-list count-refresh-cleared">
+                        {refreshCleared.map((clearedLine) => (
+                          <li key={clearedLine.line_id}>
+                            {clearedLine.material_code ??
+                              clearedLine.material_id}{" "}
+                            {clearedLine.material_name ?? ""} ·{" "}
+                            {conditionLabel(clearedLine.condition)} · counted{" "}
+                            {formatCountQuantity(clearedLine.counted_quantity)}
+                            {clearedLine.unit ? ` ${clearedLine.unit}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p>No counted lines will be cleared.</p>
+                  )}
+                </>
+              )}
+              {hasUnsavedLines ? (
+                <p className="field-error" role="alert">
+                  Unsaved edits in this form will be discarded by the refresh.
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p>Checking current stock…</p>
+          )}
+        </div>
+        <div className="decision-actions confirm-dialog-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => refreshDialogRef.current?.close()}
+            disabled={busy}
+          >
+            Keep counting
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void handleRefresh()}
+            disabled={busy || previewPending || !refreshPreview}
+          >
+            {busy
+              ? "Refreshing…"
+              : refreshPreview
+                ? refreshConfirmLabel(refreshPreview)
+                : "Refresh snapshot"}
+          </button>
+        </div>
+      </dialog>
 
       <dialog
         ref={submitDialogRef}
