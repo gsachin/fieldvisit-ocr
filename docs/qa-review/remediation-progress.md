@@ -103,3 +103,32 @@ PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`).
   `test_masters` +4, `test_commercial_slice_c` +2).
 - Note: `pytest`'s non-zero exit was masked by the output pipe in the
   background runner; the summary line above is the authoritative result.
+
+## 6. Batch 2 — Wave 1C: cycle-count silent edit loss (MDA-211, MDA-220, MDA-234)
+
+**Status: fixed in the working tree (uncommitted).** Implemented **option (b)**
+from the plan/review: a per-line FIFO save queue instead of the single-line
+lock; the withdrawn Enter-then-blur duplicate-PATCH claim was not "fixed" and
+a regression test now guards one PATCH per change.
+
+| Bug | Change |
+|---|---|
+| MDA-211 | `CycleCountSheet` accepts edits for any line while another line saves, coalesces per-line values and PATCHes each settled change once. Per-line states: `queued` ("Unsaved — saving next…"), `saving` ("Saving…"), `saved` ("Saved <time>" on the line), `failed` ("Not saved — retry" pill + text + Retry button), `invalid` ("Not saved — check quantity" with the parse message). Typed-but-not-yet-blurred values show "Unsaved — leave the field or press Enter to save". Global toolbar shows Saving/queued/Unsaved changes/All changes saved only when nothing is unsaved. Submit is blocked while any line is queued/saving/failed/invalid or dirty, and guarded in the handler. |
+| MDA-220 | Same shared queue/state implementation. Failure keeps the typed value and line pill "Not saved — retry"; saved time is per line and cleared when the line is edited; Retry re-queues the line. |
+| MDA-234 | Duplicate root closed with MDA-211/MDA-220; race/one-PATCH guard tests added. |
+
+Files:
+- `dashboard/components/CycleCountSheet.tsx` — per-line save queue, per-line state UI, submit guard, retry.
+- `dashboard/lib/cycle-counts.ts` — pure helpers `lineServerValue`, `lineHasUnsavedChanges`, `countHasUnsavedLines` and save-state types.
+- `dashboard/app/globals.css` — `.count-line-failed` border.
+- `dashboard/vitest.config.ts` — `@/` alias + automatic JSX + `components/**/*.test.ts` include (first component tests in the dashboard).
+- `dashboard/lib/cycle-counts.test.ts` — helper tests (9 total in file).
+- `dashboard/components/CycleCountSheet.test.ts` (new) — jsdom component tests with mocked server actions:
+  1. slow save on line A + edit/blur line B → B is queued (not dropped), A response does not overwrite B's typed value, both PATCHed once, submit enabled after both save;
+  2. server failure → "Not saved — retry" pill/text, typed value kept, submit blocked, Retry performs a second PATCH and recovers;
+  3. invalid input → no PATCH, typed value kept, line parse error shown, submit blocked; correcting value saves;
+  4. Enter then blur → exactly one PATCH (guard for the withdrawn duplicate-PATCH claim).
+
+Verification:
+- `npm run typecheck`, `npm run lint`, `npm run test` (26 files, 213 tests passed), `npm run build` — all pass.
+- Not performed: authenticated-browser visual/keyboard checks at 390/768/1440px (no authenticated browser session available; Playwright suite remains login-a11y only). The component uses existing responsive CSS; `.count-line-failed` only changes border colour.

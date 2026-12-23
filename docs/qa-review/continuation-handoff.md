@@ -246,6 +246,7 @@ The synced review workbook copy is
   findings. Recheck the live code and evidence for that ID.
 - The review task is **complete (first pass and independent second pass)**: 564 of 564 bugs are reviewed, appended, validated and synced. The independent second pass completed 2026-12-23 over 139 unique IDs (74 P0 + 9 special extra + 56 random 10%) with 139/139 overall AGREE and 2 claim-level corrections (MDA-220 C2, MDA-234 C2 -> Not a bug); protocol item 11 satisfied (see docs/qa-review/second_pass/README.md).
 - **Implementation resumed 2026-12-24 (review-only scope lifted by user):** Wave 1A / Batch 1 remediation (RM-018, RM-019, RM-021, IU-040, IU-048 backend prong, MDA-299, RM-044, RM-029, MDA-263, MDA-269) is implemented in the working tree (uncommitted). Evidence, files/tests and environment-limited items (PostgreSQL runtime skipped locally without `TEST_POSTGRES_DATABASE_URL`) are recorded in [`remediation-progress.md`](./remediation-progress.md).
+- **Batch 2 / Wave 1C (2026-12-24):** MDA-211, MDA-220, MDA-234 cycle-count silent edit loss fixed with a per-line save queue (option b), per-line saved/unsaved/failed-retry states and submit guard; first dashboard component tests added (`components/CycleCountSheet.test.ts`, jsdom with mocked actions). Details and test evidence in [`remediation-progress.md`](./remediation-progress.md) §6.
 
 ## 2. Inputs and review artifacts
 

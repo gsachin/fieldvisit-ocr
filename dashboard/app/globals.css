@@ -2444,6 +2444,10 @@ a.stock-summary-card:hover,
   background: var(--surface-soft);
 }
 
+.count-line-failed {
+  border-color: var(--red);
+}
+
 .count-line-head {
   display: flex;
   align-items: center;

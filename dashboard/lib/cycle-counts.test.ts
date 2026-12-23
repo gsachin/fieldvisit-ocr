@@ -11,10 +11,13 @@ import {
   countProgressLabel,
   countScopeLabel,
   countStatusLabel,
+  countHasUnsavedLines,
   countVisibleVarianceCount,
   conditionLabel,
   formatCountQuantity,
   formatCountVariance,
+  lineHasUnsavedChanges,
+  lineServerValue,
   lineStatusLabel,
   parseCountListFilters,
   parseCountedInput,
@@ -194,5 +197,66 @@ describe("MW-20 cycle count helpers", () => {
     expect(buildCountsHref({ status: "closed", locationId: "loc-1" })).toBe(
       "/inventory/cycle-counts?status=closed&location_id=loc-1",
     );
+  });
+});
+
+describe("count line save state helpers (MDA-211/MDA-220/MDA-234)", () => {
+  const uncounted = { counted_quantity: null } as never;
+  const counted = { counted_quantity: 5 } as never;
+
+  it("derives the canonical server text for a line", () => {
+    expect(lineServerValue(uncounted)).toBe("");
+    expect(lineServerValue(counted)).toBe("5");
+    expect(lineServerValue({ counted_quantity: 5.5 } as never)).toBe("5.5");
+  });
+
+  it("treats typed differences and pending/failed states as unsaved", () => {
+    expect(lineHasUnsavedChanges(uncounted, "")).toBe(false);
+    expect(lineHasUnsavedChanges(uncounted, undefined)).toBe(false);
+    expect(lineHasUnsavedChanges(uncounted, "5")).toBe(true);
+    expect(lineHasUnsavedChanges(counted, "5")).toBe(false);
+    expect(lineHasUnsavedChanges(counted, " 5 ")).toBe(false);
+    expect(lineHasUnsavedChanges(counted, "05")).toBe(true);
+    expect(lineHasUnsavedChanges(uncounted, "")).toBe(false);
+    expect(
+      lineHasUnsavedChanges(uncounted, "", { status: "queued" }),
+    ).toBe(true);
+    expect(
+      lineHasUnsavedChanges(uncounted, "", { status: "saving" }),
+    ).toBe(true);
+    expect(
+      lineHasUnsavedChanges(uncounted, "", { status: "failed" }),
+    ).toBe(true);
+    expect(
+      lineHasUnsavedChanges(uncounted, "", { status: "invalid" }),
+    ).toBe(true);
+    expect(
+      lineHasUnsavedChanges(uncounted, "", { status: "saved", savedAt: "10:00" }),
+    ).toBe(false);
+  });
+
+  it("detects any unsaved line in a session", () => {
+    const session = {
+      lines: [
+        { id: "a", counted_quantity: 5 },
+        { id: "b", counted_quantity: null },
+      ],
+    } as never;
+    expect(
+      countHasUnsavedLines(session, { a: "5", b: "" }, {}),
+    ).toBe(false);
+    expect(
+      countHasUnsavedLines(session, { a: "6", b: "" }, {}),
+    ).toBe(true);
+    expect(
+      countHasUnsavedLines(session, { a: "5", b: "" }, {
+        b: { status: "queued" },
+      }),
+    ).toBe(true);
+    expect(
+      countHasUnsavedLines(session, { a: "5", b: "" }, {
+        a: { status: "failed", message: "Network down" },
+      }),
+    ).toBe(true);
   });
 });

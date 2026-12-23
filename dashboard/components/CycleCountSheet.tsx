@@ -19,6 +19,7 @@ import {
   countCanCancel,
   countCanRecount,
   countCanSubmit,
+  countHasUnsavedLines,
   countIsEditable,
   countLineMatchesSearch,
   countProgressLabel,
@@ -26,10 +27,13 @@ import {
   countVisibleVarianceCount,
   formatCountQuantity,
   formatCountVariance,
+  lineServerValue,
   lineStatusLabel,
   parseCountedInput,
   validateCancelReason,
   type CountErrorMapping,
+  type CountLineSaveState,
+  type CycleCountActionResult,
 } from "@/lib/cycle-counts";
 
 function valuesFromSession(session: StockCountSession): Record<string, string> {
@@ -54,8 +58,10 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   );
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
-  const [savingLineId, setSavingLineId] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [activeSaveLineId, setActiveSaveLineId] = useState<string | null>(null);
+  const [lineSaveStates, setLineSaveStates] = useState<
+    Record<string, CountLineSaveState>
+  >({});
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<CountErrorMapping | null>(null);
   const [cancelReason, setCancelReason] = useState("");
@@ -67,6 +73,16 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const submitDialogRef = useRef<HTMLDialogElement>(null);
   const cancelDialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // Refs mirror the latest values for the async save queue so a save started on
+  // one line never reads a stale closure for another line's edit.
+  const sessionRef = useRef(session);
+  const lineValuesRef = useRef(lineValues);
+  const lineStatesRef = useRef<Record<string, CountLineSaveState>>({});
+  const pendingQueueRef = useRef<string[]>([]);
+  const queueRunningRef = useRef(false);
+  const busyRef = useRef(false);
+  const submitPendingRef = useRef(false);
+  const waitersRef = useRef<Map<string, Array<(ok: boolean) => void>>>(new Map());
 
   const editable = countIsEditable(session);
   const visibleLines = session.lines.filter((line) =>
@@ -75,15 +91,93 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const liveVarianceCount = countVisibleVarianceCount(session);
   const canSubmit = countCanSubmit(session);
   const canCancel = countCanCancel(session);
+  const hasUnsavedLines = countHasUnsavedLines(
+    session,
+    lineValues,
+    lineSaveStates,
+  );
+  const hasQueuedLine = Object.values(lineSaveStates).some(
+    (state) => state.status === "queued",
+  );
+  const hasFailedLine = Object.values(lineSaveStates).some(
+    (state) => state.status === "failed" || state.status === "invalid",
+  );
+  const latestSavedAt = Object.values(lineSaveStates)
+    .map((state) => state.savedAt)
+    .filter((value): value is string => Boolean(value))
+    .reduce<string | null>(
+      (latest, value) => (latest === null || value > latest ? value : latest),
+      null,
+    );
+  const canSubmitNow =
+    canSubmit &&
+    !busy &&
+    !submitPending &&
+    activeSaveLineId === null &&
+    !hasUnsavedLines;
 
-  function applySession(
-    next: StockCountSession,
-    options: { keepLineValues?: boolean } = {},
-  ) {
-    setSession(next);
-    if (!options.keepLineValues) {
-      setLineValues(valuesFromSession(next));
+  function setBusyState(value: boolean) {
+    busyRef.current = value;
+    setBusy(value);
+  }
+
+  function setLineValue(lineId: string, value: string) {
+    const next = { ...lineValuesRef.current, [lineId]: value };
+    lineValuesRef.current = next;
+    setLineValues(next);
+  }
+
+  function setAllLineValues(next: Record<string, string>) {
+    lineValuesRef.current = next;
+    setLineValues(next);
+  }
+
+  function setLineState(lineId: string, state: CountLineSaveState | null) {
+    const next = { ...lineStatesRef.current };
+    if (state === null) {
+      delete next[lineId];
+    } else {
+      next[lineId] = state;
     }
+    lineStatesRef.current = next;
+    setLineSaveStates(next);
+  }
+
+  function resolveWaiters(lineId: string, ok: boolean) {
+    const waiters = waitersRef.current.get(lineId);
+    if (!waiters) return;
+    waitersRef.current.delete(lineId);
+    for (const resolve of waiters) resolve(ok);
+  }
+
+  function addWaiter(lineId: string, resolve: (ok: boolean) => void) {
+    const waiters = waitersRef.current.get(lineId) ?? [];
+    waiters.push(resolve);
+    waitersRef.current.set(lineId, waiters);
+  }
+
+  function enqueueLine(lineId: string) {
+    if (!pendingQueueRef.current.includes(lineId)) {
+      pendingQueueRef.current.push(lineId);
+    }
+  }
+
+  function resetSaveQueue() {
+    pendingQueueRef.current = [];
+    for (const lineId of Array.from(waitersRef.current.keys())) {
+      resolveWaiters(lineId, false);
+    }
+    waitersRef.current.clear();
+    lineStatesRef.current = {};
+    setLineSaveStates({});
+    setActiveSaveLineId(null);
+  }
+
+  function applySession(next: StockCountSession) {
+    sessionRef.current = next;
+    setSession(next);
+    setAllLineValues(valuesFromSession(next));
+    resetSaveQueue();
   }
 
   function showFailure(result: {
@@ -102,39 +196,185 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     );
   }
 
-  async function persistLine(lineId: string, rawValue: string): Promise<boolean> {
-    if (!editable || busy || savingLineId !== null) return false;
+  /**
+   * MDA-211/MDA-220/MDA-234: accept a line edit into a FIFO save queue instead
+   * of dropping it while another line is saving. Each line coalesces to its
+   * latest value and is PATCHed once per settled change; failures keep the
+   * typed value and a per-line "Not saved — retry" state.
+   */
+  function persistLine(lineId: string, rawValue: string): Promise<boolean> {
+    const currentSession = sessionRef.current;
+    const line = currentSession.lines.find((item) => item.id === lineId);
+    if (
+      !line ||
+      !countIsEditable(currentSession) ||
+      busyRef.current ||
+      submitPendingRef.current
+    ) {
+      return Promise.resolve(false);
+    }
+    setLineValue(lineId, rawValue);
     const parsed = parseCountedInput(rawValue);
     if (!parsed.ok) {
-      setError(errorState(parsed.error ?? "Check the counted quantity."));
-      return false;
+      const message = parsed.error ?? "Check the counted quantity.";
+      pendingQueueRef.current = pendingQueueRef.current.filter(
+        (id) => id !== lineId,
+      );
+      setLineState(lineId, { status: "invalid", message });
+      setError(errorState(message));
+      resolveWaiters(lineId, false);
+      return Promise.resolve(false);
     }
-    const line = session.lines.find((item) => item.id === lineId);
-    const current = line?.counted_quantity ?? null;
-    if (current === parsed.value) {
-      return true;
+    if ((line.counted_quantity ?? null) === parsed.value) {
+      pendingQueueRef.current = pendingQueueRef.current.filter(
+        (id) => id !== lineId,
+      );
+      setLineValue(lineId, lineServerValue(line));
+      const previous = lineStatesRef.current[lineId];
+      if (
+        previous &&
+        ["queued", "saving", "failed", "invalid"].includes(previous.status)
+      ) {
+        setLineState(lineId, null);
+      }
+      resolveWaiters(lineId, true);
+      return Promise.resolve(true);
     }
-    setSavingLineId(lineId);
-    setError(null);
-    setNotice(null);
-    const result = await saveCountLineAction(
-      session.id,
-      lineId,
-      parsed.value,
-    );
-    setSavingLineId(null);
-    if (result.error || !result.session) {
-      showFailure(result);
-      return false;
+    if (lineStatesRef.current[lineId]?.status !== "saving") {
+      setLineState(lineId, { status: "queued" });
     }
-    applySession(result.session, { keepLineValues: true });
-    setLineValues((values) => ({
-      ...values,
-      [lineId]:
-        parsed.value === null ? "" : formatCountQuantity(parsed.value),
-    }));
-    setSavedAt(new Date().toLocaleTimeString());
-    return true;
+    enqueueLine(lineId);
+    const promise = new Promise<boolean>((resolve) => {
+      addWaiter(lineId, resolve);
+    });
+    void processQueue();
+    return promise;
+  }
+
+  async function processQueue(): Promise<void> {
+    if (queueRunningRef.current) return;
+    queueRunningRef.current = true;
+    try {
+      while (pendingQueueRef.current.length > 0) {
+        const lineId = pendingQueueRef.current.shift() as string;
+        const currentSession = sessionRef.current;
+        if (!countIsEditable(currentSession) || busyRef.current) {
+          pendingQueueRef.current = [];
+          resolveWaiters(lineId, false);
+          break;
+        }
+        const rawValue = lineValuesRef.current[lineId] ?? "";
+        const parsed = parseCountedInput(rawValue);
+        if (!parsed.ok) {
+          const message = parsed.error ?? "Check the counted quantity.";
+          setLineState(lineId, { status: "invalid", message });
+          setError(errorState(message));
+          resolveWaiters(lineId, false);
+          continue;
+        }
+        const line = currentSession.lines.find((item) => item.id === lineId);
+        if (!line) {
+          resolveWaiters(lineId, false);
+          continue;
+        }
+        if ((line.counted_quantity ?? null) === parsed.value) {
+          setLineState(lineId, null);
+          setLineValue(lineId, lineServerValue(line));
+          resolveWaiters(lineId, true);
+          continue;
+        }
+        setLineState(lineId, { status: "saving" });
+        setActiveSaveLineId(lineId);
+        setError(null);
+        setNotice(null);
+        let result: CycleCountActionResult;
+        try {
+          result = await saveCountLineAction(
+            currentSession.id,
+            lineId,
+            parsed.value,
+          );
+        } catch (caught) {
+          result = {
+            session: null,
+            error:
+              caught instanceof Error && caught.message
+                ? caught.message
+                : "The counted quantity could not be saved.",
+            code: "UNKNOWN",
+            stale: false,
+            details: [],
+          };
+        }
+        if (result.error || !result.session) {
+          const message =
+            result.error ?? "The counted quantity could not be saved.";
+          setLineState(lineId, {
+            status: "failed",
+            message,
+            code: result.code ?? "UNKNOWN",
+            stale: Boolean(result.stale),
+          });
+          showFailure({ ...result, error: message });
+          setActiveSaveLineId(null);
+          resolveWaiters(lineId, false);
+          continue;
+        }
+        const nextSession = result.session;
+        const normalized =
+          parsed.value === null ? "" : formatCountQuantity(parsed.value);
+        const latestRaw = lineValuesRef.current[lineId] ?? "";
+        const serverValues = valuesFromSession(nextSession);
+        const merged: Record<string, string> = {};
+        let savedCurrentValue = latestRaw.trim() === rawValue.trim();
+        if (!savedCurrentValue) {
+          const latestParsed = parseCountedInput(latestRaw);
+          savedCurrentValue =
+            latestParsed.ok && latestParsed.value === parsed.value;
+        }
+        for (const item of nextSession.lines) {
+          const serverRaw = serverValues[item.id] ?? "";
+          const state = lineStatesRef.current[item.id];
+          const pending = pendingQueueRef.current.includes(item.id);
+          const localRaw = lineValuesRef.current[item.id] ?? serverRaw;
+          const keepLocal =
+            item.id !== lineId &&
+            (pending ||
+              (state !== undefined &&
+                ["queued", "saving", "failed", "invalid"].includes(
+                  state.status,
+                )) ||
+              localRaw.trim() !== serverRaw);
+          merged[item.id] = keepLocal ? localRaw : serverRaw;
+        }
+        sessionRef.current = nextSession;
+        setSession(nextSession);
+        if (savedCurrentValue) {
+          merged[lineId] = normalized;
+          setAllLineValues(merged);
+          setLineState(lineId, {
+            status: "saved",
+            savedAt: new Date().toLocaleTimeString(),
+          });
+          setActiveSaveLineId(null);
+          resolveWaiters(lineId, true);
+        } else {
+          // A newer edit arrived during the round-trip: keep it and requeue.
+          merged[lineId] = latestRaw;
+          setAllLineValues(merged);
+          enqueueLine(lineId);
+          setLineState(lineId, { status: "queued" });
+          setActiveSaveLineId(null);
+          resolveWaiters(lineId, true);
+        }
+      }
+    } finally {
+      queueRunningRef.current = false;
+      setActiveSaveLineId(null);
+      if (pendingQueueRef.current.length > 0) {
+        void processQueue();
+      }
+    }
   }
 
   function focusNextLine(lineId: string) {
@@ -161,7 +401,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     event.preventDefault();
     const saved = await persistLine(
       line.id,
-      lineValues[line.id] ?? "",
+      lineValuesRef.current[line.id] ?? "",
     );
     if (saved) focusNextLine(line.id);
   }
@@ -198,11 +438,12 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   }
 
   async function handleStart() {
-    setBusy(true);
+    if (busyRef.current) return;
+    setBusyState(true);
     setError(null);
     setNotice(null);
-    const result = await startCountAction(session.id);
-    setBusy(false);
+    const result = await startCountAction(sessionRef.current.id);
+    setBusyState(false);
     if (result.error || !result.session) {
       showFailure(result);
       return;
@@ -212,11 +453,12 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   }
 
   async function handleRefresh() {
-    setBusy(true);
+    if (busyRef.current || queueRunningRef.current) return;
+    setBusyState(true);
     setError(null);
     setNotice(null);
-    const result = await refreshCountAction(session.id);
-    setBusy(false);
+    const result = await refreshCountAction(sessionRef.current.id);
+    setBusyState(false);
     if (result.error || !result.session) {
       showFailure(result);
       return;
@@ -228,11 +470,29 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   }
 
   async function handleSubmit() {
-    if (!canSubmit || submitPending) return;
+    const currentSession = sessionRef.current;
+    const unsavedNow =
+      queueRunningRef.current ||
+      pendingQueueRef.current.length > 0 ||
+      countHasUnsavedLines(
+        currentSession,
+        lineValuesRef.current,
+        lineStatesRef.current,
+      );
+    if (
+      !countCanSubmit(currentSession) ||
+      submitPendingRef.current ||
+      busyRef.current ||
+      unsavedNow
+    ) {
+      return;
+    }
+    submitPendingRef.current = true;
     setSubmitPending(true);
     setError(null);
     setNotice(null);
-    const result = await submitCountAction(session.id);
+    const result = await submitCountAction(currentSession.id);
+    submitPendingRef.current = false;
     setSubmitPending(false);
     submitDialogRef.current?.close();
     if (result.error || !result.session) {
@@ -252,7 +512,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     }
     setCancelPending(true);
     setCancelError(null);
-    const result = await cancelCountAction(session.id, cancelReason);
+    const result = await cancelCountAction(sessionRef.current.id, cancelReason);
     setCancelPending(false);
     if (result.error || !result.session) {
       setCancelError(result.error ?? "The count could not be cancelled.");
@@ -285,7 +545,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 type="button"
                 className="btn btn-primary"
                 onClick={() => void handleRefresh()}
-                disabled={busy}
+                disabled={busy || activeSaveLineId !== null}
               >
                 {busy ? "Refreshing…" : "Refresh snapshot & recount affected lines"}
               </button>
@@ -379,13 +639,21 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               </button>
             </form>
             <div className="count-sheet-actions">
-              {savingLineId ? (
+              {activeSaveLineId ? (
                 <span className="field-hint" role="status">
                   Saving…
                 </span>
-              ) : savedAt ? (
+              ) : hasQueuedLine ? (
                 <span className="field-hint" role="status">
-                  Saved {savedAt}
+                  Saving queued changes…
+                </span>
+              ) : hasUnsavedLines ? (
+                <span className="field-hint" role="status">
+                  Unsaved changes
+                </span>
+              ) : latestSavedAt ? (
+                <span className="field-hint" role="status">
+                  All changes saved {latestSavedAt}
                 </span>
               ) : (
                 <span className="field-hint">Autosaves on blur or Enter</span>
@@ -394,7 +662,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 type="button"
                 className="btn btn-primary"
                 onClick={() => submitDialogRef.current?.showModal()}
-                disabled={!canSubmit || submitPending || savingLineId !== null}
+                disabled={!canSubmitNow}
               >
                 Submit count
               </button>
@@ -410,7 +678,13 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               </button>
             </div>
           </div>
-          {!canSubmit ? (
+          {hasUnsavedLines ? (
+            <p className="field-hint" role="status">
+              {hasFailedLine
+                ? "Some lines are not saved. Fix or retry them before submitting."
+                : "Unsaved changes — leave the field, press Enter, or use a count button to save before submitting."}
+            </p>
+          ) : !canSubmit ? (
             <p className="field-hint">
               Count at least one line (enter 0 or use Counted zero) to submit.
               Uncounted lines are excluded.
@@ -433,24 +707,44 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
           ) : (
             <ul className="count-line-list">
               {visibleLines.map((line) => {
-                const saving = savingLineId === line.id;
-                const value = lineValues[line.id] ?? "";
+                const lineState = lineSaveStates[line.id];
+                const saving = lineState?.status === "saving";
+                const queued = lineState?.status === "queued";
+                const failed = lineState?.status === "failed";
+                const invalid = lineState?.status === "invalid";
+                const saved = lineState?.status === "saved";
+                const value = lineValues[line.id] ?? lineServerValue(line);
+                const dirty = value.trim() !== lineServerValue(line);
+                const controlsDisabled =
+                  !editable || saving || submitPending || busy;
+                const pillStatus =
+                  failed || invalid
+                    ? "failed"
+                    : saving || queued
+                      ? "pending"
+                      : line.status;
+                const pillLabel = failed
+                  ? "Not saved — retry"
+                  : invalid
+                    ? "Not saved — check quantity"
+                    : saving
+                      ? "Saving…"
+                      : queued
+                        ? "Unsaved"
+                        : lineStatusLabel(line.status);
                 return (
                   <li
                     key={line.id}
                     className={`count-line-card ${
                       line.counted ? "count-line-counted" : ""
-                    }`}
+                    } ${failed || invalid ? "count-line-failed" : ""}`}
                   >
                     <div className="count-line-main">
                       <div className="count-line-head">
                         <h3 className="count-line-title">
                           {line.material_code ?? "Material"} · {line.material_name ?? ""}
                         </h3>
-                        <StatusPill
-                          status={line.status}
-                          label={lineStatusLabel(line.status)}
-                        />
+                        <StatusPill status={pillStatus} label={pillLabel} />
                       </div>
                       <div className="count-line-meta">
                         <span>{conditionLabel(line.condition)}</span>
@@ -501,22 +795,21 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                           autoComplete="off"
                           className="count-qty-input"
                           value={value}
-                          disabled={!editable || saving || submitPending}
-                          onChange={(event) =>
-                            setLineValues((values) => ({
-                              ...values,
-                              [line.id]: event.target.value,
-                            }))
-                          }
-                          onBlur={(event) => {
-                            const raw = event.target.value;
-                            const lineCurrent =
-                              line.counted_quantity === null
-                                ? ""
-                                : formatCountQuantity(line.counted_quantity);
-                            if (raw.trim() !== lineCurrent) {
-                              void persistLine(line.id, raw);
+                          disabled={controlsDisabled}
+                          aria-invalid={failed || invalid}
+                          onChange={(event) => {
+                            const nextValue = event.target.value;
+                            setLineValue(line.id, nextValue);
+                            const previous = lineStatesRef.current[line.id];
+                            if (
+                              previous &&
+                              !["queued", "saving"].includes(previous.status)
+                            ) {
+                              setLineState(line.id, null);
                             }
+                          }}
+                          onBlur={(event) => {
+                            void persistLine(line.id, event.target.value);
                           }}
                           onKeyDown={(event) =>
                             void handleLineKeyDown(event, line)
@@ -526,14 +819,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                         <button
                           type="button"
                           className="btn"
-                          disabled={!editable || saving || submitPending}
+                          disabled={controlsDisabled}
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setError(null);
-                            setLineValues((values) => ({
-                              ...values,
-                              [line.id]: "0",
-                            }));
+                            setLineValue(line.id, "0");
                             void persistLine(line.id, "0");
                           }}
                         >
@@ -542,14 +832,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                         <button
                           type="button"
                           className="btn"
-                          disabled={!editable || saving || submitPending}
+                          disabled={controlsDisabled}
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setError(null);
-                            setLineValues((values) => ({
-                              ...values,
-                              [line.id]: "",
-                            }));
+                            setLineValue(line.id, "");
                             void persistLine(line.id, "");
                           }}
                         >
@@ -558,6 +845,42 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                         {saving ? (
                           <span className="field-hint" role="status">
                             Saving…
+                          </span>
+                        ) : queued ? (
+                          <span className="field-hint" role="status">
+                            Unsaved — saving next…
+                          </span>
+                        ) : failed ? (
+                          <>
+                            <span className="field-error" role="alert">
+                              Not saved — retry
+                            </span>
+                            <button
+                              type="button"
+                              className="btn"
+                              disabled={!editable || submitPending || busy}
+                              onClick={() =>
+                                void persistLine(
+                                  line.id,
+                                  lineValuesRef.current[line.id] ?? "",
+                                )
+                              }
+                            >
+                              Retry
+                            </button>
+                          </>
+                        ) : invalid ? (
+                          <span className="field-error" role="alert">
+                            {lineState?.message ??
+                              "Not saved — check the counted quantity."}
+                          </span>
+                        ) : saved ? (
+                          <span className="field-hint" role="status">
+                            Saved {lineState?.savedAt}
+                          </span>
+                        ) : dirty ? (
+                          <span className="field-hint" role="status">
+                            Unsaved — leave the field or press Enter to save
                           </span>
                         ) : null}
                       </div>
@@ -809,7 +1132,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
             type="button"
             className="btn btn-primary"
             onClick={() => void handleSubmit()}
-            disabled={submitPending || !canSubmit}
+            disabled={submitPending || !canSubmitNow}
           >
             {submitPending ? "Submitting…" : "Submit count"}
           </button>

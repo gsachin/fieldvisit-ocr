@@ -376,3 +376,60 @@ export function buildCountsHref(input: {
 export function countLinePendingLabel(line: Pick<StockCountLine, "counted">): string {
   return line.counted ? "Edit count" : "Count line";
 }
+
+// MW-20 / MDA-211, MDA-220, MDA-234: per-line autosave state.
+// "queued" = local edit accepted and waiting behind another line's save;
+// "failed"/"invalid" = local value not saved and needs retry/fix.
+export type CountLineSaveStatus =
+  | "idle"
+  | "queued"
+  | "saving"
+  | "saved"
+  | "failed"
+  | "invalid";
+
+export interface CountLineSaveState {
+  status: CountLineSaveStatus;
+  savedAt?: string;
+  message?: string;
+  code?: string;
+  stale?: boolean;
+}
+
+/** Canonical text for the server's counted quantity (what the input should show). */
+export function lineServerValue(
+  line: Pick<StockCountLine, "counted_quantity">,
+): string {
+  return line.counted_quantity === null
+    ? ""
+    : formatCountQuantity(line.counted_quantity);
+}
+
+/**
+ * True when a line has a local value or save state the server has not
+ * confirmed yet, so Submit must stay blocked. A line is dirty when the typed
+ * text differs from the server quantity (even before blur) or a queued /
+ * saving / failed / invalid save is pending.
+ */
+export function lineHasUnsavedChanges(
+  line: Pick<StockCountLine, "counted_quantity">,
+  rawValue: string | undefined,
+  state?: CountLineSaveState,
+): boolean {
+  const raw = rawValue ?? lineServerValue(line);
+  if (raw.trim() !== lineServerValue(line)) return true;
+  return (
+    state !== undefined &&
+    ["queued", "saving", "failed", "invalid"].includes(state.status)
+  );
+}
+
+export function countHasUnsavedLines(
+  session: Pick<StockCountSession, "lines">,
+  lineValues: Record<string, string>,
+  lineStates: Record<string, CountLineSaveState>,
+): boolean {
+  return session.lines.some((line) =>
+    lineHasUnsavedChanges(line, lineValues[line.id], lineStates[line.id]),
+  );
+}
