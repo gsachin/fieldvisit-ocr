@@ -1,18 +1,18 @@
 # QA 564-bug remediation status
 
 **Generated:** 2026-12-24  
-**Baseline:** branch `manual-qa-fix`, HEAD `1996dfe` (Batch 9 / G11)  
+**Baseline:** branch `manual-qa-fix`, HEAD `8c9d2f8` (Batch 10 / G07)  
 **Sources:** synced QA review workbook (`QA_564_bug_TODO_review.dev-review.xlsx`), latest-per-ID verdicts in `review_results.jsonl`, and implementation evidence in `remediation-progress.md`.
 
 ## Summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 66 | P0 bug fixed and committed in a remediation batch (commit below). |
+| Fixed | 67 | P0 bug fixed and committed in a remediation batch (commit below). |
 | Fixed by shared root | 14 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
 | Partly fixed | 17 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
-| Open — P0 planned | 1 | QA P0 confirmed but not started yet (planned Wave 2 group G07). |
+| Open — P0 planned | 0 | QA P0 confirmed but not started yet. |
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
 | Open — P1 backlog | 128 | Confirmed/partly confirmed P1; not started in current waves. |
@@ -35,27 +35,29 @@
 | 7 | `2ad14c2` | G10 equipment model review | MDA-016, MDA-017, MDA-018, MDA-019, MDA-292 |
 | 8 | `1e28f9d` | G12 commercial workspace | MDA-119, MDA-120, MDA-121, MDA-122 |
 | 9 | `1996dfe` | G11 models and service types | MDA-037, MDA-038, MDA-039, MDA-040, MDA-041, MDA-053, MDA-054, MDA-055, MDA-056, MDA-057, MDA-024, MDA-030, MDA-031, MDA-032, MDA-034, MDA-028, MDA-052 |
+| 10 | `8c9d2f8` | G07 inventory landing failure states | IU-003 |
 
 ## Priority breakdown
 
 | Priority | Total | Fixed | Fixed by shared root | Partly fixed | Implemented – PG run pending | Open — P0 planned | Decision gate — P0 | Decision needed — parked | Open — P1 backlog | Open — P2 backlog | Open — P3 backlog | Open — verification backlog | Closed — not a bug |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 74 | 66 | 0 | 0 | 2 | 1 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| P0 | 74 | 67 | 0 | 0 | 2 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | P1 | 153 | 0 | 5 | 15 | 0 | 0 | 0 | 5 | 128 | 0 | 0 | 0 | 0 |
 | P2 | 213 | 0 | 7 | 1 | 0 | 0 | 0 | 12 | 0 | 191 | 0 | 0 | 2 |
 | P3 | 38 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 34 | 0 | 1 |
 | V | 45 | 0 | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 18 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | 66 | 14 | 17 | 2 | 1 | 5 | 61 | 128 | 191 | 34 | 19 | 26 |
+| **Total** | **564** | 67 | 14 | 17 | 2 | 0 | 5 | 61 | 128 | 191 | 34 | 19 | 26 |
 
 ## All issues by status
 
 Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (66)
+### Fixed (67)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
+| IU-003 | 4 | P0 | G07 | `g07-build-inventory` | Failed data loads shown as empty | Per-fetch failure states with explicit error/retry banners; failed sections suppress false empty states and stock-entry actions (including header Record stock movement), while loaded rows stay visible; location/centre option lookup failures warn (Batch 10). | Batch 10 `8c9d2f8` |
 | IU-015 | 16 | P0 | G04 | `g04-build-wizard` | Misleading stock preview | Typed Short by N shortfall; dispatch blocked while short; server remains authoritative. | Batch 4 `9c4eba4` |
 | IU-023 | 24 | P0 | G04 | `g04-build-wizard` | Preview clamps and hides | Shared shortfall/preview fix. | Batch 4 `9c4eba4` |
 | IU-028 | 29 | P0 | G04 | `g04-build-wizard` | Recommendation: layout and preview first | Dedicated transfer list/Lines grids, data labels, per-unit totals; 390px browser measurement still pending. | Batch 4 `9c4eba4` |
@@ -170,12 +172,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 |---|---:|---|---|---|---|---|---|
 | RM-019 | 488 | P0 | G09 | Confirmed | `g09-build-postgres` | PostgreSQL integration test | PostgreSQL test harness + CI postgres service added; local runtime execution pending (no TEST_POSTGRES_DATABASE_URL). |
 | RM-021 | 490 | P0 | G09 | Partly confirmed | `g09-build-postgres` | Post-fix verification | PostgreSQL post-fix assertions added; local runtime execution pending (no TEST_POSTGRES_DATABASE_URL). |
-
-### Open — P0 planned (1)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| IU-003 | 4 | P0 | G07 | Confirmed | `g07-build-inventory` | Failed data loads shown as empty | Not started — planned Wave 2 group G07 (g07-build-inventory). |
 
 ### Decision gate — P0 (5)
 
@@ -679,7 +675,8 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 ## Notes
 
 - The full machine-readable export is [`remediation-status.csv`](./remediation-status.csv) (one row per bug).
-- Statuses reflect the code committed through `1996dfe`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
+- Statuses reflect the code committed through `8c9d2f8`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
+- All non-decision QA P0 items are now implemented; the remaining P0s are the five decision gates (`MDA-184`, `MDA-221`, `MDA-302`, `RM-039`, `RM-048`).
 - Batch 1 PostgreSQL tests (`RM-018`, `RM-019`, `RM-021`) are wired for CI with a PostgreSQL service, but were skipped locally without `TEST_POSTGRES_DATABASE_URL`.
 - The known pre-existing time-of-day reports test failure (`test_reports.py::test_visit_report_filters_by_status_district_and_dates`, IU-132) is unrelated to these batches.
 - `Fixed by shared root` and `Partly fixed` rows are related follow-ups; close them only after QA re-check or completing the remaining note.
