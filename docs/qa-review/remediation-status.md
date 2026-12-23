@@ -1,18 +1,18 @@
 # QA 564-bug remediation status
 
 **Generated:** 2026-12-24  
-**Baseline:** branch `manual-qa-fix`, HEAD `2ad14c2` (Batch 7 / G10)  
+**Baseline:** branch `manual-qa-fix`, HEAD `1e28f9d` (Batch 8 / G12)  
 **Sources:** synced QA review workbook (`QA_564_bug_TODO_review.dev-review.xlsx`), latest-per-ID verdicts in `review_results.jsonl`, and implementation evidence in `remediation-progress.md`.
 
 ## Summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 52 | P0 bug fixed and committed in a remediation batch (commit below). |
+| Fixed | 56 | P0 bug fixed and committed in a remediation batch (commit below). |
 | Fixed by shared root | 7 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
 | Partly fixed | 17 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
-| Open — P0 planned | 15 | QA P0 confirmed but not started yet (planned Wave 2 groups G07/G11/G12). |
+| Open — P0 planned | 11 | QA P0 confirmed but not started yet (planned Wave 2 groups G07/G11). |
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
 | Open — P1 backlog | 130 | Confirmed/partly confirmed P1; not started in current waves. |
@@ -33,24 +33,25 @@
 | 5 | `cb0ebb7` | G09 centre queue/correction | MDA-073, MDA-074, MDA-075, MDA-076, MDA-077, MDA-078, MDA-090, MDA-096, MDA-097, MDA-098, MDA-099, MDA-100 |
 | 6 | `57c195c` | G06 cycle-count scanner/recovery | MDA-210, MDA-217, MDA-218, MDA-219, MDA-222, MDA-232, MDA-233, IU-100, MDA-204, MDA-238, IU-102, MDA-208, MDA-209, MDA-213 |
 | 7 | `2ad14c2` | G10 equipment model review | MDA-016, MDA-017, MDA-018, MDA-019, MDA-292 |
+| 8 | `1e28f9d` | G12 commercial workspace | MDA-119, MDA-120, MDA-121, MDA-122 |
 
 ## Priority breakdown
 
 | Priority | Total | Fixed | Fixed by shared root | Partly fixed | Implemented – PG run pending | Open — P0 planned | Decision gate — P0 | Decision needed — parked | Open — P1 backlog | Open — P2 backlog | Open — P3 backlog | Open — verification backlog | Closed — not a bug |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 74 | 52 | 0 | 0 | 2 | 15 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| P0 | 74 | 56 | 0 | 0 | 2 | 11 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | P1 | 153 | 0 | 3 | 15 | 0 | 0 | 0 | 5 | 130 | 0 | 0 | 0 | 0 |
 | P2 | 213 | 0 | 4 | 1 | 0 | 0 | 0 | 12 | 0 | 194 | 0 | 0 | 2 |
 | P3 | 38 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 34 | 0 | 1 |
 | V | 45 | 0 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 20 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | 52 | 7 | 17 | 2 | 15 | 5 | 61 | 130 | 194 | 34 | 21 | 26 |
+| **Total** | **564** | 56 | 7 | 17 | 2 | 11 | 5 | 61 | 130 | 194 | 34 | 21 | 26 |
 
 ## All issues by status
 
 Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (52)
+### Fixed (56)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
@@ -79,6 +80,10 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-098 | 242 | P0 | G09 | `g09-build-correction` | Build back-office correction and verification UI | Propose correction form + contact verification panel on centre detail. | Batch 5 `cb0ebb7` |
 | MDA-099 | 243 | P0 | G09 | `g09-build-correction` | Prior requests and version panel | Previous requests/version/last approved/history panels. | Batch 5 `cb0ebb7` |
 | MDA-100 | 244 | P0 | G09 | `g09-build-queue` | Close decision trail | Reject note required server-side; requester notification inbox delivery; outcome banner. | Batch 5 `cb0ebb7` |
+| MDA-119 | 263 | P0 | G12 | `g12-build-workspace` | Commercial detail destination | Quotation detail page /commercial/quotations/[id] with lines, GST split/totals, PDF proxy, approval chain, linked PO, deliveries and releases; role-safe secondary ticket link (Batch 8). | Batch 8 `1e28f9d` |
+| MDA-120 | 264 | P0 | G12 | `g12-build-workspace` | Filter bar | Compact GET filter bar (q search, status, PO status, centre, engineer UUID, dates, value range), URL state, applied chips + Clear, validation and cursor-safe pagination; backend register q search (Batch 8). | Batch 8 `1e28f9d` |
+| MDA-121 | 265 | P0 | G12 | `g12-build-workspace` | Conversion and ageing KPIs | Scoped /commercial/register/summary KPI/ageing endpoint + five-card KPI row (accepted, PO approved, converted, mismatches, expiring in 7 days) and accurate subtitle (Batch 8). | Batch 8 `1e28f9d` |
+| MDA-122 | 266 | P0 | G12 | `g12-build-workspace` | Labels and empty states | Status-aware quote identifiers, version badge and filtered vs truly empty states with Clear filters CTA (Batch 8). | Batch 8 `1e28f9d` |
 | MDA-149 | 293 | P0 | G05 | `g05-build-history` | Receipt and picker tables broken | Dedicated receipt/picker grids with data labels and mobile stacking. | Batch 3 `587f21c` |
 | MDA-150 | 294 | P0 | G05 | `g05-build-form` | Materials beyond 200 unselectable | Material lookup pages catalogue beyond first 200 via backend cursor. | Batch 3 `587f21c` |
 | MDA-151 | 295 | P0 | G05 | `g05-build-form` | Preview shows wrong location | Shared selected-location preview fix. | Batch 3 `587f21c` |
@@ -148,7 +153,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-019 | 488 | P0 | G09 | Confirmed | `g09-build-postgres` | PostgreSQL integration test | PostgreSQL test harness + CI postgres service added; local runtime execution pending (no TEST_POSTGRES_DATABASE_URL). |
 | RM-021 | 490 | P0 | G09 | Partly confirmed | `g09-build-postgres` | Post-fix verification | PostgreSQL post-fix assertions added; local runtime execution pending (no TEST_POSTGRES_DATABASE_URL). |
 
-### Open — P0 planned (15)
+### Open — P0 planned (11)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -163,10 +168,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-055 | 199 | P0 | G11 | Confirmed | `g11-build-service-types` | Checklist row editor | Not started — planned Wave 2 group G11 (g11-build-service-types). |
 | MDA-056 | 200 | P0 | G11 | Confirmed | `g11-build-service-types` | Explain fields | Not started — planned Wave 2 group G11 (g11-build-service-types). |
 | MDA-057 | 201 | P0 | G11 | Confirmed | `g11-build-service-types` | Unsaved edits silently lost / deactivation guard | Not started — planned Wave 2 group G11 (g11-build-service-types). |
-| MDA-119 | 263 | P0 | G12 | Confirmed | `g12-build-workspace` | Commercial detail destination | Not started — planned Wave 2 group G12 (g12-build-workspace). |
-| MDA-120 | 264 | P0 | G12 | Confirmed | `g12-build-workspace` | Filter bar | Not started — planned Wave 2 group G12 (g12-build-workspace). |
-| MDA-121 | 265 | P0 | G12 | Confirmed | `g12-build-workspace` | Conversion and ageing KPIs | Not started — planned Wave 2 group G12 (g12-build-workspace). |
-| MDA-122 | 266 | P0 | G12 | Confirmed | `g12-build-workspace` | Labels and empty states | Not started — planned Wave 2 group G12 (g12-build-workspace). |
 
 ### Decision gate — P0 (5)
 
@@ -677,7 +678,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 ## Notes
 
 - The full machine-readable export is [`remediation-status.csv`](./remediation-status.csv) (one row per bug).
-- Statuses reflect the code committed through `2ad14c2`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
+- Statuses reflect the code committed through `1e28f9d`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
 - Batch 1 PostgreSQL tests (`RM-018`, `RM-019`, `RM-021`) are wired for CI with a PostgreSQL service, but were skipped locally without `TEST_POSTGRES_DATABASE_URL`.
 - The known pre-existing time-of-day reports test failure (`test_reports.py::test_visit_report_filters_by_status_district_and_dates`, IU-132) is unrelated to these batches.
 - `Fixed by shared root` and `Partly fixed` rows are related follow-ups; close them only after QA re-check or completing the remaining note.

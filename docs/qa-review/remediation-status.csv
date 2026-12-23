@@ -87,10 +87,10 @@ MDA-054,198,G11,P0,Confirmed,g11-build-service-types,Errors wipe typed input,Ope
 MDA-055,199,G11,P0,Confirmed,g11-build-service-types,Checklist row editor,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-service-types).
 MDA-056,200,G11,P0,Confirmed,g11-build-service-types,Explain fields,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-service-types).
 MDA-057,201,G11,P0,Confirmed,g11-build-service-types,Unsaved edits silently lost / deactivation guard,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-service-types).
-MDA-119,263,G12,P0,Confirmed,g12-build-workspace,Commercial detail destination,Open — P0 planned,,,Not started — planned Wave 2 group G12 (g12-build-workspace).
-MDA-120,264,G12,P0,Confirmed,g12-build-workspace,Filter bar,Open — P0 planned,,,Not started — planned Wave 2 group G12 (g12-build-workspace).
-MDA-121,265,G12,P0,Confirmed,g12-build-workspace,Conversion and ageing KPIs,Open — P0 planned,,,Not started — planned Wave 2 group G12 (g12-build-workspace).
-MDA-122,266,G12,P0,Confirmed,g12-build-workspace,Labels and empty states,Open — P0 planned,,,Not started — planned Wave 2 group G12 (g12-build-workspace).
+MDA-119,263,G12,P0,Confirmed,g12-build-workspace,Commercial detail destination,Fixed,Batch 8,1e28f9d,"Quotation detail page /commercial/quotations/[id] with lines, GST split/totals, PDF proxy, approval chain, linked PO, deliveries and releases; role-safe secondary ticket link (Batch 8)."
+MDA-120,264,G12,P0,Confirmed,g12-build-workspace,Filter bar,Fixed,Batch 8,1e28f9d,"Compact GET filter bar (q search, status, PO status, centre, engineer UUID, dates, value range), URL state, applied chips + Clear, validation and cursor-safe pagination; backend register q search (Batch 8)."
+MDA-121,265,G12,P0,Confirmed,g12-build-workspace,Conversion and ageing KPIs,Fixed,Batch 8,1e28f9d,"Scoped /commercial/register/summary KPI/ageing endpoint + five-card KPI row (accepted, PO approved, converted, mismatches, expiring in 7 days) and accurate subtitle (Batch 8)."
+MDA-122,266,G12,P0,Confirmed,g12-build-workspace,Labels and empty states,Fixed,Batch 8,1e28f9d,"Status-aware quote identifiers, version badge and filtered vs truly empty states with Clear filters CTA (Batch 8)."
 MDA-292,436,G10,P0,Confirmed,g10-build-review,Equipment card lacks evidence,Fixed,Batch 7,2ad14c2,"Card evidence context: nameplate photo/no-photo, asset/install/warranty/model, centre link/name, created-by, absolute saved/review context; EquipmentOut + migration 0042 created_by/centre_name fields (Batch 7)."
 MDA-184,328,G05,P0,Decision needed,g05-p0-policy,Priority list: decide MDA posting policy,Decision gate — P0,,,Receipt posting/cost-entry role policy decision needed (Wave 0 DEC).
 MDA-221,365,G06,P0,Partly confirmed,g06-build-lifecycle,"UX fix 5: setup preview, draft, recount",Decision gate — P0,,,Cycle-count draft/preview model + recount lock decision needed.
