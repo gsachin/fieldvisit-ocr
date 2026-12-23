@@ -57,6 +57,7 @@ export function CycleCountCreateForm({
     previous?.blind_count ?? true,
   );
   const [materialSearch, setMaterialSearch] = useState("");
+  const locked = previous !== null;
 
   const filteredMaterials = useMemo(() => {
     const term = materialSearch.trim().toLowerCase();
@@ -110,10 +111,11 @@ export function CycleCountCreateForm({
 
       {previous ? (
         <div className="callout">
-          <strong>Recount linked to {previous.code}</strong>
+          <strong>Recount of {previous.code} — locked scope</strong>
           <p>
-            The previous session ({countStatusLabel(previous.status)}) stays
-            immutable.{" "}
+            Location, scope and the blind setting are copied from the previous
+            session ({countStatusLabel(previous.status)}) and cannot be
+            changed. The previous session stays immutable.{" "}
             <Link
               className="inline-link"
               href={`/inventory/cycle-counts/${previous.id}`}
@@ -132,6 +134,8 @@ export function CycleCountCreateForm({
             name="location_id"
             value={locationId}
             onChange={(event) => setLocationId(event.target.value)}
+            disabled={locked}
+            aria-describedby={locked ? "count-recount-locked-hint" : undefined}
             required
           >
             <option value="">Choose a location</option>
@@ -141,9 +145,13 @@ export function CycleCountCreateForm({
               </option>
             ))}
           </select>
-          <span className="field-hint">
-            MVP counts one location per session. Inactive locations are
-            excluded.
+          <span
+            className="field-hint"
+            id={locked ? "count-recount-locked-hint" : undefined}
+          >
+            {locked
+              ? "Locked to the previous count's location."
+              : "MVP counts one location per session. Inactive locations are excluded."}
           </span>
         </div>
 
@@ -156,14 +164,16 @@ export function CycleCountCreateForm({
             onChange={(event) =>
               setScopeType(event.target.value as ScopeType)
             }
+            disabled={locked}
           >
             <option value="all">All active materials at this location</option>
             <option value="category">Single material category</option>
             <option value="materials">Selected materials</option>
           </select>
           <span className="field-hint">
-            Lines are created for both new and used conditions so found stock
-            can be counted.
+            {locked
+              ? "Locked to the previous count's scope."
+              : "Lines are created for both new and used conditions so found stock can be counted."}
           </span>
         </div>
 
@@ -175,6 +185,7 @@ export function CycleCountCreateForm({
               name="category"
               value={category}
               onChange={(event) => setCategory(event.target.value)}
+              disabled={locked}
               required
             >
               <option value="">Choose a category</option>
@@ -205,6 +216,7 @@ export function CycleCountCreateForm({
             onChange={(event) => setMaterialSearch(event.target.value)}
             placeholder="Code, name, barcode or part number"
             autoComplete="off"
+            disabled={locked}
           />
           <span className="field-hint">
             {selectedIds.length} selected · inactive materials are excluded.
@@ -222,6 +234,7 @@ export function CycleCountCreateForm({
                     type="checkbox"
                     checked={selectedIds.includes(material.id)}
                     onChange={() => toggleMaterial(material.id)}
+                    disabled={locked}
                   />
                   <span>
                     <strong>{material.code}</strong> · {material.name}
@@ -262,13 +275,15 @@ export function CycleCountCreateForm({
           type="checkbox"
           checked={blindCount}
           onChange={(event) => setBlindCount(event.target.checked)}
+          disabled={locked}
         />
         <label htmlFor="count-blind">
           Blind count — hide expected quantities and variances until submit
         </label>
         <span className="field-hint">
-          Recommended. Unchecking shows expected stock and live variances
-          during counting; the setting is recorded in the audit trail.
+          {locked
+            ? "Locked to the previous count's blind setting."
+            : "Recommended. Unchecking shows expected stock and live variances during counting; the setting is recorded in the audit trail."}
         </span>
       </div>
 
@@ -278,7 +293,11 @@ export function CycleCountCreateForm({
           className="btn btn-primary"
           disabled={submitDisabled}
         >
-          {pending ? "Starting count…" : "Start count"}
+          {pending
+            ? "Starting count…"
+            : previous
+              ? "Start recount"
+              : "Start count"}
         </button>
         <Link className="btn" href="/inventory/cycle-counts">
           Cancel

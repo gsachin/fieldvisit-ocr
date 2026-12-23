@@ -30,6 +30,7 @@ vi.mock("@/infrastructure/api", () => ({
 vi.mock("@/infrastructure/auth", () => ({
   APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
   AUDIT_ROLES: ["master_data_admin", "system_admin"],
+  MASTER_DATA_ROLES: ["master_data_admin", "system_admin"],
   CENTRE_ROLES: [
     "reporting_manager",
     "master_data_admin",
@@ -254,6 +255,17 @@ describe("G09 centre detail page", () => {
     expect(container.textContent).toContain(
       "Only approval roles (reporting manager, master data or system admin) can issue or verify contact codes.",
     );
+    // RM-058: inventory/managers read centre master only; correction form is
+    // restricted to master-data/system-admin (backend returns 403 otherwise).
+    expect(container.textContent).not.toContain("Propose correction");
+    expect(container.querySelector("#correction-centre_name")).toBeNull();
+  });
+
+  it("hides the correction form for reporting managers (read-only centre master)", async () => {
+    mocks.roles = ["reporting_manager"];
+    await renderPage({ correction: "1" });
+    expect(container.textContent).not.toContain("Propose correction");
+    expect(container.querySelector("#correction-centre_name")).toBeNull();
   });
 
   it("submits only changed correction fields with the reason and preserves values on error", async () => {

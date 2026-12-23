@@ -50,9 +50,11 @@ vi.mock("@/infrastructure/api", () => ({
 }));
 
 import {
+  createCountAction,
   previewRefreshCountAction,
   saveCountLineAction,
 } from "@/app/(app)/inventory/cycle-counts/actions";
+import { INITIAL_CYCLE_COUNT_CREATE_STATE } from "@/lib/cycle-counts";
 
 const stalePayload = {
   snapshot_at: "2026-12-01T10:00:00Z",
@@ -109,5 +111,45 @@ describe("cycle-count actions stale details (MDA-222)", () => {
     expect(result.error).toBeNull();
     expect(result.preview?.cleared_counted_line_ids).toEqual(["line-1"]);
     expect(result.preview?.movements).toEqual([]);
+  });
+});
+
+
+describe("cycle-count create action recount lock (MDA-207)", () => {
+  it("sends only previous_count_id, note and start for a linked recount", async () => {
+    mocks.apiPost.mockResolvedValueOnce({ id: "count-new", code: "CNT-NEW" });
+    const form = new FormData();
+    form.set("previous_count_id", "prev-1");
+    form.set("location_id", "loc-tampered");
+    form.set("scope_type", "materials");
+    form.set("material_ids", "mat-tampered");
+    form.set("blind_count", "off");
+    form.set("note", "Second pass");
+    await createCountAction(INITIAL_CYCLE_COUNT_CREATE_STATE, form);
+    expect(mocks.apiPost).toHaveBeenCalledTimes(1);
+    const [path, payload] = mocks.apiPost.mock.calls[0];
+    expect(path).toBe("/v1/inventory/counts");
+    expect(payload).toEqual({
+      previous_count_id: "prev-1",
+      note: "Second pass",
+      start: true,
+    });
+  });
+
+  it("keeps full setup fields for a fresh count", async () => {
+    mocks.apiPost.mockResolvedValueOnce({ id: "count-new", code: "CNT-NEW" });
+    const form = new FormData();
+    form.set("location_id", "loc-1");
+    form.set("scope_type", "all");
+    form.set("note", "");
+    await createCountAction(INITIAL_CYCLE_COUNT_CREATE_STATE, form);
+    const [, payload] = mocks.apiPost.mock.calls[0];
+    expect(payload).toEqual({
+      location_id: "loc-1",
+      scope: { type: "all", category: null, material_ids: [] },
+      blind_count: false,
+      note: null,
+      start: true,
+    });
   });
 });

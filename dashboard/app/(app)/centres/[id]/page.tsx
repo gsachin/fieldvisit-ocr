@@ -11,6 +11,7 @@ import {
   APPROVER_ROLES,
   AUDIT_ROLES,
   CENTRE_ROLES,
+  MASTER_DATA_ROLES,
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
@@ -81,6 +82,7 @@ export default async function CentrePage({
   }
   const canVerify = hasRole(session, APPROVER_ROLES);
   const canViewAudit = hasRole(session, AUDIT_ROLES);
+  const canCorrect = hasRole(session, MASTER_DATA_ROLES);
 
   return (
     <>
@@ -162,16 +164,18 @@ export default async function CentrePage({
             )}
           </Panel>
 
-          <Panel
-            title="Propose correction"
-            aside={
-              <span className="panel-aside">
-                Submits a request to the Centre approvals queue
-              </span>
-            }
-          >
-            <CentreCorrectionForm centre={centre} />
-          </Panel>
+          {canCorrect ? (
+            <Panel
+              title="Propose correction"
+              aside={
+                <span className="panel-aside">
+                  Submits a request to the Centre approvals queue
+                </span>
+              }
+            >
+              <CentreCorrectionForm centre={centre} />
+            </Panel>
+          ) : null}
         </div>
 
         <aside className="case-side">

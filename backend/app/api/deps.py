@@ -69,6 +69,14 @@ CENTRE_READ_ROLES = APPROVER_ROLES | INVENTORY_ROLES | {
     RoleCode.FIELD_VISITOR.value,
 }
 
+# RM-058 / BRD v1.0 §2.3: centre master edits (new-centre proposals and
+# change requests) are master-data/system-admin in the dashboard, plus the
+# Android field app (field_visitor) capture flows. Manager/inventory read
+# only; website_admin has no centre master access.
+CENTRE_WRITE_ROLES = MASTER_DATA_ROLES | {
+    RoleCode.FIELD_VISITOR.value,
+}
+
 # Machine-only endpoints (identity register/resolve) require a service
 # credential. Workload tokens must carry this explicit scope claim; the local
 # dev service key is only enabled outside production (config guard).
@@ -469,6 +477,10 @@ require_system_admin = require_roles(
 require_centre_read = require_roles(
     CENTRE_READ_ROLES,
     "This action requires a role that may view the centre master.",
+)
+require_centre_write = require_roles(
+    CENTRE_WRITE_ROLES,
+    "This action requires a role that may propose centre master changes.",
 )
 
 

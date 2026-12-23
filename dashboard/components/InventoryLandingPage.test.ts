@@ -136,6 +136,7 @@ afterEach(async () => {
 async function renderInventory(options: {
   fail?: RouteKey[];
   data?: Partial<Record<RouteKey, unknown>>;
+  searchParams?: Record<string, string>;
 } = {}) {
   const data = { ...baseData(), ...(options.data ?? {}) };
   const fail = new Set(options.fail ?? []);
@@ -145,7 +146,7 @@ async function renderInventory(options: {
     return data[key];
   });
   const element = (await InventoryPage({
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(options.searchParams ?? {}),
   })) as ReactElement;
   await act(async () => {
     root.render(element);
@@ -282,5 +283,62 @@ describe("Inventory landing failure states (G07 / IU-003)", () => {
     expect(container.textContent).not.toContain(
       "Stock location filter options could not load.",
     );
+  });
+});
+
+
+describe("Inventory pending count filter (MDA-240)", () => {
+  const sessionId = "11111111-1111-1111-1111-111111111111";
+
+  it("filters pending movements by count session and shows a clear link", async () => {
+    await renderInventory({
+      searchParams: { count: sessionId },
+      data: {
+        pending: {
+          items: [
+            {
+              id: "txn-1",
+              material_id: "mat-1",
+              material_code: "FIL-1",
+              material_name: "CT Filter",
+              transaction_type: "adjustment",
+              quantity: 2,
+              unit: "pcs",
+              status: "proposed",
+              submitted_by_name: "Ravi",
+              created_at: "2026-12-01T10:00:00Z",
+              count_session_id: sessionId,
+              count_code: "CNT-001",
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+    });
+    const pendingCall = mocks.apiGet.mock.calls
+      .map((call) => String(call[0]))
+      .find((path) =>
+        path.startsWith("/v1/inventory/transactions?status=proposed"),
+      );
+    expect(pendingCall).toContain(`count_session_id=${sessionId}`);
+    expect(container.textContent).toContain(
+      "Showing proposed adjustments from cycle count",
+    );
+    expect(container.textContent).toContain("CNT-001");
+    expect(container.textContent).toContain("Cycle count CNT-001");
+    const clear = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Clear cycle-count filter",
+    );
+    expect(clear?.getAttribute("href")).toBe("/inventory");
+  });
+
+  it("ignores a malformed count filter instead of forwarding it", async () => {
+    await renderInventory({ searchParams: { count: "not-a-uuid" } });
+    const pendingCall = mocks.apiGet.mock.calls
+      .map((call) => String(call[0]))
+      .find((path) =>
+        path.startsWith("/v1/inventory/transactions?status=proposed"),
+      );
+    expect(pendingCall).not.toContain("count_session_id");
   });
 });

@@ -64,45 +64,74 @@ def _ensure_submission_write_access(actor: User, submission: Submission) -> None
         raise forbidden("You can only modify your own submissions.")
 
 
+def _ticket_visible_to(
+    db: Session, actor: User, ticket: Ticket, roles: set[str]
+) -> bool:
+    if ticket.visitor_user_id == actor.id:
+        return True
+    if RoleCode.SYSTEM_ADMIN.value in roles:
+        return True
+    if roles & TICKET_APPROVER_ROLES:
+        if ticket.manager_user_id == actor.id:
+            return True
+        if ticket.visitor_user_id in identity.team_user_ids_for_manager(
+            db, actor.id
+        ):
+            return True
+    return False
+
+
+def _inventory_evidence_access(
+    db: Session, attachment: Attachment, roles: set[str]
+) -> bool:
+    if not (roles & INVENTORY_ROLES):
+        return False
+    referenced = db.scalar(
+        select(InventoryTransaction.id)
+        .where(InventoryTransaction.evidence_attachment_id == attachment.id)
+        .limit(1)
+    )
+    return referenced is not None
+
+
 def _ensure_attachment_access(
     db: Session,
     actor: User,
     attachment: Attachment,
 ) -> None:
-    if attachment.submission_id is not None:
-        submission = db.get(Submission, attachment.submission_id)
-        if submission is not None and _submission_visible_to(db, actor, submission):
-            return
+    roles = actor_roles(db, actor)
     if attachment.equipment_id is not None:
-        roles = actor_roles(db, actor)
+        # MDA-300 / EQ-F-02: equipment-linked evidence (nameplate photos) is
+        # governed by equipment review scope and ownership, never by broad
+        # INTERNAL_ROLES submission visibility (e.g. website_admin).
         if roles & MODEL_REVIEW_ROLES:
             return
         equipment = db.get(Equipment, attachment.equipment_id)
         if equipment is not None and equipment.created_by == actor.id:
             return
+        if attachment.submission_id is not None:
+            submission = db.get(Submission, attachment.submission_id)
+            if submission is not None and submission.user_id == actor.id:
+                return
+        if attachment.ticket_id is not None:
+            ticket = db.get(Ticket, attachment.ticket_id)
+            if ticket is not None and _ticket_visible_to(
+                db, actor, ticket, roles
+            ):
+                return
+        if _inventory_evidence_access(db, attachment, roles):
+            return
+        raise forbidden("You can only access equipment evidence permitted for your role.")
+    if attachment.submission_id is not None:
+        submission = db.get(Submission, attachment.submission_id)
+        if submission is not None and _submission_visible_to(db, actor, submission):
+            return
     if attachment.ticket_id is not None:
         ticket = db.get(Ticket, attachment.ticket_id)
-        if ticket is not None:
-            if ticket.visitor_user_id == actor.id:
-                return
-            roles = actor_roles(db, actor)
-            if RoleCode.SYSTEM_ADMIN.value in roles:
-                return
-            if roles & TICKET_APPROVER_ROLES:
-                if ticket.manager_user_id == actor.id:
-                    return
-                if ticket.visitor_user_id in identity.team_user_ids_for_manager(
-                    db, actor.id
-                ):
-                    return
-    if actor_roles(db, actor) & INVENTORY_ROLES:
-        referenced = db.scalar(
-            select(InventoryTransaction.id)
-            .where(InventoryTransaction.evidence_attachment_id == attachment.id)
-            .limit(1)
-        )
-        if referenced is not None:
+        if ticket is not None and _ticket_visible_to(db, actor, ticket, roles):
             return
+    if _inventory_evidence_access(db, attachment, roles):
+        return
     raise forbidden("You can only access your own evidence.")
 
 

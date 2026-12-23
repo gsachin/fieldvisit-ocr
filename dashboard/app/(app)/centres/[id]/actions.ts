@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { ApiError, apiPost } from "@/infrastructure/api";
 import {
   APPROVER_ROLES,
-  CENTRE_ROLES,
+  MASTER_DATA_ROLES,
   requireRole,
 } from "@/infrastructure/auth";
 import type {
@@ -45,7 +45,7 @@ export async function proposeCorrectionAction(
   _previousState: CorrectionActionState,
   formData: FormData,
 ): Promise<CorrectionActionState> {
-  const session = await requireRole(CENTRE_ROLES);
+  const session = await requireRole(MASTER_DATA_ROLES);
   const centreId = text(formData, "centreId");
   const reason = text(formData, "reason");
   const changes = safeJsonObject(text(formData, "changesJson"));

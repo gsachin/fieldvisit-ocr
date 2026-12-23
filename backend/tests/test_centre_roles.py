@@ -93,3 +93,86 @@ def test_permitted_roles_keep_centre_master_reads(
             headers=actor,
         )
         assert matched.status_code == 200, (phone, matched.text)
+
+
+def test_centre_proposal_and_change_request_write_roles_follow_matrix(
+    client,
+    headers,
+    approved_centre,
+    register_user,
+    make_submission,
+    extract_submission,
+):
+    """RM-058: master-data/admin + field app may write; read-only and website
+    roles are forbidden before any payload validation (403, not 422)."""
+    for phone, role, key in (
+        (WEBSITE_PHONE, "website_admin", "rm058-web"),
+        (INVENTORY_PHONE, "inventory_user", "rm058-inv"),
+        (MANAGER_PHONE, "reporting_manager", "rm058-mgr"),
+    ):
+        register_user(phone=phone, name=f"Role {role}", key=key)
+        _set_only_role(client, phone, role)
+        actor = _as(headers, phone)
+        change = client.post(
+            f"/v1/centres/{approved_centre['id']}/change-requests",
+            json={
+                "requested_by_phone": phone,
+                "changes": {"centre_name": "Should not be created"},
+                "reason": "Forbidden role probe.",
+            },
+            headers={**actor, "Idempotency-Key": f"{key}-cr"},
+        )
+        assert change.status_code == 403, (role, change.text)
+        assert change.json()["code"] == "FORBIDDEN"
+
+    submission = make_submission(message_id="wamid-rm058", key="rm058-sub")
+    extract_submission(submission["id"], key="rm058-extract")
+    centre_body = {
+        "centre_name": "Forbidden Diagnostics",
+        "owner_name": "Dr. No",
+        "phones": ["+919876543210"],
+        "services": ["X-ray"],
+        "working_hours": "9 AM to 5 PM",
+        "centre_code": None,
+    }
+    address_body = {
+        "line1": "1 Forbidden Road",
+        "line2": None,
+        "locality": "Shivajinagar",
+        "district": "Pune",
+        "state": "Maharashtra",
+        "pin": "411001",
+        "post_office": "Pune City",
+        "post_office_name": "Pune City",
+    }
+    for phone, key in (
+        (WEBSITE_PHONE, "rm058-web-p"),
+        (INVENTORY_PHONE, "rm058-inv-p"),
+        (MANAGER_PHONE, "rm058-mgr-p"),
+    ):
+        actor = _as(headers, phone)
+        proposal = client.post(
+            "/v1/centres/proposals",
+            json={
+                "submission_id": submission["id"],
+                "requested_by_phone": phone,
+                "centre": centre_body,
+                "address": address_body,
+            },
+            headers={**actor, "Idempotency-Key": key},
+        )
+        assert proposal.status_code == 403, (phone, proposal.text)
+        assert proposal.json()["code"] == "FORBIDDEN"
+
+    # Master-data admin (dashboard correction flow) is permitted.
+    admin_actor = _as(headers, ADMIN_PHONE)
+    admin_change = client.post(
+        f"/v1/centres/{approved_centre['id']}/change-requests",
+        json={
+            "requested_by_phone": ADMIN_PHONE,
+            "changes": {"centre_name": "Master Data Rename"},
+            "reason": "Verified correction.",
+        },
+        headers={**admin_actor, "Idempotency-Key": "rm058-admin-cr"},
+    )
+    assert admin_change.status_code == 201, admin_change.text

@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationInfo, field_validator, model_validator
 
 from app.db.models.enums import InventoryTxnType
 
@@ -752,9 +752,17 @@ class StockCountCreate(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
     previous_count_id: UUID | None = None
     start: bool = False
+    # Fields explicitly supplied by the caller before normalisation assigns
+    # scope/note (MDA-207 recount lock and previous-scope copy).
+    _provided_fields: set[str] = PrivateAttr(default_factory=set)
+
+    @property
+    def provided_fields(self) -> set[str]:
+        return set(self._provided_fields)
 
     @model_validator(mode="after")
     def _normalise(self) -> "StockCountCreate":
+        self._provided_fields = set(self.model_fields_set)
         if self.location_id is None and self.previous_count_id is None:
             raise ValueError("Choose a location or a previous count to recount.")
         if isinstance(self.scope, StockCountScopeIn):
@@ -862,6 +870,9 @@ class StockCountSessionOut(BaseModel):
     cancelled_at: datetime | None = None
     cancel_reason: str | None = None
     previous_count_id: UUID | None = None
+    # MDA-241: false when no other active inventory approver exists for the
+    # acting user (pre-submit warning).
+    other_approver_available: bool = True
     line_count: int = 0
     counted_line_count: int = 0
     match_count: int = 0

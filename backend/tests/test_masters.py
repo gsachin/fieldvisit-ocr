@@ -3,13 +3,26 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
-from app.db.models import Attachment, AuditLog
+from app.db.models import Attachment, AuditLog, Role, User, UserRole
 from tests.conftest import ADMIN_PHONE, FIELD_PHONE
 from tests.image_fixtures import image_bytes
 
 OTHER_PHONE = "+919812300099"
+WEBSITE_PHONE = "+919812300091"
+INVENTORY_PHONE = "+919812300092"
+MANAGER_PHONE = "+919812300093"
+
+
+def _set_only_role(client, phone: str, role_code: str) -> None:
+    with client.app.state.session_factory() as db:
+        user = db.scalar(select(User).where(User.phone == phone))
+        role = db.scalar(select(Role).where(Role.code == role_code))
+        assert user is not None and role is not None
+        db.execute(delete(UserRole).where(UserRole.user_id == user.id))
+        db.add(UserRole(user_id=user.id, role_id=role.id))
+        db.commit()
 
 
 def _service_type(client, headers, code: str) -> dict[str, Any]:
@@ -701,3 +714,65 @@ def test_model_reviewer_can_read_equipment_only_nameplate_attachment(
     )
     assert content.status_code == 200, content.text
     assert content.headers["content-type"].startswith("image/")
+
+
+def test_equipment_nameplate_access_is_limited_to_permitted_roles(
+    client, headers, approved_centre, make_submission, register_user
+):
+    """MDA-300 / EQ-F-02: nameplate photos are not readable by every
+    INTERNAL_ROLES actor through the linked submission."""
+    submission = make_submission(message_id="wamid-guard", key="sub-guard")
+    attachment = _upload_photo(client, headers, submission["id"], key="att-guard")
+    model = _create_model(client, headers)
+    saved = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        attachment_id=attachment["id"],
+        key="eq-guard",
+    )
+    assert saved.status_code == 201, saved.text
+
+    for phone, role, key in (
+        (WEBSITE_PHONE, "website_admin", "guard-web"),
+        (INVENTORY_PHONE, "inventory_user", "guard-inv"),
+        (MANAGER_PHONE, "reporting_manager", "guard-mgr"),
+    ):
+        register_user(phone=phone, name=f"Guard {role}", key=key)
+        _set_only_role(client, phone, role)
+        actor = {**headers, "X-Actor-Phone": phone}
+        listed = client.get(f"/v1/attachments/{attachment['id']}", headers=actor)
+        assert listed.status_code == 403, (role, listed.text)
+        assert listed.json()["code"] == "FORBIDDEN"
+        content = client.get(
+            f"/v1/attachments/{attachment['id']}/content", headers=actor
+        )
+        assert content.status_code == 403, (role, content.text)
+
+    # The submitting field user (owner) and model reviewers may read it.
+    owner_headers = {**headers, "X-Actor-Phone": FIELD_PHONE}
+    owner = client.get(f"/v1/attachments/{attachment['id']}", headers=owner_headers)
+    assert owner.status_code == 200, owner.text
+    owner_content = client.get(
+        f"/v1/attachments/{attachment['id']}/content", headers=owner_headers
+    )
+    assert owner_content.status_code == 200, owner_content.text
+    reviewer_headers = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    reviewer = client.get(f"/v1/attachments/{attachment['id']}", headers=reviewer_headers)
+    assert reviewer.status_code == 200, reviewer.text
+
+    # Also enforce the guard when the attachment has no submission/ticket link.
+    with client.app.state.session_factory() as db:
+        row = db.get(Attachment, uuid.UUID(attachment["id"]))
+        assert row is not None
+        row.submission_id = None
+        db.commit()
+    for phone in (WEBSITE_PHONE, INVENTORY_PHONE, MANAGER_PHONE):
+        actor = {**headers, "X-Actor-Phone": phone}
+        fetched = client.get(f"/v1/attachments/{attachment['id']}", headers=actor)
+        assert fetched.status_code == 403, (phone, fetched.text)
+    reviewer_after = client.get(
+        f"/v1/attachments/{attachment['id']}", headers=reviewer_headers
+    )
+    assert reviewer_after.status_code == 200, reviewer_after.text

@@ -28,6 +28,7 @@ import {
   countLineMatchesSearch,
   countMovementLabel,
   countProgressLabel,
+  countScopeLabel,
   countStatusLabel,
   countVisibleVarianceCount,
   formatCountQuantity,
@@ -765,6 +766,13 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const refreshCleared = refreshPreview
     ? clearedCountedLines(refreshPreview)
     : [];
+  const scopeMaterialNames: Record<string, string> = {};
+  for (const line of session.lines) {
+    const label = line.material_name ?? line.material_code;
+    if (label && !scopeMaterialNames[line.material_id]) {
+      scopeMaterialNames[line.material_id] = label;
+    }
+  }
 
   return (
     <div className="cycle-count-sheet">
@@ -1321,9 +1329,9 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 inventory user.{" "}
                 <Link
                   className="inline-link"
-                  href="/inventory#pending-approvals"
+                  href={`/inventory?count=${session.id}#pending-approvals`}
                 >
-                  Open pending approvals
+                  Open pending approvals for this count
                 </Link>
               </p>
             ) : null}
@@ -1347,6 +1355,15 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               </p>
             ) : null}
           </div>
+          {session.status === "submitted" &&
+          session.other_approver_available === false ? (
+            <div className="banner banner-warn" role="status">
+              <strong>No other active approver available.</strong> You were
+              the only active inventory approver when this count was
+              submitted. The proposed adjustments stay pending until another
+              inventory approver or system admin is assigned.
+            </div>
+          ) : null}
           <dl className="count-summary">
             <div>
               <dt>Location</dt>
@@ -1354,6 +1371,44 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 {session.location_code ?? "—"} · {session.location_name ?? "—"}
               </dd>
             </div>
+            <div>
+              <dt>Scope</dt>
+              <dd>{countScopeLabel(session.scope, scopeMaterialNames)}</dd>
+            </div>
+            <div>
+              <dt>Counting mode</dt>
+              <dd>
+                {session.blind_count ? "Blind count" : "Expected visible"}
+              </dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>
+                {formatDateTime(session.created_at)} ·{" "}
+                {session.created_by_name ?? "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Started</dt>
+              <dd>{formatDateTime(session.started_at)}</dd>
+            </div>
+            <div>
+              <dt>Snapshot</dt>
+              <dd>{formatDateTime(session.snapshot_at)}</dd>
+            </div>
+            {session.previous_count_id ? (
+              <div>
+                <dt>Previous count</dt>
+                <dd>
+                  <Link
+                    className="inline-link"
+                    href={`/inventory/cycle-counts/${session.previous_count_id}`}
+                  >
+                    View previous count
+                  </Link>
+                </dd>
+              </div>
+            ) : null}
             <div>
               <dt>Lines counted</dt>
               <dd>
@@ -1415,6 +1470,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                     <th scope="col">Condition</th>
                     <th scope="col">Expected</th>
                     <th scope="col">Counted</th>
+                    <th scope="col">Counted by</th>
                     <th scope="col">Variance</th>
                     <th scope="col">Result</th>
                     <th scope="col">Adjustment</th>
@@ -1441,6 +1497,23 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                         {line.counted_quantity === null
                           ? "—"
                           : `${formatCountQuantity(line.counted_quantity)} ${line.unit}`}
+                      </td>
+                      <td>
+                        {line.counted &&
+                        (line.last_counted_by_name || line.last_counted_at) ? (
+                          <>
+                            <span className="table-title">
+                              {line.last_counted_by_name ?? "—"}
+                            </span>
+                            {line.last_counted_at ? (
+                              <span className="queue-sub">
+                                {formatDateTime(line.last_counted_at)}
+                              </span>
+                            ) : null}
+                          </>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
                       </td>
                       <td className="mono">
                         {line.counted_quantity === null
@@ -1619,6 +1692,14 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
             A different inventory user must approve or reject it; stock changes
             only after approval.
           </p>
+          {session.other_approver_available === false ? (
+            <div className="banner banner-warn" role="alert">
+              <strong>No other active inventory approver is available.</strong>{" "}
+              If you submit this count, the proposed adjustments cannot be
+              approved until another inventory approver or system admin is
+              assigned. You can still submit and assign an approver first.
+            </div>
+          ) : null}
           {session.blind_count ? (
             <p>
               Blind count: expected quantities and variances are revealed after

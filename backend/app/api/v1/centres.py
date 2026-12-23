@@ -10,7 +10,7 @@ from app.api.deps import (
     ClientAuth,
     require_approver,
     require_centre_read,
-    require_client,
+    require_centre_write,
     resolve_actor,
 )
 from app.api.errors import AppError, validation_error
@@ -56,7 +56,7 @@ def match_centres(
 def create_proposal(
     payload: ProposalCreate,
     request: Request,
-    _auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_centre_write),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -137,7 +137,7 @@ def create_change_request(
     centre_id: uuid.UUID,
     payload: UpdateRequestCreate,
     request: Request,
-    _auth: ClientAuth = Depends(require_client),
+    _auth: ClientAuth = Depends(require_centre_write),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings

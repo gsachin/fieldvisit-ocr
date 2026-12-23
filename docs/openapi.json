@@ -11311,6 +11311,11 @@
             ],
             "title": "Note"
           },
+          "other_approver_available": {
+            "default": true,
+            "title": "Other Approver Available",
+            "type": "boolean"
+          },
           "pending_adjustment_count": {
             "default": 0,
             "title": "Pending Adjustment Count",
@@ -19573,6 +19578,23 @@
                 }
               ],
               "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "count_session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Count Session Id"
             }
           },
           {

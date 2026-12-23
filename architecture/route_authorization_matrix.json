@@ -185,49 +185,81 @@
       "method": "GET",
       "path": "/v1/centres",
       "audience": "user",
-      "auth": "require_actor",
-      "roles": [],
-      "scope": "Any active user; centre master read."
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin",
+        "inventory_user",
+        "field_visitor"
+      ],
+      "scope": "Centre master read roles (BRD v1.0 §2.3 + Android field app); website_admin denied (MDA-263/MDA-269)."
     },
     {
       "method": "POST",
       "path": "/v1/centres/match",
       "audience": "user",
-      "auth": "require_actor",
-      "roles": [],
-      "scope": "Any active user."
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin",
+        "inventory_user",
+        "field_visitor"
+      ],
+      "scope": "Centre master read roles; website_admin denied."
     },
     {
       "method": "POST",
       "path": "/v1/centres/proposals",
       "audience": "user",
-      "auth": "require_body_actor",
-      "roles": [],
-      "scope": "Actor from requested_by_phone/header; proposer creates own proposal."
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin",
+        "field_visitor"
+      ],
+      "scope": "RM-058: master_data_admin/system_admin + field_visitor (Android capture); manager/inventory read-only, website_admin denied; actor must match requested_by_phone."
     },
     {
       "method": "GET",
       "path": "/v1/centres/{centre_id}",
       "audience": "user",
-      "auth": "require_actor",
-      "roles": [],
-      "scope": "Any active user."
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin",
+        "inventory_user",
+        "field_visitor"
+      ],
+      "scope": "Centre master read roles; website_admin denied."
     },
     {
       "method": "POST",
       "path": "/v1/centres/{centre_id}/change-requests",
       "audience": "user",
-      "auth": "require_body_actor",
-      "roles": [],
-      "scope": "Actor from requested_by_phone/header; proposer creates own change request."
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin",
+        "field_visitor"
+      ],
+      "scope": "RM-058: master_data_admin/system_admin + field_visitor (Android capture); manager/inventory read-only, website_admin denied; actor must match requested_by_phone."
     },
     {
       "method": "GET",
       "path": "/v1/centres/{centre_id}/contact-verification",
       "audience": "user",
-      "auth": "require_actor",
-      "roles": [],
-      "scope": "Any active user."
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin",
+        "inventory_user",
+        "field_visitor"
+      ],
+      "scope": "Centre master read roles; website_admin denied."
     },
     {
       "method": "POST",
@@ -592,7 +624,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "MW-20 draft\u2192in_progress snapshot for INVENTORY_ROLES resolved actor; active location; builds per-material/condition lines from signed approved ledger; idempotent when already in_progress; audit inventory_count.started includes blind_count."
+      "scope": "MW-20 draft→in_progress snapshot for INVENTORY_ROLES resolved actor; active location; builds per-material/condition lines from signed approved ledger; idempotent when already in_progress; audit inventory_count.started includes blind_count."
     },
     {
       "method": "POST",

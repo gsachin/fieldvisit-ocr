@@ -27,7 +27,7 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: 87173192b899d363a0ed46314372abb13f379cf6a7031aa0586c2e902b968030
+  x-anita-source-sha256: 2000bb1f1ce377aa47c111486fc6c146caade1410ab06953369f280935bdee6d
 paths:
   /v1/imports/dry-run:
     post:
@@ -1110,6 +1110,15 @@ paths:
             type: string
           - type: 'null'
           title: Date To
+      - in: query
+        name: count_session_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Count Session Id
       - in: query
         name: limit
         required: false
@@ -4136,6 +4145,10 @@ components:
           - type: string
           - type: 'null'
           title: Note
+        other_approver_available:
+          default: true
+          title: Other Approver Available
+          type: boolean
         pending_adjustment_count:
           default: 0
           title: Pending Adjustment Count

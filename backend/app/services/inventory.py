@@ -368,6 +368,7 @@ def _validate_location_links(
     warehouse_location_id: uuid.UUID | None,
     *,
     current_id: uuid.UUID | None = None,
+    active: bool = True,
 ) -> None:
     """R-05: engineer -> user; van -> stores warehouse; stores -> optional parent."""
     if kind not in LOCATION_KINDS:
@@ -387,6 +388,25 @@ def _validate_location_links(
                 "The linked engineer account is not active.",
                 fields=[{"field": "user_id", "message": "Choose an active user."}],
             )
+        if active:
+            # MDA-013: one active engineer kit per user; inactive historical
+            # kits remain valid and are ignored here.
+            existing = select(StockLocation.id).where(
+                StockLocation.kind == "engineer",
+                StockLocation.user_id == user_id,
+                StockLocation.active.is_(True),
+            )
+            if current_id is not None:
+                existing = existing.where(StockLocation.id != current_id)
+            if db.scalar(existing.limit(1)) is not None:
+                raise conflict(
+                    "ENGINEER_KIT_ALREADY_EXISTS",
+                    (
+                        "This engineer already has an active kit location. "
+                        "Deactivate the existing kit before creating another."
+                    ),
+                    allowed_actions=["list_locations", "deactivate_existing_location"],
+                )
     elif kind == "engineer":
         raise validation_error(
             "An engineer location needs a linked user.",
@@ -485,7 +505,11 @@ def create_location(
             fields=[{"field": "kind", "message": "Use stores, van or engineer."}],
         )
     _validate_location_links(
-        db, kind, payload.user_id, payload.warehouse_location_id
+        db,
+        kind,
+        payload.user_id,
+        payload.warehouse_location_id,
+        active=payload.active,
     )
     row = StockLocation(
         code=code,
@@ -496,7 +520,25 @@ def create_location(
         warehouse_location_id=payload.warehouse_location_id,
     )
     db.add(row)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        detail = str(getattr(exc, "orig", exc)).lower()
+        if "user_id" in detail or "ux_stock_locations_active_engineer_user" in detail:
+            raise conflict(
+                "ENGINEER_KIT_ALREADY_EXISTS",
+                (
+                    "This engineer already has an active kit location. "
+                    "Deactivate the existing kit before creating another."
+                ),
+                allowed_actions=["list_locations", "deactivate_existing_location"],
+            ) from None
+        raise conflict(
+            "LOCATION_ALREADY_EXISTS",
+            "A stock location with this code already exists.",
+            allowed_actions=["list_locations"],
+        ) from None
     audit.record(
         db,
         entity="stock_location",
@@ -520,6 +562,7 @@ def update_location(
     request_id: str | None = None,
 ) -> StockLocation:
     before = serialize_location(row)
+    was_active = row.active
     fields = payload.model_fields_set
     if payload.name is not None:
         row.name = _clean(payload.name) or row.name
@@ -584,15 +627,32 @@ def update_location(
         row.user_id = payload.user_id
     if "warehouse_location_id" in fields:
         row.warehouse_location_id = payload.warehouse_location_id
-    if {"kind", "user_id", "warehouse_location_id"} & fields:
+    links_touched = bool({"kind", "user_id", "warehouse_location_id"} & fields)
+    reactivated = (not was_active) and row.active
+    if links_touched or reactivated:
         _validate_location_links(
             db,
             row.kind,
             row.user_id,
             row.warehouse_location_id,
             current_id=row.id,
+            active=row.active,
         )
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        detail = str(getattr(exc, "orig", exc)).lower()
+        if "user_id" in detail or "ux_stock_locations_active_engineer_user" in detail:
+            raise conflict(
+                "ENGINEER_KIT_ALREADY_EXISTS",
+                (
+                    "This engineer already has an active kit location. "
+                    "Deactivate the existing kit before creating another."
+                ),
+                allowed_actions=["list_locations", "deactivate_existing_location"],
+            ) from None
+        raise
     audit.record(
         db,
         entity="stock_location",
@@ -3921,6 +3981,7 @@ def list_transactions(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     supplier: str | None = None,
+    count_session_id: uuid.UUID | None = None,
     limit: int,
     cursor: str | None,
     include_cost: bool = False,
@@ -3963,6 +4024,10 @@ def list_transactions(
         stmt = stmt.where(InventoryTransaction.location_id == location_id)
     if centre_id is not None:
         stmt = stmt.where(InventoryTransaction.centre_id == centre_id)
+    if count_session_id is not None:
+        stmt = stmt.where(
+            InventoryTransaction.count_session_id == count_session_id
+        )
     if date_from is not None:
         stmt = stmt.where(
             InventoryTransaction.created_at >= _hold_aware(date_from)
@@ -6705,6 +6770,7 @@ AUDIT_INVENTORY_ENTITIES = frozenset(
         "inventory_hold",
         "stock_location",
         "stock_transfer",
+        "stock_count_session",
         "import_batch",
     }
 )
@@ -7021,6 +7087,41 @@ def _audit_summary(
         if action.endswith(".cancelled"):
             reason = payload.get("cancel_reason")
             return f"Transfer {code} cancelled" + (f": {reason}" if reason else "")
+    if action.startswith("inventory_count."):
+        payload = after or before
+        code = payload.get("code") or "Cycle count"
+        if action == "inventory_count.started":
+            location = payload.get("location_code") or "location"
+            scope_payload = payload.get("scope") or {}
+            scope_type = scope_payload.get("type") or "all"
+            scope_detail = (
+                f"category {scope_payload.get('category')}"
+                if scope_type == "category" and scope_payload.get("category")
+                else f"{len(scope_payload.get('material_ids') or [])} materials"
+                if scope_type == "materials"
+                else "all materials"
+            )
+            blind = "blind" if payload.get("blind_count") else "expected visible"
+            return f"Cycle count {code} started at {location}: {scope_detail}, {blind}"
+        if action == "inventory_count.variance_proposed":
+            material = payload.get("material_code") or payload.get("material_id") or "material"
+            condition = payload.get("condition") or "condition"
+            variance = payload.get("variance_quantity")
+            return (
+                f"Cycle count {code} variance proposed: {material} ({condition}) "
+                f"{variance} · transaction {payload.get('transaction_id') or '—'}"
+            )
+        if action == "inventory_count.submitted":
+            return (
+                f"Cycle count {code} submitted: {payload.get('counted_line_count', 0)} counted, "
+                f"{payload.get('variance_count', 0)} variance adjustments"
+            )
+        if action == "inventory_count.closed":
+            return f"Cycle count {code} closed"
+        if action == "inventory_count.cancelled":
+            reason = payload.get("reason")
+            return f"Cycle count {code} cancelled" + (f": {reason}" if reason else "")
+        return f"Cycle count {code} {action.split('.', 1)[-1].replace('_', ' ')}"
     if action == "stock_location.created":
         return f"Stock location {after.get('code') or 'location'} created ({after.get('kind') or 'location'})"
     if action == "stock_location.updated":
@@ -7736,11 +7837,24 @@ def _count_lines_for_session(
     )
 
 
+def _other_approver_available(db: Session, actor_id: uuid.UUID) -> bool:
+    """MDA-241: whether another active approver can decide this count's
+    adjustments if the acting user submits."""
+
+    return bool(
+        _approval_notification_recipients(
+            db, exclude_ids={actor_id}, override_required=False
+        )
+    )
+
+
 def serialize_count_session(
     db: Session,
     session: StockCountSession,
     *,
     include_lines: bool = True,
+    actor_id: uuid.UUID | None = None,
+    other_approver_available: bool | None = None,
 ) -> dict[str, Any]:
     location = db.get(StockLocation, session.location_id)
     lines = _count_lines_for_session(db, session.id) if include_lines else []
@@ -7979,6 +8093,11 @@ def serialize_count_session(
         ),
         "cancel_reason": session.cancel_reason,
         "previous_count_id": session.previous_count_id,
+        "other_approver_available": (
+            other_approver_available
+            if other_approver_available is not None
+            else _other_approver_available(db, actor_id or session.created_by)
+        ),
         "line_count": len(lines_out) if include_lines else len(_count_lines_for_session(db, session.id)),
         "counted_line_count": counted_lines,
         "match_count": matches,
@@ -7991,6 +8110,26 @@ def serialize_count_session(
     }
 
 
+def _same_count_scope(
+    expected: dict[str, Any], requested: dict[str, Any]
+) -> bool:
+    def _key(scope: dict[str, Any]) -> tuple[Any, ...]:
+        scope_type = scope.get("type") or "all"
+        category = (
+            str(scope.get("category") or "").strip() or None
+            if scope_type == "category"
+            else None
+        )
+        material_ids = (
+            tuple(sorted(str(value) for value in scope.get("material_ids", [])))
+            if scope_type == "materials"
+            else ()
+        )
+        return (scope_type, category, material_ids)
+
+    return _key(expected) == _key(requested)
+
+
 def create_count_session(
     db: Session,
     payload: StockCountCreate,
@@ -8001,6 +8140,16 @@ def create_count_session(
     previous: StockCountSession | None = None
     if payload.previous_count_id is not None:
         previous = _load_count_session(db, payload.previous_count_id)
+    if (
+        previous is not None
+        and payload.location_id is not None
+        and payload.location_id != previous.location_id
+    ):
+        raise conflict(
+            "RECOUNT_LOCKED",
+            "A recount is locked to the location, scope and blind setting of the previous count.",
+            allowed_actions=["view_previous_count", "start_new_count"],
+        )
     location_id = payload.location_id or (
         previous.location_id if previous is not None else None
     )
@@ -8015,23 +8164,40 @@ def create_count_session(
             ],
         )
     location = _active_stock_location(db, location_id)
-    scope_fields_set = {"scope", "category", "material_ids"} & payload.model_fields_set
-    if previous is not None and not scope_fields_set:
-        scope = _scope_from_session(previous)
+    provided_fields = payload.provided_fields
+    scope_fields_set = {"scope", "category", "material_ids"} & provided_fields
+    scope_obj = payload.scope
+    # Pydantic normalized scope to StockCountScopeIn at validation time.
+    if hasattr(scope_obj, "type"):
+        requested_scope = {
+            "type": scope_obj.type,
+            "category": scope_obj.category,
+            "material_ids": [str(value) for value in scope_obj.material_ids],
+        }
     else:
-        scope_obj = payload.scope
-        # Pydantic normalized scope to StockCountScopeIn at validation time.
-        if hasattr(scope_obj, "type"):
-            scope = {
-                "type": scope_obj.type,
-                "category": scope_obj.category,
-                "material_ids": list(scope_obj.material_ids),
-            }
-        else:
-            scope = {"type": "all", "category": None, "material_ids": []}
+        requested_scope = {"type": "all", "category": None, "material_ids": []}
+    if previous is not None:
+        scope = _scope_from_session(previous)
+        if scope_fields_set and not _same_count_scope(scope, requested_scope):
+            raise conflict(
+                "RECOUNT_LOCKED",
+                "A recount is locked to the location, scope and blind setting of the previous count.",
+                allowed_actions=["view_previous_count", "start_new_count"],
+            )
+    else:
+        scope = requested_scope
     blind_count = payload.blind_count
-    if previous is not None and "blind_count" not in payload.model_fields_set:
+    if previous is not None:
         blind_count = bool(previous.blind_count)
+        if (
+            "blind_count" in provided_fields
+            and bool(payload.blind_count) != blind_count
+        ):
+            raise conflict(
+                "RECOUNT_LOCKED",
+                "A recount is locked to the location, scope and blind setting of the previous count.",
+                allowed_actions=["view_previous_count", "start_new_count"],
+            )
     session = StockCountSession(
         code=_count_code(),
         location_id=location.id,
@@ -8731,6 +8897,7 @@ def list_count_sessions(
     location_id: uuid.UUID | None = None,
     cursor: str | None = None,
     limit: int = 50,
+    actor_id: uuid.UUID | None = None,
 ) -> tuple[list[dict[str, Any]], str | None]:
     if status and status not in COUNT_STATUSES:
         raise validation_error(
@@ -8772,8 +8939,17 @@ def list_count_sessions(
         if has_more and page
         else None
     )
+    approver_available: bool | None = None
+    if actor_id is not None:
+        approver_available = _other_approver_available(db, actor_id)
     items = [
-        serialize_count_session(db, session, include_lines=False)
+        serialize_count_session(
+            db,
+            session,
+            include_lines=False,
+            actor_id=actor_id,
+            other_approver_available=approver_available,
+        )
         for session in page
     ]
     return items, next_cursor

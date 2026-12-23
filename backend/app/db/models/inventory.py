@@ -48,6 +48,21 @@ class StockLocation(TimestampMixin, Base):
     """
 
     __tablename__ = "stock_locations"
+    __table_args__ = (
+        # MDA-013: at most one active engineer kit per linked user. Inactive
+        # historical kits remain allowed.
+        Index(
+            "ux_stock_locations_active_engineer_user",
+            "user_id",
+            unique=True,
+            sqlite_where=text(
+                "kind = 'engineer' AND active = 1 AND user_id IS NOT NULL"
+            ),
+            postgresql_where=text(
+                "kind = 'engineer' AND active AND user_id IS NOT NULL"
+            ),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     code: Mapped[str] = mapped_column(String(60), unique=True, nullable=False, index=True)

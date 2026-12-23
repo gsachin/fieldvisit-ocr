@@ -750,3 +750,78 @@ describe("CycleCountSheet G06 scanner and recovery UX", () => {
     );
   });
 });
+
+
+describe("cycle count approver pre-check and result metadata (MDA-239/241)", () => {
+  it("warns in the submit dialog and result when no other approver exists", async () => {
+    const line = makeLine("a", "FIL-A", 4);
+    const session = makeSession([line], {
+      other_approver_available: false,
+    });
+    actionMocks.submitCountAction.mockResolvedValueOnce(
+      ok(
+        makeSession([line], {
+          status: "submitted",
+          pending_adjustment_count: 1,
+          submitted_at: "2026-12-01T11:00:00Z",
+          submitted_by_name: "Inventory User",
+          other_approver_available: false,
+        }),
+      ),
+    );
+    await render(session);
+    await act(async () => {
+      submitToolbarButton().click();
+    });
+    const dialog = dialogByLabelledBy("count-submit-title");
+    expect(dialog.textContent).toContain(
+      "No other active inventory approver is available.",
+    );
+
+    await act(async () => {
+      buttonIn(dialog, "Submit count").click();
+    });
+    expect(container.textContent).toContain(
+      "No other active approver available.",
+    );
+    const link = Array.from(container.querySelectorAll("a")).find((anchor) =>
+      anchor
+        .getAttribute("href")
+        ?.startsWith("/inventory?count=count-1#pending-approvals"),
+    );
+    expect(link).toBeTruthy();
+  });
+
+  it("shows count metadata, previous link and counted-by information", async () => {
+    const line = makeLine("a", "FIL-A", 8, {
+      last_counted_by_name: "Asha Rao",
+      last_counted_at: "2026-12-01T10:30:00Z",
+    });
+    line.status = "variance";
+    line.variance_quantity = -2;
+    const session = makeSession([line], {
+      status: "submitted",
+      scope: { type: "category", category: "Filters", material_ids: [] },
+      blind_count: true,
+      created_at: "2026-12-01T09:00:00Z",
+      created_by_name: "Ravi Kumar",
+      started_at: "2026-12-01T09:05:00Z",
+      snapshot_at: "2026-12-01T09:05:00Z",
+      previous_count_id: "prev-1",
+      submitted_at: "2026-12-01T11:00:00Z",
+      submitted_by_name: "Ravi Kumar",
+      pending_adjustment_count: 1,
+      other_approver_available: true,
+    });
+    await render(session);
+    expect(container.textContent).toContain("Category: Filters");
+    expect(container.textContent).toContain("Blind count");
+    expect(container.textContent).toContain("Ravi Kumar");
+    expect(container.textContent).toContain("View previous count");
+    expect(
+      container.querySelector('a[href="/inventory/cycle-counts/prev-1"]'),
+    ).toBeTruthy();
+    expect(container.textContent).toContain("Counted by");
+    expect(container.textContent).toContain("Asha Rao");
+  });
+});

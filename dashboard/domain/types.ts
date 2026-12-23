@@ -451,6 +451,10 @@ export interface MaterialTransaction {
   // MW-19: paired transfer links (null for non-transfer rows).
   transfer_group_id?: string | null;
   transfer_line_id?: string | null;
+  // MW-20 / MDA-240: cycle count provenance (null for non-count movements).
+  count_session_id?: string | null;
+  count_line_id?: string | null;
+  count_code?: string | null;
   // MW-10: submission-time approval routing flags.
   override_required?: boolean;
   no_approver_available?: boolean;
@@ -1292,6 +1296,9 @@ export interface StockCountSession {
   cancelled_at: string | null;
   cancel_reason: string | null;
   previous_count_id: string | null;
+  // MDA-241: false when no other active inventory approver exists for the
+  // acting user (pre-submit warning).
+  other_approver_available: boolean;
   line_count: number;
   counted_line_count: number;
   match_count: number;

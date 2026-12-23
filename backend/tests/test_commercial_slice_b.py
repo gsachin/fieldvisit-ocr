@@ -254,3 +254,14 @@ def test_register_filters_scope_and_pagination(
     scoped = client.get("/v1/commercial/register", headers=other_headers)
     assert scoped.status_code == 200, scoped.text
     assert scoped.json()["items"] == []
+
+
+def test_register_accepts_pending_approval_status_filters(client, mobile_headers):
+    """MDA-111: statuses assigned by the service are valid register filters."""
+    for param in ("status", "po_status"):
+        response = client.get(
+            f"/v1/commercial/register?{param}=pending_approval",
+            headers=mobile_headers,
+        )
+        assert response.status_code == 200, response.text
+        assert isinstance(response.json()["items"], list)

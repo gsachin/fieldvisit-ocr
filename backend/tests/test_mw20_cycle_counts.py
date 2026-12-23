@@ -1051,3 +1051,207 @@ def test_migration_0040_stock_count_tables(tmp_path, monkeypatch) -> None:
         assert "count_line_id" not in txn_cols
     finally:
         engine.dispose()
+
+
+def test_recount_is_locked_to_previous_location_scope_and_blind(
+    client, headers, register_user
+) -> None:
+    """MDA-207: recount cannot be repointed or re-scoped from the previous
+    session via API payload."""
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    loc_a = _location(client, inv1, "MW20-REC-A", key="mw20-rec-a")
+    loc_b = _location(client, inv1, "MW20-REC-B", key="mw20-rec-b")
+    _material(
+        client,
+        inv1,
+        "MW20-REC-M1",
+        location_id=loc_a["id"],
+        category="CatA",
+        key="mw20-rec-m1",
+    )
+    _material(
+        client,
+        inv1,
+        "MW20-REC-M2",
+        location_id=loc_a["id"],
+        category="CatB",
+        key="mw20-rec-m2",
+    )
+    previous = _create_count(
+        client,
+        inv1,
+        {
+            "location_id": loc_a["id"],
+            "scope": {"type": "category", "category": "CatA"},
+            "blind_count": True,
+        },
+    )
+    assert previous.status_code == 201, previous.text
+    previous_id = previous.json()["id"]
+
+    ok = _create_count(client, inv1, {"previous_count_id": previous_id})
+    assert ok.status_code == 201, ok.text
+    body = ok.json()
+    assert body["previous_count_id"] == previous_id
+    assert body["location_id"] == loc_a["id"]
+    assert body["scope"] == {
+        "type": "category",
+        "category": "CatA",
+        "material_ids": [],
+    }
+    assert body["blind_count"] is True
+
+    bad_location = _create_count(
+        client,
+        inv1,
+        {"previous_count_id": previous_id, "location_id": loc_b["id"]},
+    )
+    assert bad_location.status_code == 409, bad_location.text
+    assert bad_location.json()["code"] == "RECOUNT_LOCKED"
+
+    bad_scope = _create_count(
+        client,
+        inv1,
+        {"previous_count_id": previous_id, "scope": {"type": "all"}},
+    )
+    assert bad_scope.status_code == 409, bad_scope.text
+    assert bad_scope.json()["code"] == "RECOUNT_LOCKED"
+
+    bad_blind = _create_count(
+        client, inv1, {"previous_count_id": previous_id, "blind_count": False}
+    )
+    assert bad_blind.status_code == 409, bad_blind.text
+    assert bad_blind.json()["code"] == "RECOUNT_LOCKED"
+
+    explicit_same = _create_count(
+        client,
+        inv1,
+        {
+            "previous_count_id": previous_id,
+            "location_id": loc_a["id"],
+            "scope": {"type": "category", "category": "CatA"},
+            "blind_count": True,
+        },
+    )
+    assert explicit_same.status_code == 201, explicit_same.text
+
+
+def test_count_other_approver_availability_precheck(client, register_user) -> None:
+    """MDA-241: count payload warns before submit when the acting user is the
+    only active inventory approver."""
+    from tests.test_mw13_security import _register_and_login
+
+    sole_headers, sole_id = _register_and_login(
+        client,
+        register_user,
+        "+919700000611",
+        name="Sole Inventory",
+        roles=("inventory_user",),
+        key="mw20-sole",
+    )
+    location = _location(client, sole_headers, "MW20-SOLE-LOC", key="mw20-sole-loc")
+    created = _create_count(
+        client, sole_headers, {"location_id": location["id"], "start": True}
+    )
+    assert created.status_code == 201, created.text
+    session = created.json()
+    assert session["other_approver_available"] is False
+    detail = _detail(client, sole_headers, session["id"])
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["other_approver_available"] is False
+    listed = client.get("/v1/inventory/counts", headers=sole_headers)
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["items"][0]["other_approver_available"] is False
+
+    second_headers, second_id = _register_and_login(
+        client,
+        register_user,
+        "+919700000612",
+        name="Second Inventory",
+        roles=("inventory_user",),
+        key="mw20-second",
+    )
+    assert second_id != sole_id
+    after = _detail(client, sole_headers, session["id"])
+    assert after.json()["other_approver_available"] is True
+    from_second = _detail(client, second_headers, session["id"])
+    assert from_second.json()["other_approver_available"] is True
+
+
+def test_count_audit_history_entity_and_pending_filter(
+    client, headers, register_user
+) -> None:
+    """MDA-239 / MDA-240: stock_count_session audit history is readable by
+    inventory roles and pending transactions can be filtered by count session."""
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    mda = users["mda"][0]
+    website = users["website"][0]
+    location = _location(client, inv1, "MW20-HIST-LOC", key="mw20-hist")
+    material = _material(
+        client, inv1, "MW20-HIST-M", location_id=location["id"], key="mw20-hist-m"
+    )
+    _opening(
+        client, inv1, material["id"], location["id"], 5, key="mw20-hist-open"
+    )
+    created = _create_count(
+        client, inv1, {"location_id": location["id"], "start": True}
+    )
+    assert created.status_code == 201, created.text
+    session = created.json()
+    assert session["other_approver_available"] is True
+    patched = _patch_line(
+        client,
+        inv1,
+        session["id"],
+        _line(session, "MW20-HIST-M", "new")["id"],
+        {"counted_quantity": 7},
+    )
+    assert patched.status_code == 200, patched.text
+    submitted = _submit(client, inv1, session["id"])
+    assert submitted.status_code == 200, submitted.text
+    body = submitted.json()
+    assert body["status"] == "submitted"
+    assert body["other_approver_available"] is True
+    adjustment_id = next(
+        line["adjustment_transaction_id"]
+        for line in body["lines"]
+        if line["adjustment_transaction_id"] is not None
+    )
+
+    for actor in (inv1, mda):
+        history = client.get(
+            f"/v1/audit/entities/stock_count_session/{session['id']}",
+            headers=actor,
+        )
+        assert history.status_code == 200, (actor, history.text)
+        actions = {event["action"] for event in history.json()["items"]}
+        assert {
+            "inventory_count.started",
+            "inventory_count.variance_proposed",
+            "inventory_count.submitted",
+        } <= actions
+    denied = client.get(
+        f"/v1/audit/entities/stock_count_session/{session['id']}",
+        headers=website,
+    )
+    assert denied.status_code == 403, denied.text
+
+    filtered = client.get(
+        "/v1/inventory/transactions",
+        params={"status": "proposed", "count_session_id": session["id"]},
+        headers=inv1,
+    )
+    assert filtered.status_code == 200, filtered.text
+    items = filtered.json()["items"]
+    assert [item["id"] for item in items] == [adjustment_id]
+    assert items[0]["count_code"] == session["code"]
+    assert items[0]["count_session_id"] == session["id"]
+    other = client.get(
+        "/v1/inventory/transactions",
+        params={"status": "proposed", "count_session_id": str(uuid.uuid4())},
+        headers=inv1,
+    )
+    assert other.status_code == 200, other.text
+    assert other.json()["items"] == []

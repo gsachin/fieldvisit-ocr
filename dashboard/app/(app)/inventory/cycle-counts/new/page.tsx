@@ -66,11 +66,60 @@ export default async function NewCycleCountPage({
     }
   }
 
+  // MDA-207: a bad ?previous= must block the setup form so a fresh unlinked
+  // count cannot be started from a failed recount link.
+  const previousBlocked = Boolean(previousId) && previous === null;
+
+  if (previousBlocked) {
+    return (
+      <>
+        <PageHeader
+          title={previousId ? "Recount unavailable" : "New cycle count"}
+          subtitle="The previous count could not be loaded, so the recount form is blocked."
+          meta={
+            <>
+              <Link className="inline-link" href="/inventory/cycle-counts">
+                Cycle counts
+              </Link>
+              <Link className="inline-link" href="/inventory">
+                Inventory
+              </Link>
+            </>
+          }
+        />
+        <div className="banner banner-error" role="alert">
+          {previousError ??
+            "The previous count could not be found or cannot be recounted."}
+        </div>
+        <div className="decision-actions">
+          <Link className="btn" href="/inventory/cycle-counts">
+            Back to cycle counts
+          </Link>
+          <Link className="btn" href="/inventory/cycle-counts/new">
+            Start a new count instead
+          </Link>
+          {previousId ? (
+            <Link
+              className="btn"
+              href={`/inventory/cycle-counts/${encodeURIComponent(previousId)}`}
+            >
+              Open previous count
+            </Link>
+          ) : null}
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader
-        title="New cycle count"
-        subtitle="Choose one location and scope, then start counting. Expected stock is snapshotted at start and variances become proposed adjustments."
+        title={previous ? `Recount of ${previous.code}` : "New cycle count"}
+        subtitle={
+          previous
+            ? `Recount locked to ${previous.location_code ?? "the previous location"}: location, scope and blind setting follow ${previous.code}.`
+            : "Choose one location and scope, then start counting. Expected stock is snapshotted at start and variances become proposed adjustments."
+        }
         meta={
           <>
             <Link className="inline-link" href="/inventory/cycle-counts">
@@ -100,10 +149,12 @@ export default async function NewCycleCountPage({
       ) : null}
 
       <Panel
-        title="Count setup"
+        title={previous ? `Recount setup · ${previous.code}` : "Count setup"}
         aside={
           <span className="panel-aside">
-            Inventory roles only · active location and materials
+            {previous
+              ? "Location, scope and blind setting are locked to the previous count"
+              : "Inventory roles only · active location and materials"}
           </span>
         }
       >

@@ -438,6 +438,19 @@ export default async function MaterialTransactionPage({
                   )}
                 </dd>
               </div>
+              {item.count_session_id ? (
+                <div>
+                  <dt>Cycle count</dt>
+                  <dd>
+                    <Link
+                      className="inline-link"
+                      href={`/inventory/cycle-counts/${item.count_session_id}`}
+                    >
+                      {item.count_code ?? "View cycle count"}
+                    </Link>
+                  </dd>
+                </div>
+              ) : null}
               <div>
                 <dt>Approved by</dt>
                 <dd>{item.approved_by_name ?? "—"}</dd>

@@ -399,6 +399,7 @@ def list_inventory_transactions(
     centre_id: uuid.UUID | None = Query(default=None),
     date_from: datetime | None = Query(default=None),
     date_to: datetime | None = Query(default=None),
+    count_session_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
 ):
@@ -441,6 +442,7 @@ def list_inventory_transactions(
         centre_id=centre_id,
         date_from=date_from,
         date_to=date_to,
+        count_session_id=count_session_id,
         limit=limit,
         cursor=cursor,
         include_cost=inventory_service.pricing_visibility(db, auth.user).cost_visible,
@@ -1241,24 +1243,28 @@ def create_inventory_count(
         actor=auth.user,
         request_id=getattr(request.state, "request_id", None),
     )
-    return inventory_service.serialize_count_session(db, session)
+    return inventory_service.serialize_count_session(
+        db, session, actor_id=auth.user.id
+    )
 
 
 @router.get("/inventory/counts", response_model=StockCountSessionList)
 def list_inventory_counts(
-    _auth: ClientAuth = Depends(require_inventory),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
     status: str | None = Query(default=None, max_length=30),
     location_id: uuid.UUID | None = Query(default=None),
     cursor: str | None = Query(default=None, max_length=500),
     limit: int = Query(default=50, ge=1, le=200),
 ):
+    assert auth.user is not None
     items, next_cursor = inventory_service.list_count_sessions(
         db,
         status=status,
         location_id=location_id,
         cursor=cursor,
         limit=limit,
+        actor_id=auth.user.id,
     )
     return {"items": items, "next_cursor": next_cursor}
 
@@ -1268,11 +1274,14 @@ def list_inventory_counts(
 )
 def get_inventory_count(
     count_id: uuid.UUID,
-    _auth: ClientAuth = Depends(require_inventory),
+    auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
+    assert auth.user is not None
     session = inventory_service.get_count_session(db, count_id)
-    return inventory_service.serialize_count_session(db, session)
+    return inventory_service.serialize_count_session(
+        db, session, actor_id=auth.user.id
+    )
 
 
 @router.post(
@@ -1291,7 +1300,9 @@ def start_inventory_count(
         actor=auth.user,
         request_id=getattr(request.state, "request_id", None),
     )
-    return inventory_service.serialize_count_session(db, session)
+    return inventory_service.serialize_count_session(
+        db, session, actor_id=auth.user.id
+    )
 
 
 @router.patch(
@@ -1313,7 +1324,9 @@ def update_inventory_count_line(
         payload,
         actor=auth.user,
     )
-    return inventory_service.serialize_count_session(db, session)
+    return inventory_service.serialize_count_session(
+        db, session, actor_id=auth.user.id
+    )
 
 
 @router.get(
@@ -1342,7 +1355,9 @@ def refresh_inventory_count(
     session, cleared_ids = inventory_service.refresh_count_session(
         db, count_id, actor=auth.user
     )
-    payload = inventory_service.serialize_count_session(db, session)
+    payload = inventory_service.serialize_count_session(
+        db, session, actor_id=auth.user.id
+    )
     payload["cleared_line_ids"] = cleared_ids
     payload["cleared_counted_line_count"] = len(cleared_ids)
     return payload
@@ -1364,7 +1379,9 @@ def submit_inventory_count(
         actor=auth.user,
         request_id=getattr(request.state, "request_id", None),
     )
-    return inventory_service.serialize_count_session(db, session)
+    return inventory_service.serialize_count_session(
+        db, session, actor_id=auth.user.id
+    )
 
 
 @router.post(
@@ -1385,4 +1402,6 @@ def cancel_inventory_count(
         actor=auth.user,
         request_id=getattr(request.state, "request_id", None),
     )
-    return inventory_service.serialize_count_session(db, session)
+    return inventory_service.serialize_count_session(
+        db, session, actor_id=auth.user.id
+    )

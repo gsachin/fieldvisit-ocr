@@ -240,3 +240,85 @@ def test_field_visitor_sees_only_their_kit(
         kit.json()["id"],
         store.json()["id"],
     }
+
+
+def test_duplicate_active_engineer_kit_is_rejected(
+    client, headers, approved_centre, mobile_user
+):
+    """MDA-013: one active Engineer kit per user; inactive history allowed."""
+    engineer_id = _user_id(client, MOBILE_PHONE)
+
+    first = _location(
+        client,
+        code="ENG-DUP-1",
+        kind="engineer",
+        key="eng-dup-1",
+        user_id=engineer_id,
+    )
+    assert first.status_code == 201, first.text
+
+    second = _location(
+        client,
+        code="ENG-DUP-2",
+        kind="engineer",
+        key="eng-dup-2",
+        user_id=engineer_id,
+    )
+    assert second.status_code == 409, second.text
+    assert second.json()["code"] == "ENGINEER_KIT_ALREADY_EXISTS"
+
+    # Inactive historical kits may still exist for the engineer.
+    historical = _location(
+        client,
+        code="ENG-DUP-OLD",
+        kind="engineer",
+        key="eng-dup-old",
+        user_id=engineer_id,
+        active=False,
+    )
+    assert historical.status_code == 201, historical.text
+
+    # Deactivate the active kit, then a replacement active kit is allowed.
+    deactivated = client.patch(
+        f"/v1/stock-locations/{first.json()['id']}",
+        json={"active": False},
+        headers={**ADMIN_HEADERS, "Idempotency-Key": "eng-dup-deactivate"},
+    )
+    assert deactivated.status_code == 200, deactivated.text
+
+    replacement = _location(
+        client,
+        code="ENG-DUP-2",
+        kind="engineer",
+        key="eng-dup-2b",
+        user_id=engineer_id,
+    )
+    assert replacement.status_code == 201, replacement.text
+
+    # Reactivating another kit (including the historical one) conflicts.
+    reactivate_old = client.patch(
+        f"/v1/stock-locations/{first.json()['id']}",
+        json={"active": True},
+        headers={**ADMIN_HEADERS, "Idempotency-Key": "eng-dup-reactivate-old"},
+    )
+    assert reactivate_old.status_code == 409, reactivate_old.text
+    assert reactivate_old.json()["code"] == "ENGINEER_KIT_ALREADY_EXISTS"
+
+    reactivate_hist = client.patch(
+        f"/v1/stock-locations/{historical.json()['id']}",
+        json={"active": True},
+        headers={**ADMIN_HEADERS, "Idempotency-Key": "eng-dup-reactivate-hist"},
+    )
+    assert reactivate_hist.status_code == 409, reactivate_hist.text
+    assert reactivate_hist.json()["code"] == "ENGINEER_KIT_ALREADY_EXISTS"
+
+    # Changing another active location to link the same engineer also fails.
+    store = _location(client, code="ENG-DUP-STORE", kind="stores", key="eng-dup-store")
+    assert store.status_code == 201, store.text
+    relink = client.patch(
+        f"/v1/stock-locations/{store.json()['id']}",
+        json={"kind": "engineer", "user_id": engineer_id},
+        headers={**ADMIN_HEADERS, "Idempotency-Key": "eng-dup-relink"},
+    )
+    assert relink.status_code == 409, relink.text
+    assert relink.json()["code"] == "ENGINEER_KIT_ALREADY_EXISTS"

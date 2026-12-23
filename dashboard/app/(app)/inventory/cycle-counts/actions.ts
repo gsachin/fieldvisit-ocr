@@ -80,18 +80,24 @@ export async function createCountAction(
     .filter(Boolean);
   const blindCount = formData.get("blind_count") === "on";
   const note = text(formData, "note");
+  // MDA-207: a linked recount sends only the previous session id, note and
+  // start flag; the backend locks location, scope and blind setting to the
+  // previous count.
   const payload: Record<string, unknown> = {
-    scope: {
-      type: scopeType,
-      category: scopeType === "category" ? category : null,
-      material_ids: scopeType === "materials" ? materialIds : [],
-    },
-    blind_count: blindCount,
     note: note || null,
     start: true,
   };
-  if (locationId) payload.location_id = locationId;
-  if (previousId) payload.previous_count_id = previousId;
+  if (previousId) {
+    payload.previous_count_id = previousId;
+  } else {
+    payload.scope = {
+      type: scopeType,
+      category: scopeType === "category" ? category : null,
+      material_ids: scopeType === "materials" ? materialIds : [],
+    };
+    payload.blind_count = blindCount;
+    if (locationId) payload.location_id = locationId;
+  }
   let created: StockCountSession;
   try {
     created = await apiPost<StockCountSession>(

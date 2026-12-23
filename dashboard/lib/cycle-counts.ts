@@ -5,6 +5,17 @@
 import type { StockCountLine, StockCountSession } from "../domain/types";
 import { isLedgerCursor } from "./inventory-ledger";
 
+const COUNT_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** MDA-240: only forward a well-formed count session UUID as a filter. */
+export function parseCountSessionFilter(
+  value: string | null | undefined,
+): string {
+  const cleaned = (value ?? "").trim();
+  return cleaned && COUNT_UUID_PATTERN.test(cleaned) ? cleaned : "";
+}
+
 export const COUNT_STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
   { value: "draft", label: "Draft" },

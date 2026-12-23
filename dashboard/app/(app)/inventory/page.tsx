@@ -19,6 +19,7 @@ import {
   statusLabel,
   stockStatusLabel,
 } from "@/lib/format";
+import { parseCountSessionFilter } from "@/lib/cycle-counts";
 import {
   LEDGER_TRANSACTION_TYPES,
   isLedgerCursor,
@@ -83,6 +84,7 @@ export default async function InventoryPage({
     to?: string;
     cursor?: string;
     pending_cursor?: string;
+    count?: string;
     stock_location?: string;
     stock_view?: string;
     stock_status?: string;
@@ -112,6 +114,7 @@ export default async function InventoryPage({
   const pendingCursor = isLedgerCursor(params.pending_cursor)
     ? params.pending_cursor
     : "";
+  const countSessionFilter = parseCountSessionFilter(params.count);
   const showUnassigned =
     !stockFilters.filters.location &&
     !stockFilters.filters.view &&
@@ -132,6 +135,7 @@ export default async function InventoryPage({
       "to",
       "cursor",
       "pending_cursor",
+      "count",
       "stock_location",
       "stock_view",
       "stock_status",
@@ -151,6 +155,9 @@ export default async function InventoryPage({
     limit: PENDING_PAGE_LIMIT,
   });
   if (pendingCursor) pendingQuery.set("cursor", pendingCursor);
+  if (countSessionFilter) {
+    pendingQuery.set("count_session_id", countSessionFilter);
+  }
 
   const ledgerRequest: Promise<MaterialTransactionList> = ledger.error
     ? Promise.resolve({ items: [], next_cursor: null })
@@ -229,6 +236,8 @@ export default async function InventoryPage({
       : { items: [], next_cursor: null };
   const pending = pendingPage.items;
   const pendingNext = pendingPage.next_cursor;
+  const pendingCountCode =
+    pending.find((item) => item.count_code)?.count_code ?? null;
   const summary: PendingSummary | null =
     summaryRes.status === "fulfilled" ? summaryRes.value : null;
   const pendingCount = summary ? summary.pending_count : pending.length;
@@ -410,9 +419,9 @@ export default async function InventoryPage({
                     noApproverPendingCount > 0
                       ? ` · ${noApproverPendingCount} no approver`
                       : ""
-                  } · stock changes only after approval`
+                  }${countSessionFilter ? " · filtered to cycle count" : ""} · stock changes only after approval`
                 : pendingLoaded
-                  ? `${pending.length} pending shown · stock changes only after approval`
+                  ? `${pending.length} pending shown${countSessionFilter ? " · filtered to cycle count" : ""} · stock changes only after approval`
                   : "Stock changes only after approval"}
           </span>
         }
@@ -436,17 +445,38 @@ export default async function InventoryPage({
             </Link>
           </div>
         ) : null}
+        {countSessionFilter && !pendingError ? (
+          <div className="banner banner-info" role="status">
+            Showing proposed adjustments from cycle count{" "}
+            <strong>{pendingCountCode ?? countSessionFilter}</strong>.{" "}
+            <Link
+              className="inline-link"
+              href={inventoryHref({
+                count: undefined,
+                pending_cursor: undefined,
+              })}
+            >
+              Clear cycle-count filter
+            </Link>
+          </div>
+        ) : null}
         {pendingError ? null : pending.length === 0 ? (
           <EmptyState
             title={
-              pendingCursor
-                ? "No more pending movements"
-                : "No material movements waiting"
+              countSessionFilter
+                ? pendingCursor
+                  ? "No more pending movements for this cycle count"
+                  : "No pending movements for this cycle count"
+                : pendingCursor
+                  ? "No more pending movements"
+                  : "No material movements waiting"
             }
             body={
-              pendingCursor
-                ? "This is the end of the pending queue."
-                : "Materials proposed from a field visit or stock adjustment appear here for the inventory team."
+              countSessionFilter
+                ? "Only proposed variance adjustments created by this cycle count are filtered in."
+                : pendingCursor
+                  ? "This is the end of the pending queue."
+                  : "Materials proposed from a field visit or stock adjustment appear here for the inventory team."
             }
           />
         ) : (
@@ -473,6 +503,9 @@ export default async function InventoryPage({
                     <span className="queue-sub">
                       {item.material_code ?? "—"}
                       {item.stock_location ? ` · ${item.stock_location}` : ""}
+                      {item.count_code
+                        ? ` · Cycle count ${item.count_code}`
+                        : ""}
                     </span>
                   </span>
                   <span className="queue-person">
