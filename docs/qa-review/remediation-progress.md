@@ -437,3 +437,23 @@ Verification:
 - Backend full suite: **1 failed, 570 passed, 3 skipped** — the failure is the known pre-existing IU-132 date-boundary timezone flake in `tests/test_reports.py::test_visit_report_filters_by_status_district_and_dates`; the 3 skips are PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`.
 - Contracts/checks: OpenAPI strict PASSED (unchanged 138 paths / 167 operations / 212 schemas); API contract registry PASSED; route authorization matrix PASSED (168 routes); architecture boundaries PASSED; doc counts match; PII scan only the 7 pre-existing backend test findings.
 - Limitations: no authenticated browser session (visual/keyboard checks not run). Partial save response / per-keystroke payload reduction and measurable performance target remain decision-gated under MDA-246 C6; full-session response on line save is unchanged by design until that contract decision.
+## 19. Batch 14 — G06 cycle-count scan layout and accessibility batch
+
+**Status: fixed in the working tree (uncommitted); G06 cycle-count save/lifecycle/scan QA items are now closed except decision-gated and report/role items.**
+
+| Bug | Change |
+|---|---|
+| IU-107 | In-progress count lines are now grouped under one `.count-material-group` wrapper per material with a group header showing `CODE · Name`, the New / Used-collected conditions and line count; inner `.count-line-group` holds the existing line cards, whose headings keep the prominent condition badge only (material title is no longer repeated on every line). The sticky toolbar with progress/search/actions delivered in Batch 6 remains. Tests: two-material grouping with New+Used under one material and single-line group; existing 40-line scanner loop passes. |
+| MDA-228 | Touch targets raised to the DEC-10 44px standard in the count workflow: `.count-qty-input` min-height is 44px at all widths (was 40px above 820px), and scoped `.cycle-count-form .btn`, `.cycle-count-sheet .btn`, `.count-dialog .btn` and `.count-material-option` rules set `min-height: 44px` (includes Found 0/Skip line, Retry, toolbar/refresh/submit/cancel, dialog and picker controls; chip Remove inherits the form `.btn` rule). Existing flex-wrap CSS for 360px remains; visual wrap measurement at 360/390/768/1440px still requires an authenticated browser and is recorded as a limitation. |
+| MDA-229 | Each line card now contains a polite live region (`role="status" aria-live="polite" data-count-line-live="{line.id}"`) announcing per-line state changes: saving, unsaved/queued, saved completion, not-saved retry/invalid failure and current counted/status label. Cancel dialog textarea now sets `aria-describedby="count-cancel-error"` whenever validation fails and the error banner carries `id="count-cancel-error"` (cleared on edit); progress `aria-live="polite"` remains. Tests: per-line live region saving→saved announcement and cancel error description linkage/clear. |
+
+Files:
+- Dashboard: `components/CycleCountSheet.tsx` (visibleLineGroups grouping render, per-line sr-only live region, cancel error id/aria-describedby), `app/globals.css` (44px qty input, scoped .btn/.count-material-option touch targets, material-group/inner-list styles).
+- Tests: `components/CycleCountSheet.test.ts` (+3 tests: material grouping, per-line save live region, cancel error aria-describedby/clear; 22 tests total).
+- Backend/contracts unchanged this batch; `docs/sdlc` counts remain 574 backend tests.
+
+Verification:
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run test` (53 files, **402 tests passed**), `npm run build` — all pass.
+- Backend: no backend files changed; last full suite result remains Batch 13's **1 failed, 570 passed, 3 skipped** (known pre-existing IU-132 date-boundary timezone flake; 3 PostgreSQL skips without `TEST_POSTGRES_DATABASE_URL`).
+- Contracts/checks: OpenAPI strict PASSED; API contract registry PASSED; route authorization matrix PASSED; architecture boundaries PASSED; doc counts match; PII scan unchanged (only the 7 pre-existing backend test findings).
+- Limitations: no authenticated browser session, so 360/390/768/1440px visual layout, 44px computed heights and clean-wrap measurement were not run (CSS rules and jsdom grouping/ARIA tests cover the implementation). Remaining G06 items are decision-gated (`MDA-221`, `MDA-247` reports visibility/columns, `MDA-248`, `MDA-249`, `MDA-250`, `MDA-251`, `MDA-252`, `IU-103`).

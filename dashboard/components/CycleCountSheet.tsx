@@ -854,6 +854,29 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const refreshCleared = refreshPreview
     ? clearedCountedLines(refreshPreview)
     : [];
+  const visibleLineGroups: {
+    key: string;
+    code: string | null;
+    name: string | null;
+    lines: StockCountLine[];
+  }[] = [];
+  {
+    const groupIndex = new Map<string, number>();
+    for (const line of visibleLines) {
+      let index = groupIndex.get(line.material_id);
+      if (index === undefined) {
+        index = visibleLineGroups.length;
+        groupIndex.set(line.material_id, index);
+        visibleLineGroups.push({
+          key: line.material_id,
+          code: line.material_code,
+          name: line.material_name,
+          lines: [],
+        });
+      }
+      visibleLineGroups[index].lines.push(line);
+    }
+  }
   const scopeMaterialNames: Record<string, string> = {};
   for (const line of session.lines) {
     const label = line.material_name ?? line.material_code;
@@ -1196,7 +1219,24 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
             />
           ) : (
             <ul className="count-line-list">
-              {visibleLines.map((line) => {
+              {visibleLineGroups.map((group) => (
+                <li key={group.key} className="count-material-group">
+                  <div className="count-material-group-head">
+                    <span className="count-material-group-title">
+                      <strong>{group.code ?? "Material"}</strong>
+                      {group.name ? ` · ${group.name}` : ""}
+                    </span>
+                    <span className="queue-sub">
+                      {group.lines
+                        .map((item) => conditionLabel(item.condition))
+                        .join(" · ")}
+                      {" · "}
+                      {group.lines.length} line
+                      {group.lines.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <ul className="count-line-group">
+              {group.lines.map((line) => {
                 const lineState = lineSaveStates[line.id];
                 const saving = lineState?.status === "saving";
                 const queued = lineState?.status === "queued";
@@ -1243,13 +1283,31 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                             )}`}
                           >
                             {conditionLabel(line.condition)}
-                          </span>{" "}
-                          <span>
-                            {line.material_code ?? "Material"} ·{" "}
-                            {line.material_name ?? ""}
                           </span>
                         </h3>
                         <StatusPill status={pillStatus} label={pillLabel} />
+                        <span
+                          className="sr-only"
+                          role="status"
+                          aria-live="polite"
+                          data-count-line-live={line.id}
+                        >
+                          {(() => {
+                            const label = `${line.material_code ?? "Material"}${
+                              line.material_name
+                                ? ` ${line.material_name}`
+                                : ""
+                            } ${conditionLabel(line.condition)}`;
+                            if (failed) return `${label} not saved — retry.`;
+                            if (invalid) {
+                              return `${label} not saved — check quantity.`;
+                            }
+                            if (saving) return `Saving ${label}.`;
+                            if (queued) return `${label} unsaved — saving next.`;
+                            if (saved) return `${label} saved.`;
+                            return `${label} ${pillLabel}.`;
+                          })()}
+                        </span>
                         {recountNeeded ? (
                           <StatusPill status="pending" label="Recount needed" />
                         ) : null}
@@ -1416,6 +1474,9 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                   </li>
                 );
               })}
+                  </ul>
+                </li>
+              ))}
             </ul>
           )}
         </>
@@ -1912,10 +1973,17 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               }}
               disabled={cancelPending}
               aria-invalid={Boolean(cancelError)}
+              aria-describedby={
+                cancelError ? "count-cancel-error" : undefined
+              }
             />
           </div>
           {cancelError ? (
-            <div className="banner banner-error" role="alert">
+            <div
+              id="count-cancel-error"
+              className="banner banner-error"
+              role="alert"
+            >
               {cancelError}
             </div>
           ) : null}

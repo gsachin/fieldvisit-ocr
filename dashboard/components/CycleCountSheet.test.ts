@@ -1008,3 +1008,86 @@ describe("cycle count submit dialog, outcomes and cancel dialog (MDA-212/MDA-214
     );
   });
 });
+
+describe("cycle count scan layout and accessibility (IU-107/MDA-228/MDA-229)", () => {
+  it("groups New and Used lines under one material wrapper", async () => {
+    const lines = [
+      makeLine("n1", "FIL-A", null, { material_id: "mat-a", condition: "new" }),
+      makeLine("u1", "FIL-A", null, { material_id: "mat-a", condition: "used" }),
+      makeLine("n2", "FIL-B", null, { material_id: "mat-b", condition: "new" }),
+    ];
+    const session = makeSession(lines);
+    await render(session);
+    const groups = Array.from(container.querySelectorAll(".count-material-group"));
+    expect(groups).toHaveLength(2);
+    expect(groups[0].querySelector(".count-material-group-head")?.textContent).toContain(
+      "FIL-A",
+    );
+    expect(groups[0].querySelector(".count-material-group-head")?.textContent).toContain(
+      "2 lines",
+    );
+    expect(groups[0].querySelectorAll(".count-line-card")).toHaveLength(2);
+    expect(groups[1].querySelectorAll(".count-line-card")).toHaveLength(1);
+    // Material heading is owned by the group; line headings keep the
+    // prominent condition badge only.
+    expect(groups[0].querySelector(".count-line-title .count-condition-badge")?.textContent).toBe(
+      "New",
+    );
+    expect(groups[0].querySelectorAll(".count-line-title")[1]?.textContent).toBe(
+      "Used / collected",
+    );
+  });
+
+  it("announces per-line save states through a polite live region", async () => {
+    const initial = makeSession([makeLine("a", "FIL-A", null)]);
+    const pending = deferred<CycleCountActionResult>();
+    actionMocks.saveCountLineAction.mockImplementationOnce(
+      () => pending.promise,
+    );
+    await render(initial);
+    const live = () =>
+      container.querySelector('[data-count-line-live="a"]') as HTMLElement;
+    expect(live().getAttribute("role")).toBe("status");
+    expect(live().getAttribute("aria-live")).toBe("polite");
+    expect(live().textContent).toContain("Not counted");
+
+    await type(input("a"), "3");
+    await pressEnter(input("a"));
+    expect(live().textContent).toContain("Saving");
+    await act(async () => {
+      pending.resolve(ok(withCounted(initial, { a: 3 })));
+    });
+    expect(live().textContent).toContain("saved");
+  });
+
+  it("links the cancel reason textarea to its error and clears the link on edit", async () => {
+    const session = makeSession([makeLine("a", "FIL-A", null)]);
+    await render(session);
+    await act(async () => {
+      buttonByText("Cancel count").click();
+    });
+    const dialog = dialogByLabelledBy("count-cancel-title");
+    await act(async () => {
+      buttonIn(dialog, "Cancel count").click();
+    });
+    const textarea = dialog.querySelector(
+      "#count-cancel-reason",
+    ) as HTMLTextAreaElement;
+    expect(textarea.getAttribute("aria-invalid")).toBe("true");
+    expect(textarea.getAttribute("aria-describedby")).toBe(
+      "count-cancel-error",
+    );
+    expect(dialog.querySelector("#count-cancel-error")?.textContent).toContain(
+      "Add a reason for cancelling the count.",
+    );
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      "value",
+    )?.set;
+    await act(async () => {
+      setter?.call(textarea, "Wrong sheet");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(textarea.getAttribute("aria-describedby")).toBeNull();
+  });
+});
