@@ -261,26 +261,41 @@ export default async function InventoryPage({
   const ledgerNext =
     ledgerRes.status === "fulfilled" ? ledgerRes.value.next_cursor : null;
 
-  // Filter options are best-effort: the ledger and stock list still render
-  // without them.
-  let locations: StockLocation[] = [];
-  let centres: Centre[] = [];
-  try {
-    const [locationResponse, centreResponse] = await Promise.all([
-      apiGet<StockLocationList>(
-        "/v1/stock-locations?include_inactive=true",
-        session.phone,
-      ),
-      apiGet<CentreList>("/v1/centres?limit=200&status=active", session.phone),
-    ]);
-    locations = locationResponse.items;
-    centres = centreResponse.items;
-  } catch {
-    locations = [];
-    centres = [];
-  }
+  // Filter options are tracked independently so a lookup failure is shown as a
+  // warning rather than silently rendering empty select lists (IU-003).
+  const [locationsRes, centresRes] = await Promise.allSettled([
+    apiGet<StockLocationList>(
+      "/v1/stock-locations?include_inactive=true",
+      session.phone,
+    ),
+    apiGet<CentreList>("/v1/centres?limit=200&status=active", session.phone),
+  ]);
+  const locations: StockLocation[] =
+    locationsRes.status === "fulfilled" ? locationsRes.value.items : [];
+  const centres: Centre[] =
+    centresRes.status === "fulfilled" ? centresRes.value.items : [];
+  const locationsError = rejectionMessage(
+    locationsRes,
+    "Stock location filter options could not load.",
+  );
+  const centresError = rejectionMessage(
+    centresRes,
+    "Centre filter options could not load.",
+  );
 
   const hasStockRows = stockItems.length > 0 || unassignedItems.length > 0;
+  const pendingLoaded = pendingRes.status === "fulfilled";
+  const stockLoadFailed = Boolean(stockError || unassignedError);
+  const ledgerUnavailable = Boolean(ledgerRequestError || ledger.error);
+  const pendingHeaderLabel = summary
+    ? `${summary.pending_count} pending${
+        summary.pending_count > 0 && oldestAge !== "—"
+          ? ` · oldest ${oldestAge}`
+          : ""
+      }`
+    : pendingLoaded
+      ? `${pending.length} pending shown`
+      : "Pending unavailable";
 
   return (
     <>
@@ -289,9 +304,11 @@ export default async function InventoryPage({
         subtitle="Material movements waiting for approval, stock on hand and the current stock ledger."
         meta={
           <>
-            <Link className="btn btn-primary" href="/inventory/new">
-              Record stock movement
-            </Link>
+            {!stockLoadFailed ? (
+              <Link className="btn btn-primary" href="/inventory/new">
+                Record stock movement
+              </Link>
+            ) : null}
             <Link className="inline-link" href="/inventory/materials">
               Materials
             </Link>
@@ -316,10 +333,7 @@ export default async function InventoryPage({
               </a>
             ) : null}
             <a className="inline-link" href="#pending-approvals">
-              {pendingCount} pending
-              {pendingCount > 0 && oldestAge !== "—"
-                ? ` · oldest ${oldestAge}`
-                : ""}
+              {pendingHeaderLabel}
             </a>
           </>
         }
@@ -339,28 +353,23 @@ export default async function InventoryPage({
           {params.error}
         </div>
       ) : null}
-      {pendingError ? (
-        <div className="banner banner-error" role="alert">
-          {pendingError}{" "}
-          <Link className="inline-link" href="/inventory">
-            Retry
-          </Link>
-        </div>
-      ) : null}
-      {summaryError ? (
-        <div className="banner banner-warn" role="status">
-          {summaryError} Showing the loaded pending rows instead.
-        </div>
-      ) : null}
       {ledger.error ? (
         <div className="banner banner-error" role="alert">
           {ledger.error}
         </div>
       ) : null}
-      {ledgerRequestError ? (
-        <div className="banner banner-error" role="alert">
-          {ledgerRequestError}{" "}
-          <Link className="inline-link" href="/inventory">
+      {locationsError ? (
+        <div className="banner banner-warn" role="status">
+          {locationsError} Stock location filters show no options.{" "}
+          <Link className="inline-link" href={inventoryHref({})}>
+            Retry
+          </Link>
+        </div>
+      ) : null}
+      {centresError ? (
+        <div className="banner banner-warn" role="status">
+          {centresError} Centre filters show no options.{" "}
+          <Link className="inline-link" href={inventoryHref({})}>
             Retry
           </Link>
         </div>
@@ -386,25 +395,48 @@ export default async function InventoryPage({
         title="Pending material movements"
         aside={
           <span className="panel-aside">
-            {summary
-              ? `${pendingCount} pending${
-                  pendingCount > 0 && oldestAge !== "—"
-                    ? ` · oldest ${oldestAge}`
-                    : ""
-                }${
-                  overridePendingCount > 0
-                    ? ` · ${overridePendingCount} override needed`
-                    : ""
-                }${
-                  noApproverPendingCount > 0
-                    ? ` · ${noApproverPendingCount} no approver`
-                    : ""
-                } · stock changes only after approval`
-              : "Stock changes only after approval"}
+            {pendingError
+              ? "Pending rows unavailable"
+              : summary
+                ? `${pendingCount} pending${
+                    pendingCount > 0 && oldestAge !== "—"
+                      ? ` · oldest ${oldestAge}`
+                      : ""
+                  }${
+                    overridePendingCount > 0
+                      ? ` · ${overridePendingCount} override needed`
+                      : ""
+                  }${
+                    noApproverPendingCount > 0
+                      ? ` · ${noApproverPendingCount} no approver`
+                      : ""
+                  } · stock changes only after approval`
+                : pendingLoaded
+                  ? `${pending.length} pending shown · stock changes only after approval`
+                  : "Stock changes only after approval"}
           </span>
         }
       >
-        {pending.length === 0 ? (
+        {pendingError ? (
+          <div className="banner banner-error" role="alert">
+            {pendingError}{" "}
+            <Link className="inline-link" href={inventoryHref({})}>
+              Retry
+            </Link>
+          </div>
+        ) : null}
+        {summaryError ? (
+          <div className="banner banner-error" role="alert">
+            {summaryError}{" "}
+            {pendingLoaded
+              ? "Showing the loaded pending rows instead."
+              : "Pending counts are unavailable."}{" "}
+            <Link className="inline-link" href={inventoryHref({})}>
+              Retry
+            </Link>
+          </div>
+        ) : null}
+        {pendingError ? null : pending.length === 0 ? (
           <EmptyState
             title={
               pendingCursor
@@ -496,7 +528,9 @@ export default async function InventoryPage({
             {pendingCursor || pendingNext ? (
               <div className="ledger-pager">
                 <span className="muted">
-                  Newest first · {pendingCount} pending in total
+                  {summary
+                    ? `Newest first · ${summary.pending_count} pending in total`
+                    : `Newest first · ${pending.length} shown on this page`}
                 </span>
                 <div className="decision-actions">
                   {pendingCursor ? (
@@ -526,7 +560,11 @@ export default async function InventoryPage({
         title="Stock on hand"
         aside={
           <span className="panel-aside">
-            Availability read model · includes zero-stock materials
+            {stockError
+              ? "Stock availability unavailable"
+              : stockLoadFailed
+                ? "Stock data incomplete"
+                : "Availability read model · includes zero-stock materials"}
           </span>
         }
       >
@@ -617,16 +655,23 @@ export default async function InventoryPage({
         </form>
 
         {stockError ? (
-          <div className="banner banner-warn" role="status">
-            {stockError}{" "}
-            <Link className="inline-link" href="/inventory">
+          <div className="banner banner-error" role="alert">
+            {stockError} Stock rows and stock-entry actions are hidden until
+            this recovers.{" "}
+            <Link className="inline-link" href={inventoryHref({})}>
               Retry
             </Link>
           </div>
         ) : null}
         {stockCountsError ? (
-          <div className="banner banner-warn" role="status">
-            {stockCountsError} The stock table still renders below.
+          <div className="banner banner-error" role="alert">
+            {stockCountsError}{" "}
+            {stockRes.status === "fulfilled"
+              ? "The stock table still renders below."
+              : "Stock summary cards are hidden."}{" "}
+            <Link className="inline-link" href={inventoryHref({})}>
+              Retry
+            </Link>
           </div>
         ) : null}
         {stockSummary ? (
@@ -729,12 +774,15 @@ export default async function InventoryPage({
           </div>
         ) : null}
         {unassignedError ? (
-          <div className="banner banner-warn" role="status">
-            {unassignedError}
+          <div className="banner banner-error" role="alert">
+            {unassignedError}{" "}
+            <Link className="inline-link" href={inventoryHref({})}>
+              Retry
+            </Link>
           </div>
         ) : null}
 
-        {!hasStockRows ? (
+        {!stockLoadFailed && !hasStockRows ? (
           <div className="empty">
             <strong>No stock recorded yet.</strong>
             <span>
@@ -751,7 +799,8 @@ export default async function InventoryPage({
               </Link>
             </div>
           </div>
-        ) : (
+        ) : null}
+        {!stockError && hasStockRows ? (
           <>
             <div className="ledger stock-ledger">
               <div className="ledger-head" aria-hidden="true">
@@ -941,15 +990,18 @@ export default async function InventoryPage({
               </div>
             ) : null}
           </>
-        )}
+        ) : null}
       </Panel>
 
       <Panel
         title="Movement ledger"
         aside={
           <span className="panel-aside">
-            {ledgerItems.length} shown ·{" "}
-            {ledger.active ? "filtered" : "newest first"}
+            {ledgerUnavailable
+              ? "Ledger unavailable"
+              : `${ledgerItems.length} shown · ${
+                  ledger.active ? "filtered" : "newest first"
+                }`}
           </span>
         }
       >
@@ -1071,7 +1123,16 @@ export default async function InventoryPage({
           </div>
         </form>
 
-        {ledgerItems.length === 0 ? (
+        {ledgerRequestError ? (
+          <div className="banner banner-error" role="alert">
+            {ledgerRequestError}{" "}
+            <Link className="inline-link" href={inventoryHref({})}>
+              Retry
+            </Link>
+          </div>
+        ) : null}
+        {!ledgerUnavailable ? (
+          ledgerItems.length === 0 ? (
           <EmptyState
             title={
               ledger.active
@@ -1150,7 +1211,8 @@ export default async function InventoryPage({
               </div>
             ) : null}
           </>
-        )}
+          )
+        ) : null}
       </Panel>
     </>
   );
