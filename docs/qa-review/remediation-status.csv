@@ -57,7 +57,7 @@ MDA-092,236,G09,P1,Confirmed,g09-build-queue,G4 no queue volume management,Partl
 MDA-095,239,G09,P1,Confirmed,g09-build-queue,G7 decision trail holes,Partly fixed,,,Centre reject note required and DecisionForm/action state improved (G09); returned-vs-resubmitted and remaining bundle bullets open.
 MDA-101,245,G09,P1,Confirmed,g09-build-queue,Pagination + counts,Partly fixed,,,Cursor paging + per-status counts delivered in G09; pending-approvals nav badge/remaining details open.
 MDA-185,329,G05,P1,Confirmed,g05-build-form,Priority list: scanner/keyboard,Partly fixed,,,Receipts Enter-next/autofocus/44px controls fixed (Batch 3); sticky actions/remaining bundle items open.
-MDA-223,367,G06,P1,Confirmed,g06-build-lifecycle,List page improvements,Partly fixed,,,Blind list match sub-label fixed (Batch 6); list empty states/filters bundle remains open.
+MDA-223,367,G06,P1,Confirmed,g06-build-lifecycle,List page improvements,Fixed,Batch 12,cd423d7,"Filtered-empty + CTAs, blind match sub-label, adjustments hidden before submit, glossary/legend, code/date/location validation, locations error notice, sticky column, tests."
 MDA-259,403,G08,P1,Confirmed,g08-build-workflow,Role: Master Data Admin centres,Fixed by shared root,Batch 5; Batch 11,cb0ebb7; 0dd250c,Correction form/verification/history built Batch 5 and role gates aligned Batch 11 (dashboard master-data gate + backend write gates); component/API tests present; verify/close.
 MDA-265,409,G08,P1,Confirmed,g08-build-workflow,High: correction and verification missing,Partly fixed,,,Correction/contact verification UI delivered in G09; role policy/e2e and remaining details open.
 RM-008,477,G09,P1,Confirmed,g09-build-duplicates,Duplicates display-only (DB-05),Partly fixed,,,Link/reject duplicate + acknowledgement flow and readiness added in G09; remaining duplicate-resolution cases to verify.
@@ -172,10 +172,10 @@ IU-050,51,G04,P1,Confirmed,g04-build-wizard,Recommendation: action/error feedbac
 IU-056,57,G05,P1,Partly confirmed,g05-build-history,Receipt tables and mobile,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IU-071,72,G05,P1,Confirmed,g05-build-history,Mobile receipt list labels,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IU-099,100,G06,P1,Confirmed,g01-build-shell,Cycle-count mobile overflow,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-IU-101,102,G06,P1,Confirmed,g06-build-lifecycle,New count preselects a location,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+IU-101,102,G06,P1,Confirmed,g06-build-lifecycle,New count preselects a location,Fixed,Batch 12,cd423d7,Explicit location required (no first-location preselect); category not preset; review confirmation before start; tests added.
 IU-104,105,G06,P1,Confirmed,g01-build-shell,Recommendation: fix mobile layout,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-IU-105,106,G06,P1,Confirmed,g06-build-lifecycle,Recommendation: blind messaging,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-IU-106,107,G06,P1,Confirmed,g06-build-lifecycle,Recommendation: explicit location and review,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+IU-105,106,G06,P1,Confirmed,g06-build-lifecycle,Recommendation: blind messaging,Fixed by shared root,Batch 6,57c195c,Duplicate of IU-100/MDA-233: blind list match count suppressed and hidden copy shown; verify/close.
+IU-106,107,G06,P1,Confirmed,g06-build-lifecycle,Recommendation: explicit location and review,Fixed,Batch 12,cd423d7,Explicit location + Review before start panel (location/scope/mode/pre-flight line count) with required confirm-checkbox and disabled reason/aria.
 IU-112,113,G08,P1,Confirmed,g08-build-directory,Centre pagination,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IU-116,117,G08,P1,Confirmed,g08-build-workflow,Correction workflow (AUD-15/DB-07),Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IU-122,123,G13,P1,Confirmed,g13-build-validation,Report filters: carry-over and validation,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
@@ -229,16 +229,16 @@ MDA-186,330,G05,P1,Confirmed,g05-build-history,"Priority list: search, filter, p
 MDA-187,331,G05,P1,Confirmed,g05-build-history,Priority list: receipt detail and correction,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-191,335,G04,P1,Confirmed,g04-build-wizard,Complete searchable material picker,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-207,351,G06,P1,Confirmed,g06-build-lifecycle,Walkthrough: recount not locked,Fixed,Batch 11,0dd250c,Bad ?previous= blocks setup form; valid recount titled Recount of CNT-… with location/scope/blind locked in UI and backend (RECOUNT_LOCKED); tests added.
-MDA-224,368,G06,P1,Confirmed,g06-build-lifecycle,Submit dialog improvements,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-225,369,G06,P1,Confirmed,g06-build-lifecycle,Result screen improvements,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-226,370,G06,P1,Confirmed,g06-build-lifecycle,Setup copy and picker,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-235,379,G06,P1,Partly confirmed,g06-build-lifecycle,B-4 draft unreachable,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-236,380,G06,P1,Confirmed,g06-build-lifecycle,B-5 detached recount,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-237,381,G06,P1,Confirmed,g06-build-lifecycle,B-6 200-material cap,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-224,368,G06,P1,Confirmed,g06-build-lifecycle,Submit dialog improvements,Fixed,Batch 12,cd423d7,"Submit dialog lists uncounted lines, shows non-blind variance summary, blind reveal wording on this screen, aria-describedby links."
+MDA-225,369,G06,P1,Confirmed,g06-build-lifecycle,Result screen improvements,Fixed,Batch 12,cd423d7,"Auto-close vs approved close copy, timeline, Refresh status, metadata/audit/filtered pending link from Batch 11; tests."
+MDA-226,370,G06,P1,Confirmed,g06-build-lifecycle,Setup copy and picker,Fixed,Batch 12,cd423d7,Setup copy explains scope; selected chips/Remove; Select all visible/Clear; Enter exact barcode/part/code; picker error/retry; no-locations CTA; disabled reason/aria.
+MDA-235,379,G06,P1,Partly confirmed,g06-build-lifecycle,B-4 draft unreachable,Partly fixed,,,Preview/line count and review delivered; draft-vs-immediate-start model and dead draft UI remain decision-gated under MDA-221/d-mda-221.
+MDA-236,380,G06,P1,Confirmed,g06-build-lifecycle,B-5 detached recount,Fixed by shared root,Batch 11,0dd250c,"MDA-207 recount lock: bad previous blocks form, valid recount titled/locked UI, backend rejects location/scope/blind overrides (RECOUNT_LOCKED); tests."
+MDA-237,381,G06,P1,Confirmed,g06-build-lifecycle,B-6 200-material cap,Fixed,Batch 12,cd423d7,New-count setup pages through all active materials via cursor (200/page) so material 201+ is selectable; tests added.
 MDA-239,383,G06,P1,Confirmed,g06-build-lifecycle,B-8 no audit/actor info,Fixed,Batch 11,0dd250c,Count detail History audit panel + stock_count_session audit read allowlist; shows creator/started/snapshot/scope/previous and counted-by/time.
 MDA-240,384,G06,P1,Confirmed,g06-build-lifecycle,B-9 one-way traceability,Fixed,Batch 11,0dd250c,Adjustment links back to cycle count; backend/UI pending filter by count_session_id; count result links to filtered pending list.
 MDA-241,385,G06,P1,Confirmed,g06-build-lifecycle,B-10 no approver pre-check,Fixed,Batch 11,0dd250c,Additive other_approver_available on count sessions; submit dialog and submitted result warn when no other active approver exists.
-MDA-242,386,G06,P1,Confirmed,g06-build-lifecycle,B-11 list filter defects,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-242,386,G06,P1,Confirmed,g06-build-lifecycle,B-11 list filter defects,Fixed,Batch 12,cd423d7,"Location UUID validation (no raw 422), locations lookup error notice, filtered-empty state, count-code/date filters."
 MDA-248,392,G06,P1,Partly confirmed,g06-decisions,Role: inventory_user cycle counts,Partly fixed,,,"Scanner/save fixes (Batches 2/6), count audit history, approver pre-check and traceability delivered (Batch 11); blind-count role policy and location-scoped visibility remain decisions."
 MDA-255,399,G08,P1,Partly confirmed,g01-build-shell,Centre narrow layout,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-256,400,G08,P1,Confirmed,g08-build-workflow,Centre detail next steps,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
@@ -336,8 +336,8 @@ IU-088,89,G04,P2,Partly confirmed,g04-build-records,Cancelled ledger semantics,O
 IU-089,90,G04,P2,Confirmed,g04-build-records,No timeline/audit for inventory_user,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IU-094,95,G04,P2,Confirmed,g04-build-records,Read-only copy for master_data_admin,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IU-107,108,G06,P2,Confirmed,g06-build-scan,Recommendation: faster counting,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-IU-108,109,G06,P2,Confirmed,g06-build-lifecycle,Count filters and material search,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-IU-109,110,G06,P2,Confirmed,g06-build-lifecycle,Count audit visibility,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+IU-108,109,G06,P2,Confirmed,g06-build-lifecycle,Count filters and material search,Fixed,Batch 12,cd423d7,List count-code search + created date range filters (backend/UI) and cursor-paged active materials beyond 200.
+IU-109,110,G06,P2,Confirmed,g06-build-lifecycle,Count audit visibility,Fixed by shared root,Batch 11,0dd250c,Counted-by/time columns delivered in result report by MDA-239; verify/close.
 IU-110,111,G08,P2,Partly confirmed,g08-build-directory,Centre search (Inventory view),Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IU-111,112,G08,P2,Confirmed,g08-build-directory,Trustworthy result count,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IU-113,114,G08,P2,Confirmed,g08-build-directory,Centre table accessibility/mobile,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
@@ -404,18 +404,18 @@ MDA-179,323,G05,P2,Confirmed,g05-validate,Receipt test coverage,Open — P2 back
 MDA-189,333,G05,P2,Partly confirmed,g05-build-form,Priority list: P2 bundle,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-190,334,G04,P2,Confirmed,g04-build-records,Transfer work queue,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-193,337,G04,P2,Confirmed,g04-build-wizard,Dispatch review detail,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-203,347,G06,P2,Confirmed,g06-build-lifecycle,Walkthrough: empty list,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-206,350,G06,P2,Confirmed,g06-build-lifecycle,Walkthrough: no pre-flight line count,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-212,356,G06,P2,Confirmed,g06-build-lifecycle,Walkthrough: submit dialog gaps,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-216,360,G06,P2,Confirmed,g06-build-lifecycle,Walkthrough: no audit panel,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-203,347,G06,P2,Confirmed,g06-build-lifecycle,Walkthrough: empty list,Fixed,Batch 12,cd423d7,Filtered empty shows No cycle counts match these filters with Clear filters + New count CTAs; unfiltered empty has New count CTA.
+MDA-206,350,G06,P2,Confirmed,g06-build-lifecycle,Walkthrough: no pre-flight line count,Fixed,Batch 12,cd423d7,Backend POST /v1/inventory/counts/preview (+ StockCountPreviewOut) and setup form show pre-flight material/line count before starting.
+MDA-212,356,G06,P2,Confirmed,g06-build-lifecycle,Walkthrough: submit dialog gaps,Fixed by shared root,Batch 12,cd423d7,"Submit dialog uncounted list, variance summary, approver pre-check (Batch 11) and aria links delivered via MDA-224; verify/close."
+MDA-216,360,G06,P2,Confirmed,g06-build-lifecycle,Walkthrough: no audit panel,Fixed by shared root,Batch 11; Batch 12,0dd250c; cd423d7,"Count History audit panel + stock_count_session allowlist, global /audit entity picker/link and tests (Batch 11/12); verify/close."
 MDA-227,371,G06,P2,Confirmed,g06-build-save,Count input validation drift,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-228,372,G06,P2,Partly confirmed,g06-build-scan,Touch targets,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-229,373,G06,P2,Confirmed,g06-build-scan,Count accessibility,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-230,374,G06,P2,Confirmed,g06-build-lifecycle,Cancel dialog wording,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-231,375,G06,P2,Confirmed,g06-build-lifecycle,Copy table (screenshot),Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-230,374,G06,P2,Confirmed,g06-build-lifecycle,Cancel dialog wording,Fixed,Batch 12,cd423d7,Cancel dialog Keep count open wording and reason/error cleared on close; draft uses same wording.
+MDA-231,375,G06,P2,Confirmed,g06-build-lifecycle,Copy table (screenshot),Fixed,Batch 12,cd423d7,"Five copy updates: blind label, Found 0/Skip line, another inventory user must approve, Snapshot updated/recount, closed automatically."
 MDA-243,387,G06,P2,Confirmed,g06-build-save,B-12 non-idempotent creation,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-244,388,G06,P2,Confirmed,g06-build-save,B-13 validation drift,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-245,389,G06,P2,Confirmed,g06-build-lifecycle,B-14 stale result view,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-245,389,G06,P2,Confirmed,g06-build-lifecycle,B-14 stale result view,Fixed,Batch 12,cd423d7,"Refresh status link, closed outcome copy, cancel reason reset; tests."
 MDA-246,390,G06,P2,Partly confirmed,g06-build-save,B-15 performance,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-247,391,G06,P2,Confirmed,None,B-16 reports cannot trace counts,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-250,394,G06,P2,Partly confirmed,g06-decisions,Role: system_admin stuck counts,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
@@ -505,10 +505,10 @@ MDA-156,300,G05,P3,Confirmed,g05-build-form,Supplier/GRN suggestions and duplica
 MDA-162,306,G05,P3,Confirmed,g05-build-history,Pager has no way back,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-165,309,G05,P3,Confirmed,g05-build-history,Cost column for cost roles,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-170,314,G05,P3,Confirmed,g05-build-history,List hides cost from MDA,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-202,346,G06,P3,Confirmed,g06-build-lifecycle,Walkthrough: list terminology,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-205,349,G06,P3,Confirmed,g06-build-lifecycle,Walkthrough: zero adjustments noise,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-214,358,G06,P3,Confirmed,g06-build-lifecycle,Walkthrough: submitted result,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-215,359,G06,P3,Confirmed,g06-build-lifecycle,Walkthrough: closed result,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-202,346,G06,P3,Confirmed,g06-build-lifecycle,Walkthrough: list terminology,Fixed,Batch 12,cd423d7,"Cycle-count list page glossary explains variance adjustments, second-user approval, blind vs visible expected and adjustments column."
+MDA-205,349,G06,P3,Confirmed,g06-build-lifecycle,Walkthrough: zero adjustments noise,Fixed,Batch 12,cd423d7,Draft/in-progress rows show Not submitted yet instead of zero adjustment counts; submitted/closed zero shows No adjustments.
+MDA-214,358,G06,P3,Confirmed,g06-build-lifecycle,Walkthrough: submitted result,Fixed,Batch 12,cd423d7,"Filtered pending link (Batch 11), Refresh status, auto-close copy distinction, tests."
+MDA-215,359,G06,P3,Confirmed,g06-build-lifecycle,Walkthrough: closed result,Fixed by shared root,Batch 11,0dd250c,"Count metadata (creator, started/snapshot times, scope, previous link, blind mode, counted-by) delivered by MDA-239; verify/close."
 MDA-258,402,G08,P3,Confirmed,g08-build-directory,Actionable empty states,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-307,451,G14,P3,Confirmed,g14-build,Audit UX,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-320,464,G01,P3,Confirmed,g01-build-shell,Rec 3: one vocabulary,Open — P3 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.

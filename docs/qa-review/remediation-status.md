@@ -1,23 +1,23 @@
 # QA 564-bug remediation status
 
 **Generated:** 2026-12-24  
-**Baseline:** branch `manual-qa-fix`, HEAD `0dd250c` (Batch 11 / P1 security & integrity)  
+**Baseline:** branch `manual-qa-fix`, HEAD `cd423d7` (Batch 12 / G06 cycle-count lifecycle)  
 **Sources:** synced QA review workbook (`QA_564_bug_TODO_review.dev-review.xlsx`), latest-per-ID verdicts in `review_results.jsonl`, and implementation evidence in `remediation-progress.md`.
 
 ## Summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 74 | P0 bug fixed and committed in a remediation batch (commit below). |
-| Fixed by shared root | 16 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
+| Fixed | 91 | P0 bug fixed and committed in a remediation batch (commit below). |
+| Fixed by shared root | 22 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
 | Partly fixed | 16 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
 | Open — P0 planned | 0 | QA P0 confirmed but not started yet. |
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
-| Open — P1 backlog | 120 | Confirmed/partly confirmed P1; not started in current waves. |
-| Open — P2 backlog | 191 | Confirmed/partly confirmed P2; not started in current waves. |
-| Open — P3 backlog | 34 | Confirmed/partly confirmed P3; not started in current waves. |
+| Open — P1 backlog | 110 | Confirmed/partly confirmed P1; not started in current waves. |
+| Open — P2 backlog | 182 | Confirmed/partly confirmed P2; not started in current waves. |
+| Open — P3 backlog | 30 | Confirmed/partly confirmed P3; not started in current waves. |
 | Open — verification backlog | 19 | Verification-row follow-up (Verification priority) confirmed/partly confirmed; not started. |
 | Closed — not a bug | 26 | Latest review verdict Not a bug; no code change required. |
 | **Total** | **564** | |
@@ -37,24 +37,25 @@
 | 9 | `1996dfe` | G11 models and service types | MDA-037, MDA-038, MDA-039, MDA-040, MDA-041, MDA-053, MDA-054, MDA-055, MDA-056, MDA-057, MDA-024, MDA-030, MDA-031, MDA-032, MDA-034, MDA-028, MDA-052 |
 | 10 | `8c9d2f8` | G07 inventory landing failure states | IU-003 |
 | 11 | `0dd250c` | P1 security & integrity batch | MDA-013, MDA-207, MDA-239, MDA-240, MDA-241, MDA-300, RM-058, MDA-111, MDA-259 |
+| 12 | `cd423d7` | G06 cycle-count lifecycle | IU-101, IU-105, IU-106, IU-108, IU-109, MDA-202, MDA-203, MDA-205, MDA-206, MDA-212, MDA-214, MDA-215, MDA-216, MDA-223, MDA-224, MDA-225, MDA-226, MDA-230, MDA-231, MDA-236, MDA-237, MDA-242, MDA-245 |
 
 ## Priority breakdown
 
 | Priority | Total | Fixed | Fixed by shared root | Partly fixed | Implemented – PG run pending | Open — P0 planned | Decision gate — P0 | Decision needed — parked | Open — P1 backlog | Open — P2 backlog | Open — P3 backlog | Open — verification backlog | Closed — not a bug |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 74 | 67 | 0 | 0 | 2 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| P1 | 153 | 7 | 7 | 14 | 0 | 0 | 0 | 5 | 120 | 0 | 0 | 0 | 0 |
-| P2 | 213 | 0 | 7 | 1 | 0 | 0 | 0 | 12 | 0 | 191 | 0 | 0 | 2 |
-| P3 | 38 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 34 | 0 | 1 |
+| P1 | 153 | 15 | 9 | 14 | 0 | 0 | 0 | 5 | 110 | 0 | 0 | 0 | 0 |
+| P2 | 213 | 6 | 10 | 1 | 0 | 0 | 0 | 12 | 0 | 182 | 0 | 0 | 2 |
+| P3 | 38 | 3 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 30 | 0 | 1 |
 | V | 45 | 0 | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 18 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | 74 | 16 | 16 | 2 | 0 | 5 | 61 | 120 | 191 | 34 | 19 | 26 |
+| **Total** | **564** | 91 | 22 | 16 | 2 | 0 | 5 | 61 | 110 | 182 | 30 | 19 | 26 |
 
 ## All issues by status
 
 Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (74)
+### Fixed (91)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
@@ -68,6 +69,9 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | IU-048 | 49 | P0 | G04 | `g04-build-integrity` | Recommendation: stock math and preview | Backend condition-bucket enforcement (Batch 1) + condition-aware transfer preview/blocking (Batch 4). | Batch 1 `f148af9` |
 | IU-055 | 56 | P0 | G05 | `g05-build-form` | Receipt preview uses wrong location | Receipt preview resolves selected location only; no fallback. | Batch 3 `587f21c` |
 | IU-059 | 60 | P0 | G05 | `g05-build-form` | Gap: preview bug | Shared selected-location preview fix. | Batch 3 `587f21c` |
+| IU-101 | 102 | P1 | G06 | `g06-build-lifecycle` | New count preselects a location | Explicit location required (no first-location preselect); category not preset; review confirmation before start; tests added. | Batch 12 `cd423d7` |
+| IU-106 | 107 | P1 | G06 | `g06-build-lifecycle` | Recommendation: explicit location and review | Explicit location + Review before start panel (location/scope/mode/pre-flight line count) with required confirm-checkbox and disabled reason/aria. | Batch 12 `cd423d7` |
+| IU-108 | 109 | P2 | G06 | `g06-build-lifecycle` | Count filters and material search | List count-code search + created date range filters (backend/UI) and cursor-paged active materials beyond 200. | Batch 12 `cd423d7` |
 | MDA-013 | 157 | P1 | G07 | `None (no locations task)` | Duplicate Engineer kits per user | One active engineer kit per user enforced in service (`ENGINEER_KIT_ALREADY_EXISTS`) and partial unique index migration 0043; inactive historical kits allowed; tests added. | Batch 11 `0dd250c` |
 | MDA-016 | 160 | P0 | G10 | `g10-build-review` | Model review without nameplate photo | Nameplate thumbnail/link to /api/attachments/{id} or explicit No nameplate photo state; equipment-linked attachments readable by model review roles/creator (Batch 7). | Batch 7 `2ad14c2` |
 | MDA-017 | 161 | P0 | G10 | `g10-build-review` | Decision loses queue context | Validated q/cursor returnTo, cursor pager, #review-queue redirect and named outcome banner with equipment/model label; Undo not supported by backend (Batch 7). | Batch 7 `2ad14c2` |
@@ -109,20 +113,34 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-182 | 326 | P0 | G05 | `g05-build-form` | Priority list: preview selected location | Shared selected-location preview fix. | Batch 3 `587f21c` |
 | MDA-183 | 327 | P0 | G05 | `g05-build-form` | Priority list: persist draft | Shared draft-preserving picker links. | Batch 3 `587f21c` |
 | MDA-192 | 336 | P0 | G04 | `g04-build-wizard` | Block insufficient stock | Shared transfer preview/shortfall fix. | Batch 4 `9c4eba4` |
+| MDA-202 | 346 | P3 | G06 | `g06-build-lifecycle` | Walkthrough: list terminology | Cycle-count list page glossary explains variance adjustments, second-user approval, blind vs visible expected and adjustments column. | Batch 12 `cd423d7` |
+| MDA-203 | 347 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: empty list | Filtered empty shows No cycle counts match these filters with Clear filters + New count CTAs; unfiltered empty has New count CTA. | Batch 12 `cd423d7` |
+| MDA-205 | 349 | P3 | G06 | `g06-build-lifecycle` | Walkthrough: zero adjustments noise | Draft/in-progress rows show Not submitted yet instead of zero adjustment counts; submitted/closed zero shows No adjustments. | Batch 12 `cd423d7` |
+| MDA-206 | 350 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: no pre-flight line count | Backend POST /v1/inventory/counts/preview (+ StockCountPreviewOut) and setup form show pre-flight material/line count before starting. | Batch 12 `cd423d7` |
 | MDA-207 | 351 | P1 | G06 | `g06-build-lifecycle` | Walkthrough: recount not locked | Bad `?previous=` blocks setup form; valid recount titled `Recount of CNT-…` with location/scope/blind locked in UI and backend (`RECOUNT_LOCKED`); tests added. | Batch 11 `0dd250c` |
 | MDA-210 | 354 | P0 | G06 | `g06-build-scan` | Walkthrough: scanner loop broken | Scanner-first autofocus loop, sticky toolbar, Enter returns to scan, wedge burst redirect, multi-match notice. | Batch 6 `57c195c` |
 | MDA-211 | 355 | P0 | G06 | `g06-build-save` | Walkthrough: save state missing | Per-line FIFO save queue; per-line saved/queued/failed/retry states; submit guard. | Batch 2 `aefab59` |
+| MDA-214 | 358 | P3 | G06 | `g06-build-lifecycle` | Walkthrough: submitted result | Filtered pending link (Batch 11), Refresh status, auto-close copy distinction, tests. | Batch 12 `cd423d7` |
 | MDA-217 | 361 | P0 | G06 | `g06-build-scan` | UX fix 1: scanner-first loop | Shared scanner loop + multi-match disambiguation; 40-line scanner-only loop tested. | Batch 6 `57c195c` |
 | MDA-218 | 362 | P0 | G06 | `g06-build-scan` | UX fix 2: condition visibility | Prominent New / Used-collected condition badge in line heading. | Batch 6 `57c195c` |
 | MDA-219 | 363 | P0 | G06 | `g06-build-scan` | UX fix 3: line action microcopy | Inline Counted zero / Not counted help + aria-describedby; status pill includes counted value. | Batch 6 `57c195c` |
 | MDA-220 | 364 | P0 | G06 | `g06-build-save` | UX fix 4: never lose an edit | Shared queue/state fix with MDA-211. | Batch 2 `aefab59` |
 | MDA-222 | 366 | P0 | G06 | `g06-build-lifecycle` | UX fix 6: stale-stock recovery | Snapshot timestamp, refresh preview/confirmation, structured stale cards/movements links, Recount needed markers. | Batch 6 `57c195c` |
+| MDA-223 | 367 | P1 | G06 | `g06-build-lifecycle` | List page improvements | Filtered-empty + CTAs, blind match sub-label, adjustments hidden before submit, glossary/legend, code/date/location validation, locations error notice, sticky column, tests. | Batch 12 `cd423d7` |
+| MDA-224 | 368 | P1 | G06 | `g06-build-lifecycle` | Submit dialog improvements | Submit dialog lists uncounted lines, shows non-blind variance summary, blind reveal wording on this screen, aria-describedby links. | Batch 12 `cd423d7` |
+| MDA-225 | 369 | P1 | G06 | `g06-build-lifecycle` | Result screen improvements | Auto-close vs approved close copy, timeline, Refresh status, metadata/audit/filtered pending link from Batch 11; tests. | Batch 12 `cd423d7` |
+| MDA-226 | 370 | P1 | G06 | `g06-build-lifecycle` | Setup copy and picker | Setup copy explains scope; selected chips/Remove; Select all visible/Clear; Enter exact barcode/part/code; picker error/retry; no-locations CTA; disabled reason/aria. | Batch 12 `cd423d7` |
+| MDA-230 | 374 | P2 | G06 | `g06-build-lifecycle` | Cancel dialog wording | Cancel dialog Keep count open wording and reason/error cleared on close; draft uses same wording. | Batch 12 `cd423d7` |
+| MDA-231 | 375 | P2 | G06 | `g06-build-lifecycle` | Copy table (screenshot) | Five copy updates: blind label, Found 0/Skip line, another inventory user must approve, Snapshot updated/recount, closed automatically. | Batch 12 `cd423d7` |
 | MDA-232 | 376 | P0 | G06 | `g06-build-scan` | B-1 scanner loop | Duplicate scanner loop closed with MDA-210/MDA-217. | Batch 6 `57c195c` |
 | MDA-233 | 377 | P0 | G06 | `g06-build-lifecycle` | B-2 blind "0 match" | Blind draft/in-progress list hides match count until submit; backend suppression tested. | Batch 6 `57c195c` |
 | MDA-234 | 378 | P0 | G06 | `g06-build-save` | B-3 silent save loss/race | Duplicate root closed with MDA-211/MDA-220. | Batch 2 `aefab59` |
+| MDA-237 | 381 | P1 | G06 | `g06-build-lifecycle` | B-6 200-material cap | New-count setup pages through all active materials via cursor (200/page) so material 201+ is selectable; tests added. | Batch 12 `cd423d7` |
 | MDA-239 | 383 | P1 | G06 | `g06-build-lifecycle` | B-8 no audit/actor info | Count detail History audit panel + `stock_count_session` audit read allowlist; shows creator/started/snapshot/scope/previous and counted-by/time. | Batch 11 `0dd250c` |
 | MDA-240 | 384 | P1 | G06 | `g06-build-lifecycle` | B-9 one-way traceability | Adjustment links back to cycle count; backend/UI pending filter by `count_session_id`; count result links to filtered pending list. | Batch 11 `0dd250c` |
 | MDA-241 | 385 | P1 | G06 | `g06-build-lifecycle` | B-10 no approver pre-check | Additive `other_approver_available` on count sessions; submit dialog and submitted result warn when no other active approver exists. | Batch 11 `0dd250c` |
+| MDA-242 | 386 | P1 | G06 | `g06-build-lifecycle` | B-11 list filter defects | Location UUID validation (no raw 422), locations lookup error notice, filtered-empty state, count-code/date filters. | Batch 12 `cd423d7` |
+| MDA-245 | 389 | P2 | G06 | `g06-build-lifecycle` | B-14 stale result view | Refresh status link, closed outcome copy, cancel reason reset; tests. | Batch 12 `cd423d7` |
 | MDA-263 | 407 | P0 | G08 | `None` | Role: Website Admin mismatch | website_admin excluded from centre roles/nav/pages and backend centre reads. | Batch 1 `f148af9` |
 | MDA-269 | 413 | P0 | G08 | `None` | Medium: Website Admin conflict | Fixed with MDA-263 (duplicate). | Batch 1 `f148af9` |
 | MDA-292 | 436 | P0 | G10 | `g10-build-review` | Equipment card lacks evidence | Card evidence context: nameplate photo/no-photo, asset/install/warranty/model, centre link/name, created-by, absolute saved/review context; EquipmentOut + migration 0042 created_by/centre_name fields (Batch 7). | Batch 7 `2ad14c2` |
@@ -133,12 +151,14 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-044 | 513 | P0 | G12 | `None` | COM-FN-05 orphan approval steps | Sibling pending approval steps cancelled on rejection; stale batches closed/filtered. | Batch 1 `f148af9` |
 | RM-058 | 527 | P1 | G08 | `None` | CEN-FN-02 role gates disagree with BRD | Centre read gates (Batch 1/5) plus write gates on proposals/change-requests (`MASTER_DATA_ROLES` + `field_visitor`) and dashboard correction master-data gate; role matrix tests. | Batch 11 `0dd250c` |
 
-### Fixed by shared root (16)
+### Fixed by shared root (22)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Root / note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
 | IU-100 | 101 | P1 | G06 | `g06-build-lifecycle` | Blind count shows "0 match" | Duplicate of MDA-233; blind list match sub-label fixed; verify/close. | Batch 6 `57c195c` |
 | IU-102 | 103 | P2 | G06 | `g06-build-scan` | New/Used cards and actions scroll away | Condition badge + sticky toolbar/actions delivered by Batch 6; verify/close. | Batch 6 `57c195c` |
+| IU-105 | 106 | P1 | G06 | `g06-build-lifecycle` | Recommendation: blind messaging | Duplicate of IU-100/MDA-233: blind list match count suppressed and hidden copy shown; verify/close. | Batch 6 `57c195c` |
+| IU-109 | 110 | P2 | G06 | `g06-build-lifecycle` | Count audit visibility | Counted-by/time columns delivered in result report by MDA-239; verify/close. | Batch 11 `0dd250c` |
 | MDA-024 | 168 | P1 | G10 | `g10-build-equipment` | Create catalogue model from review | Create model deep link from equipment review + prefilled create panel + master-data role gate delivered; verify/close. | Batch 9 `1996dfe` |
 | MDA-028 | 172 | V | G11 | `g11-validate` | Model Brand/Family behaviour | Brand/Family helper copy added (Brand fills blank equipment Make; existing Make kept); verify/close. | Batch 9 `1996dfe` |
 | MDA-030 | 174 | P1 | G11 | `g11-build-models` | No model create UI | Create model UI delivered on /admin/models with POST /v1/models role alignment; verify/close. | Batch 9 `1996dfe` |
@@ -150,7 +170,11 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-204 | 348 | P1 | G06 | `g06-build-lifecycle` | Walkthrough: "0 match" while blind | Duplicate of MDA-233/IU-100; fixed by shared root; verify/close. | Batch 6 `57c195c` |
 | MDA-208 | 352 | P2 | G06 | `g06-build-scan` | Walkthrough: duplicate condition cards | Duplicate root of MDA-218; condition heading badge fixed; verify/close. | Batch 6 `57c195c` |
 | MDA-209 | 353 | P2 | G06 | `g06-build-scan` | Walkthrough: unclear line actions | Helper text + pill value delivered by MDA-219; second-approver wording nuance to verify. | Batch 6 `57c195c` |
+| MDA-212 | 356 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: submit dialog gaps | Submit dialog uncounted list, variance summary, approver pre-check (Batch 11) and aria links delivered via MDA-224; verify/close. | Batch 12 `cd423d7` |
 | MDA-213 | 357 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: raw stale-stock errors | Duplicate root of MDA-222; structured stale line/movement details fixed; verify/close. | Batch 6 `57c195c` |
+| MDA-215 | 359 | P3 | G06 | `g06-build-lifecycle` | Walkthrough: closed result | Count metadata (creator, started/snapshot times, scope, previous link, blind mode, counted-by) delivered by MDA-239; verify/close. | Batch 11 `0dd250c` |
+| MDA-216 | 360 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: no audit panel | Count History audit panel + stock_count_session allowlist, global /audit entity picker/link and tests (Batch 11/12); verify/close. | Batch 11 `0dd250c`; Batch 12 `cd423d7` |
+| MDA-236 | 380 | P1 | G06 | `g06-build-lifecycle` | B-5 detached recount | MDA-207 recount lock: bad previous blocks form, valid recount titled/locked UI, backend rejects location/scope/blind overrides (RECOUNT_LOCKED); tests. | Batch 11 `0dd250c` |
 | MDA-238 | 382 | P1 | G06 | `g06-build-lifecycle` | B-7 stale stock recovery | Refresh confirmation naming cleared counted lines fixed; snapshot-vs-current shown on stale cards; verify/close. | Batch 6 `57c195c` |
 | MDA-259 | 403 | P1 | G08 | `g08-build-workflow` | Role: Master Data Admin centres | Correction form/verification/history built Batch 5 and role gates aligned Batch 11 (dashboard master-data gate + backend write gates); component/API tests present; verify/close. | Batch 5 `cb0ebb7`; Batch 11 `0dd250c` |
 
@@ -163,7 +187,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-095 | 239 | P1 | G09 | Confirmed | `g09-build-queue` | G7 decision trail holes | Centre reject note required and DecisionForm/action state improved (G09); returned-vs-resubmitted and remaining bundle bullets open. |
 | MDA-101 | 245 | P1 | G09 | Confirmed | `g09-build-queue` | Pagination + counts | Cursor paging + per-status counts delivered in G09; pending-approvals nav badge/remaining details open. |
 | MDA-185 | 329 | P1 | G05 | Confirmed | `g05-build-form` | Priority list: scanner/keyboard | Receipts Enter-next/autofocus/44px controls fixed (Batch 3); sticky actions/remaining bundle items open. |
-| MDA-223 | 367 | P1 | G06 | Confirmed | `g06-build-lifecycle` | List page improvements | Blind list match sub-label fixed (Batch 6); list empty states/filters bundle remains open. |
+| MDA-235 | 379 | P1 | G06 | Partly confirmed | `g06-build-lifecycle` | B-4 draft unreachable | Preview/line count and review delivered; draft-vs-immediate-start model and dead draft UI remain decision-gated under MDA-221/d-mda-221. |
 | MDA-248 | 392 | P1 | G06 | Partly confirmed | `g06-decisions` | Role: inventory_user cycle counts | Scanner/save fixes (Batches 2/6), count audit history, approver pre-check and traceability delivered (Batch 11); blind-count role policy and location-scoped visibility remain decisions. |
 | MDA-265 | 409 | P1 | G08 | Confirmed | `g08-build-workflow` | High: correction and verification missing | Correction/contact verification UI delivered in G09; role policy/e2e and remaining details open. |
 | MDA-274 | 418 | V | G08 | Confirmed | `g08-validate` | Acceptance: Website Admin denial or matrix change | website_admin removed from centre nav/page/reads (Batch 1); write-route role policy still open. |
@@ -196,29 +220,9 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
-| MDA-025 | 169 | P1 | G10 | Decision needed | `g10-build-review` | Group repeated free text | Awaiting PO/security/product decision; no code change started. |
-| MDA-089 | 233 | P1 | G09 | Decision needed | `g09-build-duplicates` | G1 duplicate handling display-only | Awaiting PO/security/product decision; no code change started. |
-| MDA-173 | 317 | P1 | G05 | Decision needed | `g05-validate` | Role summary: inventory_user receipts | Awaiting PO/security/product decision; no code change started. |
-| MDA-188 | 332 | P1 | G05 | Decision needed | `None` | Priority list: report references | Awaiting PO/security/product decision; no code change started. |
-| MDA-197 | 341 | P1 | G04 | Decision needed | `g04-validate` | Role: Inventory User transfers | Awaiting PO/security/product decision; no code change started. |
 | IU-004 | 5 | P2 | G07 | Decision needed | `g07-build-inventory` | Ledger material and status filters | Awaiting PO/security/product decision; no code change started. |
-| IU-010 | 11 | P2 | G07 | Decision needed | `None` | Low stock is not an alert | Awaiting PO/security/product decision; no code change started. |
-| IU-117 | 118 | P2 | G08 | Decision needed | `None` | Change-request role not enforced | Awaiting PO/security/product decision; no code change started. |
-| IU-127 | 128 | P2 | G13 | Decision needed | `None` | Report/export API lacks role gate | Awaiting PO/security/product decision; no code change started. |
-| IU-128 | 129 | P2 | G13 | Decision needed | `g13-build-results` | Invisible inventory scope asymmetry | Awaiting PO/security/product decision; no code change started. |
-| IU-133 | 134 | P2 | G13 | Decision needed | `g13-decisions` | Totals, pagination, report families | Awaiting PO/security/product decision; no code change started. |
-| MDA-130 | 274 | P2 | G12 | Decision needed | `g12-build-workspace` | Efficiency features | Awaiting PO/security/product decision; no code change started. |
-| MDA-134 | 278 | P2 | G12 | Decision needed | `g12-validate` | Role: inventory_user commercial | Awaiting PO/security/product decision; no code change started. |
-| MDA-135 | 279 | P2 | G12 | Decision needed | `g12-build-workspace` | Role: field_visitor commercial | Awaiting PO/security/product decision; no code change started. |
-| MDA-172 | 316 | P2 | G05 | Decision needed | `None` | Materials report lacks receipt references | Awaiting PO/security/product decision; no code change started. |
-| MDA-176 | 320 | P2 | G05 | Decision needed | `None` | Role summary: reporting_manager receipts | Awaiting PO/security/product decision; no code change started. |
-| MDA-198 | 342 | P2 | G04 | Decision needed | `None` | Role: System Admin transfers | Awaiting PO/security/product decision; no code change started. |
-| MDA-035 | 179 | P3 | G11 | Decision needed | `g11-build-models` | Published count can include inactive | Awaiting PO/security/product decision; no code change started. |
-| MDA-118 | 262 | P3 | G12 | Decision needed | `g12-build-workspace` | #12 No sort/export; linked gaps | Awaiting PO/security/product decision; no code change started. |
-| MDA-195 | 339 | P3 | G04 | Decision needed | `None` | Notify destination team | Awaiting PO/security/product decision; no code change started. |
-| MDA-009 | 153 | V | G07 | Decision needed | `g07-decisions` | Kind rule: Stores | Awaiting PO/security/product decision; no code change started. |
-| IR-002 | 137 | D | G05 | Decision needed | `d-ir-002` | Inventory User cannot capture received cost | Awaiting PO/security/product decision; no code change started. |
 | IU-008 | 9 | D | G07 | Decision needed | `d-iu-008` | Commercial field boundary handoff | Awaiting PO/security/product decision; no code change started. |
+| IU-010 | 11 | P2 | G07 | Decision needed | `None` | Low stock is not an alert | Awaiting PO/security/product decision; no code change started. |
 | IU-025 | 26 | D | G04 | Decision needed | `d-iu-025` | Transfer scoping, no draft, seed gaps | Awaiting PO/security/product decision; no code change started. |
 | IU-045 | 46 | D | G04 | Decision needed | `d-iu-045` | Open transfer decisions | Awaiting PO/security/product decision; no code change started. |
 | IU-062 | 63 | D | G05 | Decision needed | `d-iu-062` | Gap: cost/role policy contradiction | Awaiting PO/security/product decision; no code change started. |
@@ -231,15 +235,35 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | IU-095 | 96 | D | G04 | Decision needed | `d-iu-095` | Oversight access for reporting_manager | Awaiting PO/security/product decision; no code change started. |
 | IU-096 | 97 | D | G04 | Decision needed | `d-iu-096` | Cancellation metadata exposure | Awaiting PO/security/product decision; no code change started. |
 | IU-103 | 104 | D | G06 | Decision needed | `d-iu-103` | Count location scoping | Awaiting PO/security/product decision; no code change started. |
+| IU-117 | 118 | P2 | G08 | Decision needed | `None` | Change-request role not enforced | Awaiting PO/security/product decision; no code change started. |
+| IU-127 | 128 | P2 | G13 | Decision needed | `None` | Report/export API lacks role gate | Awaiting PO/security/product decision; no code change started. |
+| IU-128 | 129 | P2 | G13 | Decision needed | `g13-build-results` | Invisible inventory scope asymmetry | Awaiting PO/security/product decision; no code change started. |
+| IU-133 | 134 | P2 | G13 | Decision needed | `g13-decisions` | Totals, pagination, report families | Awaiting PO/security/product decision; no code change started. |
+| IR-002 | 137 | D | G05 | Decision needed | `d-ir-002` | Inventory User cannot capture received cost | Awaiting PO/security/product decision; no code change started. |
+| MDA-009 | 153 | V | G07 | Decision needed | `g07-decisions` | Kind rule: Stores | Awaiting PO/security/product decision; no code change started. |
+| MDA-025 | 169 | P1 | G10 | Decision needed | `g10-build-review` | Group repeated free text | Awaiting PO/security/product decision; no code change started. |
+| MDA-035 | 179 | P3 | G11 | Decision needed | `g11-build-models` | Published count can include inactive | Awaiting PO/security/product decision; no code change started. |
+| MDA-089 | 233 | P1 | G09 | Decision needed | `g09-build-duplicates` | G1 duplicate handling display-only | Awaiting PO/security/product decision; no code change started. |
+| MDA-118 | 262 | P3 | G12 | Decision needed | `g12-build-workspace` | #12 No sort/export; linked gaps | Awaiting PO/security/product decision; no code change started. |
+| MDA-130 | 274 | P2 | G12 | Decision needed | `g12-build-workspace` | Efficiency features | Awaiting PO/security/product decision; no code change started. |
 | MDA-131 | 275 | D | G12 | Decision needed | `d-mda-131` | Role: reporting_manager commercial | Awaiting PO/security/product decision; no code change started. |
 | MDA-132 | 276 | D | G12 | Decision needed | `d-mda-132` | Role: master_data_admin commercial | Awaiting PO/security/product decision; no code change started. |
+| MDA-134 | 278 | P2 | G12 | Decision needed | `g12-validate` | Role: inventory_user commercial | Awaiting PO/security/product decision; no code change started. |
+| MDA-135 | 279 | P2 | G12 | Decision needed | `g12-build-workspace` | Role: field_visitor commercial | Awaiting PO/security/product decision; no code change started. |
 | MDA-137 | 281 | D | G12 | Decision needed | `d-mda-137` | Role: proposed finance role | Awaiting PO/security/product decision; no code change started. |
 | MDA-167 | 311 | D | G05 | Decision needed | `d-mda-167` | MDA cost role cannot record cost | Awaiting PO/security/product decision; no code change started. |
 | MDA-168 | 312 | D | G05 | Decision needed | `d-mda-168` | Option A: allow MDA posting | Awaiting PO/security/product decision; no code change started. |
 | MDA-169 | 313 | D | G05 | Decision needed | `d-mda-169` | Option B: cost review view | Awaiting PO/security/product decision; no code change started. |
+| MDA-172 | 316 | P2 | G05 | Decision needed | `None` | Materials report lacks receipt references | Awaiting PO/security/product decision; no code change started. |
+| MDA-173 | 317 | P1 | G05 | Decision needed | `g05-validate` | Role summary: inventory_user receipts | Awaiting PO/security/product decision; no code change started. |
 | MDA-175 | 319 | D | G05 | Decision needed | `d-mda-175` | Role summary: master_data_admin receipts | Awaiting PO/security/product decision; no code change started. |
+| MDA-176 | 320 | P2 | G05 | Decision needed | `None` | Role summary: reporting_manager receipts | Awaiting PO/security/product decision; no code change started. |
+| MDA-188 | 332 | P1 | G05 | Decision needed | `None` | Priority list: report references | Awaiting PO/security/product decision; no code change started. |
 | MDA-194 | 338 | D | G04 | Decision needed | `d-mda-194` | Receipt verification and discrepancy flow | Awaiting PO/security/product decision; no code change started. |
+| MDA-195 | 339 | P3 | G04 | Decision needed | `None` | Notify destination team | Awaiting PO/security/product decision; no code change started. |
 | MDA-196 | 340 | D | G04 | Decision needed | `d-mda-196` | Role: Master Data Admin transfers | Awaiting PO/security/product decision; no code change started. |
+| MDA-197 | 341 | P1 | G04 | Decision needed | `g04-validate` | Role: Inventory User transfers | Awaiting PO/security/product decision; no code change started. |
+| MDA-198 | 342 | P2 | G04 | Decision needed | `None` | Role: System Admin transfers | Awaiting PO/security/product decision; no code change started. |
 | MDA-199 | 343 | D | G04 | Decision needed | `d-mda-199` | Role: Field Visitor kit receipt | Awaiting PO/security/product decision; no code change started. |
 | MDA-200 | 344 | D | G04 | Decision needed | `d-mda-200` | Role: Reporting Manager oversight | Awaiting PO/security/product decision; no code change started. |
 | MDA-249 | 393 | D | G06 | Decision needed | `d-mda-249` | Role: master_data_admin cycle counts | Awaiting PO/security/product decision; no code change started. |
@@ -258,7 +282,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-080 | 549 | D | G13 | Decision needed | `d-rm-080` | P1 plan: date presets | Awaiting PO/security/product decision; no code change started. |
 | RM-085 | 554 | D | G13 | Decision needed | `d-rm-085` | P2 plan: complete reporting scope + acceptance checks | Awaiting PO/security/product decision; no code change started. |
 
-### Open — P1 backlog (120)
+### Open — P1 backlog (110)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -276,10 +300,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | IU-056 | 57 | P1 | G05 | Partly confirmed | `g05-build-history` | Receipt tables and mobile | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-071 | 72 | P1 | G05 | Confirmed | `g05-build-history` | Mobile receipt list labels | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-099 | 100 | P1 | G06 | Confirmed | `g01-build-shell` | Cycle-count mobile overflow | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-101 | 102 | P1 | G06 | Confirmed | `g06-build-lifecycle` | New count preselects a location | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-104 | 105 | P1 | G06 | Confirmed | `g01-build-shell` | Recommendation: fix mobile layout | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-105 | 106 | P1 | G06 | Confirmed | `g06-build-lifecycle` | Recommendation: blind messaging | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-106 | 107 | P1 | G06 | Confirmed | `g06-build-lifecycle` | Recommendation: explicit location and review | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-112 | 113 | P1 | G08 | Confirmed | `g08-build-directory` | Centre pagination | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-116 | 117 | P1 | G08 | Confirmed | `g08-build-workflow` | Correction workflow (AUD-15/DB-07) | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-122 | 123 | P1 | G13 | Confirmed | `g13-build-validation` | Report filters: carry-over and validation | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -328,13 +349,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-186 | 330 | P1 | G05 | Confirmed | `g05-build-history` | Priority list: search, filter, pager, dates | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-187 | 331 | P1 | G05 | Confirmed | `g05-build-history` | Priority list: receipt detail and correction | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-191 | 335 | P1 | G04 | Confirmed | `g04-build-wizard` | Complete searchable material picker | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-224 | 368 | P1 | G06 | Confirmed | `g06-build-lifecycle` | Submit dialog improvements | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-225 | 369 | P1 | G06 | Confirmed | `g06-build-lifecycle` | Result screen improvements | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-226 | 370 | P1 | G06 | Confirmed | `g06-build-lifecycle` | Setup copy and picker | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-235 | 379 | P1 | G06 | Partly confirmed | `g06-build-lifecycle` | B-4 draft unreachable | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-236 | 380 | P1 | G06 | Confirmed | `g06-build-lifecycle` | B-5 detached recount | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-237 | 381 | P1 | G06 | Confirmed | `g06-build-lifecycle` | B-6 200-material cap | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-242 | 386 | P1 | G06 | Confirmed | `g06-build-lifecycle` | B-11 list filter defects | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-255 | 399 | P1 | G08 | Partly confirmed | `g01-build-shell` | Centre narrow layout | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-256 | 400 | P1 | G08 | Confirmed | `g08-build-workflow` | Centre detail next steps | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-257 | 401 | P1 | G08 | Confirmed | `g08-build-directory` | Verification labels | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -383,7 +397,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-084 | 553 | P1 | G13 | Confirmed | `g13-build-results` | P1 plan: paging and export note | Confirmed/partly confirmed; not started in current remediation waves. |
 | WA-003 | 557 | P1 | G08 | Confirmed | `g08-build-directory` | Centre counts and pagination | Confirmed/partly confirmed; not started in current remediation waves. |
 
-### Open — P2 backlog (191)
+### Open — P2 backlog (182)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -435,8 +449,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | IU-089 | 90 | P2 | G04 | Confirmed | `g04-build-records` | No timeline/audit for inventory_user | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-094 | 95 | P2 | G04 | Confirmed | `g04-build-records` | Read-only copy for master_data_admin | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-107 | 108 | P2 | G06 | Confirmed | `g06-build-scan` | Recommendation: faster counting | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-108 | 109 | P2 | G06 | Confirmed | `g06-build-lifecycle` | Count filters and material search | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-109 | 110 | P2 | G06 | Confirmed | `g06-build-lifecycle` | Count audit visibility | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-110 | 111 | P2 | G08 | Partly confirmed | `g08-build-directory` | Centre search (Inventory view) | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-111 | 112 | P2 | G08 | Confirmed | `g08-build-directory` | Trustworthy result count | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-113 | 114 | P2 | G08 | Confirmed | `g08-build-directory` | Centre table accessibility/mobile | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -500,18 +512,11 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-189 | 333 | P2 | G05 | Partly confirmed | `g05-build-form` | Priority list: P2 bundle | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-190 | 334 | P2 | G04 | Confirmed | `g04-build-records` | Transfer work queue | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-193 | 337 | P2 | G04 | Confirmed | `g04-build-wizard` | Dispatch review detail | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-203 | 347 | P2 | G06 | Confirmed | `g06-build-lifecycle` | Walkthrough: empty list | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-206 | 350 | P2 | G06 | Confirmed | `g06-build-lifecycle` | Walkthrough: no pre-flight line count | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-212 | 356 | P2 | G06 | Confirmed | `g06-build-lifecycle` | Walkthrough: submit dialog gaps | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-216 | 360 | P2 | G06 | Confirmed | `g06-build-lifecycle` | Walkthrough: no audit panel | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-227 | 371 | P2 | G06 | Confirmed | `g06-build-save` | Count input validation drift | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-228 | 372 | P2 | G06 | Partly confirmed | `g06-build-scan` | Touch targets | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-229 | 373 | P2 | G06 | Confirmed | `g06-build-scan` | Count accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-230 | 374 | P2 | G06 | Confirmed | `g06-build-lifecycle` | Cancel dialog wording | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-231 | 375 | P2 | G06 | Confirmed | `g06-build-lifecycle` | Copy table (screenshot) | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-243 | 387 | P2 | G06 | Confirmed | `g06-build-save` | B-12 non-idempotent creation | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-244 | 388 | P2 | G06 | Confirmed | `g06-build-save` | B-13 validation drift | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-245 | 389 | P2 | G06 | Confirmed | `g06-build-lifecycle` | B-14 stale result view | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-246 | 390 | P2 | G06 | Partly confirmed | `g06-build-save` | B-15 performance | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-247 | 391 | P2 | G06 | Confirmed | `None` | B-16 reports cannot trace counts | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-250 | 394 | P2 | G06 | Partly confirmed | `g06-decisions` | Role: system_admin stuck counts | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -579,7 +584,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | WA-009 | 563 | P2 | G08 | Confirmed | `g08-build-directory` | Name-only search and ignored cursor | Confirmed/partly confirmed; not started in current remediation waves. |
 | WA-010 | 564 | P2 | G08 | Confirmed | `g08-build-workflow` | Centre audit/change history | Confirmed/partly confirmed; not started in current remediation waves. |
 
-### Open — P3 backlog (34)
+### Open — P3 backlog (30)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -606,10 +611,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-162 | 306 | P3 | G05 | Confirmed | `g05-build-history` | Pager has no way back | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-165 | 309 | P3 | G05 | Confirmed | `g05-build-history` | Cost column for cost roles | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-170 | 314 | P3 | G05 | Confirmed | `g05-build-history` | List hides cost from MDA | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-202 | 346 | P3 | G06 | Confirmed | `g06-build-lifecycle` | Walkthrough: list terminology | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-205 | 349 | P3 | G06 | Confirmed | `g06-build-lifecycle` | Walkthrough: zero adjustments noise | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-214 | 358 | P3 | G06 | Confirmed | `g06-build-lifecycle` | Walkthrough: submitted result | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-215 | 359 | P3 | G06 | Confirmed | `g06-build-lifecycle` | Walkthrough: closed result | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-258 | 402 | P3 | G08 | Confirmed | `g08-build-directory` | Actionable empty states | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-307 | 451 | P3 | G14 | Confirmed | `g14-build` | Audit UX | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-320 | 464 | P3 | G01 | Confirmed | `g01-build-shell` | Rec 3: one vocabulary | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -622,6 +623,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
+| IU-009 | 10 | D | G07 | Partly confirmed | `d-iu-009` | Stock valuation not shown (DB-16) | Confirmed/partly confirmed; not started in current remediation waves. |
 | IR-006 | 141 | V | G04 | Confirmed | `g04-validate` | Transfer wizard core behaviour | Confirmed/partly confirmed; not started in current remediation waves. |
 | IR-009 | 144 | V | G04 | Confirmed | `g04-validate` | Restated scan and validation evidence | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-015 | 159 | V | G07 | Partly confirmed | `g07-validate` | Grid improvement reported as already done | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -640,24 +642,20 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-273 | 417 | V | G08 | Confirmed | `g08-validate` | Acceptance: verification distinct | Confirmed/partly confirmed; not started in current remediation waves. |
 | RM-016 | 485 | V | G09 | Partly confirmed | `g09-validate` | Defects #4/#5/#19/#29 fixed | Confirmed/partly confirmed; not started in current remediation waves. |
 | RM-071 | 540 | V | G13 | Confirmed | `g13-build-results` | RM report scope configured | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-009 | 10 | D | G07 | Partly confirmed | `d-iu-009` | Stock valuation not shown (DB-16) | Confirmed/partly confirmed; not started in current remediation waves. |
 
 ### Closed — not a bug (26)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
-| MDA-304 | 448 | P2 | G10 | Not a bug | `g10-build-equipment` | EQ-F-06 no equipment UI | Independent review concluded no defect / already satisfied; no code change required. |
-| RM-037 | 506 | P2 | G12 | Not a bug | `g12-validate` | Role: System Admin commercial | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-260 | 404 | P3 | G08 | Not a bug | `g08-validate` | Role: Reporting Manager centres | Independent review concluded no defect / already satisfied; no code change required. |
+| IU-064 | 65 | V | G05 | Not a bug | `g05-validate` | Gap: receipt role gates confirmed good | Independent review concluded no defect / already satisfied; no code change required. |
+| IU-097 | 98 | V | G04 | Not a bug | `g04-validate` | Dual-role union access | Independent review concluded no defect / already satisfied; no code change required. |
+| IU-098 | 99 | V | G06 | Not a bug | `g06-validate` | Cycle-count core and self-approval block | Independent review concluded no defect / already satisfied; no code change required. |
 | IR-001 | 136 | V | G05 | Not a bug | `g05-validate` | Receipt role split | Independent review concluded no defect / already satisfied; no code change required. |
 | IR-003 | 138 | V | G07 | Not a bug | `g07-validate` | Inventory page gate and backend role check | Independent review concluded no defect / already satisfied; no code change required. |
 | IR-004 | 139 | V | G07 | Not a bug | `g07-validate` | Stock workflows and second-approver rule | Independent review concluded no defect / already satisfied; no code change required. |
 | IR-005 | 140 | V | G04 | Not a bug | `g04-validate` | Transfer role gates (live verified) | Independent review concluded no defect / already satisfied; no code change required. |
 | IR-007 | 142 | V | G04 | Not a bug | `g04-validate` | Receive/cancel, idempotency and audit | Independent review concluded no defect / already satisfied; no code change required. |
 | IR-008 | 143 | V | G04 | Not a bug | `g04-validate` | Restated role gate evidence | Independent review concluded no defect / already satisfied; no code change required. |
-| IU-064 | 65 | V | G05 | Not a bug | `g05-validate` | Gap: receipt role gates confirmed good | Independent review concluded no defect / already satisfied; no code change required. |
-| IU-097 | 98 | V | G04 | Not a bug | `g04-validate` | Dual-role union access | Independent review concluded no defect / already satisfied; no code change required. |
-| IU-098 | 99 | V | G06 | Not a bug | `g06-validate` | Cycle-count core and self-approval block | Independent review concluded no defect / already satisfied; no code change required. |
 | MDA-010 | 154 | V | G07 | Not a bug | `g07-validate` | Kind rule: Van | Independent review concluded no defect / already satisfied; no code change required. |
 | MDA-011 | 155 | V | G07 | Not a bug | `g07-validate` | Kind rule: Engineer | Independent review concluded no defect / already satisfied; no code change required. |
 | MDA-029 | 173 | V | G11 | Not a bug | `g11-validate` | Product code uniqueness | Independent review concluded no defect / already satisfied; no code change required. |
@@ -666,11 +664,14 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-049 | 193 | V | G11 | Not a bug | `g11-validate` | Service types: create form | Independent review concluded no defect / already satisfied; no code change required. |
 | MDA-050 | 194 | V | G11 | Not a bug | `g11-validate` | Service types: edit panels | Independent review concluded no defect / already satisfied; no code change required. |
 | MDA-051 | 195 | V | G11 | Not a bug | `g11-build-service-types` | Service types: generic banners | Independent review concluded no defect / already satisfied; no code change required. |
+| MDA-260 | 404 | P3 | G08 | Not a bug | `g08-validate` | Role: Reporting Manager centres | Independent review concluded no defect / already satisfied; no code change required. |
 | MDA-264 | 408 | V | G08 | Not a bug | `g08-validate` | Role: Field Visitor centres | Independent review concluded no defect / already satisfied; no code change required. |
 | MDA-275 | 419 | V | G08 | Not a bug | `g08-validate` | Acceptance: Field Visitor blocked, Android tested | Independent review concluded no defect / already satisfied; no code change required. |
+| MDA-304 | 448 | P2 | G10 | Not a bug | `g10-build-equipment` | EQ-F-06 no equipment UI | Independent review concluded no defect / already satisfied; no code change required. |
 | MDA-305 | 449 | V | G14 | Not a bug | `g14-validate` | Audit role gates | Independent review concluded no defect / already satisfied; no code change required. |
 | RM-015 | 484 | V | G09 | Not a bug | `g09-validate` | Stale audit anchors | Independent review concluded no defect / already satisfied; no code change required. |
 | RM-017 | 486 | V | G09 | Not a bug | `g09-build-postgres` | Not a permission issue | Independent review concluded no defect / already satisfied; no code change required. |
+| RM-037 | 506 | P2 | G12 | Not a bug | `g12-validate` | Role: System Admin commercial | Independent review concluded no defect / already satisfied; no code change required. |
 | WA-011 | 565 | V | G08 | Not a bug | `g08-build-workflow` | Contact verification stays approver-only | Independent review concluded no defect / already satisfied; no code change required. |
 
 ## Notes
