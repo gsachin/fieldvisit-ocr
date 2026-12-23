@@ -1,24 +1,24 @@
 # QA 564-bug remediation status
 
 **Generated:** 2026-12-24  
-**Baseline:** branch `manual-qa-fix`, HEAD `1e28f9d` (Batch 8 / G12)  
+**Baseline:** branch `manual-qa-fix`, HEAD `1996dfe` (Batch 9 / G11)  
 **Sources:** synced QA review workbook (`QA_564_bug_TODO_review.dev-review.xlsx`), latest-per-ID verdicts in `review_results.jsonl`, and implementation evidence in `remediation-progress.md`.
 
 ## Summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 56 | P0 bug fixed and committed in a remediation batch (commit below). |
-| Fixed by shared root | 7 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
+| Fixed | 66 | P0 bug fixed and committed in a remediation batch (commit below). |
+| Fixed by shared root | 14 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
 | Partly fixed | 17 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
-| Open — P0 planned | 11 | QA P0 confirmed but not started yet (planned Wave 2 groups G07/G11). |
+| Open — P0 planned | 1 | QA P0 confirmed but not started yet (planned Wave 2 group G07). |
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
-| Open — P1 backlog | 130 | Confirmed/partly confirmed P1; not started in current waves. |
-| Open — P2 backlog | 194 | Confirmed/partly confirmed P2; not started in current waves. |
+| Open — P1 backlog | 128 | Confirmed/partly confirmed P1; not started in current waves. |
+| Open — P2 backlog | 191 | Confirmed/partly confirmed P2; not started in current waves. |
 | Open — P3 backlog | 34 | Confirmed/partly confirmed P3; not started in current waves. |
-| Open — verification backlog | 21 | Verification-row follow-up (Verification priority) confirmed/partly confirmed; not started. |
+| Open — verification backlog | 19 | Verification-row follow-up (Verification priority) confirmed/partly confirmed; not started. |
 | Closed — not a bug | 26 | Latest review verdict Not a bug; no code change required. |
 | **Total** | **564** | |
 
@@ -34,24 +34,25 @@
 | 6 | `57c195c` | G06 cycle-count scanner/recovery | MDA-210, MDA-217, MDA-218, MDA-219, MDA-222, MDA-232, MDA-233, IU-100, MDA-204, MDA-238, IU-102, MDA-208, MDA-209, MDA-213 |
 | 7 | `2ad14c2` | G10 equipment model review | MDA-016, MDA-017, MDA-018, MDA-019, MDA-292 |
 | 8 | `1e28f9d` | G12 commercial workspace | MDA-119, MDA-120, MDA-121, MDA-122 |
+| 9 | `1996dfe` | G11 models and service types | MDA-037, MDA-038, MDA-039, MDA-040, MDA-041, MDA-053, MDA-054, MDA-055, MDA-056, MDA-057, MDA-024, MDA-030, MDA-031, MDA-032, MDA-034, MDA-028, MDA-052 |
 
 ## Priority breakdown
 
 | Priority | Total | Fixed | Fixed by shared root | Partly fixed | Implemented – PG run pending | Open — P0 planned | Decision gate — P0 | Decision needed — parked | Open — P1 backlog | Open — P2 backlog | Open — P3 backlog | Open — verification backlog | Closed — not a bug |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 74 | 56 | 0 | 0 | 2 | 11 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| P1 | 153 | 0 | 3 | 15 | 0 | 0 | 0 | 5 | 130 | 0 | 0 | 0 | 0 |
-| P2 | 213 | 0 | 4 | 1 | 0 | 0 | 0 | 12 | 0 | 194 | 0 | 0 | 2 |
+| P0 | 74 | 66 | 0 | 0 | 2 | 1 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| P1 | 153 | 0 | 5 | 15 | 0 | 0 | 0 | 5 | 128 | 0 | 0 | 0 | 0 |
+| P2 | 213 | 0 | 7 | 1 | 0 | 0 | 0 | 12 | 0 | 191 | 0 | 0 | 2 |
 | P3 | 38 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 34 | 0 | 1 |
-| V | 45 | 0 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 20 | 23 |
+| V | 45 | 0 | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 18 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | 56 | 7 | 17 | 2 | 11 | 5 | 61 | 130 | 194 | 34 | 21 | 26 |
+| **Total** | **564** | 66 | 14 | 17 | 2 | 1 | 5 | 61 | 128 | 191 | 34 | 19 | 26 |
 
 ## All issues by status
 
 Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (56)
+### Fixed (66)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
@@ -68,6 +69,16 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-017 | 161 | P0 | G10 | `g10-build-review` | Decision loses queue context | Validated q/cursor returnTo, cursor pager, #review-queue redirect and named outcome banner with equipment/model label; Undo not supported by backend (Batch 7). | Batch 7 `2ad14c2` |
 | MDA-018 | 162 | P0 | G10 | `g10-build-review` | Errors wipe review form | useActionState form with inline field errors, preserved decision/model/note, client link/reject validation and stable Idempotency-Key (Batch 7). | Batch 7 `2ad14c2` |
 | MDA-019 | 163 | P0 | G10 | `g10-build-review` | Decisions unclear and easy to misclick | Outcome labels and consequence copy, Reject confirmation dialog, required reject note, catalogue picker disabled outside Link (Batch 7). | Batch 7 `2ad14c2` |
+| MDA-037 | 181 | P0 | G11 | `g11-build-models` | Recommendation: add Create model | Create model panel using POST /v1/models, review deep-link prefill and master-data role gate alignment (Batch 9). | Batch 9 `1996dfe` |
+| MDA-038 | 182 | P0 | G11 | `g11-build-models` | Recommendation: inline consequences | Verified inline consequence copy for Product code, Brand, Status and Publish on create/edit model forms (Batch 9). | Batch 9 `1996dfe` |
+| MDA-039 | 183 | P0 | G11 | `g11-build-models` | Recommendation: per-model feedback | useActionState model forms with named inline saved/error state preserving values and position (Batch 9). | Batch 9 `1996dfe` |
+| MDA-040 | 184 | P0 | G11 | `g11-build-models` | Recommendation: search, filters, pagination | URL-driven model search + All/Active/Inactive/Published tabs, backend active/website_published filters and 200-cap warning (Batch 9). | Batch 9 `1996dfe` |
+| MDA-041 | 185 | P0 | G11 | `g11-build-models` | Recommendation: guard deactivation | Deactivation confirmation dialog with Used by N equipment records usage count; Cancel keeps active (Batch 9). | Batch 9 `1996dfe` |
+| MDA-053 | 197 | P0 | G11 | `g11-build-service-types` | Name saved record and keep place | Named inline saved state (<Label> updated./created.) with focus in the same service-type panel (Batch 9). | Batch 9 `1996dfe` |
+| MDA-054 | 198 | P0 | G11 | `g11-build-service-types` | Errors wipe typed input | Inline field errors and value retention, pending disabled buttons and optional create idempotency replay (Batch 9). | Batch 9 `1996dfe` |
+| MDA-055 | 199 | P0 | G11 | `g11-build-service-types` | Checklist row editor | Checklist row editor with add/remove/reorder/Enter, N/50 counter, per-row 200-char/duplicate errors and engineers preview (Batch 9). | Batch 9 `1996dfe` |
+| MDA-056 | 200 | P0 | G11 | `g11-build-service-types` | Explain fields | Backend-matching helper copy, label-based code suggestion, Will be saved as preview and client pattern check (Batch 9). | Batch 9 `1996dfe` |
+| MDA-057 | 201 | P0 | G11 | `g11-build-service-types` | Unsaved edits silently lost / deactivation guard | Deactivation confirmation, dirty indicators/beforeunload and independent panels keeping other unsaved edits (Batch 9). | Batch 9 `1996dfe` |
 | MDA-073 | 217 | P0 | G09 | `g09-build-queue` | Queue counts | Scoped per-status counts returned and shown in queue tabs/header. | Batch 5 `cb0ebb7` |
 | MDA-074 | 218 | P0 | G09 | `g09-build-queue` | Queue pagination | Cursor pager (50/page) with Load older/Newest first; request 101+ reachable. | Batch 5 `cb0ebb7` |
 | MDA-075 | 219 | P0 | G09 | `g09-build-queue` | Preserve queue context | Validated returnTo threaded through links/actions/redirects. | Batch 5 `cb0ebb7` |
@@ -112,17 +123,24 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-029 | 498 | P0 | G12 | `g12-build-export` | Finance export silently widens | Strict shared finance export window validation; proxy rejects invalid bounds; download disabled. | Batch 1 `f148af9` |
 | RM-044 | 513 | P0 | G12 | `None` | COM-FN-05 orphan approval steps | Sibling pending approval steps cancelled on rejection; stale batches closed/filtered. | Batch 1 `f148af9` |
 
-### Fixed by shared root (7)
+### Fixed by shared root (14)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Root / note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
 | IU-100 | 101 | P1 | G06 | `g06-build-lifecycle` | Blind count shows "0 match" | Duplicate of MDA-233; blind list match sub-label fixed; verify/close. | Batch 6 `57c195c` |
+| MDA-024 | 168 | P1 | G10 | `g10-build-equipment` | Create catalogue model from review | Create model deep link from equipment review + prefilled create panel + master-data role gate delivered; verify/close. | Batch 9 `1996dfe` |
+| MDA-030 | 174 | P1 | G11 | `g11-build-models` | No model create UI | Create model UI delivered on /admin/models with POST /v1/models role alignment; verify/close. | Batch 9 `1996dfe` |
 | MDA-204 | 348 | P1 | G06 | `g06-build-lifecycle` | Walkthrough: "0 match" while blind | Duplicate of MDA-233/IU-100; fixed by shared root; verify/close. | Batch 6 `57c195c` |
 | MDA-238 | 382 | P1 | G06 | `g06-build-lifecycle` | B-7 stale stock recovery | Refresh confirmation naming cleared counted lines fixed; snapshot-vs-current shown on stale cards; verify/close. | Batch 6 `57c195c` |
 | IU-102 | 103 | P2 | G06 | `g06-build-scan` | New/Used cards and actions scroll away | Condition badge + sticky toolbar/actions delivered by Batch 6; verify/close. | Batch 6 `57c195c` |
+| MDA-031 | 175 | P2 | G11 | `g11-build-models` | No model search/pagination | Search q + All/Active/Inactive/Published tabs + backend filters + 200-cap warning delivered; verify/close. | Batch 9 `1996dfe` |
+| MDA-032 | 176 | P2 | G11 | `g11-build-models` | Save/error loses place | Inline useActionState saves/errors preserve position and name the model; verify/close. | Batch 9 `1996dfe` |
+| MDA-034 | 178 | P2 | G11 | `g11-build-models` | Deactivate without warning | Deactivation confirmation with affected equipment count delivered; verify/close. | Batch 9 `1996dfe` |
 | MDA-208 | 352 | P2 | G06 | `g06-build-scan` | Walkthrough: duplicate condition cards | Duplicate root of MDA-218; condition heading badge fixed; verify/close. | Batch 6 `57c195c` |
 | MDA-209 | 353 | P2 | G06 | `g06-build-scan` | Walkthrough: unclear line actions | Helper text + pill value delivered by MDA-219; second-approver wording nuance to verify. | Batch 6 `57c195c` |
 | MDA-213 | 357 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: raw stale-stock errors | Duplicate root of MDA-222; structured stale line/movement details fixed; verify/close. | Batch 6 `57c195c` |
+| MDA-028 | 172 | V | G11 | `g11-validate` | Model Brand/Family behaviour | Brand/Family helper copy added (Brand fills blank equipment Make; existing Make kept); verify/close. | Batch 9 `1996dfe` |
+| MDA-052 | 196 | V | G11 | `g11-build-service-types` | Service types: hidden backend rules | Helper copy for code normalisation, checklist caps/dedupe, approval rules and status delivered; verify/close. | Batch 9 `1996dfe` |
 
 ### Partly fixed (17)
 
@@ -153,21 +171,11 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-019 | 488 | P0 | G09 | Confirmed | `g09-build-postgres` | PostgreSQL integration test | PostgreSQL test harness + CI postgres service added; local runtime execution pending (no TEST_POSTGRES_DATABASE_URL). |
 | RM-021 | 490 | P0 | G09 | Partly confirmed | `g09-build-postgres` | Post-fix verification | PostgreSQL post-fix assertions added; local runtime execution pending (no TEST_POSTGRES_DATABASE_URL). |
 
-### Open — P0 planned (11)
+### Open — P0 planned (1)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
 | IU-003 | 4 | P0 | G07 | Confirmed | `g07-build-inventory` | Failed data loads shown as empty | Not started — planned Wave 2 group G07 (g07-build-inventory). |
-| MDA-037 | 181 | P0 | G11 | Confirmed | `g11-build-models` | Recommendation: add Create model | Not started — planned Wave 2 group G11 (g11-build-models). |
-| MDA-038 | 182 | P0 | G11 | Confirmed | `g11-build-models` | Recommendation: inline consequences | Not started — planned Wave 2 group G11 (g11-build-models). |
-| MDA-039 | 183 | P0 | G11 | Confirmed | `g11-build-models` | Recommendation: per-model feedback | Not started — planned Wave 2 group G11 (g11-build-models). |
-| MDA-040 | 184 | P0 | G11 | Confirmed | `g11-build-models` | Recommendation: search, filters, pagination | Not started — planned Wave 2 group G11 (g11-build-models). |
-| MDA-041 | 185 | P0 | G11 | Confirmed | `g11-build-models` | Recommendation: guard deactivation | Not started — planned Wave 2 group G11 (g11-build-models). |
-| MDA-053 | 197 | P0 | G11 | Confirmed | `g11-build-service-types` | Name saved record and keep place | Not started — planned Wave 2 group G11 (g11-build-service-types). |
-| MDA-054 | 198 | P0 | G11 | Confirmed | `g11-build-service-types` | Errors wipe typed input | Not started — planned Wave 2 group G11 (g11-build-service-types). |
-| MDA-055 | 199 | P0 | G11 | Confirmed | `g11-build-service-types` | Checklist row editor | Not started — planned Wave 2 group G11 (g11-build-service-types). |
-| MDA-056 | 200 | P0 | G11 | Confirmed | `g11-build-service-types` | Explain fields | Not started — planned Wave 2 group G11 (g11-build-service-types). |
-| MDA-057 | 201 | P0 | G11 | Confirmed | `g11-build-service-types` | Unsaved edits silently lost / deactivation guard | Not started — planned Wave 2 group G11 (g11-build-service-types). |
 
 ### Decision gate — P0 (5)
 
@@ -245,7 +253,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-080 | 549 | D | G13 | Decision needed | `d-rm-080` | P1 plan: date presets | Awaiting PO/security/product decision; no code change started. |
 | RM-085 | 554 | D | G13 | Decision needed | `d-rm-085` | P2 plan: complete reporting scope + acceptance checks | Awaiting PO/security/product decision; no code change started. |
 
-### Open — P1 backlog (130)
+### Open — P1 backlog (128)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -280,10 +288,8 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-021 | 165 | P1 | G10 | Confirmed | `g10-build-review` | Review status tabs and history | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-022 | 166 | P1 | G10 | Confirmed | `g10-build-review` | Heavy model pickers | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-023 | 167 | P1 | G10 | Confirmed | `g10-build-review` | Oldest-first and staleness | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-024 | 168 | P1 | G10 | Confirmed | `g10-build-equipment` | Create catalogue model from review | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-026 | 170 | P1 | G10 | Confirmed | `g10-build-equipment` | Link to existing records | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-027 | 171 | P1 | G10 | Confirmed | `g10-build-review` | Review polish (search, feedback, idempotency, deep links) | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-030 | 174 | P1 | G11 | Confirmed | `g11-build-models` | No model create UI | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-042 | 186 | P1 | G11 | Confirmed | `g11-build-models` | Recommendation: table + editor | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-043 | 187 | P1 | G11 | Confirmed | `g11-build-models` | Recommendation: status clarity | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-044 | 188 | P1 | G11 | Confirmed | `g11-build-models` | Recommendation: validation UX | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -380,7 +386,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-084 | 553 | P1 | G13 | Confirmed | `g13-build-results` | P1 plan: paging and export note | Confirmed/partly confirmed; not started in current remediation waves. |
 | WA-003 | 557 | P1 | G08 | Confirmed | `g08-build-directory` | Centre counts and pagination | Confirmed/partly confirmed; not started in current remediation waves. |
 
-### Open — P2 backlog (194)
+### Open — P2 backlog (191)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -454,9 +460,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-006 | 150 | P2 | G07 | Confirmed | `None (no locations task)` | Table shows raw UUIDs | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-008 | 152 | P2 | G07 | Confirmed | `None (no locations task)` | No search, filter or deactivate warning | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-012 | 156 | P2 | G07 | Confirmed | `None (no locations task)` | Recommendation: conditional selectors | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-031 | 175 | P2 | G11 | Confirmed | `g11-build-models` | No model search/pagination | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-032 | 176 | P2 | G11 | Confirmed | `g11-build-models` | Save/error loses place | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-034 | 178 | P2 | G11 | Confirmed | `g11-build-models` | Deactivate without warning | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-063 | 207 | P2 | G11 | Confirmed | `g11-build-service-types` | Service type accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-064 | 208 | P2 | G11 | Confirmed | `g11-build-service-types` | Service type cross-links | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-065 | 209 | P2 | G11 | Confirmed | `g11-build-service-types` | Service type empty state | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -618,15 +621,13 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-064 | 533 | P3 | G13 | Confirmed | `g13-build-validation` | District/Status on one row | Confirmed/partly confirmed; not started in current remediation waves. |
 | WA-005 | 559 | P3 | G08 | Confirmed | `g08-build-directory` | Actionable centre details | Confirmed/partly confirmed; not started in current remediation waves. |
 
-### Open — verification backlog (21)
+### Open — verification backlog (19)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
 | IR-006 | 141 | V | G04 | Confirmed | `g04-validate` | Transfer wizard core behaviour | Confirmed/partly confirmed; not started in current remediation waves. |
 | IR-009 | 144 | V | G04 | Confirmed | `g04-validate` | Restated scan and validation evidence | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-015 | 159 | V | G07 | Partly confirmed | `g07-validate` | Grid improvement reported as already done | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-028 | 172 | V | G11 | Confirmed | `g11-validate` | Model Brand/Family behaviour | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-052 | 196 | V | G11 | Confirmed | `g11-build-service-types` | Service types: hidden backend rules | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-136 | 280 | V | G12 | Partly confirmed | `g12-validate` | Role: website_admin commercial | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-138 | 282 | V | G07 | Confirmed | `g07-validate` | Materials capability: Inventory user | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-139 | 283 | V | G07 | Confirmed | `g07-validate` | Materials capability: Master data admin | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -678,7 +679,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 ## Notes
 
 - The full machine-readable export is [`remediation-status.csv`](./remediation-status.csv) (one row per bug).
-- Statuses reflect the code committed through `1e28f9d`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
+- Statuses reflect the code committed through `1996dfe`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
 - Batch 1 PostgreSQL tests (`RM-018`, `RM-019`, `RM-021`) are wired for CI with a PostgreSQL service, but were skipped locally without `TEST_POSTGRES_DATABASE_URL`.
 - The known pre-existing time-of-day reports test failure (`test_reports.py::test_visit_report_filters_by_status_district_and_dates`, IU-132) is unrelated to these batches.
 - `Fixed by shared root` and `Partly fixed` rows are related follow-ups; close them only after QA re-check or completing the remaining note.

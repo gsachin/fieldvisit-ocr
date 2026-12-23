@@ -77,16 +77,16 @@ MDA-016,160,G10,P0,Confirmed,g10-build-review,Model review without nameplate pho
 MDA-017,161,G10,P0,Confirmed,g10-build-review,Decision loses queue context,Fixed,Batch 7,2ad14c2,"Validated q/cursor returnTo, cursor pager, #review-queue redirect and named outcome banner with equipment/model label; Undo not supported by backend (Batch 7)."
 MDA-018,162,G10,P0,Confirmed,g10-build-review,Errors wipe review form,Fixed,Batch 7,2ad14c2,"useActionState form with inline field errors, preserved decision/model/note, client link/reject validation and stable Idempotency-Key (Batch 7)."
 MDA-019,163,G10,P0,Confirmed,g10-build-review,Decisions unclear and easy to misclick,Fixed,Batch 7,2ad14c2,"Outcome labels and consequence copy, Reject confirmation dialog, required reject note, catalogue picker disabled outside Link (Batch 7)."
-MDA-037,181,G11,P0,Confirmed,g11-build-models,Recommendation: add Create model,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-models).
-MDA-038,182,G11,P0,Confirmed,g11-build-models,Recommendation: inline consequences,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-models).
-MDA-039,183,G11,P0,Confirmed,g11-build-models,Recommendation: per-model feedback,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-models).
-MDA-040,184,G11,P0,Confirmed,g11-build-models,"Recommendation: search, filters, pagination",Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-models).
-MDA-041,185,G11,P0,Confirmed,g11-build-models,Recommendation: guard deactivation,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-models).
-MDA-053,197,G11,P0,Confirmed,g11-build-service-types,Name saved record and keep place,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-service-types).
-MDA-054,198,G11,P0,Confirmed,g11-build-service-types,Errors wipe typed input,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-service-types).
-MDA-055,199,G11,P0,Confirmed,g11-build-service-types,Checklist row editor,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-service-types).
-MDA-056,200,G11,P0,Confirmed,g11-build-service-types,Explain fields,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-service-types).
-MDA-057,201,G11,P0,Confirmed,g11-build-service-types,Unsaved edits silently lost / deactivation guard,Open — P0 planned,,,Not started — planned Wave 2 group G11 (g11-build-service-types).
+MDA-037,181,G11,P0,Confirmed,g11-build-models,Recommendation: add Create model,Fixed,Batch 9,1996dfe,"Create model panel using POST /v1/models, review deep-link prefill and master-data role gate alignment (Batch 9)."
+MDA-038,182,G11,P0,Confirmed,g11-build-models,Recommendation: inline consequences,Fixed,Batch 9,1996dfe,"Verified inline consequence copy for Product code, Brand, Status and Publish on create/edit model forms (Batch 9)."
+MDA-039,183,G11,P0,Confirmed,g11-build-models,Recommendation: per-model feedback,Fixed,Batch 9,1996dfe,useActionState model forms with named inline saved/error state preserving values and position (Batch 9).
+MDA-040,184,G11,P0,Confirmed,g11-build-models,"Recommendation: search, filters, pagination",Fixed,Batch 9,1996dfe,"URL-driven model search + All/Active/Inactive/Published tabs, backend active/website_published filters and 200-cap warning (Batch 9)."
+MDA-041,185,G11,P0,Confirmed,g11-build-models,Recommendation: guard deactivation,Fixed,Batch 9,1996dfe,Deactivation confirmation dialog with Used by N equipment records usage count; Cancel keeps active (Batch 9).
+MDA-053,197,G11,P0,Confirmed,g11-build-service-types,Name saved record and keep place,Fixed,Batch 9,1996dfe,Named inline saved state (<Label> updated./created.) with focus in the same service-type panel (Batch 9).
+MDA-054,198,G11,P0,Confirmed,g11-build-service-types,Errors wipe typed input,Fixed,Batch 9,1996dfe,"Inline field errors and value retention, pending disabled buttons and optional create idempotency replay (Batch 9)."
+MDA-055,199,G11,P0,Confirmed,g11-build-service-types,Checklist row editor,Fixed,Batch 9,1996dfe,"Checklist row editor with add/remove/reorder/Enter, N/50 counter, per-row 200-char/duplicate errors and engineers preview (Batch 9)."
+MDA-056,200,G11,P0,Confirmed,g11-build-service-types,Explain fields,Fixed,Batch 9,1996dfe,"Backend-matching helper copy, label-based code suggestion, Will be saved as preview and client pattern check (Batch 9)."
+MDA-057,201,G11,P0,Confirmed,g11-build-service-types,Unsaved edits silently lost / deactivation guard,Fixed,Batch 9,1996dfe,"Deactivation confirmation, dirty indicators/beforeunload and independent panels keeping other unsaved edits (Batch 9)."
 MDA-119,263,G12,P0,Confirmed,g12-build-workspace,Commercial detail destination,Fixed,Batch 8,1e28f9d,"Quotation detail page /commercial/quotations/[id] with lines, GST split/totals, PDF proxy, approval chain, linked PO, deliveries and releases; role-safe secondary ticket link (Batch 8)."
 MDA-120,264,G12,P0,Confirmed,g12-build-workspace,Filter bar,Fixed,Batch 8,1e28f9d,"Compact GET filter bar (q search, status, PO status, centre, engineer UUID, dates, value range), URL state, applied chips + Clear, validation and cursor-safe pagination; backend register q search (Batch 8)."
 MDA-121,265,G12,P0,Confirmed,g12-build-workspace,Conversion and ageing KPIs,Fixed,Batch 8,1e28f9d,"Scoped /commercial/register/summary KPI/ageing endpoint + five-card KPI row (accepted, PO approved, converted, mismatches, expiring in 7 days) and accurate subtitle (Batch 8)."
@@ -189,10 +189,10 @@ MDA-020,164,G10,P1,Confirmed,g10-build-review,Review queue pagination,Open — P
 MDA-021,165,G10,P1,Confirmed,g10-build-review,Review status tabs and history,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-022,166,G10,P1,Confirmed,g10-build-review,Heavy model pickers,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-023,167,G10,P1,Confirmed,g10-build-review,Oldest-first and staleness,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-024,168,G10,P1,Confirmed,g10-build-equipment,Create catalogue model from review,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-024,168,G10,P1,Confirmed,g10-build-equipment,Create catalogue model from review,Fixed by shared root,Batch 9,1996dfe,Create model deep link from equipment review + prefilled create panel + master-data role gate delivered; verify/close.
 MDA-026,170,G10,P1,Confirmed,g10-build-equipment,Link to existing records,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-027,171,G10,P1,Confirmed,g10-build-review,"Review polish (search, feedback, idempotency, deep links)",Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-030,174,G11,P1,Confirmed,g11-build-models,No model create UI,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-030,174,G11,P1,Confirmed,g11-build-models,No model create UI,Fixed by shared root,Batch 9,1996dfe,Create model UI delivered on /admin/models with POST /v1/models role alignment; verify/close.
 MDA-042,186,G11,P1,Confirmed,g11-build-models,Recommendation: table + editor,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-043,187,G11,P1,Confirmed,g11-build-models,Recommendation: status clarity,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-044,188,G11,P1,Confirmed,g11-build-models,Recommendation: validation UX,Open — P1 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
@@ -358,9 +358,9 @@ MDA-005,149,G07,P2,Confirmed,None (no locations task),Link fields unexplained,Op
 MDA-006,150,G07,P2,Confirmed,None (no locations task),Table shows raw UUIDs,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-008,152,G07,P2,Confirmed,None (no locations task),"No search, filter or deactivate warning",Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-012,156,G07,P2,Confirmed,None (no locations task),Recommendation: conditional selectors,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-031,175,G11,P2,Confirmed,g11-build-models,No model search/pagination,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-032,176,G11,P2,Confirmed,g11-build-models,Save/error loses place,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-034,178,G11,P2,Confirmed,g11-build-models,Deactivate without warning,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-031,175,G11,P2,Confirmed,g11-build-models,No model search/pagination,Fixed by shared root,Batch 9,1996dfe,Search q + All/Active/Inactive/Published tabs + backend filters + 200-cap warning delivered; verify/close.
+MDA-032,176,G11,P2,Confirmed,g11-build-models,Save/error loses place,Fixed by shared root,Batch 9,1996dfe,Inline useActionState saves/errors preserve position and name the model; verify/close.
+MDA-034,178,G11,P2,Confirmed,g11-build-models,Deactivate without warning,Fixed by shared root,Batch 9,1996dfe,Deactivation confirmation with affected equipment count delivered; verify/close.
 MDA-063,207,G11,P2,Confirmed,g11-build-service-types,Service type accessibility,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-064,208,G11,P2,Confirmed,g11-build-service-types,Service type cross-links,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-065,209,G11,P2,Confirmed,g11-build-service-types,Service type empty state,Open — P2 backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
@@ -519,8 +519,8 @@ WA-005,559,G08,P3,Confirmed,g08-build-directory,Actionable centre details,Open �
 IR-006,141,G04,V,Confirmed,g04-validate,Transfer wizard core behaviour,Open — verification backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 IR-009,144,G04,V,Confirmed,g04-validate,Restated scan and validation evidence,Open — verification backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-015,159,G07,V,Partly confirmed,g07-validate,Grid improvement reported as already done,Open — verification backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-028,172,G11,V,Confirmed,g11-validate,Model Brand/Family behaviour,Open — verification backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
-MDA-052,196,G11,V,Confirmed,g11-build-service-types,Service types: hidden backend rules,Open — verification backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
+MDA-028,172,G11,V,Confirmed,g11-validate,Model Brand/Family behaviour,Fixed by shared root,Batch 9,1996dfe,Brand/Family helper copy added (Brand fills blank equipment Make; existing Make kept); verify/close.
+MDA-052,196,G11,V,Confirmed,g11-build-service-types,Service types: hidden backend rules,Fixed by shared root,Batch 9,1996dfe,"Helper copy for code normalisation, checklist caps/dedupe, approval rules and status delivered; verify/close."
 MDA-136,280,G12,V,Partly confirmed,g12-validate,Role: website_admin commercial,Open — verification backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-138,282,G07,V,Confirmed,g07-validate,Materials capability: Inventory user,Open — verification backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
 MDA-139,283,G07,V,Confirmed,g07-validate,Materials capability: Master data admin,Open — verification backlog,,,Confirmed/partly confirmed; not started in current remediation waves.
