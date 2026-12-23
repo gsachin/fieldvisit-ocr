@@ -1930,6 +1930,90 @@ a.stock-summary-card:hover,
   }
 }
 
+/* G04 stock transfers: dedicated list/lines grids, mobile labels and
+   dispatch summary (IU-028/MDA-192). */
+.transfers-ledger {
+  overflow-x: auto;
+}
+
+.transfers-ledger .ledger-head,
+.transfers-ledger .ledger-row {
+  grid-template-columns:
+    minmax(150px, 1.1fr) 110px minmax(170px, 1.3fr) minmax(150px, 1.1fr)
+    110px minmax(150px, 1.1fr) minmax(160px, 1.2fr);
+  gap: 12px;
+  min-width: 1020px;
+}
+
+.transfer-lines-ledger {
+  overflow-x: auto;
+}
+
+.transfer-lines-ledger .ledger-head,
+.transfer-lines-ledger .ledger-row {
+  grid-template-columns:
+    minmax(200px, 1.4fr) 90px 90px minmax(160px, 1.2fr) 110px 100px;
+  gap: 12px;
+  min-width: 760px;
+}
+
+.transfer-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.transfer-line-preview {
+  margin-top: 8px;
+}
+
+.transfer-summary-lines {
+  margin: 8px 0 4px;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .transfers-ledger,
+  .transfer-lines-ledger {
+    overflow-x: visible;
+  }
+
+  .transfers-ledger .ledger-row,
+  .transfer-lines-ledger .ledger-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .transfers-ledger .ledger-row > span,
+  .transfers-ledger .ledger-row > span:nth-child(3),
+  .transfers-ledger .ledger-row > span:nth-child(4),
+  .transfers-ledger .ledger-row > span:nth-child(5),
+  .transfer-lines-ledger .ledger-row > span,
+  .transfer-lines-ledger .ledger-row > span:nth-child(3),
+  .transfer-lines-ledger .ledger-row > span:nth-child(4),
+  .transfer-lines-ledger .ledger-row > span:nth-child(5) {
+    grid-column: auto;
+    display: block;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+
+  .transfers-ledger .ledger-row > span::before,
+  .transfer-lines-ledger .ledger-row > span::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}
+
 .material-list {
   display: flex;
   flex-direction: column;

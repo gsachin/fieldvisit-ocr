@@ -14,6 +14,7 @@ import {
   requireRole,
 } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
+import { formatUnitQuantities } from "@/lib/transfers";
 import type { StockTransfer } from "@/domain/types";
 
 import { receiveTransferAction } from "./actions";
@@ -63,11 +64,14 @@ export default async function TransferDetailPage({
     );
   }
   const isDispatched = transfer.status === "dispatched";
-  const totalQty = transfer.lines.reduce((sum, line) => sum + line.quantity, 0);
-  const inTransit = transfer.lines.reduce(
-    (sum, line) => sum + line.in_transit_quantity,
-    0,
+  const lineUnitTotals = formatUnitQuantities(
+    transfer.lines.map((line) => ({ quantity: line.quantity, unit: line.unit })),
   );
+  const transitEntries = transfer.lines
+    .map((line) => ({ quantity: line.in_transit_quantity, unit: line.unit }))
+    .filter((entry) => entry.quantity > 0);
+  const inTransitLabel =
+    transitEntries.length > 0 ? formatUnitQuantities(transitEntries) : null;
 
   return (
     <>
@@ -82,13 +86,13 @@ export default async function TransferDetailPage({
           transfer.destination_location_code ?? "destination"
         } · ${transfer.lines.length} line${
           transfer.lines.length === 1 ? "" : "s"
-        } · ${Number(totalQty.toFixed(3))} units`}
+        } · ${lineUnitTotals}`}
         meta={
           <div className="header-pills">
             <StatusPill status={transfer.status} />
-            {inTransit > 0 ? (
+            {inTransitLabel ? (
               <span className="pill pill-pending">
-                {Number(inTransit.toFixed(3))} in transit
+                {inTransitLabel} in transit
               </span>
             ) : null}
           </div>
@@ -200,8 +204,13 @@ export default async function TransferDetailPage({
             ) : null}
           </Panel>
 
-          <Panel title="Lines">
-            <div className="ledger">
+          <Panel
+            title="Lines"
+            aside={
+              <span className="panel-aside">{lineUnitTotals} total</span>
+            }
+          >
+            <div className="ledger transfer-lines-ledger">
               <div className="ledger-head" aria-hidden="true">
                 <span>Material</span>
                 <span>Qty</span>
@@ -212,7 +221,7 @@ export default async function TransferDetailPage({
               </div>
               {transfer.lines.map((line) => (
                 <div className="ledger-row" key={line.id}>
-                  <span>
+                  <span data-label="Material">
                     <span className="queue-title">
                       {line.material_name ?? line.material_code ?? "Material"}
                     </span>
@@ -220,21 +229,21 @@ export default async function TransferDetailPage({
                       {line.material_code ?? "—"} · line {line.line_no}
                     </span>
                   </span>
-                  <span className="mono">
+                  <span data-label="Qty" className="mono">
                     {line.quantity} {line.unit}
                   </span>
-                  <span>{line.condition}</span>
-                  <span className="mono">
+                  <span data-label="Condition">{line.condition}</span>
+                  <span data-label="Serials" className="mono">
                     {line.part_serials.length > 0
                       ? line.part_serials.join(", ")
                       : "—"}
                   </span>
-                  <span className="mono">
+                  <span data-label="In transit" className="mono">
                     {line.in_transit_quantity > 0
                       ? `${line.in_transit_quantity} ${line.unit}`
                       : "—"}
                   </span>
-                  <span>
+                  <span data-label="Ledger">
                     {line.out_transaction_id ? (
                       <Link
                         className="inline-link"

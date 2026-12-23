@@ -14,8 +14,13 @@ import {
   INITIAL_TRANSFER_ACTION_STATE,
   TRANSFER_REASON_MAX,
   TRANSFER_REASON_MIN,
+  formatTransferQuantity,
+  formatUnitQuantities,
   parseSerialInput,
+  resolveTransferLinePreview,
+  resolveTransferMaterialShortfalls,
   validateTransferDraft,
+  type TransferLinePreview,
 } from "@/lib/transfers";
 import { parseStockQuantity } from "@/lib/stock-movement";
 
@@ -31,10 +36,20 @@ function normalizeBarcode(raw: string): string {
   return raw.replace(/[\s-]+/g, "").trim().toUpperCase();
 }
 
-function PendingButton({ label }: { label: string }) {
+function PendingButton({
+  label,
+  disabled = false,
+}: {
+  label: string;
+  disabled?: boolean;
+}) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn btn-primary" disabled={pending}>
+    <button
+      type="submit"
+      className="btn btn-primary"
+      disabled={pending || disabled}
+    >
       {pending ? "Dispatching…" : label}
     </button>
   );
@@ -44,10 +59,12 @@ export function TransferWizard({
   locations,
   materials,
   availability,
+  previewAsOf,
 }: {
   locations: StockLocation[];
   materials: MaterialMaster[];
   availability: Availability[];
+  previewAsOf: string;
 }) {
   const [state, formAction] = useActionState(
     dispatchTransferAction,
@@ -65,10 +82,52 @@ export function TransferWizard({
   const confirmedRef = useRef(false);
 
   const materialById = new Map(materials.map((material) => [material.id, material]));
+  const sourceLocation = locations.find((location) => location.id === sourceId);
+  const destinationLocation = locations.find(
+    (location) => location.id === destinationId,
+  );
   const effectiveErrors: Record<string, string | undefined> = {
     ...state.errors,
     ...errors,
   };
+
+  function previewFor(line: WizardLine): TransferLinePreview {
+    return resolveTransferLinePreview({
+      materialId: line.materialId,
+      condition: line.condition,
+      quantity: line.quantity,
+      sourceId,
+      destinationId,
+      sourceCode: sourceLocation?.code ?? null,
+      destinationCode: destinationLocation?.code ?? null,
+      materialUnit: materialById.get(line.materialId)?.unit ?? null,
+      availability,
+    });
+  }
+
+  const materialShortfalls = resolveTransferMaterialShortfalls({
+    lines: lines.map((line) => ({
+      materialId: line.materialId,
+      quantity: line.quantity,
+    })),
+    availability,
+    sourceId,
+    materialUnits: Object.fromEntries(
+      materials.map((material) => [material.id, material.unit]),
+    ),
+  });
+  const hasBlockedLines = lines.some((line) => {
+    const preview = previewFor(line);
+    return preview.blocked || Boolean(materialShortfalls[line.materialId]);
+  });
+  const summaryTotals = formatUnitQuantities(
+    lines.flatMap((line) => {
+      const parsed = parseStockQuantity(line.quantity);
+      if (!parsed.ok) return [];
+      const material = materialById.get(line.materialId);
+      return [{ quantity: parsed.value, unit: material?.unit ?? "units" }];
+    }),
+  );
 
   function addLine(material: MaterialMaster, quantity = "1") {
     setLines((prev) => [
@@ -122,16 +181,15 @@ export function TransferWizard({
     });
   }
 
-  function availabilityFor(materialId: string, locationId: string): Availability | null {
-    return (
-      availability.find(
-        (row) =>
-          row.material_id === materialId && row.location_id === locationId,
-      ) ?? null
-    );
-  }
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    const blockedNow = lines.some((line) => {
+      const preview = previewFor(line);
+      return preview.blocked || Boolean(materialShortfalls[line.materialId]);
+    });
+    if (blockedNow) {
+      event.preventDefault();
+      return;
+    }
     const validation = validateTransferDraft({
       sourceId,
       destinationId,
@@ -314,19 +372,20 @@ export function TransferWizard({
             No lines yet. Scan a material or use Add line.
           </p>
         ) : (
-          <div className="transfer-lines">
+          <>
+            <p className="field-hint">
+              Stock preview as of {previewAsOf}.
+            </p>
+            <div className="transfer-lines">
             {lines.map((line, index) => {
               const material = materialById.get(line.materialId);
               const parsedQty = parseStockQuantity(line.quantity);
               const qty = parsedQty.ok ? parsedQty.value : 0;
-              const srcRow = sourceId
-                ? availabilityFor(line.materialId, sourceId)
-                : null;
-              const dstRow = destinationId
-                ? availabilityFor(line.materialId, destinationId)
-                : null;
-              const srcAvailable = srcRow?.available ?? 0;
-              const dstOnHand = dstRow?.on_hand ?? 0;
+              const preview = previewFor(line);
+              const materialShortfall =
+                materialShortfalls[line.materialId] ?? null;
+              const blocked =
+                preview.blocked || materialShortfall !== null;
               const serials = parseSerialInput(line.serials);
               return (
                 <div className="callout" key={line.key}>
@@ -363,7 +422,7 @@ export function TransferWizard({
                     </div>
                     <div className="field">
                       <label htmlFor={`transfer-line-${index}-qty`}>
-                        Quantity{srcRow ? ` (${srcRow.unit})` : ""}
+                        Quantity{material ? ` (${material.unit})` : ""}
                       </label>
                       <input
                         id={`transfer-line-${index}-qty`}
@@ -431,25 +490,69 @@ export function TransferWizard({
                       ) : null}
                     </div>
                   ) : null}
-                  {srcRow || dstRow ? (
+                  <div className="transfer-line-preview">
                     <p className="field-hint">
-                      {srcRow
-                        ? `Source ${srcRow.location_code}: available ${srcAvailable} ${srcRow.unit} → after dispatch ${Math.max(0, Number((srcAvailable - qty).toFixed(3)))} ${srcRow.unit}.`
-                        : sourceId
-                          ? "Source has no stock row for this material."
-                          : "Choose a source to preview."}{" "}
-                      {dstRow
-                        ? `Destination ${dstRow.location_code}: on hand ${dstOnHand} → after receipt ${Number((dstOnHand + qty).toFixed(3))} ${dstRow.unit}.`
-                        : destinationId
-                          ? "Destination currently has no stock row (on hand 0 → after receipt " +
-                            `${qty}).`
-                          : "Choose a destination to preview."}
+                      {preview.sourceSelected
+                        ? preview.sourceHasRow
+                          ? `Source ${preview.sourceLocationCode}: ${preview.condition} stock ${formatTransferQuantity(preview.sourceConditionOnHand)} ${preview.unit}, total available ${formatTransferQuantity(preview.sourceTotalAvailable)} ${preview.unit}.`
+                          : `Source ${preview.sourceLocationCode}: no stock record — on hand 0 ${preview.unit}, ${preview.condition} stock 0 ${preview.unit}, total available 0 ${preview.unit}.`
+                        : "Choose a source to preview."}{" "}
+                      {preview.quantity !== null &&
+                      !blocked &&
+                      preview.sourceAfterDispatch !== null
+                        ? `After dispatch: ${formatTransferQuantity(preview.sourceAfterDispatch)} ${preview.unit} ${preview.condition} stock. `
+                        : null}
+                      {preview.destinationSelected
+                        ? preview.destinationHasRow
+                          ? `Destination ${preview.destinationLocationCode}: on hand ${formatTransferQuantity(preview.destinationOnHand)} ${preview.unit} → after receipt ${
+                              preview.destinationAfterReceipt !== null
+                                ? `${formatTransferQuantity(preview.destinationAfterReceipt)} ${preview.unit}`
+                                : "—"
+                            }; ${preview.condition} stock ${formatTransferQuantity(preview.destinationConditionOnHand)} → ${
+                              preview.destinationConditionAfterReceipt !== null
+                                ? formatTransferQuantity(
+                                    preview.destinationConditionAfterReceipt,
+                                  )
+                                : "—"
+                            } ${preview.unit}.`
+                          : `Destination ${preview.destinationLocationCode}: no stock record — on hand 0 ${preview.unit} → after receipt ${
+                              preview.destinationAfterReceipt !== null
+                                ? `${formatTransferQuantity(preview.destinationAfterReceipt)} ${preview.unit}`
+                                : "—"
+                            }; ${preview.condition} stock 0 → ${
+                              preview.destinationConditionAfterReceipt !== null
+                                ? formatTransferQuantity(
+                                    preview.destinationConditionAfterReceipt,
+                                  )
+                                : "—"
+                            } ${preview.unit}.`
+                        : "Choose a destination to preview."}
                     </p>
-                  ) : null}
+                    {materialShortfall ? (
+                      <p className="field-error" role="alert">
+                        Only{" "}
+                        {formatTransferQuantity(materialShortfall.available)}{" "}
+                        {materialShortfall.unit} available at source for this
+                        material — Short by{" "}
+                        {formatTransferQuantity(materialShortfall.shortfall)}{" "}
+                        {materialShortfall.unit}.
+                      </p>
+                    ) : preview.blocked ? (
+                      <p className="field-error" role="alert">
+                        Only{" "}
+                        {formatTransferQuantity(preview.sourceConditionAvailable)}{" "}
+                        {preview.unit} available in {preview.condition} condition
+                        at {preview.sourceLocationCode ?? "source"} — Short by{" "}
+                        {formatTransferQuantity(preview.shortfall)}{" "}
+                        {preview.unit}.
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
               );
             })}
-          </div>
+            </div>
+          </>
         )}
         {effectiveErrors.lines ? (
           <span className="field-error" role="alert">
@@ -488,18 +591,41 @@ export function TransferWizard({
         <div className="callout" role="status">
           <strong>Dispatch summary</strong>
           <p>
-            {locations.find((loc) => loc.id === sourceId)?.code ?? "source"} →{" "}
-            {locations.find((loc) => loc.id === destinationId)?.code ??
-              "destination"}
+            {sourceLocation?.code ?? "source"} →{" "}
+            {destinationLocation?.code ?? "destination"}
             {" · "}
             {lines.length} line{lines.length === 1 ? "" : "s"}. Dispatching
             removes stock from the source immediately and marks it in transit
             until received or cancelled.
           </p>
+          {lines.length > 0 ? (
+            <>
+              <ul className="transfer-summary-lines">
+                {lines.map((line) => {
+                  const material = materialById.get(line.materialId);
+                  const parsed = parseStockQuantity(line.quantity);
+                  const qtyText = parsed.ok
+                    ? formatTransferQuantity(parsed.value)
+                    : line.quantity.trim() || "—";
+                  return (
+                    <li key={line.key}>
+                      {material?.code ?? "Material"} ·{" "}
+                      {material?.name ?? ""} · {qtyText}{" "}
+                      {material?.unit ?? ""} · {line.condition}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="field-hint">Totals by unit: {summaryTotals}</p>
+            </>
+          ) : null}
         </div>
 
         <div className="decision-actions">
-          <PendingButton label="Dispatch transfer" />
+          <PendingButton
+            label="Dispatch transfer"
+            disabled={hasBlockedLines}
+          />
           <Link className="btn" href="/inventory/transfers">
             Cancel
           </Link>

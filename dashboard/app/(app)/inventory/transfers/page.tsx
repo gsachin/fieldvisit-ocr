@@ -12,6 +12,7 @@ import {
   requireRole,
 } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
+import { formatUnitQuantities } from "@/lib/transfers";
 import type { StockTransfer, StockTransferList } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
@@ -136,7 +137,7 @@ export default async function TransfersPage({
             }
           />
         ) : (
-          <div className="ledger">
+          <div className="ledger transfers-ledger">
             <div className="ledger-head" aria-hidden="true">
               <span>Transfer</span>
               <span>Status</span>
@@ -147,17 +148,25 @@ export default async function TransfersPage({
               <span>Received / cancelled</span>
             </div>
             {transfers.map((transfer) => {
-              const totalQty = transfer.lines.reduce(
-                (sum, line) => sum + line.quantity,
-                0,
+              const lineTotals = formatUnitQuantities(
+                transfer.lines.map((line) => ({
+                  quantity: line.quantity,
+                  unit: line.unit,
+                })),
               );
-              const inTransit = transfer.lines.reduce(
-                (sum, line) => sum + line.in_transit_quantity,
-                0,
-              );
+              const transitEntries = transfer.lines
+                .map((line) => ({
+                  quantity: line.in_transit_quantity,
+                  unit: line.unit,
+                }))
+                .filter((entry) => entry.quantity > 0);
+              const transitTotals =
+                transitEntries.length > 0
+                  ? formatUnitQuantities(transitEntries)
+                  : "—";
               return (
                 <div className="ledger-row" key={transfer.id}>
-                  <span>
+                  <span data-label="Transfer">
                     <Link
                       className="queue-title inline-link"
                       href={`/inventory/transfers/${transfer.id}`}
@@ -166,10 +175,10 @@ export default async function TransfersPage({
                     </Link>
                     <span className="queue-sub">View transfer</span>
                   </span>
-                  <span>
+                  <span data-label="Status">
                     <StatusPill status={transfer.status} />
                   </span>
-                  <span>
+                  <span data-label="Route">
                     {transfer.source_location_code ?? "—"} →{" "}
                     {transfer.destination_location_code ?? "—"}
                     <span className="queue-sub">
@@ -177,19 +186,21 @@ export default async function TransfersPage({
                       {transfer.destination_location_kind ?? ""}
                     </span>
                   </span>
-                  <span>
+                  <span data-label="Lines">
                     {transfer.lines.length} line
-                    {transfer.lines.length === 1 ? "" : "s"} ·{" "}
-                    {Number(totalQty.toFixed(3))}
+                    {transfer.lines.length === 1 ? "" : "s"}
+                    <span className="queue-sub">{lineTotals}</span>
                   </span>
-                  <span className="mono">{Number(inTransit.toFixed(3))}</span>
-                  <span>
+                  <span data-label="In transit" className="mono">
+                    {transitTotals}
+                  </span>
+                  <span data-label="Dispatched">
                     {formatDateTime(transfer.dispatched_at)}
                     <span className="queue-sub">
                       {transfer.dispatched_by_name ?? "—"}
                     </span>
                   </span>
-                  <span>
+                  <span data-label="Received / cancelled">
                     {transfer.received_at
                       ? `${formatDateTime(transfer.received_at)} · ${
                           transfer.received_by_name ?? "—"

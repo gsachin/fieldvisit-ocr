@@ -2,9 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   cancelReasonValidation,
+  formatTransferQuantity,
+  formatUnitQuantities,
+  groupQuantitiesByUnit,
   parseSerialInput,
+  resolveTransferLinePreview,
+  resolveTransferMaterialShortfalls,
   transferErrorMapping,
   validateTransferDraft,
+  type TransferAvailabilityRow,
 } from "./transfers";
 
 describe("MW-19 transfer draft validation", () => {
@@ -143,5 +149,195 @@ describe("MW-19 cancel reason and error mapping", () => {
         fields: [{ field: "reason", message: "Value error, Add a reason." }],
       }).message,
     ).toBe("Add a reason.");
+  });
+});
+
+describe("G04 transfer preview helpers (IU-015/IU-023/IU-035/IU-041/MDA-192)", () => {
+  function row(
+    overrides: Partial<TransferAvailabilityRow> = {},
+  ): TransferAvailabilityRow {
+    return {
+      material_id: "mat-1",
+      location_id: "loc-src",
+      location_code: "LOC-SRC",
+      unit: "pcs",
+      on_hand: 52,
+      available: 52,
+      new_quantity: 50,
+      used_collected_quantity: 2,
+      ...overrides,
+    };
+  }
+
+  const baseInput = {
+    materialId: "mat-1",
+    condition: "new" as const,
+    quantity: "1",
+    sourceId: "loc-src",
+    destinationId: "loc-dst",
+    sourceCode: "LOC-SRC",
+    destinationCode: "LOC-DST",
+    materialUnit: "pcs",
+  };
+
+  it("shows a typed shortfall instead of clamping the projection to zero", () => {
+    const availability = [
+      row(),
+      row({
+        location_id: "loc-dst",
+        location_code: "LOC-DST",
+        on_hand: 3,
+        available: 3,
+        new_quantity: 3,
+        used_collected_quantity: 0,
+      }),
+    ];
+    const preview = resolveTransferLinePreview({
+      ...baseInput,
+      quantity: "100",
+      availability,
+    });
+    expect(preview.sourceConditionOnHand).toBe(50);
+    expect(preview.sourceConditionAvailable).toBe(50);
+    expect(preview.shortfall).toBe(50);
+    expect(preview.blocked).toBe(true);
+    expect(preview.sourceAfterDispatch).toBe(-50);
+    expect(preview.destinationAfterReceipt).toBe(103);
+
+    const allowed = resolveTransferLinePreview({
+      ...baseInput,
+      quantity: "50",
+      availability,
+    });
+    expect(allowed.shortfall).toBe(0);
+    expect(allowed.blocked).toBe(false);
+    expect(allowed.sourceAfterDispatch).toBe(0);
+  });
+
+  it("uses total available as the cap when it is lower than the condition bucket", () => {
+    const preview = resolveTransferLinePreview({
+      ...baseInput,
+      quantity: "30",
+      availability: [row({ available: 20 })],
+    });
+    expect(preview.sourceConditionAvailable).toBe(20);
+    expect(preview.shortfall).toBe(10);
+    expect(preview.blocked).toBe(true);
+  });
+
+  it("is condition-aware: used dispatch cannot borrow new stock", () => {
+    const availability = [row()];
+    const used = resolveTransferLinePreview({
+      ...baseInput,
+      condition: "used",
+      quantity: "30",
+      availability,
+    });
+    expect(used.sourceConditionOnHand).toBe(2);
+    expect(used.sourceTotalAvailable).toBe(52);
+    expect(used.sourceConditionAvailable).toBe(2);
+    expect(used.shortfall).toBe(28);
+    expect(used.blocked).toBe(true);
+    expect(used.sourceAfterDispatch).toBe(-28);
+
+    const fresh = resolveTransferLinePreview({
+      ...baseInput,
+      condition: "new",
+      quantity: "30",
+      availability,
+    });
+    expect(fresh.sourceConditionOnHand).toBe(50);
+    expect(fresh.sourceConditionAvailable).toBe(50);
+    expect(fresh.shortfall).toBe(0);
+    expect(fresh.blocked).toBe(false);
+    expect(fresh.sourceAfterDispatch).toBe(20);
+  });
+
+  it("treats missing availability rows as zero at the selected locations", () => {
+    const preview = resolveTransferLinePreview({
+      ...baseInput,
+      quantity: "5",
+      availability: [],
+    });
+    expect(preview.sourceHasRow).toBe(false);
+    expect(preview.sourceConditionOnHand).toBe(0);
+    expect(preview.sourceConditionAvailable).toBe(0);
+    expect(preview.sourceAfterDispatch).toBe(-5);
+    expect(preview.shortfall).toBe(5);
+    expect(preview.blocked).toBe(true);
+    expect(preview.destinationHasRow).toBe(false);
+    expect(preview.destinationOnHand).toBe(0);
+    expect(preview.destinationAfterReceipt).toBe(5);
+    expect(preview.destinationConditionAfterReceipt).toBe(5);
+  });
+
+  it("does not flag a shortfall before a source is selected", () => {
+    const preview = resolveTransferLinePreview({
+      ...baseInput,
+      sourceId: "",
+      quantity: "5",
+      availability: [],
+    });
+    expect(preview.sourceSelected).toBe(false);
+    expect(preview.blocked).toBe(false);
+    expect(preview.shortfall).toBe(0);
+  });
+
+  it("aggregates total available per material across lines", () => {
+    const availability = [
+      row({
+        on_hand: 6,
+        available: 6,
+        new_quantity: 5,
+        used_collected_quantity: 5,
+      }),
+    ];
+    const shortfalls = resolveTransferMaterialShortfalls({
+      lines: [
+        { materialId: "mat-1", quantity: "5" },
+        { materialId: "mat-1", quantity: "5" },
+      ],
+      availability,
+      sourceId: "loc-src",
+      materialUnits: { "mat-1": "pcs" },
+    });
+    expect(shortfalls["mat-1"]).toEqual({
+      materialId: "mat-1",
+      available: 6,
+      requested: 10,
+      shortfall: 4,
+      unit: "pcs",
+    });
+    expect(
+      resolveTransferMaterialShortfalls({
+        lines: [{ materialId: "mat-1", quantity: "5" }],
+        availability,
+        sourceId: "",
+      }),
+    ).toEqual({});
+  });
+});
+
+describe("G04 mixed-unit quantity summaries (IU-028)", () => {
+  it("groups quantities by unit instead of adding unlike units", () => {
+    const totals = groupQuantitiesByUnit([
+      { quantity: 2, unit: "pcs" },
+      { quantity: 1.5, unit: "box" },
+      { quantity: 3, unit: "pcs" },
+    ]);
+    expect(totals).toEqual([
+      { unit: "box", quantity: 1.5 },
+      { unit: "pcs", quantity: 5 },
+    ]);
+    expect(
+      formatUnitQuantities([
+        { quantity: 2, unit: "pcs" },
+        { quantity: 1.5, unit: "box" },
+        { quantity: 3, unit: "pcs" },
+      ]),
+    ).toBe("1.5 box · 5 pcs");
+    expect(formatUnitQuantities([])).toBe("—");
+    expect(formatTransferQuantity(5)).toBe("5");
+    expect(formatTransferQuantity(2.125)).toBe("2.125");
   });
 });

@@ -158,3 +158,25 @@ Verification:
 - `npm run typecheck`, `npm run lint`, `npm run test` (28 files, **227 tests passed**), `npm run build` — all pass.
 - Not performed: authenticated-browser visual checks at 390/768/1440px (no authenticated session). Layout/markup is covered by the page test (classes, cell data labels, hints) and CSS review; pixel/scroll widths unmeasured.
 - Out of this batch: save & add another still drops `grn_line_no` / detail re-record params (IU-058/IU-060, G05 P2); receipt list location filter/search/total/page-size (IU-061); cost/Location picker kind (IU-068); etc.
+
+## 8. Batch 4 — Wave 2 G04 stock transfers group (6 P0)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bugs | Change |
+|---|---|
+| IU-015, IU-023, IU-041, MDA-192 | New pure `resolveTransferLinePreview` + `resolveTransferMaterialShortfalls` mirror the backend's total-available and per-condition-bucket rules. The wizard always renders a source/destination preview for the selected locations (including missing rows as on-hand 0, "no stock record"); the projected after-dispatch figure is no longer clamped; a typed warning shows `Only X available … — Short by N` (material total or selected condition bucket); Dispatch is disabled while any line is short/blocked (and `handleSubmit` re-checks); preview shows `Stock preview as of <page-render time>`. |
+| IU-035 | Preview is condition-aware (`new_quantity` vs `used_collected_quantity` capped by total `available`), missing rows treated as 0; destination shows on-hand and selected-condition stock before/after receipt; dispatch summary lists every line (code/name/qty/unit/condition) with totals by unit. Backend condition-bucket enforcement was landed in Batch 1 (IU-040); QA-104 dataset remains unavailable (fixture claim stays Blocked). |
+| IU-028 | List and Lines tables use dedicated `.transfers-ledger` (7-col) and `.transfer-lines-ledger` (6-col) grids with `data-label` on every cell and stacked mobile labels (≤760px, overflow handling at mid widths). Mixed-unit sums replaced with `formatUnitQuantities` per-unit breakdowns in the list Lines/In transit cells, detail subtitle, in-transit pill and Lines panel aside; zero in-transit renders `—`. 390px shell `scrollWidth` measurement remains Blocked pending an authenticated browser session. |
+
+Files:
+- `dashboard/lib/transfers.ts` — preview helpers, per-material total shortfall, per-unit totals (`groupQuantitiesByUnit`, `formatUnitQuantities`, `formatTransferQuantity`).
+- `dashboard/components/TransferWizard.tsx` — preview UI, shortfall/disabled dispatch, as-of text, expanded summary.
+- `dashboard/app/(app)/inventory/transfers/new/page.tsx` — passes `previewAsOf`.
+- `dashboard/app/(app)/inventory/transfers/page.tsx`, `dashboard/app/(app)/inventory/transfers/[id]/page.tsx` — grids, labels, mixed-unit breakdowns, data-label cells.
+- `dashboard/app/globals.css` — transfer grids/mobile labels/preview/summary styles.
+- Tests: `dashboard/lib/transfers.test.ts` (+7 tests, 12 total), `dashboard/components/TransferWizard.test.ts` (new, 4 tests), `dashboard/components/TransfersPages.test.ts` (new, 2 tests).
+
+Verification:
+- `npm run typecheck`, `npm run lint`, `npm run test` (30 files, **240 tests passed**), `npm run build` — all pass.
+- Not performed: authenticated-browser visual/keyboard checks and 390/768/1440px `scrollWidth` measurements (no authenticated session); QA-104 mixed-condition dataset still unavailable. 390px shell overflow stays Blocked per the review.

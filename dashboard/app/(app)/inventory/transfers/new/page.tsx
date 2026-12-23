@@ -10,6 +10,7 @@ import {
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
+import { formatDateTime } from "@/lib/format";
 import type {
   AvailabilityList,
   MaterialMasterList,
@@ -94,6 +95,7 @@ export default async function NewTransferPage() {
             locations={locations}
             materials={materials}
             availability={availability}
+            previewAsOf={formatDateTime(new Date().toISOString())}
           />
         </Panel>
       )}
