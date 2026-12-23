@@ -650,6 +650,169 @@ export interface CommercialRegisterList {
   next_cursor: string | null;
 }
 
+export interface CommercialRegisterSummary {
+  quotation_count: number;
+  accepted_count: number;
+  accepted_value_paise: number;
+  po_approved_count: number;
+  po_approved_value_paise: number;
+  accepted_with_po_count: number;
+  converted_bp: number | null;
+  mismatch_count: number;
+  mismatch_total_paise: number;
+  expiring_7d_count: number;
+  as_of_date: string;
+}
+
+export interface QuotationLine {
+  id: string;
+  line_no: number;
+  kind: string;
+  material_id: string | null;
+  description: string;
+  hsn_sac: string | null;
+  quantity: number;
+  unit: string | null;
+  rate_paise: number;
+  discount_paise: number;
+  gst_rate_bp: number;
+  line_total_paise: number;
+  tax_paise: number;
+}
+
+export interface Quotation {
+  id: string;
+  number: string | null;
+  ticket_id: string;
+  centre_id: string;
+  crm_id: string | null;
+  engineer_id: string;
+  status: string;
+  currency: string;
+  subtotal_paise: number;
+  discount_paise: number;
+  taxable_paise: number;
+  cgst_paise: number;
+  sgst_paise: number;
+  igst_paise: number;
+  tax_paise: number;
+  total_paise: number;
+  customer_gstin: string | null;
+  place_of_supply_state_code: string | null;
+  terms: string | null;
+  valid_until: string | null;
+  version: number;
+  issued_at: string | null;
+  pdf_status: string;
+  pdf_template_version: string | null;
+  pdf_generated_at: string | null;
+  created_at: string;
+  updated_at: string;
+  lines: QuotationLine[];
+}
+
+export interface PurchaseOrderLine {
+  id: string;
+  line_no: number;
+  description: string;
+  hsn_sac: string | null;
+  quantity: number;
+  rate_paise: number;
+  discount_paise: number;
+  gst_rate_bp: number;
+  taxable_paise: number;
+  tax_paise: number;
+  total_paise: number;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  quotation_id: string;
+  po_number: string;
+  po_date: string | null;
+  value_paise: number;
+  quotation_total_paise: number;
+  mismatch_paise: number;
+  billing_address: string | null;
+  delivery_address: string | null;
+  pan_masked: string | null;
+  gstin: string | null;
+  contact: string | null;
+  terms: string | null;
+  document_attachment_id: string | null;
+  status: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  exception_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  lines: PurchaseOrderLine[];
+}
+
+export interface ApprovalDecision {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  rule_id: string | null;
+  batch: number;
+  sequence_no: number;
+  approver_role: string;
+  status: string;
+  decided_by: string | null;
+  on_behalf_of: string | null;
+  reason: string | null;
+  decided_at: string | null;
+  created_at: string;
+}
+
+export interface ApprovalChain {
+  entity_type: string;
+  entity_id: string;
+  entity_status: string;
+  batch: number;
+  items: ApprovalDecision[];
+}
+
+export interface CommercialDeliveryEvent {
+  id: string;
+  quotation_id: string;
+  channel: string;
+  recipient_masked: string | null;
+  sender_user_id: string | null;
+  provider: string | null;
+  provider_message_id: string | null;
+  status: string;
+  attempts: number;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface CommercialDeliveryEventList {
+  items: CommercialDeliveryEvent[];
+}
+
+export interface PartsRelease {
+  id: string;
+  quotation_id: string;
+  purchase_order_id: string | null;
+  quotation_line_id: string;
+  ticket_id: string;
+  material_id: string;
+  quantity: number;
+  status: string;
+  exception_type: string | null;
+  exception_reason: string | null;
+  blocked_reason: string | null;
+  reversal_of_id: string | null;
+  reversal_reason: string | null;
+  released_by: string;
+  released_at: string;
+}
+
+export interface PartsReleaseList {
+  items: PartsRelease[];
+}
+
 export interface FinanceExportQuotationRow {
   quotation_id: string;
   number: string | null;

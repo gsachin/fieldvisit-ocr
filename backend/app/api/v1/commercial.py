@@ -32,6 +32,7 @@ from app.api_schemas.commercial import (
     CommercialDeliveryEventList,
     CommercialOutboxReportOut,
     CommercialRegisterList,
+    CommercialRegisterSummaryOut,
     FinanceExportOut,
     CommercialReleaseCreate,
     CommercialReleaseOut,
@@ -561,27 +562,18 @@ def list_quotation_deliveries(
     return {"items": [commercial_service.serialize_delivery_event(r) for r in rows]}
 
 
-_QUOTATION_STATUSES = {"draft", "issued", "accepted", "rejected", "expired"}
-_PO_STATUSES = {"draft", "approved", "rejected"}
+_QUOTATION_STATUSES = {
+    "draft",
+    "pending_approval",
+    "issued",
+    "accepted",
+    "rejected",
+    "expired",
+}
+_PO_STATUSES = {"draft", "pending_approval", "approved", "rejected"}
 
 
-@router.get("/commercial/register", response_model=CommercialRegisterList)
-def commercial_register(
-    auth: ClientAuth = Depends(require_actor),
-    db: Session = Depends(get_db),
-    ticket_id: uuid.UUID | None = Query(default=None),
-    centre_id: uuid.UUID | None = Query(default=None),
-    engineer_id: uuid.UUID | None = Query(default=None),
-    crm_id: str | None = Query(default=None),
-    status: str | None = Query(default=None),
-    po_status: str | None = Query(default=None),
-    from_date: date | None = Query(default=None),
-    to_date: date | None = Query(default=None),
-    min_value: int | None = Query(default=None, ge=0),
-    max_value: int | None = Query(default=None, ge=0),
-    limit: int = Query(default=100, ge=1, le=500),
-    cursor: str | None = Query(default=None),
-):
+def _validate_register_filters(status: str | None, po_status: str | None) -> None:
     if status is not None and status not in _QUOTATION_STATUSES:
         raise AppError(
             422, "VALIDATION_FAILED", "Unknown quotation status filter.",
@@ -594,12 +586,40 @@ def commercial_register(
             title="Validation failed",
             fields=[{"field": "po_status", "message": "Use a known PO status."}],
         )
+
+
+def _register_scope(db: Session, auth: ClientAuth):
     assert auth.user is not None
     actor = auth.user
     roles = actor_roles(db, actor)
-    is_approver = bool(roles & TICKET_APPROVER_ROLES)
-    is_admin = RoleCode.SYSTEM_ADMIN.value in roles
-    team_ids = identity.team_user_ids_for_manager(db, actor.id)
+    return (
+        actor,
+        bool(roles & TICKET_APPROVER_ROLES),
+        RoleCode.SYSTEM_ADMIN.value in roles,
+        identity.team_user_ids_for_manager(db, actor.id),
+    )
+
+
+@router.get("/commercial/register", response_model=CommercialRegisterList)
+def commercial_register(
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+    ticket_id: uuid.UUID | None = Query(default=None),
+    centre_id: uuid.UUID | None = Query(default=None),
+    engineer_id: uuid.UUID | None = Query(default=None),
+    crm_id: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
+    status: str | None = Query(default=None),
+    po_status: str | None = Query(default=None),
+    from_date: date | None = Query(default=None),
+    to_date: date | None = Query(default=None),
+    min_value: int | None = Query(default=None, ge=0),
+    max_value: int | None = Query(default=None, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
+    cursor: str | None = Query(default=None),
+):
+    _validate_register_filters(status, po_status)
+    actor, is_approver, is_admin, team_ids = _register_scope(db, auth)
     items, next_cursor = commercial_service.list_commercial_register(
         db,
         actor=actor,
@@ -610,6 +630,7 @@ def commercial_register(
         centre_id=centre_id,
         engineer_id=engineer_id,
         crm_id=crm_id,
+        q=q,
         status=status,
         po_status=po_status,
         from_date=from_date,
@@ -620,6 +641,49 @@ def commercial_register(
         cursor=cursor,
     )
     return {"items": items, "next_cursor": next_cursor}
+
+
+@router.get(
+    "/commercial/register/summary",
+    response_model=CommercialRegisterSummaryOut,
+)
+def commercial_register_summary(
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+    ticket_id: uuid.UUID | None = Query(default=None),
+    centre_id: uuid.UUID | None = Query(default=None),
+    engineer_id: uuid.UUID | None = Query(default=None),
+    crm_id: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
+    status: str | None = Query(default=None),
+    po_status: str | None = Query(default=None),
+    from_date: date | None = Query(default=None),
+    to_date: date | None = Query(default=None),
+    min_value: int | None = Query(default=None, ge=0),
+    max_value: int | None = Query(default=None, ge=0),
+):
+    """G12/MDA-121: KPI/ageing summary over the same scoped register filters."""
+
+    _validate_register_filters(status, po_status)
+    actor, is_approver, is_admin, team_ids = _register_scope(db, auth)
+    return commercial_service.summarize_commercial_register(
+        db,
+        actor=actor,
+        is_approver=is_approver,
+        is_admin=is_admin,
+        team_user_ids=team_ids,
+        ticket_id=ticket_id,
+        centre_id=centre_id,
+        engineer_id=engineer_id,
+        crm_id=crm_id,
+        q=q,
+        status=status,
+        po_status=po_status,
+        from_date=from_date,
+        to_date=to_date,
+        min_value=min_value,
+        max_value=max_value,
+    )
 
 
 # --- MOD-07 Phase 0: finance handoff export + outbox report ----------------
@@ -877,6 +941,22 @@ def get_purchase_order_approvals(
     assert auth.user is not None
     _ensure_view(db, auth.user, ticket)
     return _chain_response(db, "purchase_order", po_id)
+
+
+@router.get("/quotations/{quotation_id}/releases", response_model=PartsReleaseList)
+def list_quotation_releases(
+    quotation_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+):
+    """G12/MDA-119: parts releases linked to a quotation for detail view."""
+
+    row = commercial_service.get_quotation(db, quotation_id)
+    ticket = ticket_service.get_ticket(db, row.ticket_id)
+    assert auth.user is not None
+    _ensure_view(db, auth.user, ticket)
+    rows = commercial_service.list_parts_releases(db, quotation_id)
+    return {"items": [commercial_service.serialize_parts_release(r) for r in rows]}
 
 
 @router.post("/releases/{release_id}/reverse", response_model=PartsReleaseOut)

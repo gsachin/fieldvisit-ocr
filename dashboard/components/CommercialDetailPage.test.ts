@@ -1,0 +1,389 @@
+// @vitest-environment jsdom
+/**
+ * G12 / MDA-119: quotation detail destination shows lines, GST split, totals,
+ * PDF download, delivery history, linked PO, approval chains and releases,
+ * with the ticket link only for roles that can open tickets.
+ */
+
+import { act, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  session: {
+    userId: "user-1",
+    name: "Meera Joshi",
+    phone: "+919812345678",
+    roles: ["reporting_manager"],
+  },
+}));
+
+vi.mock("@/infrastructure/api", () => ({
+  ApiError: class ApiError extends Error {
+    status = 500;
+    code = "UNKNOWN";
+  },
+  apiGet: (...args: unknown[]) => mocks.apiGet(...args),
+}));
+
+vi.mock("@/infrastructure/auth", () => ({
+  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
+  hasRole: (session: { roles: string[] }, allowed: string[]) =>
+    session.roles.some((role) => allowed.includes(role)),
+  requireRole: async () => mocks.session,
+}));
+
+import CommercialQuotationDetailPage from "../app/(app)/commercial/quotations/[id]/page";
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
+const quotation = {
+  id: "quote-1",
+  number: "Q-2026-001",
+  ticket_id: "ticket-1",
+  centre_id: "centre-1",
+  crm_id: "CRM-9",
+  engineer_id: "eng-1",
+  status: "accepted",
+  currency: "INR",
+  subtotal_paise: 100000,
+  discount_paise: 5000,
+  taxable_paise: 95000,
+  cgst_paise: 8550,
+  sgst_paise: 8550,
+  igst_paise: 0,
+  tax_paise: 17100,
+  total_paise: 112100,
+  customer_gstin: "27TESTGSTINPUT",
+  place_of_supply_state_code: "27",
+  terms: "Payment within 30 days",
+  valid_until: "2026-12-30",
+  version: 2,
+  issued_at: "2026-12-02T10:00:00Z",
+  pdf_status: "ready",
+  pdf_template_version: "v1",
+  pdf_generated_at: "2026-12-02T10:05:00Z",
+  created_at: "2026-12-01T10:00:00Z",
+  updated_at: "2026-12-02T10:05:00Z",
+  lines: [
+    {
+      id: "line-1",
+      line_no: 1,
+      kind: "part",
+      material_id: "mat-1",
+      description: "CT filter",
+      hsn_sac: "8481",
+      quantity: 2,
+      unit: "pcs",
+      rate_paise: 50000,
+      discount_paise: 5000,
+      gst_rate_bp: 1800,
+      line_total_paise: 95000,
+      tax_paise: 17100,
+    },
+  ],
+};
+
+const quotationApprovals = {
+  entity_type: "quotation",
+  entity_id: "quote-1",
+  entity_status: "accepted",
+  batch: 2,
+  items: [
+    {
+      id: "step-1",
+      entity_type: "quotation",
+      entity_id: "quote-1",
+      rule_id: null,
+      batch: 2,
+      sequence_no: 1,
+      approver_role: "reporting_manager",
+      status: "approved",
+      decided_by: "user-1",
+      on_behalf_of: null,
+      reason: "Margin checked",
+      decided_at: "2026-12-02T09:00:00Z",
+      created_at: "2026-12-01T12:00:00Z",
+    },
+  ],
+};
+
+const deliveries = {
+  items: [
+    {
+      id: "del-1",
+      quotation_id: "quote-1",
+      channel: "email",
+      recipient_masked: "a***@example.com",
+      sender_user_id: "user-1",
+      provider: "smtp",
+      provider_message_id: "msg-1",
+      status: "sent",
+      attempts: 1,
+      expires_at: "2026-12-09T10:00:00Z",
+      created_at: "2026-12-02T10:10:00Z",
+    },
+  ],
+};
+
+const releases = {
+  items: [
+    {
+      id: "rel-1",
+      quotation_id: "quote-1",
+      purchase_order_id: "po-1",
+      quotation_line_id: "line-1",
+      ticket_id: "ticket-1",
+      material_id: "mat-1",
+      quantity: 1,
+      status: "approved",
+      exception_type: "warranty",
+      exception_reason: "Covered under warranty",
+      blocked_reason: null,
+      reversal_of_id: null,
+      reversal_reason: null,
+      released_by: "user-1",
+      released_at: "2026-12-03T10:00:00Z",
+    },
+  ],
+};
+
+const registerList = {
+  items: [
+    {
+      id: "quote-1",
+      number: "Q-2026-001",
+      ticket_id: "ticket-1",
+      ticket_code: "TKT-100",
+      centre_id: "centre-1",
+      centre_name: "Shree Diagnostics",
+      crm_id: "CRM-9",
+      engineer_id: "eng-1",
+      status: "accepted",
+      total_paise: 112100,
+      tax_paise: 17100,
+      pdf_status: "ready",
+      version: 2,
+      issued_at: "2026-12-02T10:00:00Z",
+      valid_until: "2026-12-30",
+      created_at: "2026-12-01T10:00:00Z",
+      purchase_order_id: "po-1",
+      po_number: "PO-100",
+      po_status: "approved",
+      po_value_paise: 112100,
+      mismatch_paise: 0,
+    },
+  ],
+  next_cursor: null,
+};
+
+const purchaseOrder = {
+  id: "po-1",
+  quotation_id: "quote-1",
+  po_number: "PO-100",
+  po_date: "2026-12-02",
+  value_paise: 112100,
+  quotation_total_paise: 112100,
+  mismatch_paise: 0,
+  billing_address: "12 MG Road",
+  delivery_address: "12 MG Road",
+  pan_masked: "AB***4F",
+  gstin: "27TESTGSTINPUT",
+  contact: "Dr Rao",
+  terms: "Net 30",
+  document_attachment_id: "att-po-1",
+  status: "approved",
+  approved_by: "user-2",
+  approved_at: "2026-12-02T11:00:00Z",
+  exception_reason: null,
+  created_at: "2026-12-02T10:30:00Z",
+  updated_at: "2026-12-02T11:00:00Z",
+  lines: [
+    {
+      id: "pol-1",
+      line_no: 1,
+      description: "PO CT filter",
+      hsn_sac: "8481",
+      quantity: 2,
+      rate_paise: 50000,
+      discount_paise: 5000,
+      gst_rate_bp: 1800,
+      taxable_paise: 95000,
+      tax_paise: 17100,
+      total_paise: 112100,
+    },
+  ],
+};
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  mocks.apiGet.mockReset();
+  mocks.session.roles = ["reporting_manager"];
+  mocks.apiGet.mockImplementation(async (path: string) => {
+    if (path === "/v1/quotations/quote-1") return quotation;
+    if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+    if (path === "/v1/quotations/quote-1/deliveries") return deliveries;
+    if (path === "/v1/quotations/quote-1/releases") return releases;
+    if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+      return registerList;
+    }
+    if (path === "/v1/purchase-orders/po-1") return purchaseOrder;
+    if (path === "/v1/purchase-orders/po-1/approvals") {
+      return {
+        ...quotationApprovals,
+        entity_type: "purchase_order",
+        entity_id: "po-1",
+        entity_status: "approved",
+        items: [],
+      };
+    }
+    throw new Error(`unexpected apiGet ${path}`);
+  });
+});
+
+afterEach(async () => {
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
+});
+
+async function renderPage(id = "quote-1") {
+  const element = (await CommercialQuotationDetailPage({
+    params: Promise.resolve({ id }),
+  })) as ReactElement;
+  await act(async () => {
+    root.render(element);
+  });
+}
+
+describe("CommercialQuotationDetailPage G12", () => {
+  it("shows lines, GST split, totals, PDF, PO, approvals, deliveries and releases", async () => {
+    await renderPage();
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/quotations/quote-1",
+      "+919812345678",
+    );
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/quotations/quote-1/approvals",
+      "+919812345678",
+    );
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/quotations/quote-1/deliveries",
+      "+919812345678",
+    );
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/quotations/quote-1/releases",
+      "+919812345678",
+    );
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/purchase-orders/po-1",
+      "+919812345678",
+    );
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/purchase-orders/po-1/approvals",
+      "+919812345678",
+    );
+
+    expect(container.textContent).toContain("Quotation Q-2026-001");
+    expect(container.textContent).toContain("Shree Diagnostics");
+    expect(container.textContent).toContain("v2");
+    expect(container.textContent).toContain("CT filter");
+    expect(container.textContent).toContain("18%");
+    expect(container.textContent).toContain("CGST");
+    expect(container.textContent).toContain("₹85.50");
+    expect(container.textContent).toContain("SGST");
+    expect(container.textContent).toContain("IGST");
+    expect(container.textContent).toContain("₹0.00");
+    expect(container.textContent).toContain("Total (INR)");
+    expect(container.textContent).toContain("₹1,121.00");
+
+    const pdfLink = container.querySelector(
+      'a[href="/api/commercial/quotations/quote-1/pdf"]',
+    );
+    expect(pdfLink?.textContent).toBe("Download PDF");
+    expect(pdfLink?.getAttribute("target")).toBe("_blank");
+
+    expect(container.textContent).toContain("Quotation approval chain");
+    expect(container.textContent).toContain("Reporting Manager");
+    expect(container.textContent).toContain("Margin checked");
+
+    expect(container.textContent).toContain("Linked purchase order PO-100");
+    expect(container.textContent).toContain("PO CT filter");
+    expect(container.textContent).toContain("Matches quotation");
+    expect(container.textContent).toContain("Open attached document");
+    expect(container.textContent).toContain("Purchase order approval chain");
+
+    expect(container.textContent).toContain("Delivery and send history");
+    expect(container.textContent).toContain("Email");
+    expect(container.textContent).toContain("a***@example.com");
+    expect(container.textContent).toContain("Parts releases");
+    expect(container.textContent).toContain("mat-1");
+    expect(container.textContent).toContain("Warranty · Covered under warranty");
+
+    const ticketLink = container.querySelector('a[href="/tickets/ticket-1"]');
+    expect(ticketLink?.textContent).toBe("TKT-100");
+    expect(
+      container.querySelector('a[href="/centres/centre-1"]')?.textContent,
+    ).toBe("Shree Diagnostics");
+  });
+
+  it("hides the ticket link for roles that cannot open tickets", async () => {
+    mocks.session.roles = ["master_data_admin"];
+    await renderPage();
+    expect(container.querySelector('a[href^="/tickets/"]')).toBeNull();
+    expect(container.textContent).toContain("TKT-100");
+    expect(
+      container.querySelector('a[href="/api/commercial/quotations/quote-1/pdf"]'),
+    ).not.toBeNull();
+  });
+
+  it("shows PDF status without a download link when the PDF is not ready", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/quotations/quote-1") {
+        return { ...quotation, pdf_status: "pending" };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { ...registerList, items: [{ ...registerList.items[0], purchase_order_id: null }] };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(
+      container.querySelector('a[href="/api/commercial/quotations/quote-1/pdf"]'),
+    ).toBeNull();
+    expect(container.textContent).toContain("PDF: Pending");
+    expect(container.textContent).toContain(
+      "No purchase order captured against this quotation.",
+    );
+    expect(container.textContent).toContain("No deliveries recorded yet.");
+    expect(container.textContent).toContain(
+      "No parts releases recorded for this quotation.",
+    );
+    expect(
+      mocks.apiGet.mock.calls.some(([path]) =>
+        String(path).startsWith("/v1/purchase-orders/"),
+      ),
+    ).toBe(false);
+  });
+
+  it("shows an error with a back link when the quotation cannot load", async () => {
+    mocks.apiGet.mockRejectedValueOnce(new Error("Quotation not found."));
+    await renderPage("missing");
+    expect(container.textContent).toContain("Quotation not found.");
+    expect(
+      container.querySelector('a[href="/commercial"]')?.textContent,
+    ).toContain("Back to commercial register");
+  });
+});

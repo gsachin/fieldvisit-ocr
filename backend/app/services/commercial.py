@@ -1793,6 +1793,20 @@ def serialize_parts_release(row: PartsRelease) -> dict[str, Any]:
     }
 
 
+def list_parts_releases(
+    db: Session, quotation_id: uuid.UUID
+) -> list[PartsRelease]:
+    """G12/MDA-119: releases linked to a quotation for the detail page."""
+
+    return list(
+        db.scalars(
+            select(PartsRelease)
+            .where(PartsRelease.quotation_id == quotation_id)
+            .order_by(PartsRelease.released_at.desc(), PartsRelease.id.desc())
+        ).all()
+    )
+
+
 def _effective_location_code(
     txn: InventoryTransaction, material: Material | None
 ) -> str:
@@ -2409,8 +2423,7 @@ def list_deliveries(db: Session, quotation_id: uuid.UUID) -> list[CommercialDeli
     )
 
 
-def list_commercial_register(
-    db: Session,
+def _commercial_register_stmt(
     *,
     actor: User | None,
     is_approver: bool,
@@ -2420,22 +2433,19 @@ def list_commercial_register(
     centre_id: uuid.UUID | None = None,
     engineer_id: uuid.UUID | None = None,
     crm_id: str | None = None,
+    q: str | None = None,
     status: str | None = None,
     po_status: str | None = None,
     from_date: date | None = None,
     to_date: date | None = None,
     min_value: int | None = None,
     max_value: int | None = None,
-    limit: int = 100,
-    cursor: str | None = None,
-) -> tuple[list[dict[str, Any]], str | None]:
-    from sqlalchemy import and_, or_
+):
+    """Shared role/filter scope for the register list and KPI summary."""
 
-    stmt = (
-        select(Quotation, Ticket)
-        .join(Ticket, Ticket.id == Quotation.ticket_id)
-        .order_by(Quotation.created_at.desc(), Quotation.id.desc())
-    )
+    from sqlalchemy import or_
+
+    stmt = select(Quotation, Ticket).join(Ticket, Ticket.id == Quotation.ticket_id)
     if actor is not None and not is_admin:
         conditions = [Ticket.visitor_user_id == actor.id]
         if is_approver:
@@ -2451,6 +2461,27 @@ def list_commercial_register(
         stmt = stmt.where(Quotation.engineer_id == engineer_id)
     if crm_id:
         stmt = stmt.where(Quotation.crm_id == crm_id)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Quotation.number.ilike(term),
+                Quotation.crm_id.ilike(term),
+                Ticket.code.ilike(term),
+                select(Centre.id)
+                .where(
+                    Centre.id == Quotation.centre_id,
+                    Centre.centre_name.ilike(term),
+                )
+                .exists(),
+                select(PurchaseOrder.id)
+                .where(
+                    PurchaseOrder.quotation_id == Quotation.id,
+                    PurchaseOrder.po_number.ilike(term),
+                )
+                .exists(),
+            )
+        )
     if status:
         stmt = stmt.where(Quotation.status == status)
     if po_status:
@@ -2472,6 +2503,158 @@ def list_commercial_register(
         stmt = stmt.where(Quotation.total_paise >= min_value)
     if max_value is not None:
         stmt = stmt.where(Quotation.total_paise <= max_value)
+    return stmt
+
+
+def _latest_purchase_orders(
+    db: Session, quote_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, PurchaseOrder]:
+    latest: dict[uuid.UUID, PurchaseOrder] = {}
+    if not quote_ids:
+        return latest
+    pos = db.scalars(
+        select(PurchaseOrder)
+        .where(PurchaseOrder.quotation_id.in_(quote_ids))
+        .order_by(PurchaseOrder.created_at.desc(), PurchaseOrder.id.desc())
+    ).all()
+    for po in pos:
+        latest.setdefault(po.quotation_id, po)
+    return latest
+
+
+def summarize_commercial_register(
+    db: Session,
+    *,
+    actor: User | None,
+    is_approver: bool,
+    is_admin: bool,
+    team_user_ids: set[uuid.UUID] | None,
+    ticket_id: uuid.UUID | None = None,
+    centre_id: uuid.UUID | None = None,
+    engineer_id: uuid.UUID | None = None,
+    crm_id: str | None = None,
+    q: str | None = None,
+    status: str | None = None,
+    po_status: str | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
+    min_value: int | None = None,
+    max_value: int | None = None,
+) -> dict[str, Any]:
+    """G12/MDA-121: register KPI/ageing summary over the same filter scope."""
+
+    stmt = _commercial_register_stmt(
+        actor=actor,
+        is_approver=is_approver,
+        is_admin=is_admin,
+        team_user_ids=team_user_ids,
+        ticket_id=ticket_id,
+        centre_id=centre_id,
+        engineer_id=engineer_id,
+        crm_id=crm_id,
+        q=q,
+        status=status,
+        po_status=po_status,
+        from_date=from_date,
+        to_date=to_date,
+        min_value=min_value,
+        max_value=max_value,
+    )
+    rows = db.execute(stmt).all()
+    quote_ids = [row[0].id for row in rows]
+    latest_po = _latest_purchase_orders(db, quote_ids)
+    today = _now().date()
+    expiry_limit = today + timedelta(days=7)
+    accepted_count = 0
+    accepted_value_paise = 0
+    po_approved_count = 0
+    po_approved_value_paise = 0
+    accepted_with_po_count = 0
+    mismatch_count = 0
+    mismatch_total_paise = 0
+    expiring_7d_count = 0
+    for quotation_row, _ticket_row in rows:
+        quote_status = quotation_row.status
+        if quote_status == "accepted":
+            accepted_count += 1
+            accepted_value_paise += quotation_row.total_paise
+        po = latest_po.get(quotation_row.id)
+        if po is not None and po.status == "approved":
+            po_approved_count += 1
+            po_approved_value_paise += po.value_paise
+            if quote_status == "accepted":
+                accepted_with_po_count += 1
+        if po is not None:
+            mismatch = po.value_paise - quotation_row.total_paise
+            if mismatch != 0:
+                mismatch_count += 1
+                mismatch_total_paise += abs(mismatch)
+        if (
+            quote_status in {"issued", "accepted"}
+            and quotation_row.valid_until is not None
+            and today <= quotation_row.valid_until <= expiry_limit
+        ):
+            expiring_7d_count += 1
+    converted_bp = (
+        round(accepted_with_po_count * 10000 / accepted_count)
+        if accepted_count
+        else None
+    )
+    return {
+        "quotation_count": len(rows),
+        "accepted_count": accepted_count,
+        "accepted_value_paise": accepted_value_paise,
+        "po_approved_count": po_approved_count,
+        "po_approved_value_paise": po_approved_value_paise,
+        "accepted_with_po_count": accepted_with_po_count,
+        "converted_bp": converted_bp,
+        "mismatch_count": mismatch_count,
+        "mismatch_total_paise": mismatch_total_paise,
+        "expiring_7d_count": expiring_7d_count,
+        "as_of_date": today,
+    }
+
+
+def list_commercial_register(
+    db: Session,
+    *,
+    actor: User | None,
+    is_approver: bool,
+    is_admin: bool,
+    team_user_ids: set[uuid.UUID] | None,
+    ticket_id: uuid.UUID | None = None,
+    centre_id: uuid.UUID | None = None,
+    engineer_id: uuid.UUID | None = None,
+    crm_id: str | None = None,
+    q: str | None = None,
+    status: str | None = None,
+    po_status: str | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
+    min_value: int | None = None,
+    max_value: int | None = None,
+    limit: int = 100,
+    cursor: str | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    from sqlalchemy import and_, or_
+
+    stmt = _commercial_register_stmt(
+        actor=actor,
+        is_approver=is_approver,
+        is_admin=is_admin,
+        team_user_ids=team_user_ids,
+        ticket_id=ticket_id,
+        centre_id=centre_id,
+        engineer_id=engineer_id,
+        crm_id=crm_id,
+        q=q,
+        status=status,
+        po_status=po_status,
+        from_date=from_date,
+        to_date=to_date,
+        min_value=min_value,
+        max_value=max_value,
+    ).order_by(Quotation.created_at.desc(), Quotation.id.desc())
     if cursor:
         created_at, row_id = decode_cursor(cursor)
         stmt = stmt.where(

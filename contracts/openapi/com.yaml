@@ -25,7 +25,7 @@ info:
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
   x-anita-planned-surface: []
-  x-anita-source-sha256: dde3d0a3ab65aff609425dea1a6edb55a2d78b22641ddcf76a25dcf0d21961a8
+  x-anita-source-sha256: d0ea3600d35b04b8e26505745b01d66806c6ab783de85790ff0d48b75e9afe0c
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:
@@ -336,6 +336,15 @@ paths:
           - type: 'null'
           title: Crm Id
       - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Q
+      - in: query
         name: status
         required: false
         schema:
@@ -418,6 +427,123 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Commercial Register
+      tags:
+      - commercial
+  /v1/commercial/register/summary:
+    get:
+      description: 'G12/MDA-121: KPI/ageing summary over the same scoped register filters.'
+      operationId: commercial_register_summary_v1_commercial_register_summary_get
+      parameters:
+      - in: query
+        name: ticket_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Ticket Id
+      - in: query
+        name: centre_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Centre Id
+      - in: query
+        name: engineer_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Engineer Id
+      - in: query
+        name: crm_id
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Crm Id
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - in: query
+        name: po_status
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Po Status
+      - in: query
+        name: from_date
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: From Date
+      - in: query
+        name: to_date
+        required: false
+        schema:
+          anyOf:
+          - format: date
+            type: string
+          - type: 'null'
+          title: To Date
+      - in: query
+        name: min_value
+        required: false
+        schema:
+          anyOf:
+          - minimum: 0
+            type: integer
+          - type: 'null'
+          title: Min Value
+      - in: query
+        name: max_value
+        required: false
+        schema:
+          anyOf:
+          - minimum: 0
+            type: integer
+          - type: 'null'
+          title: Max Value
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommercialRegisterSummaryOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Commercial Register Summary
       tags:
       - commercial
   /v1/purchase-orders:
@@ -872,6 +998,34 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Reject Quotation
+      tags:
+      - commercial
+  /v1/quotations/{quotation_id}/releases:
+    get:
+      description: 'G12/MDA-119: parts releases linked to a quotation for detail view.'
+      operationId: list_quotation_releases_v1_quotations__quotation_id__releases_get
+      parameters:
+      - in: path
+        name: quotation_id
+        required: true
+        schema:
+          format: uuid
+          title: Quotation Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartsReleaseList'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Quotation Releases
       tags:
       - commercial
   /v1/quotations/{quotation_id}/send:
@@ -1701,6 +1855,71 @@ components:
           - type: 'null'
           title: Next Cursor
       title: CommercialRegisterList
+      type: object
+    CommercialRegisterSummaryOut:
+      description: 'Scoped KPI/ageing summary for the commercial register filters (G12/MDA-121).
+
+
+        Counts and values cover every quotation matching the same role/filter scope
+
+        as the register list (paging excluded). ``converted_bp`` is accepted
+
+        quotations with an approved latest PO as basis points of accepted
+
+        quotations (10000 = 100%; null when no accepted quotations match).
+
+        ``expiring_7d_count`` counts issued/accepted quotations whose ``valid_until``
+
+        falls between today and today + 7 days inclusive.'
+      properties:
+        accepted_count:
+          default: 0
+          title: Accepted Count
+          type: integer
+        accepted_value_paise:
+          default: 0
+          title: Accepted Value Paise
+          type: integer
+        accepted_with_po_count:
+          default: 0
+          title: Accepted With Po Count
+          type: integer
+        as_of_date:
+          format: date
+          title: As Of Date
+          type: string
+        converted_bp:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Converted Bp
+        expiring_7d_count:
+          default: 0
+          title: Expiring 7D Count
+          type: integer
+        mismatch_count:
+          default: 0
+          title: Mismatch Count
+          type: integer
+        mismatch_total_paise:
+          default: 0
+          title: Mismatch Total Paise
+          type: integer
+        po_approved_count:
+          default: 0
+          title: Po Approved Count
+          type: integer
+        po_approved_value_paise:
+          default: 0
+          title: Po Approved Value Paise
+          type: integer
+        quotation_count:
+          default: 0
+          title: Quotation Count
+          type: integer
+      required:
+      - as_of_date
+      title: CommercialRegisterSummaryOut
       type: object
     CommercialReleaseCreate:
       additionalProperties: false

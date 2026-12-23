@@ -315,7 +315,15 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "Own ticket quotations, or approver manager/team scope; system_admin all."
+      "scope": "Own ticket quotations, or approver manager/team scope; system_admin all; optional q searches quote number/ticket code/centre/CRM/PO number."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/commercial/register/summary",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Same role/actor and filter scope as GET /v1/commercial/register (paging excluded); returns KPI/ageing summary (accepted/PO-approved values, converted basis points, mismatch count/value, expiring-in-7-days count)."
     },
     {
       "method": "GET",
@@ -1086,6 +1094,14 @@
       "auth": "require_actor",
       "roles": [],
       "scope": "ticket view scope"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/quotations/{quotation_id}/releases",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "ticket view scope; parts releases linked to the quotation for the commercial detail page"
     },
     {
       "method": "POST",

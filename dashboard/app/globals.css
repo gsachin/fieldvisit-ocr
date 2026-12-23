@@ -2906,3 +2906,148 @@ a.stock-summary-card:hover,
     max-width: 320px;
   }
 }
+
+/* ---------- G12 commercial workspace ---------- */
+
+.commercial-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.commercial-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.commercial-kpi-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.commercial-kpi-value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.commercial-kpi-detail {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.commercial-filterbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.commercial-filter-search {
+  grid-column: span 2;
+}
+
+.commercial-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.commercial-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.filter-chip:hover {
+  border-color: var(--teal);
+}
+
+.commercial-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.commercial-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.commercial-register-row .queue-chev .inline-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  font-size: 18px;
+}
+
+.commercial-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.commercial-detail-table {
+  min-width: 760px;
+}
+
+.commercial-totals {
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .commercial-filter-search {
+    grid-column: auto;
+  }
+
+  .commercial-filterbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .commercial-register-row .queue-chev .inline-link {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .commercial-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

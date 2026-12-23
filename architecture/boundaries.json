@@ -650,6 +650,14 @@
         "infrastructure/auth"
       ],
       [
+        "app/(app)/commercial/quotations/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/commercial/quotations/[id]/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
         "app/(app)/equipment/review/actions.ts",
         "infrastructure/api"
       ],

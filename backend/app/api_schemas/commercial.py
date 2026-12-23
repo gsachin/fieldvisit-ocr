@@ -320,6 +320,30 @@ class CommercialRegisterList(BaseModel):
     next_cursor: str | None = None
 
 
+class CommercialRegisterSummaryOut(BaseModel):
+    """Scoped KPI/ageing summary for the commercial register filters (G12/MDA-121).
+
+    Counts and values cover every quotation matching the same role/filter scope
+    as the register list (paging excluded). ``converted_bp`` is accepted
+    quotations with an approved latest PO as basis points of accepted
+    quotations (10000 = 100%; null when no accepted quotations match).
+    ``expiring_7d_count`` counts issued/accepted quotations whose ``valid_until``
+    falls between today and today + 7 days inclusive.
+    """
+
+    quotation_count: int = 0
+    accepted_count: int = 0
+    accepted_value_paise: int = 0
+    po_approved_count: int = 0
+    po_approved_value_paise: int = 0
+    accepted_with_po_count: int = 0
+    converted_bp: int | None = None
+    mismatch_count: int = 0
+    mismatch_total_paise: int = 0
+    expiring_7d_count: int = 0
+    as_of_date: date
+
+
 # --- MOD-04 Slice C: configurable approvals, release reversal ---
 
 _THRESHOLD_TYPES = Literal[
