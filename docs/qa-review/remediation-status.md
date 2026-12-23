@@ -1,14 +1,14 @@
 # QA 564-bug remediation status
 
 **Generated:** 2026-12-24  
-**Baseline:** branch `manual-qa-fix`, HEAD `457cd9e` (Batch 13 / G06 cycle-count save & validation)  
+**Baseline:** branch `manual-qa-fix`, HEAD `bed757a` (Batch 14 / G06 cycle-count scan & accessibility)  
 **Sources:** synced QA review workbook (`QA_564_bug_TODO_review.dev-review.xlsx`), latest-per-ID verdicts in `review_results.jsonl`, and implementation evidence in `remediation-progress.md`.
 
 ## Summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 94 | P0 bug fixed and committed in a remediation batch (commit below). |
+| Fixed | 97 | P0 bug fixed and committed in a remediation batch (commit below). |
 | Fixed by shared root | 22 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
 | Partly fixed | 17 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
@@ -16,7 +16,7 @@
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
 | Open — P1 backlog | 110 | Confirmed/partly confirmed P1; not started in current waves. |
-| Open — P2 backlog | 178 | Confirmed/partly confirmed P2; not started in current waves. |
+| Open — P2 backlog | 175 | Confirmed/partly confirmed P2; not started in current waves. |
 | Open — P3 backlog | 30 | Confirmed/partly confirmed P3; not started in current waves. |
 | Open — verification backlog | 19 | Verification-row follow-up (Verification priority) confirmed/partly confirmed; not started. |
 | Closed — not a bug | 26 | Latest review verdict Not a bug; no code change required. |
@@ -39,6 +39,7 @@
 | 11 | `0dd250c` | P1 security & integrity batch | MDA-013, MDA-207, MDA-239, MDA-240, MDA-241, MDA-300, RM-058, MDA-111, MDA-259 |
 | 12 | `cd423d7` | G06 cycle-count lifecycle | IU-101, IU-105, IU-106, IU-108, IU-109, MDA-202, MDA-203, MDA-205, MDA-206, MDA-212, MDA-214, MDA-215, MDA-216, MDA-223, MDA-224, MDA-225, MDA-226, MDA-230, MDA-231, MDA-236, MDA-237, MDA-242, MDA-245 |
 | 13 | `457cd9e` | G06 cycle-count save & validation | MDA-227, MDA-243, MDA-244 |
+| 14 | `bed757a` | G06 cycle-count scan & accessibility | IU-107, MDA-228, MDA-229 |
 
 ## Priority breakdown
 
@@ -46,17 +47,17 @@
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 74 | 67 | 0 | 0 | 2 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | P1 | 153 | 15 | 9 | 14 | 0 | 0 | 0 | 5 | 110 | 0 | 0 | 0 | 0 |
-| P2 | 213 | 9 | 10 | 2 | 0 | 0 | 0 | 12 | 0 | 178 | 0 | 0 | 2 |
+| P2 | 213 | 12 | 10 | 2 | 0 | 0 | 0 | 12 | 0 | 175 | 0 | 0 | 2 |
 | P3 | 38 | 3 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 30 | 0 | 1 |
 | V | 45 | 0 | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 18 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | 94 | 22 | 17 | 2 | 0 | 5 | 61 | 110 | 178 | 30 | 19 | 26 |
+| **Total** | **564** | 97 | 22 | 17 | 2 | 0 | 5 | 61 | 110 | 175 | 30 | 19 | 26 |
 
 ## All issues by status
 
 Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (94)
+### Fixed (97)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
@@ -72,6 +73,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | IU-059 | 60 | P0 | G05 | `g05-build-form` | Gap: preview bug | Shared selected-location preview fix. | Batch 3 `587f21c` |
 | IU-101 | 102 | P1 | G06 | `g06-build-lifecycle` | New count preselects a location | Explicit location required (no first-location preselect); category not preset; review confirmation before start; tests added. | Batch 12 `cd423d7` |
 | IU-106 | 107 | P1 | G06 | `g06-build-lifecycle` | Recommendation: explicit location and review | Explicit location + Review before start panel (location/scope/mode/pre-flight line count) with required confirm-checkbox and disabled reason/aria. | Batch 12 `cd423d7` |
+| IU-107 | 108 | P2 | G06 | `g06-build-scan` | Recommendation: faster counting | New/Used lines grouped under one material wrapper with group header/line count; sticky toolbar/actions from Batch 6; grouping and 40-line scanner tests. | Batch 14 `bed757a` |
 | IU-108 | 109 | P2 | G06 | `g06-build-lifecycle` | Count filters and material search | List count-code search + created date range filters (backend/UI) and cursor-paged active materials beyond 200. | Batch 12 `cd423d7` |
 | MDA-013 | 157 | P1 | G07 | `None (no locations task)` | Duplicate Engineer kits per user | One active engineer kit per user enforced in service (`ENGINEER_KIT_ALREADY_EXISTS`) and partial unique index migration 0043; inactive historical kits allowed; tests added. | Batch 11 `0dd250c` |
 | MDA-016 | 160 | P0 | G10 | `g10-build-review` | Model review without nameplate photo | Nameplate thumbnail/link to /api/attachments/{id} or explicit No nameplate photo state; equipment-linked attachments readable by model review roles/creator (Batch 7). | Batch 7 `2ad14c2` |
@@ -132,6 +134,8 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-225 | 369 | P1 | G06 | `g06-build-lifecycle` | Result screen improvements | Auto-close vs approved close copy, timeline, Refresh status, metadata/audit/filtered pending link from Batch 11; tests. | Batch 12 `cd423d7` |
 | MDA-226 | 370 | P1 | G06 | `g06-build-lifecycle` | Setup copy and picker | Setup copy explains scope; selected chips/Remove; Select all visible/Clear; Enter exact barcode/part/code; picker error/retry; no-locations CTA; disabled reason/aria. | Batch 12 `cd423d7` |
 | MDA-227 | 371 | P2 | G06 | `g06-build-save` | Count input validation drift | Strict decimal counted-quantity parsing (rejects 1e3/0x10/1.23456, allows comma-grouped digits, preserves 0/blank/1,000,000); backend rejects >3 decimals instead of silent rounding; lib/component/backend tests. | Batch 13 `457cd9e` |
+| MDA-228 | 372 | P2 | G06 | `g06-build-scan` | Touch targets | 44px touch targets for count quantity input, scoped .btn controls (toolbar/dialog/line/picker) and material options; 360px clean-wrap visual measurement still pending authenticated browser. | Batch 14 `bed757a` |
+| MDA-229 | 373 | P2 | G06 | `g06-build-scan` | Count accessibility | Per-line polite live region announces saving/saved/error/status; cancel textarea aria-describedby linked to error banner id and cleared on edit; tests. | Batch 14 `bed757a` |
 | MDA-230 | 374 | P2 | G06 | `g06-build-lifecycle` | Cancel dialog wording | Cancel dialog Keep count open wording and reason/error cleared on close; draft uses same wording. | Batch 12 `cd423d7` |
 | MDA-231 | 375 | P2 | G06 | `g06-build-lifecycle` | Copy table (screenshot) | Five copy updates: blind label, Found 0/Skip line, another inventory user must approve, Snapshot updated/recount, closed automatically. | Batch 12 `cd423d7` |
 | MDA-232 | 376 | P0 | G06 | `g06-build-scan` | B-1 scanner loop | Duplicate scanner loop closed with MDA-210/MDA-217. | Batch 6 `57c195c` |
@@ -402,7 +406,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-084 | 553 | P1 | G13 | Confirmed | `g13-build-results` | P1 plan: paging and export note | Confirmed/partly confirmed; not started in current remediation waves. |
 | WA-003 | 557 | P1 | G08 | Confirmed | `g08-build-directory` | Centre counts and pagination | Confirmed/partly confirmed; not started in current remediation waves. |
 
-### Open — P2 backlog (178)
+### Open — P2 backlog (175)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -453,7 +457,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | IU-088 | 89 | P2 | G04 | Partly confirmed | `g04-build-records` | Cancelled ledger semantics | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-089 | 90 | P2 | G04 | Confirmed | `g04-build-records` | No timeline/audit for inventory_user | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-094 | 95 | P2 | G04 | Confirmed | `g04-build-records` | Read-only copy for master_data_admin | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-107 | 108 | P2 | G06 | Confirmed | `g06-build-scan` | Recommendation: faster counting | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-110 | 111 | P2 | G08 | Partly confirmed | `g08-build-directory` | Centre search (Inventory view) | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-111 | 112 | P2 | G08 | Confirmed | `g08-build-directory` | Trustworthy result count | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-113 | 114 | P2 | G08 | Confirmed | `g08-build-directory` | Centre table accessibility/mobile | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -517,8 +520,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-189 | 333 | P2 | G05 | Partly confirmed | `g05-build-form` | Priority list: P2 bundle | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-190 | 334 | P2 | G04 | Confirmed | `g04-build-records` | Transfer work queue | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-193 | 337 | P2 | G04 | Confirmed | `g04-build-wizard` | Dispatch review detail | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-228 | 372 | P2 | G06 | Partly confirmed | `g06-build-scan` | Touch targets | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-229 | 373 | P2 | G06 | Confirmed | `g06-build-scan` | Count accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-247 | 391 | P2 | G06 | Confirmed | `None` | B-16 reports cannot trace counts | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-250 | 394 | P2 | G06 | Partly confirmed | `g06-decisions` | Role: system_admin stuck counts | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-251 | 395 | P2 | G06 | Partly confirmed | `None` | Role: reporting_manager counts | Confirmed/partly confirmed; not started in current remediation waves. |
