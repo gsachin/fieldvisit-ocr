@@ -42,6 +42,10 @@ export interface CentreValues {
   phones?: string[];
   services?: string[];
   working_hours?: string | null;
+  gstin?: string | null;
+  pan?: string | null;
+  pan_masked?: string | null;
+  pan_present?: boolean | null;
   latitude?: number | null;
   longitude?: number | null;
 }
@@ -99,6 +103,18 @@ export interface ChangeRequest {
   duplicate_candidate_id?: string | null;
   duplicate_of_centre_id?: string | null;
   readiness?: ChangeRequestReadiness | null;
+  age_hours?: number | null;
+  evidence_count?: number;
+  submission_summary?: {
+    id: string;
+    message_id: string;
+    kind: string;
+    status: string;
+    received_at: string;
+    attachment_count: number;
+  } | null;
+  supersedes_request_id?: string | null;
+  superseded_by_request_id?: string | null;
 }
 
 export interface ChangeRequestList {

@@ -5,13 +5,14 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, String, and_, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, lazyload
 
 from app.api.errors import AppError, conflict, forbidden, not_found, validation_error
 from app.db.models import (
     Address,
+    Attachment,
     Centre,
     CentreChangeRequest,
     CentreContactVerification,
@@ -263,13 +264,79 @@ def _optional_uuid(value: Any) -> uuid.UUID | None:
     return None
 
 
-def serialize_request(request: CentreChangeRequest, db: Session | None = None) -> dict[str, Any]:
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def serialize_request(
+    request: CentreChangeRequest,
+    db: Session | None = None,
+    *,
+    prefetch: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    pre = prefetch or {}
     requester = db.get(User, request.requester_user_id) if db is not None else None
     reviewer = (
         db.get(User, request.reviewer_user_id)
         if db is not None and request.reviewer_user_id is not None
         else None
     )
+    submission = None
+    if request.submission_id is not None:
+        if "submissions" in pre:
+            submission = pre["submissions"].get(request.submission_id)
+        elif db is not None:
+            submission = db.get(Submission, request.submission_id)
+    if "evidence_counts" in pre:
+        evidence_count = int(pre["evidence_counts"].get(request.submission_id, 0))
+    elif db is not None and request.submission_id is not None:
+        evidence_count = int(
+            db.scalar(
+                select(func.count(Attachment.id)).where(
+                    Attachment.submission_id == request.submission_id
+                )
+            )
+            or 0
+        )
+    else:
+        evidence_count = 0
+    submission_summary = None
+    if submission is not None:
+        submission_summary = {
+            "id": submission.id,
+            "message_id": submission.message_id,
+            "kind": submission.kind.value
+            if hasattr(submission.kind, "value")
+            else str(submission.kind),
+            "status": submission.status.value
+            if hasattr(submission.status, "value")
+            else str(submission.status),
+            "received_at": submission.received_at,
+            "attachment_count": evidence_count,
+        }
+    if "superseded_by" in pre:
+        superseded_by = pre["superseded_by"].get(request.id)
+    elif db is not None:
+        superseded_by = db.scalar(
+            select(CentreChangeRequest.id)
+            .where(CentreChangeRequest.supersedes_request_id == request.id)
+            .order_by(
+                CentreChangeRequest.created_at.desc(),
+                CentreChangeRequest.id.desc(),
+            )
+            .limit(1)
+        )
+    else:
+        superseded_by = None
+    created_at = _as_utc(request.created_at)
+    age_hours = None
+    if created_at is not None:
+        age_hours = round(
+            max(0.0, (datetime.now(timezone.utc) - created_at).total_seconds() / 3600.0),
+            2,
+        )
     return {
         "id": request.id,
         "centre_id": request.centre_id,
@@ -292,6 +359,11 @@ def serialize_request(request: CentreChangeRequest, db: Session | None = None) -
         ),
         "duplicate_of_centre_id": getattr(request, "duplicate_of_centre_id", None),
         "readiness": None,
+        "age_hours": age_hours,
+        "evidence_count": evidence_count,
+        "submission_summary": submission_summary,
+        "supersedes_request_id": getattr(request, "supersedes_request_id", None),
+        "superseded_by_request_id": superseded_by,
     }
 
 
@@ -631,6 +703,100 @@ def change_request_readiness(
     }
 
 
+def _resolve_supersedes_request(
+    db: Session,
+    actor: User,
+    *,
+    kind: ChangeRequestKind,
+    centre_id: uuid.UUID | None,
+    proposed_centre_name: str | None,
+    explicit_id: uuid.UUID | None,
+) -> uuid.UUID | None:
+    """MDA-103: explicit or inferred link to the returned request replaced."""
+
+    if explicit_id is not None:
+        previous = db.get(CentreChangeRequest, explicit_id)
+        if previous is None:
+            raise validation_error(
+                "The returned request to replace was not found.",
+                fields=[
+                    {
+                        "field": "supersedes_request_id",
+                        "message": "Choose an existing returned request.",
+                    }
+                ],
+            )
+        if previous.status != ChangeRequestStatus.RETURNED:
+            raise validation_error(
+                "Only a returned request can be replaced by a resubmission.",
+                fields=[
+                    {
+                        "field": "supersedes_request_id",
+                        "message": "Choose a returned request.",
+                    }
+                ],
+            )
+        if previous.requester_user_id != actor.id:
+            raise forbidden(
+                "You can only resubmit your own returned request."
+            )
+        if previous.kind != kind:
+            raise validation_error(
+                "The resubmission type does not match the returned request.",
+                fields=[
+                    {
+                        "field": "supersedes_request_id",
+                        "message": "Choose a returned request of the same type.",
+                    }
+                ],
+            )
+        if (
+            kind == ChangeRequestKind.UPDATE
+            and centre_id is not None
+            and previous.centre_id is not None
+            and previous.centre_id != centre_id
+        ):
+            raise validation_error(
+                "The resubmission must be for the same centre as the returned request.",
+                fields=[
+                    {
+                        "field": "supersedes_request_id",
+                        "message": "The returned request belongs to another centre.",
+                    }
+                ],
+            )
+        return previous.id
+    stmt = (
+        select(CentreChangeRequest)
+        .where(
+            CentreChangeRequest.requester_user_id == actor.id,
+            CentreChangeRequest.kind == kind,
+            CentreChangeRequest.status == ChangeRequestStatus.RETURNED,
+        )
+        .order_by(
+            CentreChangeRequest.created_at.desc(),
+            CentreChangeRequest.id.desc(),
+        )
+    )
+    if kind == ChangeRequestKind.UPDATE:
+        if centre_id is None:
+            return None
+        stmt = stmt.where(CentreChangeRequest.centre_id == centre_id)
+        row = db.scalar(stmt.limit(1))
+        return row.id if row is not None else None
+    target_name = (proposed_centre_name or "").strip().casefold()
+    if not target_name:
+        return None
+    for row in db.scalars(stmt.limit(20)).all():
+        centre = (row.proposed_values or {}).get("centre") or {}
+        if (
+            str(centre.get("centre_name") or "").strip().casefold()
+            == target_name
+        ):
+            return row.id
+    return None
+
+
 def create_proposal(
     db: Session,
     payload: ProposalCreate,
@@ -667,6 +833,14 @@ def create_proposal(
     if missing:
         raise _mandatory_error(missing)
 
+    supersedes_id = _resolve_supersedes_request(
+        db,
+        actor,
+        kind=ChangeRequestKind.CREATE,
+        centre_id=None,
+        proposed_centre_name=proposed_centre.get("centre_name"),
+        explicit_id=payload.supersedes_request_id,
+    )
     request = CentreChangeRequest(
         kind=ChangeRequestKind.CREATE,
         proposed_values=proposed,
@@ -674,6 +848,7 @@ def create_proposal(
         requester_user_id=actor.id,
         submission_id=submission.id,
         status=ChangeRequestStatus.PENDING,
+        supersedes_request_id=supersedes_id,
     )
     db.add(request)
     submission.status = SubmissionStatus.PROPOSED
@@ -817,6 +992,14 @@ def create_update_request(
     if payload.address is not None:
         proposed["address"] = address_changes
 
+    supersedes_id = _resolve_supersedes_request(
+        db,
+        actor,
+        kind=ChangeRequestKind.UPDATE,
+        centre_id=centre.id,
+        proposed_centre_name=None,
+        explicit_id=payload.supersedes_request_id,
+    )
     request = CentreChangeRequest(
         centre_id=centre.id,
         kind=ChangeRequestKind.UPDATE,
@@ -825,6 +1008,7 @@ def create_update_request(
         reason=payload.reason,
         requester_user_id=actor.id,
         status=ChangeRequestStatus.PENDING,
+        supersedes_request_id=supersedes_id,
     )
     db.add(request)
     db.flush()
@@ -842,12 +1026,20 @@ def create_update_request(
     return request
 
 
+def _json_text(column, *path: str):
+    expression = column
+    for key in path:
+        expression = expression[key]
+    return expression.as_string()
+
+
 def _change_request_scope_filters(
     stmt,
     *,
     kind: str | None,
     centre_id: uuid.UUID | None,
     requester_phone: str | None,
+    q: str | None = None,
 ):
     if kind:
         stmt = stmt.where(CentreChangeRequest.kind == kind)
@@ -861,10 +1053,88 @@ def _change_request_scope_filters(
                 "Requester phone is not valid.",
                 fields=[{"field": "requester_phone", "message": str(exc)}],
             ) from exc
-        stmt = stmt.join(User, CentreChangeRequest.requester_user_id == User.id).where(
-            User.phone == normalized
+        stmt = stmt.where(
+            CentreChangeRequest.requester_user_id.in_(
+                select(User.id).where(User.phone == normalized)
+            )
         )
+    if q:
+        term = " ".join(q.split()).strip().casefold()
+        if term:
+            like_term = f"%{term}%"
+            user_match = select(User.id).where(
+                or_(
+                    func.lower(func.coalesce(User.name, "")).like(like_term),
+                    func.lower(func.coalesce(User.phone, "")).like(like_term),
+                )
+            )
+            json_fields = [
+                _json_text(CentreChangeRequest.proposed_values, "centre", "centre_name"),
+                _json_text(CentreChangeRequest.previous_values, "centre", "centre_name"),
+                _json_text(CentreChangeRequest.proposed_values, "changes", "centre_name"),
+                _json_text(CentreChangeRequest.proposed_values, "centre", "centre_code"),
+                _json_text(CentreChangeRequest.previous_values, "centre", "centre_code"),
+                _json_text(CentreChangeRequest.proposed_values, "changes", "centre_code"),
+                _json_text(CentreChangeRequest.proposed_values, "address", "district"),
+                _json_text(CentreChangeRequest.previous_values, "address", "district"),
+                _json_text(CentreChangeRequest.proposed_values, "address", "locality"),
+                _json_text(CentreChangeRequest.previous_values, "address", "locality"),
+            ]
+            conditions = [
+                func.lower(func.coalesce(expression, "")).like(like_term)
+                for expression in json_fields
+            ]
+            conditions.append(
+                func.lower(cast(CentreChangeRequest.id, String)).like(like_term)
+            )
+            conditions.append(CentreChangeRequest.requester_user_id.in_(user_match))
+            stmt = stmt.where(or_(*conditions))
     return stmt
+
+
+def _change_request_prefetch(
+    db: Session, page: list[CentreChangeRequest]
+) -> dict[str, Any]:
+    """Batch submission summaries, evidence counts and resubmission links."""
+
+    submission_ids = {
+        row.submission_id for row in page if row.submission_id is not None
+    }
+    submissions: dict[uuid.UUID, Submission] = {}
+    evidence_counts: dict[uuid.UUID, int] = {}
+    if submission_ids:
+        for submission in db.scalars(
+            select(Submission).where(Submission.id.in_(tuple(submission_ids)))
+        ).all():
+            submissions[submission.id] = submission
+        for submission_id, count in db.execute(
+            select(Attachment.submission_id, func.count(Attachment.id))
+            .where(Attachment.submission_id.in_(tuple(submission_ids)))
+            .group_by(Attachment.submission_id)
+        ).all():
+            evidence_counts[submission_id] = int(count)
+    request_ids = [row.id for row in page]
+    superseded_by: dict[uuid.UUID, uuid.UUID] = {}
+    if request_ids:
+        rows = db.execute(
+            select(
+                CentreChangeRequest.supersedes_request_id,
+                CentreChangeRequest.id,
+            )
+            .where(CentreChangeRequest.supersedes_request_id.in_(tuple(request_ids)))
+            .order_by(
+                CentreChangeRequest.created_at.desc(),
+                CentreChangeRequest.id.desc(),
+            )
+        ).all()
+        for previous_id, newer_id in rows:
+            if previous_id is not None and previous_id not in superseded_by:
+                superseded_by[previous_id] = newer_id
+    return {
+        "submissions": submissions,
+        "evidence_counts": evidence_counts,
+        "superseded_by": superseded_by,
+    }
 
 
 def list_change_requests(
@@ -874,35 +1144,63 @@ def list_change_requests(
     kind: str | None,
     centre_id: uuid.UUID | None,
     requester_phone: str | None,
+    q: str | None = None,
+    order: str | None = None,
     limit: int,
     cursor: str | None,
 ) -> tuple[list[dict[str, Any]], str | None]:
-    stmt = select(CentreChangeRequest).order_by(
-        CentreChangeRequest.created_at.desc(), CentreChangeRequest.id.desc()
+    oldest_first = order == "oldest" or (
+        order is None and status == ChangeRequestStatus.PENDING.value
     )
+    if oldest_first:
+        stmt = select(CentreChangeRequest).order_by(
+            CentreChangeRequest.created_at.asc(), CentreChangeRequest.id.asc()
+        )
+    else:
+        stmt = select(CentreChangeRequest).order_by(
+            CentreChangeRequest.created_at.desc(), CentreChangeRequest.id.desc()
+        )
     if status:
         stmt = stmt.where(CentreChangeRequest.status == status)
     stmt = _change_request_scope_filters(
-        stmt, kind=kind, centre_id=centre_id, requester_phone=requester_phone
+        stmt,
+        kind=kind,
+        centre_id=centre_id,
+        requester_phone=requester_phone,
+        q=q,
     )
     if cursor:
         created_at, row_id = _decode_cursor(cursor)
-        stmt = stmt.where(
-            or_(
-                CentreChangeRequest.created_at < created_at,
-                and_(
-                    CentreChangeRequest.created_at == created_at,
-                    CentreChangeRequest.id < row_id,
-                ),
+        if oldest_first:
+            stmt = stmt.where(
+                or_(
+                    CentreChangeRequest.created_at > created_at,
+                    and_(
+                        CentreChangeRequest.created_at == created_at,
+                        CentreChangeRequest.id > row_id,
+                    ),
+                )
             )
-        )
+        else:
+            stmt = stmt.where(
+                or_(
+                    CentreChangeRequest.created_at < created_at,
+                    and_(
+                        CentreChangeRequest.created_at == created_at,
+                        CentreChangeRequest.id < row_id,
+                    ),
+                )
+            )
     rows = db.scalars(stmt.limit(limit + 1)).all()
     has_more = len(rows) > limit
     page = rows[:limit]
     next_cursor = (
         _encode_cursor(page[-1].created_at, page[-1].id) if has_more and page else None
     )
-    return [serialize_request(row, db) for row in page], next_cursor
+    prefetch = _change_request_prefetch(db, page)
+    return [
+        serialize_request(row, db, prefetch=prefetch) for row in page
+    ], next_cursor
 
 
 def count_change_requests(
@@ -911,6 +1209,7 @@ def count_change_requests(
     kind: str | None,
     centre_id: uuid.UUID | None,
     requester_phone: str | None,
+    q: str | None = None,
 ) -> dict[str, int]:
     """G09 / MDA-073: scoped counts per status for the queue tabs."""
 
@@ -918,7 +1217,11 @@ def count_change_requests(
         CentreChangeRequest.status, func.count(CentreChangeRequest.id)
     ).select_from(CentreChangeRequest)
     stmt = _change_request_scope_filters(
-        stmt, kind=kind, centre_id=centre_id, requester_phone=requester_phone
+        stmt,
+        kind=kind,
+        centre_id=centre_id,
+        requester_phone=requester_phone,
+        q=q,
     )
     stmt = stmt.group_by(CentreChangeRequest.status)
     counts = {status.value: 0 for status in ChangeRequestStatus}

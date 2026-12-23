@@ -110,6 +110,36 @@ describe("BFF api actor forwarding (MW-13)", () => {
     });
   });
 
+  it("preserves backend request IDs and allowed actions on ApiError", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          code: "STALE_CHANGE_REQUEST",
+          detail: "This centre has changed since the request was created.",
+          request_id: "req-abc-123",
+          allowed_actions: ["view_centre", "create_update_request"],
+        }),
+        {
+          status: 409,
+          headers: {
+            "Content-Type": "application/problem+json",
+            "X-Request-ID": "req-abc-123",
+          },
+        },
+      ),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const api = await import("./api");
+    await expect(
+      api.apiPost("/v1/change-requests/r-1/decision", {}, "+919700000001"),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "STALE_CHANGE_REQUEST",
+      requestId: "req-abc-123",
+      allowedActions: ["view_centre", "create_update_request"],
+    });
+  });
+
   it("keeps structured problem extensions such as stale count details", async () => {
     const stale = {
       snapshot_at: "2026-12-01T10:00:00Z",

@@ -10,16 +10,19 @@ import { formatUnreadBadge, unreadBadgeLabel } from "@/lib/notifications";
 export function NavLinks({
   roles = [],
   pendingCount = null,
+  queuePendingCount = null,
   unreadCount = null,
 }: {
   roles?: string[];
   pendingCount?: number | null;
+  queuePendingCount?: number | null;
   unreadCount?: number | null;
 }) {
   const pathname = usePathname();
   const visible = visibleNavLinks(roles);
   const activeHref = activeNavHref(pathname, visible);
   const inventoryBadge = formatPendingBadge(pendingCount);
+  const queueBadge = formatPendingBadge(queuePendingCount);
   const notificationBadge = formatUnreadBadge(unreadCount);
   return (
     <nav className="nav" aria-label="Main">
@@ -28,13 +31,17 @@ export function NavLinks({
         const badge =
           link.href === "/inventory"
             ? inventoryBadge
-            : link.href === "/notifications"
-              ? notificationBadge
-              : "";
+            : link.href === "/queue"
+              ? queueBadge
+              : link.href === "/notifications"
+                ? notificationBadge
+                : "";
         const badgeLabel =
-          link.href === "/notifications"
-            ? unreadBadgeLabel(unreadCount)
-            : `${pendingCount} pending inventory movements`;
+          link.href === "/queue"
+            ? `${queuePendingCount} pending centre approvals`
+            : link.href === "/notifications"
+              ? unreadBadgeLabel(unreadCount)
+              : `${pendingCount} pending inventory movements`;
         return (
           <Link
             key={link.href}

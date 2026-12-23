@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: ede61e9dc190172a1cbd514bb6ffc53bb20cc82a3f57f0fc0300d7e32a064ced
+  x-anita-source-sha256: 3b7848172320502e37e727d052a948ec390c450a169b7e4d14e00561870b282f
 paths:
   /v1/address/resolve:
     post:
@@ -384,6 +384,24 @@ paths:
             type: string
           - type: 'null'
           title: Requester Phone
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: order
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 10
+            type: string
+          - type: 'null'
+          title: Order
       - in: query
         name: limit
         required: false
@@ -2020,6 +2038,12 @@ components:
           format: uuid
           title: Submission Id
           type: string
+        supersedes_request_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Supersedes Request Id
       required:
       - submission_id
       - centre
@@ -2047,6 +2071,11 @@ components:
       type: object
     ProposalOut:
       properties:
+        age_hours:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Age Hours
         centre_id:
           anyOf:
           - format: uuid
@@ -2080,6 +2109,10 @@ components:
             type: string
           - type: 'null'
           title: Duplicate Of Centre Id
+        evidence_count:
+          default: 0
+          title: Evidence Count
+          type: integer
         id:
           format: uuid
           title: Id
@@ -2140,6 +2173,22 @@ components:
             type: string
           - type: 'null'
           title: Submission Id
+        submission_summary:
+          anyOf:
+          - $ref: '#/components/schemas/SubmissionSummaryOut'
+          - type: 'null'
+        superseded_by_request_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Superseded By Request Id
+        supersedes_request_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Supersedes Request Id
       required:
       - id
       - kind
@@ -2292,6 +2341,38 @@ components:
           title: Requires Approval
       title: ServiceTypeUpdate
       type: object
+    SubmissionSummaryOut:
+      description: Safe, non-PII submission summary for queue rows (MDA-079/MDA-102).
+      properties:
+        attachment_count:
+          default: 0
+          title: Attachment Count
+          type: integer
+        id:
+          format: uuid
+          title: Id
+          type: string
+        kind:
+          title: Kind
+          type: string
+        message_id:
+          title: Message Id
+          type: string
+        received_at:
+          format: date-time
+          title: Received At
+          type: string
+        status:
+          title: Status
+          type: string
+      required:
+      - id
+      - message_id
+      - kind
+      - status
+      - received_at
+      title: SubmissionSummaryOut
+      type: object
     UpdateRequestCreate:
       additionalProperties: false
       properties:
@@ -2315,6 +2396,12 @@ components:
             type: string
           - type: 'null'
           title: Requested By Phone
+        supersedes_request_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Supersedes Request Id
       title: UpdateRequestCreate
       type: object
     ValidationError:

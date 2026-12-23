@@ -27,7 +27,7 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: ede61e9dc190172a1cbd514bb6ffc53bb20cc82a3f57f0fc0300d7e32a064ced
+  x-anita-source-sha256: 3b7848172320502e37e727d052a948ec390c450a169b7e4d14e00561870b282f
 paths:
   /v1/imports/dry-run:
     post:
@@ -446,7 +446,14 @@ paths:
       tags:
       - inventory
     post:
-      description: Create a draft count session for one active location/scope.
+      description: 'Create a draft count session for one active location/scope.
+
+
+        MDA-243: creation is idempotent on ``Idempotency-Key`` so a retry or
+
+        double-submit replays the original session instead of creating a second
+
+        count.'
       operationId: create_inventory_count_v1_inventory_counts_post
       requestBody:
         content:

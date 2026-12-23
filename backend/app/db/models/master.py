@@ -231,6 +231,13 @@ class CentreChangeRequest(TimestampMixin, Base):
         nullable=True,
         index=True,
     )
+    # MDA-103: returned request that this fresh request replaces/resubmits.
+    supersedes_request_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("centre_change_requests.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
 
 class EquipmentModel(TimestampMixin, Base):

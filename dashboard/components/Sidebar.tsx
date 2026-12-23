@@ -10,10 +10,12 @@ import { NavLinks } from "./NavLinks";
 export function Sidebar({
   session,
   pendingCount = null,
+  queuePendingCount = null,
   unreadCount = null,
 }: {
   session: Session;
   pendingCount?: number | null;
+  queuePendingCount?: number | null;
   unreadCount?: number | null;
 }) {
   return (
@@ -24,6 +26,7 @@ export function Sidebar({
       <NavLinks
         roles={session.roles}
         pendingCount={pendingCount}
+        queuePendingCount={queuePendingCount}
         unreadCount={unreadCount}
       />
       <div className="sidebar-user">

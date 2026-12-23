@@ -111,6 +111,10 @@ export class ApiError extends Error {
   fields: { field: string; message: string }[];
   /** Full problem+json body (structured extensions such as `stale`). */
   extra: Record<string, unknown>;
+  /** RM-020: backend problem request id (body `request_id` or X-Request-ID). */
+  requestId: string | null;
+  /** Backend `allowed_actions` recovery hints when present. */
+  allowedActions: string[];
 
   constructor(
     message: string,
@@ -118,6 +122,7 @@ export class ApiError extends Error {
     code = "API_ERROR",
     fields: { field: string; message: string }[] = [],
     extra: Record<string, unknown> = {},
+    requestId: string | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -125,6 +130,16 @@ export class ApiError extends Error {
     this.code = code;
     this.fields = fields;
     this.extra = extra;
+    this.requestId =
+      requestId ??
+      (typeof extra.request_id === "string" && extra.request_id
+        ? extra.request_id
+        : null);
+    this.allowedActions = Array.isArray(extra.allowed_actions)
+      ? extra.allowed_actions.filter(
+          (value): value is string => typeof value === "string",
+        )
+      : [];
   }
 }
 
@@ -177,12 +192,18 @@ async function toApiError(response: Response): Promise<ApiError> {
     };
     const code = body.code ?? "API_ERROR";
     const detail = body.detail ?? `Request failed with status ${response.status}.`;
+    const requestId =
+      response.headers.get("X-Request-ID") ??
+      response.headers.get("x-request-id") ??
+      (typeof body.request_id === "string" ? body.request_id : null);
+    if (requestId && !body.request_id) body.request_id = requestId;
     return new ApiError(
       friendlyErrorMessage(response.status, code, detail),
       response.status,
       code,
       Array.isArray(body.fields) ? body.fields : [],
       body as Record<string, unknown>,
+      requestId,
     );
   } catch {
     return new ApiError(

@@ -215,7 +215,7 @@ async function renderElement(element: ReactElement) {
 describe("G09 queue list page", () => {
   it("shows scoped tab counts, truthful header, returnTo links and cursor pager", async () => {
     mocks.apiGet.mockImplementation(async (path: string) => {
-      if (path === "/v1/change-requests?status=pending&limit=50") {
+      if (path === "/v1/change-requests?status=pending&order=oldest&limit=50") {
         return {
           items: [pendingCreate],
           next_cursor: "cursor-2",
@@ -243,14 +243,14 @@ describe("G09 queue list page", () => {
     ]);
     const row = container.querySelector("a.queue-row");
     expect(row?.getAttribute("href")).toContain(
-      `returnTo=${encodeURIComponent("/queue?status=pending")}`,
+      `returnTo=${encodeURIComponent("/queue?status=pending&order=oldest")}`,
     );
     const pagerLinks = Array.from(container.querySelectorAll(".ledger-pager a"));
     expect(
       pagerLinks.some(
         (link) =>
           link.getAttribute("href") ===
-          "/queue?status=pending&cursor=cursor-2",
+          "/queue?status=pending&order=oldest&cursor=cursor-2",
       ),
     ).toBe(true);
     expect(container.textContent).toContain("1 shown of 12");
@@ -259,7 +259,8 @@ describe("G09 queue list page", () => {
   it("shows Newest first when paging with a cursor", async () => {
     mocks.apiGet.mockImplementation(async (path: string) => {
       if (
-        path === "/v1/change-requests?status=approved&limit=50&cursor=cur-1"
+        path ===
+        "/v1/change-requests?status=approved&order=newest&cursor=cur-1&limit=50"
       ) {
         return {
           items: [previousApproved],
@@ -276,7 +277,9 @@ describe("G09 queue list page", () => {
     const links = Array.from(container.querySelectorAll(".ledger-pager a"));
     expect(
       links.some(
-        (link) => link.getAttribute("href") === "/queue?status=approved",
+        (link) =>
+          link.getAttribute("href") ===
+          "/queue?status=approved&order=newest",
       ),
     ).toBe(true);
   });
@@ -290,7 +293,7 @@ describe("G09 queue list page", () => {
       readiness: null,
     };
     mocks.apiGet.mockImplementation(async (path: string) => {
-      if (path === "/v1/change-requests?status=pending&limit=50") {
+      if (path === "/v1/change-requests?status=pending&order=oldest&limit=50") {
         return {
           items: [],
           next_cursor: null,
@@ -390,5 +393,209 @@ describe("G09 queue detail page", () => {
           "/audit?entity=centre&entity_id=centre-1",
       ),
     ).toBe(true);
+  });
+});
+
+describe("G09 queue P1 filters, row facts, empty states and detail context", () => {
+  it("forwards filters/order, shows chips and row facts including 48h cue", async () => {
+    const oldDate = new Date(Date.now() - 50 * 3600 * 1000).toISOString();
+    const agedUpdate: ChangeRequest = {
+      ...pendingUpdate,
+      created_at: oldDate,
+      age_hours: 50,
+      evidence_count: 2,
+      previous_values: {
+        centre: { centre_name: "Shree Diagnostics", centre_code: "SHREE-01" },
+        address: {},
+        centre_version: 1,
+      },
+      proposed_values: {
+        changes: {
+          centre_name: "Renamed Centre",
+          phones: ["+919876543210"],
+        },
+        address: { pin: "411002" },
+      },
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (
+        path ===
+        "/v1/change-requests?status=pending&order=oldest&kind=update&q=Shree&requester_phone=%2B919876543210&limit=50"
+      ) {
+        return {
+          items: [agedUpdate],
+          next_cursor: null,
+          counts: { pending: 1, approved: 0, returned: 0, rejected: 0 },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await QueuePage({
+      searchParams: Promise.resolve({
+        status: "pending",
+        kind: "update",
+        q: "Shree",
+        requester_phone: "+919876543210",
+      }),
+    })) as ReactElement;
+    await renderElement(element);
+    expect(container.textContent).toContain(
+      "Update: Shree Diagnostics (SHREE-01)",
+    );
+    expect(container.textContent).toContain("Phones");
+    expect(container.textContent).toContain("Centre name");
+    expect(container.textContent).toContain("Evidence: 2");
+    expect(container.textContent).toContain(">48h old");
+    expect(container.querySelector(".queue-age-old")).not.toBeNull();
+    const time = container.querySelector(".queue-age time") as HTMLTimeElement;
+    expect(time.getAttribute("title")).toContain("UTC:");
+    const chips = Array.from(
+      container.querySelectorAll(".queue-active-filters .filter-chip"),
+    ).map((chip) => chip.textContent?.trim());
+    expect(chips).toEqual([
+      "Type: Update ×",
+      "Search: Shree ×",
+      "Requester: +919876543210 ×",
+    ]);
+    const clear = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Clear all",
+    );
+    expect(clear?.getAttribute("href")).toBe("/queue?status=pending&order=oldest");
+  });
+
+  it("shows status-specific empty states without new-proposal copy on approved", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/change-requests?status=approved&order=newest&limit=50") {
+        return {
+          items: [],
+          next_cursor: null,
+          counts: { pending: 0, approved: 0, returned: 0, rejected: 0 },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await QueuePage({
+      searchParams: Promise.resolve({ status: "approved" }),
+    })) as ReactElement;
+    await renderElement(element);
+    expect(container.textContent).toContain("No approved requests yet");
+    expect(container.textContent).not.toContain("New centre proposals arrive here");
+    expect(container.textContent).not.toContain("waiting for a decision");
+    expect(container.textContent).toContain(
+      "Centre proposals and updates approved by reviewers.",
+    );
+    expect(
+      container.querySelector('nav[aria-label="Change request status"]'),
+    ).not.toBeNull();
+    expect(
+      Array.from(container.querySelectorAll("a")).some(
+        (anchor) => anchor.getAttribute("href") === "/queue?status=pending",
+      ),
+    ).toBe(true);
+  });
+
+  it("shows returned loop state, return note, decided-by and Received header", async () => {
+    const returnedRequest: ChangeRequest = {
+      ...previousApproved,
+      status: "returned",
+      reviewer_name: "Meera Joshi",
+      decision_comment: "Fix the working hours format.",
+      decided_at: "2026-12-04T10:00:00Z",
+      superseded_by_request_id: "44444444-4444-4444-8444-444444444444",
+      previous_values: {
+        centre: { centre_name: "Shree Diagnostics", centre_code: "SHREE-01" },
+        address: {},
+        centre_version: 1,
+      },
+      proposed_values: {
+        changes: { working_hours: "8 AM to 8 PM" },
+      },
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/change-requests?status=returned&order=newest&limit=50") {
+        return {
+          items: [returnedRequest],
+          next_cursor: null,
+          counts: { pending: 0, approved: 0, returned: 1, rejected: 0 },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await QueuePage({
+      searchParams: Promise.resolve({ status: "returned" }),
+    })) as ReactElement;
+    await renderElement(element);
+    expect(container.querySelector(".queue-head")?.textContent).toContain(
+      "Received",
+    );
+    expect(container.textContent).toContain("New proposal received");
+    expect(container.textContent).toContain("Return note: Fix the working hours format.");
+    expect(container.textContent).toContain("Decided by Meera Joshi");
+    const related = Array.from(container.querySelectorAll(".queue-row-related a"));
+    expect(
+      related.some((link) =>
+        link.getAttribute("href")?.startsWith("/queue/44444444-4444-4444-8444-444444444444"),
+      ),
+    ).toBe(true);
+  });
+
+  it("identifies pending updates, links the centre and shows tax/mandatory labels", async () => {
+    const updateWithTax: ChangeRequest = {
+      ...pendingUpdate,
+      previous_values: {
+        centre: {
+          centre_name: "Shree Diagnostics",
+          centre_code: "SHREE-01",
+          gstin: "GSTIN-MASKED-27",
+          pan_masked: "ABCDE****F",
+          pan_present: true,
+        },
+        address: {},
+        centre_version: 1,
+      },
+      proposed_values: {
+        changes: {
+          gstin: "GSTIN-MASKED-27",
+          pan_masked: "ABCDE****F",
+          pan_present: true,
+          centre_name: "Renamed Centre",
+        },
+        address: { district: "Pune", pin: "411001" },
+      },
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === `/v1/change-requests/${REQ_UPDATE_ID}`) return updateWithTax;
+      if (path === "/v1/centres/centre-1") return centreRecord;
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return { items: [], next_cursor: null, counts: {} };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    mocks.apiPost.mockResolvedValue({ threshold: 0.55, candidates: [] });
+    const element = (await RequestPage({
+      params: Promise.resolve({ id: REQ_UPDATE_ID }),
+      searchParams: Promise.resolve({}),
+    })) as ReactElement;
+    await renderElement(element);
+    expect(container.querySelector(".page-title")?.textContent).toBe(
+      "Update: Shree Diagnostics (SHREE-01)",
+    );
+    expect(
+      Array.from(container.querySelectorAll("a")).some(
+        (anchor) => anchor.getAttribute("href") === "/centres/centre-1",
+      ),
+    ).toBe(true);
+    expect(container.textContent).toContain("District");
+    expect(container.textContent).toContain("Pune");
+    expect(container.textContent).toContain("GSTIN");
+    expect(container.textContent).toContain("PAN (masked)");
+    expect(container.textContent).toContain("ABCDE****F");
+    expect(container.textContent).toContain(
+      "No other close matches in the approved master for this update.",
+    );
+    expect(container.textContent).not.toContain("This looks like a new centre.");
+    expect(
+      container.querySelector(".queue-panel-evidence"),
+    ).not.toBeNull();
   });
 });

@@ -8586,6 +8586,18 @@
             "format": "uuid",
             "title": "Submission Id",
             "type": "string"
+          },
+          "supersedes_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Request Id"
           }
         },
         "required": [
@@ -8631,6 +8643,17 @@
       },
       "ProposalOut": {
         "properties": {
+          "age_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Hours"
+          },
           "centre_id": {
             "anyOf": [
               {
@@ -8694,6 +8717,11 @@
               }
             ],
             "title": "Duplicate Of Centre Id"
+          },
+          "evidence_count": {
+            "default": 0,
+            "title": "Evidence Count",
+            "type": "integer"
           },
           "id": {
             "format": "uuid",
@@ -8807,6 +8835,40 @@
               }
             ],
             "title": "Submission Id"
+          },
+          "submission_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubmissionSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "superseded_by_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By Request Id"
+          },
+          "supersedes_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Request Id"
           }
         },
         "required": [
@@ -12527,6 +12589,47 @@
         "title": "SubmissionPatch",
         "type": "object"
       },
+      "SubmissionSummaryOut": {
+        "description": "Safe, non-PII submission summary for queue rows (MDA-079/MDA-102).",
+        "properties": {
+          "attachment_count": {
+            "default": 0,
+            "title": "Attachment Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "kind",
+          "status",
+          "received_at"
+        ],
+        "title": "SubmissionSummaryOut",
+        "type": "object"
+      },
       "SupplierReceiptCreate": {
         "additionalProperties": false,
         "description": "MW-18/DEC-01: direct-post supplier receipt / GRN (received type).",
@@ -13533,6 +13636,18 @@
               }
             ],
             "title": "Requested By Phone"
+          },
+          "supersedes_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Request Id"
           }
         },
         "title": "UpdateRequestCreate",
@@ -16274,6 +16389,40 @@
           },
           {
             "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -18525,7 +18674,7 @@
         ]
       },
       "post": {
-        "description": "Create a draft count session for one active location/scope.",
+        "description": "Create a draft count session for one active location/scope.\n\nMDA-243: creation is idempotent on ``Idempotency-Key`` so a retry or\ndouble-submit replays the original session instead of creating a second\ncount.",
         "operationId": "create_inventory_count_v1_inventory_counts_post",
         "requestBody": {
           "content": {

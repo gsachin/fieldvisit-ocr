@@ -59,6 +59,16 @@ export async function decideAction(
       code: "VALIDATION_FAILED",
     };
   }
+  if (comment.length > 2000) {
+    return {
+      ...INITIAL_DECISION_STATE,
+      error: "Reviewer note must be 2000 characters or fewer.",
+      fieldErrors: {
+        comment: "Reviewer note must be 2000 characters or fewer.",
+      },
+      code: "VALIDATION_FAILED",
+    };
+  }
   if (
     ["link_duplicate", "reject_duplicate"].includes(decisionRaw) &&
     !duplicateCentreId
@@ -95,25 +105,54 @@ export async function decideAction(
     );
   } catch (error) {
     if (error instanceof ApiError) {
-      const message =
-        error.code === "INVALID_STATE_TRANSITION"
-          ? "This request has already been decided."
-          : error.code === "DUPLICATE_MATCH_UNACKNOWLEDGED"
-            ? "Possible duplicate centre(s) were found. Link to an existing centre, reject as a duplicate, or confirm this is a new centre."
-            : error.code === "FORBIDDEN"
-              ? "Your role cannot decide this request."
-              : error.code === "VALIDATION_FAILED"
-                ? error.message
-                : error.message || "The decision could not be saved.";
+      const fieldErrors: Record<string, string> = {};
+      for (const field of error.fields ?? []) {
+        const key = field.field.split(".").pop() ?? field.field;
+        fieldErrors[key] = field.message;
+      }
+      const missingFields = (error.fields ?? [])
+        .map((field) => field.field)
+        .filter(Boolean);
+      let message: string;
+      if (error.code === "INVALID_STATE_TRANSITION") {
+        message = "This request has already been decided.";
+      } else if (error.code === "DUPLICATE_MATCH_UNACKNOWLEDGED") {
+        message =
+          "Possible duplicate centre(s) were found. Link to an existing centre, reject as a duplicate, or confirm this is a new centre.";
+      } else if (error.code === "FORBIDDEN") {
+        message = "Your role cannot decide this request.";
+      } else if (error.code === "STALE_CHANGE_REQUEST") {
+        message =
+          "This centre has changed since the request was created. The decision was not saved; the request is still pending. Review the current centre record and return the request for correction.";
+      } else if (
+        error.code === "MANDATORY_FIELDS_MISSING" &&
+        missingFields.length > 0
+      ) {
+        message = `Mandatory fields are still missing: ${missingFields.join(
+          ", ",
+        )}. The decision was not saved; the request is still pending.`;
+      } else if (error.code === "VALIDATION_FAILED") {
+        message = `${error.message} The decision was not saved; the request is still pending.`;
+      } else {
+        const base =
+          error.message || "The decision could not be saved.";
+        message = base.includes("still pending")
+          ? base
+          : `${base} The decision was not saved; the request is still pending.`;
+      }
       return {
         ...INITIAL_DECISION_STATE,
         error: message,
+        fieldErrors,
         code: error.code,
+        requestId: error.requestId,
+        allowedActions: error.allowedActions,
       };
     }
     return {
       ...INITIAL_DECISION_STATE,
-      error: "The decision could not be saved.",
+      error:
+        "The decision was not saved; the request is still pending. Check your connection and try again.",
       code: "UNKNOWN",
     };
   }

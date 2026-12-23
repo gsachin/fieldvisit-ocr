@@ -634,3 +634,252 @@ def test_duplicate_resolution_link_reject_and_acknowledged_approve(
         # Existing centre + the one new centre from the acknowledged approve;
         # link/reject-as-duplicate created no centre or address.
         assert addresses == 2
+
+
+def test_queue_list_search_order_age_evidence_and_submission_summary(
+    client,
+    headers,
+    register_user,
+    grant_role,
+    make_submission,
+    extract_submission,
+    make_proposal,
+):
+    """MDA-079/MDA-080/MDA-081/MDA-102/RM-010: filters, search, oldest-first,
+    row facts and safe submission summary."""
+    from tests.image_fixtures import image_bytes
+
+    _seed_admin_and_field(client, register_user, grant_role)
+    register_user(phone=OTHER_PHONE, name="Other Field", key="g09-reg-other")
+    admin = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+
+    first_submission = make_submission(
+        message_id="g09-filter-1", key="g09-filter-sub-1"
+    )
+    extract_submission(
+        first_submission["id"], key="g09-filter-ext-1"
+    )
+    attached = client.post(
+        f"/v1/submissions/{first_submission['id']}/attachments",
+        data={"kind": "centre_photo"},
+        files={"file": ("photo.jpg", image_bytes("JPEG"), "image/jpeg")},
+        headers={
+            **headers,
+            "X-Actor-Phone": FIELD_PHONE,
+            "Idempotency-Key": "g09-filter-att-1",
+        },
+    )
+    assert attached.status_code == 201, attached.text
+
+    first = make_proposal(
+        first_submission["id"],
+        key="g09-filter-p1",
+        centre={
+            "centre_name": "Zeta Diagnostics",
+            "phones": ["+919876543210"],
+            "centre_code": "ZETA-01",
+        },
+        address={
+            "line1": "1 Hill Road",
+            "line2": None,
+            "locality": "College Road",
+            "district": "Nashik",
+            "state": "Maharashtra",
+            "pin": "422001",
+            "post_office": "Nashik",
+            "post_office_name": "Nashik",
+        },
+    )
+    second = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        suffix="filter-2",
+        centre={
+            "centre_name": "Alpha Diagnostics",
+            "phones": ["+919876543210"],
+            "centre_code": "ALPHA-01",
+        },
+    )
+    third = _submission_with_proposal(
+        client,
+        make_submission,
+        extract_submission,
+        make_proposal,
+        phone=OTHER_PHONE,
+        suffix="filter-other",
+        centre={
+            "centre_name": "Omega Diagnostics",
+            "phones": ["+919876543210"],
+            "centre_code": "OMEGA-01",
+        },
+    )
+
+    default_page = client.get(
+        "/v1/change-requests?status=pending&limit=50", headers=admin
+    )
+    assert default_page.status_code == 200, default_page.text
+    default_body = default_page.json()
+    assert [item["id"] for item in default_body["items"]] == [
+        first["id"],
+        second["id"],
+        third["id"],
+    ]
+    first_row = default_body["items"][0]
+    assert first_row["age_hours"] is not None
+    assert first_row["age_hours"] >= 0
+    assert first_row["evidence_count"] == 1
+    summary = first_row["submission_summary"]
+    assert summary["id"] == first_submission["id"]
+    assert summary["message_id"] == "g09-filter-1"
+    assert summary["attachment_count"] == 1
+    assert "sender_phone" not in summary
+
+    newest = client.get(
+        "/v1/change-requests?status=pending&order=newest&limit=50",
+        headers=admin,
+    )
+    assert [item["id"] for item in newest.json()["items"]] == [
+        third["id"],
+        second["id"],
+        first["id"],
+    ]
+    bad_order = client.get(
+        "/v1/change-requests?order=sideways", headers=admin
+    )
+    assert bad_order.status_code == 422, bad_order.text
+    assert bad_order.json()["code"] == "VALIDATION_FAILED"
+
+    by_name = client.get(
+        "/v1/change-requests?status=pending&q=alpha", headers=admin
+    )
+    assert by_name.status_code == 200, by_name.text
+    assert [item["id"] for item in by_name.json()["items"]] == [second["id"]]
+    assert by_name.json()["counts"]["pending"] == 1
+
+    by_code = client.get(
+        "/v1/change-requests?status=pending&q=ZETA-01", headers=admin
+    )
+    assert [item["id"] for item in by_code.json()["items"]] == [first["id"]]
+
+    by_district = client.get(
+        "/v1/change-requests?status=pending&q=nashik", headers=admin
+    )
+    assert [item["id"] for item in by_district.json()["items"]] == [first["id"]]
+
+    by_requester = client.get(
+        "/v1/change-requests?status=pending&q=other%20field", headers=admin
+    )
+    assert [item["id"] for item in by_requester.json()["items"]] == [third["id"]]
+
+    by_id = client.get(
+        f"/v1/change-requests?status=pending&q={second['id'][:8]}",
+        headers=admin,
+    )
+    assert [item["id"] for item in by_id.json()["items"]] == [second["id"]]
+
+    kind_filtered = client.get(
+        "/v1/change-requests?status=pending&kind=update", headers=admin
+    )
+    assert kind_filtered.status_code == 200
+    assert kind_filtered.json()["items"] == []
+
+
+def test_returned_resubmission_links_supersedes_and_superseded_by(
+    client,
+    headers,
+    approved_centre,
+    register_user,
+    make_submission,
+    extract_submission,
+    make_proposal,
+    grant_role,
+):
+    """MDA-103: returned request pairs with its corrected resubmission."""
+    admin = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    centre_id = approved_centre["id"]
+
+    def create_update(name: str, key: str, *, extra: dict | None = None):
+        return client.post(
+            f"/v1/centres/{centre_id}/change-requests",
+            json={
+                "requested_by_phone": FIELD_PHONE,
+                "changes": {"working_hours": name},
+                "reason": "Correction round.",
+                **(extra or {}),
+            },
+            headers={
+                **headers,
+                "X-Actor-Phone": FIELD_PHONE,
+                "Idempotency-Key": key,
+            },
+        )
+
+    first = create_update("9 AM to 5 PM", "g09-loop-1")
+    assert first.status_code == 201, first.text
+    returned = _decide(
+        client,
+        headers,
+        first.json()["id"],
+        key="g09-loop-return-1",
+        decision="return",
+        comment="Please fix the working hours format.",
+    )
+    assert returned.status_code == 200, returned.text
+
+    second = create_update("9 AM to 6 PM", "g09-loop-2")
+    assert second.status_code == 201, second.text
+    assert second.json()["supersedes_request_id"] == first.json()["id"]
+
+    first_detail = client.get(
+        f"/v1/change-requests/{first.json()['id']}", headers=admin
+    )
+    assert first_detail.status_code == 200
+    assert first_detail.json()["superseded_by_request_id"] == second.json()["id"]
+    assert (
+        first_detail.json()["decision_comment"]
+        == "Please fix the working hours format."
+    )
+    second_detail = client.get(
+        f"/v1/change-requests/{second.json()['id']}", headers=admin
+    )
+    assert second_detail.json()["supersedes_request_id"] == first.json()["id"]
+
+    returned_list = client.get(
+        "/v1/change-requests?status=returned", headers=admin
+    )
+    assert returned_list.status_code == 200
+    returned_row = next(
+        item
+        for item in returned_list.json()["items"]
+        if item["id"] == first.json()["id"]
+    )
+    assert returned_row["superseded_by_request_id"] == second.json()["id"]
+
+    # Explicit link to an already-approved request is rejected.
+    approved_target = create_update("10 AM to 5 PM", "g09-loop-3")
+    assert approved_target.status_code == 201
+    approved = _decide(
+        client,
+        headers,
+        approved_target.json()["id"],
+        key="g09-loop-approve",
+        decision="approve",
+        comment="Approved.",
+    )
+    assert approved.status_code == 200
+    bad_link = create_update(
+        "10 AM to 6 PM",
+        "g09-loop-4",
+        extra={"supersedes_request_id": first.json()["id"]},
+    )
+    # first is still returned -> explicit link allowed; use an approved id instead.
+    assert bad_link.status_code == 201
+    bad_approved = create_update(
+        "10 AM to 7 PM",
+        "g09-loop-5",
+        extra={"supersedes_request_id": approved_target.json()["id"]},
+    )
+    assert bad_approved.status_code == 422, bad_approved.text
+    assert bad_approved.json()["fields"][0]["field"] == "supersedes_request_id"

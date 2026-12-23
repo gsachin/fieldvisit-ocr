@@ -41,6 +41,8 @@ def list_change_requests(
     kind: str | None = Query(default=None, max_length=20),
     centre_id: uuid.UUID | None = Query(default=None),
     requester_phone: str | None = Query(default=None, max_length=24),
+    q: str | None = Query(default=None, max_length=200),
+    order: str | None = Query(default=None, max_length=10),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
 ):
@@ -52,6 +54,11 @@ def list_change_requests(
             "Unknown change-request filter.",
             fields=[{"field": "status", "message": "Check the status and kind filters."}],
         ) from exc
+    if order is not None and order not in {"oldest", "newest"}:
+        raise validation_error(
+            "Unknown change-request sort order.",
+            fields=[{"field": "order", "message": "Use oldest or newest."}],
+        )
 
     # A field user may only see their own proposals. An approver may filter
     # by any requester; service/workload callers act as their resolved actor.
@@ -66,6 +73,8 @@ def list_change_requests(
         kind=kind_value,
         centre_id=centre_id,
         requester_phone=effective_requester,
+        q=q,
+        order=order,
         limit=limit,
         cursor=cursor,
     )
@@ -74,6 +83,7 @@ def list_change_requests(
         kind=kind_value,
         centre_id=centre_id,
         requester_phone=effective_requester,
+        q=q,
     )
     return {"items": items, "next_cursor": next_cursor, "counts": counts}
 

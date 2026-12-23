@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -8,6 +9,7 @@ import type { ReadinessDuplicate } from "@/domain/types";
 import { INITIAL_DECISION_STATE } from "@/lib/queue";
 
 type ConfirmDecision =
+  | "approve"
   | "return"
   | "reject"
   | "link_duplicate"
@@ -17,6 +19,12 @@ const CONFIRM_COPY: Record<
   ConfirmDecision,
   { title: string; body: string; confirm: string; buttonClass: string }
 > = {
+  approve: {
+    title: "Approve this request?",
+    body: "Approving creates or updates the centre master record and records your reviewer note. This decision is final for this request.",
+    confirm: "Confirm approval",
+    buttonClass: "btn btn-primary",
+  },
   return: {
     title: "Return for correction?",
     body: "The request is marked returned and the requester must submit a fresh request. Returned requests cannot be decided again.",
@@ -42,31 +50,6 @@ const CONFIRM_COPY: Record<
     buttonClass: "btn btn-danger",
   },
 };
-
-function SubmitButton({
-  value,
-  label,
-  className,
-  disabled = false,
-}: {
-  value: string;
-  label: string;
-  className: string;
-  disabled?: boolean;
-}) {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      name="decision"
-      value={value}
-      className={className}
-      disabled={pending || disabled}
-    >
-      {pending ? "Saving…" : label}
-    </button>
-  );
-}
 
 function TriggerButton({
   label,
@@ -117,6 +100,7 @@ function ConfirmSubmitButton({
 
 export function DecisionForm({
   requestId,
+  centreId = null,
   returnTo,
   approveBlocked = false,
   blockers = [],
@@ -124,6 +108,7 @@ export function DecisionForm({
   flaggedDuplicateId = null,
 }: {
   requestId: string;
+  centreId?: string | null;
   returnTo: string;
   approveBlocked?: boolean;
   blockers?: string[];
@@ -169,6 +154,14 @@ export function DecisionForm({
   const approveDisabled =
     approveBlocked || (hasDuplicateWarning && !acknowledged);
   const commentError = localError ?? state.fieldErrors.comment ?? null;
+  const otherFieldErrors = Object.entries(state.fieldErrors).filter(
+    ([field]) => field !== "comment",
+  );
+  const showCentreRecovery =
+    Boolean(centreId) &&
+    (state.code === "STALE_CHANGE_REQUEST" ||
+      state.code === "CENTRE_CODE_EXISTS" ||
+      Boolean(state.allowedActions?.includes("view_centre")));
 
   useEffect(() => {
     if (!pendingConfirm) return;
@@ -186,6 +179,11 @@ export function DecisionForm({
   }, [state.error]);
 
   function requestConfirm(decision: ConfirmDecision) {
+    if (comment.length > 2000) {
+      setLocalError("Reviewer note must be 2000 characters or fewer.");
+      noteRef.current?.focus();
+      return;
+    }
     if (
       ["return", "reject", "reject_duplicate"].includes(decision) &&
       !comment.trim()
@@ -207,6 +205,9 @@ export function DecisionForm({
       setLocalError("Choose the existing centre this request duplicates.");
       return;
     }
+    if (decision === "approve" && approveDisabled) {
+      return;
+    }
     setLocalError(null);
     setPendingConfirm(decision);
   }
@@ -225,17 +226,49 @@ export function DecisionForm({
 
       {state.error ? (
         <div className="banner banner-error" role="alert">
-          {state.error}
+          <span>{state.error}</span>
+          {state.requestId ? (
+            <span className="field-hint queue-error-ref">
+              Reference: <code>{state.requestId}</code>
+            </span>
+          ) : null}
+          {otherFieldErrors.length > 0 ? (
+            <ul className="plain-list queue-field-errors">
+              {otherFieldErrors.map(([field, message]) => (
+                <li key={field}>
+                  <strong>{field}</strong>: {message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {showCentreRecovery ? (
+            <span className="queue-error-recovery">
+              <Link
+                className="inline-link"
+                href={`/centres/${centreId}`}
+              >
+                Open current centre record
+              </Link>{" "}
+              — return this request for correction so the requester can submit
+              a fresh request.
+            </span>
+          ) : null}
         </div>
       ) : null}
 
       <div className="field">
-        <label htmlFor="comment">Reviewer note</label>
+        <label htmlFor="comment">
+          Reviewer note{" "}
+          <span className="muted">
+            (required for return, reject or reject as duplicate)
+          </span>
+        </label>
         <textarea
           ref={noteRef}
           id="comment"
           name="comment"
           rows={4}
+          maxLength={2000}
           value={comment}
           onChange={(event) => {
             setComment(event.target.value);
@@ -243,6 +276,7 @@ export function DecisionForm({
           }}
           placeholder="What did you check against the evidence?"
           aria-invalid={Boolean(commentError)}
+          aria-required={true}
           aria-describedby={
             commentError ? "comment-error comment-hint" : "comment-hint"
           }
@@ -253,8 +287,9 @@ export function DecisionForm({
           </span>
         ) : null}
         <span className="field-hint" id="comment-hint">
-          A note is required when returning, rejecting, or rejecting as a
-          duplicate.
+          Required when returning, rejecting or rejecting as a duplicate;
+          optional for approval. Maximum 2000 characters ({comment.length}
+          /2000).
         </span>
       </div>
 
@@ -311,10 +346,10 @@ export function DecisionForm({
       ) : null}
 
       <div className="decision-actions">
-        <SubmitButton
-          value="approve"
+        <TriggerButton
           label="Approve"
           className="btn btn-primary"
+          onClick={() => requestConfirm("approve")}
           disabled={approveDisabled}
         />
         <TriggerButton

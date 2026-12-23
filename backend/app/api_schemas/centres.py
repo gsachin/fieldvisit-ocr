@@ -100,6 +100,8 @@ class ProposalCreate(BaseModel):
     location: ProposalLocation | None = None
     duplicate_candidate_id: UUID | None = None
     reason: str | None = Field(default=None, max_length=2000)
+    # MDA-103: returned request being resubmitted (optional; inferred when clear).
+    supersedes_request_id: UUID | None = None
 
 
 class UpdateRequestCreate(BaseModel):
@@ -109,6 +111,7 @@ class UpdateRequestCreate(BaseModel):
     changes: dict[str, Any] = Field(default_factory=dict)
     address: CentreAddressUpdate | None = None
     reason: str | None = Field(default=None, max_length=2000)
+    supersedes_request_id: UUID | None = None
 
 
 class ReadinessCheckOut(BaseModel):
@@ -136,6 +139,17 @@ class ChangeRequestReadinessOut(BaseModel):
     expected_centre_version: int | None = None
 
 
+class SubmissionSummaryOut(BaseModel):
+    """Safe, non-PII submission summary for queue rows (MDA-079/MDA-102)."""
+
+    id: UUID
+    message_id: str
+    kind: str
+    status: str
+    received_at: datetime
+    attachment_count: int = 0
+
+
 class ProposalOut(BaseModel):
     id: UUID
     centre_id: UUID | None = None
@@ -158,6 +172,12 @@ class ProposalOut(BaseModel):
     duplicate_of_centre_id: UUID | None = None
     # G09 / MDA-078/090/097: populated on the pending request detail.
     readiness: ChangeRequestReadinessOut | None = None
+    # G09 P1 batch: row facts, ageing, tax/diff and returned-loop context.
+    age_hours: float | None = None
+    evidence_count: int = 0
+    submission_summary: SubmissionSummaryOut | None = None
+    supersedes_request_id: UUID | None = None
+    superseded_by_request_id: UUID | None = None
 
 
 class CentreAddressOut(BaseModel):

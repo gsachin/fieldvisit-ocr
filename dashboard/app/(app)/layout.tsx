@@ -2,6 +2,7 @@ import { Sidebar } from "@/components/Sidebar";
 import type { NotificationUnreadCount, PendingSummary } from "@/domain/types";
 import { apiGet } from "@/infrastructure/api";
 import {
+  APPROVER_ROLES,
   INVENTORY_ROLES,
   hasRole,
   requireSession,
@@ -16,7 +17,7 @@ export default async function AppLayout({
   // MW-01.3: nav pending badge uses the SQL-counted summary (best-effort;
   // pages still work if the summary call fails). MW-16 adds the per-user
   // unread notification count as a separate badge.
-  const [pendingSummary, unreadSummary] = await Promise.all([
+  const [pendingSummary, queuePendingCount, unreadSummary] = await Promise.all([
     (async (): Promise<PendingSummary | null> => {
       if (!hasRole(session, INVENTORY_ROLES)) return null;
       try {
@@ -24,6 +25,20 @@ export default async function AppLayout({
           "/v1/inventory/pending-summary",
           session.phone,
         );
+      } catch {
+        return null;
+      }
+    })(),
+    (async (): Promise<number | null> => {
+      if (!hasRole(session, APPROVER_ROLES)) return null;
+      try {
+        const page = await apiGet<{ counts?: Record<string, number> }>(
+          "/v1/change-requests?status=pending&limit=1",
+          session.phone,
+        );
+        return typeof page.counts?.pending === "number"
+          ? page.counts.pending
+          : null;
       } catch {
         return null;
       }
@@ -47,6 +62,7 @@ export default async function AppLayout({
       <Sidebar
         session={session}
         pendingCount={pendingCount}
+        queuePendingCount={queuePendingCount}
         unreadCount={unreadCount}
       />
       <main className="workspace">{children}</main>

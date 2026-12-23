@@ -1,5 +1,8 @@
 import type { AddressValues, CentreValues, ChangeRequest } from "../domain/types";
 
+// RM-012 / BRD 2.1: all dashboard timestamps display in IST regardless of
+// browser/server timezone; callers can expose the UTC instant via
+// utcTimestampTitle() on hover/detail.
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
@@ -7,7 +10,45 @@ export function formatDateTime(value: string | null | undefined): string {
   return new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "Asia/Kolkata",
   }).format(date);
+}
+
+export function formatUtcDateTime(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+export function utcTimestampTitle(
+  value: string | null | undefined,
+): string | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return `UTC: ${date.toISOString()}`;
+}
+
+export function requestCentreCode(request: ChangeRequest): string | null {
+  if (request.kind === "create") {
+    return request.proposed_values.centre?.centre_code ?? null;
+  }
+  return (
+    request.previous_values?.centre?.centre_code ??
+    request.proposed_values.changes?.centre_code ??
+    null
+  );
+}
+
+/** RM-001: update requests are identified as "Update: Name (CODE)". */
+export function requestCentreHeading(request: ChangeRequest): string {
+  const name = requestCentreName(request);
+  const code = requestCentreCode(request);
+  const suffix = code ? ` (${code})` : "";
+  if (request.kind === "update") return `Update: ${name}${suffix}`;
+  if (request.kind === "create") return `${kindLabel(request.kind)}: ${name}${suffix}`;
+  return `${kindLabel(request.kind)}: ${name}${suffix}`;
 }
 
 export function relativeAge(value: string): string {

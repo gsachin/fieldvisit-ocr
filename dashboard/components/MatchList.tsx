@@ -6,9 +6,11 @@ import type { MatchCandidate } from "@/domain/types";
 export function MatchList({
   candidates,
   currentCentreId,
+  kind,
 }: {
   candidates: MatchCandidate[];
   currentCentreId?: string | null;
+  kind?: string;
 }) {
   const visible = candidates.filter(
     (candidate) => candidate.centre_id !== currentCentreId,
@@ -16,7 +18,9 @@ export function MatchList({
   if (!visible.length) {
     return (
       <p className="muted">
-        No close matches in the approved master. This looks like a new centre.
+        {kind === "update"
+          ? "No other close matches in the approved master for this update."
+          : "No close matches in the approved master. This looks like a new centre."}
       </p>
     );
   }

@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  changeRequestFieldChips,
   decisionOutcomeLabel,
+  defaultQueueOrder,
+  parseQueueFilters,
+  parseQueueKind,
+  parseQueueOrder,
   parseQueueRequestId,
   parseQueueStatus,
+  queueActiveFilterChips,
+  queueAgeCue,
+  queueAgeHours,
   queueDecisionRedirect,
+  queueFilterHref,
   queueRequestHref,
   queueReturnTo,
+  returnedLoopLabel,
   validateQueueReturnTo,
 } from "./queue";
 
@@ -85,5 +95,159 @@ describe("G09 queue helpers", () => {
       parseQueueRequestId("11111111-2222-3333-4444-555555555555"),
     ).toBe("11111111-2222-3333-4444-555555555555");
     expect(parseQueueRequestId("<script>")).toBeNull();
+  });
+
+  it("parses queue filters, defaults pending to oldest and rejects invalid values", () => {
+    const pending = parseQueueFilters({});
+    expect(pending.error).toBeNull();
+    expect(pending.filters).toMatchObject({
+      status: "pending",
+      order: "oldest",
+      kind: "",
+      cursor: null,
+    });
+    expect(pending.query).toBe("status=pending&order=oldest&limit=50");
+
+    const approved = parseQueueFilters({
+      status: "approved",
+      kind: "update",
+      q: "  Shree  ",
+      requester_phone: "+919876543210",
+      centre_id: "11111111-2222-3333-4444-555555555555",
+      order: "oldest",
+      cursor: "cur-1",
+    });
+    expect(approved.error).toBeNull();
+    expect(approved.filters).toMatchObject({
+      status: "approved",
+      order: "oldest",
+      kind: "update",
+      q: "Shree",
+      requester_phone: "+919876543210",
+      centre_id: "11111111-2222-3333-4444-555555555555",
+      cursor: "cur-1",
+    });
+    expect(approved.query).toBe(
+      "status=approved&order=oldest&kind=update&q=Shree&requester_phone=%2B919876543210&centre_id=11111111-2222-3333-4444-555555555555&cursor=cur-1&limit=50",
+    );
+
+    expect(parseQueueFilters({ kind: "bogus" }).error).toContain("request type");
+    expect(parseQueueFilters({ q: "x".repeat(101) }).error).toContain("100");
+    expect(parseQueueFilters({ centre_id: "not-a-uuid" }).error).toContain(
+      "UUID",
+    );
+    expect(parseQueueFilters({ order: "random" }).error).toContain("oldest");
+    const longPhone = parseQueueFilters({ requester_phone: "1".repeat(25) });
+    expect(longPhone.error).toContain("too long");
+    expect(longPhone.query).not.toContain("requester_phone");
+    expect(defaultQueueOrder("pending")).toBe("oldest");
+    expect(defaultQueueOrder("returned")).toBe("newest");
+    expect(parseQueueKind("create")).toBe("create");
+    expect(parseQueueKind(null)).toBe("");
+    expect(parseQueueOrder("newest")).toBe("newest");
+    expect(parseQueueOrder("bad")).toBe("");
+  });
+
+  it("builds active filter chips and preserves sort/filter state in hrefs", () => {
+    const { filters } = parseQueueFilters({
+      status: "approved",
+      kind: "update",
+      q: "Shree",
+      requester_phone: "+919876543210",
+      centre_id: "11111111-2222-3333-4444-555555555555",
+      order: "oldest",
+      cursor: "cur-1",
+    });
+    const chips = queueActiveFilterChips(filters);
+    expect(chips.map((chip) => chip.label)).toEqual([
+      "Type: Update",
+      "Search: Shree",
+      "Requester: +919876543210",
+      "Centre: 11111111",
+      "Order: Oldest first",
+    ]);
+    expect(chips[0].href).not.toContain("kind=");
+    expect(chips[0].href).not.toContain("cursor=");
+    expect(chips[0].href).toContain("order=oldest");
+    expect(chips[3].href).toContain(
+      "requester_phone=%2B919876543210",
+    );
+    expect(chips[4].href).toContain("order=newest");
+    expect(
+      queueFilterHref(filters, { q: "Diagnostics" }),
+    ).toContain("q=Diagnostics");
+    expect(
+      changeRequestFieldChips({
+        kind: "update",
+        proposed_values: {
+          changes: { centre_name: "Renamed", gstin: "GSTIN-MASKED-27" },
+          address: { pin: "400001", line1: "Plot 1" },
+        },
+      }),
+    ).toEqual(["Centre name", "GSTIN", "PIN", "Address line 1"]);
+    expect(
+      changeRequestFieldChips({ kind: "create", proposed_values: {} }),
+    ).toEqual([]);
+  });
+
+  it("computes queue ageing cues and returned-loop labels", () => {
+    const now = Date.parse("2026-12-24T10:00:00Z");
+    expect(
+      queueAgeHours(
+        { created_at: "2026-12-22T09:00:00Z" },
+        now,
+      ),
+    ).toBe(49);
+    expect(queueAgeHours({ age_hours: 12.4, created_at: "" })).toBe(12.4);
+    expect(queueAgeHours({ created_at: "not-a-date" })).toBe(0);
+    expect(
+      queueAgeCue(
+        { status: "pending", created_at: "2026-12-22T09:00:00Z" },
+        now,
+      ),
+    ).toBe(">48h old");
+    expect(
+      queueAgeCue(
+        { status: "pending", created_at: "2026-12-23T09:00:00Z" },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      queueAgeCue(
+        { status: "approved", created_at: "2026-12-01T09:00:00Z" },
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      returnedLoopLabel({
+        status: "returned",
+        superseded_by_request_id: "next-1",
+      }),
+    ).toBe("New proposal received");
+    expect(returnedLoopLabel({ status: "returned" })).toBe(
+      "Awaiting corrected resubmission",
+    );
+    expect(
+      returnedLoopLabel({
+        status: "pending",
+        supersedes_request_id: "prev-1",
+      }),
+    ).toBe("Resubmission of returned request");
+    expect(returnedLoopLabel({ status: "pending" })).toBeNull();
+  });
+
+  it("validates returnTo filters and order while dropping unknown params", () => {
+    expect(
+      validateQueueReturnTo(
+        "/queue?status=approved&kind=update&q=Shree&requester_phone=%2B919876543210&centre_id=11111111-2222-3333-4444-555555555555&order=oldest&cursor=c1&extra=drop",
+      ),
+    ).toBe(
+      "/queue?status=approved&kind=update&q=Shree&requester_phone=%2B919876543210&centre_id=11111111-2222-3333-4444-555555555555&order=oldest&cursor=c1",
+    );
+    expect(
+      validateQueueReturnTo(
+        "/queue?status=pending&kind=bogus&centre_id=bad&order=weird",
+      ),
+    ).toBe("/queue?status=pending");
   });
 });

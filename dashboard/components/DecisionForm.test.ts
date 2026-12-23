@@ -213,9 +213,56 @@ describe("G09 DecisionForm safety", () => {
     });
     expect(button("Approve").disabled).toBe(false);
     await click("Approve");
+    expect(container.textContent).toContain("Approve this request?");
+    await click("Confirm approval");
     expect(actionMock.decideAction).toHaveBeenCalledTimes(3);
     const approveForm = actionMock.decideAction.mock.calls[2][1] as FormData;
     expect(approveForm.get("decision")).toBe("approve");
     expect(approveForm.get("duplicateAcknowledged")).toBe("true");
+  });
+});
+
+describe("G09 DecisionForm recovery, request reference and constraints (RM-004/RM-005/RM-020)", () => {
+  it("shows request ID, mapped field errors and keeps the reviewer note", async () => {
+    actionMock.decideAction.mockResolvedValue({
+      error:
+        "Mandatory fields are still missing: address.pin. The decision was not saved; the request is still pending.",
+      fieldErrors: { pin: "This field is required." },
+      code: "MANDATORY_FIELDS_MISSING",
+      requestId: "req-ref-123",
+      allowedActions: [],
+    });
+    await render();
+    await typeNote("Checked the submission.");
+    await click("Reject");
+    await click("Confirm rejection");
+    expect(container.textContent).toContain("req-ref-123");
+    expect(container.textContent).toContain("pin");
+    expect(container.textContent).toContain("This field is required.");
+    expect(textarea().value).toBe("Checked the submission.");
+    expect(textarea().getAttribute("maxlength")).toBe("2000");
+    expect(textarea().getAttribute("aria-required")).toBe("true");
+    expect(container.textContent).toContain("(23/2000)");
+  });
+
+  it("offers centre recovery for stale change requests", async () => {
+    actionMock.decideAction.mockResolvedValue({
+      error:
+        "This centre has changed since the request was created. The decision was not saved; the request is still pending.",
+      fieldErrors: {},
+      code: "STALE_CHANGE_REQUEST",
+      requestId: "req-stale-1",
+      allowedActions: ["view_centre", "create_update_request"],
+    });
+    await render({ centreId: "centre-1" });
+    await typeNote("Approved from old snapshot.");
+    await click("Approve");
+    await click("Confirm approval");
+    expect(container.textContent).toContain("Open current centre record");
+    const link = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.getAttribute("href") === "/centres/centre-1",
+    );
+    expect(link).toBeTruthy();
+    expect(container.textContent).toContain("req-stale-1");
   });
 });

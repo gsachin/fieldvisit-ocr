@@ -22,7 +22,11 @@ import {
   proposedAddress,
   proposedCentre,
   relativeAge,
+  requestCentreCode,
+  requestCentreHeading,
   requestCentreName,
+  requestDistrict,
+  utcTimestampTitle,
 } from "@/lib/format";
 import {
   queueRequestHref,
@@ -49,6 +53,9 @@ const CENTRE_LABELS: Record<string, string> = {
   phones: "Phones",
   services: "Services",
   working_hours: "Working hours",
+  gstin: "GSTIN",
+  pan_masked: "PAN (masked)",
+  pan_present: "PAN present",
 };
 
 const ADDRESS_LABELS: Record<string, string> = {
@@ -340,7 +347,7 @@ export default async function RequestPage({
       </div>
 
       <PageHeader
-        title={requestCentreName(request)}
+        title={requestCentreHeading(request)}
         subtitle={`${kindLabel(request.kind)} requested by ${
           request.requester_name ?? "an unknown user"
         } ${relativeAge(request.created_at)}.`}
@@ -348,6 +355,21 @@ export default async function RequestPage({
           <div className="header-pills">
             <StatusPill status={request.status} />
             <span className="mono">{request.id.slice(0, 8)}</span>
+            {request.centre_id ? (
+              <Link
+                className="inline-link"
+                href={`/centres/${request.centre_id}`}
+              >
+                Open centre record
+              </Link>
+            ) : null}
+            <time
+              dateTime={request.created_at}
+              title={utcTimestampTitle(request.created_at)}
+              className="muted"
+            >
+              {formatDateTime(request.created_at)}
+            </time>
           </div>
         }
       />
@@ -367,9 +389,10 @@ export default async function RequestPage({
         </div>
       ) : null}
 
-      <div className="case-grid">
+      <div className="case-grid queue-case-grid">
         <div className="case-main">
           <Panel
+            className="queue-panel-proposed"
             title="Proposed record"
             aside={
               <span className="panel-aside">
@@ -387,6 +410,7 @@ export default async function RequestPage({
 
           {submission ? (
             <Panel
+              className="queue-panel-submission"
               title="Submission"
               aside={
                 <Link
@@ -432,6 +456,7 @@ export default async function RequestPage({
         <aside className="case-side">
           {request.status === "pending" ? (
             <Panel
+              className="queue-panel-readiness"
               title="Approval readiness"
               aside={
                 <span className="panel-aside">
@@ -493,10 +518,11 @@ export default async function RequestPage({
             </Panel>
           ) : null}
 
-          <Panel title="Decision">
+          <Panel className="queue-panel-decision" title="Decision">
             {request.status === "pending" ? (
               <DecisionForm
                 requestId={request.id}
+                centreId={request.centre_id}
                 returnTo={returnTo}
                 approveBlocked={approveBlocked}
                 blockers={blockers}
@@ -512,6 +538,7 @@ export default async function RequestPage({
 
           {centreRecordId ? (
             <Panel
+              className="queue-panel-previous"
               title="Previous requests for this centre"
               aside={
                 centreRecord ? (
@@ -619,7 +646,7 @@ export default async function RequestPage({
             </Panel>
           ) : null}
 
-          <Panel title="Evidence">
+          <Panel className="queue-panel-evidence" title="Evidence">
             <AttachmentGrid items={attachments} />
             {submission?.raw_ocr ? (
               <details className="ocr">
@@ -629,7 +656,7 @@ export default async function RequestPage({
             ) : null}
           </Panel>
 
-          <Panel title="Possible duplicates">
+          <Panel className="queue-panel-duplicates" title="Possible duplicates">
             {storedDuplicateId ? (
               <p className="field-hint">
                 Requester flagged a possible duplicate
@@ -642,13 +669,14 @@ export default async function RequestPage({
               <MatchList
                 candidates={matches.candidates}
                 currentCentreId={request.centre_id}
+                kind={request.kind}
               />
             ) : (
               <p className="muted">Duplicate check unavailable.</p>
             )}
           </Panel>
 
-          <Panel title="Request">
+          <Panel className="queue-panel-request" title="Request">
             <dl className="kv">
               <div>
                 <dt>Requester</dt>
@@ -666,12 +694,22 @@ export default async function RequestPage({
                 <dd>{formatDateTime(request.created_at)}</dd>
               </div>
               <div>
+                <dt>District</dt>
+                <dd>{requestDistrict(request)}</dd>
+              </div>
+              <div>
                 <dt>Reason</dt>
                 <dd>{request.reason ?? "—"}</dd>
               </div>
               <div>
                 <dt>Request ID</dt>
                 <dd className="mono">{request.id}</dd>
+              </div>
+              <div>
+                <dt>Centre code</dt>
+                <dd className="mono">
+                  {requestCentreCode(request) ?? "Not assigned"}
+                </dd>
               </div>
               {centreRecord ? (
                 <div>
