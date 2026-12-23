@@ -552,7 +552,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "MW-20/DEC-01 create draft or started cycle count session for INVENTORY_ROLES resolved actor; one active location; scope all/category/materials (inactive excluded; materials validated active); blind_count default true; optional previous_count_id recount link; start=true snapshots expected per material/condition and writes inventory_count.started audit."
+      "scope": "MW-20/DEC-01 create draft or started cycle count session for INVENTORY_ROLES resolved actor; Idempotency-Key required (MDA-243 replay/conflict); one active location; scope all/category/materials (inactive excluded; materials validated active); blind_count default true; optional previous_count_id recount link; start=true snapshots expected per material/condition and writes inventory_count.started audit."
     },
     {
       "method": "POST",
@@ -600,7 +600,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "MW-20 autosave counted quantity (>=0; 0=Counted zero) or clear uncounted for one line while in_progress; idempotent; INVENTORY_ROLES resolved actor; submitted/closed/cancelled sessions immutable (409 COUNT_NOT_IN_PROGRESS)."
+      "scope": "MW-20 autosave counted quantity (0..1,000,000, max 3 decimals; 0=Found 0) or clear uncounted for one line while in_progress; idempotent; INVENTORY_ROLES resolved actor; submitted/closed/cancelled sessions immutable (409 COUNT_NOT_IN_PROGRESS)."
     },
     {
       "method": "POST",

@@ -352,6 +352,12 @@ describe("cycle count setup review and picker (IU-101/IU-106/MDA-206/MDA-226/MDA
       "#count-location",
     ) as HTMLSelectElement;
     expect(location.value).toBe("");
+    const idempotencyInput = container.querySelector(
+      'input[name="idempotencyKey"]',
+    ) as HTMLInputElement;
+    expect(idempotencyInput).not.toBeNull();
+    expect(idempotencyInput.value.length).toBeGreaterThan(0);
+    expect(idempotencyInput.value.length).toBeLessThanOrEqual(128);
     const start = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent?.trim() === "Start count",
     ) as HTMLButtonElement;
@@ -379,6 +385,10 @@ describe("cycle count setup review and picker (IU-101/IU-106/MDA-206/MDA-226/MDA
 
     await setCheckbox("count-confirm-review", true);
     expect(start.disabled).toBe(false);
+    expect(
+      (container.querySelector('input[name="idempotencyKey"]') as HTMLInputElement)
+        .value,
+    ).toBe(idempotencyInput.value);
   });
 
   it("loads all material pages so material 201+ is selectable", async () => {

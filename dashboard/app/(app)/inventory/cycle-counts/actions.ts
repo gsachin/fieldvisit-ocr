@@ -99,12 +99,22 @@ export async function createCountAction(
     payload.blind_count = blindCount;
     if (locationId) payload.location_id = locationId;
   }
+  const idempotencyKey =
+    text(formData, "idempotencyKey") || crypto.randomUUID();
+  if (idempotencyKey.length > 128) {
+    return {
+      ...INITIAL_CYCLE_COUNT_CREATE_STATE,
+      error: "The form key was too long. Reload the form and try again.",
+      code: "VALIDATION_FAILED",
+    };
+  }
   let created: StockCountSession;
   try {
     created = await apiPost<StockCountSession>(
       "/v1/inventory/counts",
       payload,
       session.phone,
+      idempotencyKey,
     );
   } catch (error) {
     const result = failure(error, "The count session could not be started.");

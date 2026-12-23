@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -797,6 +798,19 @@ class StockCountLineUpdate(BaseModel):
 
     counted_quantity: float | None = Field(default=None, ge=0, le=1_000_000)
     counted: bool | None = None
+
+    @field_validator("counted_quantity")
+    @classmethod
+    def _max_three_decimals(cls, value: float | None) -> float | None:
+        """MDA-227/MDA-244: reject precision the ledger would silently round."""
+
+        if value is None:
+            return None
+        if Decimal(str(value)).as_tuple().exponent < -3:
+            raise ValueError(
+                "Enter a counted quantity with at most 3 decimal places."
+            )
+        return value
 
 
 class StockCountCancel(BaseModel):

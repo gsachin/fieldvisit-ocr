@@ -37,6 +37,14 @@ export function CycleCountCreateForm({
     createCountAction,
     INITIAL_CYCLE_COUNT_CREATE_STATE,
   );
+  // MDA-243: one stable key per form mount; retries replay the same session
+  // even if the browser resubmits after a slow/committed response.
+  const [idempotencyKey] = useState(() =>
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `count-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+  );
   const locked = previous !== null;
   // IU-101/IU-106: never preselect a location for a new count; the counter must
   // make an explicit choice (recounts are deliberately locked to the previous).
@@ -256,6 +264,7 @@ export function CycleCountCreateForm({
         if (disabledReasons.length > 0) event.preventDefault();
       }}
     >
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       {previous ? (
         <input
           type="hidden"

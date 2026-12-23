@@ -397,8 +397,21 @@ describe("CycleCountSheet autosave queue", () => {
     expect(actionMocks.saveCountLineAction).not.toHaveBeenCalled();
     expect(input("a").value).toBe("abc");
     expect(container.textContent).toContain("Not saved — check quantity");
-    expect(container.textContent).toContain("Enter a counted quantity of 0");
+    expect(container.textContent).toContain(
+      "Enter a valid counted quantity using digits",
+    );
     expect(submitToolbarButton().disabled).toBe(true);
+
+    // MDA-227/MDA-244: strict decimal validation blocks exponent/hex-style
+    // and >3-decimal input locally without calling the API.
+    await type(input("a"), "1.23456");
+    await blur(input("a"));
+    expect(actionMocks.saveCountLineAction).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("at most 3 decimal places");
+    await type(input("a"), "1e3");
+    await blur(input("a"));
+    expect(actionMocks.saveCountLineAction).not.toHaveBeenCalled();
+    expect(input("a").value).toBe("1e3");
 
     // Editing clears the line error and autosaves the corrected value.
     await type(input("a"), "3");

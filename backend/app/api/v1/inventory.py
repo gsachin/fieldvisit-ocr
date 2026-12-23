@@ -1235,18 +1235,47 @@ def create_inventory_count(
     auth: ClientAuth = Depends(require_inventory),
     db: Session = Depends(get_db),
 ):
-    """Create a draft count session for one active location/scope."""
+    """Create a draft count session for one active location/scope.
+
+    MDA-243: creation is idempotent on ``Idempotency-Key`` so a retry or
+    double-submit replays the original session instead of creating a second
+    count.
+    """
 
     assert auth.user is not None
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "inventory.counts.create",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
     session = inventory_service.create_count_session(
         db,
         payload,
         actor=auth.user,
         request_id=getattr(request.state, "request_id", None),
     )
-    return inventory_service.serialize_count_session(
+    result = inventory_service.serialize_count_session(
         db, session, actor_id=auth.user.id
     )
+    idempotency.save_result(
+        db,
+        "inventory.counts.create",
+        key,
+        body,
+        201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
 
 
 @router.get("/inventory/counts", response_model=StockCountSessionList)

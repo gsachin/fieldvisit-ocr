@@ -7855,9 +7855,31 @@ def serialize_count_session(
     include_lines: bool = True,
     actor_id: uuid.UUID | None = None,
     other_approver_available: bool | None = None,
+    prefetch: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    location = db.get(StockLocation, session.location_id)
-    lines = _count_lines_for_session(db, session.id) if include_lines else []
+    """Serialize a count session.
+
+    ``prefetch`` (MDA-246) lets list queries supply batched locations, users,
+    linked adjustments and per-session lines so N rows do not trigger N
+    repeated per-row queries; single-session callers leave it unset.
+    """
+
+    pre = prefetch or {}
+    if "locations" in pre:
+        location = pre["locations"].get(session.location_id)
+    else:
+        location = db.get(StockLocation, session.location_id)
+    if include_lines:
+        if "lines_by_session" in pre:
+            lines = pre["lines_by_session"].get(session.id, [])
+        else:
+            lines = _count_lines_for_session(db, session.id)
+    else:
+        lines = []
+    if "lines_by_session" in pre:
+        all_lines = pre["lines_by_session"].get(session.id, [])
+    else:
+        all_lines = lines if include_lines else _count_lines_for_session(db, session.id)
     material_ids = {line.material_id for line in lines}
     materials = (
         {
@@ -7880,14 +7902,17 @@ def serialize_count_session(
         )
         if value is not None
     }
-    users = (
-        {
-            user.id: user
-            for user in db.scalars(select(User).where(User.id.in_(tuple(user_ids)))).all()
-        }
-        if user_ids
-        else {}
-    )
+    if "users" in pre:
+        users = pre["users"]
+    else:
+        users = (
+            {
+                user.id: user
+                for user in db.scalars(select(User).where(User.id.in_(tuple(user_ids)))).all()
+            }
+            if user_ids
+            else {}
+        )
     adjustment_ids = {
         line.adjustment_transaction_id
         for line in lines
@@ -7905,13 +7930,16 @@ def serialize_count_session(
         if adjustment_ids
         else {}
     )
-    linked_adjustments = list(
-        db.scalars(
-            select(InventoryTransaction).where(
-                InventoryTransaction.count_session_id == session.id
-            )
-        ).all()
-    )
+    if "adjustments_by_session" in pre:
+        linked_adjustments = pre["adjustments_by_session"].get(session.id, [])
+    else:
+        linked_adjustments = list(
+            db.scalars(
+                select(InventoryTransaction).where(
+                    InventoryTransaction.count_session_id == session.id
+                )
+            ).all()
+        )
     reveal_expected = (not session.blind_count) or session.status in {
         "submitted",
         "closed",
@@ -8015,7 +8043,6 @@ def serialize_count_session(
     )
     if not include_lines:
         # List rows still show progress counts without loading line payloads.
-        all_lines = _count_lines_for_session(db, session.id)
         counted_lines = sum(
             1 for line in all_lines if line.counted_quantity is not None
         )
@@ -8098,7 +8125,7 @@ def serialize_count_session(
             if other_approver_available is not None
             else _other_approver_available(db, actor_id or session.created_by)
         ),
-        "line_count": len(lines_out) if include_lines else len(_count_lines_for_session(db, session.id)),
+        "line_count": len(lines_out) if include_lines else len(all_lines),
         "counted_line_count": counted_lines,
         "match_count": matches,
         "variance_count": variances,
@@ -9016,6 +9043,67 @@ def list_count_sessions(
     approver_available: bool | None = None
     if actor_id is not None:
         approver_available = _other_approver_available(db, actor_id)
+    if not page:
+        return [], next_cursor
+    session_ids = [session.id for session in page]
+    location_ids = {session.location_id for session in page}
+    actor_ids = {
+        value
+        for session in page
+        for value in (
+            session.created_by,
+            session.submitted_by,
+            session.closed_by,
+            session.cancelled_by,
+        )
+        if value is not None
+    }
+    locations = (
+        {
+            row.id: row
+            for row in db.scalars(
+                select(StockLocation).where(
+                    StockLocation.id.in_(tuple(location_ids))
+                )
+            ).all()
+        }
+        if location_ids
+        else {}
+    )
+    users = (
+        {
+            row.id: row
+            for row in db.scalars(
+                select(User).where(User.id.in_(tuple(actor_ids)))
+            ).all()
+        }
+        if actor_ids
+        else {}
+    )
+    adjustments_by_session: dict[uuid.UUID, list[InventoryTransaction]] = {}
+    for row in db.scalars(
+        select(InventoryTransaction).where(
+            InventoryTransaction.count_session_id.in_(tuple(session_ids))
+        )
+    ).all():
+        adjustments_by_session.setdefault(row.count_session_id, []).append(row)
+    lines_by_session: dict[uuid.UUID, list[StockCountLine]] = {}
+    for line in db.scalars(
+        select(StockCountLine)
+        .where(StockCountLine.session_id.in_(tuple(session_ids)))
+        .order_by(
+            StockCountLine.session_id,
+            StockCountLine.line_no,
+            StockCountLine.id,
+        )
+    ).all():
+        lines_by_session.setdefault(line.session_id, []).append(line)
+    prefetch = {
+        "locations": locations,
+        "users": users,
+        "adjustments_by_session": adjustments_by_session,
+        "lines_by_session": lines_by_session,
+    }
     items = [
         serialize_count_session(
             db,
@@ -9023,6 +9111,7 @@ def list_count_sessions(
             include_lines=False,
             actor_id=actor_id,
             other_approver_available=approver_available,
+            prefetch=prefetch,
         )
         for session in page
     ]

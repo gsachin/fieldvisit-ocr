@@ -166,8 +166,19 @@ def _receipt(
     return response.json()
 
 
-def _create_count(client, headers, payload: dict):
-    return client.post("/v1/inventory/counts", json=payload, headers=headers)
+def _create_count(
+    client,
+    headers,
+    payload: dict,
+    *,
+    key: str | None = None,
+):
+    request_headers = dict(headers)
+    if key is not None or "Idempotency-Key" not in request_headers:
+        request_headers["Idempotency-Key"] = key or f"mw20-count-{uuid.uuid4()}"
+    return client.post(
+        "/v1/inventory/counts", json=payload, headers=request_headers
+    )
 
 
 def _start(client, headers, count_id: str):
@@ -1435,3 +1446,157 @@ def test_count_list_search_and_date_filters(client, headers, register_user) -> N
     )
     assert reversed_range.status_code == 422, reversed_range.text
     assert reversed_range.json()["code"] == "VALIDATION_FAILED"
+
+
+def test_count_create_is_idempotent_per_key(client, register_user) -> None:
+    """MDA-243: retries with the same Idempotency-Key replay one session."""
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    location = _location(client, inv1, "MW20-IDEM-LOC", key="mw20-idem")
+    payload = {"location_id": location["id"], "start": True}
+
+    missing = client.post(
+        "/v1/inventory/counts", json=payload, headers=inv1
+    )
+    assert missing.status_code == 400, missing.text
+    assert missing.json()["code"] == "IDEMPOTENCY_KEY_REQUIRED"
+
+    first = _create_count(client, inv1, payload, key="count-idem-1")
+    assert first.status_code == 201, first.text
+    created = first.json()
+
+    replay = _create_count(client, inv1, payload, key="count-idem-1")
+    assert replay.status_code == 201, replay.text
+    assert replay.headers.get("idempotent-replay") == "true"
+    assert replay.json()["id"] == created["id"]
+    assert replay.json()["status"] == "in_progress"
+
+    conflict = _create_count(
+        client,
+        inv1,
+        {**payload, "note": "Different payload for the same key"},
+        key="count-idem-1",
+    )
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["code"] == "IDEMPOTENCY_CONFLICT"
+
+    listed = client.get("/v1/inventory/counts", headers=inv1)
+    assert listed.status_code == 200, listed.text
+    assert [item["id"] for item in listed.json()["items"]] == [created["id"]]
+
+    other = _create_count(client, inv1, payload, key="count-idem-2")
+    assert other.status_code == 201, other.text
+    assert other.json()["id"] != created["id"]
+
+
+def test_count_line_rejects_more_than_three_decimals(
+    client, register_user
+) -> None:
+    """MDA-227/MDA-244: >3 decimal counted quantities are rejected, not rounded."""
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    location = _location(client, inv1, "MW20-DEC-LOC", key="mw20-dec")
+    material = _material(
+        client, inv1, "MW20-DEC-A", location_id=location["id"], key="mw20-dec-a"
+    )
+    _opening(
+        client, inv1, material["id"], location["id"], 5, key="mw20-dec-open"
+    )
+    created = _create_count(
+        client, inv1, {"location_id": location["id"], "start": True}
+    )
+    assert created.status_code == 201, created.text
+    session = created.json()
+    line = _line(session, "MW20-DEC-A", "new")
+
+    too_precise = _patch_line(
+        client,
+        inv1,
+        session["id"],
+        line["id"],
+        {"counted_quantity": 1.23456},
+    )
+    assert too_precise.status_code == 422, too_precise.text
+    body = too_precise.json()
+    assert body["code"] == "VALIDATION_FAILED"
+    assert any(
+        field["field"].endswith("counted_quantity")
+        for field in body.get("fields", [])
+    )
+    unchanged = _detail(client, inv1, session["id"]).json()
+    assert _line(unchanged, "MW20-DEC-A", "new")["counted_quantity"] is None
+
+    valid = _patch_line(
+        client,
+        inv1,
+        session["id"],
+        line["id"],
+        {"counted_quantity": 1.234},
+    )
+    assert valid.status_code == 200, valid.text
+    saved = _line(valid.json(), "MW20-DEC-A", "new")
+    assert saved["counted_quantity"] == 1.234
+    assert saved["counted"] is True
+
+    zero = _patch_line(
+        client, inv1, session["id"], line["id"], {"counted_quantity": 0}
+    )
+    assert zero.status_code == 200, zero.text
+    assert _line(zero.json(), "MW20-DEC-A", "new")["counted_quantity"] == 0
+
+
+def test_count_list_batches_queries_across_sessions(
+    client, register_user
+) -> None:
+    """MDA-246: list serialization stays bounded rather than N+1."""
+    from sqlalchemy import event
+
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    inv1_id = uuid.UUID(users["inv1"][1])
+    location = _location(client, inv1, "MW20-BATCH-LOC", key="mw20-batch")
+    material = _material(
+        client, inv1, "MW20-BATCH-A", location_id=location["id"], key="mw20-batch-a"
+    )
+    _opening(
+        client, inv1, material["id"], location["id"], 5, key="mw20-batch-open"
+    )
+    started = _create_count(
+        client,
+        inv1,
+        {"location_id": location["id"], "start": True, "blind_count": False},
+    )
+    assert started.status_code == 201, started.text
+    started_body = started.json()
+    patched = _patch_line(
+        client,
+        inv1,
+        started_body["id"],
+        _line(started_body, "MW20-BATCH-A", "new")["id"],
+        {"counted_quantity": 5},
+    )
+    assert patched.status_code == 200, patched.text
+    for index in range(5):
+        extra = _create_count(client, inv1, {"location_id": location["id"]})
+        assert extra.status_code == 201, extra.text
+
+    statements: list[str] = []
+
+    def _capture(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    engine = client.app.state.engine
+    event.listen(engine, "before_cursor_execute", _capture)
+    try:
+        with client.app.state.session_factory() as db:
+            items, _cursor = inventory_service.list_count_sessions(
+                db, limit=50, actor_id=inv1_id
+            )
+    finally:
+        event.remove(engine, "before_cursor_execute", _capture)
+    assert len(items) == 6
+    assert len(statements) <= 8, statements
+    row = next(item for item in items if str(item["id"]) == started_body["id"])
+    assert row["line_count"] == 2
+    assert row["counted_line_count"] == 1
+    assert row["match_count"] == 1

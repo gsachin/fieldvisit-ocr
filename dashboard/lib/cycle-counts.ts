@@ -389,9 +389,36 @@ export function parseCountedInput(raw: string): {
   value: number | null;
   error: string | null;
 } {
+  // MDA-227/MDA-244: strict decimal parsing (no exponent, hex, NaN or silent
+  // >3-decimal rounding), while keeping count semantics: blank = not counted,
+  // 0 = counted zero, comma-grouped digits allowed, max 1,000,000.
   const text = raw.trim();
   if (!text) return { ok: true, value: null, error: null };
-  const parsed = Number(text);
+  const cleaned = text.replace(/,/g, "");
+  if (cleaned.startsWith("-")) {
+    return {
+      ok: false,
+      value: null,
+      error: "Enter a counted quantity of 0 or more, or leave blank if not counted.",
+    };
+  }
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) {
+    return {
+      ok: false,
+      value: null,
+      error:
+        "Enter a valid counted quantity using digits, or leave blank if not counted.",
+    };
+  }
+  const fraction = cleaned.split(".")[1] ?? "";
+  if (fraction.length > 3) {
+    return {
+      ok: false,
+      value: null,
+      error: "Enter a counted quantity with at most 3 decimal places.",
+    };
+  }
+  const parsed = Number(cleaned);
   if (!Number.isFinite(parsed) || parsed < 0) {
     return {
       ok: false,

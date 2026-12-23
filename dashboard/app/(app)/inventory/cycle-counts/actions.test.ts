@@ -126,15 +126,17 @@ describe("cycle-count create action recount lock (MDA-207)", () => {
     form.set("material_ids", "mat-tampered");
     form.set("blind_count", "off");
     form.set("note", "Second pass");
+    form.set("idempotencyKey", "form-key-recount");
     await createCountAction(INITIAL_CYCLE_COUNT_CREATE_STATE, form);
     expect(mocks.apiPost).toHaveBeenCalledTimes(1);
-    const [path, payload] = mocks.apiPost.mock.calls[0];
+    const [path, payload, , key] = mocks.apiPost.mock.calls[0];
     expect(path).toBe("/v1/inventory/counts");
     expect(payload).toEqual({
       previous_count_id: "prev-1",
       note: "Second pass",
       start: true,
     });
+    expect(key).toBe("form-key-recount");
   });
 
   it("keeps full setup fields for a fresh count", async () => {
@@ -143,8 +145,9 @@ describe("cycle-count create action recount lock (MDA-207)", () => {
     form.set("location_id", "loc-1");
     form.set("scope_type", "all");
     form.set("note", "");
+    form.set("idempotencyKey", "form-key-fresh");
     await createCountAction(INITIAL_CYCLE_COUNT_CREATE_STATE, form);
-    const [, payload] = mocks.apiPost.mock.calls[0];
+    const [, payload, , key] = mocks.apiPost.mock.calls[0];
     expect(payload).toEqual({
       location_id: "loc-1",
       scope: { type: "all", category: null, material_ids: [] },
@@ -152,6 +155,31 @@ describe("cycle-count create action recount lock (MDA-207)", () => {
       note: null,
       start: true,
     });
+    expect(key).toBe("form-key-fresh");
+  });
+
+  it("generates an idempotency key when the form has none and rejects oversized keys", async () => {
+    mocks.apiPost.mockResolvedValueOnce({ id: "count-new", code: "CNT-NEW" });
+    const form = new FormData();
+    form.set("location_id", "loc-1");
+    form.set("scope_type", "all");
+    await createCountAction(INITIAL_CYCLE_COUNT_CREATE_STATE, form);
+    const [, , , generated] = mocks.apiPost.mock.calls[0];
+    expect(typeof generated).toBe("string");
+    expect(String(generated).length).toBeGreaterThan(0);
+    expect(String(generated).length).toBeLessThanOrEqual(128);
+
+    mocks.apiPost.mockClear();
+    const tooLong = new FormData();
+    tooLong.set("location_id", "loc-1");
+    tooLong.set("scope_type", "all");
+    tooLong.set("idempotencyKey", "k".repeat(129));
+    const rejected = await createCountAction(
+      INITIAL_CYCLE_COUNT_CREATE_STATE,
+      tooLong,
+    );
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+    expect(rejected.error).toContain("form key was too long");
   });
 });
 

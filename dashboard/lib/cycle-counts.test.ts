@@ -136,8 +136,15 @@ describe("MW-20 cycle count helpers", () => {
     expect(parseCountedInput("")).toEqual({ ok: true, value: null, error: null });
     expect(parseCountedInput(" 0 ")).toEqual({ ok: true, value: 0, error: null });
     expect(parseCountedInput("12.5")).toEqual({ ok: true, value: 12.5, error: null });
+    expect(parseCountedInput("1.234")).toEqual({ ok: true, value: 1.234, error: null });
+    expect(parseCountedInput("1,000")).toEqual({ ok: true, value: 1000, error: null });
     expect(parseCountedInput("-1").ok).toBe(false);
     expect(parseCountedInput("abc").ok).toBe(false);
+    expect(parseCountedInput("1e3").ok).toBe(false);
+    expect(parseCountedInput("0x10").ok).toBe(false);
+    expect(parseCountedInput(".5").ok).toBe(false);
+    expect(parseCountedInput("1.23456").ok).toBe(false);
+    expect(parseCountedInput("1.23456").error).toContain("at most 3 decimal places");
     expect(parseCountedInput("1000001").ok).toBe(false);
     expect(validateCancelReason("")).toContain("Add a reason");
     expect(validateCancelReason("   ")).toContain("Add a reason");
