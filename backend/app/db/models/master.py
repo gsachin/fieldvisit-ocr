@@ -273,4 +273,12 @@ class Equipment(TimestampMixin, Base):
     )
     install_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     warranty_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # MDA-292: who recorded the equipment (review queue context); backfilled
+    # from the earliest equipment.created audit row when available.
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     meta: Mapped[dict] = mapped_column("metadata", JSONType, default=dict, nullable=False)

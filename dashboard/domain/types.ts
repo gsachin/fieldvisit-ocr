@@ -208,6 +208,7 @@ export interface Attachment {
 export interface Equipment {
   id: string;
   centre_id: string;
+  centre_name?: string | null;
   make: string | null;
   model_id: string | null;
   model_name: string | null;
@@ -222,7 +223,10 @@ export interface Equipment {
   model_review_state: string;
   model_review_note: string | null;
   model_reviewed_by: string | null;
+  model_reviewed_by_name?: string | null;
   model_reviewed_at: string | null;
+  created_by?: string | null;
+  created_by_name?: string | null;
   created_at: string;
 }
 

@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: 5d4ca2476c35dc02d6183326f4a630742339ded469d8cf6eb106b4b9776cf8c9
+  x-anita-source-sha256: dde3d0a3ab65aff609425dea1a6edb55a2d78b22641ddcf76a25dcf0d21961a8
 paths:
   /v1/address/resolve:
     post:
@@ -1485,10 +1485,26 @@ components:
           format: uuid
           title: Centre Id
           type: string
+        centre_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Name
         created_at:
           format: date-time
           title: Created At
           type: string
+        created_by:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Created By
+        created_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By Name
         id:
           format: uuid
           title: Id
@@ -1540,6 +1556,11 @@ components:
             type: string
           - type: 'null'
           title: Model Reviewed By
+        model_reviewed_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model Reviewed By Name
         model_text:
           anyOf:
           - type: string

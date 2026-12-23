@@ -341,9 +341,15 @@ def _nameplate_attachment_id(db: Session, equipment_id: uuid.UUID) -> uuid.UUID 
 
 def serialize_equipment(db: Session, row: Equipment) -> dict[str, Any]:
     model = db.get(EquipmentModel, row.model_id) if row.model_id else None
+    centre = db.get(Centre, row.centre_id)
+    creator = db.get(User, row.created_by) if row.created_by else None
+    reviewer = (
+        db.get(User, row.model_reviewed_by) if row.model_reviewed_by else None
+    )
     return {
         "id": row.id,
         "centre_id": row.centre_id,
+        "centre_name": centre.centre_name if centre is not None else None,
         "make": row.make,
         "model_id": row.model_id,
         "model_name": model.name if model is not None else None,
@@ -358,7 +364,12 @@ def serialize_equipment(db: Session, row: Equipment) -> dict[str, Any]:
         "model_review_state": row.model_review_state,
         "model_review_note": row.model_review_note,
         "model_reviewed_by": row.model_reviewed_by,
+        "model_reviewed_by_name": (
+            reviewer.name if reviewer is not None else None
+        ),
         "model_reviewed_at": row.model_reviewed_at,
+        "created_by": row.created_by,
+        "created_by_name": creator.name if creator is not None else None,
         "created_at": row.created_at,
     }
 
@@ -509,6 +520,7 @@ def create_equipment(
         ),
         install_date=payload.install_date,
         warranty_until=payload.warranty_until,
+        created_by=actor.id,
     )
     db.add(row)
     db.flush()

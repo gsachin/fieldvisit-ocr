@@ -1,55 +1,77 @@
+import Link from "next/link";
+
+import { StatusPill } from "@/components/StatusPill";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ModelReviewForm } from "@/components/ModelReviewForm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import { MODEL_REVIEW_ROLES, requireRole } from "@/infrastructure/auth";
-import { relativeAge } from "@/lib/format";
-import type { CentreList, EquipmentList, Model } from "@/domain/types";
-
-const REVIEWED: Record<string, string> = {
-  link: "linked to a catalogue model",
-  approve_text: "approved as printed",
-  reject: "rejected",
-};
+import { formatDateTime, relativeAge } from "@/lib/format";
+import {
+  buildReviewQueueHref,
+  equipmentReviewLabel,
+  formatEquipmentDate,
+  modelReviewBannerText,
+  modelReviewStateLabel,
+  nameplateAttachmentHref,
+  parseReviewQueueParams,
+} from "@/lib/model-review";
+import type { EquipmentList, Model } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
+
+function reviewStatusTone(state: string): string {
+  if (state === "approved") return "approved";
+  if (state === "rejected") return "rejected";
+  if (state === "pending") return "pending";
+  return "neutral";
+}
 
 export default async function EquipmentReviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; error?: string; reviewed?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    cursor?: string;
+    reviewed?: string;
+    equipment_label?: string;
+    model_label?: string;
+  }>;
 }) {
   const session = await requireRole(MODEL_REVIEW_ROLES);
   const params = await searchParams;
-  const q = (params.q ?? "").trim();
+  const parsed = parseReviewQueueParams({
+    q: params.q,
+    cursor: params.cursor,
+  });
+  const q = parsed.filters.q;
 
   let queue: EquipmentList = { items: [], next_cursor: null };
   let models: Model[] = [];
-  let centreNames: Record<string, string> = {};
-  let error: string | null = null;
+  let error: string | null = parsed.error;
   try {
-    const query = new URLSearchParams({
-      model_review_state: "pending",
-      limit: "100",
-    });
-    if (q) query.set("q", q);
-    const [equipment, catalogue, centres] = await Promise.all([
-      apiGet<EquipmentList>(`/v1/equipment?${query.toString()}`, session.phone),
+    const [equipment, catalogue] = await Promise.all([
+      apiGet<EquipmentList>(
+        `/v1/equipment?${parsed.query}`,
+        session.phone,
+      ),
       apiGet<Model[]>("/v1/models?limit=200", session.phone),
-      apiGet<CentreList>("/v1/centres?limit=200", session.phone),
     ]);
     queue = equipment;
     models = catalogue.filter((model) => model.active);
-    centreNames = Object.fromEntries(
-      centres.items.map((centre) => [centre.id, centre.centre_name]),
-    );
   } catch (err) {
     error =
       err instanceof Error ? err.message : "The review queue could not load.";
   }
 
   const items = queue.items;
+  const nextCursor = queue.next_cursor;
+  const reviewedBanner = params.reviewed
+    ? modelReviewBannerText(params.reviewed)
+    : null;
+  const reviewedLabel = (params.equipment_label ?? "").trim().slice(0, 200);
+  const reviewedModel = (params.model_label ?? "").trim().slice(0, 200);
 
   return (
     <>
@@ -59,19 +81,22 @@ export default async function EquipmentReviewPage({
         meta={
           <>
             <span>{items.length}</span>
-            <span className="meta-label">pending</span>
+            <span className="meta-label">pending shown</span>
           </>
         }
       />
 
-      {params.reviewed && REVIEWED[params.reviewed] ? (
-        <div className="banner banner-ok" role="status">
-          Equipment {REVIEWED[params.reviewed]}.
-        </div>
-      ) : null}
-      {params.error ? (
-        <div className="banner banner-error" role="alert">
-          {params.error}
+      {reviewedBanner ? (
+        <div id="review-banner" className="banner banner-ok" role="status">
+          <strong>{reviewedLabel || "Equipment"}</strong>{" "}
+          {params.reviewed === "link" ? (
+            <>
+              was linked to catalogue model{" "}
+              <strong>{reviewedModel || "selected model"}</strong>.
+            </>
+          ) : (
+            <>was {reviewedBanner}.</>
+          )}
         </div>
       ) : null}
 
@@ -86,9 +111,16 @@ export default async function EquipmentReviewPage({
             placeholder="Make, model text or serial number"
           />
         </div>
-        <button type="submit" className="btn">
-          Search
-        </button>
+        <div className="decision-actions">
+          <button type="submit" className="btn">
+            Search
+          </button>
+          {q ? (
+            <Link className="btn" href="/equipment/review">
+              Clear search
+            </Link>
+          ) : null}
+        </div>
       </form>
 
       {error ? (
@@ -110,32 +142,172 @@ export default async function EquipmentReviewPage({
         </Panel>
       ) : null}
 
-      {items.map((equipment) => (
-        <Panel
-          key={equipment.id}
-          title={equipment.model_text ?? "Unnamed model"}
-        >
-          <dl className="kv two-col">
-            <div>
-              <dt>Make</dt>
-              <dd>{equipment.make ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>Serial number</dt>
-              <dd>{equipment.serial_number ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>Centre</dt>
-              <dd>{centreNames[equipment.centre_id] ?? equipment.centre_id}</dd>
-            </div>
-            <div>
-              <dt>Saved</dt>
-              <dd>{relativeAge(equipment.created_at)}</dd>
-            </div>
-          </dl>
-          <ModelReviewForm equipmentId={equipment.id} models={models} />
-        </Panel>
-      ))}
+      <div id="review-queue" className="equipment-review-queue">
+        {items.map((equipment) => {
+          const label = equipmentReviewLabel(equipment);
+          const centreName =
+            equipment.centre_name?.trim() || equipment.centre_id;
+          const nameplateHref = equipment.nameplate_attachment_id
+            ? nameplateAttachmentHref(equipment.nameplate_attachment_id)
+            : null;
+          const linkedModel =
+            equipment.model_id !== null
+              ? [equipment.model_code, equipment.model_name]
+                  .filter((value): value is string => Boolean(value))
+                  .join(" · ") || equipment.model_id
+              : null;
+          return (
+            <Panel
+              key={equipment.id}
+              id={`equipment-${equipment.id}`}
+              className="equipment-review-card"
+              title={equipment.model_text ?? equipment.model_name ?? "Unnamed model"}
+              aside={
+                <StatusPill
+                  status={reviewStatusTone(equipment.model_review_state)}
+                  label={modelReviewStateLabel(equipment.model_review_state)}
+                />
+              }
+            >
+              <div className="equipment-review-grid">
+                <div className="equipment-review-evidence">
+                  {nameplateHref ? (
+                    <a
+                      className="equipment-nameplate-link"
+                      href={nameplateHref}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={nameplateHref}
+                        alt={`Nameplate photo for ${label}`}
+                        loading="lazy"
+                      />
+                      <span className="evidence-label">
+                        Nameplate photo (opens full size)
+                      </span>
+                    </a>
+                  ) : (
+                    <p className="equipment-no-photo">No nameplate photo</p>
+                  )}
+                </div>
+                <dl className="kv two-col equipment-review-facts">
+                  <div>
+                    <dt>Make</dt>
+                    <dd>{equipment.make ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Serial number</dt>
+                    <dd>{equipment.serial_number ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Asset reference</dt>
+                    <dd>{equipment.asset_ref ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Status</dt>
+                    <dd>{equipment.status}</dd>
+                  </div>
+                  <div>
+                    <dt>Installed</dt>
+                    <dd>{formatEquipmentDate(equipment.install_date)}</dd>
+                  </div>
+                  <div>
+                    <dt>Warranty until</dt>
+                    <dd>{formatEquipmentDate(equipment.warranty_until)}</dd>
+                  </div>
+                  <div>
+                    <dt>Printed model</dt>
+                    <dd>{equipment.model_text ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Catalogue model</dt>
+                    <dd>{linkedModel ?? "No catalogue model linked"}</dd>
+                  </div>
+                  <div>
+                    <dt>Centre</dt>
+                    <dd>
+                      <Link
+                        className="inline-link"
+                        href={`/centres/${equipment.centre_id}`}
+                      >
+                        {centreName}
+                      </Link>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Created by</dt>
+                    <dd>
+                      {equipment.created_by_name ??
+                        equipment.created_by ??
+                        "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Saved</dt>
+                    <dd>
+                      <time dateTime={equipment.created_at}>
+                        {formatDateTime(equipment.created_at)}
+                      </time>
+                      <span className="subvalue">
+                        {relativeAge(equipment.created_at)}
+                      </span>
+                    </dd>
+                  </div>
+                  {equipment.model_reviewed_at ? (
+                    <div>
+                      <dt>Reviewed</dt>
+                      <dd>
+                        {formatDateTime(equipment.model_reviewed_at)}
+                        {equipment.model_reviewed_by_name
+                          ? ` · ${equipment.model_reviewed_by_name}`
+                          : ""}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {equipment.model_review_note ? (
+                    <div>
+                      <dt>Review note</dt>
+                      <dd>{equipment.model_review_note}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </div>
+              <ModelReviewForm
+                equipmentId={equipment.id}
+                models={models}
+                equipmentLabel={label}
+                returnTo={parsed.returnTo}
+              />
+            </Panel>
+          );
+        })}
+      </div>
+
+      {nextCursor || parsed.filters.cursor ? (
+        <div className="ledger-pager">
+          <span className="muted">{items.length} pending equipment shown</span>
+          <div className="decision-actions">
+            {parsed.filters.cursor ? (
+              <Link
+                className="btn"
+                href={buildReviewQueueHref({ q })}
+              >
+                Newest first
+              </Link>
+            ) : null}
+            {nextCursor ? (
+              <Link
+                className="btn"
+                href={buildReviewQueueHref({ q, cursor: nextCursor })}
+              >
+                Load older
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

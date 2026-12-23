@@ -5,7 +5,7 @@ from typing import Any
 
 from sqlalchemy import select
 
-from app.db.models import AuditLog
+from app.db.models import Attachment, AuditLog
 from tests.conftest import ADMIN_PHONE, FIELD_PHONE
 from tests.image_fixtures import image_bytes
 
@@ -97,6 +97,10 @@ def test_equipment_is_created_against_a_centre_and_model(
     assert equipment["model_text"] == "Anita CT 64"
     assert equipment["serial_number"] == "AMS-2024-778812"
     assert equipment["status"] == "active"
+    # MDA-292: review card context from the API.
+    assert equipment["centre_name"] == approved_centre["centre_name"]
+    assert equipment["created_by"] is not None
+    assert equipment["created_by_name"] == "Meera Joshi"
 
     listing = client.get(
         "/v1/equipment",
@@ -345,6 +349,9 @@ def test_free_text_model_is_flagged_pending(client, headers, approved_centre):
     assert equipment["model_review_state"] == "pending"
     assert equipment["model_reviewed_at"] is None
     assert equipment["model_reviewed_by"] is None
+    assert equipment["created_by"] is not None
+    assert equipment["created_by_name"] == "Meera Joshi"
+    assert equipment["centre_name"] == approved_centre["centre_name"]
 
 
 def test_catalogued_model_needs_no_review(client, headers, approved_centre):
@@ -391,6 +398,7 @@ def test_review_links_free_text_to_a_catalogue_model(client, headers, approved_c
     assert equipment["model_review_state"] == "approved"
     assert equipment["model_review_note"] == "Matched on the nameplate photo."
     assert equipment["model_reviewed_by"] is not None
+    assert equipment["model_reviewed_by_name"] == "Meera Joshi"
     assert equipment["model_reviewed_at"] is not None
 
     factory = client.app.state.session_factory
@@ -653,3 +661,43 @@ def test_equipment_list_filters_by_review_state(client, headers, approved_centre
     )
     assert invalid.status_code == 422, invalid.text
     assert invalid.json()["code"] == "VALIDATION_FAILED"
+
+
+def test_model_reviewer_can_read_equipment_only_nameplate_attachment(
+    client, headers, approved_centre, make_submission
+):
+    """MDA-016: nameplate access must not depend on submission/ticket scope."""
+    submission = make_submission(message_id="wamid-eq-only", key="sub-eq-only")
+    attachment = _upload_photo(client, headers, submission["id"], key="att-eq-only")
+    model = _create_model(client, headers)
+    saved = _save_equipment(
+        client,
+        headers,
+        centre_id=approved_centre["id"],
+        model_id=model["id"],
+        attachment_id=attachment["id"],
+        key="eq-only-att",
+    )
+    assert saved.status_code == 201, saved.text
+    equipment = saved.json()
+
+    # Detach the submission link to simulate a standalone equipment upload.
+    factory = client.app.state.session_factory
+    with factory() as db:
+        row = db.get(Attachment, uuid.UUID(attachment["id"]))
+        assert row is not None
+        row.submission_id = None
+        db.commit()
+
+    fetched = client.get(
+        f"/v1/attachments/{attachment['id']}",
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+    )
+    assert fetched.status_code == 200, fetched.text
+    assert fetched.json()["equipment_id"] == equipment["id"]
+    content = client.get(
+        f"/v1/attachments/{attachment['id']}/content",
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+    )
+    assert content.status_code == 200, content.text
+    assert content.headers["content-type"].startswith("image/")

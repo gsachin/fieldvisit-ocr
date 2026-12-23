@@ -14,6 +14,7 @@ from app.api.uploads import read_upload_limited
 from app.api.deps import (
     INTERNAL_ROLES,
     INVENTORY_ROLES,
+    MODEL_REVIEW_ROLES,
     TICKET_APPROVER_ROLES,
     ClientAuth,
     actor_roles,
@@ -22,7 +23,14 @@ from app.api.deps import (
     resolve_actor,
 )
 from app.api.errors import AppError, forbidden, not_found
-from app.db.models import Attachment, InventoryTransaction, Submission, Ticket, User
+from app.db.models import (
+    Attachment,
+    Equipment,
+    InventoryTransaction,
+    Submission,
+    Ticket,
+    User,
+)
 from app.db.models.enums import AttachmentKind, RoleCode
 from app.db.session import get_db
 from app.services import identity
@@ -64,6 +72,13 @@ def _ensure_attachment_access(
     if attachment.submission_id is not None:
         submission = db.get(Submission, attachment.submission_id)
         if submission is not None and _submission_visible_to(db, actor, submission):
+            return
+    if attachment.equipment_id is not None:
+        roles = actor_roles(db, actor)
+        if roles & MODEL_REVIEW_ROLES:
+            return
+        equipment = db.get(Equipment, attachment.equipment_id)
+        if equipment is not None and equipment.created_by == actor.id:
             return
     if attachment.ticket_id is not None:
         ticket = db.get(Ticket, attachment.ticket_id)

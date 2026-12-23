@@ -34,7 +34,7 @@ info:
   x-anita-planned-surface:
   - /v1/roles
   - /v1/sessions
-  x-anita-source-sha256: 5d4ca2476c35dc02d6183326f4a630742339ded469d8cf6eb106b4b9776cf8c9
+  x-anita-source-sha256: dde3d0a3ab65aff609425dea1a6edb55a2d78b22641ddcf76a25dcf0d21961a8
 paths:
   /v1/auth/login:
     post:

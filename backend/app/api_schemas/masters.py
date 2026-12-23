@@ -87,6 +87,7 @@ class EquipmentCreate(BaseModel):
 class EquipmentOut(BaseModel):
     id: UUID
     centre_id: UUID
+    centre_name: str | None = None
     make: str | None = None
     model_id: UUID | None = None
     model_name: str | None = None
@@ -101,7 +102,10 @@ class EquipmentOut(BaseModel):
     model_review_state: str
     model_review_note: str | None = None
     model_reviewed_by: UUID | None = None
+    model_reviewed_by_name: str | None = None
     model_reviewed_at: datetime | None = None
+    created_by: UUID | None = None
+    created_by_name: str | None = None
     created_at: datetime
 
 
