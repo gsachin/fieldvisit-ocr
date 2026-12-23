@@ -11,7 +11,6 @@ from app.api.deps import (
     ClientAuth,
     actor_roles,
     require_actor,
-    require_approver,
     require_master_data,
     require_model_reviewer,
     require_system_admin,
@@ -58,13 +57,40 @@ def create_service_type(
 ):
     assert auth.user is not None
     actor = auth.user
+    # G11/MDA-054: optional Idempotency-Key protects double-submitted creates.
+    key = (request.headers.get("Idempotency-Key") or "").strip() or None
+    settings = request.app.state.settings
+    body = payload.model_dump(mode="json")
+    if key is not None:
+        replay = idempotency.get_replay(
+            db,
+            "service_types.create",
+            key,
+            body,
+            settings.idempotency_ttl_hours,
+            request=request,
+        )
+        if replay is not None:
+            return idempotency.replay_response(replay)
     row = master_service.create_service_type(
         db,
         payload,
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    return master_service.serialize_service_type(row)
+    result = master_service.serialize_service_type(row)
+    if key is not None:
+        idempotency.save_result(
+            db,
+            "service_types.create",
+            key,
+            body,
+            201,
+            result,
+            settings.idempotency_ttl_hours,
+        )
+        db.commit()
+    return result
 
 
 @router.patch("/service-types/{service_type_id}", response_model=ServiceTypeOut)
@@ -94,12 +120,16 @@ def list_models(
     q: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=50, ge=1, le=200),
     include_inactive: bool = Query(default=False),
+    active: bool | None = Query(default=None),
+    website_published: bool | None = Query(default=None),
 ):
     return master_service.list_models(
         db,
         q=q,
         limit=limit,
         include_inactive=include_inactive,
+        active=active,
+        website_published=website_published,
     )
 
 
@@ -107,7 +137,7 @@ def list_models(
 def create_model(
     payload: ModelCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_approver),
+    auth: ClientAuth = Depends(require_master_data),
     db: Session = Depends(get_db),
 ):
     assert auth.user is not None
@@ -118,7 +148,7 @@ def create_model(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    return master_service.serialize_model(row)
+    return master_service.serialize_model(db, row)
 
 
 @router.patch("/models/{model_id}", response_model=ModelOut)
@@ -138,7 +168,7 @@ def update_model(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    return master_service.serialize_model(row)
+    return master_service.serialize_model(db, row)
 
 
 @router.get("/equipment", response_model=EquipmentList)

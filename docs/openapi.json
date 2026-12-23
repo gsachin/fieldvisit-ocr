@@ -7057,6 +7057,11 @@
             ],
             "title": "Brand"
           },
+          "equipment_usage_count": {
+            "default": 0,
+            "title": "Equipment Usage Count",
+            "type": "integer"
+          },
           "family": {
             "anyOf": [
               {
@@ -20531,6 +20536,38 @@
               "default": false,
               "title": "Include Inactive",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Active"
+            }
+          },
+          {
+            "in": "query",
+            "name": "website_published",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Website Published"
             }
           }
         ],

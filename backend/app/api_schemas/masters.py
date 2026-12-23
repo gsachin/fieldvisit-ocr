@@ -43,6 +43,8 @@ class ModelOut(BaseModel):
     active: bool
     public_description: str | None = None
     website_published: bool
+    # G11/MDA-041: number of equipment records linked to this model.
+    equipment_usage_count: int = 0
 
 
 class ModelCreate(BaseModel):

@@ -911,7 +911,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "Any active user."
+      "scope": "Any active user; optional q, include_inactive, active and website_published filters; ModelOut includes equipment_usage_count."
     },
     {
       "method": "POST",
@@ -919,11 +919,10 @@
       "audience": "user",
       "auth": "require_roles",
       "roles": [
-        "reporting_manager",
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "Approver roles."
+      "scope": "Master-data roles (aligned with PATCH /v1/models/{model_id} and /admin/models)."
     },
     {
       "method": "PATCH",

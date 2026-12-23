@@ -1046,12 +1046,28 @@
         "app/(app)/inventory/[id]/actions"
       ],
       [
+        "components/ModelCreateForm.tsx",
+        "app/(app)/admin/models/actions"
+      ],
+      [
+        "components/ModelEditForm.tsx",
+        "app/(app)/admin/models/actions"
+      ],
+      [
         "components/ModelReviewForm.tsx",
         "app/(app)/equipment/review/actions"
       ],
       [
         "components/ProjectionHealthPanel.tsx",
         "app/(app)/inventory/projection-actions"
+      ],
+      [
+        "components/ServiceTypeCreateForm.tsx",
+        "app/(app)/admin/service-types/actions"
+      ],
+      [
+        "components/ServiceTypeEditForm.tsx",
+        "app/(app)/admin/service-types/actions"
       ],
       [
         "components/Sidebar.tsx",

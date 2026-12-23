@@ -197,7 +197,35 @@ def update_service_type(
     return row
 
 
-def serialize_model(row: EquipmentModel) -> dict[str, Any]:
+def _model_usage_counts(
+    db: Session, model_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    if not model_ids:
+        return {}
+    rows = db.execute(
+        select(Equipment.model_id, func.count())
+        .where(Equipment.model_id.in_(model_ids))
+        .group_by(Equipment.model_id)
+    ).all()
+    return {model_id: int(count) for model_id, count in rows}
+
+
+def serialize_model(
+    db: Session,
+    row: EquipmentModel,
+    usage_counts: dict[uuid.UUID, int] | None = None,
+) -> dict[str, Any]:
+    if usage_counts is not None:
+        usage = usage_counts.get(row.id, 0)
+    else:
+        usage = int(
+            db.scalar(
+                select(func.count())
+                .select_from(Equipment)
+                .where(Equipment.model_id == row.id)
+            )
+            or 0
+        )
     return {
         "id": row.id,
         "product_code": row.product_code,
@@ -207,6 +235,7 @@ def serialize_model(row: EquipmentModel) -> dict[str, Any]:
         "active": row.active,
         "public_description": row.public_description,
         "website_published": row.website_published,
+        "equipment_usage_count": usage,
     }
 
 
@@ -216,10 +245,18 @@ def list_models(
     q: str | None,
     limit: int,
     include_inactive: bool = False,
+    active: bool | None = None,
+    website_published: bool | None = None,
 ) -> list[dict[str, Any]]:
     stmt = select(EquipmentModel)
-    if not include_inactive:
+    if active is not None:
+        stmt = stmt.where(EquipmentModel.active.is_(active))
+    elif not include_inactive:
         stmt = stmt.where(EquipmentModel.active.is_(True))
+    if website_published is not None:
+        stmt = stmt.where(
+            EquipmentModel.website_published.is_(website_published)
+        )
     if q:
         term = f"%{q.strip()}%"
         stmt = stmt.where(
@@ -230,10 +267,13 @@ def list_models(
                 EquipmentModel.family.ilike(term),
             )
         )
-    rows = db.scalars(
-        stmt.order_by(EquipmentModel.name, EquipmentModel.product_code).limit(limit)
-    ).all()
-    return [serialize_model(row) for row in rows]
+    rows = list(
+        db.scalars(
+            stmt.order_by(EquipmentModel.name, EquipmentModel.product_code).limit(limit)
+        ).all()
+    )
+    counts = _model_usage_counts(db, [row.id for row in rows])
+    return [serialize_model(db, row, counts) for row in rows]
 
 
 def create_model(
@@ -273,7 +313,7 @@ def create_model(
         entity_id=row.id,
         action="model.created",
         actor_user_id=actor.id,
-        after=serialize_model(row),
+        after=serialize_model(db, row),
         request_id=request_id,
     )
     db.commit()
@@ -292,7 +332,7 @@ def update_model(
     row = db.get(EquipmentModel, model_id)
     if row is None:
         raise not_found("Model")
-    before = serialize_model(row)
+    before = serialize_model(db, row)
     data = payload.model_dump(exclude_unset=True)
 
     if "name" in data:
@@ -319,7 +359,7 @@ def update_model(
         action="model.updated",
         actor_user_id=actor.id,
         before=before,
-        after=serialize_model(row),
+        after=serialize_model(db, row),
         request_id=request_id,
     )
     db.commit()

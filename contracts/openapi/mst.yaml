@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: d0ea3600d35b04b8e26505745b01d66806c6ab783de85790ff0d48b75e9afe0c
+  x-anita-source-sha256: 87173192b899d363a0ed46314372abb13f379cf6a7031aa0586c2e902b968030
 paths:
   /v1/address/resolve:
     post:
@@ -681,6 +681,22 @@ paths:
           default: false
           title: Include Inactive
           type: boolean
+      - in: query
+        name: active
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+      - in: query
+        name: website_published
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Website Published
       responses:
         '200':
           content:
@@ -1757,6 +1773,10 @@ components:
           - type: string
           - type: 'null'
           title: Brand
+        equipment_usage_count:
+          default: 0
+          title: Equipment Usage Count
+          type: integer
         family:
           anyOf:
           - type: string

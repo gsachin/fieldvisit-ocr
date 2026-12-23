@@ -274,6 +274,19 @@ export default async function EquipmentReviewPage({
                   ) : null}
                 </dl>
               </div>
+              {equipment.model_id === null ? (
+                <p className="field-hint">
+                  No catalogue model fits?{" "}
+                  <Link
+                    className="inline-link"
+                    href={`/admin/models?name=${encodeURIComponent(
+                      equipment.model_text ?? "",
+                    )}#create-model`}
+                  >
+                    Create a catalogue model from this text
+                  </Link>
+                </p>
+              ) : null}
               <ModelReviewForm
                 equipmentId={equipment.id}
                 models={models}

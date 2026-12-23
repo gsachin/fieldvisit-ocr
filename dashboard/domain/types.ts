@@ -333,6 +333,7 @@ export interface Model {
   active: boolean;
   public_description: string | null;
   website_published: boolean;
+  equipment_usage_count?: number;
 }
 
 export interface MatchCandidate {
