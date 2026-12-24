@@ -2105,3 +2105,19 @@ IU-051 ("Recommendation: scale and roles", workbook row 52, P2) was re-traced. B
 - **Remaining (decision-gated):** URL prefill parameter names/validation and shortcut placement/roles/wording recorded in `d-iu-051`; no policy invented.
 - **Tracker:** IU-051 row 52 remains `Partly fixed`, batch `Batch 105`, commit blank preserved; Batch 65 note retained and Batch 105 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-051 changed.
 - **Next:** frozen ledger task 19, IU-053 (Batch 106).
+
+## Batch 106 - G05 receipt records free-text search (IU-053)
+
+**Outcome: PARTLY; buildable remaining search prong implemented (HEAD d736e8b).**
+
+IU-053 ("Separate receipt entry from record search", workbook row 54, P2) remaining gap was the recorded-receipts free-text search only matching GRN/invoice references. Changes:
+- `backend/app/services/inventory.py` `list_transactions` reference branch now ORs supplier name, GRN reference, GRN line (`grn_line_no`), invoice reference and a scalar-subquery `Material.code` match (partial, case-insensitive, whitespace-normalized, `autoescape=True`); shared conditions keep `total_count`, cursor paging and combined filters aligned.
+- `backend/app/api/v1/inventory.py` receipt list docstring documents the widened `q`.
+- `dashboard/app/(app)/inventory/receipts/page.tsx` Search records label/placeholder now says supplier, GRN, invoice or material code; existing `filter_q` → `q` forwarding and paging unchanged.
+- Tests: new `test_receipt_records_search_matches_supplier_grn_line_and_material_code` in `backend/tests/test_g05_receipts_list_filters.py`; updated label assertions in `ReceiptsPage.test.ts` / `ReceiptsSearchPager.test.ts`.
+- Contracts/docs: OpenAPI descriptions refreshed (143 paths / 173 operations / 229 schemas; new source sha `44de022b95d3540eab7bd87048f1f168bffb8a9402cdcbfe6d49fc15d14de602`), registry source sha, route matrix GET /v1/inventory/receipts scope text, 12 service contracts and doc counts (635 backend / 170 script / 229 schemas) updated.
+
+- **Validation this session:** backend `pytest tests/test_g05_receipts_list_filters.py -q` -> **4 passed**; dashboard `ReceiptsPage/ReceiptsSearchPager/receipts-filters/actions` -> **4 files, 27 passed**; `npm run typecheck`, `npm run lint`, `npm run build` pass; full dashboard `npm run test` (required at i+1=20 divisible by 5) -> **848 passed, 1 failed** (pre-existing `app/(app)/admin/models/actions.test.ts` only); scripts `pytest scripts/tests` -> **169 passed, 1 failed** (pre-existing hardcoded-163 snapshot test); full backend `pytest tests -q` -> **632 passed, 3 skipped** in 517.49s (SQLite; 3 PG skipped; 635 collected matches doc counts). Contract checks (strict/registry/parity/route matrix/service OpenAPI/doc counts) pass; boundaries 2 pre-existing dashboard violations; PII 7 pre-existing backend GSTIN literals. Not run: authenticated 390/768/1440px browser/keyboard checks, PostgreSQL runtime, Android device.
+- **Remaining:** only browser/keyboard UAT (no product decision pending).
+- **Tracker:** IU-053 row 54 remains `Partly fixed`, batch `Batch 106`, commit `d736e8b`; Batch 67 note retained and Batch 106 implementation/verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-053 changed.
+- **Next:** frozen ledger task 20, IU-054 (Batch 107).
