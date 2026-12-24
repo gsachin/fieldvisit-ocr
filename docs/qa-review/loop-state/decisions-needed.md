@@ -2,6 +2,15 @@
 
 Open product/ops/security decisions discovered during the 74-task loop. Do not guess policy.
 
+## d-rm-054 / RM-054 — Inactive and merged centre visibility by role
+
+- **Status:** OPEN — no permission change is made by RM-054 Batch 94. The directory status filter is implemented, but the allowed role/scope for inactive and merged centre records is not conclusively resolved by the existing tracker notes.
+- **Owner:** Product + Security.
+- **Question:** For users already allowed to read the centre directory, should `inactive` and `merged` records be visible to all those roles (`reporting_manager`, `master_data_admin`, `system_admin`, `inventory_user`; plus field-app `field_visitor` API scope), or should some roles be restricted to active records only?
+- **Options:** (A) keep current shared `require_centre_read`/`CENTRE_ROLES` behavior for all statuses; (B) restrict inactive/merged statuses by role and enforce the same rule in API and dashboard; (C) expose only inactive but not merged, with explicit policy and API/UI tests.
+- **Suggestion:** retain the current gate unless Product/Security approves a narrower matrix. Do not infer this decision from MDA-267's implementation status or broaden any read scope without an explicit decision.
+- **Evidence/context:** `MDA-267` tracker row is Fixed for delivery of the status filter (Batch 70); `RM-061` remains Partly fixed with role-policy/browser caveats; `docs/qa-review/open-items.md` G08 decision notes require reconciliation. RM-054's filtered-total code itself does not change authorization.
+
 
 ## d-mda-221 / MDA-235 — Cycle-count setup model (draft-then-start vs immediate-start)
 
