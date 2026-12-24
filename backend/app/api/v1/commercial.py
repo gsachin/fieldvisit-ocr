@@ -68,15 +68,74 @@ RELEASABLE_STATUSES = {
 }
 
 
-def _ensure_view(db: Session, actor: User, ticket: Ticket) -> None:
+def _approval_participant(
+    db: Session, actor: User, entity_type: str, entity_id: uuid.UUID
+) -> bool:
+    """G12/MDA-114/115: approvers may review documents assigned to them.
+
+    Keeps commercial detail reads aligned with configured approval chains
+    (including master_data_admin steps) without granting global ticket scope.
+    """
+
     roles = actor_roles(db, actor)
-    ticket_service.ensure_can_view(
-        ticket,
-        actor=actor,
-        is_approver=bool(roles & TICKET_APPROVER_ROLES),
-        is_admin=RoleCode.SYSTEM_ADMIN.value in roles,
-        team_user_ids=identity.team_user_ids_for_manager(db, actor.id),
+    from datetime import datetime, timezone
+
+    from sqlalchemy import exists, or_, select
+
+    from app.db.models import ApprovalDecision, ApprovalDelegation
+
+    moment = datetime.now(timezone.utc)
+    delegation = exists(
+        select(ApprovalDelegation.id)
+        .where(
+            ApprovalDelegation.delegate_user_id == actor.id,
+            ApprovalDelegation.approver_role == ApprovalDecision.approver_role,
+            ApprovalDelegation.starts_at <= moment,
+            ApprovalDelegation.ends_at > moment,
+        )
+        .correlate(ApprovalDecision)
     )
+    eligibility = [delegation, ApprovalDecision.decided_by == actor.id]
+    if roles:
+        eligibility.append(ApprovalDecision.approver_role.in_(roles))
+    row = db.scalar(
+        select(ApprovalDecision.id)
+        .where(
+            ApprovalDecision.entity_type == entity_type,
+            ApprovalDecision.entity_id == entity_id,
+            or_(*eligibility),
+        )
+        .limit(1)
+    )
+    return row is not None
+
+
+def _ensure_view(
+    db: Session,
+    actor: User,
+    ticket: Ticket,
+    *,
+    entity_type: str | None = None,
+    entity_id: uuid.UUID | None = None,
+) -> None:
+    roles = actor_roles(db, actor)
+    try:
+        ticket_service.ensure_can_view(
+            ticket,
+            actor=actor,
+            is_approver=bool(roles & TICKET_APPROVER_ROLES),
+            is_admin=RoleCode.SYSTEM_ADMIN.value in roles,
+            team_user_ids=identity.team_user_ids_for_manager(db, actor.id),
+        )
+    except AppError as exc:
+        if (
+            exc.status_code == 403
+            and entity_type is not None
+            and entity_id is not None
+            and _approval_participant(db, actor, entity_type, entity_id)
+        ):
+            return
+        raise
 
 
 def _ensure_update(db: Session, actor: User, ticket: Ticket) -> None:
@@ -180,7 +239,7 @@ def create_quotation(
         db, ticket, payload, actor=actor, settings=settings,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row)
+    result = commercial_service.serialize_quotation(row, db)
     _save_replay(db, request, "quotations.create", key, body, 201, result)
     return result
 
@@ -196,13 +255,13 @@ def get_quotation(
     ticket = ticket_service.get_ticket(db, row.ticket_id)
     assert auth.user is not None
     actor = auth.user
-    _ensure_view(db, actor, ticket)
+    _ensure_view(db, actor, ticket, entity_type="quotation", entity_id=row.id)
     if commercial_service._refresh_expiry(
         db, row, actor=actor, request_id=getattr(request.state, "request_id", None)
     ):
         db.commit()
         db.refresh(row)
-    return commercial_service.serialize_quotation(row)
+    return commercial_service.serialize_quotation(row, db)
 
 
 @router.patch("/quotations/{quotation_id}", response_model=QuotationOut)
@@ -227,7 +286,7 @@ def update_quotation(
         db, row, payload, actor=actor, settings=settings,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row)
+    result = commercial_service.serialize_quotation(row, db)
     _save_replay(db, request, "quotations.update", key, {"id": str(quotation_id), **body}, 200, result)
     return result
 
@@ -261,7 +320,7 @@ def issue_quotation(
             db, row, settings=settings, actor=actor,
             request_id=getattr(request.state, "request_id", None),
         )
-    result = commercial_service.serialize_quotation(row)
+    result = commercial_service.serialize_quotation(row, db)
     _save_replay(db, request, "quotations.issue", key, body, 200, result)
     return result
 
@@ -285,7 +344,7 @@ def accept_quotation(
     row = commercial_service.accept_quotation(
         db, row, actor=actor, request_id=getattr(request.state, "request_id", None)
     )
-    result = commercial_service.serialize_quotation(row)
+    result = commercial_service.serialize_quotation(row, db)
     _save_replay(db, request, "quotations.accept", key, body, 200, result)
     return result
 
@@ -311,7 +370,7 @@ def reject_quotation(
         db, row, actor=actor, reason=payload.reason,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row)
+    result = commercial_service.serialize_quotation(row, db)
     _save_replay(db, request, "quotations.reject", key, body, 200, result)
     return result
 
@@ -337,7 +396,7 @@ def amend_quotation(
         db, row, actor=actor, settings=settings,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row)
+    result = commercial_service.serialize_quotation(row, db)
     _save_replay(db, request, "quotations.amend", key, body, 201, result)
     return result
 
@@ -364,7 +423,7 @@ def create_purchase_order(
     row = commercial_service.create_purchase_order(
         db, payload, actor=actor, request_id=getattr(request.state, "request_id", None)
     )
-    result = commercial_service.serialize_purchase_order(row, quotation)
+    result = commercial_service.serialize_purchase_order(row, quotation, db)
     _save_replay(db, request, "purchase_orders.create", key, body, 201, result)
     return result
 
@@ -379,8 +438,8 @@ def get_purchase_order(
     quotation = commercial_service.get_quotation(db, row.quotation_id)
     ticket = ticket_service.get_ticket(db, quotation.ticket_id)
     assert auth.user is not None
-    _ensure_view(db, auth.user, ticket)
-    return commercial_service.serialize_purchase_order(row, quotation)
+    _ensure_view(db, auth.user, ticket, entity_type="purchase_order", entity_id=row.id)
+    return commercial_service.serialize_purchase_order(row, quotation, db)
 
 
 @router.patch("/purchase-orders/{po_id}", response_model=PurchaseOrderOut)
@@ -404,7 +463,7 @@ def update_purchase_order(
     row = commercial_service.update_purchase_order(
         db, row, payload, actor=actor, request_id=getattr(request.state, "request_id", None)
     )
-    result = commercial_service.serialize_purchase_order(row, quotation)
+    result = commercial_service.serialize_purchase_order(row, quotation, db)
     _save_replay(db, request, "purchase_orders.update", key, body, 200, result)
     return result
 
@@ -431,7 +490,7 @@ def approve_purchase_order(
         request_id=getattr(request.state, "request_id", None),
     )
     quotation = commercial_service.get_quotation(db, row.quotation_id)
-    result = commercial_service.serialize_purchase_order(row, quotation)
+    result = commercial_service.serialize_purchase_order(row, quotation, db)
     _save_replay(db, request, "purchase_orders.approve", key, body, 200, result)
     return result
 
@@ -485,7 +544,7 @@ def generate_quotation_pdf(
         db, row, settings=settings, actor=actor, force=payload.force,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row)
+    result = commercial_service.serialize_quotation(row, db)
     _save_replay(db, request, "quotations.pdf_generate", key, body, 200, result)
     return result
 
@@ -501,7 +560,7 @@ def download_quotation_pdf(
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
     assert auth.user is not None
-    _ensure_view(db, auth.user, ticket)
+    _ensure_view(db, auth.user, ticket, entity_type="quotation", entity_id=row.id)
     target = commercial_service.pdf_download(db, row, settings)
     if target[0] == "redirect":
         return RedirectResponse(url=target[1], status_code=307)
@@ -557,7 +616,7 @@ def list_quotation_deliveries(
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
     assert auth.user is not None
-    _ensure_view(db, auth.user, ticket)
+    _ensure_view(db, auth.user, ticket, entity_type="quotation", entity_id=row.id)
     rows = commercial_service.list_deliveries(db, quotation_id)
     return {"items": [commercial_service.serialize_delivery_event(r) for r in rows]}
 
@@ -570,7 +629,7 @@ _QUOTATION_STATUSES = {
     "rejected",
     "expired",
 }
-_PO_STATUSES = {"draft", "pending_approval", "approved", "rejected"}
+_PO_STATUSES = {"draft", "pending_approval", "approved", "rejected", "none"}
 
 
 def _validate_register_filters(status: str | None, po_status: str | None) -> None:
@@ -602,6 +661,7 @@ def _register_scope(db: Session, auth: ClientAuth):
 
 @router.get("/commercial/register", response_model=CommercialRegisterList)
 def commercial_register(
+    request: Request,
     auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     ticket_id: uuid.UUID | None = Query(default=None),
@@ -620,6 +680,9 @@ def commercial_register(
 ):
     _validate_register_filters(status, po_status)
     actor, is_approver, is_admin, team_ids = _register_scope(db, auth)
+    commercial_service.expire_due_quotations(
+        db, actor=actor, request_id=getattr(request.state, "request_id", None)
+    )
     items, next_cursor = commercial_service.list_commercial_register(
         db,
         actor=actor,
@@ -648,6 +711,7 @@ def commercial_register(
     response_model=CommercialRegisterSummaryOut,
 )
 def commercial_register_summary(
+    request: Request,
     auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
     ticket_id: uuid.UUID | None = Query(default=None),
@@ -666,6 +730,9 @@ def commercial_register_summary(
 
     _validate_register_filters(status, po_status)
     actor, is_approver, is_admin, team_ids = _register_scope(db, auth)
+    commercial_service.expire_due_quotations(
+        db, actor=actor, request_id=getattr(request.state, "request_id", None)
+    )
     return commercial_service.summarize_commercial_register(
         db,
         actor=actor,
@@ -697,6 +764,7 @@ def finance_export(
     from_date: date | None = Query(default=None, alias="from"),
     to_date: date | None = Query(default=None, alias="to"),
     export_format: str = Query(default="json", alias="format"),
+    preview: bool = Query(default=False),
 ):
     if export_format not in {"json", "csv"}:
         raise AppError(
@@ -719,10 +787,11 @@ def finance_export(
         db,
         entity="commercial_finance_export",
         entity_id=actor.id if actor is not None else uuid.UUID(int=0),
-        action="finance_exported",
+        action="finance_export_previewed" if preview else "finance_exported",
         actor_user_id=actor.id if actor is not None else None,
         after={
             "format": export_format,
+            "preview": preview,
             "from": from_date.isoformat() if from_date else None,
             "to": to_date.isoformat() if to_date else None,
             "counts": export["counts"],
@@ -780,10 +849,17 @@ def list_approval_inbox(
     assert auth.user is not None
     actor = auth.user
     caller_roles = actor_roles(db, actor)
-    items, next_cursor = commercial_service.list_approval_inbox(
-        db, actor=actor, actor_roles=caller_roles, limit=limit, cursor=cursor
+    items, next_cursor, actionable_count, recently_decided = (
+        commercial_service.list_approval_inbox(
+            db, actor=actor, actor_roles=caller_roles, limit=limit, cursor=cursor
+        )
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "actionable_count": actionable_count,
+        "recently_decided": recently_decided,
+    }
 
 
 @router.get("/approval-rules", response_model=list[ApprovalRuleOut])
@@ -925,7 +1001,7 @@ def get_quotation_approvals(
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
     assert auth.user is not None
-    _ensure_view(db, auth.user, ticket)
+    _ensure_view(db, auth.user, ticket, entity_type="quotation", entity_id=row.id)
     return _chain_response(db, "quotation", quotation_id)
 
 
@@ -939,7 +1015,7 @@ def get_purchase_order_approvals(
     quotation = commercial_service.get_quotation(db, row.quotation_id)
     ticket = ticket_service.get_ticket(db, quotation.ticket_id)
     assert auth.user is not None
-    _ensure_view(db, auth.user, ticket)
+    _ensure_view(db, auth.user, ticket, entity_type="purchase_order", entity_id=row.id)
     return _chain_response(db, "purchase_order", po_id)
 
 
@@ -954,7 +1030,7 @@ def list_quotation_releases(
     row = commercial_service.get_quotation(db, quotation_id)
     ticket = ticket_service.get_ticket(db, row.ticket_id)
     assert auth.user is not None
-    _ensure_view(db, auth.user, ticket)
+    _ensure_view(db, auth.user, ticket, entity_type="quotation", entity_id=row.id)
     rows = commercial_service.list_parts_releases(db, quotation_id)
     return {"items": [commercial_service.serialize_parts_release(r) for r in rows]}
 

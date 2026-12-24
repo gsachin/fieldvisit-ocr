@@ -65,10 +65,3 @@ export function formatAgeSeconds(totalSeconds: number | null): string {
   if (hours < 48) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;
 }
-
-export function formatPaise(paise: number): string {
-  return (paise / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}

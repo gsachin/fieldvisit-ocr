@@ -228,6 +228,9 @@ beforeEach(() => {
   mocks.apiGet.mockReset();
   mocks.session.roles = ["reporting_manager"];
   mocks.apiGet.mockImplementation(async (path: string) => {
+    if (path.startsWith("/v1/commercial/approval-inbox")) {
+      return { items: [], next_cursor: null, actionable_count: 2, recently_decided: [] };
+    }
     if (path === "/v1/quotations/quote-1") return quotation;
     if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
     if (path === "/v1/quotations/quote-1/deliveries") return deliveries;
@@ -256,9 +259,13 @@ afterEach(async () => {
   container.remove();
 });
 
-async function renderPage(id = "quote-1") {
+async function renderPage(
+  id = "quote-1",
+  search: Record<string, string> = {},
+) {
   const element = (await CommercialQuotationDetailPage({
     params: Promise.resolve({ id }),
+    searchParams: Promise.resolve(search),
   })) as ReactElement;
   await act(async () => {
     root.render(element);
@@ -328,6 +335,11 @@ describe("CommercialQuotationDetailPage G12", () => {
     expect(container.textContent).toContain("Parts releases");
     expect(container.textContent).toContain("mat-1");
     expect(container.textContent).toContain("Warranty · Covered under warranty");
+    expect(container.textContent).toContain("Approval inbox (2)");
+    expect(container.textContent).toContain("Quotation actions");
+    expect(container.textContent).toContain("Release parts");
+    expect(container.textContent).toContain("Reversal reason for release rel-1");
+    expect(container.textContent).toContain("Reverse release");
 
     const ticketLink = container.querySelector('a[href="/tickets/ticket-1"]');
     expect(ticketLink?.textContent).toBe("TKT-100");
@@ -336,7 +348,7 @@ describe("CommercialQuotationDetailPage G12", () => {
     ).toBe("Shree Diagnostics");
   });
 
-  it("hides the ticket link for roles that cannot open tickets", async () => {
+  it("hides ticket link and mutation workspace for master_data_admin reviewers", async () => {
     mocks.session.roles = ["master_data_admin"];
     await renderPage();
     expect(container.querySelector('a[href^="/tickets/"]')).toBeNull();
@@ -344,6 +356,12 @@ describe("CommercialQuotationDetailPage G12", () => {
     expect(
       container.querySelector('a[href="/api/commercial/quotations/quote-1/pdf"]'),
     ).not.toBeNull();
+    expect(container.textContent).not.toContain("Quotation actions");
+    expect(container.textContent).not.toContain("Capture purchase order");
+    const nav = container.querySelector(".commercial-subnav");
+    expect(nav?.textContent).not.toContain("Commercial register");
+    expect(nav?.textContent).toContain("Approval inbox (2)");
+    expect(nav?.textContent).toContain("Finance export");
   });
 
   it("shows PDF status without a download link when the PDF is not ready", async () => {
@@ -363,7 +381,7 @@ describe("CommercialQuotationDetailPage G12", () => {
     expect(
       container.querySelector('a[href="/api/commercial/quotations/quote-1/pdf"]'),
     ).toBeNull();
-    expect(container.textContent).toContain("PDF: Pending");
+    expect(container.textContent).toContain("PDF pending");
     expect(container.textContent).toContain(
       "No purchase order captured against this quotation.",
     );
@@ -385,5 +403,148 @@ describe("CommercialQuotationDetailPage G12", () => {
     expect(
       container.querySelector('a[href="/commercial"]')?.textContent,
     ).toContain("Back to commercial register");
+  });
+
+  it("renders draft issue and PDF retry actions, and captures PO on issued quotes", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return {
+          ...quotation,
+          status: "draft",
+          pdf_status: "failed",
+          pdf_error_code: "PDF_FAILED",
+          number: null,
+          issued_at: null,
+        };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Quotation actions");
+    expect(container.textContent).toContain("Issue quotation");
+    expect(container.textContent).not.toContain("Retry PDF");
+    expect(container.textContent).toContain("PDF failed");
+    expect(container.textContent).toContain("last error PDF_FAILED");
+    expect(container.textContent).not.toContain("Capture purchase order");
+    expect(container.querySelector('a[href="/api/commercial/quotations/quote-1/pdf"]')).toBeNull();
+
+    // Issued quote exposes acceptance/amend, PDF retry and PO capture prefilled from lines.
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 2, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return { ...quotation, status: "issued", pdf_status: "pending" };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Record customer acceptance");
+    expect(container.textContent).toContain("Amend to new version");
+    expect(container.textContent).toContain("Retry PDF");
+    expect(container.textContent).toContain("Capture purchase order");
+    const poNumber = container.querySelector("#po-form-new-number") as HTMLInputElement;
+    expect(poNumber).not.toBeNull();
+    const desc = container.querySelector("#po-form-new-line-0-desc") as HTMLInputElement;
+    expect(desc.value).toBe("CT filter");
+    const sendButton = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "Send signed link",
+    ) as HTMLButtonElement;
+    expect(sendButton.disabled).toBe(true);
+  });
+
+  it("renders draft PO edit/approve controls, mismatch direction, done banner and rejection reason", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return {
+          ...quotation,
+          status: "accepted",
+          created_by_name: "Asha Rao",
+          engineer_name: "Ravi Kumar",
+        };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return {
+          ...registerList,
+          items: [{ ...registerList.items[0], po_value_paise: 114600, mismatch_paise: 2500 }],
+        };
+      }
+      if (path === "/v1/purchase-orders/po-1") {
+        return {
+          ...purchaseOrder,
+          status: "draft",
+          approved_at: null,
+          value_paise: 114600,
+          mismatch_paise: 2500,
+        };
+      }
+      if (path === "/v1/purchase-orders/po-1/approvals") {
+        return { ...quotationApprovals, entity_type: "purchase_order", entity_id: "po-1", items: [] };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage("quote-1", { done: "po-updated" });
+    expect(container.textContent).toContain("Purchase order updated.");
+    expect(container.textContent).toContain("Asha Rao");
+    expect(container.textContent).toContain("Ravi Kumar");
+    expect(container.textContent).toContain("Approve PO with exception…");
+    expect(container.textContent).toContain("PO higher by ₹25.00");
+    expect(container.textContent).toContain("Edit draft purchase order");
+    expect(container.querySelector(".commercial-mismatch-flag")).not.toBeNull();
+
+    // Rejected quotation displays its persisted customer reason.
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return {
+          ...quotation,
+          status: "rejected",
+          rejection_reason: "Customer chose another supplier.",
+        };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage("quote-1", { done: "rejected" });
+    expect(container.textContent).toContain("Quotation rejected — the customer reason was saved.");
+    expect(container.textContent).toContain("Rejection reason");
+    expect(container.textContent).toContain("Customer chose another supplier.");
+    expect(container.textContent).toContain("No further lifecycle actions");
   });
 });

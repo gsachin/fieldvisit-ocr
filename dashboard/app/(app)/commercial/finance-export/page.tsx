@@ -1,20 +1,41 @@
 import Link from "next/link";
 
+import { CommercialNav } from "@/components/CommercialNav";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
-import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
-import { formatDateTime } from "@/lib/format";
+import {
+  APPROVER_ROLES,
+  SYSTEM_ADMIN_ROLES,
+  TICKET_APPROVER_ROLES,
+  hasRole,
+  requireRole,
+} from "@/infrastructure/auth";
+import { formatDateTime, formatInrFromPaise } from "@/lib/format";
 import {
   buildFinanceExportQuery,
   financeExportWindowError,
   formatAgeSeconds,
-  formatPaise,
 } from "@/lib/finance-export";
 import type {
   CommercialOutboxReport,
   FinanceExport,
 } from "@/domain/types";
+
+
+async function loadInboxCount(phone: string): Promise<number | null> {
+  try {
+    const data = await apiGet<{ actionable_count?: number; items?: unknown[] }>(
+      "/v1/commercial/approval-inbox?limit=1",
+      phone,
+    );
+    return typeof data.actionable_count === "number"
+      ? data.actionable_count
+      : (data.items?.length ?? 0);
+  } catch {
+    return null;
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -27,26 +48,36 @@ export const dynamic = "force-dynamic";
 export default async function FinanceExportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>;
+  searchParams: Promise<{
+    from?: string;
+    to?: string;
+    confirm_all?: string;
+  }>;
 }) {
   const session = await requireRole(APPROVER_ROLES);
   const params = await searchParams;
   const fromRaw = params.from ?? "";
   const toRaw = params.to ?? "";
   const hasWindow = Boolean(fromRaw || toRaw);
+  const allDates = !hasWindow;
+  const allDatesConfirmed = !allDates || params.confirm_all === "1";
+  const canRegister = hasRole(session, TICKET_APPROVER_ROLES);
+  const canMonitorOutbox = hasRole(session, SYSTEM_ADMIN_ROLES);
 
   const windowError = financeExportWindowError(fromRaw, toRaw);
 
   let summary: FinanceExport | null = null;
   let summaryError: string | null = null;
-  if (hasWindow && !windowError) {
+  if (!windowError) {
     try {
-      summary = await apiGet<FinanceExport>(
-        `/v1/commercial/finance-export?${buildFinanceExportQuery({
+      const previewQuery =
+        buildFinanceExportQuery({
           from: fromRaw || null,
           to: toRaw || null,
           format: "json",
-        })}`,
+        }) + "&preview=true";
+      summary = await apiGet<FinanceExport>(
+        `/v1/commercial/finance-export?${previewQuery}`,
         session.phone,
       );
     } catch (err) {
@@ -57,16 +88,20 @@ export default async function FinanceExportPage({
 
   let outbox: CommercialOutboxReport | null = null;
   let outboxError: string | null = null;
-  try {
-    outbox = await apiGet<CommercialOutboxReport>(
-      "/v1/commercial/outbox-report",
-      session.phone,
-    );
-  } catch (err) {
-    outboxError =
-      err instanceof Error ? err.message : "The outbox report could not load.";
+  if (canMonitorOutbox) {
+    try {
+      outbox = await apiGet<CommercialOutboxReport>(
+        "/v1/commercial/outbox-report",
+        session.phone,
+      );
+    } catch (err) {
+      outboxError =
+        err instanceof Error ? err.message : "The outbox report could not load.";
+    }
   }
+  const inboxCount = await loadInboxCount(session.phone);
 
+  const downloadsEnabled = !windowError && allDatesConfirmed;
   const downloadHref = (format: "json" | "csv") =>
     `/api/commercial/finance-export?${buildFinanceExportQuery({
       from: fromRaw || null,
@@ -94,12 +129,34 @@ export default async function FinanceExportPage({
             <>
               <span>{summary.counts.quotations + summary.counts.purchase_orders + summary.counts.parts_releases} rows</span>
               <span className="meta-label">
-                {summary.from_date ?? "…"} → {summary.to_date ?? "…"}
+                {summary.from_date ?? "All dates"} → {summary.to_date ?? "All dates"}
               </span>
             </>
           ) : undefined
         }
       />
+      <CommercialNav
+        active="finance"
+        inboxCount={inboxCount}
+        canRegister={canRegister}
+      />
+
+      <Panel title="Audience and scope">
+        <p>
+          <strong>Audience:</strong> internal finance handoff for authorised
+          dashboard approvers.
+        </p>
+        <p>
+          <strong>Scope:</strong> company-wide across every centre. This export
+          includes customer GSTINs, quotation values, approved POs and parts
+          releases as recorded in Anita.
+        </p>
+        <p className="field-hint">
+          A dedicated finance role is still a pending product decision; access
+          currently follows dashboard approver roles. No invoice or payment
+          records are created or changed here.
+        </p>
+      </Panel>
 
       <Panel title="Handoff window">
         <form method="get" action="/commercial/finance-export">
@@ -118,16 +175,42 @@ export default async function FinanceExportPage({
           </div>
           <p className="field-hint">
             Scope: <strong>{hasWindow ? "Selected window" : "All dates"}</strong>
-            . This is a company-wide export covering every centre, intended
-            for the finance handoff. Leave both dates blank to export all
-            dates; the end date covers the whole day. Each preview and
-            download is recorded in the audit log.
+            . Leave both dates blank to export all dates; the end date covers
+            the whole day. Previews are recorded as preview events; actual
+            downloads are recorded as exports.
           </p>
+          {allDates && !windowError ? (
+            <div
+              className={`callout ${
+                allDatesConfirmed ? "callout-ok" : "callout-warn"
+              }`}
+              role="status"
+            >
+              {allDatesConfirmed ? (
+                <p>
+                  <strong>All-dates scope confirmed.</strong> Downloads below
+                  include every date.
+                </p>
+              ) : (
+                <p>
+                  <strong>All-dates export needs confirmation.</strong> The
+                  preview below covers every date. Confirm the scope before
+                  enabling downloads.{" "}
+                  <Link
+                    className="btn btn-primary"
+                    href="/commercial/finance-export?confirm_all=1"
+                  >
+                    Confirm all-dates scope
+                  </Link>
+                </p>
+              )}
+            </div>
+          ) : null}
           <div className="queue-toolbar">
             <button className="btn" type="submit">
               Preview counts
             </button>
-            {windowError ? (
+            {!downloadsEnabled ? (
               <>
                 <button
                   className="btn btn-primary"
@@ -179,14 +262,16 @@ export default async function FinanceExportPage({
             <div>
               <dt>Quotations (issued/accepted)</dt>
               <dd>
-                {summary.counts.quotations} · ₹{formatPaise(quotationTotal)}{" "}
-                incl. tax ₹{formatPaise(quotationTax)}
+                {summary.counts.quotations} · Total{" "}
+                {formatInrFromPaise(quotationTotal)} · GST{" "}
+                {formatInrFromPaise(quotationTax)}
               </dd>
             </div>
             <div>
               <dt>Approved purchase orders</dt>
               <dd>
-                {summary.counts.purchase_orders} · ₹{formatPaise(poValue)}
+                {summary.counts.purchase_orders} ·{" "}
+                {formatInrFromPaise(poValue)}
               </dd>
             </div>
             <div>
@@ -209,8 +294,9 @@ export default async function FinanceExportPage({
         </Panel>
       ) : null}
 
+      {canMonitorOutbox ? (
       <Panel
-        title="Commercial outbox"
+        title="Commercial outbox monitor"
         aside={
           outbox ? (
             <span className="panel-aside">
@@ -275,12 +361,11 @@ export default async function FinanceExportPage({
           <p>No commercial events recorded yet.</p>
         )}
       </Panel>
-
-      <div className="queue-toolbar">
-        <Link className="inline-link" href="/commercial">
-          ← Commercial register
-        </Link>
-      </div>
+      ) : (
+        <p className="field-hint">
+          Commercial outbox monitoring is available to system administrators.
+        </p>
+      )}
     </>
   );
 }

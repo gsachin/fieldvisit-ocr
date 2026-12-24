@@ -11,12 +11,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
+  redirect: vi.fn(),
   session: {
     userId: "user-1",
     name: "Meera Joshi",
     phone: "+919812345678",
     roles: ["reporting_manager"],
   },
+}));
+
+vi.mock("next/navigation", () => ({
+  redirect: (...args: unknown[]) => mocks.redirect(...args),
 }));
 
 vi.mock("@/infrastructure/api", () => ({
@@ -130,8 +135,15 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   mocks.apiGet.mockReset();
+  mocks.redirect.mockReset();
+  mocks.redirect.mockImplementation((url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  });
   mocks.session.roles = ["reporting_manager"];
   mocks.apiGet.mockImplementation(async (path: string) => {
+    if (path.startsWith("/v1/commercial/approval-inbox")) {
+      return { items: [], next_cursor: null, actionable_count: 3, recently_decided: [] };
+    }
     if (path.startsWith("/v1/commercial/register/summary")) return summary;
     if (path.startsWith("/v1/commercial/register?")) {
       return { items, next_cursor: null };
@@ -234,14 +246,12 @@ describe("CommercialRegisterPage G12", () => {
     ).not.toBeNull();
   });
 
-  it("hides the secondary ticket link for roles that cannot open tickets", async () => {
+  it("routes master_data_admin from the register to the approval inbox", async () => {
     mocks.session.roles = ["master_data_admin"];
-    await renderPage();
-    expect(container.querySelector('a[href^="/tickets/"]')).toBeNull();
-    expect(container.textContent).toContain("TKT-100");
-    expect(
-      container.querySelector('a[href="/commercial/quotations/quote-pending"]'),
-    ).not.toBeNull();
+    await expect(renderPage()).rejects.toThrow(
+      "NEXT_REDIRECT:/commercial/approvals",
+    );
+    expect(mocks.apiGet).not.toHaveBeenCalled();
   });
 
   it("applies the filter bar to API/query URLs, chips and pagination links", async () => {
@@ -298,13 +308,13 @@ describe("CommercialRegisterPage G12", () => {
       ".commercial-active-filters",
     ) as HTMLElement;
     expect(chips.textContent).toContain("Search: Anita");
-    expect(chips.textContent).toContain("Quote status: Pending approval");
+    expect(chips.textContent).toContain("Quotation status: Pending approval");
     expect(chips.textContent).toContain("PO status: PO approved");
     expect(chips.textContent).toContain("Centre: Shree Diagnostics");
     expect(chips.textContent).toContain(`Engineer: ${ENGINEER_ID}`);
     expect(chips.textContent).toContain("Min value: ₹1000");
     const statusChip = chips.querySelector(
-      'a[aria-label="Remove filter Quote status: Pending approval"]',
+      'a[aria-label="Remove filter Quotation status: Pending approval"]',
     );
     const statusHref = statusChip?.getAttribute("href") ?? "";
     expect(statusHref).not.toContain("status=pending_approval");
@@ -394,5 +404,80 @@ describe("CommercialRegisterPage G12", () => {
     expect(container.querySelector(".commercial-kpi-row")).toBeNull();
     expect(container.textContent).toContain("KPI summary unavailable");
     expect(container.textContent).toContain("Q-2026-001");
+  });
+
+  it("shows truthful money, mismatch direction, status/PDF tones, ARIA table semantics and subnav count", async () => {
+    const p1Items = [
+      {
+        ...items[0],
+        status: "issued",
+        pdf_status: "failed",
+        po_number: "PO-LONG-NUMBER-000001",
+        po_status: "pending_approval",
+        mismatch_paise: 2500,
+      },
+      {
+        ...items[1],
+        status: "expired",
+        pdf_status: "pending",
+        po_number: null,
+        po_id: null,
+        purchase_order_id: null,
+        po_status: null,
+        po_value_paise: null,
+        mismatch_paise: null,
+        total_paise: 12345600,
+        tax_paise: 2234500,
+      },
+    ];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 3, recently_decided: [] };
+      }
+      if (path.startsWith("/v1/commercial/register/summary")) return summary;
+      if (path.startsWith("/v1/commercial/register?")) {
+        return { items: p1Items, next_cursor: null };
+      }
+      if (path.startsWith("/v1/centres")) return { items: centres, next_cursor: null };
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Read-only register");
+    expect(container.textContent).toContain("Approval inbox (3)");
+    expect(
+      container
+        .querySelector('.commercial-subnav a[aria-current="page"]')
+        ?.textContent,
+    ).toBe("Commercial register");
+    const table = container.querySelector(
+      '[role="table"][aria-label="Commercial quotation register"]',
+    );
+    expect(table).not.toBeNull();
+    expect(container.querySelectorAll('[role="columnheader"]').length).toBe(6);
+    expect(container.querySelectorAll('.commercial-register-row[role="row"]').length).toBe(2);
+    expect(container.querySelectorAll('[role="cell"]').length).toBeGreaterThan(0);
+
+    const rows = Array.from(
+      container.querySelectorAll(".commercial-register-row"),
+    ) as HTMLElement[];
+    expect(rows[0].textContent).toContain("Total ₹283.20");
+    expect(rows[0].textContent).toContain("GST ₹43.20");
+    expect(rows[0].textContent).not.toContain("incl. tax");
+    expect(rows[0].textContent).toContain("PO higher by ₹25.00");
+    expect(rows[0].querySelector(".commercial-mismatch-flag")).not.toBeNull();
+    expect(rows[0].querySelector(".pill-info")?.textContent).toBe("Issued");
+    expect(rows[0].querySelector(".pill-rejected")?.textContent).toBe("PDF failed");
+    expect(rows[0].querySelector(".commercial-po-cell .pill-pending")?.textContent).toBe(
+      "Pending Approval",
+    );
+    expect(rows[0].querySelector(".commercial-po-cell")).not.toBeNull();
+    expect(rows[0].querySelector(".queue-age")).toBeNull();
+    expect(rows[0].querySelector(".ticket-code")).toBeNull();
+
+    expect(rows[1].textContent).toContain("Total ₹1,23,456.00");
+    expect(rows[1].textContent).toContain("GST ₹22,345.00");
+    expect(rows[1].querySelector(".pill-returned")?.textContent).toBe("Expired");
+    expect(rows[1].querySelector(".pill-pending")?.textContent).toBe("PDF pending");
+    expect(rows[1].textContent).toContain("No PO yet");
   });
 });

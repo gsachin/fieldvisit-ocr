@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  PO_STATUS_OPTIONS,
   activeCommercialFilters,
   buildCommercialRegisterHref,
   commercialKpiCards,
   formatConversionPercent,
+  mismatchLabel,
   parseCommercialRegisterFilters,
+  pdfStatusLabel,
   quoteIdentifier,
   quoteVersionLabel,
 } from "./commercial-register";
@@ -140,7 +143,7 @@ describe("G12 commercial register helpers", () => {
     });
     expect(chips.map((chip) => [chip.key, chip.label, chip.value])).toEqual([
       ["q", "Search", "Anita"],
-      ["status", "Quote status", "Accepted"],
+      ["status", "Quotation status", "Accepted"],
       ["po_status", "PO status", "PO approved"],
       ["centre_id", "Centre", "Shree Diagnostics"],
       ["engineer_id", "Engineer", ENGINEER_ID],
@@ -217,5 +220,24 @@ describe("G12 commercial register helpers", () => {
     expect(none[2].value).toBe("—");
     expect(none[2].detail).toBe("No accepted quotations in this scope");
     expect(none[3].detail).toBe("PO values match quotations");
+  });
+
+  it("supports no-PO and pending_approval filters and direction-aware mismatch labels", () => {
+    expect(PO_STATUS_OPTIONS.map((option) => option.value)).toContain("none");
+    const parsed = parseCommercialRegisterFilters({
+      po_status: "none",
+      status: "issued",
+    });
+    expect(parsed.error).toBeNull();
+    expect(parsed.filters.po_status).toBe("none");
+    const chips = activeCommercialFilters(parsed.filters);
+    expect(chips.find((chip) => chip.key === "po_status")?.value).toBe(
+      "No PO yet",
+    );
+    expect(mismatchLabel(null)).toBeNull();
+    expect(mismatchLabel(0)).toBe("Matches quotation");
+    expect(mismatchLabel(2500)).toBe("PO higher by ₹25.00");
+    expect(mismatchLabel(-2500)).toBe("PO lower by ₹25.00");
+    expect(pdfStatusLabel("not_generated")).toBe("PDF not generated");
   });
 });

@@ -1,5 +1,10 @@
 import Link from "next/link";
 
+import { CommercialNav } from "@/components/CommercialNav";
+import { PurchaseOrderApproveForm } from "@/components/PurchaseOrderApproveForm";
+import { PurchaseOrderForm } from "@/components/PurchaseOrderForm";
+import { QuotationLifecycleActions } from "@/components/QuotationLifecycleActions";
+import { ReleasePanel } from "@/components/ReleasePanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
@@ -10,9 +15,15 @@ import {
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
-import { formatPaise } from "@/lib/finance-export";
-import { formatCommercialDate, quoteIdentifier, quoteVersionLabel } from "@/lib/commercial-register";
-import { formatDateTime, statusLabel } from "@/lib/format";
+import type { PurchaseOrderFormValues } from "@/lib/commercial-actions";
+import {
+  formatCommercialDate,
+  mismatchLabel,
+  pdfStatusLabel,
+  quoteIdentifier,
+  quoteVersionLabel,
+} from "@/lib/commercial-register";
+import { formatDateTime, formatInrFromPaise, statusLabel } from "@/lib/format";
 import type {
   ApprovalChain,
   CommercialDeliveryEventList,
@@ -113,14 +124,101 @@ function ApprovalChainBlock({
   );
 }
 
+
+async function loadInboxCount(phone: string): Promise<number | null> {
+  try {
+    const data = await apiGet<{ actionable_count?: number; items?: unknown[] }>(
+      "/v1/commercial/approval-inbox?limit=1",
+      phone,
+    );
+    return typeof data.actionable_count === "number"
+      ? data.actionable_count
+      : (data.items?.length ?? 0);
+  } catch {
+    return null;
+  }
+}
+
+const DONE_MESSAGES: Record<string, string> = {
+  issued: "Quotation issued and number assigned.",
+  accepted: "Customer acceptance recorded.",
+  rejected: "Quotation rejected — the customer reason was saved.",
+  amended: "Amended into a new version. The previous version is retained.",
+  "pdf-generated": "Quotation PDF generated.",
+  sent: "Signed link created and added to the delivery history.",
+  "po-captured": "Purchase order captured.",
+  "po-updated": "Purchase order updated.",
+  "po-approved": "Purchase order approved.",
+  "po-submitted": "Purchase order submitted for approval steps.",
+  released: "Parts release recorded.",
+  reversed: "Release reversed with a compensating record.",
+};
+
+function toRupeeInput(paise: number): string {
+  return (paise / 100).toFixed(2);
+}
+
+function percentInput(basisPoints: number): string {
+  const percent = basisPoints / 100;
+  return Number.isInteger(percent) ? String(percent) : percent.toFixed(2);
+}
+
+function quotationPoFormValues(quotation: Quotation): PurchaseOrderFormValues {
+  return {
+    poNumber: "",
+    poDate: "",
+    billingAddress: "",
+    deliveryAddress: "",
+    pan: "",
+    gstin: quotation.customer_gstin ?? "",
+    contact: "",
+    terms: quotation.terms ?? "",
+    documentAttachmentId: "",
+    lines: quotation.lines.map((line) => ({
+      description: line.description,
+      hsn_sac: line.hsn_sac ?? "",
+      quantity: String(Number(line.quantity)),
+      rate: toRupeeInput(line.rate_paise),
+      discount: toRupeeInput(line.discount_paise),
+      gst: percentInput(line.gst_rate_bp),
+    })),
+  };
+}
+
+function purchaseOrderFormValues(po: PurchaseOrder): PurchaseOrderFormValues {
+  return {
+    poNumber: po.po_number,
+    poDate: po.po_date ?? "",
+    billingAddress: po.billing_address ?? "",
+    deliveryAddress: po.delivery_address ?? "",
+    pan: "",
+    gstin: po.gstin ?? "",
+    contact: po.contact ?? "",
+    terms: po.terms ?? "",
+    documentAttachmentId: po.document_attachment_id ?? "",
+    lines: po.lines.map((line) => ({
+      description: line.description,
+      hsn_sac: line.hsn_sac ?? "",
+      quantity: String(Number(line.quantity)),
+      rate: toRupeeInput(line.rate_paise),
+      discount: toRupeeInput(line.discount_paise),
+      gst: percentInput(line.gst_rate_bp),
+    })),
+  };
+}
+
 export default async function CommercialQuotationDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ done?: string; error?: string }>;
 }) {
   const session = await requireRole(APPROVER_ROLES);
   const { id } = await params;
+  const pageParams = (await searchParams) ?? {};
   const canOpenTicket = hasRole(session, TICKET_APPROVER_ROLES);
+  const canManage = canOpenTicket;
 
   let quotation: Quotation | null = null;
   let loadError: string | null = null;
@@ -150,8 +248,13 @@ export default async function CommercialQuotationDetailPage({
     );
   }
 
-  const [approvalsResult, deliveriesResult, releasesResult, registerResult] =
-    await Promise.allSettled([
+  const [
+    approvalsResult,
+    deliveriesResult,
+    releasesResult,
+    registerResult,
+    inboxCountResult,
+  ] = await Promise.allSettled([
       apiGet<ApprovalChain>(
         `/v1/quotations/${quotation.id}/approvals`,
         session.phone,
@@ -170,7 +273,10 @@ export default async function CommercialQuotationDetailPage({
         )}&limit=100`,
         session.phone,
       ),
+      loadInboxCount(session.phone),
     ]);
+  const inboxCount =
+    inboxCountResult.status === "fulfilled" ? inboxCountResult.value : null;
 
   const approvals =
     approvalsResult.status === "fulfilled" ? approvalsResult.value : null;
@@ -242,6 +348,49 @@ export default async function CommercialQuotationDetailPage({
   const displayNumber = quoteIdentifier(quotation);
   const centreName = registerItem?.centre_name ?? quotation.centre_id;
   const pdfReady = quotation.pdf_status === "ready";
+  const partLines = quotation.lines
+    .filter((line) => line.kind === "part" && line.material_id)
+    .map((line) => ({ line, remaining: Number(line.quantity) }));
+  if (releases) {
+    const activeApproved = releases.items.filter(
+      (release) => release.status === "approved",
+    );
+    const reversedTargets = new Set(
+      releases.items
+        .filter((release) => release.status === "reversed" && release.reversal_of_id)
+        .map((release) => release.reversal_of_id),
+    );
+    for (const release of activeApproved) {
+      if (reversedTargets.has(release.id)) continue;
+      const entry = partLines.find(
+        (candidate) => candidate.line.id === release.quotation_line_id,
+      );
+      if (entry) {
+        entry.remaining = Math.max(0, entry.remaining - Number(release.quantity));
+      }
+    }
+  }
+  const reversibleReleases = (releases?.items ?? [])
+    .filter((release) => {
+      if (release.status !== "approved") return false;
+      return !(releases?.items ?? []).some(
+        (other) =>
+          other.status === "reversed" && other.reversal_of_id === release.id,
+      );
+    })
+    .map((release) => ({
+      id: release.id,
+      materialId: release.material_id,
+      quantity: release.quantity,
+      releasedAt: release.released_at,
+      quotationLineId: release.quotation_line_id,
+    }));
+  const releasableLines = partLines.map((entry) => ({
+    lineNo: entry.line.line_no,
+    description: entry.line.description,
+    remaining: String(entry.remaining),
+  }));
+  const approvedPo = po && po.status === "approved" ? po : null;
 
   return (
     <>
@@ -251,22 +400,25 @@ export default async function CommercialQuotationDetailPage({
           quotation.status,
         )} · ${centreName}`}
         meta={
-          <>
-            <Link className="inline-link" href="/commercial">
-              ← Commercial register
-            </Link>
-            <Link className="inline-link" href="/commercial/approvals">
-              Approval inbox →
-            </Link>
-            <Link className="inline-link" href="/commercial/finance-export">
-              Finance export →
-            </Link>
-            <span>
-              Updated {formatDateTime(quotation.updated_at)}
-            </span>
-          </>
+          <span>Updated {formatDateTime(quotation.updated_at)}</span>
         }
       />
+      <CommercialNav
+        active="register"
+        inboxCount={inboxCount}
+        canRegister={canManage}
+      />
+
+      {pageParams.done && DONE_MESSAGES[pageParams.done] ? (
+        <div className="banner banner-ok" role="status">
+          {DONE_MESSAGES[pageParams.done]}
+        </div>
+      ) : null}
+      {pageParams.error ? (
+        <div className="banner banner-error" role="alert">
+          {pageParams.error}
+        </div>
+      ) : null}
 
       <Panel
         title="Quotation summary"
@@ -283,6 +435,10 @@ export default async function CommercialQuotationDetailPage({
         }
       >
         <div className="commercial-detail-actions">
+          <StatusPill
+            status={quotation.pdf_status}
+            label={pdfStatusLabel(quotation.pdf_status)}
+          />
           {pdfReady ? (
             <a
               className="btn btn-primary"
@@ -294,12 +450,14 @@ export default async function CommercialQuotationDetailPage({
             </a>
           ) : null}
           <span className="field-hint">
-            PDF: {statusLabel(quotation.pdf_status)}
             {quotation.pdf_generated_at
-              ? ` · generated ${formatDateTime(quotation.pdf_generated_at)}`
-              : ""}
+              ? `Generated ${formatDateTime(quotation.pdf_generated_at)}`
+              : "No PDF generated yet"}
             {quotation.pdf_template_version
               ? ` · template ${quotation.pdf_template_version}`
+              : ""}
+            {quotation.pdf_error_code
+              ? ` · last error ${quotation.pdf_error_code}`
               : ""}
           </span>
         </div>
@@ -346,8 +504,12 @@ export default async function CommercialQuotationDetailPage({
             </dd>
           </div>
           <div>
+            <dt>Requester</dt>
+            <dd>{quotation.created_by_name ?? quotation.created_by ?? "—"}</dd>
+          </div>
+          <div>
             <dt>Engineer</dt>
-            <dd>{quotation.engineer_id}</dd>
+            <dd>{quotation.engineer_name ?? quotation.engineer_id}</dd>
           </div>
           <div>
             <dt>CRM reference</dt>
@@ -381,8 +543,33 @@ export default async function CommercialQuotationDetailPage({
             <dt>Terms</dt>
             <dd>{quotation.terms ?? "—"}</dd>
           </div>
+          {quotation.rejection_reason ? (
+            <div>
+              <dt>Rejection reason</dt>
+              <dd>{quotation.rejection_reason}</dd>
+            </div>
+          ) : null}
         </dl>
       </Panel>
+
+      {canManage ? (
+        <Panel
+          title="Quotation actions"
+          aside={
+            <span className="panel-aside">
+              Issue, customer response, PDF and delivery
+            </span>
+          }
+        >
+          <QuotationLifecycleActions
+            quotationId={quotation.id}
+            status={quotation.status}
+            pdfStatus={quotation.pdf_status}
+            pdfErrorCode={quotation.pdf_error_code ?? null}
+            canManage={canManage}
+          />
+        </Panel>
+      ) : null}
 
       <Panel title="Quotation lines">
         {quotation.lines.length === 0 ? (
@@ -418,17 +605,17 @@ export default async function CommercialQuotationDetailPage({
                     <td>{line.hsn_sac ?? "—"}</td>
                     <td className="mono">{formatQuantity(line.quantity)}</td>
                     <td>{line.unit ?? "—"}</td>
-                    <td className="mono">₹{formatPaise(line.rate_paise)}</td>
+                    <td className="mono">{formatInrFromPaise(line.rate_paise)}</td>
                     <td className="mono">
-                      ₹{formatPaise(line.discount_paise)}
+                      {formatInrFromPaise(line.discount_paise)}
                     </td>
                     <td className="mono">{formatGstRate(line.gst_rate_bp)}</td>
                     <td className="mono">
-                      ₹{formatPaise(line.line_total_paise)}
+                      {formatInrFromPaise(line.line_total_paise)}
                     </td>
-                    <td className="mono">₹{formatPaise(line.tax_paise)}</td>
+                    <td className="mono">{formatInrFromPaise(line.tax_paise)}</td>
                     <td className="mono">
-                      ₹{formatPaise(line.line_total_paise + line.tax_paise)}
+                      {formatInrFromPaise(line.line_total_paise + line.tax_paise)}
                     </td>
                   </tr>
                 ))}
@@ -442,36 +629,36 @@ export default async function CommercialQuotationDetailPage({
         <dl className="kv two-col commercial-totals">
           <div>
             <dt>Subtotal</dt>
-            <dd className="mono">₹{formatPaise(quotation.subtotal_paise)}</dd>
+            <dd className="mono">{formatInrFromPaise(quotation.subtotal_paise)}</dd>
           </div>
           <div>
             <dt>Discount</dt>
-            <dd className="mono">₹{formatPaise(quotation.discount_paise)}</dd>
+            <dd className="mono">{formatInrFromPaise(quotation.discount_paise)}</dd>
           </div>
           <div>
             <dt>Taxable value</dt>
-            <dd className="mono">₹{formatPaise(quotation.taxable_paise)}</dd>
+            <dd className="mono">{formatInrFromPaise(quotation.taxable_paise)}</dd>
           </div>
           <div>
             <dt>CGST</dt>
-            <dd className="mono">₹{formatPaise(quotation.cgst_paise)}</dd>
+            <dd className="mono">{formatInrFromPaise(quotation.cgst_paise)}</dd>
           </div>
           <div>
             <dt>SGST</dt>
-            <dd className="mono">₹{formatPaise(quotation.sgst_paise)}</dd>
+            <dd className="mono">{formatInrFromPaise(quotation.sgst_paise)}</dd>
           </div>
           <div>
             <dt>IGST</dt>
-            <dd className="mono">₹{formatPaise(quotation.igst_paise)}</dd>
+            <dd className="mono">{formatInrFromPaise(quotation.igst_paise)}</dd>
           </div>
           <div>
             <dt>Total tax</dt>
-            <dd className="mono">₹{formatPaise(quotation.tax_paise)}</dd>
+            <dd className="mono">{formatInrFromPaise(quotation.tax_paise)}</dd>
           </div>
           <div>
             <dt>Total ({quotation.currency})</dt>
             <dd className="mono">
-              <strong>₹{formatPaise(quotation.total_paise)}</strong>
+              <strong>{formatInrFromPaise(quotation.total_paise)}</strong>
             </dd>
           </div>
         </dl>
@@ -532,22 +719,22 @@ export default async function CommercialQuotationDetailPage({
               </div>
               <div>
                 <dt>PO value</dt>
-                <dd className="mono">₹{formatPaise(po.value_paise)}</dd>
+                <dd className="mono">{formatInrFromPaise(po.value_paise)}</dd>
               </div>
               <div>
                 <dt>Quotation total</dt>
                 <dd className="mono">
-                  ₹{formatPaise(po.quotation_total_paise)}
+                  {formatInrFromPaise(po.quotation_total_paise)}
                 </dd>
               </div>
               <div>
                 <dt>Mismatch</dt>
-                <dd className="mono">
-                  {po.mismatch_paise === 0
-                    ? "Matches quotation"
-                    : `₹${formatPaise(Math.abs(po.mismatch_paise))} ${
-                        po.mismatch_paise > 0 ? "above" : "below"
-                      } quotation`}
+                <dd
+                  className={`mono ${
+                    po.mismatch_paise !== 0 ? "commercial-mismatch-flag" : ""
+                  }`}
+                >
+                  {mismatchLabel(po.mismatch_paise) ?? "—"}
                 </dd>
               </div>
               <div>
@@ -632,24 +819,63 @@ export default async function CommercialQuotationDetailPage({
                       <td>{line.description}</td>
                       <td>{line.hsn_sac ?? "—"}</td>
                       <td className="mono">{formatQuantity(line.quantity)}</td>
-                      <td className="mono">₹{formatPaise(line.rate_paise)}</td>
+                      <td className="mono">{formatInrFromPaise(line.rate_paise)}</td>
                       <td className="mono">
-                        ₹{formatPaise(line.discount_paise)}
+                        {formatInrFromPaise(line.discount_paise)}
                       </td>
                       <td className="mono">
                         {formatGstRate(line.gst_rate_bp)}
                       </td>
                       <td className="mono">
-                        ₹{formatPaise(line.taxable_paise)}
+                        {formatInrFromPaise(line.taxable_paise)}
                       </td>
-                      <td className="mono">₹{formatPaise(line.tax_paise)}</td>
-                      <td className="mono">₹{formatPaise(line.total_paise)}</td>
+                      <td className="mono">{formatInrFromPaise(line.tax_paise)}</td>
+                      <td className="mono">{formatInrFromPaise(line.total_paise)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            {po.status === "draft" && canManage ? (
+              <div className="po-draft-actions">
+                <PurchaseOrderApproveForm
+                  quotationId={quotation.id}
+                  poId={po.id}
+                  poValuePaise={po.value_paise}
+                  quotationTotalPaise={po.quotation_total_paise}
+                  mismatchPaise={po.mismatch_paise}
+                />
+                <details className="approval-review">
+                  <summary>Edit draft purchase order</summary>
+                  <PurchaseOrderForm
+                    mode="edit"
+                    quotationId={quotation.id}
+                    poId={po.id}
+                    initial={purchaseOrderFormValues(po)}
+                  />
+                </details>
+              </div>
+            ) : po.status !== "draft" ? (
+              <p className="field-hint">
+                Purchase order is {statusLabel(po.status)}; only draft POs can
+                be edited or approved directly.
+              </p>
+            ) : null}
           </>
+        ) : null}
+        {!po &&
+        !poError &&
+        !registerError &&
+        canManage &&
+        (quotation.status === "issued" || quotation.status === "accepted") ? (
+          <details className="approval-review" open>
+            <summary>Capture purchase order</summary>
+            <PurchaseOrderForm
+              mode="create"
+              quotationId={quotation.id}
+              initial={quotationPoFormValues(quotation)}
+            />
+          </details>
         ) : null}
       </Panel>
 
@@ -786,6 +1012,17 @@ export default async function CommercialQuotationDetailPage({
               </tbody>
             </table>
           </div>
+        ) : null}
+        {releases ? (
+          <ReleasePanel
+            quotationId={quotation.id}
+            quotationStatus={quotation.status}
+            partLines={releasableLines}
+            approvedPoId={approvedPo?.id ?? null}
+            approvedPoNumber={approvedPo?.po_number ?? null}
+            releases={reversibleReleases}
+            canRelease={canManage}
+          />
         ) : null}
       </Panel>
     </>

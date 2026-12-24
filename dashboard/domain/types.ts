@@ -727,6 +727,11 @@ export interface Quotation {
   pdf_status: string;
   pdf_template_version: string | null;
   pdf_generated_at: string | null;
+  pdf_error_code?: string | null;
+  rejection_reason?: string | null;
+  created_by?: string | null;
+  created_by_name?: string | null;
+  engineer_name?: string | null;
   created_at: string;
   updated_at: string;
   lines: QuotationLine[];
@@ -765,6 +770,8 @@ export interface PurchaseOrder {
   approved_by: string | null;
   approved_at: string | null;
   exception_reason: string | null;
+  created_by?: string | null;
+  created_by_name?: string | null;
   created_at: string;
   updated_at: string;
   lines: PurchaseOrderLine[];
@@ -921,17 +928,37 @@ export interface ApprovalInboxItem {
   ticket_id: string | null;
   ticket_code: string | null;
   centre_name: string | null;
+  quotation_id?: string | null;
   quotation_number: string | null;
   quotation_total_paise: number | null;
+  po_id?: string | null;
   po_number: string | null;
   po_value_paise: number | null;
   po_mismatch_paise: number | null;
+  exception_reason?: string | null;
   created_at: string;
+}
+
+export interface ApprovalRecentlyDecided {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  quotation_id: string | null;
+  po_id: string | null;
+  quotation_number: string | null;
+  po_number: string | null;
+  centre_name: string | null;
+  ticket_code: string | null;
+  status: string;
+  reason: string | null;
+  decided_at: string | null;
 }
 
 export interface ApprovalInboxList {
   items: ApprovalInboxItem[];
   next_cursor: string | null;
+  actionable_count?: number;
+  recently_decided?: ApprovalRecentlyDecided[];
 }
 
 export interface CommercialOutboxTypeCount {

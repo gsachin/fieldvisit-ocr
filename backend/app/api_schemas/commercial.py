@@ -116,6 +116,11 @@ class QuotationOut(BaseModel):
     pdf_status: str = "not_generated"
     pdf_template_version: str | None = None
     pdf_generated_at: datetime | None = None
+    pdf_error_code: str | None = None
+    rejection_reason: str | None = None
+    created_by: UUID | None = None
+    created_by_name: str | None = None
+    engineer_name: str | None = None
     created_at: datetime
     updated_at: datetime
     lines: list[QuotationLineOut] = Field(default_factory=list)
@@ -202,6 +207,8 @@ class PurchaseOrderOut(BaseModel):
     approved_by: UUID | None = None
     approved_at: datetime | None = None
     exception_reason: str | None = None
+    created_by: UUID | None = None
+    created_by_name: str | None = None
     created_at: datetime
     updated_at: datetime
     lines: list[PurchaseOrderLineOut] = Field(default_factory=list)
@@ -547,17 +554,37 @@ class ApprovalInboxItemOut(BaseModel):
     ticket_id: UUID | None = None
     ticket_code: str | None = None
     centre_name: str | None = None
+    quotation_id: UUID | None = None
     quotation_number: str | None = None
     quotation_total_paise: int | None = None
+    po_id: UUID | None = None
     po_number: str | None = None
     po_value_paise: int | None = None
     po_mismatch_paise: int | None = None
+    exception_reason: str | None = None
     created_at: datetime
+
+
+class ApprovalRecentlyDecidedOut(BaseModel):
+    id: UUID
+    entity_type: str
+    entity_id: UUID
+    quotation_id: UUID | None = None
+    po_id: UUID | None = None
+    quotation_number: str | None = None
+    po_number: str | None = None
+    centre_name: str | None = None
+    ticket_code: str | None = None
+    status: str
+    reason: str | None = None
+    decided_at: datetime | None = None
 
 
 class ApprovalInboxList(BaseModel):
     items: list[ApprovalInboxItemOut] = Field(default_factory=list)
     next_cursor: str | None = None
+    actionable_count: int = 0
+    recently_decided: list[ApprovalRecentlyDecidedOut] = Field(default_factory=list)
 
 
 class CommercialOutboxReportOut(BaseModel):

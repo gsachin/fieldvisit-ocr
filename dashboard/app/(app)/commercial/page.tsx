@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
+import { CommercialNav } from "@/components/CommercialNav";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPill } from "@/components/StatusPill";
@@ -10,13 +12,14 @@ import {
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
-import { relativeAge } from "@/lib/format";
+import { formatInrFromPaise, relativeAge } from "@/lib/format";
 import {
   PO_STATUS_OPTIONS,
   QUOTE_STATUS_OPTIONS,
   activeCommercialFilters,
   buildCommercialRegisterHref,
   commercialKpiCards,
+  mismatchLabel,
   parseCommercialRegisterFilters,
   quoteIdentifier,
   quoteVersionLabel,
@@ -27,11 +30,19 @@ import type {
   CommercialRegisterSummary,
 } from "@/domain/types";
 
-function formatPaise(paise: number): string {
-  return (paise / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+
+async function loadInboxCount(phone: string): Promise<number | null> {
+  try {
+    const data = await apiGet<{ actionable_count?: number; items?: unknown[] }>(
+      "/v1/commercial/approval-inbox?limit=1",
+      phone,
+    );
+    return typeof data.actionable_count === "number"
+      ? data.actionable_count
+      : (data.items?.length ?? 0);
+  } catch {
+    return null;
+  }
 }
 
 export const dynamic = "force-dynamic";
@@ -53,10 +64,16 @@ export default async function CommercialRegisterPage({
   }>;
 }) {
   const session = await requireRole(APPROVER_ROLES);
+  // G12/MDA-115: register scope matches TICKET_APPROVER_ROLES; other
+  // approver roles (master_data_admin) are routed to their approval inbox.
+  const canRegister = hasRole(session, TICKET_APPROVER_ROLES);
+  if (!canRegister) {
+    redirect("/commercial/approvals");
+  }
   const params = await searchParams;
   const parsed = parseCommercialRegisterFilters(params);
   const filters = parsed.filters;
-  const canOpenTicket = hasRole(session, TICKET_APPROVER_ROLES);
+  const canOpenTicket = canRegister;
 
   let data: CommercialRegisterList | null = null;
   let summary: CommercialRegisterSummary | null = null;
@@ -64,21 +81,24 @@ export default async function CommercialRegisterPage({
     [];
   let error: string | null = parsed.error;
   let summaryError: string | null = null;
+  let inboxCount: number | null = null;
 
   if (!parsed.error) {
-    const [registerResult, summaryResult, centreResult] = await Promise.allSettled([
-      apiGet<CommercialRegisterList>(
-        `/v1/commercial/register?${parsed.query}`,
-        session.phone,
-      ),
-      apiGet<CommercialRegisterSummary>(
-        `/v1/commercial/register/summary${
-          parsed.summaryQuery ? `?${parsed.summaryQuery}` : ""
-        }`,
-        session.phone,
-      ),
-      apiGet<CentreList>("/v1/centres?limit=200", session.phone),
-    ]);
+    const [registerResult, summaryResult, centreResult, inboxResult] =
+      await Promise.allSettled([
+        apiGet<CommercialRegisterList>(
+          `/v1/commercial/register?${parsed.query}`,
+          session.phone,
+        ),
+        apiGet<CommercialRegisterSummary>(
+          `/v1/commercial/register/summary${
+            parsed.summaryQuery ? `?${parsed.summaryQuery}` : ""
+          }`,
+          session.phone,
+        ),
+        apiGet<CentreList>("/v1/centres?limit=200", session.phone),
+        loadInboxCount(session.phone),
+      ]);
     if (registerResult.status === "fulfilled") {
       data = registerResult.value;
     } else {
@@ -98,6 +118,9 @@ export default async function CommercialRegisterPage({
     if (centreResult.status === "fulfilled") {
       centres = centreResult.value.items;
     }
+    if (inboxResult.status === "fulfilled") {
+      inboxCount = inboxResult.value;
+    }
   }
 
   const items = data?.items ?? [];
@@ -115,15 +138,10 @@ export default async function CommercialRegisterPage({
     <>
       <PageHeader
         title="Commercial register"
-        subtitle="Quotations, linked customer POs and conversion for the current filtered scope."
+        subtitle="Read-only register of quotations, linked customer POs and conversion. Open a quotation to review, issue, send or manage its PO."
         meta={
           <>
-            <Link className="inline-link" href="/commercial/finance-export">
-              Finance export →
-            </Link>
-            <Link className="inline-link" href="/commercial/approvals">
-              Approval inbox →
-            </Link>
+            <span className="pill pill-neutral">Read-only register</span>
             <span>
               {summary?.quotation_count ?? items.length}{" "}
               <span className="meta-label">quotations in scope</span>
@@ -131,6 +149,8 @@ export default async function CommercialRegisterPage({
           </>
         }
       />
+
+      <CommercialNav active="register" inboxCount={inboxCount} canRegister={canRegister} />
 
       {!parsed.error && summary ? (
         <section className="commercial-kpi-row" aria-label="Commercial KPIs">
@@ -162,11 +182,11 @@ export default async function CommercialRegisterPage({
             name="q"
             defaultValue={filters.q}
             maxLength={200}
-            placeholder="Quote no., ticket, centre, CRM or PO no."
+            placeholder="Quotation no., ticket, centre, CRM or PO no."
           />
         </div>
         <div className="field">
-          <label htmlFor="commercial-status">Quote status</label>
+          <label htmlFor="commercial-status">Quotation status</label>
           <select
             id="commercial-status"
             name="status"
@@ -324,91 +344,128 @@ export default async function CommercialRegisterPage({
       ) : null}
 
       {items.length > 0 ? (
-        <div className="queue">
-          <div className="queue-head" aria-hidden="true">
-            <span>Quotation</span>
-            <span>Centre / ticket</span>
-            <span>Value</span>
-            <span>PO</span>
-            <span>Status</span>
-            <span />
+        <div
+          className="queue commercial-register-list"
+          role="table"
+          aria-label="Commercial quotation register"
+        >
+          <div className="queue-head" role="row">
+            <span role="columnheader">Quotation</span>
+            <span role="columnheader">Centre / ticket</span>
+            <span role="columnheader" className="commercial-head-value">
+              Value
+            </span>
+            <span role="columnheader">PO</span>
+            <span role="columnheader">Status</span>
+            <span role="columnheader">
+              <span className="sr-only">Open</span>
+            </span>
           </div>
-          {items.map((item) => (
-            <div key={item.id} className="queue-row commercial-register-row">
-              <span className="queue-kind ticket-code">
-                <Link
-                  className="table-title inline-link"
-                  href={`/commercial/quotations/${item.id}`}
+          {items.map((item) => {
+            const mismatch = mismatchLabel(item.mismatch_paise);
+            const hasMismatch =
+              item.mismatch_paise !== null &&
+              item.mismatch_paise !== undefined &&
+              item.mismatch_paise !== 0;
+            return (
+              <div
+                key={item.id}
+                className="queue-row commercial-register-row"
+                role="row"
+              >
+                <span
+                  className="queue-kind commercial-quote-cell"
+                  role="cell"
                 >
-                  {quoteIdentifier(item)}
-                </Link>
-                <span className="queue-sub commercial-row-badges">
-                  <span
-                    className="commercial-version-badge"
-                    title={`Version ${item.version}`}
+                  <Link
+                    className="table-title inline-link"
+                    href={`/commercial/quotations/${item.id}`}
                   >
-                    {quoteVersionLabel(item.version)}
+                    {quoteIdentifier(item)}
+                  </Link>
+                  <span className="queue-sub commercial-row-badges">
+                    <span
+                      className="commercial-version-badge"
+                      title={`Version ${item.version}`}
+                    >
+                      {quoteVersionLabel(item.version)}
+                    </span>
+                    <StatusPill
+                      status={item.pdf_status}
+                      label={`PDF ${item.pdf_status.replaceAll("_", " ")}`}
+                    />
                   </span>
-                  <span>PDF {item.pdf_status.replaceAll("_", " ")}</span>
                 </span>
-              </span>
-              <span className="queue-centre">
-                <span className="queue-title">{item.centre_name ?? "Centre"}</span>
-                <span className="queue-sub">
-                  {canOpenTicket ? (
+                <span className="queue-centre" role="cell">
+                  <span className="queue-title">
+                    {item.centre_name ?? "Centre"}
+                  </span>
+                  <span className="queue-sub">
+                    {canOpenTicket ? (
+                      <Link
+                        className="inline-link"
+                        href={`/tickets/${item.ticket_id}`}
+                      >
+                        {item.ticket_code ?? "Ticket"}
+                      </Link>
+                    ) : (
+                      (item.ticket_code ?? "Ticket")
+                    )}{" "}
+                    · {relativeAge(item.created_at)}
+                  </span>
+                </span>
+                <span
+                  className="commercial-value-cell"
+                  role="cell"
+                >
+                  <span className="commercial-money">
+                    Total {formatInrFromPaise(item.total_paise)}
+                  </span>
+                  <span className="queue-sub">
+                    {" "}
+                    · GST {formatInrFromPaise(item.tax_paise)}
+                  </span>
+                </span>
+                <span className="commercial-po-cell" role="cell">
+                  {item.po_number ? (
                     <Link
                       className="inline-link"
-                      href={`/tickets/${item.ticket_id}`}
+                      href={`/commercial/quotations/${item.id}#purchase-order`}
                     >
-                      {item.ticket_code ?? "Ticket"}
+                      {item.po_number}
                     </Link>
+                  ) : null}
+                  {item.po_status ? (
+                    <StatusPill status={item.po_status} />
                   ) : (
-                    (item.ticket_code ?? "Ticket")
-                  )}{" "}
-                  · {relativeAge(item.created_at)}
+                    <StatusPill status="none" label="No PO yet" />
+                  )}
+                  {mismatch ? (
+                    <span
+                      className={`queue-sub ${
+                        hasMismatch ? "commercial-mismatch-flag" : ""
+                      }`}
+                    >
+                      {mismatch}
+                    </span>
+                  ) : null}
                 </span>
-              </span>
-              <span className="queue-person">
-                ₹{formatPaise(item.total_paise)}
-                <span className="queue-sub">
-                  incl. tax ₹{formatPaise(item.tax_paise)}
+                <span className="queue-status" role="cell">
+                  <StatusPill status={item.status} />
                 </span>
-              </span>
-              <span className="queue-age">
-                {item.po_number ? (
+                <span className="queue-chev" role="cell">
                   <Link
                     className="inline-link"
-                    href={`/commercial/quotations/${item.id}#purchase-order`}
+                    href={`/commercial/quotations/${item.id}`}
+                    aria-label={`Open quotation ${quoteIdentifier(item)}`}
+                    title="Open quotation detail"
                   >
-                    {item.po_number}
+                    ›
                   </Link>
-                ) : (
-                  "—"
-                )}
-                <span className="queue-sub">
-                  {item.po_status
-                    ? item.po_status.replaceAll("_", " ")
-                    : "no PO"}
-                  {item.mismatch_paise
-                    ? ` · Δ ₹${formatPaise(Math.abs(item.mismatch_paise))}`
-                    : ""}
                 </span>
-              </span>
-              <span className="queue-status">
-                <StatusPill status={item.status} />
-              </span>
-              <span className="queue-chev">
-                <Link
-                  className="inline-link"
-                  href={`/commercial/quotations/${item.id}`}
-                  aria-label={`Open quotation ${quoteIdentifier(item)}`}
-                  title="Open quotation detail"
-                >
-                  ›
-                </Link>
-              </span>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       ) : null}
 

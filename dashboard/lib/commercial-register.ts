@@ -6,7 +6,8 @@ import type {
   CommercialRegisterItem,
   CommercialRegisterSummary,
 } from "../domain/types";
-import { formatPaise, isIsoDate } from "./finance-export";
+import { isIsoDate } from "./finance-export";
+import { formatInrFromPaise } from "./format";
 import { isLedgerCursor } from "./inventory-ledger";
 
 export const QUOTE_STATUS_OPTIONS = [
@@ -21,6 +22,7 @@ export const QUOTE_STATUS_OPTIONS = [
 
 export const PO_STATUS_OPTIONS = [
   { value: "", label: "Any PO status" },
+  { value: "none", label: "No PO yet" },
   { value: "draft", label: "PO draft" },
   { value: "pending_approval", label: "PO pending approval" },
   { value: "approved", label: "PO approved" },
@@ -264,7 +266,7 @@ export function activeCommercialFilters(
   };
   push("q", "Search", filters.q);
   if (filters.status) {
-    push("status", "Quote status", quoteStatusLabel(filters.status));
+    push("status", "Quotation status", quoteStatusLabel(filters.status));
   }
   if (filters.po_status) {
     push("po_status", "PO status", poStatusLabel(filters.po_status));
@@ -354,19 +356,19 @@ export function commercialKpiCards(
       : "No accepted quotations in this scope";
   const mismatchDetail =
     summary.mismatch_count > 0
-      ? `₹${formatPaise(summary.mismatch_total_paise)} total difference`
+      ? `${formatInrFromPaise(summary.mismatch_total_paise)} total difference`
       : "PO values match quotations";
   return [
     {
       key: "accepted",
       label: "Accepted",
-      value: `₹${formatPaise(summary.accepted_value_paise)}`,
+      value: formatInrFromPaise(summary.accepted_value_paise),
       detail: acceptedDetail,
     },
     {
       key: "po-approved",
       label: "PO approved",
-      value: `₹${formatPaise(summary.po_approved_value_paise)}`,
+      value: formatInrFromPaise(summary.po_approved_value_paise),
       detail: poDetail,
     },
     {
@@ -388,4 +390,20 @@ export function commercialKpiCards(
       detail: `As of ${summary.as_of_date}`,
     },
   ];
+}
+
+/** MDA-125: direction-aware PO mismatch wording (shared register/detail/inbox). */
+export function mismatchLabel(
+  mismatchPaise: number | null | undefined,
+): string | null {
+  if (mismatchPaise === null || mismatchPaise === undefined) return null;
+  if (mismatchPaise === 0) return "Matches quotation";
+  const amount = formatInrFromPaise(Math.abs(mismatchPaise));
+  return mismatchPaise > 0
+    ? `PO higher by ${amount}`
+    : `PO lower by ${amount}`;
+}
+
+export function pdfStatusLabel(status: string): string {
+  return `PDF ${status.replaceAll("_", " ")}`;
 }

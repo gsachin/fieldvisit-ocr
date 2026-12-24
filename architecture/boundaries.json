@@ -1092,6 +1092,34 @@
       [
         "components/TransferWizard.tsx",
         "app/(app)/inventory/transfers/new/actions"
+      ],
+      [
+        "app/(app)/commercial/quotations/[id]/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/commercial/quotations/[id]/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "components/ApprovalDecisionForm.tsx",
+        "app/(app)/commercial/approvals/actions"
+      ],
+      [
+        "components/PurchaseOrderApproveForm.tsx",
+        "app/(app)/commercial/quotations/[id]/actions"
+      ],
+      [
+        "components/PurchaseOrderForm.tsx",
+        "app/(app)/commercial/quotations/[id]/actions"
+      ],
+      [
+        "components/QuotationLifecycleActions.tsx",
+        "app/(app)/commercial/quotations/[id]/actions"
+      ],
+      [
+        "components/ReleasePanel.tsx",
+        "app/(app)/commercial/quotations/[id]/actions"
       ]
     ]
   }

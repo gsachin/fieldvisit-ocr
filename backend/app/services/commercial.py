@@ -305,7 +305,18 @@ def serialize_quotation_line(row: QuotationLine) -> dict[str, Any]:
     }
 
 
-def serialize_quotation(row: Quotation) -> dict[str, Any]:
+def _user_name_map(db: Session | None, user_ids: set[uuid.UUID | None]) -> dict[uuid.UUID, str]:
+    ids = {item for item in user_ids if item is not None}
+    if db is None or not ids:
+        return {}
+    return {
+        user.id: user.name
+        for user in db.scalars(select(User).where(User.id.in_(ids))).all()
+    }
+
+
+def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, Any]:
+    names = _user_name_map(db, {row.created_by, row.engineer_id})
     return {
         "id": row.id,
         "number": row.number,
@@ -332,6 +343,11 @@ def serialize_quotation(row: Quotation) -> dict[str, Any]:
         "pdf_status": row.pdf_status,
         "pdf_template_version": row.pdf_template_version,
         "pdf_generated_at": row.pdf_generated_at,
+        "pdf_error_code": row.pdf_error_code,
+        "rejection_reason": getattr(row, "rejection_reason", None),
+        "created_by": row.created_by,
+        "created_by_name": names.get(row.created_by),
+        "engineer_name": names.get(row.engineer_id),
         "created_at": row.created_at,
         "updated_at": row.updated_at,
         "lines": [serialize_quotation_line(line) for line in row.lines],
@@ -365,6 +381,31 @@ def _refresh_expiry(
             request_id=request_id,
         )
     return True
+
+
+def expire_due_quotations(
+    db: Session,
+    *,
+    actor: User | None = None,
+    request_id: str | None = None,
+) -> int:
+    """G12/RM-042: materialize lazy expiry before register list/summary reads."""
+
+    today = _now().date()
+    due = db.scalars(
+        select(Quotation).where(
+            Quotation.status.in_(["issued", "accepted"]),
+            Quotation.valid_until.is_not(None),
+            Quotation.valid_until < today,
+        )
+    ).all()
+    expired = 0
+    for quotation in due:
+        if _refresh_expiry(db, quotation, actor=actor, request_id=request_id):
+            expired += 1
+    if expired:
+        db.commit()
+    return expired
 
 
 def get_quotation(db: Session, quotation_id: uuid.UUID) -> Quotation:
@@ -962,6 +1003,17 @@ def decide_approval(
             "This approval step has already been decided.",
             allowed_actions=["view_approvals"],
         )
+    cleaned_reason = (reason or "").strip() or None
+    if decision == "rejected" and not cleaned_reason:
+        raise validation_error(
+            "A reason is required when rejecting an approval step.",
+            fields=[
+                {
+                    "field": "reason",
+                    "message": "Explain why this approval step is rejected.",
+                }
+            ],
+        )
     entity = _lock_entity(db, row.entity_type, row.entity_id)
     # RM-044: a pending row from a rejected/stale chain or an older batch must
     # never be actionable. Current chains only exist while the entity itself
@@ -1027,7 +1079,7 @@ def decide_approval(
     row.decided_by = actor.id
     row.on_behalf_of = on_behalf_of
     row.decided_at = _now()
-    row.reason = (reason or "").strip() or None
+    row.reason = cleaned_reason
     db.flush()
     audit.record(
         db, entity="approval_decision", entity_id=row.id, action="approval.decided",
@@ -1273,6 +1325,7 @@ def _transition_quotation(
     expected_code: str,
     request_id: str | None = None,
     event_type: str | None = None,
+    reason: str | None = None,
 ) -> Quotation:
     _refresh_expiry(db, quotation, actor=actor, request_id=request_id)
     if quotation.status == "expired":
@@ -1289,6 +1342,8 @@ def _transition_quotation(
         )
     before = {"status": quotation.status}
     quotation.status = to_status
+    if to_status == "rejected":
+        quotation.rejection_reason = (reason or "").strip() or None
     db.flush()
     audit.record(
         db,
@@ -1297,7 +1352,15 @@ def _transition_quotation(
         action=action,
         actor_user_id=actor.id,
         before=before,
-        after={"status": to_status, "number": quotation.number},
+        after={
+            "status": to_status,
+            "number": quotation.number,
+            **(
+                {"rejection_reason": quotation.rejection_reason}
+                if to_status == "rejected"
+                else {}
+            ),
+        },
         request_id=request_id,
     )
     if event_type == "quotation.approved":
@@ -1328,7 +1391,8 @@ def accept_quotation(db, quotation, *, actor, request_id=None):
 def reject_quotation(db, quotation, *, actor, reason=None, request_id=None):
     row = _transition_quotation(
         db, quotation, actor=actor, allowed_from={"issued"}, to_status="rejected",
-        action="quotation.rejected", expected_code="QUOTE_NOT_ISSUED", request_id=request_id,
+        action="quotation.rejected", expected_code="QUOTE_NOT_ISSUED",
+        request_id=request_id, reason=reason,
     )
     return row
 
@@ -1425,7 +1489,10 @@ def serialize_po_line(row: PurchaseOrderLine) -> dict[str, Any]:
     }
 
 
-def serialize_purchase_order(row: PurchaseOrder, quotation: Quotation) -> dict[str, Any]:
+def serialize_purchase_order(
+    row: PurchaseOrder, quotation: Quotation, db: Session | None = None
+) -> dict[str, Any]:
+    names = _user_name_map(db, {row.created_by})
     return {
         "id": row.id,
         "quotation_id": row.quotation_id,
@@ -1445,6 +1512,8 @@ def serialize_purchase_order(row: PurchaseOrder, quotation: Quotation) -> dict[s
         "approved_by": row.approved_by,
         "approved_at": row.approved_at,
         "exception_reason": row.exception_reason,
+        "created_by": row.created_by,
+        "created_by_name": names.get(row.created_by),
         "created_at": row.created_at,
         "updated_at": row.updated_at,
         "lines": [serialize_po_line(line) for line in row.lines],
@@ -2471,7 +2540,10 @@ def _commercial_register_stmt(
                 select(Centre.id)
                 .where(
                     Centre.id == Quotation.centre_id,
-                    Centre.centre_name.ilike(term),
+                    or_(
+                        Centre.centre_name.ilike(term),
+                        Centre.centre_code.ilike(term),
+                    ),
                 )
                 .exists(),
                 select(PurchaseOrder.id)
@@ -2485,14 +2557,32 @@ def _commercial_register_stmt(
     if status:
         stmt = stmt.where(Quotation.status == status)
     if po_status:
-        stmt = stmt.where(
-            select(PurchaseOrder.id)
-            .where(
-                PurchaseOrder.quotation_id == Quotation.id,
-                PurchaseOrder.status == po_status,
+        if po_status == "none":
+            stmt = stmt.where(
+                ~select(PurchaseOrder.id)
+                .where(PurchaseOrder.quotation_id == Quotation.id)
+                .exists()
             )
-            .exists()
-        )
+        else:
+            latest_po_id = (
+                select(PurchaseOrder.id)
+                .where(PurchaseOrder.quotation_id == Quotation.id)
+                .order_by(
+                    PurchaseOrder.created_at.desc(),
+                    PurchaseOrder.id.desc(),
+                )
+                .limit(1)
+                .correlate(Quotation)
+                .scalar_subquery()
+            )
+            stmt = stmt.where(
+                select(PurchaseOrder.id)
+                .where(
+                    PurchaseOrder.id == latest_po_id,
+                    PurchaseOrder.status == po_status,
+                )
+                .exists()
+            )
     if from_date is not None:
         start = datetime(from_date.year, from_date.month, from_date.day, tzinfo=timezone.utc)
         stmt = stmt.where(Quotation.created_at >= start)
@@ -3172,6 +3262,10 @@ def list_approval_inbox(
         )
         stmt = stmt.where(~own_entity)
 
+    actionable_count = int(
+        db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery()))
+        or 0
+    )
     if cursor:
         cursor_at, cursor_id = decode_cursor(cursor)
         stmt = stmt.where(
@@ -3237,14 +3331,21 @@ def list_approval_inbox(
                 "ticket_id": ticket_row.id if ticket_row else None,
                 "ticket_code": ticket_row.code if ticket_row else None,
                 "centre_name": centre_row.centre_name if centre_row else None,
+                "quotation_id": quotation.id if quotation else None,
                 "quotation_number": quotation.number if quotation else None,
                 "quotation_total_paise": quotation.total_paise if quotation else None,
+                "po_id": None if is_quotation else (entity.id if entity else None),
                 "po_number": None if is_quotation else (entity.po_number if entity else None),
                 "po_value_paise": None if is_quotation else (entity.value_paise if entity else None),
                 "po_mismatch_paise": (
                     None
                     if is_quotation or entity is None or quotation is None
                     else entity.value_paise - quotation.total_paise
+                ),
+                "exception_reason": (
+                    None
+                    if is_quotation or entity is None
+                    else getattr(entity, "exception_reason", None)
                 ),
                 "created_at": decision.created_at,
             }
@@ -3254,4 +3355,70 @@ def list_approval_inbox(
         if has_more and page
         else None
     )
-    return items, next_cursor
+    recently = _recently_decided(db, actor=actor)
+    return items, next_cursor, actionable_count, recently
+
+
+def _recently_decided(
+    db: Session, *, actor: User | None, limit: int = 10
+) -> list[dict[str, Any]]:
+    """G12/RM-033: recent decisions by the actor for inbox context."""
+
+    from sqlalchemy import and_
+    from sqlalchemy.orm import aliased
+
+    PoQuotation = aliased(Quotation)
+    stmt = (
+        select(ApprovalDecision, Quotation, PurchaseOrder, PoQuotation, Ticket, Centre)
+        .outerjoin(
+            Quotation,
+            and_(
+                ApprovalDecision.entity_type == "quotation",
+                Quotation.id == ApprovalDecision.entity_id,
+            ),
+        )
+        .outerjoin(
+            PurchaseOrder,
+            and_(
+                ApprovalDecision.entity_type == "purchase_order",
+                PurchaseOrder.id == ApprovalDecision.entity_id,
+            ),
+        )
+        .outerjoin(PoQuotation, PoQuotation.id == PurchaseOrder.quotation_id)
+        .outerjoin(
+            Ticket,
+            Ticket.id == func.coalesce(Quotation.ticket_id, PoQuotation.ticket_id),
+        )
+        .outerjoin(
+            Centre,
+            Centre.id == func.coalesce(Quotation.centre_id, PoQuotation.centre_id),
+        )
+        .where(ApprovalDecision.decided_at.is_not(None))
+        .where(ApprovalDecision.status.in_(["approved", "rejected"]))
+        .order_by(ApprovalDecision.decided_at.desc(), ApprovalDecision.id.desc())
+        .limit(limit)
+    )
+    if actor is not None:
+        stmt = stmt.where(ApprovalDecision.decided_by == actor.id)
+    rows = db.execute(stmt).all()
+    result: list[dict[str, Any]] = []
+    for decision, quotation_row, po_row, po_quotation_row, ticket_row, centre_row in rows:
+        is_quotation = decision.entity_type == "quotation"
+        quotation = quotation_row if is_quotation else po_quotation_row
+        result.append(
+            {
+                "id": decision.id,
+                "entity_type": decision.entity_type,
+                "entity_id": decision.entity_id,
+                "quotation_id": quotation.id if quotation else None,
+                "po_id": None if is_quotation else (po_row.id if po_row else None),
+                "quotation_number": quotation.number if quotation else None,
+                "po_number": None if is_quotation else (po_row.po_number if po_row else None),
+                "centre_name": centre_row.centre_name if centre_row else None,
+                "ticket_code": ticket_row.code if ticket_row else None,
+                "status": decision.status,
+                "reason": decision.reason,
+                "decided_at": decision.decided_at,
+            }
+        )
+    return result

@@ -339,6 +339,12 @@ textarea {
   color: var(--red);
 }
 
+.pill-info {
+  border-color: var(--line-strong);
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
 .pill-returned,
 .pill-neutral {
   border-color: var(--line);
@@ -3459,5 +3465,323 @@ a.stock-summary-card:hover,
     padding: 10px 0;
     background: var(--surface);
     border-top: 1px solid var(--line);
+  }
+}
+
+/* ---------- G12 commercial P1: navigation, workspace, review sheets ---------- */
+
+.commercial-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.commercial-subnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.commercial-subnav a:hover {
+  color: var(--ink);
+}
+
+.commercial-subnav a[aria-current="page"] {
+  color: var(--teal);
+  border-bottom-color: var(--teal);
+}
+
+.callout-ok {
+  border-color: var(--green-line);
+  background: var(--green-soft);
+}
+
+.commercial-mismatch-flag {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.commercial-register-list .queue-head,
+.commercial-register-list .queue-row {
+  grid-template-columns: 160px minmax(180px, 1.4fr) 190px 190px 110px 44px;
+}
+
+.commercial-register-list .commercial-register-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.commercial-register-row .commercial-quote-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.commercial-register-row .commercial-quote-cell .table-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.commercial-value-cell {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.commercial-head-value {
+  text-align: right;
+}
+
+.commercial-money {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.commercial-po-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.commercial-po-cell .inline-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.approval-review {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.approval-review summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.approval-review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.approval-chain {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.approval-chain-title {
+  margin: 12px 0 6px;
+  font-size: 13px;
+}
+
+.approval-chain-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.approval-chain-step[aria-current="step"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.approval-chain-seq {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.approval-chain-role {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.approval-recent-list li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.approval-recent-list li:last-child {
+  border-bottom: 0;
+}
+
+.quotation-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quotation-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quotation-reject-box,
+.quotation-pdf-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.quotation-reject-box .field,
+.quotation-pdf-actions .field {
+  width: 100%;
+}
+
+.po-draft-actions,
+.release-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.po-approve-box {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.po-lines-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.po-line-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  align-items: end;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.release-panel {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.release-create-box,
+.release-reverse-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.release-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.release-reverse-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.release-reverse-row .field {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .commercial-register-list .queue-head {
+    display: none;
+  }
+
+  .commercial-register-list .commercial-register-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+
+  .commercial-register-row .commercial-quote-cell {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .commercial-register-row .queue-status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .commercial-register-row .queue-centre {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .commercial-register-row .commercial-value-cell {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .commercial-register-row .commercial-po-cell {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  .commercial-register-row .queue-chev {
+    display: none;
   }
 }

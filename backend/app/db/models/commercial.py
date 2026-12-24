@@ -112,6 +112,8 @@ class Quotation(TimestampMixin, Base):
     place_of_supply_state_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
     terms: Mapped[str | None] = mapped_column(Text, nullable=True)
     valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # G12/RM-045: customer rejection rationale captured on issued -> rejected.
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Slice B PDF state: not_generated -> pending -> ready | failed(pending retry).

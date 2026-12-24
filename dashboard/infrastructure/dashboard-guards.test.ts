@@ -49,6 +49,7 @@ const PAGES: Record<string, string> = {
   "app/(app)/commercial/page.tsx": "/commercial",
   "app/(app)/commercial/approvals/page.tsx": "/commercial",
   "app/(app)/commercial/finance-export/page.tsx": "/commercial",
+  "app/(app)/commercial/quotations/[id]/page.tsx": "/commercial",
   "app/(app)/inventory/page.tsx": "/inventory",
   "app/(app)/inventory/new/page.tsx": "/inventory",
   "app/(app)/inventory/[id]/page.tsx": "/inventory",
@@ -87,6 +88,7 @@ const ACTIONS: Record<string, string[] | Record<string, string[]>> = {
   "app/(app)/admin/users/actions.ts": SYSTEM_ADMIN_ROLES,
   "app/(app)/admin/teams/actions.ts": SYSTEM_ADMIN_ROLES,
   "app/(app)/commercial/approvals/actions.ts": APPROVER_ROLES,
+  "app/(app)/commercial/quotations/[id]/actions.ts": TICKET_APPROVER_ROLES,
   "app/(app)/equipment/review/actions.ts": MODEL_REVIEW_ROLES,
   "app/(app)/inventory/[id]/actions.ts": INVENTORY_ROLES,
   // MW-01.2: the shared S5 action file has two actions with distinct gates:
