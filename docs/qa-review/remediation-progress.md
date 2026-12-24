@@ -1862,3 +1862,24 @@ MDA-274 is the `g08-validate` acceptance item "Website Admin denial or matrix ch
 - **Test evidence (this session):** backend `tests/test_centre_roles.py tests/test_centres.py tests/test_centre_contact_verification.py` -> **19 passed** (3.72s); dashboard `domain/access.test.ts infrastructure/dashboard-guards.test.ts components/CentresPage.test.ts components/CentreDetail.test.ts` -> **4 files, 114 tests passed** (2.35s). Independent fresh-subagent review verdict **APPROVE**; all six acceptance criteria Pass.
 - **Baseline preserved (no code change):** Phase 0 full backend **631 passed, 3 skipped** (SQLite); full dashboard **844 passed, 1 pre-existing failure** (`app/(app)/admin/models/actions.test.ts`); typecheck/lint/build pass; contracts current at 143 paths / 173 operations / 229 schemas.
 - **Not verified:** no authenticated browser/Playwright session, no Android device run, and no PostgreSQL runtime; those remain unrun. No BRD/tracker review evidence files were edited; only the MDA-274 tracker row, this progress entry, task file and ledger were updated.
+
+
+## Batch 88 - G07 engineer picker for stock locations (MDA-001)
+
+**Status: fixed in the working tree (committed 9e86a4c).**
+
+MDA-001 required Engineer and Van kits to be created without manually typing UUIDs. The prior partial fix (Batch 24) added the active-Stores picker for Van but left Engineer user ID as a UUID text box because no role-safe active-user API was believed to exist. Re-verification found `GET /v1/reports/options` (Batch 17 / RM-081) already provides the approved minimal-field source: gated by `REPORT_VIEW_ROLES` (which covers all `INVENTORY_ROLES`), active users only, returning `id`, `name`, `employee_code` — no phone/email.
+
+- **Dashboard page:** `app/(app)/inventory/locations/page.tsx` loads `/v1/reports/options` alongside stock locations/availability via the session actor and passes `engineers` to both forms; if options fail, locations still load and an alert warns that active engineers could not be loaded.
+- **Create form:** `components/LocationCreateForm.tsx` Engineer control is now a required `<select id="location-user" name="userId">` with "Choose an active engineer" placeholder and options labelled `Name (employee_code)` or `Name`; no UUID typing. Van active-Stores select unchanged. Inline errors, `aria-invalid`/`aria-describedby`, focus and value preservation retained.
+- **Edit form:** `components/LocationEditForm.tsx` Engineer control is a required named select. If the currently linked `user_id` is not among the active engineers, it is shown as a selected `${user_name || "Current engineer"} (inactive or unavailable)` fallback option so the link is not lost or silently changed; saving it unchanged is still rejected by backend `_validate_location_links` with inline `Choose an active user.`
+- **Guidance:** `lib/location-form.ts` `LOCATION_LINK_HELP.engineer` now says "Choose an active engineer by name or employee code from the list." Table rendering via `locationLinkDisplay` (names/codes, never raw UUID link text) is unchanged.
+- **Tests:** updated `LocationCreateForm.test.ts`, `LocationEditForm.test.ts`, `LocationsPage.test.ts` to assert select controls, option labels, FormData `userId`, error focus, inactive-current-engineer fallback and options-failure warning.
+
+Verification:
+- Dashboard targeted: `lib/location-form.test.ts components/LocationCreateForm.test.ts components/LocationEditForm.test.ts components/LocationsPage.test.ts app/(app)/inventory/locations/actions.test.ts` -> **5 files, 44 tests passed**.
+- Dashboard full: **845 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (baseline 844/1; one new test added).
+- `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend: no production/contract change; targeted `test_inventory_locations.py tests/test_location_links.py tests/test_g07_location_field_errors.py` -> 9 passed. Root `update_doc_counts.py --check` matches (634/170/143/173/229); architecture boundaries unchanged at 2 pre-existing dashboard violations; PII scan unchanged at 7 pre-existing backend GSTIN test findings.
+- Independent review: initial park proposal returned REVISE due to the existing `/v1/reports/options` source; implemented picker received APPROVE with all acceptance criteria done.
+- Limitations: no authenticated browser/Playwright session or PostgreSQL runtime, so rendering/select interactions were jsdom/component verified only. Inherited `/v1/reports/options` 500-active-user cap and native select typeahead (no dedicated substring filter) remain non-blocking follow-ups; identical names with null employee codes could be ambiguous visually.
