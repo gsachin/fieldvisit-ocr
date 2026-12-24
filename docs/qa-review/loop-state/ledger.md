@@ -25,7 +25,7 @@ Branch: `manual-qa-fix`. Batches 85–86 committed in `d8b8d0d` before loop star
 | 2 | MDA-235 | 379 | B-4 draft unreachable | DECISION | 89 | none | 1 |
 | 3 | MDA-248 | 392 | Role: inventory_user cycle counts | FIXED | 90 | none | 1 |
 | 4 | MDA-301 | 445 | EQ-F-03 MDA ticket_count 0 | DECISION | 91 | none | 1 |
-| 5 | MDA-311 | 455 | NAV-UX-04 no overview/badges | pending | 92 | | 0 |
+| 5 | MDA-311 | 455 | NAV-UX-04 no overview/badges | DECISION | 92 | none | 1 |
 | 6 | RM-047 | 516 | COM-FN-08 finance export scope | pending | 93 | | 0 |
 | 7 | RM-054 | 523 | Centre counts and scale | pending | 94 | | 0 |
 | 8 | RM-072 | 541 | Report API role-policy gap | pending | 95 | | 0 |
