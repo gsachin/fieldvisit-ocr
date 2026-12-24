@@ -23,7 +23,7 @@ Branch: `manual-qa-fix`. Batches 85–86 committed in `d8b8d0d` before loop star
 | 0 | MDA-274 | 418 | Acceptance: Website Admin denial or matrix change | FIXED | 87 | none | 1 |
 | 1 | MDA-001 | 145 | Locations require manual UUIDs | FIXED | 88 | 9e86a4c | 1 |
 | 2 | MDA-235 | 379 | B-4 draft unreachable | DECISION | 89 | none | 1 |
-| 3 | MDA-248 | 392 | Role: inventory_user cycle counts | pending | 90 | | 0 |
+| 3 | MDA-248 | 392 | Role: inventory_user cycle counts | FIXED | 90 | none | 1 |
 | 4 | MDA-301 | 445 | EQ-F-03 MDA ticket_count 0 | pending | 91 | | 0 |
 | 5 | MDA-311 | 455 | NAV-UX-04 no overview/badges | pending | 92 | | 0 |
 | 6 | RM-047 | 516 | COM-FN-08 finance export scope | pending | 93 | | 0 |
