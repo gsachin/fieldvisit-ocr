@@ -425,7 +425,7 @@ describe("G05 receipt picker search-first and barcode resolution", () => {
     expect(picker?.querySelectorAll(".ledger-row").length).toBe(2);
     expect(container.textContent).toContain("Step 1 · Find the material");
     expect(container.textContent).toContain(
-      "Search records (GRN / invoice reference)",
+      "Search records (supplier, GRN, invoice or material code)",
     );
     expect(picker?.querySelector("a.receipt-row-link")).not.toBeNull();
   });

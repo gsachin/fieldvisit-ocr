@@ -739,8 +739,9 @@ def list_supplier_receipts(
 ):
     """MW-18: paginated supplier receipt list.
 
-    Filters: supplier, material, stock location, GRN/invoice reference ``q``
-    (partial, case-insensitive), and date range (``date_from`` inclusive,
+    Filters: supplier, material, stock location, free-text ``q`` (partial,
+    case-insensitive across supplier name, GRN reference, GRN line, invoice
+    reference and material code), and date range (``date_from`` inclusive,
     ``date_to_exclusive`` half-open). Returns the filtered ``total_count``.
     """
 

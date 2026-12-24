@@ -196,3 +196,69 @@ def test_receipt_total_count_round_trips_cursor_pages(
     )
     assert txns.status_code == 200, txns.text
     assert txns.json()["total_count"] == 3
+
+
+def test_receipt_records_search_matches_supplier_grn_line_and_material_code(
+    client, headers, approved_centre
+) -> None:
+    """IU-053: receipts q searches supplier, GRN/line, invoice and material code."""
+    location = _location(client, headers, "IU053-LOC", key="iu053-loc")
+    material_a = _material(
+        client, headers, "IU053-ALPHA", location_id=location["id"], key="iu053-alpha"
+    )
+    material_b = _material(
+        client, headers, "IU053-BETA", location_id=location["id"], key="iu053-beta"
+    )
+    first = _receipt(
+        client,
+        headers,
+        material_id=material_a["id"],
+        location_id=location["id"],
+        key="iu053-first",
+        supplier="NorthMed Supplies",
+        grn="GRN-IU053-1",
+        grn_line_no="LINE-77",
+    )
+    assert first.status_code == 201, first.text
+    second = _receipt(
+        client,
+        headers,
+        material_id=material_b["id"],
+        location_id=location["id"],
+        key="iu053-second",
+        supplier="SouthMed Traders",
+        grn="GRN-IU053-2",
+        invoice="INV-IU053-9",
+    )
+    assert second.status_code == 201, second.text
+    first_id = first.json()["id"]
+    second_id = second.json()["id"]
+
+    by_supplier = _receipts(client, headers, q="northmed")
+    assert [item["id"] for item in by_supplier["items"]] == [first_id]
+    assert by_supplier["total_count"] == 1
+
+    by_grn_line = _receipts(client, headers, q="line-77")
+    assert [item["id"] for item in by_grn_line["items"]] == [first_id]
+    assert by_grn_line["total_count"] == 1
+
+    by_material_code = _receipts(client, headers, q="iu053-beta")
+    assert [item["id"] for item in by_material_code["items"]] == [second_id]
+    assert by_material_code["total_count"] == 1
+
+    by_grn = _receipts(client, headers, q="GRN-IU053")
+    assert [item["id"] for item in by_grn["items"]] == [second_id, first_id]
+    assert by_grn["total_count"] == 2
+
+    by_invoice = _receipts(client, headers, q="inv-iu053")
+    assert [item["id"] for item in by_invoice["items"]] == [second_id]
+
+    combined = _receipts(
+        client,
+        headers,
+        q="northmed",
+        supplier="North",
+        location_id=location["id"],
+    )
+    assert [item["id"] for item in combined["items"]] == [first_id]
+    assert combined["total_count"] == 1

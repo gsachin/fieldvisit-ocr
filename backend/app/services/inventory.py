@@ -4275,18 +4275,31 @@ def list_transactions(
                 )
             )
     if reference:
-        # MDA-186/MDA-160: partial, case-insensitive GRN or invoice reference
-        # search (SQL wildcards escaped by autoescape).
+        # MDA-186/MDA-160 + IU-053: free-text records search across supplier,
+        # GRN/GRN line, invoice reference and material code (partial,
+        # case-insensitive; SQL wildcards escaped by autoescape).
         ref_term = " ".join(reference.split()).strip().casefold()
         if ref_term:
+            material_code_match = select(Material.id).where(
+                func.lower(func.coalesce(Material.code, "")).contains(
+                    ref_term, autoescape=True
+                )
+            )
             conditions.append(
                 or_(
+                    func.lower(
+                        func.coalesce(InventoryTransaction.supplier_name, "")
+                    ).contains(ref_term, autoescape=True),
                     func.lower(
                         func.coalesce(InventoryTransaction.grn_reference, "")
                     ).contains(ref_term, autoescape=True),
                     func.lower(
+                        func.coalesce(InventoryTransaction.grn_line_no, "")
+                    ).contains(ref_term, autoescape=True),
+                    func.lower(
                         func.coalesce(InventoryTransaction.invoice_reference, "")
                     ).contains(ref_term, autoescape=True),
+                    InventoryTransaction.material_id.in_(material_code_match),
                 )
             )
     if location_id is not None:

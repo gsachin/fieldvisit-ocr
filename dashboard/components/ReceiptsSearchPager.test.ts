@@ -253,7 +253,9 @@ describe("MDA-186 receipts search, location filter and pager", () => {
     );
     expect(url.searchParams.get("limit")).toBe("50");
 
-    expect(container.textContent).toContain("GRN / invoice reference");
+    expect(container.textContent).toContain(
+      "supplier, GRN, invoice or material code",
+    );
     expect(container.textContent).toContain("Location");
     expect(
       (container.querySelector("#filter-reference") as HTMLInputElement | null)

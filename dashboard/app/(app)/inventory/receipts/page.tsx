@@ -704,14 +704,14 @@ export default async function SupplierReceiptsPage({
           </div>
           <div className="field">
             <label htmlFor="filter-reference">
-              Search records (GRN / invoice reference)
+              Search records (supplier, GRN, invoice or material code)
             </label>
             <input
               id="filter-reference"
               name="filter_q"
               defaultValue={filterQ}
               maxLength={120}
-              placeholder="Search GRN or invoice reference"
+              placeholder="Search supplier, GRN line, invoice or material code"
             />
           </div>
           <div className="field">

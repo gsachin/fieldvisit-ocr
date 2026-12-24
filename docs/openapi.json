@@ -20912,7 +20912,7 @@
     },
     "/v1/inventory/receipts": {
       "get": {
-        "description": "MW-18: paginated supplier receipt list.\n\nFilters: supplier, material, stock location, GRN/invoice reference ``q``\n(partial, case-insensitive), and date range (``date_from`` inclusive,\n``date_to_exclusive`` half-open). Returns the filtered ``total_count``.",
+        "description": "MW-18: paginated supplier receipt list.\n\nFilters: supplier, material, stock location, free-text ``q`` (partial,\ncase-insensitive across supplier name, GRN reference, GRN line, invoice\nreference and material code), and date range (``date_from`` inclusive,\n``date_to_exclusive`` half-open). Returns the filtered ``total_count``.",
         "operationId": "list_supplier_receipts_v1_inventory_receipts_get",
         "parameters": [
           {

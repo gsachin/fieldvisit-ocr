@@ -750,7 +750,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "Read-only paginated supplier receipt list for INVENTORY_ROLES; filters supplier/material_id/location_id/GRN-or-invoice reference q/date_from/date_to/date_to_exclusive (MDA-161 half-open end; MDA-160/186 reference+location); date_to and date_to_exclusive are mutually exclusive; returns filtered total_count; cost masked for non-COST_ROLES."
+      "scope": "MW-18 list supplier receipts for INVENTORY_ROLES resolved actor; filters supplier, material, location, date range (date_from inclusive/date_to_exclusive half-open), and free-text q across supplier name, GRN reference, GRN line, invoice reference and material code (partial, case-insensitive, escaped wildcards; IU-053); cursor/limit and total_count."
     },
     {
       "method": "POST",
