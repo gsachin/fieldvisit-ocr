@@ -2146,3 +2146,14 @@ IU-057 ("Truthful filters, dates, counts", workbook row 58, P2) was re-traced. D
 - **Remaining (decision/design-gated):** `d-iu-057` records timezone confirmation and chips/page-size/history-aware material filter UX/contract choices; no policy invented.
 - **Tracker:** IU-057 row 58 remains `Partly fixed`, batch `Batch 108`, commit blank preserved; Batch 67 note retained and Batch 108 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-057 changed.
 - **Next:** frozen ledger task 22, IU-060 (Batch 109).
+
+## Batch 109 - G05 add-another GRN line preservation verification (IU-060)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 350c5ef).**
+
+IU-060 ("Gap: Add another drops GRN line", workbook row 61, P2) was re-traced. Batch 66 fix remains live: `createSupplierReceiptAction` includes entered `grn_line_no` in the `add_another` redirect (action test asserts `grn_line_no=2` plus allow-listed filters), and `SupplierReceiptForm` preserves line number in Choose another material href (test asserts line 3). Backend duplicate key (`_receipt_duplicate_key`/`_find_duplicate_receipt`) still includes supplier, GRN/invoice, serial and line number: same/blank line returns 409 `RECEIPT_DUPLICATE` with existing receipt link; distinct line number (`grn_line_no="2"`) creates a second line on the same material/GRN.
+
+- **Validation this session:** receipt dashboard suites 8 files **60 passed** (includes actions 3 and SupplierReceiptForm 12); backend `pytest tests/test_mw18_supplier_receipts.py::test_receipt_duplicates_idempotency_and_serials -q` -> **1 passed**; same-session full backend 632 passed/3 skipped; full dashboard 850 passed/1 pre-existing. Not run: authenticated browser/e2e multi-line same-material GRN fixture, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** auto-increment/default next numeric line for same material+GRN or clearer blank-line duplicate prompt policy (same choice as IU-058) recorded in `d-iu-058/d-iu-060`; backend duplicate key unchanged.
+- **Tracker:** IU-060 row 61 remains `Partly fixed`, batch `Batch 109`, commit blank preserved; Batch 66 note retained and Batch 109 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-060 changed.
+- **Next:** frozen ledger task 23, IU-061 (Batch 110).
