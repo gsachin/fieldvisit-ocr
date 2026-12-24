@@ -2012,3 +2012,14 @@ IU-002 ("Explain stock metrics", workbook row 3, P2) was re-traced. Batch 55's a
 - **Remaining:** only C3 rendered visual adjacency, wrapping, keyboard and screen-reader verification; no product decision needed.
 - **Tracker:** IU-002 row 3 remains `Partly fixed`, batch `Batch 97`, commit blank preserved; Batch 55 note retained and Batch 97 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-002 changed.
 - **Next:** frozen ledger task 11, IU-011 (Batch 98).
+
+## Batch 98 - G07 single-role inventory boundary verification (IU-011)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 8fef4b7).**
+
+IU-011 ("Single-role UAT not proven", workbook row 12, P2) was re-traced. Batch 56's fixes and evidence remain live: `create-user` assigns exactly the requested `--role` list (fixing implicit `field_visitor` dual-role dev seeding), backend single-role boundary suite covers exact role claims, inventory_user-only allowances, field_visitor-only scoped reads vs 403 management/ledger routes, and dual-role non-proof; dashboard access test covers direct `/inventory` and nested route denial. `docs/qa-review/single-role-uat-verification.md` retains automated evidence and the pending live UAT protocol.
+
+- **Validation this session:** dashboard `npx vitest run domain/access.test.ts` -> **33 passed**; backend `pytest tests/test_iu011_single_role_inventory_boundary.py tests/test_cli.py::test_create_user_sets_exact_requested_roles -q` -> **5 passed**. Not run: authorized live single-role browser sessions/direct URLs, approved DEV_SETUP seeding, PostgreSQL runtime, Android device.
+- **Remaining:** live authenticated single-role UAT only; no product decision needed.
+- **Tracker:** IU-011 row 12 remains `Partly fixed`, batch `Batch 98`, commit blank preserved; Batch 56 note retained and Batch 98 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-011 changed.
+- **Next:** frozen ledger task 12, IU-019 (Batch 99).

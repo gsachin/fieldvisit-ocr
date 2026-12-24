@@ -31,7 +31,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 8 | RM-072 | 541 | Report API role-policy gap | DECISION | 95 | none | 1 |
 | 9 | IU-001 | 2 | Inventory first screen priority summary | PARTLY | 96 | none | 1 |
 | 10 | IU-002 | 3 | Explain stock metrics | PARTLY | 97 | none | 1 |
-| 11 | IU-011 | 12 | Single-role UAT not proven | pending | 98 | | 0 |
+| 11 | IU-011 | 12 | Single-role UAT not proven | PARTLY | 98 | none | 1 |
 | 12 | IU-019 | 20 | List filters, counts, URL params | pending | 99 | | 0 |
 | 13 | IU-020 | 21 | Functional gap: list filters | pending | 100 | | 0 |
 | 14 | IU-029 | 30 | Recommendation: safe self-explaining wizard | pending | 101 | | 0 |
