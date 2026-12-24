@@ -1883,3 +1883,20 @@ Verification:
 - Backend: no production/contract change; targeted `test_inventory_locations.py tests/test_location_links.py tests/test_g07_location_field_errors.py` -> 9 passed. Root `update_doc_counts.py --check` matches (634/170/143/173/229); architecture boundaries unchanged at 2 pre-existing dashboard violations; PII scan unchanged at 7 pre-existing backend GSTIN test findings.
 - Independent review: initial park proposal returned REVISE due to the existing `/v1/reports/options` source; implemented picker received APPROVE with all acceptance criteria done.
 - Limitations: no authenticated browser/Playwright session or PostgreSQL runtime, so rendering/select interactions were jsdom/component verified only. Inherited `/v1/reports/options` 500-active-user cap and native select typeahead (no dedicated substring filter) remain non-blocking follow-ups; identical names with null employee codes could be ambiguous visually.
+
+
+## Batch 89 - G06 cycle-count setup model decision needed (MDA-235)
+
+**Status: Decision needed — parked; no code change.**
+
+MDA-235 ("B-4 draft unreachable", duplicate of P0 MDA-221) was re-traced against the live tree and independently reviewed (verdict APPROVE on parking at `ses_d55f86147ffep8dxA5aMApOGdt`). The implementable prongs from earlier batches are already live:
+
+- Pre-flight scope review/line counts: backend `POST /v1/inventory/counts/preview` (`backend/app/api/v1/inventory.py:1351-1361`, `services/inventory.py:8678`) plus setup form review panel and confirm checkbox (`components/CycleCountCreateForm.tsx:78-144,594-666`, `actions.ts:145-206`; delivered Batch 12 `cd423d7` / MDA-206).
+- Recount title/lock and bad-`?previous=` blocking (`app/(app)/inventory/cycle-counts/new/page.tsx:92-156`, `actions.ts:98-115`).
+
+The remaining gap is product-governance, not a missing implementation detail: dashboard `createCountAction` always sends `start:true` (`actions.ts:101-104`), while backend still supports drafts (`StockCountCreate.start` default `False` at `api_schemas/inventory.py:788`; `services/inventory.py:8708-8759`) and the UI still renders Draft list status filtering (`lib/cycle-counts.ts:23-31`, `cycle-counts/page.tsx:164-176`) and the `CycleCountSheet` "Draft count" panel with `Start count` → `startCountAction` (`CycleCountSheet.tsx:719-732,1104-1145`, `actions.ts:208-238`), reachable for API-created/pre-existing drafts. No PO decision between draft-then-start and immediate-start-with-preview is recorded; BRD v1.0 has no cycle-count setup-model rule and the Materials PO+UX spec lists cycle counts (MW-20/S13) without choosing one. Deleting the draft UI or switching dashboard creation to `start:false` without that decision would either strand API-created drafts or unilaterally change the tested workflow.
+
+- **Decision recorded:** `docs/qa-review/loop-state/decisions-needed.md` section `d-mda-221 / MDA-235` — choose Model A (draft-then-start using existing `/start`, draft panel, Draft filter) or Model B (keep immediate start with preview; state whether Draft filter/panel/`startCountAction` and backend `start:false` remain for API-created drafts), then implement consistently and close MDA-235/MDA-221.
+- **Tracker:** MDA-235 row 379 → status `Decision needed — parked`, batch `Batch 89`, commit unchanged (blank); note retained and appended.
+- **Validation this session:** backend `pytest tests/test_mw20_cycle_counts.py -q` -> **14 passed**; dashboard `npx vitest run components/CycleCountPages.test.ts components/CycleCountSheet.test.ts app/(app)/inventory/cycle-counts/actions.test.ts lib/cycle-counts.test.ts` -> **4 files, 70 passed**. No browser/Playwright or PostgreSQL runtime; existing preview/recount fixes preserved unchanged.
+- **Review caveat applied:** `CycleCountSheet.test.ts` contains no draft-panel-specific assertion; draft row/filter coverage is in `CycleCountPages.test.ts`, helpers in `lib/cycle-counts.test.ts`, and immediate-start payloads in `actions.test.ts`. No dedicated dashboard-created draft test exists.
