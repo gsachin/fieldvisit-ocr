@@ -180,16 +180,25 @@ def list_equipment(
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
     model_review_state: str | None = Query(default=None, max_length=20),
+    order: str | None = Query(default=None, max_length=10),
 ):
-    items, next_cursor = master_service.list_equipment(
-        db,
-        centre_id=centre_id,
-        q=q,
-        limit=limit,
-        cursor=cursor,
-        model_review_state=model_review_state,
+    items, next_cursor, total_count, state_counts = (
+        master_service.list_equipment(
+            db,
+            centre_id=centre_id,
+            q=q,
+            limit=limit,
+            cursor=cursor,
+            model_review_state=model_review_state,
+            order=order,
+        )
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "total_count": total_count,
+        "state_counts": state_counts,
+    }
 
 
 @router.post("/equipment", response_model=EquipmentOut, status_code=201)

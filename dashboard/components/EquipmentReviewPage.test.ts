@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * G10 / MDA-016, MDA-017, MDA-292: equipment review queue cards show the
- * nameplate photo/no-photo state, full evidence context, centre links and
- * returnTo context; success banner names the decided equipment.
+ * G10 / MDA-020..027, MDA-293/295/296: equipment review master-detail queue
+ * with status tabs/counts, oldest-first + staleness cue, cursor trail paging,
+ * search backlog counts, reviewed-item history, role-safe links, model
+ * catalogue degradation and signed (non-spoofable) success banner.
  */
 
 import { act, type ReactElement } from "react";
@@ -40,6 +41,8 @@ vi.mock("@/components/ModelReviewForm", () => ({
 }));
 
 import EquipmentReviewPage from "../app/(app)/equipment/review/page";
+import { decodeReviewTrail } from "@/lib/model-review";
+import { signReviewFeedback } from "@/lib/review-feedback";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -50,15 +53,16 @@ const CURSOR = Buffer.from(
 const NEXT_CURSOR = Buffer.from(
   "2026-11-30T10:00:00+00:00|22222222-2222-4222-8222-222222222222",
 ).toString("base64url");
+const ORIGINAL_JWT = process.env.JWT_SECRET;
 
 const equipmentWithPhoto = {
   id: "eq-1",
   centre_id: "centre-1",
   centre_name: "Shree Diagnostics",
   make: "Anita",
-  model_id: "m-old",
-  model_name: "Anita CT 64",
-  model_code: "ANITA-CT-64",
+  model_id: null,
+  model_name: null,
+  model_code: null,
   model_text: "ANITA UNKNOWN 500",
   serial_number: "ANITA-1",
   asset_ref: "AST-99",
@@ -81,6 +85,7 @@ const equipmentWithoutPhoto = {
   id: "eq-2",
   centre_id: "centre-2",
   centre_name: null,
+  make: null,
   model_id: null,
   model_name: null,
   model_code: null,
@@ -92,7 +97,21 @@ const equipmentWithoutPhoto = {
   nameplate_attachment_id: null,
   created_by: null,
   created_by_name: null,
-  created_at: "2026-12-01T09:00:00Z",
+  created_at: "2026-12-23T09:00:00Z",
+};
+
+const approvedEquipment = {
+  ...equipmentWithPhoto,
+  id: "eq-approved",
+  model_id: "m1",
+  model_name: "Anita CT 64",
+  model_code: "ANITA-CT-64",
+  model_text: "Anita CT 64",
+  model_review_state: "approved",
+  model_review_note: "Matched on the nameplate photo.",
+  model_reviewed_by: "user-1",
+  model_reviewed_by_name: "Meera Joshi",
+  model_reviewed_at: "2026-12-20T10:00:00Z",
 };
 
 const models = [
@@ -108,33 +127,43 @@ const models = [
   },
   {
     id: "m2",
-    product_code: "INACTIVE",
-    name: "Inactive model",
-    brand: "Anita",
-    family: "CT",
-    active: false,
+    product_code: "SIEMENS-MR-1",
+    name: "Siemens MR 1",
+    brand: "Siemens",
+    family: "MRI",
+    active: true,
     public_description: null,
     website_published: false,
   },
 ];
 
+const stateCounts = {
+  pending: 12,
+  approved: 3,
+  rejected: 1,
+  not_required: 4,
+};
+
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  process.env.JWT_SECRET = "g10-page-test-secret";
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   mocks.apiGet.mockReset();
   mocks.formProps.length = 0;
   mocks.apiGet.mockImplementation(async (path: string) => {
-    if (path.startsWith("/v1/equipment")) {
+    if (path.startsWith("/v1/equipment?")) {
       return {
         items: [equipmentWithPhoto, equipmentWithoutPhoto],
         next_cursor: null,
+        total_count: 2,
+        state_counts: stateCounts,
       };
     }
-    if (path.startsWith("/v1/models")) return models;
+    if (path.startsWith("/v1/models?")) return models;
     throw new Error(`unexpected apiGet ${path}`);
   });
 });
@@ -144,6 +173,8 @@ afterEach(async () => {
     root.unmount();
   });
   container.remove();
+  if (ORIGINAL_JWT === undefined) delete process.env.JWT_SECRET;
+  else process.env.JWT_SECRET = ORIGINAL_JWT;
 });
 
 async function renderPage(params: Record<string, string> = {}) {
@@ -155,120 +186,350 @@ async function renderPage(params: Record<string, string> = {}) {
   });
 }
 
+function text() {
+  return container.textContent?.replace(/\s+/g, " ") ?? "";
+}
+
+function queuePath() {
+  const call = mocks.apiGet.mock.calls.find(([path]) =>
+    String(path).startsWith("/v1/equipment?"),
+  );
+  return String(call?.[0] ?? "");
+}
+
 describe("EquipmentReviewPage G10", () => {
-  it("renders nameplate photo/no-photo state and full evidence context", async () => {
-    await renderPage({ q: " Anita ", cursor: CURSOR });
-    expect(mocks.apiGet).toHaveBeenCalledWith(
-      `/v1/equipment?model_review_state=pending&limit=50&q=Anita&cursor=${encodeURIComponent(CURSOR)}`,
-      "+919812345678",
+  it("renders a master-detail queue with tabs/counts, oldest-first default, staleness cue and role-safe links", async () => {
+    await renderPage();
+    expect(queuePath()).toBe(
+      "/v1/equipment?limit=50&model_review_state=pending&order=oldest",
     );
     expect(mocks.apiGet).toHaveBeenCalledWith(
       "/v1/models?limit=200",
       "+919812345678",
     );
-    // No 200-centre dependency: centre name comes with the equipment payload.
-    expect(
-      mocks.apiGet.mock.calls.some(([path]) =>
-        String(path).startsWith("/v1/centres"),
-      ),
-    ).toBe(false);
+    const pageText = text();
+    expect(pageText).toContain("Pending (12)");
+    expect(pageText).toContain("Approved (3)");
+    expect(pageText).toContain("Rejected (1)");
+    expect(pageText).toContain("All (20)");
+    expect(container.querySelector(".page-meta")?.textContent).toContain(
+      "2pending equipment",
+    );
 
-    const first = container.querySelector("#equipment-eq-1") as HTMLElement;
-    expect(first).not.toBeNull();
-    const image = first.querySelector("img");
-    expect(image?.getAttribute("src")).toBe("/api/attachments/att-1");
-    expect(image?.getAttribute("alt")).toContain(
+    const tabs = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(".equipment-review-tabs a"),
+    );
+    expect(tabs.find((link) => link.textContent?.startsWith("Pending"))?.getAttribute("href")).toBe(
+      "/equipment/review",
+    );
+    expect(tabs.find((link) => link.textContent?.startsWith("Approved"))?.getAttribute("href")).toBe(
+      "/equipment/review?tab=approved",
+    );
+    const oldest = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(".equipment-order a"),
+    ).find((link) => link.textContent?.trim() === "Oldest first");
+    expect(oldest?.getAttribute("aria-current")).toBe("true");
+    expect(
+      Array.from(container.querySelectorAll<HTMLAnchorElement>(".equipment-order a")).find(
+        (link) => link.textContent?.trim() === "Newest first",
+      )?.getAttribute("href"),
+    ).toBe("/equipment/review?order=newest");
+
+    const listItems = Array.from(
+      container.querySelectorAll<HTMLElement>(".equipment-scan-item"),
+    );
+    expect(listItems).toHaveLength(2);
+    expect(listItems[0].classList.contains("is-selected")).toBe(true);
+    expect(listItems[0].classList.contains("equipment-stale")).toBe(true);
+    expect(listItems[0].textContent).toContain("Over 48h pending");
+    expect(listItems[0].textContent).toContain("Shree Diagnostics");
+    expect(listItems[1].textContent).toContain("Centre unavailable");
+    expect(listItems[1].textContent).not.toContain("centre-2");
+    expect(listItems[1].classList.contains("equipment-stale")).toBe(false);
+    const selectEq2 = listItems[1].querySelector<HTMLAnchorElement>("a");
+    expect(selectEq2?.getAttribute("href")).toContain("equipment=eq-2");
+    expect(selectEq2?.getAttribute("href")).toContain(
+      "#equipment-review-selected",
+    );
+
+    // Only the selected item is rendered as a full detail card/form.
+    expect(container.querySelector("#equipment-eq-1")).not.toBeNull();
+    expect(container.querySelector("#equipment-eq-2")).toBeNull();
+    const detail = container.querySelector("#equipment-eq-1") as HTMLElement;
+    expect(detail.querySelector("img")?.getAttribute("src")).toBe(
+      "/api/attachments/att-1",
+    );
+    expect(detail.querySelector("img")?.getAttribute("alt")).toContain(
       "Anita · ANITA UNKNOWN 500 · SN ANITA-1",
     );
-    const photoLink = first.querySelector("a.equipment-nameplate-link");
-    expect(photoLink?.getAttribute("href")).toBe("/api/attachments/att-1");
-    expect(photoLink?.getAttribute("target")).toBe("_blank");
-    expect(first.textContent).toContain("AST-99");
-    expect(first.textContent).toContain("2024");
-    expect(first.textContent).toContain("2027");
-    expect(first.textContent).toContain("ANITA-CT-64 · Anita CT 64");
-    expect(first.textContent).toContain("Field Engineer");
-    const centreLink = first.querySelector('a[href="/centres/centre-1"]');
-    expect(centreLink?.textContent).toBe("Shree Diagnostics");
-
-    const second = container.querySelector("#equipment-eq-2") as HTMLElement;
-    expect(second.querySelector("img")).toBeNull();
-    expect(second.textContent).toContain("No nameplate photo");
+    expect(detail.textContent).toContain("AST-99");
+    expect(detail.textContent).toContain("2024");
+    expect(detail.textContent).toContain("2027");
+    expect(detail.querySelector('a[href="/centres/centre-1"]')?.textContent).toBe(
+      "Shree Diagnostics",
+    );
     expect(
-      second.querySelector('a[href="/centres/centre-2"]')?.textContent,
-    ).toBe("centre-2");
-
-    expect(mocks.formProps).toHaveLength(2);
-    expect(mocks.formProps[0].returnTo).toBe(
-      `/equipment/review?q=Anita&cursor=${encodeURIComponent(CURSOR)}`,
-    );
-    expect(mocks.formProps[0].equipmentLabel).toBe(
-      "Anita · ANITA UNKNOWN 500 · SN ANITA-1",
-    );
-    expect(mocks.formProps[0].models).toEqual([models[0]]);
+      detail.querySelector('a[href="/equipment/eq-1"]')?.textContent,
+    ).toContain("Open equipment & service history");
+    expect(mocks.formProps).toHaveLength(1);
+    expect(mocks.formProps[0].equipmentId).toBe("eq-1");
+    expect(mocks.formProps[0].equipmentMake).toBe("Anita");
+    expect(mocks.formProps[0].suggestedModelId).toBe("m1");
+    expect(mocks.formProps[0].returnTo).toBe("/equipment/review");
   });
 
-  it("names the decided equipment and outcome in the success banner", async () => {
-    await renderPage({
-      reviewed: "link",
-      equipment_label: "Anita · ANITA UNKNOWN 500 · SN ANITA-1",
-      model_label: "Anita CT 64 (ANITA-CT-64)",
-      q: "Anita",
-      cursor: CURSOR,
-    });
-    const banner = container.querySelector("#review-banner") as HTMLElement;
-    expect(banner).not.toBeNull();
-    expect(banner.getAttribute("role")).toBe("status");
-    expect(banner.textContent).toContain("Anita · ANITA UNKNOWN 500 · SN ANITA-1");
-    expect(banner.textContent).toContain("linked to catalogue model");
-    expect(banner.textContent).toContain("Anita CT 64 (ANITA-CT-64)");
-    expect(mocks.formProps[0].returnTo).toBe(
-      `/equipment/review?q=Anita&cursor=${encodeURIComponent(CURSOR)}`,
+  it("selects the deep-linked equipment and marks it in the list", async () => {
+    await renderPage({ equipment: "eq-2" });
+    expect(container.querySelector("#equipment-eq-2")).not.toBeNull();
+    expect(container.querySelector("#equipment-eq-1")).toBeNull();
+    expect(mocks.formProps).toHaveLength(1);
+    expect(mocks.formProps[0].equipmentId).toBe("eq-2");
+    expect(mocks.formProps[0].suggestedModelId).toBeNull();
+    const selected = container.querySelector<HTMLAnchorElement>(
+      ".equipment-scan-item.is-selected a",
     );
+    expect(selected?.getAttribute("aria-current")).toBe("true");
+    expect(selected?.getAttribute("href")).toContain("equipment=eq-2");
   });
 
-  it("names rejected equipment in the banner", async () => {
-    await renderPage({
-      reviewed: "reject",
-      equipment_label: "Anita · CT 64 · SN A-9",
-    });
-    const banner = container.querySelector("#review-banner") as HTMLElement;
-    expect(banner.textContent).toContain("Anita · CT 64 · SN A-9");
-    expect(banner.textContent).toContain("was rejected.");
-  });
-
-  it("renders cursor pager links and reports an invalid cursor without forwarding it", async () => {
+  it("preserves search, tab, order and cursor trail in API, links, returnTo and pager", async () => {
+    const trail = Buffer.from(JSON.stringify([CURSOR]), "utf8").toString(
+      "base64url",
+    );
     mocks.apiGet.mockImplementation(async (path: string) => {
-      if (path.startsWith("/v1/equipment")) {
-        return { items: [equipmentWithPhoto], next_cursor: NEXT_CURSOR };
+      if (path.startsWith("/v1/equipment?")) {
+        return {
+          items: [equipmentWithPhoto],
+          next_cursor: NEXT_CURSOR,
+          total_count: 150,
+          state_counts: stateCounts,
+        };
       }
-      if (path.startsWith("/v1/models")) return models;
+      if (path.startsWith("/v1/models?")) return models;
       throw new Error(`unexpected apiGet ${path}`);
     });
-    await renderPage({ q: "Anita" });
-    const queueCall = mocks.apiGet.mock.calls.find(([path]) =>
-      String(path).startsWith("/v1/equipment"),
+    await renderPage({
+      q: " Anita ",
+      tab: "approved",
+      order: "oldest",
+      trail,
+    });
+    expect(queuePath()).toBe(
+      `/v1/equipment?limit=50&q=Anita&model_review_state=approved&order=oldest&cursor=${encodeURIComponent(CURSOR)}`,
     );
-    expect(String(queueCall?.[0])).not.toContain("cursor=");
-    const newer = Array.from(container.querySelectorAll("a.btn")).find(
-      (link) => link.textContent?.trim() === "Load older",
+    const pageText = text();
+    expect(pageText).toContain(
+      "Searching approved equipment for 'Anita'. 150 matches in the approved tab.",
     );
-    expect(newer?.getAttribute("href")).toBe(
-      `/equipment/review?q=Anita&cursor=${encodeURIComponent(NEXT_CURSOR)}`,
+    expect(pageText).toContain("matching · 12 pending backlog");
+    expect(pageText).toContain("Page 2 of 3");
+    expect(pageText).toContain("of 150 equipment records");
+    expect(
+      container.querySelector<HTMLInputElement>("#q")?.value,
+    ).toBe("Anita");
+    expect(
+      container.querySelector<HTMLInputElement>('input[name="tab"]')?.value,
+    ).toBe("approved");
+    expect(
+      container.querySelector<HTMLInputElement>('input[name="order"]')?.value,
+    ).toBe("oldest");
+    const clearSearch = Array.from(container.querySelectorAll<HTMLAnchorElement>("a")).find(
+      (link) => link.textContent?.trim() === "Clear search",
     );
+    expect(clearSearch?.getAttribute("href")).toBe(
+      "/equipment/review?tab=approved&order=oldest",
+    );
+    const pagerLinks = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(".equipment-review-pager a"),
+    );
+    const previous = pagerLinks.find((link) =>
+      link.textContent?.includes("Previous page"),
+    );
+    const next = pagerLinks.find((link) => link.textContent?.includes("Next page"));
+    const previousUrl = new URL(previous?.getAttribute("href") ?? "", "http://local");
+    expect(previousUrl.searchParams.get("q")).toBe("Anita");
+    expect(previousUrl.searchParams.get("tab")).toBe("approved");
+    expect(previousUrl.searchParams.get("order")).toBe("oldest");
+    expect(decodeReviewTrail(previousUrl.searchParams.get("trail"))).toEqual([]);
+    const nextUrl = new URL(next?.getAttribute("href") ?? "", "http://local");
+    expect(decodeReviewTrail(nextUrl.searchParams.get("trail"))).toEqual([
+      CURSOR,
+      NEXT_CURSOR,
+    ]);
+    expect(mocks.formProps[0].returnTo).toContain("q=Anita");
+    expect(mocks.formProps[0].returnTo).toContain("tab=approved");
+    expect(mocks.formProps[0].returnTo).toContain("order=oldest");
+    const returnUrl = new URL(
+      String(mocks.formProps[0].returnTo),
+      "http://local",
+    );
+    expect(decodeReviewTrail(returnUrl.searchParams.get("trail"))).toEqual([
+      CURSOR,
+    ]);
+  });
+
+  it("shows reviewed decisions and history without a decision form", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/equipment?")) {
+        return {
+          items: [approvedEquipment],
+          next_cursor: null,
+          total_count: 1,
+          state_counts: stateCounts,
+        };
+      }
+      if (path.startsWith("/v1/models?")) return models;
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "approved" });
+    expect(queuePath()).toBe(
+      "/v1/equipment?limit=50&model_review_state=approved&order=newest",
+    );
+    const pageText = text();
+    expect(pageText).toContain("Reviewed");
+    expect(pageText).toContain("Meera Joshi");
+    expect(pageText).toContain("Matched on the nameplate photo.");
+    expect(pageText).toContain("Review recorded");
+    expect(pageText).toContain(
+      "Approved and linked to the catalogue model.",
+    );
+    expect(container.querySelector(".page-meta")?.textContent).toContain(
+      "approved equipment",
+    );
+    expect(mocks.formProps).toHaveLength(0);
+    expect(
+      container.querySelector('a[href="/equipment/eq-approved"]'),
+    ).not.toBeNull();
+  });
+
+  it("shows a truthful backlog count and actionable empty state for a no-match search", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/equipment?")) {
+        return {
+          items: [],
+          next_cursor: null,
+          total_count: 0,
+          state_counts: stateCounts,
+        };
+      }
+      if (path.startsWith("/v1/models?")) return models;
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ q: "missing", tab: "pending" });
+    const pageText = text();
+    expect(pageText).toContain("matching · 12 pending backlog");
+    expect(pageText).toContain(
+      "Searching pending equipment for 'missing'. 0 matches in the pending tab.",
+    );
+    expect(pageText).toContain("No pending equipment matches");
+    expect(pageText).toContain("The pending backlog is still 12.");
+    expect(pageText).toContain("Clear search");
+    expect(pageText).not.toContain("The queue is clear");
+    expect(
+      Array.from(container.querySelectorAll<HTMLAnchorElement>("a")).some(
+        (link) => link.getAttribute("href") === "/equipment/review",
+      ),
+    ).toBe(true);
+  });
+
+  it("uses status-specific empty states for reviewed/all tabs", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/equipment?")) {
+        return {
+          items: [],
+          next_cursor: null,
+          total_count: 0,
+          state_counts: stateCounts,
+        };
+      }
+      if (path.startsWith("/v1/models?")) return models;
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "approved" });
+    expect(text()).toContain("No approved equipment yet");
+    const viewPending = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>("a"),
+    ).find((link) => link.textContent?.trim() === "View pending queue");
+    expect(viewPending?.getAttribute("href")).toBe("/equipment/review");
 
     await act(async () => {
       root.unmount();
     });
     root = createRoot(container);
-    mocks.apiGet.mockClear();
-    await renderPage({ cursor: "bad-cursor" });
-    expect(container.textContent).toContain("cursor is not valid");
-    const badCall = mocks.apiGet.mock.calls.find(([path]) =>
-      String(path).startsWith("/v1/equipment"),
-    );
-    expect(String(badCall?.[0])).toBe(
-      "/v1/equipment?model_review_state=pending&limit=50",
-    );
+    await renderPage({ tab: "pending" });
+    expect(text()).toContain("The queue is clear");
+  });
+
+  it("ignores spoofed URL success params and renders/focuses only a signed outcome token", async () => {
+    await renderPage({
+      reviewed: "link",
+      equipment_label: "Spoofed equipment",
+      model_label: "Spoofed model",
+    });
+    expect(container.querySelector("#review-banner")).toBeNull();
+    expect(text()).not.toContain("Spoofed equipment");
+
+    const token = signReviewFeedback({
+      equipmentId: "eq-1",
+      decision: "link",
+      equipmentLabel: "Anita · CT 64 · SN ANITA-1",
+      modelLabel: "Anita CT 64 (ANITA-CT-64)",
+      reviewedAt: "2026-12-24T06:00:00Z",
+    });
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await renderPage({ reviewed_token: token });
+    const banner = container.querySelector("#review-banner") as HTMLElement;
+    expect(banner).not.toBeNull();
+    expect(banner.getAttribute("role")).toBe("status");
+    expect(banner.textContent).toContain("Anita · CT 64 · SN ANITA-1");
+    expect(banner.textContent).toContain("linked to catalogue model");
+    expect(banner.textContent).toContain("Anita CT 64 (ANITA-CT-64)");
+    expect(document.activeElement).toBe(banner);
+
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await renderPage({ reviewed_token: `${token}tampered` });
+    expect(container.querySelector("#review-banner")).toBeNull();
+  });
+
+  it("shows a friendly load error without raw backend text, counts or false empty state", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/equipment?")) {
+        throw new Error("SQL detail secret");
+      }
+      if (path.startsWith("/v1/models?")) return models;
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    const pageText = text();
+    expect(pageText).toContain("The review queue could not load");
+    expect(pageText).not.toContain("SQL detail secret");
+    expect(container.querySelector(".page-meta")).toBeNull();
+    expect(pageText).not.toContain("The queue is clear");
+    expect(pageText).not.toContain("View pending queue");
+  });
+
+  it("keeps the queue usable when the catalogue model list fails", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/equipment?")) {
+        return {
+          items: [equipmentWithPhoto],
+          next_cursor: null,
+          total_count: 1,
+          state_counts: stateCounts,
+        };
+      }
+      throw new Error("models down");
+    });
+    await renderPage();
+    expect(text()).toContain("Catalogue models could not be loaded.");
+    expect(container.querySelector("#equipment-eq-1")).not.toBeNull();
+    expect(mocks.formProps).toHaveLength(1);
+    expect(mocks.formProps[0].modelsUnavailable).toBe(true);
   });
 });

@@ -8,18 +8,22 @@ import { MODEL_REVIEW_ROLES, requireRole } from "@/infrastructure/auth";
 import type { Equipment } from "@/domain/types";
 import {
   buildReviewSuccessRedirect,
+  equipmentReviewLabel,
   modelReviewErrorState,
   sanitizeReviewReturnTo,
   validateModelReviewInput,
   type ModelReviewDecision,
   type ModelReviewState,
 } from "@/lib/model-review";
+import { signReviewFeedback } from "@/lib/review-feedback";
 
 /**
- * G10 / MDA-017..019: useActionState server action. Validation and API errors
- * return state (inline per-card errors) instead of redirecting, so the form's
- * decision/model/note values survive; success redirects back to the validated
- * queue context with the decided equipment named in the banner.
+ * G10 / MDA-017..019, MDA-027, MDA-296: useActionState server action.
+ * Validation and API errors return inline state instead of redirecting, so
+ * the form's decision/model/note values survive. Success builds a signed
+ * outcome token from the authoritative EquipmentOut response and redirects
+ * back to the validated queue context; the queue never trusts URL-supplied
+ * review labels.
  */
 export async function reviewModelAction(
   _previousState: ModelReviewState,
@@ -53,8 +57,9 @@ export async function reviewModelAction(
     String(formData.get("idempotencyKey") ?? "").trim() ||
     crypto.randomUUID();
 
+  let updated: Equipment;
   try {
-    await apiPost<Equipment>(
+    updated = await apiPost<Equipment>(
       `/v1/equipment/${encodeURIComponent(equipmentId)}/model-review`,
       {
         decision,
@@ -74,22 +79,29 @@ export async function reviewModelAction(
     }
     return {
       error:
-        error instanceof Error && error.message
-          ? error.message
-          : "The review could not be saved.",
+        "The review could not be saved. Check your connection and try again.",
       fieldErrors: {},
     };
   }
 
   revalidatePath("/equipment/review");
-  const equipmentLabel = String(formData.get("equipmentLabel") ?? "");
-  const modelLabel = String(formData.get("modelLabel") ?? "");
+  const linkedModelLabel =
+    decision === "link" && updated?.model_name
+      ? `${updated.model_name}${
+          updated.model_code ? ` (${updated.model_code})` : ""
+        }`
+      : "";
+  const token = signReviewFeedback({
+    equipmentId,
+    decision: decision as ModelReviewDecision,
+    equipmentLabel: equipmentReviewLabel(updated ?? { make: null, model_text: null, model_code: null, model_name: null, serial_number: null }),
+    modelLabel: linkedModelLabel,
+    reviewedAt: updated?.model_reviewed_at ?? new Date().toISOString(),
+  });
   redirect(
     buildReviewSuccessRedirect({
       returnTo,
-      decision: decision as ModelReviewDecision,
-      equipmentLabel,
-      modelLabel,
+      token,
     }),
   );
 }

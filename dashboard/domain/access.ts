@@ -164,6 +164,7 @@ export const ROUTE_ACCESS: Record<string, readonly string[]> = {
   "/submissions": INTERNAL_ROLES,
   "/reports": REPORT_VIEW_ROLES,
   "/notifications": AUTHENTICATED_ROLES,
+  "/equipment": MODEL_REVIEW_ROLES,
   "/equipment/review": MODEL_REVIEW_ROLES,
   "/admin/models": MASTER_DATA_ROLES,
   "/admin/service-types": MASTER_DATA_ROLES,

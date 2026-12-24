@@ -11,11 +11,13 @@ export function Sidebar({
   session,
   pendingCount = null,
   queuePendingCount = null,
+  equipmentPendingCount = null,
   unreadCount = null,
 }: {
   session: Session;
   pendingCount?: number | null;
   queuePendingCount?: number | null;
+  equipmentPendingCount?: number | null;
   unreadCount?: number | null;
 }) {
   return (
@@ -27,6 +29,7 @@ export function Sidebar({
         roles={session.roles}
         pendingCount={pendingCount}
         queuePendingCount={queuePendingCount}
+        equipmentPendingCount={equipmentPendingCount}
         unreadCount={unreadCount}
       />
       <div className="sidebar-user">

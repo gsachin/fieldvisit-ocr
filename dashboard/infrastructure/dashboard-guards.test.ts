@@ -73,6 +73,7 @@ const PAGES: Record<string, string> = {
   "app/(app)/audit/page.tsx": "/audit",
   "app/(app)/notifications/page.tsx": "/notifications",
   "app/(app)/equipment/review/page.tsx": "/equipment/review",
+  "app/(app)/equipment/[id]/page.tsx": "/equipment",
   "app/(app)/admin/models/page.tsx": "/admin/models",
   "app/(app)/admin/service-types/page.tsx": "/admin/service-types",
   "app/(app)/admin/users/page.tsx": "/admin/users",

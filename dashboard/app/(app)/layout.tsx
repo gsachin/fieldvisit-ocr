@@ -4,6 +4,7 @@ import { apiGet } from "@/infrastructure/api";
 import {
   APPROVER_ROLES,
   INVENTORY_ROLES,
+  MODEL_REVIEW_ROLES,
   hasRole,
   requireSession,
 } from "@/infrastructure/auth";
@@ -17,7 +18,8 @@ export default async function AppLayout({
   // MW-01.3: nav pending badge uses the SQL-counted summary (best-effort;
   // pages still work if the summary call fails). MW-16 adds the per-user
   // unread notification count as a separate badge.
-  const [pendingSummary, queuePendingCount, unreadSummary] = await Promise.all([
+  const [pendingSummary, queuePendingCount, equipmentPendingCount, unreadSummary] =
+    await Promise.all([
     (async (): Promise<PendingSummary | null> => {
       if (!hasRole(session, INVENTORY_ROLES)) return null;
       try {
@@ -43,6 +45,21 @@ export default async function AppLayout({
         return null;
       }
     })(),
+    (async (): Promise<number | null> => {
+      if (!hasRole(session, MODEL_REVIEW_ROLES)) return null;
+      try {
+        const page = await apiGet<{
+          total_count?: number;
+          state_counts?: Record<string, number>;
+        }>("/v1/equipment?model_review_state=pending&limit=1", session.phone);
+        if (typeof page.state_counts?.pending === "number") {
+          return page.state_counts.pending;
+        }
+        return typeof page.total_count === "number" ? page.total_count : null;
+      } catch {
+        return null;
+      }
+    })(),
     (async (): Promise<NotificationUnreadCount | null> => {
       try {
         return await apiGet<NotificationUnreadCount>(
@@ -63,6 +80,7 @@ export default async function AppLayout({
         session={session}
         pendingCount={pendingCount}
         queuePendingCount={queuePendingCount}
+        equipmentPendingCount={equipmentPendingCount}
         unreadCount={unreadCount}
       />
       <main className="workspace">{children}</main>

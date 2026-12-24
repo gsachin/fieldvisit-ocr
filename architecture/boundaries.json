@@ -1120,6 +1120,14 @@
       [
         "components/ReleasePanel.tsx",
         "app/(app)/commercial/quotations/[id]/actions"
+      ],
+      [
+        "app/(app)/equipment/[id]/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/equipment/[id]/page.tsx",
+        "infrastructure/auth"
       ]
     ]
   }

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * G10 / MDA-017..019: equipment model review form preserves values on errors,
- * validates link/reject before submit, requires reject confirmation, disables
- * the catalogue picker outside Link, and states each decision's consequence.
+ * G10 / MDA-017..019, MDA-022, MDA-027, MDA-293: equipment model review form
+ * uses three explained radio options with no default decision, a searchable
+ * brand-grouped model combobox shown only for Link, single-match preselect,
+ * reject confirmation, inline backend errors and stable idempotency keys.
  */
 
 import { act, createElement } from "react";
@@ -48,11 +49,31 @@ const models: Model[] = [
   },
   {
     id: "m2",
+    product_code: "SIEMENS-MR-1",
+    name: "Siemens MR 1",
+    brand: "Siemens",
+    family: "MRI",
+    active: true,
+    public_description: null,
+    website_published: false,
+  },
+  {
+    id: "m3",
     product_code: "ANITA-MRI-3T",
     name: "Anita MRI 3T",
     brand: "Anita",
     family: "MRI",
     active: true,
+    public_description: null,
+    website_published: false,
+  },
+  {
+    id: "m4",
+    product_code: "INACTIVE",
+    name: "Inactive model",
+    brand: "Anita",
+    family: "CT",
+    active: false,
     public_description: null,
     website_published: false,
   },
@@ -87,23 +108,19 @@ afterEach(async () => {
   container.remove();
 });
 
-async function render() {
+async function render(props: Partial<Parameters<typeof ModelReviewForm>[0]> = {}) {
   await act(async () => {
     root.render(
       createElement(ModelReviewForm, {
         equipmentId: "eq-1",
         models,
+        equipmentMake: "Anita",
         equipmentLabel: "Anita · CT 64 · SN ANITA-1",
         returnTo: "/equipment/review?q=Anita",
+        ...props,
       }),
     );
   });
-}
-
-function selectEl(id: string): HTMLSelectElement {
-  const element = container.querySelector(`#${id}`) as HTMLSelectElement | null;
-  if (!element) throw new Error(`missing select ${id}`);
-  return element;
 }
 
 function inputEl(id: string): HTMLInputElement {
@@ -120,15 +137,18 @@ function buttonByText(label: string): HTMLButtonElement {
   return found as HTMLButtonElement;
 }
 
-async function setSelect(id: string, value: string) {
-  const element = selectEl(id);
-  const setter = Object.getOwnPropertyDescriptor(
-    window.HTMLSelectElement.prototype,
-    "value",
-  )?.set;
+function radio(value: string): HTMLInputElement {
+  const found = container.querySelector(
+    `input[type="radio"][value="${value}"]`,
+  ) as HTMLInputElement | null;
+  if (!found) throw new Error(`missing radio ${value}`);
+  return found;
+}
+
+async function chooseDecision(value: string) {
+  const input = radio(value);
   await act(async () => {
-    setter?.call(element, value);
-    element.dispatchEvent(new Event("change", { bubbles: true }));
+    input.click();
   });
 }
 
@@ -144,8 +164,26 @@ async function setInput(id: string, value: string) {
   });
 }
 
+async function clickOption(predicate: (text: string) => boolean) {
+  const option = Array.from(
+    container.querySelectorAll<HTMLElement>('[role="option"]'),
+  ).find((item) => predicate(item.textContent ?? ""));
+  if (!option) {
+    throw new Error(
+      `missing option; options: ${Array.from(
+        container.querySelectorAll('[role="option"]'),
+      )
+        .map((item) => item.textContent)
+        .join(" | ")}`,
+    );
+  }
+  await act(async () => {
+    option.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
+
 async function submitForm() {
-  const form = container.querySelector("form.decision-form");
+  const form = container.querySelector("form.model-review-form");
   if (!form) throw new Error("missing form");
   await act(async () => {
     form.dispatchEvent(
@@ -162,60 +200,149 @@ function rejectDialog(): HTMLDialogElement {
   return dialog;
 }
 
+function lastFormData(): FormData {
+  const call = mocks.reviewModelAction.mock.calls.at(-1) as [
+    ModelReviewState,
+    FormData,
+  ];
+  return call[1];
+}
+
 describe("ModelReviewForm G10", () => {
-  it("states decision consequences and disables the model picker outside Link", async () => {
+  it("offers three explained radio decisions with no default and no model picker until Link is chosen", async () => {
     await render();
-    const decision = selectEl("model-review-eq-1-decision");
-    const modelSelect = selectEl("model-review-eq-1-model");
-    expect(Array.from(decision.options).map((option) => option.textContent)).toEqual([
+    const radios = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    );
+    expect(radios).toHaveLength(3);
+    expect(radios.every((item) => !item.checked)).toBe(true);
+    expect(container.textContent).toContain(
       "Link to catalogue model — replace printed text",
+    );
+    expect(container.textContent).toContain(
       "Approve printed text — keep free text, no catalogue link",
+    );
+    expect(container.textContent).toContain(
       "Reject printed text — flag for correction",
-    ]);
-    expect(decision.value).toBe("link");
-    expect(modelSelect.disabled).toBe(false);
+    );
     expect(container.textContent).toContain(
       "Replaces the printed model text with the selected catalogue model name",
     );
-    expect(buttonByText("Link catalogue model & approve")).toBeTruthy();
+    const submit = buttonByText("Choose a decision");
+    expect(submit.disabled).toBe(true);
+    expect(container.querySelector("#model-review-eq-1-model")).toBeNull();
 
-    await setSelect("model-review-eq-1-decision", "approve_text");
-    expect(modelSelect.disabled).toBe(true);
-    expect(modelSelect.getAttribute("aria-disabled")).toBe("true");
+    await chooseDecision("approve_text");
+    expect(buttonByText("Approve printed text").disabled).toBe(false);
+    expect(container.querySelector("#model-review-eq-1-model")).toBeNull();
     expect(container.textContent).toContain(
       "Keeps the free-text model printed on the nameplate",
     );
-    expect(buttonByText("Approve printed text")).toBeTruthy();
 
-    await setSelect("model-review-eq-1-decision", "reject");
-    expect(modelSelect.disabled).toBe(true);
-    expect(container.textContent).toContain(
-      "Flags the printed model text as rejected",
-    );
+    await chooseDecision("reject");
+    expect(container.querySelector("#model-review-eq-1-model")).toBeNull();
     expect(container.textContent).toContain("Review note (required)");
-    expect(buttonByText("Reject printed text…")).toBeTruthy();
+    expect(buttonByText("Reject printed text…").disabled).toBe(false);
+
+    await chooseDecision("link");
+    expect(container.querySelector("#model-review-eq-1-model")).not.toBeNull();
+    expect(buttonByText("Link catalogue model & approve").disabled).toBe(false);
+  });
+
+  it("blocks submit without a choice even if a submit event is dispatched", async () => {
+    await render();
+    await submitForm();
+    expect(mocks.reviewModelAction).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(
+      "Choose a review decision before submitting.",
+    );
+  });
+
+  it("preselects an obvious single model match for Link and submits it", async () => {
+    await render({ suggestedModelId: "m1" });
+    await chooseDecision("link");
+    const picker = inputEl("model-review-eq-1-model");
+    expect(picker.value).toBe("Anita CT 64 (ANITA-CT-64)");
+    expect(container.textContent).toContain(
+      "Selected: Anita CT 64 (ANITA-CT-64)",
+    );
+    await submitForm();
+    expect(mocks.reviewModelAction).toHaveBeenCalledTimes(1);
+    const data = lastFormData();
+    expect(data.get("decision")).toBe("link");
+    expect(data.get("modelId")).toBe("m1");
+  });
+
+  it("searches brand-grouped models, can show all brands and selects via option click", async () => {
+    await render();
+    await chooseDecision("link");
+    const picker = inputEl("model-review-eq-1-model");
+    await act(async () => {
+      picker.focus();
+    });
+    expect(container.querySelector("#model-review-eq-1-model-listbox")).not.toBeNull();
+    expect(container.textContent).toContain("Anita");
+    expect(container.textContent).not.toContain("SIEMENS-MR-1");
+    expect(container.textContent).toContain(
+      "Showing 2 of 2 Anita models matching this equipment's make.",
+    );
+
+    await act(async () => {
+      buttonByText("Show all brands (3)").click();
+    });
+    expect(container.textContent).toContain("SIEMENS-MR-1");
+
+    await setInput("model-review-eq-1-model", "siemens");
+    await clickOption((text) => text.includes("Siemens MR 1"));
+    expect(inputEl("model-review-eq-1-model").value).toBe(
+      "Siemens MR 1 (SIEMENS-MR-1)",
+    );
+    await submitForm();
+    expect(lastFormData().get("modelId")).toBe("m2");
+  });
+
+  it("supports keyboard selection in the model combobox", async () => {
+    await render();
+    await chooseDecision("link");
+    const picker = inputEl("model-review-eq-1-model");
+    await act(async () => {
+      picker.focus();
+      picker.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+    });
+    await act(async () => {
+      picker.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    expect(inputEl("model-review-eq-1-model").value).toContain("(");
+    await submitForm();
+    expect(["m1", "m3"]).toContain(lastFormData().get("modelId"));
   });
 
   it("validates link requires a model before submitting and keeps typed values", async () => {
     await render();
+    await chooseDecision("link");
     await setInput("model-review-eq-1-note", "Checked nameplate photo");
+    await setInput("model-review-eq-1-model", "no such model");
     await submitForm();
     expect(mocks.reviewModelAction).not.toHaveBeenCalled();
     expect(container.textContent).toContain(
       "Choose a catalogue model to link.",
     );
-    expect(selectEl("model-review-eq-1-model").getAttribute("aria-invalid")).toBe(
+    expect(inputEl("model-review-eq-1-model").getAttribute("aria-invalid")).toBe(
       "true",
     );
-    expect(selectEl("model-review-eq-1-decision").value).toBe("link");
     expect(inputEl("model-review-eq-1-note").value).toBe(
       "Checked nameplate photo",
     );
+    expect(radio("link").checked).toBe(true);
   });
 
   it("blocks reject without a note and opens no confirmation", async () => {
     await render();
-    await setSelect("model-review-eq-1-decision", "reject");
+    await chooseDecision("reject");
     await submitForm();
     expect(mocks.reviewModelAction).not.toHaveBeenCalled();
     expect(container.textContent).toContain(
@@ -229,7 +356,7 @@ describe("ModelReviewForm G10", () => {
     mocks.reviewModelAction.mockImplementationOnce(() => first.promise);
 
     await render();
-    await setSelect("model-review-eq-1-decision", "reject");
+    await chooseDecision("reject");
     await setInput("model-review-eq-1-note", "Not an Anita model.");
     await submitForm();
     expect(mocks.reviewModelAction).not.toHaveBeenCalled();
@@ -244,17 +371,14 @@ describe("ModelReviewForm G10", () => {
     });
     expect(dialog.hasAttribute("open")).toBe(false);
     expect(mocks.reviewModelAction).toHaveBeenCalledTimes(1);
-    const [, formData] = mocks.reviewModelAction.mock.calls[0] as [
-      ModelReviewState,
-      FormData,
-    ];
-    expect(formData.get("equipmentId")).toBe("eq-1");
-    expect(formData.get("decision")).toBe("reject");
-    expect(formData.get("modelId")).toBe("");
-    expect(formData.get("note")).toBe("Not an Anita model.");
-    expect(formData.get("returnTo")).toBe("/equipment/review?q=Anita");
-    expect(formData.get("equipmentLabel")).toBe("Anita · CT 64 · SN ANITA-1");
-    const firstKey = formData.get("idempotencyKey");
+    const data = lastFormData();
+    expect(data.get("equipmentId")).toBe("eq-1");
+    expect(data.get("decision")).toBe("reject");
+    expect(data.get("modelId")).toBe("");
+    expect(data.get("note")).toBe("Not an Anita model.");
+    expect(data.get("returnTo")).toBe("/equipment/review?q=Anita");
+    expect(data.get("equipmentLabel")).toBeNull();
+    const firstKey = data.get("idempotencyKey");
     expect(typeof firstKey).toBe("string");
     expect(firstKey).toBeTruthy();
 
@@ -266,7 +390,7 @@ describe("ModelReviewForm G10", () => {
     });
     expect(container.textContent).toContain("Backend wants more detail.");
     expect(inputEl("model-review-eq-1-note").value).toBe("Not an Anita model.");
-    expect(selectEl("model-review-eq-1-decision").value).toBe("reject");
+    expect(radio("reject").checked).toBe(true);
 
     await submitForm();
     expect(rejectDialog().hasAttribute("open")).toBe(true);
@@ -274,12 +398,9 @@ describe("ModelReviewForm G10", () => {
       buttonByText("Confirm rejection").click();
     });
     expect(mocks.reviewModelAction).toHaveBeenCalledTimes(2);
-    const [, retryFormData] = mocks.reviewModelAction.mock.calls[1] as [
-      ModelReviewState,
-      FormData,
-    ];
-    expect(retryFormData.get("idempotencyKey")).toBe(firstKey);
-    expect(retryFormData.get("note")).toBe("Not an Anita model.");
+    const retryData = lastFormData();
+    expect(retryData.get("idempotencyKey")).toBe(firstKey);
+    expect(retryData.get("note")).toBe("Not an Anita model.");
   });
 
   it("renders inline server field errors and keeps the chosen model", async () => {
@@ -288,49 +409,47 @@ describe("ModelReviewForm G10", () => {
       fieldErrors: { modelId: "Choose an active model." },
     });
     await render();
-    await setSelect("model-review-eq-1-model", "m2");
+    await chooseDecision("link");
+    await setInput("model-review-eq-1-model", "Anita");
+    await clickOption((text) => text.includes("Anita MRI 3T"));
     await submitForm();
     expect(mocks.reviewModelAction).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain("Choose an active model.");
-    expect(selectEl("model-review-eq-1-model").value).toBe("m2");
-    expect(selectEl("model-review-eq-1-model").getAttribute("aria-invalid")).toBe(
+    expect(inputEl("model-review-eq-1-model").value).toBe(
+      "Anita MRI 3T (ANITA-MRI-3T)",
+    );
+    expect(inputEl("model-review-eq-1-model").getAttribute("aria-invalid")).toBe(
       "true",
     );
-    // Editing clears the field error and keeps the new choice.
-    await setSelect("model-review-eq-1-model", "m1");
+
+    await setInput("model-review-eq-1-model", "Anita CT");
     expect(container.textContent).not.toContain("Choose an active model.");
-    expect(selectEl("model-review-eq-1-model").value).toBe("m1");
+    await clickOption((text) => text.includes("Anita CT 64"));
+    expect(inputEl("model-review-eq-1-model").value).toBe(
+      "Anita CT 64 (ANITA-CT-64)",
+    );
   });
 
   it("sends no model id when approving printed text even if a model was selected", async () => {
-    await render();
-    await setSelect("model-review-eq-1-model", "m1");
-    await setSelect("model-review-eq-1-decision", "approve_text");
+    await render({ suggestedModelId: "m1" });
+    await chooseDecision("link");
+    await chooseDecision("approve_text");
     await setInput("model-review-eq-1-note", "Nameplate checked.");
     await submitForm();
     expect(mocks.reviewModelAction).toHaveBeenCalledTimes(1);
-    const [, formData] = mocks.reviewModelAction.mock.calls[0] as [
-      ModelReviewState,
-      FormData,
-    ];
-    expect(formData.get("decision")).toBe("approve_text");
-    expect(formData.get("modelId")).toBe("");
-    expect(formData.get("modelLabel")).toBe("");
-    expect(formData.get("note")).toBe("Nameplate checked.");
+    const data = lastFormData();
+    expect(data.get("decision")).toBe("approve_text");
+    expect(data.get("modelId")).toBe("");
+    expect(data.get("note")).toBe("Nameplate checked.");
   });
 
-  it("sends the selected model label and streams link decisions", async () => {
-    await render();
-    await setSelect("model-review-eq-1-model", "m1");
-    await setInput("model-review-eq-1-note", "Matched nameplate.");
+  it("disables Link and explains why when the catalogue could not be loaded", async () => {
+    await render({ modelsUnavailable: true, models: [] });
+    expect(radio("link").disabled).toBe(true);
+    expect(radio("approve_text").disabled).toBe(false);
+    await chooseDecision("approve_text");
     await submitForm();
-    expect(mocks.reviewModelAction).toHaveBeenCalledTimes(1);
-    const [, formData] = mocks.reviewModelAction.mock.calls[0] as [
-      ModelReviewState,
-      FormData,
-    ];
-    expect(formData.get("decision")).toBe("link");
-    expect(formData.get("modelId")).toBe("m1");
-    expect(formData.get("modelLabel")).toBe("Anita CT 64 (ANITA-CT-64)");
+    expect(lastFormData().get("decision")).toBe("approve_text");
+    expect(lastFormData().get("modelId")).toBe("");
   });
 });

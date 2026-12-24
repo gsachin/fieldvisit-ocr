@@ -11,11 +11,13 @@ export function NavLinks({
   roles = [],
   pendingCount = null,
   queuePendingCount = null,
+  equipmentPendingCount = null,
   unreadCount = null,
 }: {
   roles?: string[];
   pendingCount?: number | null;
   queuePendingCount?: number | null;
+  equipmentPendingCount?: number | null;
   unreadCount?: number | null;
 }) {
   const pathname = usePathname();
@@ -23,6 +25,7 @@ export function NavLinks({
   const activeHref = activeNavHref(pathname, visible);
   const inventoryBadge = formatPendingBadge(pendingCount);
   const queueBadge = formatPendingBadge(queuePendingCount);
+  const equipmentBadge = formatPendingBadge(equipmentPendingCount);
   const notificationBadge = formatUnreadBadge(unreadCount);
   return (
     <nav className="nav" aria-label="Main">
@@ -33,15 +36,19 @@ export function NavLinks({
             ? inventoryBadge
             : link.href === "/queue"
               ? queueBadge
-              : link.href === "/notifications"
-                ? notificationBadge
-                : "";
+              : link.href === "/equipment/review"
+                ? equipmentBadge
+                : link.href === "/notifications"
+                  ? notificationBadge
+                  : "";
         const badgeLabel =
           link.href === "/queue"
             ? `${queuePendingCount} pending centre approvals`
-            : link.href === "/notifications"
-              ? unreadBadgeLabel(unreadCount)
-              : `${pendingCount} pending inventory movements`;
+            : link.href === "/equipment/review"
+              ? `${equipmentPendingCount} pending equipment reviews`
+              : link.href === "/notifications"
+                ? unreadBadgeLabel(unreadCount)
+                : `${pendingCount} pending inventory movements`;
         return (
           <Link
             key={link.href}

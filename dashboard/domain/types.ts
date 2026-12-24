@@ -249,6 +249,19 @@ export interface Equipment {
 export interface EquipmentList {
   items: Equipment[];
   next_cursor: string | null;
+  total_count?: number;
+  state_counts?: Record<string, number>;
+}
+
+export interface EquipmentHistoryTicket extends Ticket {
+  materials: MaterialTransaction[];
+  attachments: Attachment[];
+}
+
+export interface EquipmentHistory {
+  equipment: Equipment;
+  tickets: EquipmentHistoryTicket[];
+  ticket_count: number;
 }
 
 export interface ServiceType {

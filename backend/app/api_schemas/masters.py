@@ -122,6 +122,10 @@ class ModelReviewRequest(BaseModel):
 class EquipmentList(BaseModel):
     items: list[EquipmentOut]
     next_cursor: str | None = None
+    # G10/MDA-020/023/295: filtered total for paging plus unfiltered backlog
+    # counts by review state for tabs/navigation (centre-scoped when supplied).
+    total_count: int = 0
+    state_counts: dict[str, int] = Field(default_factory=dict)
 
 
 class EquipmentHistoryOut(BaseModel):

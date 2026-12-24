@@ -598,12 +598,47 @@ def list_equipment(
     limit: int,
     cursor: str | None,
     model_review_state: str | None = None,
-) -> tuple[list[dict[str, Any]], str | None]:
-    stmt = select(Equipment).order_by(
-        Equipment.created_at.desc(), Equipment.id.desc()
-    )
+    order: str | None = None,
+) -> tuple[list[dict[str, Any]], str | None, int, dict[str, int]]:
+    """List equipment with review-queue totals, state counts and stable order.
+
+    G10/MDA-020/023/295: ``order=oldest|newest`` (default newest for existing
+    callers), cursor comparison follows the sort direction, ``total_count``
+    matches the active filters and ``state_counts`` is the review-state
+    backlog (ignores q and the state filter; honours centre_id) so a search
+    that matches nothing can still show the real pending backlog.
+    """
+    sort_order = (order or "newest").strip().lower()
+    if sort_order not in {"oldest", "newest"}:
+        raise validation_error(
+            "Unknown equipment order.",
+            fields=[{"field": "order", "message": "Use oldest or newest."}],
+        )
+
+    base_conditions = []
     if centre_id is not None:
-        stmt = stmt.where(Equipment.centre_id == centre_id)
+        base_conditions.append(Equipment.centre_id == centre_id)
+
+    state_counts_raw: dict[str, int] = {}
+    count_stmt = (
+        select(Equipment.model_review_state, func.count(Equipment.id))
+        .select_from(Equipment)
+        .where(*base_conditions)
+        .group_by(Equipment.model_review_state)
+    )
+    for state_value, count in db.execute(count_stmt).all():
+        key = (
+            state_value.value
+            if hasattr(state_value, "value")
+            else str(state_value)
+        )
+        state_counts_raw[key] = int(count)
+    state_counts = {
+        state.value: state_counts_raw.get(state.value, 0)
+        for state in ModelReviewState
+    }
+
+    conditions = list(base_conditions)
     if model_review_state is not None:
         allowed_states = {state.value for state in ModelReviewState}
         if model_review_state not in allowed_states:
@@ -616,36 +651,79 @@ def list_equipment(
                     }
                 ],
             )
-        stmt = stmt.where(Equipment.model_review_state == model_review_state)
+        conditions.append(
+            Equipment.model_review_state == model_review_state
+        )
+    q_condition = None
     if q:
         term = f"%{q.strip()}%"
+        q_condition = or_(
+            Equipment.serial_number.ilike(term),
+            Equipment.asset_ref.ilike(term),
+            Equipment.model_text.ilike(term),
+            Equipment.make.ilike(term),
+            EquipmentModel.name.ilike(term),
+            EquipmentModel.product_code.ilike(term),
+        )
+
+    total_stmt = select(func.count(Equipment.id)).select_from(Equipment)
+    if q_condition is not None:
+        total_stmt = total_stmt.outerjoin(
+            EquipmentModel, Equipment.model_id == EquipmentModel.id
+        )
+        total_stmt = total_stmt.where(*conditions, q_condition)
+    else:
+        total_stmt = total_stmt.where(*conditions)
+    total_count = int(db.scalar(total_stmt) or 0)
+
+    if sort_order == "oldest":
+        stmt = select(Equipment).order_by(
+            Equipment.created_at.asc(), Equipment.id.asc()
+        )
+    else:
+        stmt = select(Equipment).order_by(
+            Equipment.created_at.desc(), Equipment.id.desc()
+        )
+    if q_condition is not None:
         stmt = stmt.outerjoin(
             EquipmentModel, Equipment.model_id == EquipmentModel.id
-        ).where(
-            or_(
-                Equipment.serial_number.ilike(term),
-                Equipment.asset_ref.ilike(term),
-                Equipment.model_text.ilike(term),
-                Equipment.make.ilike(term),
-                EquipmentModel.name.ilike(term),
-                EquipmentModel.product_code.ilike(term),
-            )
-        )
+        ).where(*conditions, q_condition)
+    else:
+        stmt = stmt.where(*conditions)
     if cursor:
         created_at, row_id = decode_cursor(cursor)
-        stmt = stmt.where(
-            or_(
-                Equipment.created_at < created_at,
-                and_(Equipment.created_at == created_at, Equipment.id < row_id),
+        if sort_order == "oldest":
+            stmt = stmt.where(
+                or_(
+                    Equipment.created_at > created_at,
+                    and_(
+                        Equipment.created_at == created_at,
+                        Equipment.id > row_id,
+                    ),
+                )
             )
-        )
+        else:
+            stmt = stmt.where(
+                or_(
+                    Equipment.created_at < created_at,
+                    and_(
+                        Equipment.created_at == created_at,
+                        Equipment.id < row_id,
+                    ),
+                )
+            )
     rows = db.scalars(stmt.limit(limit + 1)).all()
     has_more = len(rows) > limit
     page = rows[:limit]
     next_cursor = (
         encode_cursor(page[-1].created_at, page[-1].id) if has_more and page else None
     )
-    return [serialize_equipment(db, row) for row in page], next_cursor
+    return (
+        [serialize_equipment(db, row) for row in page],
+        next_cursor,
+        total_count,
+        state_counts,
+    )
 
 
 def review_equipment_model(
