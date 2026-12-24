@@ -40,7 +40,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 17 | IU-049 | 50 | Recommendation: self-communicating wizard | PARTLY | 104 | none | 1 |
 | 18 | IU-051 | 52 | Recommendation: scale and roles | PARTLY | 105 | none | 1 |
 | 19 | IU-053 | 54 | Separate receipt entry from record search | PARTLY | 106 | d736e8b | 1 |
-| 20 | IU-054 | 55 | Guided receipt form | pending | 107 | | 0 |
+| 20 | IU-054 | 55 | Guided receipt form | PARTLY | 107 | 1d51b5f | 1 |
 | 21 | IU-057 | 58 | Truthful filters, dates, counts | pending | 108 | | 0 |
 | 22 | IU-060 | 61 | Gap: Add another drops GRN line | pending | 109 | | 0 |
 | 23 | IU-061 | 62 | Gap: list capability | pending | 110 | | 0 |

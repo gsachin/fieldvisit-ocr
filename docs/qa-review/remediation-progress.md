@@ -2121,3 +2121,17 @@ IU-053 ("Separate receipt entry from record search", workbook row 54, P2) remain
 - **Remaining:** only browser/keyboard UAT (no product decision pending).
 - **Tracker:** IU-053 row 54 remains `Partly fixed`, batch `Batch 106`, commit `d736e8b`; Batch 67 note retained and Batch 106 implementation/verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-053 changed.
 - **Next:** frozen ledger task 20, IU-054 (Batch 107).
+
+## Batch 107 - G05 guided receipt form sections, steps and role-aware subtitle (IU-054)
+
+**Outcome: PARTLY; buildable remaining guided-form items implemented (HEAD 1d51b5f).**
+
+- `dashboard/components/SupplierReceiptForm.tsx`: wrapped receipt fields in semantic `fieldset.field-group.receipt-form-section` groups with legends `Material & location` (material summary/Choose another, stock location, serial when serialised), `Quantity`, `Supplier & document reference` (supplier, GRN, invoice, and `Enter a GRN or invoice reference — at least one is required.` beside the pair with existing aria-describedby), and `Optional` (invoice date, GRN line no, received cost where permitted, note). All existing ids, names, required markers, errors, focus/Enter navigation and submit payload preserved.
+- `dashboard/app/(app)/inventory/receipts/page.tsx`: added role-aware `pageSubtitle` (read-only roles see review/cost-valuation wording and inventory/system-admin posting note; receipt roles keep plain-language posting copy) and a 3-step strip for receipt roles (`1. Find material`, `2. Supplier + GRN/invoice`, `3. Check impact & save`).
+- `dashboard/app/globals.css`: added `.receipt-steps` pill strip and `.receipt-form-section` legend/spacing styles; existing sticky receipt actions retained.
+- Tests: new section/rule test in `SupplierReceiptForm.test.ts` (12 total) and steps/subtitle test in `ReceiptsPage.test.ts` (11 total); first run failed for missing fieldsets/steps/subtitle, then passed after implementation.
+
+- **Validation this session:** receipt suites 8 files **60 passed**; full dashboard `npm run test` -> **850 passed, 1 failed** (only pre-existing `app/(app)/admin/models/actions.test.ts`); `npm run typecheck`, `npm run lint`, `npm run build` pass. Not run: authenticated 390/768/1440px browser/keyboard/visual validation, PostgreSQL runtime, Android device.
+- **Remaining:** only authenticated browser/keyboard verification; no product decision pending.
+- **Tracker:** IU-054 row 55 remains `Partly fixed`, batch `Batch 107`, commit `1d51b5f`; Batch 66 note retained and Batch 107 implementation/verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-054 changed.
+- **Next:** frozen ledger task 21, IU-057 (Batch 108).
