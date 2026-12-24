@@ -20,7 +20,7 @@ Branch: `manual-qa-fix`. Batches 85–86 committed in `d8b8d0d` before loop star
 
 | i | issue id | workbook row | title | outcome | batch | commit | attempts |
 |---|---|---|---|---|---|---|---|
-| 0 | MDA-274 | 418 | Acceptance: Website Admin denial or matrix change | pending | 87 | | 0 |
+| 0 | MDA-274 | 418 | Acceptance: Website Admin denial or matrix change | FIXED | 87 | none | 1 |
 | 1 | MDA-001 | 145 | Locations require manual UUIDs | pending | 88 | | 0 |
 | 2 | MDA-235 | 379 | B-4 draft unreachable | pending | 89 | | 0 |
 | 3 | MDA-248 | 392 | Role: inventory_user cycle counts | pending | 90 | | 0 |

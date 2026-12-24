@@ -1847,3 +1847,18 @@ Verification:
 - Scripts: `pytest scripts/tests` - **169 passed, 1 pre-existing failure** (`test_api_contract_registry.py::test_partition_covers_every_snapshot_operation_once` hardcodes `163` while snapshot has 173 operations).
 - Boundaries/PII: unchanged from baseline after fixing new test literals - 2 pre-existing dashboard architecture violations; 7 pre-existing backend GSTIN test literals.
 - Limitations: no authenticated browser/Playwright session and no PostgreSQL runtime were available; those verifications remain pending/unrun. No production code outside notifications outbox summary/delivery-monitor metrics and related contracts/tests/docs was changed.
+
+
+## Batch 87 - G08 verification closeout of website_admin centre-master denial (MDA-274)
+
+**Status: fixed by shared root (verification-only; no production code change).**
+
+MDA-274 is the `g08-validate` acceptance item "Website Admin denial or matrix change" for the approved BRD v1.0 §2.3 Centre master matrix. Live trace confirmed the shared-root fixes already committed before this loop satisfy the acceptance in full; no new code or policy was introduced.
+
+- **BRD/matrix:** approved BRD v1.0 §2.3 Centre master row has Website = No; control book §3.3 shows `—`; no approved delta overrides it. The alternative matrix-change branch therefore was not taken.
+- **Dashboard:** `CENTRE_ROLES` (`dashboard/domain/access.ts:72-76`) excludes `website_admin`; nav `/centres`, `ROUTE_ACCESS["/centres"]`, and both `centres` pages enforce it; `website_admin` home is `/notifications`. Existing tests `domain/access.test.ts:176-192,225-239` assert denial, permitted roles and home route.
+- **Backend:** `CENTRE_READ_ROLES` and `CENTRE_WRITE_ROLES` (`backend/app/api/deps.py:64-78,477-484`) exclude `website_admin`; all centre reads (`GET /v1/centres`, `GET /v1/centres/{id}`, `POST /v1/centres/match`, `GET /v1/centres/{id}/contact-verification`) return 403 for website-admin-only actors; writes (`POST /v1/centres/proposals`, `POST /v1/centres/{id}/change-requests`) return 403 for website_admin while allowed admin writes remain 201; contact issue/verify remain approver-only. `require_roles` resolves actors for user JWT and service/workload callers with no service bypass.
+- **Android:** `field_visitor` remains in both read and write role sets so centre pre-fill/proposal flows are unchanged.
+- **Test evidence (this session):** backend `tests/test_centre_roles.py tests/test_centres.py tests/test_centre_contact_verification.py` -> **19 passed** (3.72s); dashboard `domain/access.test.ts infrastructure/dashboard-guards.test.ts components/CentresPage.test.ts components/CentreDetail.test.ts` -> **4 files, 114 tests passed** (2.35s). Independent fresh-subagent review verdict **APPROVE**; all six acceptance criteria Pass.
+- **Baseline preserved (no code change):** Phase 0 full backend **631 passed, 3 skipped** (SQLite); full dashboard **844 passed, 1 pre-existing failure** (`app/(app)/admin/models/actions.test.ts`); typecheck/lint/build pass; contracts current at 143 paths / 173 operations / 229 schemas.
+- **Not verified:** no authenticated browser/Playwright session, no Android device run, and no PostgreSQL runtime; those remain unrun. No BRD/tracker review evidence files were edited; only the MDA-274 tracker row, this progress entry, task file and ledger were updated.
