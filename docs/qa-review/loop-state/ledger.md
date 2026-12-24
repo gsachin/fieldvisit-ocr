@@ -34,7 +34,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 11 | IU-011 | 12 | Single-role UAT not proven | PARTLY | 98 | none | 1 |
 | 12 | IU-019 | 20 | List filters, counts, URL params | PARTLY | 99 | none | 1 |
 | 13 | IU-020 | 21 | Functional gap: list filters | PARTLY | 100 | none | 1 |
-| 14 | IU-029 | 30 | Recommendation: safe self-explaining wizard | pending | 101 | | 0 |
+| 14 | IU-029 | 30 | Recommendation: safe self-explaining wizard | PARTLY | 101 | bd51cc8 | 1 |
 | 15 | IU-030 | 31 | Recommendation: complete detail per S9 | pending | 102 | | 0 |
 | 16 | IU-031 | 32 | Recommendation: filters and paging | pending | 103 | | 0 |
 | 17 | IU-049 | 50 | Recommendation: self-communicating wizard | pending | 104 | | 0 |

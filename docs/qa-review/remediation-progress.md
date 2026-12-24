@@ -2046,3 +2046,18 @@ IU-020 ("Functional gap: list filters", workbook row 21, P2) was re-traced. Batc
 - **Remaining (decision-gated):** date/code/actor filter predicates and their per-filter API tests await the shared G04 decision `d-iu-019` (recorded for IU-019); no policy invented.
 - **Tracker:** IU-020 row 21 remains `Partly fixed`, batch `Batch 100`, commit blank preserved; Batch 62 note retained and Batch 100 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-020 changed.
 - **Next:** frozen ledger task 14, IU-029 (Batch 101).
+
+
+## Batch 101 - G04 transfer wizard searchable location pickers and sticky actions (IU-029)
+
+**Outcome: PARTLY; buildable remaining UX prongs implemented (HEAD bd51cc8).**
+
+IU-029 ("Recommendation: safe self-explaining wizard", workbook row 30, P2) remaining gaps were addressed:
+- `dashboard/components/TransferWizard.tsx`: added searchable source/destination location filters (`#transfer-source-search`, `#transfer-destination-search`) filtering the loaded active locations by code, name, kind, owner/engineer name and warehouse name/code (case-insensitive), with accessible labels, `aria-controls`, live status text, selected-location retention when filtered out, and no cross-filtering. Option text still shows code/name/kind/engineer/warehouse via shared `locationOptionLabel`. Source-first initial focus and Source -> Destination -> material search order preserved (search inputs follow each select).
+- `dashboard/app/globals.css`: scoped sticky action bar `.transfer-wizard-form .transfer-wizard-actions` at <=1100px (sticky inside the form, surface background, top border, safe-area bottom padding), mirroring the receipt-form sticky pattern.
+- `dashboard/components/TransferWizard.test.ts`: added location search/filter/selection-retention test and sticky action CSS/form test; updated focus-order test to include the two new search inputs (21 tests).
+
+- **Validation this session:** dashboard `npx vitest run components/TransferWizard.test.ts` -> **21 passed**; targeted transfers `components/TransferWizard.test.ts components/TransferNewPage.test.ts components/TransfersPages.test.ts lib/transfers.test.ts` -> **4 files, 54 passed**; `npm run typecheck`, `npm run lint`, `npm run build` pass; full dashboard `npm run test` (required at i+1=15 divisible by 5) -> **848 passed, 1 failed** (same pre-existing `app/(app)/admin/models/actions.test.ts` failure; no new failure). Not run: authenticated browser keyboard-only dispatch/visual sticky verification at 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining:** only real-browser keyboard/visual verification (no product decision pending).
+- **Tracker:** IU-029 row 30 remains `Partly fixed`, batch `Batch 101`, commit `bd51cc8`; Batch 65 note retained and Batch 101 note appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-029 changed.
+- **Next:** frozen ledger task 15, IU-030 (Batch 102).
