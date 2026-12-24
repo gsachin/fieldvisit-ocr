@@ -1,0 +1,96 @@
+# QA remediation loop ledger
+
+Branch: `manual-qa-fix`. Batches 85–86 committed in `d8b8d0d` before loop start.
+
+## Phase 0 notes
+
+- Guidance read: `CLAUDE.md`, `docs/qa-review/agent-handoff-prompt.md`, all 9 `.claude/skills/*/SKILL.md`, `android/README.md`, `backend/README.md`, `dashboard/README.md`, `contracts/README.md`, `architecture/README.md`.
+- Codebase map: backend `backend/app/api/v1`, `backend/app/api_schemas`, `backend/app/services`, `backend/app/db/models`, `backend/migrations/versions`; dashboard `dashboard/app/(app)`, `dashboard/app/api`, `dashboard/components`, `dashboard/lib`, `dashboard/domain`, `dashboard/infrastructure`; android `android/app`, `android/core`, `android/feature`; checks `scripts/`.
+- Baseline (working tree at `d8b8d0d` + pre-commit): dashboard full `845` tests: `844 passed`, `1 failed` (`app/(app)/admin/models/actions.test.ts` pre-existing); typecheck/lint/build pass. Scripts full `170`: `169 passed`, `1 failed` (`scripts/tests/test_api_contract_registry.py::test_partition_covers_every_snapshot_operation_once`, hardcoded 163 vs 173). Contracts: OpenAPI 143 paths / 173 operations / 229 schemas strict pass; registry, parity, route matrix, service OpenAPI and doc counts (634 backend / 170 script / 229 schemas) pass. Boundaries: 2 pre-existing dashboard violations; PII scan: 7 pre-existing backend GSTIN test literals. Android `:app:testDebugUnitTest` BUILD SUCCESSFUL. Backend full suite: `631 passed, 3 skipped` in 324.36s (SQLite; no PostgreSQL runtime, 3 PG tests skipped).
+
+## Verification commands
+
+- Backend targeted: `cd backend && /private/var/folders/9m/_1y_bg9s3_b8snm7_f0mft3r0000gp/T/opencode/fieldvisit-venv312/bin/python -m pytest tests/test_<target>.py -q`
+- Backend full: `cd backend && /private/var/folders/9m/_1y_bg9s3_b8snm7_f0mft3r0000gp/T/opencode/fieldvisit-venv312/bin/python -m pytest tests -q`
+- Dashboard: `cd dashboard && npx vitest run <targets>` / `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build`
+- Scripts: `cd ..` root and `/private/var/folders/9m/_1y_bg9s3_b8snm7_f0mft3r0000gp/T/opencode/fieldvisit-venv312/bin/python -m pytest scripts/tests -q`
+- Root checks: `check_openapi_contract.py --strict`, `check_api_contract_registry.py`, `check_architecture_boundaries.py --strict-modules`, `check_contract_parity.py`, `check_route_authorization_matrix.py`, `check_pii.py --all`, `generate_service_openapi.py --check`, `update_doc_counts.py --check`
+
+## Frozen worklist (74 tasks, CSV order)
+
+| i | issue id | workbook row | title | outcome | batch | commit | attempts |
+|---|---|---|---|---|---|---|---|
+| 0 | MDA-274 | 418 | Acceptance: Website Admin denial or matrix change | pending | 87 | | 0 |
+| 1 | MDA-001 | 145 | Locations require manual UUIDs | pending | 88 | | 0 |
+| 2 | MDA-235 | 379 | B-4 draft unreachable | pending | 89 | | 0 |
+| 3 | MDA-248 | 392 | Role: inventory_user cycle counts | pending | 90 | | 0 |
+| 4 | MDA-301 | 445 | EQ-F-03 MDA ticket_count 0 | pending | 91 | | 0 |
+| 5 | MDA-311 | 455 | NAV-UX-04 no overview/badges | pending | 92 | | 0 |
+| 6 | RM-047 | 516 | COM-FN-08 finance export scope | pending | 93 | | 0 |
+| 7 | RM-054 | 523 | Centre counts and scale | pending | 94 | | 0 |
+| 8 | RM-072 | 541 | Report API role-policy gap | pending | 95 | | 0 |
+| 9 | IU-001 | 2 | Inventory first screen priority summary | pending | 96 | | 0 |
+| 10 | IU-002 | 3 | Explain stock metrics | pending | 97 | | 0 |
+| 11 | IU-011 | 12 | Single-role UAT not proven | pending | 98 | | 0 |
+| 12 | IU-019 | 20 | List filters, counts, URL params | pending | 99 | | 0 |
+| 13 | IU-020 | 21 | Functional gap: list filters | pending | 100 | | 0 |
+| 14 | IU-029 | 30 | Recommendation: safe self-explaining wizard | pending | 101 | | 0 |
+| 15 | IU-030 | 31 | Recommendation: complete detail per S9 | pending | 102 | | 0 |
+| 16 | IU-031 | 32 | Recommendation: filters and paging | pending | 103 | | 0 |
+| 17 | IU-049 | 50 | Recommendation: self-communicating wizard | pending | 104 | | 0 |
+| 18 | IU-051 | 52 | Recommendation: scale and roles | pending | 105 | | 0 |
+| 19 | IU-053 | 54 | Separate receipt entry from record search | pending | 106 | | 0 |
+| 20 | IU-054 | 55 | Guided receipt form | pending | 107 | | 0 |
+| 21 | IU-057 | 58 | Truthful filters, dates, counts | pending | 108 | | 0 |
+| 22 | IU-060 | 61 | Gap: Add another drops GRN line | pending | 109 | | 0 |
+| 23 | IU-061 | 62 | Gap: list capability | pending | 110 | | 0 |
+| 24 | IU-079 | 80 | Cancelled view not self-communicating | pending | 111 | | 0 |
+| 25 | IU-081 | 82 | Status tabs, chips, validation, filters | pending | 112 | | 0 |
+| 26 | IU-082 | 83 | Three distinct empty states | pending | 113 | | 0 |
+| 27 | IU-085 | 86 | Cancelled view accessibility | pending | 114 | | 0 |
+| 28 | IU-086 | 87 | Narrow filtering capability | pending | 115 | | 0 |
+| 29 | IU-121 | 122 | Reports first screen for Inventory User | pending | 116 | | 0 |
+| 30 | IU-126 | 127 | Report drill-down, paging, a11y | pending | 117 | | 0 |
+| 31 | IU-129 | 130 | Unreachable backend filters | pending | 118 | | 0 |
+| 32 | IU-131 | 132 | Role-aware drill-down | pending | 119 | | 0 |
+| 33 | MDA-012 | 156 | Recommendation: conditional selectors | pending | 120 | | 0 |
+| 34 | MDA-088 | 232 | Queue accessibility | pending | 121 | | 0 |
+| 35 | MDA-106 | 250 | Queue workflow polish | pending | 122 | | 0 |
+| 36 | MDA-133 | 277 | Role: system_admin commercial | pending | 123 | | 0 |
+| 37 | MDA-148 | 292 | Usability not verified (static review) | pending | 124 | | 0 |
+| 38 | MDA-174 | 318 | Role summary: system_admin receipts | pending | 125 | | 0 |
+| 39 | MDA-179 | 323 | Receipt test coverage | pending | 126 | | 0 |
+| 40 | MDA-189 | 333 | Priority list: P2 bundle | pending | 127 | | 0 |
+| 41 | MDA-190 | 334 | Transfer work queue | pending | 128 | | 0 |
+| 42 | MDA-246 | 390 | B-15 performance | pending | 129 | | 0 |
+| 43 | MDA-261 | 405 | Role: System Admin centres | pending | 130 | | 0 |
+| 44 | MDA-278 | 422 | Page state: summary, cap, timezone | pending | 131 | | 0 |
+| 45 | MDA-282 | 426 | Navigation aids | pending | 132 | | 0 |
+| 46 | MDA-283 | 427 | Gap: 4 of 11 filters | pending | 133 | | 0 |
+| 47 | MDA-288 | 432 | Gap: no dashboard report tests | pending | 134 | | 0 |
+| 48 | MDA-290 | 434 | DB-29 partial | pending | 135 | | 0 |
+| 49 | MDA-294 | 438 | Picker | pending | 136 | | 0 |
+| 50 | MDA-297 | 441 | Review history/recovery | pending | 137 | | 0 |
+| 51 | MDA-298 | 442 | Layout and mobile | pending | 138 | | 0 |
+| 52 | MDA-312 | 456 | NAV-UX-05 role caption | pending | 139 | | 0 |
+| 53 | MDA-316 | 460 | NAV-UX-09 duplicate headers | pending | 140 | | 0 |
+| 54 | MDA-317 | 461 | NAV-UX-10 action clarity | pending | 141 | | 0 |
+| 55 | MDA-321 | 465 | Rec 4: overview and badges | pending | 142 | | 0 |
+| 56 | MDA-324 | 468 | Rec 7: header polish | pending | 143 | | 0 |
+| 57 | MDA-325 | 469 | Rec 8: tests | pending | 144 | | 0 |
+| 58 | RM-006 | 475 | Queue responsive and a11y | pending | 145 | | 0 |
+| 59 | RM-014 | 483 | Queue test coverage | pending | 146 | | 0 |
+| 60 | RM-022 | 491 | Commercial shell and scope | pending | 147 | | 0 |
+| 61 | RM-024 | 493 | Honest empty states | pending | 148 | | 0 |
+| 62 | RM-025 | 494 | Register row facts and a11y | pending | 149 | | 0 |
+| 63 | RM-030 | 499 | Commercial mobile/a11y | pending | 150 | | 0 |
+| 64 | RM-031 | 500 | Structure: header | pending | 151 | | 0 |
+| 65 | RM-046 | 515 | COM-FN-07 rules/delegations UI | pending | 152 | | 0 |
+| 66 | RM-050 | 519 | COM-FN-11 tests/docs | pending | 153 | | 0 |
+| 67 | RM-051 | 520 | Centres page self-communicating (RM) | pending | 154 | | 0 |
+| 68 | RM-053 | 522 | Centre search weaknesses | pending | 155 | | 0 |
+| 69 | RM-055 | 524 | Centre mobile and a11y | pending | 156 | | 0 |
+| 70 | RM-056 | 525 | Centre detail completeness | pending | 157 | | 0 |
+| 71 | RM-060 | 529 | CEN-FN-05 missing fields/history | pending | 158 | | 0 |
+| 72 | RM-061 | 530 | CEN-FN-06/07/08 | pending | 159 | | 0 |
+| 73 | RM-062 | 531 | CEN-FN-09 tests | pending | 160 | | 0 |
