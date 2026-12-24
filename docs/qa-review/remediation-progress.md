@@ -2001,3 +2001,14 @@ IU-001 ("Inventory first screen priority summary", workbook row 2, P2) was re-tr
 - **Remaining:** no-minimum-set priority card and exact replenishment definition are PO decisions (`d-iu-001`); above-fold browser verification unavailable.
 - **Tracker:** IU-001 row 2 remains `Partly fixed`, batch `Batch 96`, commit blank preserved; Batch 54 note retained and Batch 96 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-001 changed.
 - **Next:** frozen ledger task 10, IU-002 (Batch 97).
+
+## Batch 97 - G07 stock metric definitions verification (IU-002)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD fad5353).**
+
+IU-002 ("Explain stock metrics", workbook row 3, P2) was re-traced. Batch 55's accessible definitions block remains live at `dashboard/app/(app)/inventory/page.tsx:900-999` inside Stock on hand: semantic `<dl>` with On hand, Available (on hand minus Proposed outgoing and Held, never below zero; incoming pending not counted), Proposed, Held, Reorder/Reorder total (per-location shortfall, no-minimum rows contribute zero), Below minimum overlap, Out of stock, Below threshold only, In stock, and No minimum set (no effective threshold configured, excluded from low-stock counts, not a stockout indicator). The No minimum set card hint reads "No threshold configured - not a stockout indicator"; Below minimum hint/aria keeps the out-of-stock overlap; Reorder hint is "Sum of per-location shortfall". Copy matches backend `low_stock = below_minimum + out_of_stock` and availability formulas.
+
+- **Validation this session:** dashboard `npx vitest run components/InventoryLandingPage.test.ts` -> **19 passed** (including definitions and formula-alignment assertions). Not run: authenticated browser/assistive-technology verification at 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining:** only C3 rendered visual adjacency, wrapping, keyboard and screen-reader verification; no product decision needed.
+- **Tracker:** IU-002 row 3 remains `Partly fixed`, batch `Batch 97`, commit blank preserved; Batch 55 note retained and Batch 97 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-002 changed.
+- **Next:** frozen ledger task 11, IU-011 (Batch 98).
