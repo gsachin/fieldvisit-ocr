@@ -1,21 +1,21 @@
 # QA 564-bug remediation status
 
 **Generated:** 2026-12-24  
-**Baseline:** branch `manual-qa-fix`, HEAD `43627cc` (Batch 16 / G12 commercial P1)  
+**Baseline:** branch `manual-qa-fix`, HEAD `bc6994e` (Batch 17 / G13 reports P1)  
 **Sources:** synced QA review workbook (`QA_564_bug_TODO_review.dev-review.xlsx`), latest-per-ID verdicts in `review_results.jsonl`, and implementation evidence in `remediation-progress.md`.
 
 ## Summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 140 | P0 bug fixed and committed in a remediation batch (commit below). |
+| Fixed | 156 | P0 bug fixed and committed in a remediation batch (commit below). |
 | Fixed by shared root | 23 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
-| Partly fixed | 15 | Related code shipped in a batch, but part of the bug/TODO remains open. |
+| Partly fixed | 16 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
 | Open — P0 planned | 0 | QA P0 confirmed but not started yet. |
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
-| Open — P1 backlog | 76 | Confirmed/partly confirmed P1; not started in current waves. |
+| Open — P1 backlog | 59 | Confirmed/partly confirmed P1; not started in current waves. |
 | Open — P2 backlog | 167 | Confirmed/partly confirmed P2; not started in current waves. |
 | Open — P3 backlog | 30 | Confirmed/partly confirmed P3; not started in current waves. |
 | Open — verification backlog | 19 | Verification-row follow-up (Verification priority) confirmed/partly confirmed; not started. |
@@ -42,24 +42,25 @@
 | 14 | `bed757a` | G06 cycle-count scan & accessibility | IU-107, MDA-228, MDA-229 |
 | 15 | `57d7ac9` | G09 queue P1 batch | MDA-079, MDA-080, MDA-081, MDA-082, MDA-084, MDA-085, MDA-092, MDA-093, MDA-095, MDA-101, MDA-102, MDA-103, RM-001, RM-003, RM-004, RM-005, RM-008, RM-009, RM-010, RM-012, RM-020 |
 | 16 | `43627cc` | G12 commercial P1 batch | MDA-107, MDA-114, MDA-115, MDA-123, MDA-124, MDA-125, MDA-126, MDA-127, MDA-128, MDA-129, RM-023, RM-026, RM-027, RM-028, RM-033, RM-034, RM-040, RM-041, RM-042, RM-045 |
+| 17 | `bc6994e` | G13 reports P1 batch | IU-122, IU-124, MDA-277, MDA-279, MDA-281, RM-065, RM-067, RM-068, RM-075, RM-076, RM-078, RM-079, RM-081, RM-082, RM-083, RM-084 |
 
 ## Priority breakdown
 
 | Priority | Total | Fixed | Fixed by shared root | Partly fixed | Implemented – PG run pending | Open — P0 planned | Decision gate — P0 | Decision needed — parked | Open — P1 backlog | Open — P2 backlog | Open — P3 backlog | Open — verification backlog | Closed — not a bug |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 74 | 67 | 0 | 0 | 2 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| P1 | 153 | 53 | 9 | 10 | 0 | 0 | 0 | 5 | 76 | 0 | 0 | 0 | 0 |
+| P1 | 153 | 69 | 9 | 11 | 0 | 0 | 0 | 5 | 59 | 0 | 0 | 0 | 0 |
 | P2 | 213 | 17 | 11 | 4 | 0 | 0 | 0 | 12 | 0 | 167 | 0 | 0 | 2 |
 | P3 | 38 | 3 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 30 | 0 | 1 |
 | V | 45 | 0 | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 18 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | **140** | **23** | **15** | **2** | **0** | **5** | **61** | **76** | **167** | **30** | **19** | **26** |
+| **Total** | **564** | **156** | **23** | **16** | **2** | **0** | **5** | **61** | **59** | **167** | **30** | **19** | **26** |
 
 ## All issues by status
 
 Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (140)
+### Fixed (156)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
@@ -77,6 +78,8 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | IU-106 | 107 | P1 | G06 | `g06-build-lifecycle` | Recommendation: explicit location and review | Explicit location + Review before start panel (location/scope/mode/pre-flight line count) with required confirm-checkbox and disabled reason/aria. | Batch 12 `cd423d7` |
 | IU-107 | 108 | P2 | G06 | `g06-build-scan` | Recommendation: faster counting | New/Used lines grouped under one material wrapper with group header/line count; sticky toolbar/actions from Batch 6; grouping and 40-line scanner tests. | Batch 14 `bed757a` |
 | IU-108 | 109 | P2 | G06 | `g06-build-lifecycle` | Count filters and material search | List count-code search + created date range filters (backend/UI) and cursor-paged active materials beyond 200. | Batch 12 `cd423d7` |
+| IU-122 | 123 | P1 | G13 | `g13-build-validation` | Report filters: carry-over and validation | Per-tab filter schema/sanitiser; compact 4-col filter bar with From/To side-by-side, date presets, active chips, Clear all, empty params dropped on submit and exports attached to the panel; supported filters surfaced as selects/searchable pickers with district selector; inline validation for malformed/reversed dates; tests. | Batch 17 `bc6994e` |
+| IU-124 | 125 | P1 | G13 | `g13-build-results` | Report table layout/mobile | Report tables are semantic tables with caption/scope headers and data-label mobile cards; desktop fluid table in a focusable scroll region with hint and sticky first column; <=760px labelled stacked cards; shell nav wraps <=860px; jsdom/markup tests; 390/768/1024px browser measurement pending. | Batch 17 `bc6994e` |
 | MDA-013 | 157 | P1 | G07 | `None (no locations task)` | Duplicate Engineer kits per user | One active engineer kit per user enforced in service (ENGINEER_KIT_ALREADY_EXISTS) and partial unique index migration 0043; inactive historical kits allowed; tests added. | Batch 11 `0dd250c` |
 | MDA-016 | 160 | P0 | G10 | `g10-build-review` | Model review without nameplate photo | Nameplate thumbnail/link to /api/attachments/{id} or explicit No nameplate photo state; equipment-linked attachments readable by model review roles/creator (Batch 7). | Batch 7 `2ad14c2` |
 | MDA-017 | 161 | P0 | G10 | `g10-build-review` | Decision loses queue context | Validated q/cursor returnTo, cursor pager, #review-queue redirect and named outcome banner with equipment/model label; Undo not supported by backend (Batch 7). | Batch 7 `2ad14c2` |
@@ -177,6 +180,9 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-245 | 389 | P2 | G06 | `g06-build-lifecycle` | B-14 stale result view | Refresh status link, closed outcome copy, cancel reason reset; tests. | Batch 12 `cd423d7` |
 | MDA-263 | 407 | P0 | G08 | `None` | Role: Website Admin mismatch | website_admin excluded from centre roles/nav/pages and backend centre reads. | Batch 1 `f148af9` |
 | MDA-269 | 413 | P0 | G08 | `None` | Medium: Website Admin conflict | Fixed with MDA-263 (duplicate). | Batch 1 `f148af9` |
+| MDA-277 | 421 | P1 | G13 | `g13-build-validation` | Per-tab safe state | Per-tab sanitised filters with inline field errors and Clear filter actions; cross-tab/invalid values never reach the backend and raw backend strings are suppressed; tabs carry only dates; dashboard tests. | Batch 17 `bc6994e` |
+| MDA-279 | 423 | P1 | G13 | `g13-build-results` | Results table fix | Semantic table/thead/tbody/th/td results with captions and data labels; role-gated ticket links for TICKET_APPROVER_ROLES; responsive labelled cards replace fixed inline grids; tests; browser 390px measurement pending. | Batch 17 `bc6994e` |
+| MDA-281 | 425 | P1 | G13 | `g13-build-validation` | Actionable empty/error states | Distinct validation, no-data-yet, no-data-in-period, filtered-empty and page-beyond-results states with Widen dates/Clear all/Show all time/Previous page actions; friendly load error; header row-count meta hidden on errors; tests. | Batch 17 `bc6994e` |
 | MDA-292 | 436 | P0 | G10 | `g10-build-review` | Equipment card lacks evidence | Card evidence context: nameplate photo/no-photo, asset/install/warranty/model, centre link/name, created-by, absolute saved/review context; EquipmentOut + migration 0042 created_by/centre_name fields (Batch 7). | Batch 7 `2ad14c2` |
 | MDA-299 | 443 | P0 | G10 | `g10-build-security` | EQ-F-01 no state guard on review | Equipment review row lock, pending-state guard, reject note required, idempotency replay. | Batch 1 `f148af9` |
 | MDA-300 | 444 | P1 | G10 | `g10-build-security` | EQ-F-02 nameplate access guard | Equipment-linked nameplate access restricted to model reviewers, equipment creator, submission owner and related ticket approvers; website_admin/inventory_user denied; tests added. | Batch 11 `0dd250c` |
@@ -203,6 +209,17 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-044 | 513 | P0 | G12 | `None` | COM-FN-05 orphan approval steps | Sibling pending approval steps cancelled on rejection; stale batches closed/filtered. | Batch 1 `f148af9` |
 | RM-045 | 514 | P1 | G12 | `None` | COM-FN-06 rationale not persisted | Approval reject reason enforced server-side; quotation rejection_reason persisted (migration 0045), returned in QuotationOut/audit and shown on detail; PO exception_reason returned in approval inbox payload/review sheet; backend/component tests. | Batch 16 `43627cc` |
 | RM-058 | 527 | P1 | G08 | `None` | CEN-FN-02 role gates disagree with BRD | Centre read gates (Batch 1/5) plus write gates on proposals/change-requests (MASTER_DATA_ROLES + field_visitor) and dashboard correction master-data gate; role matrix tests. | Batch 11 `0dd250c` |
+| RM-065 | 534 | P1 | G13 | `g13-build-validation` | Cross-tab filter carry-over | Tab switch links carry only date_from/date_to; cross-tab status values show inline validation for the target tab and never call the backend, eliminating Unknown status after switching tabs. | Batch 17 `bc6994e` |
+| RM-067 | 536 | P1 | G13 | `g13-build-validation` | Reversed date validation | Backend reports/exports reject From > To with 422 VALIDATION_FAILED field errors; dashboard validates inline near From/To with aria-describedby and Clear dates action instead of an empty result; tests. | Batch 17 `bc6994e` |
+| RM-068 | 537 | P1 | G13 | `g13-build-results` | Narrow width layout | Responsive report table/labelled card CSS with scroll hint, sticky first column and shell nav wrapping at narrow widths; tests added; 390/768/1024px browser measurement pending. | Batch 17 `bc6994e` |
+| RM-075 | 544 | P1 | G13 | `g13-build-validation` | P0 plan: isolate tab filters | One sanitised per-tab filter set drives API queries, export hrefs, chips and presets; invalid filters disable exports and block API calls; tab switch carries only dates; tests. | Batch 17 `bc6994e` |
+| RM-076 | 545 | P1 | G13 | `g13-build-validation` | P0 plan: validate date ranges | Reversed dates validated page+backend with inline field message linked to From/To inputs, Clear dates and a distinct error state; backend 422 and UI linkage tests. | Batch 17 `bc6994e` |
+| RM-078 | 547 | P1 | G13 | `g13-validate` | P0 plan: regression tests | Added backend tests/test_g13_reports_p1.py (7 tests: date range, totals/scoping, unit-grouped quantities, option role/team scope, report role matrix, export cap headers/truncated flag, export filter parity) and 30 new dashboard tests across lib/component/proxy suites; browser e2e remains unrun. | Batch 17 `bc6994e` |
+| RM-079 | 548 | P1 | G13 | `g13-build-results` | P1 plan: scope and counts | Backend adds total_count plus status/quantity aggregates; dashboard header shows total rows across pages, role scope statement, active filter chips/period and pager text Page X of Y showing X-Y of Z rows. | Batch 17 `bc6994e` |
+| RM-081 | 550 | P1 | G13 | `g13-build-results` | P1 plan: manager filters | New scoped GET /v1/reports/options supplies centres/engineers/materials/models/service types; Visits exposes centre, engineer, service type, model and approval-state filters; Materials exposes centre, material and Recorded-by filters as searchable datalist pickers with label-to-ID mapping and option validation. | Batch 17 `bc6994e` |
+| RM-082 | 551 | P1 | G13 | `g13-build-results` | P1 plan: totals | Visit totals return status_counts by status; material totals return quantity_totals grouped by unit and transaction_type; dashboard totals cards render per-unit breakdowns and never add quantities across unlike units; mixed-unit tests. | Batch 17 `bc6994e` |
+| RM-083 | 552 | P1 | G13 | `g13-build-results` | P1 plan: small screens and attribution | Semantic table headers/caption, labelled mobile cards, Recorded by attribution for material submitter values and keyboard-focusable scroll region; browser visual/screen-reader validation pending. | Batch 17 `bc6994e` |
+| RM-084 | 553 | P1 | G13 | `g13-build-results` | P1 plan: paging and export note | Cursor trail adds Previous/Next paging with explicit page/range/total text; export note explains all matching rows beyond the page and the 10,000-row cap; backend export responses add X-Export-Truncated/X-Export-Row-Cap/X-Export-Row-Count and JSON truncated, forwarded by the BFF proxy; tests. | Batch 17 `bc6994e` |
 
 ### Fixed by shared root (23)
 
@@ -232,7 +249,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-238 | 382 | P1 | G06 | `g06-build-lifecycle` | B-7 stale stock recovery | Refresh confirmation naming cleared counted lines fixed; snapshot-vs-current shown on stale cards; verify/close. | Batch 6 `57c195c` |
 | MDA-259 | 403 | P1 | G08 | `g08-build-workflow` | Role: Master Data Admin centres | Correction form/verification/history built Batch 5 and role gates aligned Batch 11 (dashboard master-data gate + backend write gates); component/API tests present; verify/close. | Batch 5 `cb0ebb7`; Batch 11 `0dd250c` |
 
-### Partly fixed (15)
+### Partly fixed (16)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -250,6 +267,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-052 | 521 | P1 | G08 | Confirmed | `g08-build-directory` | Misleading Verification label | Contact verification panel added (G09); Address verification relabel/primary details partly open. |
 | RM-057 | 526 | P1 | G08 | Confirmed | `g08-build-workflow` | CEN-FN-01 correction loop | Propose correction form, history panels and contact verification UI built in G09; role policy/e2e open. |
 | RM-059 | 528 | P1 | G08 | Confirmed | `g08-build-workflow` | CEN-FN-03 contact verification unusable | Contact verification panel built in G09 (status, issue/verify for approvers); role policy/resend details open. |
+| RM-072 | 541 | P1 | G13 | Partly confirmed | `None` | Report API role-policy gap | Options endpoint gated to REPORT_VIEW_ROLES (403 for field_visitor/website_admin) with scoped engineer options (all for admin/inventory_user, self+team for reporting_manager, self otherwise) and role-matrix regression tests; existing /v1/reports/* and /v1/exports/* reads remain require_actor actor-scoped pending the RM-077 policy decision, so no negative role gate was applied to them (Batch 17). |
 | WA-007 | 561 | P1 | G08 | Confirmed | `g08-build-workflow` | Centre correction request workflow missing | Correction form/history/contact verification built in G09; role enforcement and remaining tests open. |
 
 ### Implemented – PG run pending (2)
@@ -335,7 +353,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-080 | 549 | D | G13 | Decision needed | `d-rm-080` | P1 plan: date presets | Awaiting PO/security/product decision; no code change started. |
 | RM-085 | 554 | D | G13 | Decision needed | `d-rm-085` | P2 plan: complete reporting scope + acceptance checks | Awaiting PO/security/product decision; no code change started. |
 
-### Open — P1 backlog (76)
+### Open — P1 backlog (59)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -356,8 +374,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | IU-104 | 105 | P1 | G06 | Confirmed | `g01-build-shell` | Recommendation: fix mobile layout | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-112 | 113 | P1 | G08 | Confirmed | `g08-build-directory` | Centre pagination | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-116 | 117 | P1 | G08 | Confirmed | `g08-build-workflow` | Correction workflow (AUD-15/DB-07) | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-122 | 123 | P1 | G13 | Confirmed | `g13-build-validation` | Report filters: carry-over and validation | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-124 | 125 | P1 | G13 | Confirmed | `g13-build-results` | Report table layout/mobile | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-001 | 145 | P1 | G07 | Confirmed | `None (no locations task)` | Locations require manual UUIDs | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-002 | 146 | P1 | G07 | Confirmed | `None (no locations task)` | Required link fields labelled optional | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-007 | 151 | P1 | G07 | Confirmed | `None (no locations task)` | Cannot edit location code/links | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -388,9 +404,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-255 | 399 | P1 | G08 | Partly confirmed | `g01-build-shell` | Centre narrow layout | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-256 | 400 | P1 | G08 | Confirmed | `g08-build-workflow` | Centre detail next steps | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-257 | 401 | P1 | G08 | Confirmed | `g08-build-directory` | Verification labels | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-277 | 421 | P1 | G13 | Confirmed | `g13-build-validation` | Per-tab safe state | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-279 | 423 | P1 | G13 | Partly confirmed | `g13-build-results` | Results table fix | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-281 | 425 | P1 | G13 | Confirmed | `g13-build-validation` | Actionable empty/error states | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-293 | 437 | P1 | G10 | Confirmed | `g10-build-review` | Ambiguous approve | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-295 | 439 | P1 | G10 | Confirmed | `g10-build-review` | Counts/pagination untruthful | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-296 | 440 | P1 | G10 | Confirmed | `g10-build-review` | Feedback context and spoofable banner | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -402,18 +415,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-311 | 455 | P1 | G01 | Confirmed | `g01-build-shell` | NAV-UX-04 no overview/badges | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-318 | 462 | P1 | G01 | Confirmed | `g01-build-shell` | Rec 1: responsive shell | Confirmed/partly confirmed; not started in current remediation waves. |
 | RM-054 | 523 | P1 | G08 | Confirmed | `g08-build-directory` | Centre counts and scale | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-065 | 534 | P1 | G13 | Confirmed | `g13-build-validation` | Cross-tab filter carry-over | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-067 | 536 | P1 | G13 | Confirmed | `g13-build-validation` | Reversed date validation | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-068 | 537 | P1 | G13 | Confirmed | `g13-build-results` | Narrow width layout | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-072 | 541 | P1 | G13 | Partly confirmed | `None` | Report API role-policy gap | Decision-pending (G13 report/export policy): whether field_visitor/website_admin own-scope API access is an approved exception or blocked by backend REPORT_VIEW_ROLES; no negative tests yet. |
-| RM-075 | 544 | P1 | G13 | Confirmed | `g13-build-validation` | P0 plan: isolate tab filters | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-076 | 545 | P1 | G13 | Confirmed | `g13-build-validation` | P0 plan: validate date ranges | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-078 | 547 | P1 | G13 | Confirmed | `g13-validate` | P0 plan: regression tests | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-079 | 548 | P1 | G13 | Confirmed | `g13-build-results` | P1 plan: scope and counts | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-081 | 550 | P1 | G13 | Confirmed | `g13-build-results` | P1 plan: manager filters | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-082 | 551 | P1 | G13 | Confirmed | `g13-build-results` | P1 plan: totals | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-083 | 552 | P1 | G13 | Confirmed | `g13-build-results` | P1 plan: small screens and attribution | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-084 | 553 | P1 | G13 | Confirmed | `g13-build-results` | P1 plan: paging and export note | Confirmed/partly confirmed; not started in current remediation waves. |
 | WA-003 | 557 | P1 | G08 | Confirmed | `g08-build-directory` | Centre counts and pagination | Confirmed/partly confirmed; not started in current remediation waves. |
 
 ### Open — P2 backlog (167)
