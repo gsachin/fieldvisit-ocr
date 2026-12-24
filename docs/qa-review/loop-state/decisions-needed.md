@@ -122,3 +122,16 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
   3. Confirm priority order and maximum card count if more cards are added.
 - **Recommendation:** keep the current two cards (matches approved S4) and close the no-minimum question by recording that no-minimum counts stay in detailed stock summary only; schedule authenticated browser above-fold verification at 390/768/1440px separately.
 - **Evidence:** `docs/qa-review/loop-state/task-9-IU-001.md`; dashboard targeted 19 passed; no code change.
+
+## d-iu-019 / IU-019 (shared root IU-020, IU-031, IU-081, IU-086) - Stock transfers list remaining filters, counts and previous paging
+
+- **Status:** OPEN - IU-019 remains `Partly fixed` after Batch 99 verification. Batch 62 delivered source/destination/material filters, visible validation for invalid status/UUID/cursor, allowlisted `error_code` (no raw `?error`), filter-preserving Next paging, filtered empty state and Clear all.
+- **Priority:** P2, G04 `g04-build-records`; required outcome "Truthful, working filters, totals and paging."
+- **Owner:** PO/UX with Backend; record decider and date.
+- **Questions to decide:**
+  1. Which additional search filters are in scope: transfer code, actor (created/dispatched/received/cancelled by), and date range (which timestamps, inclusive/exclusive, timezone handling)?
+  2. Total count and per-status counts: add `total_count` to `StockTransferList` (possibly per-status counts), with accepted query cost/indexes; decide cursor paging semantics (total matching filters, not just page).
+  3. Previous/First paging: reverse cursor, cursor stack in URL, or offset? Must keep deep-linkable filter/cursor URLs truthful.
+  4. Optional page-size/sort controls and whether any of these alter mobile/external API consumers.
+- **Recommendation:** keep Batch 62 current surface truthful; implement only after PO/Backend agree the minimal filter set and counts/paging contract in the API schema/OpenAPI and tests.
+- **Evidence:** `docs/qa-review/loop-state/task-12-IU-019.md`; backend targeted 1 passed; dashboard targeted 18 passed; no code change.

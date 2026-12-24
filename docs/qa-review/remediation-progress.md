@@ -2023,3 +2023,14 @@ IU-011 ("Single-role UAT not proven", workbook row 12, P2) was re-traced. Batch 
 - **Remaining:** live authenticated single-role UAT only; no product decision needed.
 - **Tracker:** IU-011 row 12 remains `Partly fixed`, batch `Batch 98`, commit blank preserved; Batch 56 note retained and Batch 98 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-011 changed.
 - **Next:** frozen ledger task 12, IU-019 (Batch 99).
+
+## Batch 99 - G04 stock transfers list query/filter verification (IU-019)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD dcef266).**
+
+IU-019 ("List filters, counts, URL params", workbook row 20, P2, shared root IU-020/IU-031/IU-081/IU-086) was re-traced. Batch 62 remains live: dashboard transfers list forwards `source_location_id`, `destination_location_id` and `material_id` alongside status (`dashboard/app/(app)/inventory/transfers/page.tsx:42-58`), rejects invalid status/UUID/cursor with visible validation alerts, allowlists `error_code` via `transferQueryError` (`dashboard/lib/transfers.ts:817-825`) instead of rendering raw `?error`, preserves filters on Next paging and offers filtered empty state/Clear all. Backend list API/service (`inventory.py:499-520`, `services/inventory.py:3502-3547`) applies those filters and rejects invalid status; response still has items/next_cursor only.
+
+- **Validation this session:** backend `pytest tests/test_mw19_stock_transfers.py::test_list_filters_source_destination_material_validation_and_roles -q` -> **1 passed**; dashboard `npx vitest run lib/transfers-list.test.ts components/TransfersPages.test.ts` -> **2 files, 18 passed**. Not run: authenticated browser direct-URL UAT, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** code/actor/date search, total/per-status counts, Previous/First cursor history, page-size/sort and accepted query performance, recorded in `d-iu-019`. No product policy invented.
+- **Tracker:** IU-019 row 20 remains `Partly fixed`, batch `Batch 99`, commit blank preserved; Batch 62 note retained and Batch 99 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-019 changed.
+- **Next:** frozen ledger task 13, IU-020 (Batch 100).
