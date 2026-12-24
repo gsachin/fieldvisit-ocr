@@ -2135,3 +2135,14 @@ IU-053 ("Separate receipt entry from record search", workbook row 54, P2) remain
 - **Remaining:** only authenticated browser/keyboard verification; no product decision pending.
 - **Tracker:** IU-054 row 55 remains `Partly fixed`, batch `Batch 107`, commit `1d51b5f`; Batch 66 note retained and Batch 107 implementation/verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-054 changed.
 - **Next:** frozen ledger task 21, IU-057 (Batch 108).
+
+## Batch 108 - G05 receipt list truthful filters/dates/counts verification (IU-057)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD d2701bb).**
+
+IU-057 ("Truthful filters, dates, counts", workbook row 58, P2) was re-traced. Delivered and tested behavior remains live: inline `validateReceiptDates` rejects malformed/From>To before API (`dashboard/lib/receipts-filters.ts`; `ReceiptsDateFilterPage.test.ts`), error banners guard the empty state, Showing X–Y of Z totals and First/Previous/Next cursor trail (`ReceiptsSearchPager.test.ts`), Location + Supplier + Material + reference search (supplier/GRN/GRN line/invoice/material code from Batch 106; `ReceiptsSearchPager.test.ts` and backend `test_g05_receipts_list_filters.py`), UTC calendar-day boundaries with IST display/UTC hover labels. Remaining: removable active-filter chips, page-size control, history-aware server-searched material filter covering inactive/referenced materials, target timezone confirmation, and authenticated browser/e2e checks with inactive historical fixture.
+
+- **Validation this session:** receipt dashboard suites 8 files **60 passed**; backend `pytest tests/test_g05_receipts_list_filters.py -q` **4 passed**; same-session full backend **632 passed, 3 skipped**; full dashboard **850 passed, 1 failed** (pre-existing `admin/models/actions.test.ts` only); builds/contracts pass from prior batch. Not run: authenticated browser/e2e 390/768/1440px, inactive-material historical fixture, PostgreSQL runtime, Android device.
+- **Remaining (decision/design-gated):** `d-iu-057` records timezone confirmation and chips/page-size/history-aware material filter UX/contract choices; no policy invented.
+- **Tracker:** IU-057 row 58 remains `Partly fixed`, batch `Batch 108`, commit blank preserved; Batch 67 note retained and Batch 108 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-057 changed.
+- **Next:** frozen ledger task 22, IU-060 (Batch 109).
