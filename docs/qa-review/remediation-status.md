@@ -1,21 +1,21 @@
 # QA 564-bug remediation status
 
 **Generated:** 2026-12-24  
-**Baseline:** branch `manual-qa-fix`, HEAD `57d7ac9` (Batch 15 / G09 queue P1)  
+**Baseline:** branch `manual-qa-fix`, HEAD `43627cc` (Batch 16 / G12 commercial P1)  
 **Sources:** synced QA review workbook (`QA_564_bug_TODO_review.dev-review.xlsx`), latest-per-ID verdicts in `review_results.jsonl`, and implementation evidence in `remediation-progress.md`.
 
 ## Summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 120 | P0 bug fixed and committed in a remediation batch (commit below). |
+| Fixed | 140 | P0 bug fixed and committed in a remediation batch (commit below). |
 | Fixed by shared root | 23 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
-| Partly fixed | 14 | Related code shipped in a batch, but part of the bug/TODO remains open. |
+| Partly fixed | 15 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
 | Open — P0 planned | 0 | QA P0 confirmed but not started yet. |
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
-| Open — P1 backlog | 97 | Confirmed/partly confirmed P1; not started in current waves. |
+| Open — P1 backlog | 76 | Confirmed/partly confirmed P1; not started in current waves. |
 | Open — P2 backlog | 167 | Confirmed/partly confirmed P2; not started in current waves. |
 | Open — P3 backlog | 30 | Confirmed/partly confirmed P3; not started in current waves. |
 | Open — verification backlog | 19 | Verification-row follow-up (Verification priority) confirmed/partly confirmed; not started. |
@@ -41,24 +41,25 @@
 | 13 | `457cd9e` | G06 cycle-count save & validation | MDA-227, MDA-243, MDA-244 |
 | 14 | `bed757a` | G06 cycle-count scan & accessibility | IU-107, MDA-228, MDA-229 |
 | 15 | `57d7ac9` | G09 queue P1 batch | MDA-079, MDA-080, MDA-081, MDA-082, MDA-084, MDA-085, MDA-092, MDA-093, MDA-095, MDA-101, MDA-102, MDA-103, RM-001, RM-003, RM-004, RM-005, RM-008, RM-009, RM-010, RM-012, RM-020 |
+| 16 | `43627cc` | G12 commercial P1 batch | MDA-107, MDA-114, MDA-115, MDA-123, MDA-124, MDA-125, MDA-126, MDA-127, MDA-128, MDA-129, RM-023, RM-026, RM-027, RM-028, RM-033, RM-034, RM-040, RM-041, RM-042, RM-045 |
 
 ## Priority breakdown
 
 | Priority | Total | Fixed | Fixed by shared root | Partly fixed | Implemented – PG run pending | Open — P0 planned | Decision gate — P0 | Decision needed — parked | Open — P1 backlog | Open — P2 backlog | Open — P3 backlog | Open — verification backlog | Closed — not a bug |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 74 | 67 | 0 | 0 | 2 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| P1 | 153 | 33 | 9 | 9 | 0 | 0 | 0 | 5 | 97 | 0 | 0 | 0 | 0 |
+| P1 | 153 | 53 | 9 | 10 | 0 | 0 | 0 | 5 | 76 | 0 | 0 | 0 | 0 |
 | P2 | 213 | 17 | 11 | 4 | 0 | 0 | 0 | 12 | 0 | 167 | 0 | 0 | 2 |
 | P3 | 38 | 3 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 30 | 0 | 1 |
 | V | 45 | 0 | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 18 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | **120** | **23** | **14** | **2** | **0** | **5** | **61** | **97** | **167** | **30** | **19** | **26** |
+| **Total** | **564** | **140** | **23** | **15** | **2** | **0** | **5** | **61** | **76** | **167** | **30** | **19** | **26** |
 
 ## All issues by status
 
 Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (120)
+### Fixed (140)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
@@ -117,10 +118,20 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-101 | 245 | P1 | G09 | `g09-build-queue` | Pagination + counts | Cursor pager with URL cursor/status/order and scoped counts Batch 5; pending nav badge for approver roles Batch 15; accurate totals/counts verified. | Batch 5 `cb0ebb7`; Batch 15 `57d7ac9` |
 | MDA-102 | 246 | P1 | G09 | `g09-build-queue` | Filters, search, aging | Backend q + order=oldest|newest, age_hours, evidence_count and submission_summary; dashboard exposes API filters, chips, sort, 48h cue and absolute UTC tooltip with backend/component tests. FR-020 ageing report export remains conditional and was not added. | Batch 15 `57d7ac9` |
 | MDA-103 | 247 | P1 | G09 | `g09-build-queue` | Returned-loop tracking | supersedes_request_id self-FK + migration 0044 with validated explicit or inferred returned-request link; list/detail return supersedes_request_id/superseded_by_request_id; returned rows show Awaiting corrected resubmission vs New proposal received, related request links and inline return note; tests. | Batch 15 `57d7ac9` |
+| MDA-107 | 251 | P1 | G12 | `g12-build-workspace` | #1 Register read-only despite promise | Register explicitly labelled Read-only register with honest copy; quotation workspace actions on detail (issue/accept/reject/amend/PDF/send, PO capture/edit/approve, release/reverse) so title matches capability. | Batch 16 `43627cc` |
+| MDA-114 | 258 | P1 | G12 | `g12-build-security` | #8 Row link dead-end for MDA | Register redirects master_data_admin to approval inbox; commercial detail/chain reads allow approval participants (assigned/decided/delegated step) so queued approvers can review documents without a ticket dead-end; tests. | Batch 16 `43627cc` |
+| MDA-115 | 259 | P1 | G12 | `g12-build-security` | #9 MDA register effectively empty | Register gate/scope aligned: non-ticket-approver approver roles are redirected to /commercial/approvals instead of an empty register; backend register scope stays TICKET_APPROVER_ROLES; MDA approval participant read tested. | Batch 16 `43627cc` |
 | MDA-119 | 263 | P0 | G12 | `g12-build-workspace` | Commercial detail destination | Quotation detail page /commercial/quotations/[id] with lines, GST split/totals, PDF proxy, approval chain, linked PO, deliveries and releases; role-safe secondary ticket link (Batch 8). | Batch 8 `1e28f9d` |
 | MDA-120 | 264 | P0 | G12 | `g12-build-workspace` | Filter bar | Compact GET filter bar (q search, status, PO status, centre, engineer UUID, dates, value range), URL state, applied chips + Clear, validation and cursor-safe pagination; backend register q search (Batch 8). | Batch 8 `1e28f9d` |
 | MDA-121 | 265 | P0 | G12 | `g12-build-workspace` | Conversion and ageing KPIs | Scoped /commercial/register/summary KPI/ageing endpoint + five-card KPI row (accepted, PO approved, converted, mismatches, expiring in 7 days) and accurate subtitle (Batch 8). | Batch 8 `1e28f9d` |
 | MDA-122 | 266 | P0 | G12 | `g12-build-workspace` | Labels and empty states | Status-aware quote identifiers, version badge and filtered vs truly empty states with Clear filters CTA (Batch 8). | Batch 8 `1e28f9d` |
+| MDA-123 | 267 | P1 | G12 | `g12-build-workspace` | Status tones | StatusPill adds issued=info, accepted=approved, expired=returned and PDF ready/pending/failed/not_generated tones; PO status rendered as its own pill (No PO yet included) in register and detail. | Batch 16 `43627cc` |
+| MDA-124 | 268 | P1 | G12 | `g12-build-workspace` | Money display | Removed local/duplicate paise formatters; single formatInrFromPaise across register/KPIs/detail/export; Total/GST labels (no ambiguous incl. tax) and right-aligned value cells; tests. | Batch 16 `43627cc` |
+| MDA-125 | 269 | P1 | G12 | `g12-build-workspace` | Mismatch direction | Shared mismatchLabel shows PO higher by / PO lower by / Matches quotation across register, PO detail, approval inbox and approval form; nonzero mismatches highlighted; sign tests. | Batch 16 `43627cc` |
+| MDA-126 | 270 | P1 | G12 | `g12-build-workspace` | PDF state visibility | Register rows and detail show PDF status pills (failed/pending highlighted); detail shows pdf_error_code and Generate/Retry/Regenerate PDF action plus download when ready; backend QuotationOut adds pdf_error_code. | Batch 16 `43627cc` |
+| MDA-127 | 271 | P1 | G12 | `g12-build-workspace` | Row accessibility | Register adopts ARIA table semantics (table/row/columnheader/cell, labelled table), 44px link targets and focus-visible styling; tests assert roles; live screen-reader pass pending browser. | Batch 16 `43627cc` |
+| MDA-128 | 272 | P1 | G12 | `g12-build-workspace` | Mobile PO cell | Register PO cell has its own responsive .commercial-po-cell line (not .queue-age), wraps long PO/mismatch text; quote number uses 13px mono instead of 10px ticket-code; mobile stack layout; browser visual pending. | Batch 16 `43627cc` |
+| MDA-129 | 273 | P1 | G12 | `g12-build-workspace` | Commercial navigation | CommercialNav sub-nav Register | Approval inbox (actionable count) | Finance export with aria-current on register/detail/approvals/finance; copy standardised to Quotation; backend ApprovalInboxList exposes actionable_count. | Batch 16 `43627cc` |
 | MDA-149 | 293 | P0 | G05 | `g05-build-history` | Receipt and picker tables broken | Dedicated receipt/picker grids with data labels and mobile stacking. | Batch 3 `587f21c` |
 | MDA-150 | 294 | P0 | G05 | `g05-build-form` | Materials beyond 200 unselectable | Material lookup pages catalogue beyond first 200 via backend cursor. | Batch 3 `587f21c` |
 | MDA-151 | 295 | P0 | G05 | `g05-build-form` | Preview shows wrong location | Shared selected-location preview fix. | Batch 3 `587f21c` |
@@ -179,8 +190,18 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-012 | 481 | P1 | G09 | `g09-build-queue` | UTC timestamps instead of IST | formatDateTime now renders Asia/Kolkata (IST) globally (21:19Z -> 2 Dec 2026, 2:49 am) with UTC absolute title helper; tests cover IST rollover and tooltip. | Batch 15 `57d7ac9` |
 | RM-018 | 487 | P0 | G09 | `g09-build-postgres` | Scope the row lock | Lock scoped with lazyload + SQL compile test; PostgreSQL runtime test present but skipped locally without PG URL. | Batch 1 `f148af9` |
 | RM-020 | 489 | P1 | G09 | `g09-build-postgres` | Safe error message with request ID | ApiError preserves body request_id or X-Request-ID and allowed_actions; decideAction/DecisionForm show Reference id and state the decision was not saved and request remains pending without exposing transport/SQL details; action tests. | Batch 15 `57d7ac9` |
+| RM-023 | 492 | P1 | G12 | `g12-build-workspace` | Commercial filters incomplete/silent fallback | Labelled filter bar covers quotation/PO status incl. Pending approval and No PO yet (po_status=none), search q, centre, engineer, date/value; active chips + clear all; invalid filters error instead of silent fallback; backend accepts none and centre code in q. | Batch 16 `43627cc` |
+| RM-026 | 495 | P1 | G12 | `g12-build-workspace` | Commercial rows lead nowhere | Register rows open the quotation detail route; ticket link is secondary and only rendered for ticket-approver roles; detail shows lines/GST/PDF/approvals/PO/releases/delivery history. | Batch 16 `43627cc` |
+| RM-027 | 496 | P1 | G12 | `g12-build-workspace` | Blind approval cards | Inbox review sheets show quotation lines/GST breakup/place of supply/customer GSTIN/terms/valid_until/version/requester/PDF state and PO lines/quote vs PO direction/exception reason/document link; backend inbox adds quotation_id/po_id/exception_reason, QuotationOut adds requester/engineer names. | Batch 16 `43627cc` |
+| RM-028 | 497 | P1 | G12 | `None` | Decision safety in commercial inbox | Server requires non-blank approval reject reason (422); state-based approval action maps fields/codes + request ref, preserves reason, disables with Recording decision…, stable idempotency key; form confirms Reject and mismatch approval; tests. | Batch 16 `43627cc` |
 | RM-029 | 498 | P0 | G12 | `g12-build-export` | Finance export silently widens | Strict shared finance export window validation; proxy rejects invalid bounds; download disabled. | Batch 1 `f148af9` |
+| RM-033 | 502 | P1 | G12 | `g12-build-workspace` | Structure: inbox | Inbox adds document summary, chain stepper (current step), reason/consequence, outcome-specific confirmations/banner and Recently decided panel from backend recently_decided; actionable_count shown. | Batch 16 `43627cc` |
+| RM-034 | 503 | P1 | G12 | `g12-build-export` | Structure: finance export | Finance export has audience/scope banner, preview summary for all/selected windows via preview=true, explicit all-dates confirmation before downloads, window gating, Total/GST labels, admin-only outbox monitor; tests. | Batch 16 `43627cc` |
+| RM-040 | 509 | P1 | G12 | `g12-build-workspace` | COM-FN-01 quotation workspace | Quotation workspace actions: Issue, customer acceptance, customer rejection with required/persisted reason, amend, PDF generate/retry/regenerate, send signed link; delivery history refresh; rejection reason and PDF error visible; detail pre-approval review + inbox approve/reject. | Batch 16 `43627cc` |
+| RM-041 | 510 | P1 | G12 | `g12-build-workspace` | COM-FN-02 PO, delivery, release | PO capture form prefilled from quote lines (editable lines/metadata), draft PO edit (blank PAN preserved), PO approve with mismatch direction/required exception reason/confirmation, release parts with remaining quantities or exception path and reverse approved releases; tests. | Batch 16 `43627cc` |
+| RM-042 | 511 | P1 | G12 | `g12-build-workspace` | COM-FN-03 register incomplete | Register materializes lazy expiry before list/summary (audited quotation.expired), po_status filter uses latest PO consistently and supports none, q includes centre code; filters/chips/summary from Batch 8 retained; sort/back-paging remain P2 MDA-117/MDA-118. | Batch 16 `43627cc` |
 | RM-044 | 513 | P0 | G12 | `None` | COM-FN-05 orphan approval steps | Sibling pending approval steps cancelled on rejection; stale batches closed/filtered. | Batch 1 `f148af9` |
+| RM-045 | 514 | P1 | G12 | `None` | COM-FN-06 rationale not persisted | Approval reject reason enforced server-side; quotation rejection_reason persisted (migration 0045), returned in QuotationOut/audit and shown on detail; PO exception_reason returned in approval inbox payload/review sheet; backend/component tests. | Batch 16 `43627cc` |
 | RM-058 | 527 | P1 | G08 | `None` | CEN-FN-02 role gates disagree with BRD | Centre read gates (Batch 1/5) plus write gates on proposals/change-requests (MASTER_DATA_ROLES + field_visitor) and dashboard correction master-data gate; role matrix tests. | Batch 11 `0dd250c` |
 
 ### Fixed by shared root (23)
@@ -211,7 +232,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-238 | 382 | P1 | G06 | `g06-build-lifecycle` | B-7 stale stock recovery | Refresh confirmation naming cleared counted lines fixed; snapshot-vs-current shown on stale cards; verify/close. | Batch 6 `57c195c` |
 | MDA-259 | 403 | P1 | G08 | `g08-build-workflow` | Role: Master Data Admin centres | Correction form/verification/history built Batch 5 and role gates aligned Batch 11 (dashboard master-data gate + backend write gates); component/API tests present; verify/close. | Batch 5 `cb0ebb7`; Batch 11 `0dd250c` |
 
-### Partly fixed (14)
+### Partly fixed (15)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -225,6 +246,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-274 | 418 | V | G08 | Confirmed | `g08-validate` | Acceptance: Website Admin denial or matrix change | website_admin removed from centre nav/page/reads (Batch 1); write-route role policy still open. |
 | RM-011 | 480 | P1 | G09 | Partly confirmed | `g09-build-queue` | Reject without reason | Centre return/reject/reject-duplicate require a non-blank note server-side and in dashboard with tests; MP-07 cross-module policy for ticket/material rejects and BRD §3.1 reconciliation remain decision/documentation backlog. |
 | RM-014 | 483 | P2 | G09 | Confirmed | `g09-validate` | Queue test coverage | Added backend search/order/age/evidence/supersedes tests and dashboard queue/decision/action/helper tests (420 total) covering filters, empty states, returned loop and error mapping; Playwright multi-role/cursor/mobile/a11y scenarios remain open. |
+| RM-047 | 516 | P1 | G12 | Partly confirmed | `g12-build-export` | COM-FN-08 finance export scope | Preview GET with preview=true audited as finance_export_previewed (downloads finance_exported); outbox monitor hidden from non-admin UI; audience/scope banner added. Company-wide export scope/finance role gate (APPROVER_ROLES; no finance role) and backend outbox gate remain DEC-01 decision. |
 | RM-052 | 521 | P1 | G08 | Confirmed | `g08-build-directory` | Misleading Verification label | Contact verification panel added (G09); Address verification relabel/primary details partly open. |
 | RM-057 | 526 | P1 | G08 | Confirmed | `g08-build-workflow` | CEN-FN-01 correction loop | Propose correction form, history panels and contact verification UI built in G09; role policy/e2e open. |
 | RM-059 | 528 | P1 | G08 | Confirmed | `g08-build-workflow` | CEN-FN-03 contact verification unusable | Contact verification panel built in G09 (status, issue/verify for approvers); role policy/resend details open. |
@@ -313,7 +335,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-080 | 549 | D | G13 | Decision needed | `d-rm-080` | P1 plan: date presets | Awaiting PO/security/product decision; no code change started. |
 | RM-085 | 554 | D | G13 | Decision needed | `d-rm-085` | P2 plan: complete reporting scope + acceptance checks | Awaiting PO/security/product decision; no code change started. |
 
-### Open — P1 backlog (97)
+### Open — P1 backlog (76)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
@@ -357,16 +379,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-061 | 205 | P1 | G11 | Confirmed | `g11-build-service-types` | Impact before change | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-062 | 206 | P1 | G11 | Confirmed | `g11-build-service-types` | Banner persists on refresh | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-068 | 212 | P1 | G07 | Confirmed | `g07-build-import` | No row-level preview for materials | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-107 | 251 | P1 | G12 | Confirmed | `g12-build-workspace` | #1 Register read-only despite promise | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-114 | 258 | P1 | G12 | Confirmed | `g12-build-security` | #8 Row link dead-end for MDA | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-115 | 259 | P1 | G12 | Confirmed | `g12-build-security` | #9 MDA register effectively empty | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-123 | 267 | P1 | G12 | Confirmed | `g12-build-workspace` | Status tones | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-124 | 268 | P1 | G12 | Confirmed | `g12-build-workspace` | Money display | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-125 | 269 | P1 | G12 | Confirmed | `g12-build-workspace` | Mismatch direction | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-126 | 270 | P1 | G12 | Confirmed | `g12-build-workspace` | PDF state visibility | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-127 | 271 | P1 | G12 | Partly confirmed | `g12-build-workspace` | Row accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-128 | 272 | P1 | G12 | Confirmed | `g12-build-workspace` | Mobile PO cell | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-129 | 273 | P1 | G12 | Confirmed | `g12-build-workspace` | Commercial navigation | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-143 | 287 | P1 | G07 | Confirmed | `g07-build-materials` | 200-material cap makes materials unreachable | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-161 | 305 | P1 | G05 | Confirmed | `g05-build-history` | Date boundary bug | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-177 | 321 | P1 | G05 | Confirmed | `g05-build-integrity` | Trusted ?error=/?saved= state | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -389,17 +401,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-309 | 453 | P1 | G01 | Confirmed | `g01-build-shell` | NAV-UX-02 flat menu | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-311 | 455 | P1 | G01 | Confirmed | `g01-build-shell` | NAV-UX-04 no overview/badges | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-318 | 462 | P1 | G01 | Confirmed | `g01-build-shell` | Rec 1: responsive shell | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-023 | 492 | P1 | G12 | Confirmed | `g12-build-workspace` | Commercial filters incomplete/silent fallback | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-026 | 495 | P1 | G12 | Confirmed | `g12-build-workspace` | Commercial rows lead nowhere | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-027 | 496 | P1 | G12 | Confirmed | `g12-build-workspace` | Blind approval cards | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-028 | 497 | P1 | G12 | Confirmed | `None` | Decision safety in commercial inbox | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-033 | 502 | P1 | G12 | Confirmed | `g12-build-workspace` | Structure: inbox | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-034 | 503 | P1 | G12 | Confirmed | `g12-build-export` | Structure: finance export | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-040 | 509 | P1 | G12 | Confirmed | `g12-build-workspace` | COM-FN-01 quotation workspace | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-041 | 510 | P1 | G12 | Confirmed | `g12-build-workspace` | COM-FN-02 PO, delivery, release | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-042 | 511 | P1 | G12 | Confirmed | `g12-build-workspace` | COM-FN-03 register incomplete | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-045 | 514 | P1 | G12 | Confirmed | `None` | COM-FN-06 rationale not persisted | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-047 | 516 | P1 | G12 | Partly confirmed | `g12-build-export` | COM-FN-08 finance export scope | Decision-pending (DEC-01/finance role): scope enforcement, distinct preview audit action and outbox monitoring relocation; Batch 1 window validation remains. |
 | RM-054 | 523 | P1 | G08 | Confirmed | `g08-build-directory` | Centre counts and scale | Confirmed/partly confirmed; not started in current remediation waves. |
 | RM-065 | 534 | P1 | G13 | Confirmed | `g13-build-validation` | Cross-tab filter carry-over | Confirmed/partly confirmed; not started in current remediation waves. |
 | RM-067 | 536 | P1 | G13 | Confirmed | `g13-build-validation` | Reversed date validation | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -677,7 +678,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-037 | 506 | P2 | G12 | Not a bug | `g12-validate` | Role: System Admin commercial | Independent review concluded no defect / already satisfied; no code change required. |
 | WA-011 | 565 | V | G08 | Not a bug | `g08-build-workflow` | Contact verification stays approver-only | Independent review concluded no defect / already satisfied; no code change required. |
 
-- Statuses reflect the code committed through `57d7ac9`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
+- Statuses reflect the code committed through `43627cc`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
 - All non-decision QA P0 items are now implemented; the remaining P0s are the five decision gates (`MDA-184`, `MDA-221`, `MDA-302`, `RM-039`, `RM-048`).
 - Batch 1 PostgreSQL tests (`RM-018`, `RM-019`, `RM-021`) are wired for CI with a PostgreSQL service, but were skipped locally without `TEST_POSTGRES_DATABASE_URL`.
 - The known pre-existing time-of-day reports test failure (`test_reports.py::test_visit_report_filters_by_status_district_and_dates`, IU-132) is unrelated to these batches.
