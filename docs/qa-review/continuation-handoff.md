@@ -1,10 +1,12 @@
 # QA Bug Review - Continuation Handoff
 
 **Prepared:** 2026-12-23 (updated after WA-011 / 564 completed bugs - review complete)  
+**Last updated:** 2026-12-25 after remediation Batch 84 (MDA-251)  
 **Repository:** `gsachin/fieldvisit-ocr`  
 **Branch:** `manual-qa-fix`  
-**HEAD at last check:** `55cb443e24a0a9b165d4cc18aa72c075e369be25`  
-**Review checkpoint:** ALL 564 completed bugs (IU-001–IU-134, IR-001–IR-009, MDA-001–MDA-325, RM-001–RM-085, WA-001–WA-011); checkpoints through 560 plus final 564 validated; random citation rechecks done at 50/100/150/200/250/300/350/400/450/500/550 completed bugs; no next ID - review complete. Independent second-pass completed 2026-12-23 (139 unique IDs; 139/139 overall AGREE; 2 claim-level corrections MDA-220 C2/MDA-234 C2 -> Not a bug; 251 records appended; JSONL 865 lines; workbook resynced 0 mismatches; original A:Q 0 diffs; see review_progress.md final section and docs/qa-review/second_pass/README.md).
+**HEAD at last check:** `1674ebeb736502764e5cd056528e3f7a9a85fcbb` (`fixes`; includes Batches 27–84 on top of `5ebec94`)  
+**Review checkpoint (historical, complete):** ALL 564 completed bugs (IU-001–IU-134, IR-001–IR-009, MDA-001–MDA-325, RM-001–RM-085, WA-001–WA-011); checkpoints through 560 plus final 564 validated; random citation rechecks done at 50/100/150/200/250/300/350/400/450/500/550 completed bugs; no next ID - review complete. Independent second-pass completed 2026-12-23 (139 unique IDs; 139/139 overall AGREE; 2 claim-level corrections MDA-220 C2/MDA-234 C2 -> Not a bug; 251 records appended; JSONL 865 lines; workbook resynced 0 mismatches; original A:Q 0 diffs; see review_progress.md final section and docs/qa-review/second_pass/README.md).  
+**Remediation checkpoint:** Batches 1–84 implemented; latest Batch 84 (MDA-251) committed in `1674ebe`; tracker 522 rows — see the current remediation section immediately below.
 
 This file is the handoff for a new session. Read it together with
 [`review_progress.md`](./review_progress.md), [`open-items.md`](./open-items.md),
@@ -12,9 +14,55 @@ and the latest-per-bug records in [`review_results.jsonl`](./review_results.json
 The synced review workbook copy is
 [`QA_564_bug_TODO_review.dev-review.xlsx`](./QA_564_bug_TODO_review.dev-review.xlsx).
 
+## Current remediation handoff (updated 2026-12-25 after Batch 84)
+
+**This is the active handoff state. The review-phase record below is retained as historical context.** Review is complete (564/564 + independent second pass). Active work is implementation remediation tracked by `remediation-status.csv`, with detailed history in `remediation-progress.md` and operating instructions in `agent-handoff-prompt.md`.
+
+- **Latest completed:** Batch 84 — `MDA-251` (Option B: kept reporting-manager own+team material report/export scope; documented exclusion of inventory-wide receipts, transfers and count adjustments from other inventory users in API OpenAPI descriptions, route matrix, Reports page scope note/empty-state help; regression tests). OpenAPI 143 paths / 173 operations / 227 schemas; source sha `3e628b02d8590a427fdf917b798c20c8efb1a9587c29165411125cf71f37134a`.
+- **Recent milestones:** Batch 83 — `MDA-250` (system-admin administrative close for stuck submitted counts + blind-off restricted to `system_admin`; migration `0047`; commit `5ebec94`); Batch 82 — `IU-007` (global 2-approver coverage check, setup guard, orphan recovery, coverage panel and escalation/assignment links; commit `3a85340`); Batch 78 — `MDA-247` (cycle-count `reason`/`count_session_id`/`count_code` trace fields in material reports/exports and Reports UI); Batches 27–81 committed in `5401e43`. Full per-batch evidence is in `remediation-progress.md`.
+- **Git state:** branch `manual-qa-fix` at `1674ebeb736502764e5cd056528e3f7a9a85fcbb` (`fixes`, synced with `origin/manual-qa-fix`). Batch 84 was committed by the user in `1674ebe`. Changes from this handoff-document update are uncommitted unless committed later; preserve any uncommitted changes and do not reset/stash/overwrite.
+- **Source-of-truth guardrails:** do not edit `review_results.jsonl`, historical QA workbooks/xlsx, or `docs/build-brds/01_Dashboard_BRD_v1.0.md`. Do not edit `remediation-status.md` (stale) unless fully reconciled; use `remediation-status.csv` (522 rows, 11 columns, UTF-8, CRLF).
+
+### Tracker status (522 rows)
+
+| Status | Count |
+|---|---:|
+| Fixed | 287 |
+| Fixed by shared root | 48 |
+| Partly fixed | 72 |
+| Closed — not a bug | 26 |
+| Decision gate — P0 | 5 |
+| Decision needed — parked | 61 |
+| Implemented — PG run pending | 2 |
+| Open — P1 backlog | 0 |
+| Open — P2 backlog | 3 |
+| Open — P3 backlog | 0 |
+| Open — verification backlog | 18 |
+
+Summary: **Completed 361** (Fixed 287 + Fixed by shared root 48 + Closed 26); **Partly fixed 72**; **Decision/blocked 69** (parked 61 + Open P2 3 + Decision gate P0 5); **Verification pending 20** (verification backlog 18 + PG pending 2). No Open P1 or actionable P2/P3 rows remain.
+
+### Remaining work / next task
+
+- **Next in CSV order:** `MDA-284` (row 428, P2, G13 — asymmetric invisible scope). Decision-gated; remaining prongs: `inventory_user` default Reports tab/empty-state handling, `master_data_admin` read-only ticket drill-down explanation, and full scope metadata/labels. The reporting-manager material scope itself is now documented by Batch 84/MDA-251. Do not start without explicit user direction.
+- **Open P2 (3, decision-gated):** `MDA-284` (G13 scope/default-tab policy), `MDA-290` (G14 DB-29 notification health metric definitions), `RM-046` (G12 approval rules/delegations/chain UI + DEC-01 role decision).
+- **Decision gate — P0 (5):** `MDA-184`, `MDA-221`, `MDA-302`, `RM-039`, `RM-048`.
+- **Open verification backlog (18, manual/account/device dependent):** `IR-006`, `IR-009`, `MDA-015`, `MDA-136`, `MDA-138`–`MDA-142`, `MDA-171`, `MDA-201`, `MDA-262`, `MDA-270`–`MDA-273`, `RM-016`, `IU-009`.
+- **Implemented — PostgreSQL run pending (2):** `RM-019`, `RM-021`.
+- **Other queues:** `Decision needed — parked` 61 rows (includes the 3 P2 rows plus older decisions), `Partly fixed` 72 rows retain documented pending prongs/manual verification. Do not fabricate manual results; do not request/accept passwords in chat.
+
+### Current verification baseline (after Batch 84)
+
+- **Backend:** 630 collected; latest full run **627 passed, 3 skipped** in 498.30s (SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- **Dashboard:** **833 passed, 1 pre-existing failure** (`app/(app)/admin/models/actions.test.ts` only); `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- **Scripts:** `pytest scripts/tests` **169 passed, 1 pre-existing failure** (`test_api_contract_registry.py::test_partition_covers_every_snapshot_operation_once` hardcodes `163` while snapshot has 173 operations).
+- **Contracts:** OpenAPI strict 143/173/227 (sha above); registry 12 services (166 implemented + 3 platform + 4 legacy = 173); route matrix 174 routes / 173 OpenAPI operations; 12 service contracts current; doc counts 630 backend / 170 script / 227 schemas.
+- **Baselines:** architecture boundaries unchanged (2 pre-existing dashboard violations); PII scan unchanged (7 pre-existing backend GSTIN test literals).
+- **Limitations:** no authenticated browser session and no PostgreSQL runtime in this environment; manual verification rows stay pending. Next sequential batch number is **85**.
+- **Companion doc:** `agent-handoff-prompt.md` contains the detailed per-batch prompt, contract refresh workflow and stop condition for the next remediation task.
+
 ## 1. Current state and next starting point
 
-- The active work is a **review-only QA bug review**, not implementation.
+- **Historical review-phase note:** this section describes the completed review phase (564/564 IDs; independent second pass complete). Active work is now implementation remediation; use the “Current remediation handoff” section above, `remediation-status.csv`, `remediation-progress.md` and `agent-handoff-prompt.md`. The review-only restrictions recorded below are retained for history and no longer apply to remediation work.
 - Completed in row order: 564 IDs — IU-001 through IU-134, then IR-001 through IR-009, then MDA-001 through MDA-325, then RM-001 through RM-085, then WA-001 through WA-011 (the workbook moves directly from IU-134 to IR-001 with no IU-135, then to MDA-001 after IR-009, then RM-001 after MDA-325, then WA-001 after RM-085). The latest record for each is in
   `review_results.jsonl`; older records are intentionally retained. **Latest
   record for a bug ID wins.**
@@ -264,6 +312,7 @@ The synced review workbook copy is
 - **Batch 17 / G13 reports P1 batch (2026-12-24):** IU-122 (compact filter bar/presets/chips/clear all/empty params dropped/exports attached/per-tab schema/inline errors/searchable pickers/district selector), IU-124/MDA-279/RM-068/RM-083 (semantic responsive tables with labelled mobile cards, sticky first column, scroll region/hint, 44px targets, shell nav wrap, Recorded by attribution, role-gated ticket links), MDA-277 (per-tab sanitised state, inline validation, no raw backend strings), MDA-281 (distinct validation/no-data/period/filtered empty states with Widen dates/Clear all actions; meta hidden on errors), RM-065/RM-075 (tab links carry only dates; sanitised filter set drives API/exports; invalid filters disable exports), RM-067/RM-076 (backend 422 From>To field errors + inline UI message/Clear dates), RM-078 (backend 7 tests + dashboard 30 tests incl proxy header forwarding), RM-079 (total_count header, scope statement, active chips, page/range/total pager), RM-081 (scoped /v1/reports/options + searchable centre/engineer/model/service-type/material/approval-state filters), RM-082 (visit status_counts + material unit/type quantity_totals; never add unlike units), RM-084 (cursor-trail Previous/Next paging, export note, X-Export-Truncated/Row-Cap/Row-Count headers + JSON truncated forwarded by BFF); RM-072 partly fixed (options route role-gated/scoped + role-matrix tests; existing report/export reads remain actor-scoped pending RM-077). Details in [`remediation-progress.md`](./remediation-progress.md) §22.
 - **Batch 18 / G10 equipment-review P1 batch (2026-12-24):** MDA-020/MDA-295 (EquipmentList total_count/state_counts/order + cursor-trail Previous/Next paging, truthful tab counts/backlog under search, Clear search, centre fallback), MDA-021 (Pending/Approved/Rejected/All tabs with counts; reviewed outcome/reviewer/note/history and no form for non-pending; re-open intentionally unsupported by one-way guard), MDA-022 (master–detail queue + single form; searchable brand-grouped combobox with make prefilter/Show all brands, single-match preselect; models load once with degradation), MDA-023 (backend oldest/newest order + direction-aware cursor; pending oldest-first default; >48h stale badge/highlight; equipment nav badge), MDA-026 (new /equipment/[id] history page linked from detail, role-gated ticket/attachment links), MDA-027 (search context/Clear search/empty action, URL deep links tab/order/trail/equipment, returnTo context preserved, banner focus, stable idempotency key), MDA-293 (three explained radio decisions, no default, disabled submit until choice, model picker only for Link, reject reason required), MDA-296 (HMAC-signed reviewed_token built from API response replaces spoofable URL banner params; friendly load errors; context-preserving redirect), MDA-303 (Batch 9 gate alignment 1996dfe; reporting_manager 403 and MDA create/update regression tests); MDA-301 partly fixed (history UI added; master_data_admin ticket_count 0 remains policy decision). Details in [`remediation-progress.md`](./remediation-progress.md) §23.
 - **Batch 19 / G04 stock-transfers P1 batch (2026-12-24):** IU-012/IU-013/IU-018 verified dedicated grids/mobile data labels/shell wrap/per-unit totals with page tests; IU-021 cancelled Lines now show Out + unambiguous Return to source (runbook RT-DASH-STK-06 updated, no generic In); IU-036 noValidate/no native constraints, stable line-index error remap on remove, scan/server error clearing; IU-038 pending-aware confirm dialog stays open/disabled until resolution, double-click guarded, idempotency key stable; IU-042 backend fields and allowed_actions mapped to inline errors and working resolution links/focus actions across wizard/cancel/detail/search; IU-044 silent Add-line first-material path removed, error remap/scan clear/stale server error fixes with unit tests; IU-050 sticky tablet action bar, focusable error summary, pending dialog, mapped server fields/actions, errors cleared on edit; MDA-191 new-transfer page loads locations only and wizard uses server-backed material search (`/v1/materials?q=`) + per-material availability lookup so any active material beyond 200 rows is selectable with loading/error/retry preview. Frontend-only batch (no backend/contract changes); last full backend suite remains Batch 18 586 passed/3 skipped. Details in [`remediation-progress.md`](./remediation-progress.md) §24.
+- **Batches 20–84 (2026-12-24 → 2026-12-25):** subsequent remediation waves are recorded in [`remediation-progress.md`](./remediation-progress.md) and summarized operationally in [`agent-handoff-prompt.md`](./agent-handoff-prompt.md). Key commits: `5401e43` (Batches 27–81), `3a85340` (Batch 82 — IU-007), `5ebec94` (Batch 83 — MDA-250), `1674ebe` (Batch 84 — MDA-251). Latest highlights: Batch 82 added global 2-approver coverage guard/recovery and escalation links; Batch 83 added system-admin close-with-audit-note recovery for stuck cycle counts plus system-admin-only blind-off policy (migration 0047); Batch 84 documented the reporting-manager material report/export scope (option B: own+team rows; inventory-wide receipts/transfers/other inventory-user count adjustments excluded) with scope and trace-field regression tests.
 
 ## 2. Inputs and review artifacts
 
@@ -1288,6 +1337,7 @@ New findings in MDA-278–MDA-297:
 
 ## 4. Workbook sync and verification
 
+- **Remediation phase (current):** the review workbook and `review_results.jsonl` are historical review evidence and must remain read-only. Implementation tracking uses `remediation-status.csv` (522 rows, 11 columns, UTF-8, CRLF), `remediation-progress.md` and `agent-handoff-prompt.md`. Do not resync or edit the review workbook from this phase.
 - The workbook copy has 11 appended `Dev:` columns and the latest records for
   all 564 completed IDs synchronized (564 rows, 6204 `Dev:` cells).
   the 440 completed IDs synchronized (440 rows, 4840 `Dev:` cells).
@@ -1338,7 +1388,9 @@ New findings in MDA-278–MDA-297:
 
 ## 5. Environment, tests and baseline failure
 
-The one-time preflight suites are recorded in `review_progress.md`:
+- **Current remediation baseline (after Batch 84, 2026-12-25):** backend 630 collected tests; latest full run **627 passed, 3 skipped** in 498.30s (SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`). Dashboard **833 passed, 1 pre-existing failure** (`app/(app)/admin/models/actions.test.ts`); `npm run typecheck`, `npm run lint`, `npm run build` pass. Script suite `pytest scripts/tests`: **169 passed, 1 pre-existing failure** (`test_api_contract_registry.py::test_partition_covers_every_snapshot_operation_once` hardcodes `163` while snapshot has 173 operations). Contract checks all pass: OpenAPI 143 paths / 173 operations / 227 schemas (sha `3e628b02d8590a427fdf917b798c20c8efb1a9587c29165411125cf71f37134a`), registry 12 services (166 implemented + 3 platform + 4 legacy = 173), route matrix 174 routes / 173 operations, 12 service contracts current, doc counts 630 backend / 170 script / 227 schemas. Architecture boundaries unchanged (2 pre-existing dashboard violations); PII scan unchanged (7 pre-existing backend GSTIN test literals). No authenticated browser session or PostgreSQL runtime is available; manual verification rows remain pending, and `RM-019`/`RM-021` remain `Implemented — PG run pending`.
+
+The one-time preflight suites below are historical review-phase evidence and are recorded in `review_progress.md`:
 
 - Backend: `.\.venv\Scripts\python.exe -m pytest -q` from `backend` —
   538 passed, 7 deprecation warnings.
@@ -1385,6 +1437,8 @@ non-serialised materials). No account, seed data, configuration or persistent
 application data was created or changed.
 
 ## 6. Exact blockers and user-provided inputs needed
+
+- **Current remediation blockers (after Batch 84):** remaining decision-gated Open P2 rows are `MDA-284` (reports default tab / ticket drill-down / scope metadata), `MDA-290` (notification health metric definitions) and `RM-046` (commercial approval rules/delegations UI + DEC-01 role policy); Decision gate P0 rows are `MDA-184`, `MDA-221`, `MDA-302`, `RM-039`, `RM-048`; the 18-row verification backlog needs authenticated role/browser/device sessions or product decisions (`IR-006`, `IR-009`, `MDA-015`, `MDA-136`, `MDA-138`–`MDA-142`, `MDA-171`, `MDA-201`, `MDA-262`, `MDA-270`–`MDA-273`, `RM-016`, `IU-009`); PostgreSQL runtime is pending for `RM-019`/`RM-021`. Current status is authoritative in `remediation-status.csv` and `agent-handoff-prompt.md`; do not fabricate manual results or request passwords in chat. The account/decision historically needed for the review phase is retained below for context.
 
 Use the detailed tables in `open-items.md`. Do not request or receive passwords
 in chat.
@@ -1648,9 +1702,11 @@ in chat.
   PostgreSQL test environment only if a later bug makes locking/concurrency
   verification necessary; SQLite cannot prove those properties.
 
-## 7. Mandatory review protocol for the next session
+## 7. Mandatory review protocol (historical review phase)
 
-These are the user's review requirements; continue to apply them:
+**Lifecycle note (2026-12-25):** the review-only protocol below governed the completed review phase (564/564 IDs; independent second pass complete). Implementation remediation is now active under the user's direction and follows [`agent-handoff-prompt.md`](./agent-handoff-prompt.md) and [`remediation-progress.md`](./remediation-progress.md); “review only / do not change application code / do not stage or commit” no longer applies to remediation work. The permanent guardrails still apply: never edit `review_results.jsonl`, historical QA workbooks/xlsx, or `docs/build-brds/01_Dashboard_BRD_v1.0.md`; do not fabricate manual results; commit/push only when the user asks.
+
+These were the user's review requirements during the completed review phase:
 
 1. **Review only.** Do not change application code, tests, application data,
    TODO files or configuration. Review outputs may be written under
@@ -1744,17 +1800,9 @@ Confirmed; IU-025 follows that pattern and its claim verdicts remain explicit.)
 
 ## 8. Git and sensitive-data cautions
 
-- HEAD was `55cb443e24a0a9b165d4cc18aa72c075e369be25` on branch
-  `manual-qa-fix` at the last check.
-- At preflight, `review_progress.md` recorded 10 staged additions. At later
-  status checks, Git showed 14 staged additions, including staged versions of
-  the four existing `docs/qa-review/` outputs; those four also had unstaged
-  modifications. The origin of the difference was not established. No staging
-  or commit command was run in either continuation; the index was left
-  untouched. **Inspect status before acting and do not stage/unstage anything
-  without user authorization.**
-- This handoff file itself remains untracked (`?? docs/qa-review/continuation-handoff.md`)
-  and was not staged (its text was updated after IU-120).
+- **Current remediation state:** branch `manual-qa-fix` at `1674ebeb736502764e5cd056528e3f7a9a85fcbb` (`fixes`; includes Batch 84/MDA-251 on top of `5ebec94`, which includes Batch 83/MDA-250), synced with `origin/manual-qa-fix`. Preserve any uncommitted working-tree changes; do not reset, stash or overwrite them. Commit/push only when the user explicitly asks; never commit secrets (`.env`, credentials, etc.). Inspect `git status` before staging.
+- `docs/qa-review/continuation-handoff.md` is tracked; the update adding this current remediation section is uncommitted unless the user commits it.
+- **Historical review-phase note (superseded):** HEAD at the end of review was `55cb443e24a0a9b165d4cc18aa72c075e369be25`; earlier staged-addition checks and the then-untracked handoff note applied to the review phase and are obsolete now. Do not act on them; use current `git status`.
 - The original workbook has one phone-like value and associated
   customer/centre name in `Bugs!H524` (RM-055). Do not reproduce it in this
   handoff, chat, logs or review results. Prior scan found no credential/private

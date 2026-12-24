@@ -9,11 +9,11 @@ Do not improvise product policy, reclassify defects, edit historical review reco
 ## Required workspace
 
 - Repository (Windows): `D:\Guruji\fieldvisit-ocr-local` (Git Bash available; primary shell PowerShell).
-- Branch: `manual-qa-fix`, tracking `origin/manual-qa-fix`; HEAD at handoff: `5ebec94` (`fix(qa): complete MDA-250 cycle count recovery and blind policy`, Batches 27–83 committed).
-- Working tree contains **uncommitted Batch 84 changes** (MDA-251) stacked on HEAD. Preserve them; do not discard, reset, stash, or overwrite them.
+- Branch: `manual-qa-fix`, tracking `origin/manual-qa-fix`; HEAD at handoff: `1674ebeb736502764e5cd056528e3f7a9a85fcbb` (`fixes`, includes Batch 84/MDA-251; Batches 27–84 committed).
+- Batch 84 is committed in `1674ebe`. Current uncommitted changes are documentation updates to `docs/qa-review/continuation-handoff.md` and this prompt; preserve them and do not discard, reset, stash, or overwrite them.
 - Primary tracker: `docs/qa-review/remediation-status.csv` (522 data rows, 11 columns, CRLF, UTF-8).
 - Detailed status: `docs/qa-review/remediation-status.md` — **stale/inconsistent vs CSV**; leave unchanged unless fully reconciled and report the follow-up.
-- Progress: `docs/qa-review/remediation-progress.md` (Batch 1–84 entries; Batch 84 uncommitted).
+- Progress: `docs/qa-review/remediation-progress.md` (Batch 1–84 entries; Batch 84 committed in `1674ebe`).
 - Materials usability/accessibility verification record: `docs/qa-review/materials-usability-verification.md` (automated evidence recorded; manual persona/browser/scanner/screen-reader/Android rows Pending/blocked).
 - Single-role Inventory UAT verification record: `docs/qa-review/single-role-uat-verification.md` (automated single-role boundary evidence + CLI exact-role fix; live authenticated single-role UAT rows Pending/blocked).
 - Review evidence: `docs/qa-review/review_results.jsonl` (read-only; never edit).
@@ -37,7 +37,7 @@ Load only the skill(s) relevant to the selected bug. Read the local skill file b
    - `git --no-pager status --short --branch`
    - `git --no-pager diff --stat`
    - `git --no-pager log -5 --oneline`
-2. Do not discard, reset, stash, or overwrite uncommitted user changes (Batch 84 is uncommitted on top of committed Batches 27–83).
+2. Do not discard, reset, stash, or overwrite uncommitted changes (Batch 84 is committed in `1674ebe`; current uncommitted changes are handoff-documentation updates only).
 3. Read `docs/qa-review/remediation-status.csv` and identify open P1 rows in workbook/CSV order.
 4. Open P1/P2 status history (no Open P1 rows remain): `IU-007` (row 8, second-approver escalation policy DEC-08) was completed in Batch 82 (`Fixed`) using the global 2-approver coverage policy, guard, recovery and escalation/assignment links; `IU-116` (previously row 180) was completed in Batch 39; `MDA-003` (row 147), `MDA-004` (row 148), `MDA-005` (row 149), `MDA-006` (row 150) and `MDA-008` (row 152) were completed in Batches 44–48; `MDA-012` (row 156) is `Partly fixed` in Batch 49 with remaining prongs decision-gated on MDA-001/MDA-009; `MDA-144` (row 288) and `MDA-145` (row 289) were completed in Batches 50–51; `MDA-146` (row 290) was completed in Batch 52; `MDA-148` (row 292) is `Partly fixed` in Batch 53 (automated persona/accessibility coverage + pending manual verification record; manual sessions blocked on QA accounts/devices); `IU-001` (row 2, P2) is `Partly fixed` in Batch 54 (first-screen priority summary delivered; above-fold browser verification pending; no-minimum/sidebar decisions open); `IU-002` (row 3, P2) is `Partly fixed` in Batch 55 (stock metric definitions + No minimum set clarification delivered; rendered browser/AT verification pending); `IU-011` (row 12, P2) is `Partly fixed` in Batch 56 (automated single-role Inventory boundary matrix + CLI `create-user` exact-role fix & record delivered; live authenticated single-role UAT pending/blocked); `IU-014` (row 15, P2) was completed in Batch 57 (Source-first focus order; server-searchable explicit material picker already present from MDA-191/IU-043). Batches 58–81 completed the remaining independent G04/G05/G06/G07/G08/G09/G12/G13/G14 rows; Batch 82 completed `IU-007` (approver coverage guard/recovery + admin coverage panel + escalation links) with the user-directed global 2-approver policy; Batch 83 completed `MDA-250` (system-admin audited close for stuck submitted counts + blind-off restricted to system_admin, with migration 0047); Batch 84 completed `MDA-251` (option B: keep reporting-manager own+team material scope, document exclusion of inventory-wide receipts/transfers/other inventory-user count adjustments in API/route-matrix/Reports UI, with scope tests). Remaining open items are the 3 decision-gated P2 rows (`MDA-284`, `MDA-290`, `RM-046`), parked/decision-gate rows, and verification backlog; no Open P1 or actionable P2/P3 row remains.
 5. Before implementation, inspect the matching row and latest review claims in `docs/qa-review/review_results.jsonl` for that bug ID.
@@ -46,7 +46,7 @@ Load only the skill(s) relevant to the selected bug. Read the local skill file b
 
 ## Current continuation context
 
-Committed through `5ebec94` (Batches 27–83), with Batch 84 uncommitted on top (tracker and progress updated for each):
+Committed through `1674ebe` (Batches 27–84, with Batch 84 committed in `1674ebe` on top of `5ebec94`); tracker and progress updated for each:
 
 - Batch 27: MDA-143 G07 materials 200-cap paging + by-ID read (`GET /v1/materials/{material_id}`, `total_count`, cursor pager in dashboard).
 - Batch 28: MDA-161 G05 supplier receipts UTC date boundary (`date_to_exclusive`, UTC labels/hint, inline validation).
