@@ -10,15 +10,19 @@ import {
 } from "react";
 
 import { updateModelAction } from "@/app/(app)/admin/models/actions";
+import { CopyableCode } from "@/components/CopyableCode";
 import type { Model } from "@/domain/types";
 import {
   INITIAL_MODEL_FORM_STATE,
   MODEL_BRAND_HELP,
   MODEL_CODE_HELP,
+  MODEL_DESCRIPTION_MAX,
   MODEL_FAMILY_HELP,
+  MODEL_PUBLICATION_ERROR,
   MODEL_PUBLISH_HELP,
   MODEL_STATUS_HELP,
   modelDeactivationWarning,
+  modelPublicationWarning,
   validateModelInput,
   type ModelFieldErrors,
   type ModelFieldKey,
@@ -108,6 +112,8 @@ export function ModelEditForm({ model }: { model: Model }) {
       brand,
       family,
       public_description: description,
+      active: active === "true",
+      website_published: published,
     });
     if (Object.keys(errors).length > 0) {
       setCleared({});
@@ -147,12 +153,11 @@ export function ModelEditForm({ model }: { model: Model }) {
           </div>
         ) : null}
         <div className="field">
-          <label htmlFor={`${prefix}-code`}>Product code</label>
-          <input
-            id={`${prefix}-code`}
+          <span className="field-label">Product code (cannot be changed)</span>
+          <CopyableCode
             value={model.product_code}
-            disabled
-            aria-describedby={`${prefix}-code-help`}
+            label="product code"
+            title={`${MODEL_CODE_HELP} Cannot be changed.`}
           />
           <span className="field-hint" id={`${prefix}-code-help`}>
             {MODEL_CODE_HELP}
@@ -226,16 +231,38 @@ export function ModelEditForm({ model }: { model: Model }) {
             id={`${prefix}-description`}
             name="public_description"
             rows={3}
+            maxLength={MODEL_DESCRIPTION_MAX}
             value={description}
             disabled={pending}
+            aria-invalid={Boolean(fieldError("public_description"))}
+            aria-describedby={`${prefix}-description-help ${prefix}-description-count${
+              fieldError("public_description")
+                ? ` ${prefix}-description-error`
+                : ""
+            }`}
             onChange={(event) => {
               setDescription(event.target.value);
               markEdited("public_description");
             }}
           />
-          <span className="field-hint">
+          <span className="field-hint" id={`${prefix}-description-help`}>
             Shown on the website only when the model is published.
           </span>
+          <span
+            className="field-hint character-count"
+            id={`${prefix}-description-count`}
+          >
+            {description.length}/{MODEL_DESCRIPTION_MAX} characters
+          </span>
+          {fieldError("public_description") ? (
+            <p
+              className="field-error"
+              id={`${prefix}-description-error`}
+              role="alert"
+            >
+              {fieldError("public_description")}
+            </p>
+          ) : null}
         </div>
         <div className="field">
           <label htmlFor={`${prefix}-active`}>Status</label>
@@ -263,6 +290,15 @@ export function ModelEditForm({ model }: { model: Model }) {
             name="website_published"
             checked={published}
             disabled={pending}
+            aria-invalid={Boolean(
+              fieldError("website_published") ??
+                modelPublicationWarning(active === "true", published),
+            )}
+            aria-describedby={`${prefix}-publish-help${
+              fieldError("website_published")
+                ? ` ${prefix}-publish-error`
+                : ""
+            }`}
             onChange={(event) => {
               setPublished(event.target.checked);
               markEdited("website_published");
@@ -270,7 +306,26 @@ export function ModelEditForm({ model }: { model: Model }) {
           />
           Publish to the website
         </label>
-        <span className="field-hint">{MODEL_PUBLISH_HELP}</span>
+        <span className="field-hint" id={`${prefix}-publish-help`}>
+          {MODEL_PUBLISH_HELP}
+        </span>
+        {fieldError("website_published") ? (
+          <p
+            className="field-error"
+            id={`${prefix}-publish-error`}
+            role="alert"
+          >
+            {fieldError("website_published")}
+          </p>
+        ) : modelPublicationWarning(active === "true", published) ? (
+          <p
+            className="field-error"
+            id={`${prefix}-publish-error`}
+            role="alert"
+          >
+            {MODEL_PUBLICATION_ERROR}
+          </p>
+        ) : null}
         <div className="decision-actions">
           <button type="submit" className="btn btn-primary" disabled={pending}>
             {pending ? "Saving…" : "Save changes"}

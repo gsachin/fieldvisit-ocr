@@ -55,6 +55,8 @@ export async function createModelAction(
     brand,
     family,
     public_description: description,
+    active,
+    website_published: websitePublished,
   });
   if (Object.keys(errors).length > 0) {
     return { ...INITIAL_MODEL_FORM_STATE, fieldErrors: errors };
@@ -116,6 +118,8 @@ export async function updateModelAction(
     brand,
     family,
     public_description: description,
+    active,
+    website_published: websitePublished,
   });
   if (Object.keys(errors).length > 0) {
     return { ...INITIAL_MODEL_FORM_STATE, fieldErrors: errors };

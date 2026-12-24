@@ -13,6 +13,9 @@ export const MODEL_PUBLISH_HELP =
   "Saves the flag and description for the website catalogue; the public catalogue is not live yet.";
 export const MODEL_FAMILY_HELP =
   "Optional grouping shown in admin lists and pickers.";
+export const MODEL_DESCRIPTION_MAX = 2000;
+export const MODEL_PUBLICATION_ERROR =
+  "An inactive model cannot be published to the website. Unpublish it or keep it active.";
 
 export type ModelListTab = "all" | "active" | "inactive" | "published";
 
@@ -71,6 +74,34 @@ export function buildModelListHref(
   return query ? `/admin/models?${query}` : "/admin/models";
 }
 
+export function parseModelEditorId(raw: string | undefined): string {
+  const value = (raw ?? "").trim();
+  return /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : "";
+}
+
+/** Preserve list filters while opening/closing the single inline editor. */
+export function buildModelEditorHref(
+  filters: ModelListFilters,
+  editId: string | null,
+): string {
+  const base = buildModelListHref(filters);
+  if (!editId) return base;
+  const params = new URLSearchParams(base.split("?")[1] ?? "");
+  params.set("edit", editId);
+  return `/admin/models?${params.toString()}#model-${editId}`;
+}
+
+export function modelPublicationWarning(
+  active: boolean,
+  websitePublished: boolean,
+): string | null {
+  return !active && websitePublished ? MODEL_PUBLICATION_ERROR : null;
+}
+
+export function modelPublishedLabel(published: boolean): string {
+  return published ? "Published" : "Not published";
+}
+
 export type ModelFieldKey =
   | "product_code"
   | "name"
@@ -104,6 +135,8 @@ export function validateModelInput(input: {
   brand?: string;
   family?: string;
   public_description?: string;
+  active?: boolean;
+  website_published?: boolean;
 }): ModelFieldErrors {
   const errors: ModelFieldErrors = {};
   if (input.mode === "create") {
@@ -125,6 +158,12 @@ export function validateModelInput(input: {
   }
   if ((input.family ?? "").trim().length > 120) {
     errors.family = "Family must be 120 characters or fewer.";
+  }
+  if ((input.public_description ?? "").length > MODEL_DESCRIPTION_MAX) {
+    errors.public_description = `Public description must be ${MODEL_DESCRIPTION_MAX} characters or fewer.`;
+  }
+  if (input.active === false && input.website_published === true) {
+    errors.website_published = MODEL_PUBLICATION_ERROR;
   }
   return errors;
 }

@@ -14,6 +14,8 @@ class ServiceTypeOut(BaseModel):
     active: bool = True
     requires_approval: bool
     checklist: list[str] = Field(default_factory=list)
+    # G11/MDA-061: number of tickets referencing this service type.
+    ticket_count: int = 0
 
 
 class ServiceTypeCreate(BaseModel):
@@ -55,7 +57,7 @@ class ModelCreate(BaseModel):
     brand: str | None = Field(default=None, max_length=120)
     family: str | None = Field(default=None, max_length=120)
     active: bool = True
-    public_description: str | None = None
+    public_description: str | None = Field(default=None, max_length=2000)
     website_published: bool = False
 
 
@@ -68,7 +70,7 @@ class ModelUpdate(BaseModel):
     brand: str | None = Field(default=None, max_length=120)
     family: str | None = Field(default=None, max_length=120)
     active: bool | None = None
-    public_description: str | None = None
+    public_description: str | None = Field(default=None, max_length=2000)
     website_published: bool | None = None
 
 

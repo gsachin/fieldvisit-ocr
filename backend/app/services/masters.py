@@ -18,6 +18,7 @@ from app.db.models import (
     Role,
     ServiceType,
     Submission,
+    Ticket,
     User,
     UserRole,
 )
@@ -36,7 +37,9 @@ from app.services.pagination import decode_cursor, encode_cursor
 _NAMEPLATE_REVIEW_ROLES = {"master_data_admin", "system_admin"}
 
 
-def serialize_service_type(row: ServiceType) -> dict[str, Any]:
+def serialize_service_type(
+    row: ServiceType, *, ticket_count: int = 0
+) -> dict[str, Any]:
     return {
         "id": row.id,
         "code": row.code,
@@ -44,6 +47,7 @@ def serialize_service_type(row: ServiceType) -> dict[str, Any]:
         "active": row.active,
         "requires_approval": row.requires_approval,
         "checklist": list(row.checklist or []),
+        "ticket_count": int(ticket_count),
     }
 
 
@@ -54,7 +58,18 @@ def list_service_types(
     if not include_inactive:
         stmt = stmt.where(ServiceType.active.is_(True))
     rows = db.scalars(stmt).all()
-    return [serialize_service_type(row) for row in rows]
+    usage_counts: dict[uuid.UUID, int] = {}
+    if rows:
+        count_rows = db.execute(
+            select(Ticket.service_type_id, func.count(Ticket.id))
+            .where(Ticket.service_type_id.in_([row.id for row in rows]))
+            .group_by(Ticket.service_type_id)
+        ).all()
+        usage_counts = {service_type_id: int(count) for service_type_id, count in count_rows}
+    return [
+        serialize_service_type(row, ticket_count=usage_counts.get(row.id, 0))
+        for row in rows
+    ]
 
 
 def get_service_type(db: Session, service_type_id: uuid.UUID) -> ServiceType:
@@ -276,6 +291,24 @@ def list_models(
     return [serialize_model(db, row, counts) for row in rows]
 
 
+def _validate_model_publication(active: bool, website_published: bool) -> None:
+    """G11/MDA-043: an inactive model cannot remain published on the website."""
+    if not active and website_published:
+        raise validation_error(
+            "An inactive model cannot be published to the website.",
+            fields=[
+                {
+                    "field": "website_published",
+                    "message": (
+                        "Unpublish the model or keep it active before saving; "
+                        "inactive models cannot be published."
+                    ),
+                }
+            ],
+            allowed_actions=["unpublish_model", "reactivate_model"],
+        )
+
+
 def create_model(
     db: Session,
     payload: ModelCreate,
@@ -296,6 +329,7 @@ def create_model(
             allowed_actions=["search_models"],
         )
 
+    _validate_model_publication(payload.active, payload.website_published)
     row = EquipmentModel(
         product_code=product_code,
         name=payload.name.strip(),
@@ -347,10 +381,17 @@ def update_model(
         if field in data:
             value = (data[field] or "").strip()
             setattr(row, field, value or None)
+    effective_active = bool(data["active"]) if "active" in data else row.active
+    effective_published = (
+        bool(data["website_published"])
+        if "website_published" in data
+        else row.website_published
+    )
+    _validate_model_publication(effective_active, effective_published)
     if "active" in data:
-        row.active = bool(data["active"])
+        row.active = effective_active
     if "website_published" in data:
-        row.website_published = bool(data["website_published"])
+        row.website_published = effective_published
 
     audit.record(
         db,
