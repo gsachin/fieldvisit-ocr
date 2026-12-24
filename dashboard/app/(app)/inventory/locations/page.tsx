@@ -29,6 +29,8 @@ import {
 import type {
   Availability,
   AvailabilityList,
+  ReportEngineerOption,
+  ReportFilterOptions,
   StockLocation,
   StockLocationList,
 } from "@/domain/types";
@@ -74,18 +76,36 @@ export default async function InventoryLocationsPage({
 
   let locations: StockLocation[] = [];
   let availability: Availability[] = [];
+  let engineers: ReportEngineerOption[] = [];
+  let engineersError: string | null = null;
   let error: string | null = null;
   try {
     const viewQuery = view ? `&view=${encodeURIComponent(view)}` : "";
-    const [locationResponse, availabilityResponse] = await Promise.all([
-      apiGet<StockLocationList>("/v1/stock-locations?include_inactive=true", session.phone),
-      apiGet<AvailabilityList>(
-        `/v1/inventory/availability?limit=200${viewQuery}`,
-        session.phone,
-      ),
-    ]);
+    // MDA-001: /v1/reports/options is the approved role-safe active-user source
+    // for REPORT_VIEW_ROLES (which covers every INVENTORY_ROLES member) and
+    // returns only id/name/employee_code, never phone or email.
+    const [locationResponse, availabilityResponse, optionsResponse] =
+      await Promise.all([
+        apiGet<StockLocationList>(
+          "/v1/stock-locations?include_inactive=true",
+          session.phone,
+        ),
+        apiGet<AvailabilityList>(
+          `/v1/inventory/availability?limit=200${viewQuery}`,
+          session.phone,
+        ),
+        apiGet<ReportFilterOptions>("/v1/reports/options", session.phone).catch(
+          () => null,
+        ),
+      ]);
     locations = locationResponse.items;
     availability = availabilityResponse.items;
+    if (optionsResponse) {
+      engineers = optionsResponse.engineers;
+    } else {
+      engineersError =
+        "Active engineers could not be loaded. Stores and van locations can still be managed.";
+    }
   } catch (err) {
     error =
       err instanceof Error ? err.message : "The location master could not load.";
@@ -165,12 +185,17 @@ export default async function InventoryLocationsPage({
           {error}
         </div>
       ) : null}
+      {engineersError ? (
+        <div className="banner banner-error" role="alert">
+          {engineersError}
+        </div>
+      ) : null}
 
       <Panel
         title="Add a location"
         aside={<span className="panel-aside">Engineer needs a user; van needs a store</span>}
       >
-        <LocationCreateForm locations={locations} />
+        <LocationCreateForm locations={locations} engineers={engineers} />
       </Panel>
 
       <Panel
@@ -268,6 +293,7 @@ export default async function InventoryLocationsPage({
                     <LocationEditForm
                       location={location}
                       locations={locations}
+                      engineers={engineers}
                       action={updateLocationAction}
                     />
                   </details>

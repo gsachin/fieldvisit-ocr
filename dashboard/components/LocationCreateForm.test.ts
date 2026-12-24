@@ -33,6 +33,11 @@ const LOCATIONS = [
 ];
 
 const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const NEW_USER_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const ENGINEERS = [
+  { id: USER_ID, name: "Field User", employee_code: "EMP-01" },
+  { id: NEW_USER_ID, name: "Second Engineer", employee_code: null },
+];
 
 let container: HTMLDivElement;
 let root: Root;
@@ -57,7 +62,12 @@ function input(id: string): HTMLInputElement {
 
 async function renderForm() {
   await act(async () => {
-    root.render(createElement(LocationCreateForm, { locations: LOCATIONS }));
+    root.render(
+      createElement(LocationCreateForm, {
+        locations: LOCATIONS,
+        engineers: ENGINEERS,
+      }),
+    );
   });
 }
 
@@ -114,9 +124,14 @@ describe("LocationCreateForm", () => {
 
     await selectValue("location-kind", "engineer");
 
-    const user = container.querySelector<HTMLInputElement>("#location-user");
+    const user = container.querySelector<HTMLSelectElement>("#location-user");
+    expect(user?.tagName).toBe("SELECT");
     expect(user?.required).toBe(true);
-    expect(user?.getAttribute("placeholder")).toBe("Active user UUID");
+    const userOptions = Array.from(user?.querySelectorAll("option") ?? []);
+    expect(userOptions[0]?.textContent).toBe("Choose an active engineer");
+    expect(userOptions[1]?.textContent).toBe("Field User (EMP-01)");
+    expect(userOptions[1]?.value).toBe(USER_ID);
+    expect(userOptions[2]?.textContent).toBe("Second Engineer");
   });
 
   it("explains each kind's link field and removes code-vs-UUID confusion", async () => {
@@ -129,18 +144,18 @@ describe("LocationCreateForm", () => {
     expect(container.querySelector("#location-user")).toBeNull();
     expect(container.querySelector("#location-warehouse")).toBeNull();
 
-    // Engineer: labelled UUID field, hint names the accepted identifier.
+    // Engineer: selectable active engineers by name/employee code, no UUID typing.
     await selectValue("location-kind", "engineer");
     expect(container.querySelector("#location-kind-hint")).toBeNull();
-    const user = input("location-user");
-    expect(user.getAttribute("aria-describedby")).toContain("location-user-hint");
+    const user = container.querySelector<HTMLSelectElement>("#location-user");
+    expect(user?.tagName).toBe("SELECT");
+    expect(user?.getAttribute("aria-describedby")).toContain("location-user-hint");
     expect(container.querySelector("#location-user-hint")?.textContent).toBe(
       LOCATION_LINK_HELP.engineer,
     );
-    expect(LOCATION_LINK_HELP.engineer).toContain("UUID");
-    expect(LOCATION_LINK_HELP.engineer).toContain(
-      "a user code, name or phone is not accepted",
-    );
+    expect(LOCATION_LINK_HELP.engineer).toContain("active engineer");
+    expect(LOCATION_LINK_HELP.engineer).not.toContain("UUID");
+    expect(container.textContent).toContain("Field User (EMP-01)");
 
     // Van: warehouse is a select of active Stores by code · name (not typed ID).
     await selectValue("location-kind", "van");
@@ -169,28 +184,19 @@ describe("LocationCreateForm", () => {
 
     expect(actionMocks.createLocationAction).not.toHaveBeenCalled();
     expect(container.textContent).toContain("Choose the engineer's user ID.");
-    const user = input("location-user");
-    expect(user.getAttribute("aria-invalid")).toBe("true");
-    expect(user.getAttribute("aria-describedby")).toContain("location-user-error");
-    expect(user.getAttribute("aria-describedby")).toContain("location-user-hint");
+    const user = container.querySelector<HTMLSelectElement>("#location-user");
+    expect(user?.getAttribute("aria-invalid")).toBe("true");
+    expect(user?.getAttribute("aria-describedby")).toContain("location-user-error");
+    expect(user?.getAttribute("aria-describedby")).toContain("location-user-hint");
     expect(container.querySelector("#location-user-error")?.textContent).toBe(
       "Choose the engineer's user ID.",
     );
     expect(document.activeElement).toBe(user);
     expect(input("location-code").value).toBe("ENG-1");
     expect(input("location-name").value).toBe("Engineer Kit");
-
-    await typeInput("location-user", "bad-id");
-    await submitForm();
-
-    expect(actionMocks.createLocationAction).not.toHaveBeenCalled();
-    expect(container.querySelector("#location-user-error")?.textContent).toBe(
-      "Enter a valid UUID for the engineer user.",
-    );
-    expect(document.activeElement).toBe(user);
   });
 
-  it("shows server field errors inline beside the link, focuses it and keeps typed values", async () => {
+  it("shows server field errors inline beside the picker, focuses it and keeps selected values", async () => {
     actionMocks.createLocationAction.mockResolvedValue({
       error: null,
       code: "VALIDATION_FAILED",
@@ -200,7 +206,7 @@ describe("LocationCreateForm", () => {
     await typeInput("location-code", "ENG-2");
     await typeInput("location-name", "Engineer Kit 2");
     await selectValue("location-kind", "engineer");
-    await typeInput("location-user", USER_ID);
+    await selectValue("location-user", USER_ID);
 
     await submitForm();
     await flush();
@@ -213,26 +219,24 @@ describe("LocationCreateForm", () => {
     expect(formData.get("userId")).toBe(USER_ID);
     expect(formData.has("warehouseId")).toBe(false);
 
-    const user = input("location-user");
+    const user = container.querySelector<HTMLSelectElement>("#location-user");
     expect(container.querySelector("#location-user-error")?.textContent).toBe(
       "Choose an active user.",
     );
-    expect(user.getAttribute("aria-invalid")).toBe("true");
-    expect(user.getAttribute("aria-describedby")).toBe(
+    expect(user?.getAttribute("aria-invalid")).toBe("true");
+    expect(user?.getAttribute("aria-describedby")).toBe(
       "location-user-hint location-user-error",
     );
     expect(document.activeElement).toBe(user);
     expect(input("location-code").value).toBe("ENG-2");
     expect(input("location-name").value).toBe("Engineer Kit 2");
-    expect(input("location-user").value).toBe(USER_ID);
+    expect(user?.value).toBe(USER_ID);
 
-    // Editing the highlighted field clears the stale server error inline.
-    await typeInput("location-user", "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+    // Choosing another engineer clears the stale server error inline.
+    await selectValue("location-user", NEW_USER_ID);
     expect(container.querySelector("#location-user-error")).toBeNull();
-    expect(input("location-user").getAttribute("aria-invalid")).toBe("false");
-    expect(input("location-user").value).toBe(
-      "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
-    );
+    expect(user?.getAttribute("aria-invalid")).toBe("false");
+    expect(user?.value).toBe(NEW_USER_ID);
   });
 
   it("keeps van kind, warehouse selection and typed values across local and backend failures", async () => {
@@ -295,7 +299,7 @@ describe("LocationCreateForm", () => {
     await typeInput("location-code", "ENG-7");
     await typeInput("location-name", "Engineer Kit 7");
     await selectValue("location-kind", "engineer");
-    await typeInput("location-user", USER_ID);
+    await selectValue("location-user", USER_ID);
 
     await submitForm();
     await flush();
@@ -306,7 +310,9 @@ describe("LocationCreateForm", () => {
     expect(
       container.querySelector<HTMLSelectElement>("#location-kind")?.value,
     ).toBe("engineer");
-    expect(input("location-user").value).toBe(USER_ID);
+    expect(
+      container.querySelector<HTMLSelectElement>("#location-user")?.value,
+    ).toBe(USER_ID);
     expect(input("location-code").getAttribute("aria-invalid")).toBe("true");
     expect(container.querySelector("#location-code-error")?.textContent).toBe(
       "A stock location with this code already exists.",

@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { createLocationAction } from "@/app/(app)/inventory/locations/actions";
-import type { StockLocation } from "@/domain/types";
+import type { ReportEngineerOption, StockLocation } from "@/domain/types";
 import {
   EMPTY_LOCATION_FORM_VALUES,
   INITIAL_LOCATION_FORM_STATE,
@@ -34,7 +34,13 @@ function focusLocationField(key: VisibleFieldKey) {
   document.getElementById(LOCATION_FIELD_IDS[key])?.focus();
 }
 
-export function LocationCreateForm({ locations }: { locations: StockLocation[] }) {
+export function LocationCreateForm({
+  locations,
+  engineers,
+}: {
+  locations: StockLocation[];
+  engineers: ReportEngineerOption[];
+}) {
   const [state, formAction, pending] = useActionState<
     LocationFormState,
     FormData
@@ -217,12 +223,11 @@ export function LocationCreateForm({ locations }: { locations: StockLocation[] }
 
         {values.kind === "engineer" ? (
           <div className="field">
-            <label htmlFor="location-user">Engineer user UUID <span aria-hidden="true">*</span></label>
-            <input
+            <label htmlFor="location-user">Engineer <span aria-hidden="true">*</span></label>
+            <select
               id="location-user"
               name="userId"
               required
-              pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
               value={values.userId}
               disabled={pending}
               aria-invalid={Boolean(userError)}
@@ -231,9 +236,17 @@ export function LocationCreateForm({ locations }: { locations: StockLocation[] }
                   ? `location-user-hint ${locationFieldErrorId("userId")}`
                   : "location-user-hint"
               }
-              placeholder="Active user UUID"
               onChange={(event) => updateField("userId", event.target.value)}
-            />
+            >
+              <option value="">Choose an active engineer</option>
+              {engineers.map((engineer) => (
+                <option key={engineer.id} value={engineer.id}>
+                  {engineer.employee_code
+                    ? `${engineer.name} (${engineer.employee_code})`
+                    : engineer.name}
+                </option>
+              ))}
+            </select>
             <span className="field-hint" id="location-user-hint">
               {LOCATION_LINK_HELP.engineer}
             </span>

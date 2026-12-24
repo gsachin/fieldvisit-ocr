@@ -21,6 +21,11 @@ const VAN_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const ENGINEER_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const NEW_USER_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const INACTIVE_USER_ID = "99999999-9999-4999-8999-999999999999";
+const ENGINEERS = [
+  { id: USER_ID, name: "Field User", employee_code: "EMP-01" },
+  { id: NEW_USER_ID, name: "Second Engineer", employee_code: null },
+];
 
 const STORE: StockLocation = {
   id: STORE_ID,
@@ -98,6 +103,7 @@ async function renderForm(location: StockLocation) {
         key: location.id,
         location,
         locations: LOCATIONS,
+        engineers: ENGINEERS,
         action: action as unknown as (
           state: LocationFormState,
           formData: FormData,
@@ -152,14 +158,22 @@ describe("LocationEditForm", () => {
       "Location code ENG-1 cannot be changed.",
     );
     expect(input(`location-edit-${ENGINEER_ID}-name`).value).toBe("Engineer Kit");
-    const user = input(`location-edit-${ENGINEER_ID}-user`);
+    const user = select(`location-edit-${ENGINEER_ID}-user`);
     expect(user.value).toBe(USER_ID);
     expect(user.required).toBe(true);
-    expect(user.placeholder).toBe("Active user UUID");
+    const userOptions = Array.from(user.querySelectorAll("option"));
+    expect(userOptions[0]?.textContent).toBe("Choose an active engineer");
+    expect(userOptions[1]?.textContent).toBe("Field User (EMP-01)");
+    expect(userOptions[1]?.value).toBe(USER_ID);
+    expect(userOptions[2]?.textContent).toBe("Second Engineer");
+    expect(userOptions.some((option) => option.value === INACTIVE_USER_ID)).toBe(
+      false,
+    );
     const userHint = container.querySelector(
       `#location-edit-${ENGINEER_ID}-user-hint`,
     )?.textContent;
     expect(userHint).toContain(LOCATION_LINK_HELP.engineer);
+    expect(userHint).not.toContain("UUID");
     expect(userHint).toContain("Current link: Field User.");
     expect(container.querySelector(`#location-edit-${ENGINEER_ID}-warehouse`)).toBeNull();
 
@@ -195,7 +209,7 @@ describe("LocationEditForm", () => {
     await renderForm(STORE);
 
     await selectValue(`location-edit-${STORE_ID}-kind`, "engineer");
-    const user = input(`location-edit-${STORE_ID}-user`);
+    const user = select(`location-edit-${STORE_ID}-user`);
     expect(user.required).toBe(true);
     expect(container.querySelector(`#location-edit-${STORE_ID}-warehouse`)).toBeNull();
 
@@ -204,7 +218,7 @@ describe("LocationEditForm", () => {
     expect(container.querySelector(`#location-edit-${STORE_ID}-user`)).toBeNull();
 
     await selectValue(`location-edit-${STORE_ID}-kind`, "engineer");
-    await typeInput(`location-edit-${STORE_ID}-user`, NEW_USER_ID);
+    await selectValue(`location-edit-${STORE_ID}-user`, NEW_USER_ID);
     await submitForm();
     await flush();
 
@@ -221,12 +235,12 @@ describe("LocationEditForm", () => {
   it("shows inline field errors, focuses the invalid field and preserves values", async () => {
     await renderForm(ENGINEER);
     await typeInput(`location-edit-${ENGINEER_ID}-name`, "Engineer Kit Renamed");
-    await typeInput(`location-edit-${ENGINEER_ID}-user`, "");
+    await selectValue(`location-edit-${ENGINEER_ID}-user`, "");
 
     await submitForm();
 
     expect(action).not.toHaveBeenCalled();
-    const user = input(`location-edit-${ENGINEER_ID}-user`);
+    const user = select(`location-edit-${ENGINEER_ID}-user`);
     expect(container.querySelector(`#location-edit-${ENGINEER_ID}-user-error`)?.textContent).toBe(
       "Choose the engineer's user ID.",
     );
@@ -237,12 +251,6 @@ describe("LocationEditForm", () => {
     expect(document.activeElement).toBe(user);
     expect(input(`location-edit-${ENGINEER_ID}-name`).value).toBe(
       "Engineer Kit Renamed",
-    );
-
-    await typeInput(`location-edit-${ENGINEER_ID}-user`, "bad");
-    await submitForm();
-    expect(container.querySelector(`#location-edit-${ENGINEER_ID}-user-error`)?.textContent).toBe(
-      "Enter a valid UUID for the engineer user.",
     );
 
     await selectValue(`location-edit-${ENGINEER_ID}-kind`, "van");
@@ -256,6 +264,24 @@ describe("LocationEditForm", () => {
     expect(input(`location-edit-${ENGINEER_ID}-name`).value).toBe(
       "Engineer Kit Renamed",
     );
+  });
+
+  it("keeps the current linked engineer selectable when inactive or missing from active options", async () => {
+    await renderForm({
+      ...ENGINEER,
+      user_id: INACTIVE_USER_ID,
+      user_name: "Former Engineer",
+    });
+    const user = select(`location-edit-${ENGINEER_ID}-user`);
+    expect(user.value).toBe(INACTIVE_USER_ID);
+    const options = Array.from(user.querySelectorAll("option"));
+    const current = options.find((option) => option.value === INACTIVE_USER_ID);
+    expect(current?.textContent).toContain("Former Engineer");
+    expect(current?.textContent).toContain("(inactive or unavailable)");
+    const hint = container.querySelector(
+      `#location-edit-${ENGINEER_ID}-user-hint`,
+    )?.textContent;
+    expect(hint).toContain("Current link: Former Engineer.");
   });
 
   it("maps server field errors inline beside the link and preserves edited values", async () => {

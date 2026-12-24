@@ -44,6 +44,14 @@ const STORE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const VAN_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const ENGINEER_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const ENGINEERS = [
+  { id: USER_ID, name: "Field User", employee_code: "EMP-01" },
+  {
+    id: "12121212-1212-4121-8121-121212121212",
+    name: "Second Engineer",
+    employee_code: null,
+  },
+];
 
 const INACTIVE_KIT = {
   id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
@@ -105,6 +113,15 @@ beforeEach(() => {
   mocks.apiGet.mockImplementation(async (path: string) => {
     if (path.startsWith("/v1/stock-locations")) return { items: LOCATIONS };
     if (path.startsWith("/v1/inventory/availability")) return { items: [] };
+    if (path === "/v1/reports/options") {
+      return {
+        centres: [],
+        engineers: ENGINEERS,
+        materials: [],
+        models: [],
+        service_types: [],
+      };
+    }
     throw new Error(`unexpected API path ${path}`);
   });
   container = document.createElement("div");
@@ -120,10 +137,21 @@ afterEach(async () => {
 async function renderPage(
   searchParams: Record<string, string | string[]> = {},
   locations = LOCATIONS,
+  engineers: typeof ENGINEERS | null = ENGINEERS,
 ) {
   mocks.apiGet.mockImplementation(async (path: string) => {
     if (path.startsWith("/v1/stock-locations")) return { items: locations };
     if (path.startsWith("/v1/inventory/availability")) return { items: [] };
+    if (path === "/v1/reports/options") {
+      if (engineers === null) throw new Error("options unavailable");
+      return {
+        centres: [],
+        engineers,
+        materials: [],
+        models: [],
+        service_types: [],
+      };
+    }
     throw new Error(`unexpected API path ${path}`);
   });
   const element = (await InventoryLocationsPage({
@@ -178,20 +206,60 @@ describe("InventoryLocationsPage link guidance", () => {
     expect(storeCells[4]).toBe("—");
   });
 
-  it("explains the Engineer user UUID and Van Stores picker on edit forms", async () => {
+  it("keeps locations usable and warns when active engineer options fail", async () => {
+    await renderPage({}, LOCATIONS, null);
+    expect(tableRows()).toHaveLength(3);
+    expect(container.textContent).toContain(
+      "Active engineers could not be loaded.",
+    );
+    expect(container.textContent).toContain("Central Store");
+  });
+
+  it("offers active engineer and Stores pickers instead of UUID entry", async () => {
     await renderPage();
+
+    const createKind = container.querySelector<HTMLSelectElement>(
+      "#location-kind",
+    );
+    if (!createKind) throw new Error("missing create kind select");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLSelectElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(createKind, "engineer");
+      createKind.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const createUser = container.querySelector<HTMLSelectElement>(
+      "#location-user",
+    );
+    expect(createUser?.tagName).toBe("SELECT");
+    const createOptions = Array.from(
+      createUser?.querySelectorAll("option") ?? [],
+    );
+    expect(createOptions[0]?.textContent).toBe("Choose an active engineer");
+    expect(createOptions[1]?.textContent).toBe("Field User (EMP-01)");
+    expect(createOptions[2]?.textContent).toBe("Second Engineer");
+    expect(container.querySelector("#location-user-hint")?.textContent).toBe(
+      LOCATION_LINK_HELP.engineer,
+    );
 
     const engineerLabel = container.querySelector(
       `label[for="location-edit-${ENGINEER_ID}-user"]`,
     );
-    expect(engineerLabel?.textContent).toContain("Engineer user UUID");
-    const engineerInput = container.querySelector<HTMLInputElement>(
+    expect(engineerLabel?.textContent).toContain("Engineer");
+    const engineerSelect = container.querySelector<HTMLSelectElement>(
       `#location-edit-${ENGINEER_ID}-user`,
     );
-    expect(engineerInput?.placeholder).toBe("Active user UUID");
-    expect(engineerInput?.getAttribute("aria-describedby")).toBe(
+    expect(engineerSelect?.tagName).toBe("SELECT");
+    expect(engineerSelect?.value).toBe(USER_ID);
+    expect(engineerSelect?.getAttribute("aria-describedby")).toBe(
       `location-edit-${ENGINEER_ID}-user-hint`,
     );
+    expect(
+      Array.from(engineerSelect?.querySelectorAll("option") ?? [])[1]
+        ?.textContent,
+    ).toBe("Field User (EMP-01)");
     expect(
       container.querySelector(`#location-edit-${ENGINEER_ID}-user-hint`)
         ?.textContent,

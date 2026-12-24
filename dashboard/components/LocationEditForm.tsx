@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 
-import type { StockLocation } from "@/domain/types";
+import type { ReportEngineerOption, StockLocation } from "@/domain/types";
 import {
   INITIAL_LOCATION_FORM_STATE,
   LOCATION_LINK_HELP,
@@ -44,16 +44,19 @@ function focusEditField(locationId: string, key: VisibleFieldKey) {
 
 /**
  * G07 / MDA-012: per-row edit form with kind-dependent customisation
- * (Store: no link; Van: active Stores picker; Engineer: required user UUID),
+ * (Store: no link; Van: active Stores picker; Engineer: active engineer
+ * picker with an explicit fallback for a currently linked inactive user),
  * inline field errors, focused first invalid field and preserved values.
  */
 export function LocationEditForm({
   location,
   locations,
+  engineers,
   action,
 }: {
   location: StockLocation;
   locations: StockLocation[];
+  engineers: ReportEngineerOption[];
   action: (
     previousState: LocationFormState,
     formData: FormData,
@@ -76,6 +79,11 @@ export function LocationEditForm({
   const stores = locations.filter(
     (candidate) => candidate.active && candidate.kind === "stores",
   );
+  const currentEngineerInOptions = engineers.some(
+    (engineer) => engineer.id === location.user_id,
+  );
+  const showInactiveCurrentEngineer =
+    Boolean(location.user_id) && !currentEngineerInOptions;
 
   const fieldError = (key: LocationFieldKey): string | undefined =>
     localErrors[key] ?? (cleared[key] ? undefined : state.fieldErrors[key]);
@@ -252,13 +260,12 @@ export function LocationEditForm({
       {values.kind === "engineer" ? (
         <div className="field">
           <label htmlFor={editFieldId(location.id, "userId")}>
-            Engineer user UUID <span aria-hidden="true">*</span>
+            Engineer <span aria-hidden="true">*</span>
           </label>
-          <input
+          <select
             id={editFieldId(location.id, "userId")}
             name="userId"
             required
-            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
             value={values.userId}
             disabled={pending}
             aria-invalid={Boolean(userError)}
@@ -267,9 +274,23 @@ export function LocationEditForm({
                 ? `${editFieldId(location.id, "userId")}-hint ${editFieldId(location.id, "userId")}-error`
                 : `${editFieldId(location.id, "userId")}-hint`
             }
-            placeholder="Active user UUID"
             onChange={(event) => updateField("userId", event.target.value)}
-          />
+          >
+            <option value="">Choose an active engineer</option>
+            {showInactiveCurrentEngineer ? (
+              <option value={location.user_id ?? ""}>
+                {currentUserLabel || "Current engineer"} (inactive or
+                unavailable)
+              </option>
+            ) : null}
+            {engineers.map((engineer) => (
+              <option key={engineer.id} value={engineer.id}>
+                {engineer.employee_code
+                  ? `${engineer.name} (${engineer.employee_code})`
+                  : engineer.name}
+              </option>
+            ))}
+          </select>
           <span
             className="field-hint"
             id={`${editFieldId(location.id, "userId")}-hint`}

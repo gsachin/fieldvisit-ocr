@@ -98,14 +98,14 @@ export const LINK_MESSAGES = {
 
 /**
  * G07 / MDA-005: per-Kind link guidance. Codes such as ND-STORE are not
- * location IDs: vans pick an active Stores location by code and name; the
- * engineer field accepts only the engineer's user UUID (there is no active
- * user picker API yet, see MDA-001). Stores locations need no link.
+ * location IDs: vans pick an active Stores location by code and name and
+ * engineers pick an active user by name or employee code (MDA-001). Stores
+ * locations need no link.
  */
 export const LOCATION_LINK_HELP = {
   stores: "Stores need no user or warehouse link.",
   engineer:
-    "Enter the active engineer's user UUID; a user code, name or phone is not accepted.",
+    "Choose an active engineer by name or employee code from the list.",
   van: "Choose an active Stores location by code and name from the list; do not type a location code such as ND-STORE.",
 } as const;
 
