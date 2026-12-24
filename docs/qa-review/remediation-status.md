@@ -1,21 +1,21 @@
 # QA 564-bug remediation status
 
 **Generated:** 2026-12-24  
-**Baseline:** branch `manual-qa-fix`, HEAD `297fbc6` (Batch 18 / G10 equipment-review P1)  
+**Baseline:** branch `manual-qa-fix`, HEAD `40b7c17` (Batch 19 / G04 stock-transfers P1)  
 **Sources:** synced QA review workbook (`QA_564_bug_TODO_review.dev-review.xlsx`), latest-per-ID verdicts in `review_results.jsonl`, and implementation evidence in `remediation-progress.md`.
 
 ## Summary
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 166 | P0 bug fixed and committed in a remediation batch (commit below). |
+| Fixed | 176 | P0 bug fixed and committed in a remediation batch (commit below). |
 | Fixed by shared root | 23 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
 | Partly fixed | 17 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
 | Open — P0 planned | 0 | QA P0 confirmed but not started yet. |
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
-| Open — P1 backlog | 48 | Confirmed/partly confirmed P1; not started in current waves. |
+| Open — P1 backlog | 38 | Confirmed/partly confirmed P1; not started in current waves. |
 | Open — P2 backlog | 167 | Confirmed/partly confirmed P2; not started in current waves. |
 | Open — P3 backlog | 30 | Confirmed/partly confirmed P3; not started in current waves. |
 | Open — verification backlog | 19 | Verification-row follow-up (Verification priority) confirmed/partly confirmed; not started. |
@@ -44,35 +44,45 @@
 | 16 | `43627cc` | G12 commercial P1 batch | MDA-107, MDA-114, MDA-115, MDA-123, MDA-124, MDA-125, MDA-126, MDA-127, MDA-128, MDA-129, RM-023, RM-026, RM-027, RM-028, RM-033, RM-034, RM-040, RM-041, RM-042, RM-045 |
 | 17 | `bc6994e` | G13 reports P1 batch | IU-122, IU-124, MDA-277, MDA-279, MDA-281, RM-065, RM-067, RM-068, RM-075, RM-076, RM-078, RM-079, RM-081, RM-082, RM-083, RM-084 |
 | 18 | `297fbc6` | G10 equipment-review P1 batch | MDA-020, MDA-021, MDA-022, MDA-023, MDA-026, MDA-027, MDA-293, MDA-295, MDA-296, MDA-303 |
+| 19 | `40b7c17` | G04 stock-transfers P1 batch | IU-012, IU-013, IU-018, IU-021, IU-036, IU-038, IU-042, IU-044, IU-050, MDA-191 |
 
 ## Priority breakdown
 
 | Priority | Total | Fixed | Fixed by shared root | Partly fixed | Implemented – PG run pending | Open — P0 planned | Decision gate — P0 | Decision needed — parked | Open — P1 backlog | Open — P2 backlog | Open — P3 backlog | Open — verification backlog | Closed — not a bug |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 74 | 67 | 0 | 0 | 2 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| P1 | 153 | 79 | 9 | 12 | 0 | 0 | 0 | 5 | 48 | 0 | 0 | 0 | 0 |
+| P1 | 153 | 89 | 9 | 12 | 0 | 0 | 0 | 5 | 38 | 0 | 0 | 0 | 0 |
 | P2 | 213 | 17 | 11 | 4 | 0 | 0 | 0 | 12 | 0 | 167 | 0 | 0 | 2 |
 | P3 | 38 | 3 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 30 | 0 | 1 |
 | V | 45 | 0 | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 18 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | **166** | **23** | **17** | **2** | **0** | **5** | **61** | **48** | **167** | **30** | **19** | **26** |
+| **Total** | **564** | **176** | **23** | **17** | **2** | **0** | **5** | **61** | **38** | **167** | **30** | **19** | **26** |
 
 ## All issues by status
 
 Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (166)
+### Fixed (176)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
 | IU-003 | 4 | P0 | G07 | `g07-build-inventory` | Failed data loads shown as empty | Per-fetch failure states with explicit error/retry banners; failed sections suppress false empty states and stock-entry actions (including header Record stock movement), while loaded rows stay visible; location/centre option lookup failures warn (Batch 10). | Batch 10 `8c9d2f8` |
+| IU-012 | 13 | P1 | G04 | `g04-build-records` | Transfer grid wraps columns | Dedicated transfer list (7-col) and detail Lines (6-col) grids already applied in Batch 4; Batch 19 page tests assert header span count equals every row cell count and aligned data labels. | Batch 19 `40b7c17` |
+| IU-013 | 14 | P1 | G04 | `g01-build-shell` | Transfer mobile overflow and unlabeled cards | Mobile data-label cards (Batch 4) and shared shell nav wrapping at <=860px (Batch 17) verified with page label assertions; visual 390/768/1024px scrollWidth measurement remains pending an authenticated browser. | Batch 19 `40b7c17` |
 | IU-015 | 16 | P0 | G04 | `g04-build-wizard` | Misleading stock preview | Typed Short by N shortfall; dispatch blocked while short; server remains authoritative. | Batch 4 `9c4eba4` |
+| IU-018 | 19 | P1 | G04 | `g04-build-records` | Totals mix units | Per-unit grouping already prevents mixed pcs/box totals in list, detail and dispatch summary (Batch 4 formatUnitQuantities); page tests verify 1 box · 2 pcs / transit per unit and no cross-unit units total. | Batch 19 `40b7c17` |
+| IU-021 | 22 | P1 | G04 | `g04-build-records` | Cancelled line shows ambiguous "In" | Cancelled transfer Lines label the compensating source return ledger link Return to source instead of ambiguous In (received keeps Out/In); runbook RT-DASH-STK-06 updated and cancelled-detail test added. | Batch 19 `40b7c17` |
 | IU-023 | 24 | P0 | G04 | `g04-build-wizard` | Preview clamps and hides | Shared shortfall/preview fix. | Batch 4 `9c4eba4` |
 | IU-028 | 29 | P0 | G04 | `g04-build-wizard` | Recommendation: layout and preview first | Dedicated transfer list/Lines grids, data labels, per-unit totals; 390px browser measurement still pending. | Batch 4 `9c4eba4` |
 | IU-035 | 36 | P0 | G04 | `g04-build-wizard` | Preview/summary misleading incl. condition | Condition-aware preview + expanded per-line dispatch summary; QA-104 fixture still unavailable. | Batch 4 `9c4eba4` |
+| IU-036 | 37 | P1 | G04 | `g04-build-wizard` | Validation and stale error state | Transfer form uses noValidate with no native required/minLength bubbles; inline validation + error summary, line-index errors remap on remove (remapTransferLineErrors), failed-scan/availability warnings clear on add/edit and server state/field errors clear on edit; tests. | Batch 19 `40b7c17` |
+| IU-038 | 39 | P1 | G04 | `g04-build-wizard` | Confirm dialog not pending-aware | Confirm dispatch dialog stays open with Confirm/Cancel disabled and Dispatching until the useActionState request resolves; synchronous submitting ref + stable idempotency key prevent double-click duplicate transfers; error closes dialog and shows inline state; tests. | Batch 19 `40b7c17` |
 | IU-040 | 41 | P0 | G04 | `g04-build-integrity` | Condition bucket stock corruption | Per-condition bucket validation under locks; plus transfer bucket delta guard. | Batch 1 `f148af9` |
 | IU-041 | 42 | P0 | G04 | `g04-build-wizard` | Preview hides shortage/missing row | Condition-aware selected-location preview; missing rows treated as 0. | Batch 4 `9c4eba4` |
+| IU-042 | 43 | P1 | G04 | `g04-build-wizard` | Server fields/allowed_actions unmapped | Backend fields[] and allowed_actions mapped into normalized inline errors and resolution links/focus actions (reduce quantity, opening stock, adjustment, locations, serials, view/cancel transfer, create adjustment) across wizard, cancel form and detail error redirect; search/availability actions map API errors; tests. | Batch 19 `40b7c17` |
+| IU-044 | 45 | P1 | G04 | `g04-build-wizard` | Wizard state bugs | Silent Add-line first-material insertion removed (lines added only via search/scan selection); removing a line remaps remaining inline errors; failed-scan warnings and stale server state.error/allowed actions clear on edit/add; unit/component tests for each. | Batch 19 `40b7c17` |
 | IU-048 | 49 | P0 | G04 | `g04-build-integrity` | Recommendation: stock math and preview | Backend condition-bucket enforcement (Batch 1) + condition-aware transfer preview/blocking (Batch 4). | Batch 1 `f148af9` |
+| IU-050 | 51 | P1 | G04 | `g04-build-wizard` | Recommendation: action/error feedback | Pending-aware confirm dialog retained until resolution, sticky tablet action bar CSS <=1024px, focusable error summary with field-focus links/scroll-to-summary, server fields + allowed_actions mapped to inline messages/links and errors cleared on edit; tests. | Batch 19 `40b7c17` |
 | IU-055 | 56 | P0 | G05 | `g05-build-form` | Receipt preview uses wrong location | Receipt preview resolves selected location only; no fallback. | Batch 3 `587f21c` |
 | IU-059 | 60 | P0 | G05 | `g05-build-form` | Gap: preview bug | Shared selected-location preview fix. | Batch 3 `587f21c` |
 | IU-101 | 102 | P1 | G06 | `g06-build-lifecycle` | New count preselects a location | Explicit location required (no first-location preselect); category not preset; review confirmation before start; tests added. | Batch 12 `cd423d7` |
@@ -151,6 +161,7 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-181 | 325 | P0 | G05 | `g05-build-form` | Priority list: select by ID | Shared material cursor paging + truncation hints. | Batch 3 `587f21c` |
 | MDA-182 | 326 | P0 | G05 | `g05-build-form` | Priority list: preview selected location | Shared selected-location preview fix. | Batch 3 `587f21c` |
 | MDA-183 | 327 | P0 | G05 | `g05-build-form` | Priority list: persist draft | Shared draft-preserving picker links. | Batch 3 `587f21c` |
+| MDA-191 | 335 | P1 | G04 | `g04-build-wizard` | Complete searchable material picker | New-transfer page loads active locations only (no 200-material/500-availability cap); wizard uses server-backed searchTransferMaterialsAction (/v1/materials?q=&limit=50 across code/name/part number/barcode) plus per-material loadTransferMaterialAvailabilityAction so any active material beyond the first page is selectable with loading/error/retry preview; actions/component tests. | Batch 19 `40b7c17` |
 | MDA-192 | 336 | P0 | G04 | `g04-build-wizard` | Block insufficient stock | Shared transfer preview/shortfall fix. | Batch 4 `9c4eba4` |
 | MDA-202 | 346 | P3 | G06 | `g06-build-lifecycle` | Walkthrough: list terminology | Cycle-count list page glossary explains variance adjustments, second-user approval, blind vs visible expected and adjustments column. | Batch 12 `cd423d7` |
 | MDA-203 | 347 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: empty list | Filtered empty shows No cycle counts match these filters with Clear filters + New count CTAs; unfiltered empty has New count CTA. | Batch 12 `cd423d7` |
@@ -365,21 +376,12 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-080 | 549 | D | G13 | Decision needed | `d-rm-080` | P1 plan: date presets | Awaiting PO/security/product decision; no code change started. |
 | RM-085 | 554 | D | G13 | Decision needed | `d-rm-085` | P2 plan: complete reporting scope + acceptance checks | Awaiting PO/security/product decision; no code change started. |
 
-### Open — P1 backlog (48)
+### Open — P1 backlog (38)
 
 | Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
 |---|---:|---|---|---|---|---|---|
 | IU-005 | 6 | P1 | G07 | Partly confirmed | `g07-build-inventory` | Ledger timezone mismatch | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-007 | 8 | P1 | G07 | Partly confirmed | `g07-build-inventory` | No second approver escalation | Decision-pending: existing warning names required role; contact link/name and sole-admin escalation recipient need DEC-08/second-approver assignment policy. |
-| IU-012 | 13 | P1 | G04 | Confirmed | `g04-build-records` | Transfer grid wraps columns | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-013 | 14 | P1 | G04 | Partly confirmed | `g01-build-shell` | Transfer mobile overflow and unlabeled cards | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-018 | 19 | P1 | G04 | Partly confirmed | `g04-build-records` | Totals mix units | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-021 | 22 | P1 | G04 | Partly confirmed | `g04-build-records` | Cancelled line shows ambiguous "In" | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-036 | 37 | P1 | G04 | Partly confirmed | `g04-build-wizard` | Validation and stale error state | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-038 | 39 | P1 | G04 | Confirmed | `g04-build-wizard` | Confirm dialog not pending-aware | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-042 | 43 | P1 | G04 | Confirmed | `g04-build-wizard` | Server fields/allowed_actions unmapped | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-044 | 45 | P1 | G04 | Confirmed | `g04-build-wizard` | Wizard state bugs | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-050 | 51 | P1 | G04 | Confirmed | `g04-build-wizard` | Recommendation: action/error feedback | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-056 | 57 | P1 | G05 | Partly confirmed | `g05-build-history` | Receipt tables and mobile | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-071 | 72 | P1 | G05 | Confirmed | `g05-build-history` | Mobile receipt list labels | Confirmed/partly confirmed; not started in current remediation waves. |
 | IU-099 | 100 | P1 | G06 | Confirmed | `g01-build-shell` | Cycle-count mobile overflow | Confirmed/partly confirmed; not started in current remediation waves. |
@@ -406,7 +408,6 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | MDA-177 | 321 | P1 | G05 | Confirmed | `g05-build-integrity` | Trusted ?error=/?saved= state | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-186 | 330 | P1 | G05 | Confirmed | `g05-build-history` | Priority list: search, filter, pager, dates | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-187 | 331 | P1 | G05 | Confirmed | `g05-build-history` | Priority list: receipt detail and correction | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-191 | 335 | P1 | G04 | Confirmed | `g04-build-wizard` | Complete searchable material picker | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-255 | 399 | P1 | G08 | Partly confirmed | `g01-build-shell` | Centre narrow layout | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-256 | 400 | P1 | G08 | Confirmed | `g08-build-workflow` | Centre detail next steps | Confirmed/partly confirmed; not started in current remediation waves. |
 | MDA-257 | 401 | P1 | G08 | Confirmed | `g08-build-directory` | Verification labels | Confirmed/partly confirmed; not started in current remediation waves. |
