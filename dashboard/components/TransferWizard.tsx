@@ -46,6 +46,71 @@ interface WizardLine {
   serials: string;
 }
 
+function locationOptionLabel(location: StockLocation): string {
+  return `${location.code} · ${location.name} (${location.kind})${
+    location.user_name ? ` · engineer ${location.user_name}` : ""
+  }${
+    location.warehouse_location_name || location.warehouse_location_code
+      ? ` · warehouse ${
+          location.warehouse_location_name ??
+          location.warehouse_location_code
+        }`
+      : ""
+  }`;
+}
+
+function locationMatchesSearch(location: StockLocation, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return [
+    location.code,
+    location.name,
+    location.kind,
+    location.user_name,
+    location.warehouse_location_name,
+    location.warehouse_location_code,
+  ]
+    .filter(Boolean)
+    .some((value) => String(value).toLowerCase().includes(needle));
+}
+
+function locationPickerOptions(
+  locations: StockLocation[],
+  query: string,
+  selectedId: string,
+): { matched: StockLocation[]; visible: StockLocation[] } {
+  const matched = locations.filter((location) =>
+    locationMatchesSearch(location, query),
+  );
+  if (
+    selectedId &&
+    !matched.some((location) => location.id === selectedId)
+  ) {
+    const selected = locations.find((location) => location.id === selectedId);
+    if (selected) return { matched, visible: [selected, ...matched] };
+  }
+  return { matched, visible: matched };
+}
+
+function locationSearchStatus(
+  total: number,
+  matched: number,
+  query: string,
+  label: "source" | "destination",
+  hasSelected: boolean,
+): string {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return `Showing all ${total} ${label} locations.`;
+  }
+  if (matched === 0) {
+    return `No locations match "${trimmed}".${
+      hasSelected ? " Selected location kept." : ""
+    }`;
+  }
+  return `Showing ${matched} of ${total} ${label} locations.`;
+}
+
 export function TransferWizard({
   locations,
   previewAsOf,
@@ -74,6 +139,8 @@ export function TransferWizard({
     Record<string, string>
   >({});
   const [materialQuery, setMaterialQuery] = useState("");
+  const [sourceLocationQuery, setSourceLocationQuery] = useState("");
+  const [destinationLocationQuery, setDestinationLocationQuery] = useState("");
   const [materialResults, setMaterialResults] = useState<
     MaterialMaster[] | null
   >(null);
@@ -112,6 +179,16 @@ export function TransferWizard({
   const sourceLocation = locations.find((location) => location.id === sourceId);
   const destinationLocation = locations.find(
     (location) => location.id === destinationId,
+  );
+  const sourceLocationPicker = locationPickerOptions(
+    locations,
+    sourceLocationQuery,
+    sourceId,
+  );
+  const destinationLocationPicker = locationPickerOptions(
+    locations,
+    destinationLocationQuery,
+    destinationId,
   );
   const generalError = serverDismissed ? null : state.error;
   const allowedActions = serverDismissed ? [] : state.allowedActions;
@@ -500,20 +577,36 @@ export function TransferWizard({
               }
             >
               <option value="">Choose active source</option>
-              {locations.map((location) => (
+              {sourceLocationPicker.visible.map((location) => (
                 <option key={location.id} value={location.id}>
-                  {location.code} · {location.name} ({location.kind})
-                  {location.user_name ? ` · engineer ${location.user_name}` : ""}
-                  {location.warehouse_location_name ||
-                  location.warehouse_location_code
-                    ? ` · warehouse ${
-                        location.warehouse_location_name ??
-                        location.warehouse_location_code
-                      }`
-                    : ""}
+                  {locationOptionLabel(location)}
                 </option>
               ))}
             </select>
+            <input
+              id="transfer-source-search"
+              type="search"
+              value={sourceLocationQuery}
+              onChange={(event) => setSourceLocationQuery(event.target.value)}
+              placeholder="Search source code, name, kind, owner or warehouse"
+              aria-label="Search source locations by code, name, kind, owner or warehouse"
+              aria-controls="transfer-source"
+              aria-describedby="transfer-source-search-status"
+              autoComplete="off"
+            />
+            <span
+              className="field-hint"
+              id="transfer-source-search-status"
+              role="status"
+            >
+              {locationSearchStatus(
+                locations.length,
+                sourceLocationPicker.matched.length,
+                sourceLocationQuery,
+                "source",
+                Boolean(sourceId),
+              )}
+            </span>
             {effectiveErrors.source_location_id ? (
               <span
                 className="field-error"
@@ -545,20 +638,38 @@ export function TransferWizard({
               }
             >
               <option value="">Choose active destination</option>
-              {locations.map((location) => (
+              {destinationLocationPicker.visible.map((location) => (
                 <option key={location.id} value={location.id}>
-                  {location.code} · {location.name} ({location.kind})
-                  {location.user_name ? ` · engineer ${location.user_name}` : ""}
-                  {location.warehouse_location_name ||
-                  location.warehouse_location_code
-                    ? ` · warehouse ${
-                        location.warehouse_location_name ??
-                        location.warehouse_location_code
-                      }`
-                    : ""}
+                  {locationOptionLabel(location)}
                 </option>
               ))}
             </select>
+            <input
+              id="transfer-destination-search"
+              type="search"
+              value={destinationLocationQuery}
+              onChange={(event) =>
+                setDestinationLocationQuery(event.target.value)
+              }
+              placeholder="Search destination code, name, kind, owner or warehouse"
+              aria-label="Search destination locations by code, name, kind, owner or warehouse"
+              aria-controls="transfer-destination"
+              aria-describedby="transfer-destination-search-status"
+              autoComplete="off"
+            />
+            <span
+              className="field-hint"
+              id="transfer-destination-search-status"
+              role="status"
+            >
+              {locationSearchStatus(
+                locations.length,
+                destinationLocationPicker.matched.length,
+                destinationLocationQuery,
+                "destination",
+                Boolean(destinationId),
+              )}
+            </span>
             {effectiveErrors.destination_location_id ? (
               <span
                 className="field-error"

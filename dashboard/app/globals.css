@@ -2362,6 +2362,20 @@ a.stock-summary-card:hover,
   gap: 16px;
 }
 
+/* IU-029: keep Dispatch transfer / Cancel reachable while scrolling long
+   tablet/compact wizard forms (sticky inside the form, not floating). */
+@media (max-width: 1100px) {
+  .transfer-wizard-form .transfer-wizard-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 12px -4px 0;
+    padding: 10px 4px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+}
+
 .transfer-steps {
   display: flex;
   flex-wrap: wrap;

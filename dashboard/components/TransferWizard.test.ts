@@ -6,6 +6,9 @@
  * allowed_actions mapping, error summary and mixed-unit preview/summary.
  */
 
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,8 +58,11 @@ const locations = [
     name: "Van 1",
     kind: "van",
     active: true,
-    user_id: null,
+    user_id: "user-1",
+    user_name: "Asha Rao",
     warehouse_location_id: "loc-src",
+    warehouse_location_code: "LOC-SRC",
+    warehouse_location_name: "Central store",
   },
 ] as StockLocation[];
 
@@ -244,11 +250,11 @@ afterEach(async () => {
   container.remove();
 });
 
-async function render() {
+async function render(locationList: StockLocation[] = locations) {
   await act(async () => {
     root.render(
       createElement(TransferWizard, {
-        locations,
+        locations: locationList,
         previewAsOf: "24 Dec 2026, 11:00",
       }),
     );
@@ -734,21 +740,33 @@ describe("G04 transfer wizard validation, state and errors", () => {
 });
 
 describe("G04 transfer wizard focus order and numeric scan (IU-014)", () => {
-  it("focuses the Source location first and keeps Source -> Destination -> material search in DOM order", async () => {
+  it("focuses the Source location first and keeps Source -> Destination -> material search in DOM order, with the new searchable pickers in between", async () => {
     await render();
     const source = element<HTMLSelectElement>("#transfer-source");
+    const sourceSearch = element<HTMLInputElement>("#transfer-source-search");
     const destination = element<HTMLSelectElement>("#transfer-destination");
+    const destinationSearch = element<HTMLInputElement>(
+      "#transfer-destination-search",
+    );
     const search = element<HTMLInputElement>("#transfer-material-search");
 
     expect(document.activeElement).toBe(source);
     expect(source.hasAttribute("autofocus")).toBe(false);
     expect(search.hasAttribute("autofocus")).toBe(false);
     expect(
-      source.compareDocumentPosition(destination) &
+      source.compareDocumentPosition(sourceSearch) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      destination.compareDocumentPosition(search) &
+      sourceSearch.compareDocumentPosition(destination) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      destination.compareDocumentPosition(destinationSearch) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      destinationSearch.compareDocumentPosition(search) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     const focusable = Array.from(
@@ -757,8 +775,10 @@ describe("G04 transfer wizard focus order and numeric scan (IU-014)", () => {
       ),
     ).filter((item) => !(item as HTMLButtonElement).disabled);
     expect(focusable[0]).toBe(source);
-    expect(focusable[1]).toBe(destination);
-    expect(focusable[2]).toBe(search);
+    expect(focusable[1]).toBe(sourceSearch);
+    expect(focusable[2]).toBe(destination);
+    expect(focusable[3]).toBe(destinationSearch);
+    expect(focusable[4]).toBe(search);
   });
 
   it("resolves numeric query 104 by exact barcode/part number beyond 200 results instead of the first array item", async () => {
@@ -975,5 +995,122 @@ describe("G04 transfer wizard validation accessibility (IU-016)", () => {
     expect(dialog?.getAttribute("open")).toBe("");
     expect(dialog?.textContent).toContain("cannot be undone");
     expect(dialog?.textContent).toContain("cancelled before receipt");
+  });
+
+  it("filters source and destination location pickers by code, name, kind, owner and warehouse while keeping the selection", async () => {
+    const extra = {
+      id: "loc-wh",
+      code: "LOC-WH",
+      name: "Main warehouse",
+      kind: "warehouse",
+      active: true,
+      user_id: "user-2",
+      user_name: "Ravi Kumar",
+      warehouse_location_id: null,
+    } as StockLocation;
+    await render([...locations, extra]);
+
+    const sourceSearch = element<HTMLInputElement>("#transfer-source-search");
+    const destinationSearch = element<HTMLInputElement>(
+      "#transfer-destination-search",
+    );
+    expect(sourceSearch.getAttribute("aria-controls")).toBe("transfer-source");
+    expect(destinationSearch.getAttribute("aria-controls")).toBe(
+      "transfer-destination",
+    );
+
+    const optionTexts = (selector: string) =>
+      Array.from(
+        container.querySelectorAll<HTMLOptionElement>(`${selector} option`),
+      ).map((option) => option.textContent ?? "");
+
+    // Both pickers show owner and warehouse names in option labels.
+    expect(optionTexts("#transfer-source").join(" ")).toContain(
+      "engineer Asha Rao",
+    );
+    expect(optionTexts("#transfer-source").join(" ")).toContain(
+      "warehouse Central store",
+    );
+    expect(optionTexts("#transfer-destination").join(" ")).toContain(
+      "warehouse Central store",
+    );
+
+    // Kind search filters the source picker without changing destination options.
+    await type("#transfer-source-search", "van");
+    expect(optionTexts("#transfer-source")).toEqual([
+      "Choose active source",
+      expect.stringContaining("LOC-DST"),
+    ]);
+    expect(
+      container.querySelector("#transfer-source-search-status")?.textContent,
+    ).toContain("Showing 1 of 3 source locations");
+    expect(container.querySelectorAll("#transfer-destination option")).toHaveLength(
+      4,
+    );
+
+    // Owner search matches the linked engineer label and exposes the owner name.
+    await type("#transfer-source-search", "ravi");
+    expect(optionTexts("#transfer-source")).toEqual([
+      "Choose active source",
+      expect.stringContaining("LOC-WH"),
+    ]);
+    expect(optionTexts("#transfer-source").join(" ")).toContain(
+      "engineer Ravi Kumar",
+    );
+    expect(
+      container.querySelector("#transfer-source-search-status")?.textContent,
+    ).toContain("Showing 1 of 3 source locations");
+
+    // Warehouse/owner/kind/name terms all match and searches are independent.
+    await type("#transfer-destination-search", "central store");
+    expect(optionTexts("#transfer-destination")).toHaveLength(3);
+    expect(optionTexts("#transfer-destination").join(" ")).toContain(
+      "warehouse Central store",
+    );
+    await type("#transfer-destination-search", "asha");
+    expect(optionTexts("#transfer-destination")).toEqual([
+      "Choose active destination",
+      expect.stringContaining("LOC-DST"),
+    ]);
+    await type("#transfer-destination-search", "LOC-WH");
+    expect(optionTexts("#transfer-destination")).toHaveLength(2);
+    expect(optionTexts("#transfer-destination").join(" ")).toContain(
+      "Main warehouse",
+    );
+
+    // Selected location stays available when a later search excludes it.
+    await type("#transfer-destination-search", "");
+    await choose("#transfer-destination", "loc-dst");
+    await type("#transfer-destination-search", "no-such-location");
+    const destinationSelect =
+      container.querySelector<HTMLSelectElement>("#transfer-destination");
+    expect(destinationSelect?.value).toBe("loc-dst");
+    expect(optionTexts("#transfer-destination")).toHaveLength(2);
+    expect(
+      container.querySelector("#transfer-destination-search-status")
+        ?.textContent,
+    ).toContain("No locations match");
+    await type("#transfer-destination-search", "");
+    expect(
+      container.querySelector("#transfer-destination-search-status")
+        ?.textContent,
+    ).toContain("Showing all 3 destination locations");
+  });
+
+  it("renders the sticky tablet action container inside the wizard form", async () => {
+    await render();
+    const actions = container.querySelector(
+      "form.transfer-wizard-form .transfer-wizard-actions",
+    );
+    expect(actions).not.toBeNull();
+    const cssPath = [
+      resolve(process.cwd(), "app", "globals.css"),
+      resolve(process.cwd(), "dashboard", "app", "globals.css"),
+    ].find((candidate) => existsSync(candidate));
+    if (!cssPath) throw new Error("globals.css not found from the test cwd");
+    const css = readFileSync(cssPath, "utf8");
+    expect(css).toMatch(
+      /\.transfer-wizard-form \.transfer-wizard-actions\s*\{[^}]*position:\s*sticky/,
+    );
   });
 });
