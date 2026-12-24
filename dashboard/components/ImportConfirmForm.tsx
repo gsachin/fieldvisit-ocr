@@ -4,20 +4,24 @@ import { useActionState, useState } from "react";
 
 import {
   INITIAL_IMPORT_ACTION_STATE,
+  formatOpeningLocationTotals,
   importConfirmSummary,
   type ImportActionState,
+  type OpeningStockLocationTotal,
 } from "@/lib/imports";
 
 export function ImportConfirmForm({
   batchId,
   dataset,
   counts,
+  openingTotals = [],
   action,
   retry = false,
 }: {
   batchId: string;
   dataset: string;
   counts: { create: number; update: number; skip: number };
+  openingTotals?: OpeningStockLocationTotal[];
   action: (
     state: ImportActionState,
     formData: FormData,
@@ -43,6 +47,27 @@ export function ImportConfirmForm({
       <div className="callout callout-warn">
         <strong>{retry ? "Retry import" : "Confirm import"}</strong>
         <p>{importConfirmSummary(dataset, counts)}</p>
+        {dataset === "opening_stock" && openingTotals.length > 0 ? (
+          <div className="import-opening-summary">
+            <strong>Opening stock by location</strong>
+            <ul className="plain-list">
+              {openingTotals.map((total) => (
+                <li key={total.locationCode}>
+                  {total.locationCode}: {total.entries} entr
+                  {total.entries === 1 ? "y" : "ies"}
+                  {total.quantities.length > 0
+                    ? ` · ${total.quantities
+                        .map((entry) => `${entry.quantity} ${entry.unit}`)
+                        .join(" + ")}`
+                    : ""}
+                </li>
+              ))}
+            </ul>
+            <span className="field-hint">
+              {formatOpeningLocationTotals(openingTotals)}
+            </span>
+          </div>
+        ) : null}
         <p className="field-hint">
           All rows are applied in one transaction. If any row fails, nothing is
           applied. There is no automatic undo; corrections use material edits or

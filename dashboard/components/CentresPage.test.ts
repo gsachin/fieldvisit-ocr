@@ -67,7 +67,7 @@ describe("approved centres cursor paging", () => {
           centre_code: "ADC-1",
           owner_name: null,
           contact_name: null,
-          phones: ["+919700000002"],
+          phones: ["+919876543210"],
           services: ["X-ray"],
           working_hours: null,
           status: "active",
@@ -89,6 +89,7 @@ describe("approved centres cursor paging", () => {
             verification_status: "unverified",
           },
           approved_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-02T10:00:00Z",
         },
       ],
       next_cursor: "cursor-next",
@@ -99,11 +100,200 @@ describe("approved centres cursor paging", () => {
     const more = Array.from(container.querySelectorAll("a")).find(
       (anchor) => anchor.textContent?.trim() === "More centres",
     );
-    expect(more?.getAttribute("href")).toBe("/centres?q=Anita&cursor=cursor-next");
+    expect(more?.getAttribute("href")).toBe(
+      "/centres?q=Anita&cursor=cursor-next&page=2",
+    );
 
     const clear = Array.from(container.querySelectorAll("a")).find(
-      (anchor) => anchor.textContent?.trim() === "Clear",
+      (anchor) => anchor.textContent?.trim() === "Clear filters",
     );
-    expect(clear?.getAttribute("href")).toBe("/centres?q=Anita");
+    expect(clear?.getAttribute("href")).toBe("/centres");
+  });
+
+  it("shows the filtered total and range under search instead of calling the page count active", async () => {
+    mocks.apiGet.mockResolvedValue({
+      items: [
+        {
+          id: "centre-1",
+          centre_name: "Anita Diagnostic Centre",
+          centre_code: "ADC-1",
+          owner_name: null,
+          contact_name: null,
+          phones: [],
+          services: ["X-ray"],
+          working_hours: null,
+          status: "active",
+          version: 1,
+          latitude: null,
+          longitude: null,
+          address: {
+            id: "address-1",
+            line1: "Main Road",
+            line2: null,
+            locality: null,
+            district: "Pune",
+            state: "Maharashtra",
+            pin: "411001",
+            post_office: null,
+            post_office_name: null,
+            latitude: null,
+            longitude: null,
+            verification_status: "unverified",
+          },
+          approved_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-02T10:00:00Z",
+        },
+      ],
+      next_cursor: null,
+      total_count: 1,
+    });
+
+    await renderPage({ q: "Anita", sort: "name_asc" });
+
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/centres?limit=100&status=active&q=Anita&sort=name_asc",
+      "+919700000001",
+    );
+    const text = container.textContent ?? "";
+    expect(text).toContain("1–1 of 1 matching centre");
+    expect(text).not.toContain("1 active");
+    const select = container.querySelector<HTMLSelectElement>(
+      "select[name='sort']",
+    );
+    expect(select?.value).toBe("name_asc");
+  });
+
+  it("shows count unavailable on load failure and never 0 active", async () => {
+    mocks.apiGet.mockRejectedValue(new Error("Centre API unavailable"));
+
+    await renderPage({ q: "Anita", cursor: "cursor-2", page: "2" });
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("count unavailable");
+    expect(text).toContain("Centre API unavailable");
+    expect(text).not.toContain("0 active");
+    expect(text).not.toContain("0 matching");
+  });
+
+  it("preserves sort and page in More centres and renders the Updated freshness column", async () => {
+    mocks.apiGet.mockResolvedValue({
+      items: [
+        {
+          id: "centre-1",
+          centre_name: "Anita Diagnostic Centre",
+          centre_code: "ADC-1",
+          owner_name: null,
+          contact_name: null,
+          phones: [],
+          services: ["X-ray"],
+          working_hours: null,
+          status: "active",
+          version: 1,
+          latitude: null,
+          longitude: null,
+          address: {
+            id: "address-1",
+            line1: "Main Road",
+            line2: null,
+            locality: null,
+            district: "Pune",
+            state: "Maharashtra",
+            pin: "411001",
+            post_office: null,
+            post_office_name: null,
+            latitude: null,
+            longitude: null,
+            verification_status: "unverified",
+          },
+          approved_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-02T10:00:00Z",
+        },
+      ],
+      next_cursor: "cursor-next",
+      total_count: 250,
+    });
+
+    await renderPage({
+      sort: "updated",
+      page: "2",
+      cursor: "cursor-current",
+    });
+
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/centres?limit=100&status=active&sort=updated&cursor=cursor-current",
+      "+919700000001",
+    );
+    const text = container.textContent ?? "";
+    expect(text).toContain("101–101 of 250 active centres");
+    expect(text).toContain("Updated");
+    const more = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "More centres",
+    );
+    expect(more?.getAttribute("href")).toBe(
+      "/centres?sort=updated&cursor=cursor-next&page=3",
+    );
+  });
+
+  it("renders persistent labelled filters and preserves q/district/pin/status/sort in API and paging links", async () => {
+    mocks.apiGet.mockResolvedValue({
+      items: [],
+      next_cursor: "cursor-next",
+      total_count: 3,
+    });
+    await renderPage({
+      q: "Diagnostics",
+      district: "Pune",
+      pin: "411001",
+      status: "inactive",
+      sort: "updated",
+      cursor: "cursor-current",
+      page: "2",
+    });
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/centres?limit=100&status=inactive&q=Diagnostics&district=Pune&pin=411001&sort=updated&cursor=cursor-current",
+      "+919700000001",
+    );
+    const labels = Array.from(
+      container.querySelectorAll("form.centres-filters label"),
+    ).map((label) => label.textContent?.trim());
+    expect(labels).toEqual([
+      "Centre name",
+      "District",
+      "PIN code",
+      "Status",
+      "Sort",
+    ]);
+    expect(
+      (container.querySelector("#centre-q") as HTMLInputElement).value,
+    ).toBe("Diagnostics");
+    expect(
+      (container.querySelector("#centre-status") as HTMLSelectElement).value,
+    ).toBe("inactive");
+    const more = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "More centres",
+    );
+    const moreUrl = new URL(more?.getAttribute("href") ?? "", "http://x");
+    expect(moreUrl.pathname).toBe("/centres");
+    expect(moreUrl.searchParams.get("q")).toBe("Diagnostics");
+    expect(moreUrl.searchParams.get("district")).toBe("Pune");
+    expect(moreUrl.searchParams.get("pin")).toBe("411001");
+    expect(moreUrl.searchParams.get("status")).toBe("inactive");
+    expect(moreUrl.searchParams.get("sort")).toBe("updated");
+    expect(moreUrl.searchParams.get("cursor")).toBe("cursor-next");
+    expect(moreUrl.searchParams.get("page")).toBe("3");
+    expect(container.textContent).toContain(
+      "No centres match these filters",
+    );
+    expect(
+      container.querySelector('.empty[role="status"] a[href="/centres"]')
+        ?.textContent,
+    ).toBe("Clear filters");
+
+    await renderPage({ status: "all", district: "Mumbai", pin: "400001" });
+    expect(mocks.apiGet).toHaveBeenLastCalledWith(
+      "/v1/centres?limit=100&status=&district=Mumbai&pin=400001",
+      "+919700000001",
+    );
+    expect(container.textContent).toContain("Centre directory");
   });
 });

@@ -430,7 +430,7 @@ INBOX_INVENTORY_VIEW_ROLES = frozenset(
 )
 INBOX_TICKET_VIEW_ROLES = frozenset({"reporting_manager", "system_admin"})
 
-INBOX_STATUSES = frozenset({"unread", "all"})
+INBOX_STATUSES = frozenset({"unread", "all", "archived"})
 
 # Payload keys that must never leave the backend in an inbox response. The
 # stored outbox payload stays intact for delivery; sanitization happens only
@@ -958,7 +958,7 @@ def list_inbox(
             fields=[
                 {
                     "field": "status",
-                    "message": "Use unread or all.",
+                    "message": "Use unread, all or archived.",
                 }
             ],
         )
@@ -973,6 +973,8 @@ def list_inbox(
             NotificationInboxState.read_at.is_(None),
             NotificationInboxState.dismissed_at.is_(None),
         )
+    elif status == "archived":
+        stmt = stmt.where(NotificationInboxState.dismissed_at.is_not(None))
     elif not include_dismissed:
         stmt = stmt.where(NotificationInboxState.dismissed_at.is_(None))
     if cursor:
@@ -1093,6 +1095,20 @@ def dismiss_notification(
     db.commit()
     db.refresh(row)
     if state is not None:
+        db.refresh(state)
+    return _serialize_inbox_rows(db, actor, [(row, state)])[0]
+
+
+def restore_notification(
+    db: Session, *, actor: User, notification_id: uuid.UUID
+) -> dict[str, Any]:
+    """Idempotently clear dismissed_at for one own notification."""
+
+    row, state = _owned_inbox_row(db, actor, notification_id)
+    if state is not None and state.dismissed_at is not None:
+        state.dismissed_at = None
+        db.commit()
+        db.refresh(row)
         db.refresh(state)
     return _serialize_inbox_rows(db, actor, [(row, state)])[0]
 

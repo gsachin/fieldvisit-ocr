@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "0ede6f09115b85445555daf687d22cbdf0d1a6bc20e7657a1398b3ae40eddbda",
+    "sha256": "215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b",
     "openapi": "3.1.0",
-    "operation_count": 168,
-    "path_count": 139,
+    "operation_count": 171,
+    "path_count": 141,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -143,7 +143,8 @@
         "GET /v1/notifications/outbox",
         "POST /v1/notifications/outbox/{outbox_id}/retry",
         "POST /v1/notifications/{notification_id}/read",
-        "POST /v1/notifications/{notification_id}/dismiss"
+        "POST /v1/notifications/{notification_id}/dismiss",
+        "POST /v1/notifications/{notification_id}/restore"
       ],
       "planned_surface": [
         "internal dispatch/retry",
@@ -397,6 +398,7 @@
       ],
       "implemented_operations": [
         "GET /v1/materials",
+        "GET /v1/materials/{material_id}",
         "POST /v1/materials",
         "PATCH /v1/materials/{material_id}",
         "PUT /v1/materials/{material_id}/image",
@@ -425,6 +427,7 @@
         "POST /v1/inventory/holds/{hold_id}/release",
         "GET /v1/imports/templates/{dataset}",
         "POST /v1/imports/dry-run",
+        "GET /v1/imports",
         "GET /v1/imports/{batch_id}",
         "POST /v1/imports/{batch_id}/confirm",
         "GET /v1/imports/{batch_id}/errors.csv",

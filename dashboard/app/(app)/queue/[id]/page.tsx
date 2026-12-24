@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { AttachmentGrid } from "@/components/AttachmentGrid";
 import { DecisionForm } from "@/components/DecisionForm";
-import { DiffTable, type DiffRow } from "@/components/DiffTable";
+import { DiffTable } from "@/components/DiffTable";
 import { MatchList } from "@/components/MatchList";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -15,6 +15,7 @@ import {
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
+import { changeRequestDiffRows } from "@/lib/change-request-diff";
 import {
   addressText,
   formatDateTime,
@@ -29,45 +30,20 @@ import {
   utcTimestampTitle,
 } from "@/lib/format";
 import {
+  maskRequesterPhone,
   queueRequestHref,
   validateQueueReturnTo,
   type QueueStatus,
 } from "@/lib/queue";
 import type {
-  AddressValues,
   Attachment,
   Centre,
-  CentreValues,
   ChangeRequest,
   ChangeRequestList,
   MatchResponse,
   ReadinessDuplicate,
   Submission,
 } from "@/domain/types";
-
-const CENTRE_LABELS: Record<string, string> = {
-  centre_name: "Centre name",
-  centre_code: "Centre code",
-  owner_name: "Owner",
-  contact_name: "Contact person",
-  phones: "Phones",
-  services: "Services",
-  working_hours: "Working hours",
-  gstin: "GSTIN",
-  pan_masked: "PAN (masked)",
-  pan_present: "PAN present",
-};
-
-const ADDRESS_LABELS: Record<string, string> = {
-  line1: "Address line 1",
-  line2: "Address line 2",
-  locality: "Locality",
-  district: "District",
-  state: "State",
-  pin: "PIN",
-  post_office: "Post office",
-  post_office_name: "Post office name",
-};
 
 export const dynamic = "force-dynamic";
 
@@ -88,51 +64,6 @@ async function loadSection<T>(
   }
 }
 
-
-function createRows(request: ChangeRequest): DiffRow[] {
-  const centre = request.proposed_values.centre ?? {};
-  const address = request.proposed_values.address ?? {};
-  const location = request.proposed_values.location ?? {};
-  return [
-    ...Object.entries(CENTRE_LABELS).map(([key, label]) => ({
-      label,
-      proposed: centre[key as keyof CentreValues],
-    })),
-    ...Object.entries(ADDRESS_LABELS).map(([key, label]) => ({
-      label,
-      proposed: address[key as keyof AddressValues],
-    })),
-    { label: "Latitude", proposed: location.latitude ?? centre.latitude },
-    { label: "Longitude", proposed: location.longitude ?? centre.longitude },
-  ];
-}
-
-function updateRows(request: ChangeRequest): DiffRow[] {
-  const previousCentre = request.previous_values?.centre ?? {};
-  const previousAddress = request.previous_values?.address ?? {};
-  const changes = request.proposed_values.changes ?? {};
-  const rows: DiffRow[] = Object.entries(changes).map(([key, value]) => ({
-    label: CENTRE_LABELS[key] ?? key,
-    current: previousCentre[key as keyof CentreValues],
-    proposed: value,
-    changed: true,
-  }));
-  const address = request.proposed_values.address;
-  if (address) {
-    for (const [key, label] of Object.entries(ADDRESS_LABELS)) {
-      if (key in address) {
-        rows.push({
-          label,
-          current: previousAddress[key as keyof AddressValues],
-          proposed: address[key as keyof AddressValues],
-          changed: true,
-        });
-      }
-    }
-  }
-  return rows;
-}
-
 function matchBody(request: ChangeRequest) {
   const centre = proposedCentre(request);
   const address = proposedAddress(request);
@@ -147,7 +78,18 @@ function matchBody(request: ChangeRequest) {
   };
 }
 
-function DecisionSummary({ request }: { request: ChangeRequest }) {
+function DecisionSummary({
+  request,
+  centreVersion,
+  phoneChangeNote,
+  canViewAudit,
+}: {
+  request: ChangeRequest;
+  centreVersion: number | null;
+  phoneChangeNote: string | null;
+  canViewAudit: boolean;
+}) {
+  const notifiedPhone = maskRequesterPhone(request.requester_phone);
   return (
     <div className="decision-summary">
       <StatusPill status={request.status} />
@@ -163,6 +105,24 @@ function DecisionSummary({ request }: { request: ChangeRequest }) {
           <dt>Decided</dt>
           <dd>{formatDateTime(request.decided_at)}</dd>
         </div>
+        {notifiedPhone ? (
+          <div>
+            <dt>Requester notified</dt>
+            <dd className="mono">{notifiedPhone}</dd>
+          </div>
+        ) : null}
+        {centreVersion !== null ? (
+          <div>
+            <dt>Resulting centre version</dt>
+            <dd>v{centreVersion}</dd>
+          </div>
+        ) : null}
+        {phoneChangeNote ? (
+          <div>
+            <dt>Contact verification</dt>
+            <dd>{phoneChangeNote}</dd>
+          </div>
+        ) : null}
         {request.centre_id ? (
           <div>
             <dt>Centre</dt>
@@ -190,6 +150,16 @@ function DecisionSummary({ request }: { request: ChangeRequest }) {
           </div>
         ) : null}
       </dl>
+      {canViewAudit ? (
+        <p className="field-hint">
+          <Link
+            className="inline-link"
+            href={`/audit?entity=change_request&entity_id=${request.id}`}
+          >
+            View request audit
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -295,8 +265,7 @@ export default async function RequestPage({
       )
     : null;
 
-  const rows =
-    request.kind === "create" ? createRows(request) : updateRows(request);
+  const rows = changeRequestDiffRows(request);
   const readiness = request.readiness ?? null;
   const storedDuplicateId =
     request.duplicate_candidate_id ??
@@ -328,6 +297,7 @@ export default async function RequestPage({
     currentVersion !== null &&
     expectedVersion !== currentVersion;
   const canViewAudit = hasRole(session, AUDIT_ROLES);
+  const canViewRequestAudit = hasRole(session, ["system_admin"]);
   const lastApproved =
     previousRequests?.items.find(
       (item) => item.status === "approved" && item.id !== request.id,
@@ -337,6 +307,34 @@ export default async function RequestPage({
         (candidate) => candidate.centre_id === storedDuplicateId,
       )
     : null;
+  const previousPhones = (
+    (request.previous_values?.centre as { phones?: string[] } | undefined)
+      ?.phones ?? []
+  )
+    .map(String)
+    .sort();
+  const proposedPhones = (
+    (request.proposed_values?.changes as { phones?: string[] } | undefined)
+      ?.phones
+  );
+  const pendingQueuePosition =
+    request.status === "pending" &&
+    typeof request.queue_position === "number" &&
+    typeof request.queue_total === "number"
+      ? { position: request.queue_position, total: request.queue_total }
+      : null;
+  const nextPendingId =
+    request.status === "pending"
+      ? (request.next_pending_request_id ?? null)
+      : null;
+  const phoneChangeNote =
+    request.status === "approved" &&
+    request.kind === "update" &&
+    Array.isArray(proposedPhones) &&
+    JSON.stringify([...proposedPhones].map(String).sort()) !==
+      JSON.stringify(previousPhones)
+      ? "Phone numbers changed in this approved update; a removed verified primary contact was cleared and pending contact verification codes were superseded."
+      : null;
 
   return (
     <>
@@ -355,6 +353,12 @@ export default async function RequestPage({
           <div className="header-pills">
             <StatusPill status={request.status} />
             <span className="mono">{request.id.slice(0, 8)}</span>
+            {pendingQueuePosition ? (
+              <span className="pill pill-info">
+                Queue {pendingQueuePosition.position} of{" "}
+                {pendingQueuePosition.total}
+              </span>
+            ) : null}
             {request.centre_id ? (
               <Link
                 className="inline-link"
@@ -518,21 +522,57 @@ export default async function RequestPage({
             </Panel>
           ) : null}
 
-          <Panel className="queue-panel-decision" title="Decision">
+          <Panel
+            className="queue-panel-decision"
+            title="Decision"
+            aside={
+              pendingQueuePosition ? (
+                <span className="panel-aside">
+                  {pendingQueuePosition.position} of{" "}
+                  {pendingQueuePosition.total} pending
+                </span>
+              ) : undefined
+            }
+          >
             {request.status === "pending" ? (
-              <DecisionForm
-                requestId={request.id}
-                centreId={request.centre_id}
-                returnTo={returnTo}
-                approveBlocked={approveBlocked}
-                blockers={blockers}
-                duplicateCandidates={duplicateCandidates}
-                flaggedDuplicateId={
-                  request.kind === "create" ? storedDuplicateId : null
-                }
-              />
+              <>
+                <DecisionForm
+                  requestId={request.id}
+                  centreId={request.centre_id}
+                  returnTo={returnTo}
+                  approveBlocked={approveBlocked}
+                  blockers={blockers}
+                  duplicateCandidates={duplicateCandidates}
+                  flaggedDuplicateId={
+                    request.kind === "create" ? storedDuplicateId : null
+                  }
+                />
+                {nextPendingId ? (
+                  <p className="queue-next-pending">
+                    <Link
+                      className="btn btn-block"
+                      href={queueRequestHref(nextPendingId, returnTo)}
+                    >
+                      Next pending request
+                      <span className="sr-only">
+                        {" "}
+                        (skip deciding this one)
+                      </span>
+                    </Link>
+                  </p>
+                ) : pendingQueuePosition ? (
+                  <p className="field-hint">
+                    This is the last request in the pending queue.
+                  </p>
+                ) : null}
+              </>
             ) : (
-              <DecisionSummary request={request} />
+              <DecisionSummary
+                request={request}
+                centreVersion={centreRecord?.version ?? null}
+                phoneChangeNote={phoneChangeNote}
+                canViewAudit={canViewRequestAudit}
+              />
             )}
           </Panel>
 
@@ -684,7 +724,7 @@ export default async function RequestPage({
                   {request.requester_name ?? "Unknown"}
                   {request.requester_phone ? (
                     <span className="mono subvalue">
-                      {request.requester_phone}
+                      {maskRequesterPhone(request.requester_phone)}
                     </span>
                   ) : null}
                 </dd>

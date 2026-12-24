@@ -13,6 +13,7 @@ import {
 import type { MaterialTransaction } from "@/domain/types";
 import {
   INITIAL_SUPPLIER_RECEIPT_STATE,
+  RECEIPT_FILTER_PARAM_KEYS,
   receiptErrorMapping,
   validateSupplierReceipt,
   type SupplierReceiptActionState,
@@ -88,6 +89,7 @@ export async function createSupplierReceiptAction(
         error: mapping.message,
         code: mapping.code,
         existingReceiptId: mapping.existingReceiptId,
+        fieldErrors: mapping.fieldErrors,
       };
     }
     return {
@@ -119,6 +121,15 @@ export async function createSupplierReceiptAction(
     }
     if (validation.values.invoice_date) {
       query.set("invoice_date", validation.values.invoice_date);
+    }
+    if (validation.values.grn_line_no) {
+      query.set("grn_line_no", validation.values.grn_line_no);
+    }
+    // MDA-162/MDA-186: keep the recorded-list filters across "Save & add
+    // another" so returning to the list restores the user's view.
+    for (const key of RECEIPT_FILTER_PARAM_KEYS) {
+      const value = text(formData, key).slice(0, 120);
+      if (value) query.set(key, value);
     }
     redirect(`/inventory/receipts?${query.toString()}`);
   }

@@ -84,9 +84,26 @@ def _create_user(args: argparse.Namespace) -> int:
             print(str(exc), file=sys.stderr)
             return 2
 
-        for role in args.role:
+        # Identity registration grants field_visitor by default. CLI accounts
+        # are used for role-scoped setup/UAT ("one account per role"), so set
+        # the exact requested roles and remove any implicit/extra role links.
+        # Without this, `create-user --role inventory_user` produced a
+        # dual-role (field_visitor + inventory_user) account that could not
+        # prove single-role boundaries (IU-011).
+        requested_roles = list(dict.fromkeys(args.role))
+        for role in requested_roles:
             auth_service.ensure_role(db, user, role)
-        print(f"Roles: {', '.join(args.role)}")
+        requested_set = set(requested_roles)
+        links = db.execute(
+            select(UserRole, Role.code)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(UserRole.user_id == user.id)
+        ).all()
+        for link, code in links:
+            if code not in requested_set:
+                db.delete(link)
+        db.commit()
+        print(f"Roles: {', '.join(requested_roles)}")
 
     engine.dispose()
     return 0
@@ -979,7 +996,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     create = subparsers.add_parser(
         "create-user",
-        help="Create or update a dashboard user with a password and roles.",
+        help="Create or update a dashboard user with a password and exact roles.",
     )
     create.add_argument("--phone", required=True, help="E.164 phone, e.g. +919876543210")
     create.add_argument("--name", required=True)

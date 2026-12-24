@@ -19,6 +19,7 @@ from app.db.models import (
     InventoryTransaction,
     Material,
     ServiceType,
+    StockCountSession,
     Ticket,
     User,
     VerificationCode,
@@ -348,11 +349,16 @@ def material_report(
             Ticket.code,
             Centre.centre_name,
             User.name,
+            StockCountSession.code,
         )
         .join(Material, Material.id == InventoryTransaction.material_id)
         .outerjoin(Ticket, Ticket.id == InventoryTransaction.ticket_id)
         .outerjoin(Centre, Centre.id == InventoryTransaction.centre_id)
         .join(User, User.id == InventoryTransaction.submitted_by)
+        .outerjoin(
+            StockCountSession,
+            StockCountSession.id == InventoryTransaction.count_session_id,
+        )
         .where(*conditions)
         .order_by(
             InventoryTransaction.created_at.desc(), InventoryTransaction.id.desc()
@@ -391,6 +397,9 @@ def material_report(
             "engineer_name": engineer_name,
             "created_at": transaction.created_at,
             "approved_at": transaction.approved_at,
+            "reason": transaction.reason,
+            "count_session_id": transaction.count_session_id,
+            "count_code": count_code,
         }
         for (
             transaction,
@@ -399,6 +408,7 @@ def material_report(
             ticket_code,
             centre_name,
             engineer_name,
+            count_code,
         ) in page
     ]
     next_cursor = (
@@ -487,6 +497,9 @@ MATERIAL_CSV_COLUMNS = [
     "engineer_name",
     "created_at",
     "approved_at",
+    "reason",
+    "count_session_id",
+    "count_code",
 ]
 
 

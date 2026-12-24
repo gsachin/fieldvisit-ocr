@@ -307,6 +307,38 @@ export default async function InventoryPage({
       ? `${pending.length} pending shown`
       : "Pending unavailable";
 
+  // IU-001 / S4: compact first-screen priority summary. Uses the existing
+  // server pending count/oldest age and the existing "Below minimum" metric
+  // (low_stock = out_of_stock + below_minimum, matching the stock-summary card
+  // and the Needs replenishment filter). No-minimum-set priority is not added
+  // pending PO approval; the detailed stock-summary cards remain below.
+  const pendingSummaryValue: number | string = summary
+    ? summary.pending_count
+    : pendingLoaded && !pendingError
+      ? pending.length
+      : "—";
+  let pendingSummaryHint: string;
+  if (summary) {
+    if (summary.pending_count > 0 && oldestAge !== "—") {
+      pendingSummaryHint = `Oldest ${oldestAge}`;
+    } else if (summary.pending_count > 0) {
+      pendingSummaryHint = "Awaiting approval";
+    } else {
+      pendingSummaryHint = "Nothing waiting for approval";
+    }
+    if (pendingError) pendingSummaryHint += " · rows unavailable";
+  } else if (pendingLoaded && !pendingError) {
+    pendingSummaryHint = "Loaded rows only — server count unavailable";
+  } else {
+    pendingSummaryHint = "Pending unavailable";
+  }
+  const lowStockSummaryValue: number | string =
+    stockSummary && !stockCountsError ? stockSummary.low_stock : "—";
+  const lowStockSummaryHint =
+    stockSummary && !stockCountsError
+      ? "Out of stock or below threshold"
+      : "Low-stock summary unavailable";
+
   return (
     <>
       <PageHeader
@@ -390,6 +422,42 @@ export default async function InventoryPage({
           <strong>Approver attention needed.</strong> {noApproverNotice}
         </div>
       ) : null}
+
+      <section
+        className="inventory-priority-summary"
+        aria-label="Inventory priority summary"
+      >
+        <Link
+          className="priority-summary-card"
+          href="#pending-approvals"
+          aria-label={`Pending approvals: ${pendingSummaryValue}${
+            pendingSummaryHint ? `, ${pendingSummaryHint}` : ""
+          }`}
+        >
+          <span className="priority-summary-label">Pending approvals</span>
+          <span className="priority-summary-value">{pendingSummaryValue}</span>
+          <span className="field-hint">{pendingSummaryHint}</span>
+        </Link>
+        <Link
+          className={`priority-summary-card ${
+            stockFilters.filters.status === "low"
+              ? "priority-summary-card-active"
+              : ""
+          }`}
+          href={inventoryHref({
+            stock_status: "low",
+            stock_cursor: undefined,
+          })}
+          aria-current={
+            stockFilters.filters.status === "low" ? "true" : undefined
+          }
+          aria-label={`Below minimum: ${lowStockSummaryValue} material-location pairs (out of stock or below minimum)`}
+        >
+          <span className="priority-summary-label">Below minimum</span>
+          <span className="priority-summary-value">{lowStockSummaryValue}</span>
+          <span className="field-hint">{lowStockSummaryHint}</span>
+        </Link>
+      </section>
 
       {canManageProjection ? (
         <ProjectionHealthPanel
@@ -591,6 +659,7 @@ export default async function InventoryPage({
       </Panel>
 
       <Panel
+        id="stock-on-hand"
         title="Stock on hand"
         aside={
           <span className="panel-aside">
@@ -796,7 +865,9 @@ export default async function InventoryPage({
               <span className="stock-summary-value">
                 {stockSummary.no_minimum_set}
               </span>
-              <span className="field-hint">Excluded from low-stock count</span>
+              <span className="field-hint">
+                No threshold configured — not a stockout indicator
+              </span>
             </Link>
             <div className="stock-summary-card">
               <span className="stock-summary-label">Reorder total</span>
@@ -805,6 +876,95 @@ export default async function InventoryPage({
               </span>
               <span className="field-hint">Sum of per-location shortfall</span>
             </div>
+          </div>
+        ) : null}
+        {!stockError ? (
+          <div
+            className="stock-metric-help"
+            id="stock-metric-help"
+            role="note"
+            aria-labelledby="stock-metric-help-title"
+          >
+            <h3 className="stock-metric-help-title" id="stock-metric-help-title">
+              How to read stock metrics
+            </h3>
+            <dl className="stock-metric-definitions">
+              <div>
+                <dt>On hand</dt>
+                <dd>
+                  Quantity recorded at this location; active holds do not
+                  reduce it.
+                </dd>
+              </div>
+              <div>
+                <dt>Available</dt>
+                <dd>
+                  On hand minus pending outgoing movements (Proposed) and
+                  active holds (Held), never below zero. Pending incoming is
+                  not counted until it is approved.
+                </dd>
+              </div>
+              <div>
+                <dt>Proposed</dt>
+                <dd>
+                  Pending outgoing quantity awaiting approval — already
+                  deducted from Available. Incoming pending is shown beside
+                  Available / Min and does not increase Available.
+                </dd>
+              </div>
+              <div>
+                <dt>Held</dt>
+                <dd>
+                  Quantity reserved by active holds — reduces Available but not
+                  On hand.
+                </dd>
+              </div>
+              <div>
+                <dt>Reorder / Reorder total</dt>
+                <dd>
+                  Per-location shortfall to the effective minimum: minimum
+                  minus Available, never below zero. Reorder total sums those
+                  shortfalls across rows; rows with no minimum set contribute
+                  zero.
+                </dd>
+              </div>
+              <div>
+                <dt>Below minimum count</dt>
+                <dd>
+                  Low-stock total that includes both Out of stock and Below
+                  threshold only rows, so it overlaps the Out of stock count.
+                </dd>
+              </div>
+              <div>
+                <dt>Out of stock</dt>
+                <dd>
+                  Available at or below zero when an effective minimum is
+                  configured.
+                </dd>
+              </div>
+              <div>
+                <dt>Below threshold only</dt>
+                <dd>
+                  Available is above zero but strictly below the effective
+                  minimum.
+                </dd>
+              </div>
+              <div>
+                <dt>In stock</dt>
+                <dd>
+                  Available is at or above the effective minimum.
+                </dd>
+              </div>
+              <div>
+                <dt>No minimum set</dt>
+                <dd>
+                  No effective threshold is configured here (no location
+                  override and no material fallback). The row is excluded from
+                  low-stock counts, and this status is not a stockout
+                  indicator — check On hand and Available for actual stock.
+                </dd>
+              </div>
+            </dl>
           </div>
         ) : null}
         {unassignedError ? (

@@ -629,3 +629,1069 @@ Verification:
 - Backend/contracts: no backend files, migrations or OpenAPI contracts changed this batch. Last full backend suite remains Batch 18's **586 passed, 3 skipped** (PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`).
 - Contracts/checks: OpenAPI strict PASSED (0 breaking / 0 additive); API contract registry PASSED; generated service OpenAPI current (12 files); contract parity OK; route authorization matrix PASSED (169 routes classified / 168 operations); architecture boundaries PASSED (0 new; 25 backend / 156 dashboard baseline exceptions); doc counts match (589 backend / 170 script / 221 schemas); PII scan shows only the 7 pre-existing backend test findings.
 - Limitations: no authenticated browser session, so 390/768/1440px visual layout, sticky tablet action bar computed positioning, dialog keyboard/focus flow and screen-reader announcements were not executed (jsdom component/page tests and CSS/markup review cover logic). Search returns up to 50 matching materials per query (refine query to narrow); availability is loaded per selected material and blocks dispatch with loading/error/retry states until rows arrive. IU-013 browser scrollWidth measurement remains pending.
+
+
+## Batch 27 — G07 materials paging and by-ID read (MDA-143)
+
+**Status: fixed in the working tree (uncommitted).** Selected from the live tracker after the decision-pending IU-007 and the already-built/decision-gated IU-116; matches the handoff prompt's workbook-order next open P1 target.
+
+| Bug | Change |
+|---|---|
+| MDA-143 | Materials list now pages through `GET /v1/materials` with the backend keyset cursor: `More materials` forwards `next_cursor`, `First page` returns to the start, search (`q`) and the stock-filter chip are preserved in pager/chip links (search form keeps the stock filter and resets the cursor), invalid hand-edited cursors are dropped instead of sent, and the header/pager label the filtered `total_count` returned by the backend (`total_count` is a new optional `MaterialList` field computed across all pages). New `GET /v1/materials/{material_id}` direct read (`require_actor`, same MW-05 pricing/cost masking and valuation as the list, 404 `NOT_FOUND` for unknown IDs, returns inactive rows for the edit page) is used by the material detail and edit pages instead of fetching `?limit=200` and searching the response by ID; both pages validate the UUID and map 404 to `Material not found.` |
+
+Files:
+- Backend: `app/api_schemas/inventory.py` (`MaterialList.total_count`), `app/services/inventory.py` (`list_materials` returns filtered total; shared base conditions), `app/api/v1/inventory.py` (`GET /v1/materials` returns `total_count`; new `GET /v1/materials/{material_id}`).
+- Backend tests: `tests/test_g07_materials_access_p1.py` (new 2 tests: 205-material cursor paging + total + direct read + search; by-ID masking for admin/inventory/field + 404), `tests/test_mw05_pricing_visibility.py` (by-ID read added to the role × identity-mode masking matrix).
+- Dashboard: `lib/materials-list.ts` (new: cursor validation, param parsing, list query/href builders, UUID check), `app/(app)/inventory/materials/page.tsx` (cursor paging, truthful counts, pager), `app/(app)/inventory/materials/[id]/page.tsx` and `[id]/edit/page.tsx` (direct by-ID read, 404/invalid-ID mapping), `domain/types.ts` (`MaterialList` total_count).
+- Dashboard tests: `lib/materials-list.test.ts` (new 5 tests), `components/MaterialsPages.test.ts` (new 7 tests: list cursor page 1/2 reaching material 205, filter/search preservation, invalid cursor dropped; detail/edit direct read, 404 and invalid ID).
+- Contracts: `docs/openapi.json` refreshed (`--update`; 139 paths / 169 operations / 221 schemas; includes the additive `GET /v1/materials/{material_id}` + `MaterialList.total_count` and reconciles pre-existing Batch 25/26 schema drift that was already present at HEAD — `ImportPreviewRowOut`, `ModelCreate`/`ModelUpdate.public_description`, `ServiceTypeOut.ticket_count`), `architecture/api_contract_registry.json` (source sha/count + INV implemented operation), `architecture/route_authorization_matrix.json` (new GET route classification), all 12 `contracts/openapi/*.yaml` regenerated, `docs/sdlc/plan-state.md` and `docs/sdlc/22-codebase-status-review.md` refreshed via `update_doc_counts.py --write`.
+
+Verification:
+- Backend targeted: `tests/test_g07_materials_access_p1.py tests/test_mw05_pricing_visibility.py tests/test_inventory.py tests/test_material_update.py tests/test_barcode_lookup.py tests/test_mw04_material_pricing.py` — 35 passed (new tests confirmed failing before the route/fix: 405 on `GET /v1/materials/{id}` and missing `total_count`).
+- Backend full suite: **591 passed, 3 skipped** (the 3 skips are PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **553 passed, 1 failed** — the failure is the pre-existing `app/(app)/admin/models/actions.test.ts` "updates one model and returns <Name> updated." assertion, unrelated to this batch (`actions.ts` changed in `b0ff181` after its test was last updated in `1996dfe`); both new test files pass (12 tests).
+- Contracts/checks: OpenAPI strict PASSED (0 breaking / 0 additive vs refreshed snapshot); API contract registry PASSED (12 services, 162 implemented operations / 169 total); generated service OpenAPI current (12 files); contract parity OK; route authorization matrix PASSED (170 routes classified / 169 OpenAPI operations); doc counts match (594 backend / 170 script / 221 schemas). `check_architecture_boundaries.py --strict-modules` FAILS on a pre-existing violation introduced in `20d93f6` (`components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions`), unrelated to this batch. PII scan reports the same 8 pre-existing findings (7 backend test GSTINs + `components/CentresPage.test.ts` phone from `20d93f6`); no findings in the new/modified files.
+- Limitations: no authenticated browser session, so 390/768/1440px visual layout, keyboard/scroll and the stock-filter-across-pages UX were not executed (jsdom page tests and helper tests cover logic/markup). PostgreSQL was not run beyond the skipped harness tests. The stock filter still applies to the loaded page only and the UI now says so; `remediation-status.md` was left unchanged (already stale relative to CSV; follow-up reconciliation needed).
+
+
+## Batch 28 — G05 supplier receipts date boundary (MDA-161)
+
+**Status: fixed in the working tree (uncommitted).** Selected as the next open actionable P1 after Batch 27. Timezone semantics follow the option already chosen for the inventory ledger in Batch 21 (IU-005): UTC calendar-day filters, explicitly labelled, with IST display and exact UTC hover titles. The IST-versus-UTC product question in `open-items.md` (IU-057) is not force-decided here; the boundary fix is independent of it.
+
+| Bug | Change |
+|---|---|
+| MDA-161 | Recorded-receipts From/To inputs now read `From (UTC)` / `To (UTC)` with an inline hint ("Date filters use UTC calendar days; both From and To dates are included. Receipt times display in IST — hover or focus a time to reveal the exact UTC instant."), the list column is `When (IST)` and each time is a `<time dateTime>` with the exact UTC instant in `title`. The list query is now half-open: `date_from=<From>T00:00:00Z` (inclusive) and `date_to_exclusive=<day after To>T00:00:00Z` (exclusive) instead of the old `date_to=<To>T23:59:59Z`, so a receipt at 23:59:59.500Z on the To day is included exactly once and next-day 00:00:00Z is excluded. Backend `list_transactions` adds optional `date_to_exclusive` (`created_at < end`) exposed on both `GET /v1/inventory/receipts` and `GET /v1/inventory/transactions`; legacy inclusive `date_to` is unchanged, sending both ends returns 422 `VALIDATION_FAILED` on `date_to_exclusive`, and a reversed range returns 422 on `date_from`. Malformed dates and `From > To` are validated inline client-side (with `aria-invalid`/`aria-describedby`, a `Clear dates` link) and skip the API call; backend date 422 `fields[]` are mapped next to the From/To inputs; the "No receipts match these filters" empty state is suppressed when the list failed or was not loaded. |
+
+Files:
+- Backend: `app/services/inventory.py` (`list_transactions` `date_to_exclusive` validation + `<` filter), `app/api/v1/inventory.py` (`date_to_exclusive` query param on receipts and transactions list routes).
+- Backend tests: `tests/test_g05_receipts_date_boundary.py` (new 2 tests: 23:59:59.5Z included once + next-day midnight excluded + legacy `date_to` unchanged on both routes; mutual-exclusion/reversed-range 422 fields).
+- Dashboard: `lib/receipts-filters.ts` (new: date validation, UTC day/next-day-exclusive helpers, list query builder, 422 field mapping), `app/(app)/inventory/receipts/page.tsx` (UTC labels/hint/IST titles, half-open query, inline validation/errors, empty-state guard).
+- Dashboard tests: `lib/receipts-filters.test.ts` (new 6 tests), `components/ReceiptsDateFilterPage.test.ts` (new 4 tests: half-open query + labels + IST/UTC title; reversed range blocks API with inline error and no empty state; malformed date inline; backend 422 inline), `components/ReceiptsPage.test.ts` (updated time column label to `When (IST)`).
+- Contracts: `docs/openapi.json` refreshed (`--update`; 0 breaking / 2 additive optional query params `date_to_exclusive` on `GET /v1/inventory/receipts` and `GET /v1/inventory/transactions`; 139 paths / 169 operations / 221 schemas), `architecture/api_contract_registry.json` (source sha refreshed), `architecture/route_authorization_matrix.json` (scope descriptions for the two routes), `contracts/openapi/inv.yaml` + 11 other service contracts regenerated (source sha header), `docs/sdlc/plan-state.md` and `docs/sdlc/22-codebase-status-review.md` refreshed via `update_doc_counts.py --write`.
+
+Verification:
+- Backend targeted: `tests/test_g05_receipts_date_boundary.py tests/test_mw18_supplier_receipts.py tests/test_inventory_filters.py tests/test_inventory.py` — **18 passed** (new tests failed before the fix: `date_to_exclusive` was ignored and the 422 validation cases returned 200).
+- Backend full suite: **593 passed, 3 skipped** (the 3 skips are PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **563 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure from `b0ff181`/`1996dfe`, unrelated.
+- Contracts/checks: OpenAPI strict PASSED (0 breaking / 0 additive vs refreshed snapshot); API contract registry PASSED (12 services, 162 implemented operations / 169 total); generated service OpenAPI current (12 files); contract parity OK; route authorization matrix PASSED (170 routes classified / 169 OpenAPI operations); doc counts match (596 backend / 170 script / 221 schemas). `check_architecture_boundaries.py --strict-modules` FAILS on the same pre-existing `components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions` violation from `20d93f6`. PII scan reports the same 8 pre-existing findings; none in the new/modified files.
+- Tracker cross-reference: `MDA-186` remains `Open — P1 backlog` (only its C3 date prong is fixed by MDA-161; C1 reference/location filters and C2 pager/filter-preservation are still open). `IU-057` (P2 receipts filters/timezone policy) was not reopened.
+- Limitations: no authenticated browser session, so 390/768/1440px layout/keyboard checks and the hover title on a real date input were not executed (jsdom page/helper tests cover logic/markup). PostgreSQL runtime not run. The inventory ledger page (`/inventory`) still sends the legacy inclusive `date_to`; its shared sub-second end-of-day boundary is not part of MDA-161 and was left unchanged. `remediation-status.md` was left unchanged (already stale; needs reconciliation).
+
+
+## Batch 29 — G05 receipts trusted query state (MDA-177)
+
+**Status: fixed in the working tree (uncommitted).** Frontend-only batch (no backend, API contract or migration changes).
+
+| Bug | Change |
+|---|---|
+| MDA-177 | `?error=` is no longer read or rendered as a banner on `/inventory/receipts` (free-text URL state ignored; receipt form errors already come from the server action's `useActionState` state, and no in-app producer redirected to `/inventory/receipts?error=`). `?saved=1&saved_id=<uuid>` no longer shows a receipt success banner for arbitrary or unverified rows: the page fetches the transaction and renders `Receipt recorded — …` only when it is `transaction_type === "received"`, `status === "approved"` and `submitted_by === session.userId`; non-received/unapproved/other-actor rows are ignored (no banner, no detail disclosure), a fetch failure renders a neutral `Receipt confirmation could not be verified…` notice instead of any success copy, and the `View receipt` link is built from the verified row id. |
+
+Files:
+- Dashboard: `lib/receipt-query-state.ts` (new: `ReceiptConfirmationRow`, `RECEIPT_CONFIRMATION_UNVERIFIED_MESSAGE`, `isVerifiedReceiptConfirmation`, `receiptSavedBanner`), `app/(app)/inventory/receipts/page.tsx` (removed `error` search param/banner and fetch-failure success fallback; verified saved-row rendering).
+- Dashboard tests: `lib/receipt-query-state.test.ts` (new 3 tests: verification matrix, rejected statuses/actors, banner text), `components/ReceiptsTrustedQueryState.test.ts` (new 6 tests: forged free-text error ignored, non-received saved row ignored, other-actor/proposed rows ignored, fetch failure neutral notice with no success copy, verified success banner + link, malformed saved_id does not fetch).
+
+Verification:
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **572 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated; all 5 receipts test files (22 tests) pass.
+- Backend/contracts: no backend, migration or OpenAPI changes this batch. Last full backend suite remains Batch 28's **593 passed, 3 skipped** (PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`); doc counts remain 596 backend / 170 script / 221 schemas. No contract checks needed for frontend-only change.
+- Limitations: no authenticated browser session, so 390/768/1440px layout/keyboard checks were not run (jsdom page tests cover logic/markup). PostgreSQL runtime not run. The same free-text `?error=` pattern exists on other dashboard pages; it is outside MDA-177's receipts scope and was not changed. `remediation-status.md` was left unchanged (already stale; needs reconciliation).
+
+
+## Batch 30 — G05 receipts priority list: search, location filter, pager (MDA-186)
+
+**Status: fixed in the working tree (uncommitted).** Umbrella duplicate of MDA-160 (reference/location filters), MDA-161 (date boundary — already fixed Batch 28) and MDA-162 (pager/filter preservation). Review evidence (`corrected_feedback`: "Fix once across MDA-160/161/162/186") identifies the same root, so MDA-160 is closed `Fixed by shared root` alongside MDA-186. MDA-162 is absent from the current CSV (dropped by commit `20d93f6`); its claims are covered here and the tracker gap is noted for reconciliation.
+
+| Bug | Change |
+|---|---|
+| MDA-186 (dup MDA-160) | `GET /v1/inventory/receipts` now exposes `location_id` (previously hardcoded `None`) and `q` (partial, case-insensitive, whitespace-trimmed, SQL-wildcard-escaped search across `grn_reference` and `invoice_reference`) via `list_transactions(reference=...)`, and both transaction/receipt list responses add `total_count` (filtered count across all pages). Receipts filter bar adds `GRN / invoice reference` (`filter_q`) and `Location` (`filter_location_id`, active locations select with fallback option for a non-active selected id) alongside Supplier/Material/From/To; all filters forward to the API and persist in Clear dates/links. |
+| MDA-186 (dup MDA-162) | Pager replaces the one-way `Next page` with a cursor-trail model (`trail` param holding visited cursors, legacy `?cursor=` treated as a single-entry trail): `First page`, `Previous page`, `Next page` links preserve every `filter_*` parameter, and the summary reads `Page X of Y · showing A–B of N receipts` from `total_count` (fallback without total: `Page X · showing A–B receipts`). Recorded-list filters now survive the picker scan/search form hidden inputs, `Receive this material` / `Choose another material` links, `SupplierReceiptForm` hidden inputs, and the `Save & add another` redirect (allow-listed `filter_*` keys only). |
+
+Files:
+- Backend: `app/services/inventory.py` (`list_transactions` conditions refactor, `reference` search, `location_id`, filtered `total_count`), `app/api/v1/inventory.py` (receipts route `location_id` + `q`, both routes return `total_count`), `app/api_schemas/inventory.py` (`MaterialTxnList.total_count`).
+- Backend tests: `tests/test_g05_receipts_list_filters.py` (new 3 tests: GRN/invoice partial + wildcard escaping + trimmed search; location filter + combined filters + invalid UUID 422; total_count across cursor pages on receipts and transactions).
+- Dashboard: `lib/receipts-filters.ts` (list query `q`/`location_id`/cursor validation, `receiptFilterParams`, trail encode/decode/parse, `buildReceiptsHref`, `receiptsPageSummary`), `lib/supplier-receipts.ts` (`RECEIPT_FILTER_PARAM_KEYS`, draft filter preservation), `app/(app)/inventory/receipts/page.tsx` (Reference/Location filters, trail pager + summary, filter preservation, Clear dates via href builder), `app/(app)/inventory/receipts/actions.ts` (add_another redirect carries allow-listed `filter_*`), `components/SupplierReceiptForm.tsx` (`filters` prop hidden inputs + choose-another href), `domain/types.ts` (`MaterialTransactionList.total_count`).
+- Dashboard tests: `lib/receipts-filters.test.ts` (+3 tests, 9 total), `components/ReceiptsSearchPager.test.ts` (new 5 tests: filters forward, trail pager + total, legacy cursor, filter preservation, Clear dates), `components/SupplierReceiptForm.test.ts` (+1 test, 6 total), `app/(app)/inventory/receipts/actions.test.ts` (new 2 tests: add_another filter preservation, plain save redirect).
+- Contracts: `docs/openapi.json` updated (`--update`; 0 breaking / 3 additive: `location_id` + `q` on `GET /v1/inventory/receipts`, `MaterialTxnList.total_count`; 139 paths / 169 operations / 221 schemas), `architecture/api_contract_registry.json` (source sha), `architecture/route_authorization_matrix.json` (receipts scope), `contracts/openapi/*.yaml` regenerated, `docs/sdlc/plan-state.md` and `docs/sdlc/22-codebase-status-review.md` refreshed via `update_doc_counts.py --write`.
+
+Verification:
+- Backend targeted: `tests/test_g05_receipts_list_filters.py tests/test_g05_receipts_date_boundary.py tests/test_mw18_supplier_receipts.py tests/test_inventory_filters.py` — 13 passed (new list-filter tests failed before the fix: `q`/`location_id` ignored and `total_count` missing).
+- Backend full suite: **596 passed, 3 skipped** (the 3 skips are PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **583 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated; receipts page/helper/form/action suites pass (new: `ReceiptsSearchPager.test.ts` 5, `receipts/actions.test.ts` 2, `SupplierReceiptForm.test.ts` +1, `receipts-filters.test.ts` +3).
+- Contracts/checks: OpenAPI strict PASSED (0 breaking / 0 additive vs refreshed snapshot); API contract registry PASSED (12 services, 162 implemented operations / 169 total); generated service OpenAPI current (12 files); contract parity OK; route authorization matrix PASSED (170 routes classified / 169 OpenAPI operations); doc counts match (599 backend / 170 script / 221 schemas). `check_architecture_boundaries.py --strict-modules` remains FAILED on the pre-existing `components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions` violation from `20d93f6`. PII scan reports the same 8 pre-existing findings; none in new/modified files.
+- Limitations: no authenticated browser session, so 390/768/1440px layout/keyboard checks were not run (jsdom page/helper tests cover logic/markup). PostgreSQL runtime not run. Cursor-trail paging is capped at 20 trail entries; reference search matches GRN/invoice reference text only (not line number/material/supplier). `remediation-status.md` was left unchanged (already stale; needs reconciliation) and MDA-162 has no current CSV row.
+
+
+## Batch 31 — G05 movement detail wording and receipt correction (MDA-187)
+
+**Status: fixed in the working tree (uncommitted).** Frontend-only batch (no backend, API contract or migration changes). MDA-187 is the umbrella duplicate of MDA-163 (detail wording) and MDA-164 (correction path); their review records say "Fix once across MDA-163/164/187", so both are closed `Fixed by shared root`.
+
+| Bug | Change |
+|---|---|
+| MDA-187 (dup MDA-163) | Movement detail treats `received` and `opening` direct-posted rows as **Posted**: header status pill label `Posted` (tone unchanged), Movement panel labels `Recorded by` / `Recorded` instead of `Submitted by` / `Submitted`, and `Approved by` / `Decided` rows are hidden. The `Inventory decision` and `Material slip` panels are not rendered for direct-post rows. Receipt references (`supplier · GRN <ref> line <n> · Invoice <ref>`) are shown in the page header subtitle on every visit (not only on `?received=1`). Stock-impact hint reads "This movement is Posted". Proposed and approved adjustments keep the existing `Submitted by` / `Approved by` / `Decided`, `Inventory decision` and `Material slip` presentation. |
+| MDA-187 (dup MDA-164) | Posted direct-post rows show a `Record correction` action (header button and explanatory callout) linking to `/inventory/new?material_id=…&location_id=…&kind=adjustment_decrease&reason=…&quantity=…&part_serial=…`; the reason is `Receipt correction — GRN <ref>`, `Receipt correction — invoice <ref>`, `Receipt correction` or `Opening stock correction`; quantity is the posted quantity and the serial is prefilled when present. Copy states the original is not edited or deleted and a different inventory approver must approve the adjustment decrease before stock changes. `/inventory/new` accepts sanitised `reason` (trimmed, ≤500), `quantity` (positive via `parseStockQuantity`) and `part_serial` (trimmed, ≤120) prefill parameters, shows a `Correction prefill` callout, passes the values to `StockMovementForm` (initial reason/quantity/serial state, `adjustment_decrease` radio), and carries the prefill through the material picker search form and candidate links. |
+
+Files:
+- Dashboard: `lib/stock-movement.ts` (`isDirectPostMovement`, `movementStatusLabel`, `receiptReferenceSummary`, `correctionReasonFor`, `stockMovementHref`), `app/(app)/inventory/[id]/page.tsx` (Posted/Recorded by wording, hidden panels, header receipt references, Record correction + callout, `stockMovementHref`), `app/(app)/inventory/new/page.tsx` (prefill params parsing/sanitising, correction callout, prefill persistence, form props), `components/StockMovementForm.tsx` (initial quantity/reason/serial props).
+- Dashboard tests: `lib/stock-movement.test.ts` (+3 tests, 12 total), new `components/InventoryDetailCorrection.test.ts` (4 tests: received Posted/recorded/references/no panels + correction prefill href/copy; opening; proposed adjustment unchanged; approved adjustment unchanged), new `components/InventoryNewPrefill.test.ts` (3 tests: prefill props + callout; sanitisation; picker/search carry-through), `components/StockMovementForm.test.ts` (+1 test, 2 total).
+
+Verification:
+- Dashboard targeted: `lib/stock-movement.test.ts components/StockMovementForm.test.ts components/InventoryDetailCorrection.test.ts components/InventoryNewPrefill.test.ts` — 21 passed.
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **594 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated.
+- Backend/contracts: no backend, migration or OpenAPI changes this batch. Last full backend suite remains Batch 30's **596 passed, 3 skipped** (PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`); doc counts remain 599 backend / 170 script / 221 schemas. No contract checks needed for frontend-only change.
+- Limitations: no authenticated browser session, so 390/768/1440px layout/keyboard checks were not run (jsdom page/helper/form tests cover logic/markup). PostgreSQL runtime not run. Corrections remain adjustment-decrease proposals through the existing approval workflow (no receipt edit/void backend endpoint added, per review guidance); the correction link is shown for posted `received`/`opening` rows to all INVENTORY_ROLES viewers (matching the adjustment create gate), and no quantity/serial prefill is offered for `adjustment_increase`. `remediation-status.md` was left unchanged (already stale; needs reconciliation).
+
+
+## Batch 32 — G08 centre narrow layout (MDA-255)
+
+**Status: fixed in the working tree (uncommitted).** Frontend-only batch (no backend, API contract or migration changes). Review evidence for MDA-255 consolidates centre-directory narrow-layout gaps including IU-113 (centre table accessibility/mobile), whose claims are the same table root; IU-113 is closed `Fixed by shared root`. The shell nav-wrap rules from Batch 23 were present, but commit `20d93f6`'s `globals.css` cleanup had dropped the mobile `.sidebar` row/auto-height rules; this batch restores them alongside the centre-list conversion.
+
+| Bug | Change |
+|---|---|
+| MDA-255 (shared root IU-113) | **Shell ≤860px:** `.sidebar` becomes a static, auto-height, row-wrapping top bar (compact brand, horizontal wrapping `.nav` links with bottom active border, compact user block, hidden roles, reduced workspace top padding); `≤560px` keeps single-column nav links plus stacked `page-head`/`page-meta` and wrapping `.search` input. **Centre directory:** replaced the fixed 760px `.table-head/.table-row` 6-column grid (inner horizontal scroll) with a semantic `<table>` (`caption` "Approved centres", `<th scope="col">` Centre/District/Phones/Version/Approved/Open — no `aria-hidden` headers) whose cells carry `data-label`s; `@media (max-width: 760px)` turns rows into stacked labelled cards (`.centres-table` `overflow-x: visible`, `td::before` `content: attr(data-label)`, no `min-width: 760px`). Centre name and `Open` links both target `/centres/{id}` (Open has an `aria-label`). |
+
+Files:
+- Dashboard: `app/globals.css` (restored/expanded <=860px and <=560px shell responsive rules; new `.centres-table` / `.centres-table-table` semantic table and <=760px card CSS), `app/(app)/centres/page.tsx` (semantic table markup with scoped headers and data-label cells).
+- Dashboard tests: `components/CentresNarrowLayout.test.ts` (new 2 tests: accessible table headers/data-label/link assertions; static CSS checks for the <=860px wrapping top bar, <=760px centres card/overflow rules and <=560px page-head/search rules).
+
+Verification:
+- Dashboard targeted: `components/CentresNarrowLayout.test.ts components/CentresPage.test.ts components/CentreDetail.test.ts` — 10 passed.
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **596 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated.
+- Backend/contracts: no backend, migration or OpenAPI changes this batch. Last full backend suite remains Batch 30's **596 passed, 3 skipped** (PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`); doc counts remain 599 backend / 170 script / 221 schemas. No contract checks needed for frontend-only change.
+- Limitations: no authenticated browser session, so exact 390/768/1440px `document.scrollWidth` measurements, keyboard focus order and visual wrapping were not executed (jsdom markup tests and static CSS assertions cover structure); PostgreSQL runtime not run. The restored mobile shell rules apply app-wide (they restore the pre-`20d93f6` responsive shell); other removed mobile rules from that cleanup (e.g. queue card layout) were not restored because they are outside MDA-255. `remediation-status.md` was left unchanged (already stale; needs reconciliation).
+
+
+## Batch 33 — G08 centre detail pending request diff (MDA-256)
+
+**Status: fixed in the working tree (uncommitted).** Frontend-only batch (no backend, API contract or migration changes). Live re-verification showed most MDA-256 claims were already delivered in Batches 5/11: `Propose correction` form calling `POST /v1/centres/{id}/change-requests` (master-data gated per RM-058), `Contact verification` panel with approver-gated issue/verify controls and status for all roles, `Change requests` history list with status/kind/date/note and queue links for approvers, and the audit/version-history link for audit roles (see `CentreDetail.test.ts`). The remaining gap was C4 — pending request current-vs-proposed values were not rendered on the centre detail page.
+
+| Bug | Change |
+|---|---|
+| MDA-256 | Added a `Pending change request` panel for each pending item returned by `GET /v1/change-requests?centre_id={id}`: heading with kind/request reference/requester/created time, a `Review in approval queue` link for approver roles (to `/queue/{id}?returnTo=/queue?status=pending`, same pattern as the history list), the requester's reason, and a `DiffTable` showing current vs proposed values (current from `previous_values`, proposed from `changes`/`address`, changed rows marked). Non-approver roles (e.g. inventory_user) see the same current-vs-proposed diff and reason without a queue link, plus a note that an approval role must review it. Extracted the queue-detail diff-row logic into a shared `lib/change-request-diff.ts` (`changeRequestDiffRows`, centre/address labels) used by both `/queue/[id]` and `/centres/[id]` so the diff stays consistent. |
+
+Files:
+- Dashboard: `lib/change-request-diff.ts` (new shared diff rows helper), `app/(app)/centres/[id]/page.tsx` (pending change request panel), `app/(app)/queue/[id]/page.tsx` (uses shared helper instead of local `createRows`/`updateRows`).
+- Dashboard tests: `lib/change-request-diff.test.ts` (new 2 tests: create rows, update current/proposed/changed rows including address and unknown-field fallback), `components/CentreDetail.test.ts` (+2 tests, 8 total: pending diff/table/queue link for approver; pending diff without queue link for inventory_user).
+
+Verification:
+- Dashboard targeted: `lib/change-request-diff.test.ts components/CentreDetail.test.ts components/QueuePages.test.ts` — 19 passed.
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **600 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated.
+- Backend/contracts: no backend, migration or OpenAPI changes this batch. Last full backend suite remains Batch 30's **596 passed, 3 skipped** (PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`); doc counts remain 599 backend / 170 script / 221 schemas. No contract checks needed for frontend-only change.
+- Limitations: no authenticated browser session, so 390/768/1440px layout/keyboard checks were not run (jsdom page/helper tests cover logic/markup). PostgreSQL runtime not run. Correction-requester role policy (`d-iu-117`) remains a parked decision; `IU-116` (requester-side tracking/version history) and `IU-118` (verification labels/responsible-role explanation) remain tracked separately and were not reclassified; `MDA-257` (verification labels) is the next open centre-detail item. `remediation-status.md` was left unchanged (already stale; needs reconciliation).
+
+
+## Batch 34 — G08 centre verification labels (MDA-257)
+
+**Status: fixed in the working tree (uncommitted).** Frontend-only batch (no backend, API contract or migration changes). Live re-verification showed MDA-257 C2 (separate contact verification section) was already delivered in Batches 5/11 via `ContactVerificationPanel` (status labels for none/pending/verified/expired/locked, masked phone, verified/expiry times, attempts, approver-only issue/verify controls gated on `APPROVER_ROLES` at page + server actions + backend `require_approver`, responsible-role hint for non-approvers). The remaining gap was C1: the Address panel's ambiguous `Verification` label and raw `verification_status` value. `IU-118` (same verification root) is closed `Fixed by shared root`.
+
+| Bug | Change |
+|---|---|
+| MDA-257 (shared root IU-118) | Centre detail Address panel now renders `<dt>Address verification</dt>` with a readable status from the new `addressVerificationStatusLabel` helper (`confirmed`/`suggested`/`unverified` mapped to `Confirmed`/`Suggested`/`Unverified`, unknown snake_case humanised via `statusLabel`, null → `Unknown`) instead of the raw enum value under a generic `Verification` label. Contact verification remains in its own `Contact verification` panel with the existing status labels and approver-only actions. |
+
+Files:
+- Dashboard: `lib/centre-correction.ts` (`addressVerificationStatusLabel`), `app/(app)/centres/[id]/page.tsx` (Address verification label/value).
+- Dashboard tests: `lib/centre-correction.test.ts` (+1 test, 6 total: address verification labels incl. fallback/empty, locked contact status), `components/CentreDetail.test.ts` (+1 test + label assertions, 9 total: distinct Address verification / no generic `Verification` term, readable `Confirmed`/`Unverified`, separate verified contact status with masked phone and no approver controls for inventory_user).
+
+Verification:
+- Dashboard targeted: `lib/centre-correction.test.ts components/CentreDetail.test.ts` — 15 passed.
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **602 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated.
+- Backend/contracts: no backend, migration or OpenAPI changes this batch. Last full backend suite remains Batch 30's **596 passed, 3 skipped** (PostgreSQL tests without `TEST_POSTGRES_DATABASE_URL`); doc counts remain 599 backend / 170 script / 221 schemas. No contract checks needed for frontend-only change.
+- Limitations: no authenticated browser session, so 390/768/1440px layout/keyboard checks were not run (jsdom page/helper tests cover logic/markup). PostgreSQL runtime not run. `IU-116` (requester-side correction tracking/version history) remains tracked separately with policy `d-iu-117` parked. `remediation-status.md` was left unchanged (already stale; needs reconciliation).
+
+
+## Batch 35 — G14 audit functional gaps (MDA-306)
+
+**Status: fixed in the working tree (uncommitted).** Backend + dashboard + OpenAPI snapshot refresh. Live re-verification against the review claims: C1 (SSR/browser hydration) was already fixed by RM-012 Batch 15 (`formatDateTime` formats audit timestamps with explicit `timeZone: "Asia/Kolkata"`); C2 entity links fell back to `/inventory/materials/{id}` for any entity with an `entity_id`; C3 there was no reason/note filter or dedicated display; C4 the callout claimed retention was enforced ("retained for 7 years (configurable) and cannot be edited or deleted") while the backend only documents `audit_retention_years: int = 7` and has no purge/archival job; C5 there were no audit page UI tests.
+
+| Bug | Change |
+|---|---|
+| MDA-306 | (C1) Audit hint now states table times are shown in IST with a UTC tooltip; tested against `formatDateTime`'s explicit IST output. (C2) `auditEventEntityLink` rewritten: material/inventory_transaction/hold/location/transfer/cycle-count/import map to `/inventory/materials/{id}`; ticket/centre/submission/model/service_type map to their detail pages; equipment → `/equipment/{id}`, quotation → `/commercial/quotations/{id}`, change_request → `/queue/{id}`, attachment (UUID only) → `/api/attachments/{id}`, report → `/reports`, commercial_finance_export → `/commercial/finance-export`, audit_log → `/audit`, user → `/admin/users`; unknown entities and entities without a dashboard page (inventory_balance, parts_release, commercial_release, approval rule/delegation/decision, service_report, verification_code) return `null` instead of a wrong material link. (C3) Backend `AuditEventOut.reason` is derived from the first nonblank before/after key among `reason`, `override_reason`, `release_reason`, `cancel_reason`, `rejection_reason`, `exception_reason`, `decision_comment`, `comment`; `list_audit_events`/`export_audit_events` accept a case-insensitive `reason` substring filter (trimmed, max 200, wildcard-escaped, matches before/after JSON) exposed on `GET /v1/audit` and `GET /v1/audit/export`; export filter snapshot records `reason`, CSV gains a `reason` column immediately after `summary`. Dashboard `AuditSearchParams`/`AuditFilters`/`filterParams`/`parseAuditFilters`/`AUDIT_EXPORT_ALLOWED` include `reason` (trim, max 200 validation); `/audit` adds the Reason input and forwards it to table + export; AuditViewer summary and AuditHistory meta/detail display the reason. (C4) Callout rewritten to say events cannot be edited/deleted from UI/API, that the documented policy is 7 years (`audit_retention_years`), and that automated purge/archival is not yet implemented. |
+
+Files:
+- Backend: `app/api_schemas/audit.py` (`AuditEventOut.reason`), `app/services/inventory.py` (`_AUDIT_REASON_KEYS`, `_audit_event_reason`, `_build_audit_query` reason filter with escaped case-insensitive cast contains, `list_audit_events`/`export_audit_events` params + filters snapshot, `AUDIT_EXPORT_COLUMNS`/CSV `reason`), `app/api/v1/audit.py` (`reason: str | None = Query(default=None, max_length=200)` on list + export). New `tests/test_g14_audit_reason.py` (2 tests).
+- Dashboard: `domain/types.ts` (`AuditEvent.reason`), `lib/audit.ts` (link mapping, reason filter/validation/export allow-list), `app/(app)/audit/page.tsx` (Reason input, helper text, corrected retention callout, bookmarkable URL note), `components/AuditViewer.tsx` (summary reason line), `components/AuditHistory.tsx` (meta + detail reason). Tests: `lib/audit.test.ts` updated (6 tests), new `components/AuditPage.test.ts` (2 tests).
+- Contracts/docs: `docs/openapi.json` refreshed via `check_openapi_contract.py --update` (139 paths / 169 operations / 221 schemas; additive only: optional `reason` on list + export, `AuditEventOut.reason`); `architecture/api_contract_registry.json` sha256 updated; `architecture/route_authorization_matrix.json` audit scope text updated; `contracts/openapi/*.yaml` regenerated (12 files); `docs/sdlc/plan-state.md` + `docs/sdlc/22-codebase-status-review.md` doc counts refreshed (601 backend / 170 script / 221 schemas).
+
+Verification:
+- Backend targeted: `tests/test_g14_audit_reason.py tests/test_mw14_audit_viewer_export.py tests/test_mw11_audit_history.py` — 13 passed.
+- Backend full: **598 passed, 3 skipped** in 503.62s (PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard targeted: `lib/audit.test.ts components/AuditPage.test.ts` — 8 passed. Full `npm run test`: **604 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated. `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Root checks: `check_openapi_contract.py --strict` PASSED (0 breaking / 0 additive after update); `check_api_contract_registry.py` PASSED (169 total); `check_contract_parity.py` PASSED; `check_route_authorization_matrix.py` PASSED (170 routes); `generate_service_openapi.py --check` PASSED; `update_doc_counts.py --check` PASSED. Pre-existing failures unchanged: `check_pii.py --all` 8 findings (6 audit test GSTIN literals, 1 test_mw11 GSTIN, 1 CentresPage phone); `check_architecture_boundaries.py --strict-modules` 1 violation (`components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions`, present at HEAD `20d93f6`). `pytest scripts/tests`: 169 passed, 1 pre-existing failure (`test_partition_covers_every_snapshot_operation_once` hardcodes 163 operations while HEAD snapshot already had 168; now 169).
+- Limitations: no authenticated browser session, so visual IST rendering, hydration in a real browser, focus/keyboard behaviour and 390/1440px layouts were not executed (helper/jsdom tests cover markup and IST formatting); PostgreSQL runtime not run (JSON text casting and `lower()` matching covered on SQLite only, 3 PG tests skipped); the retention policy remains documentation-only (no purge/archival implementation was added — the UI copy now says so). `remediation-status.md` was left unchanged (already stale; needs reconciliation).
+
+
+## Batch 36 — G01 grouped sidebar navigation (MDA-309)
+
+**Status: fixed in the working tree (uncommitted).** Frontend-only batch (no backend, API contract or migration changes). Live re-verification confirmed the flat, ungrouped `NAV_LINKS` (19 entries at HEAD), missing Locations/Holds entries (so `/inventory/locations` and `/inventory/holds` highlighted Inventory), Model review separated from Models/Service types, Import far from Materials, and no component/e2e grouping tests. The sidebar now groups links by workflow area with role-filtered sections and collapsible headings; existing per-link role filtering and badge behaviour are preserved.
+
+| Bug | Change |
+|---|---|
+| MDA-309 | `domain/access.ts` adds `NavGroupId`/`NavGroup`/`NAV_GROUPS` (Work, Inventory, Master data, Insight, Administration), assigns every `NavLink` to a group, adds Locations (`/inventory/locations`) and Holds (`/inventory/holds`) gated by `INVENTORY_ROLES`, orders Model review beside Models/Service types and Import within Master data, and adds `visibleNavGroups(roles)` which drops groups empty for the role while preserving link order. `components/NavLinks.tsx` renders each non-empty group as a labelled section with an `<h2>` toggle button (`aria-expanded`, `aria-controls`, native Enter/Space activation, group SVG icon + rotating chevron, indented link list) and persists collapsed groups in localStorage (key `anita.nav.collapsedGroups.v1`), ignores invalid stored ids, auto-expands the group containing the active route, and keeps `activeNavHref` longest-prefix highlighting (so Locations/Holds activate their own links). `globals.css` adds desktop/mobile grouped and collapsed styles while retaining the ≤860px wrapping shell. |
+
+Files:
+- Dashboard: `domain/access.ts`, `components/NavLinks.tsx`, `app/globals.css`.
+- Dashboard tests: `domain/access.test.ts` (30 total; +4 tests for group declarations/order, Locations/Holds role gate, `visibleNavGroups` filtering, nested Locations/Holds active highlight; updated role link expectations), `components/NavLinks.test.ts` (9 total; +5 tests for grouped headings/icons/aria wiring, empty-group omission, Locations/Holds presence and active state, collapse/expand + persistence, persisted-state restore with active-group expansion and invalid-id handling).
+
+Verification:
+- Dashboard targeted: `domain/access.test.ts components/NavLinks.test.ts` — 39 passed.
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **614 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated. Backend/contracts/docs counts unchanged this batch (no backend, migration or OpenAPI changes).
+- Limitations: no authenticated browser session, so 390/768/1440px wrapping/collapse rendering, keyboard focus order and visual icon layout were not executed (jsdom markup/state and CSS assertions cover structure); PostgreSQL runtime not run. `remediation-status.md` left unchanged (already stale; needs reconciliation). Next open P1 in CSV order is `MDA-311` (NAV-UX-04 no overview/badges).
+
+## Batch 37 — G01 navigation home map, badges verification and queue header meta (MDA-311)
+
+**Status: partly fixed in the working tree (uncommitted); C1 overview/landing page remains decision-gated.** Frontend-only batch (no backend, API contract or migration changes). Live re-verification against the review: C2/C3 were already implemented in Batches 15/18 and live code (queue and equipment review nav badges, pending queue oldest-first default with order selector, >48h age cue/UTC tooltip); C4 queue header meta still rendered the raw status under a tiny label; C1 `homeRouteForRoles` still derived the landing route from the first visible link and no overview page exists.
+
+| Bug | Change |
+|---|---|
+| MDA-311 | C4: `lib/queue.ts` adds `queueMetaLabel` (pending → "pending approvals", approved → "approved requests", returned → "returned for correction", rejected → "rejected requests"); `app/(app)/queue/page.tsx` renders the count in `.queue-meta-count` with the readable label; `globals.css` gives the queue count 17px/600 ink hierarchy and 11.5px label. C1: `domain/access.ts` adds explicit `ROLE_HOME` + `ROLE_HOME_PRIORITY`, replacing the first-visible-link heuristic while preserving every existing role home (notifications/queue/inventory) and multi-role precedence. C2/C3: added queue-badge rendering regression test and confirmed existing order/age helpers/tests remain covered. A dedicated per-role overview/landing page was NOT added because that is a product choice (open question: overview page vs explicit role home map; the map preserves current homes). |
+
+Files:
+- Dashboard: `domain/access.ts`, `lib/queue.ts`, `app/(app)/queue/page.tsx`, `app/globals.css`.
+- Dashboard tests: `domain/access.test.ts` (31 total; +1 explicit role-home map/precedence test), `lib/queue.test.ts` (9 total; +1 header-meta labels), `components/NavLinks.test.ts` (10 total; +1 queue pending badge/zero test), `components/QueuePages.test.ts` (10 total; header meta markup assertions + CSS hierarchy check).
+
+Verification:
+- Dashboard targeted: `domain/access.test.ts components/NavLinks.test.ts lib/queue.test.ts components/QueuePages.test.ts` — 60 passed.
+- Dashboard: `npm run typecheck`, `npm run lint`, `npm run build` pass. `npm run test`: **618 passed, 1 failed** — same pre-existing `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`), unrelated. Backend/contracts/docs counts unchanged (frontend-only).
+- Limitations: no authenticated browser session, so 390/768/1440px visual header hierarchy, focus order and rendered badges were not browser-verified (jsdom/CSS tests cover markup and styles); PostgreSQL runtime not run. C1 overview/landing page remains blocked on the product decision; tracker status is Partly fixed. `remediation-status.md` left unchanged (already stale; needs reconciliation). Next open P1 in CSV order is `RM-054` (row 277, pending review of whether it is actionable/decision-gated).
+
+
+## Batch 38 — G08 centre counts, sort and freshness (RM-054)
+
+**Status: partly fixed in the working tree (uncommitted); status tabs / inactive-merged role visibility remain decision-gated.**
+
+| Bug | Change |
+|---|---|
+| RM-054 | Live re-verification: C1 cursor paging was already fixed by IU-112 (`next_cursor`, More centres, preserved search, Clear resets cursor), but `status=active` and `limit=100` remain hardcoded and inactive/merged browsing is the separate role-policy decision MDA-267/RM-061. C2 fixed: backend `GET /v1/centres` now returns `total_count` for the active+q/district/pin filter across all pages; dashboard labels `Showing X–Y of Z active centres` (or `of N matching centre(s)` under search) instead of page-count-as-active, and on load failure shows `— / count unavailable` rather than `0 active`. C3 fixed: added allow-listed `sort=newest|updated|name_asc|name_desc|oldest` (default newest preserves existing order) with sort-specific keyset cursors, added `CentreOut.updated_at`, a sort selector, a per-row Updated freshness column, and page/cursor persistence in More centres. Cursor pagination remains forward-only (More centres). |
+
+Files:
+- Backend: `app/api/v1/centres.py` (sort query param, total_count in list response), `app/services/centres.py` (`CENTRE_SORTS`, filtered count, sort-aware keyset cursors including text cursor for name sorts, `updated_at` serialization), `app/api_schemas/centres.py` (`CentreList.total_count`, `CentreOut.updated_at`). New `tests/test_g08_centre_counts_sort.py` (2 tests: filtered totals/search/district/pin, sort/cursor consistency, updated_at sort, invalid sort/cursor 422).
+- Dashboard: `lib/centres-list.ts` (sort/page parsing, href builder, honest count summary), `app/(app)/centres/page.tsx` (total/range meta, sort select, reset link, Updated column, error-safe count), `app/globals.css` (search select styling/responsive), `domain/types.ts` (`Centre.updated_at`, `CentreList.total_count`). Tests: new `lib/centres-list.test.ts` (4), expanded `components/CentresPage.test.ts` (5 total), updated `components/CentresNarrowLayout.test.ts` (Updated column) and centre fixtures (`CentreDetail.test.ts`, `lib/centre-correction.test.ts`).
+- Contracts/docs: `docs/openapi.json` refreshed (139 paths / 169 operations / 221 schemas; additive `CentreOut.updated_at`, `CentreList.total_count`, `sort` param); `architecture/api_contract_registry.json` sha256 updated to `6d092aab47fe0114a8c7d88f2a334ebccaafea6bb99707cfdbc4072e87ade755`; `architecture/route_authorization_matrix.json` `/v1/centres` scope text updated; all 12 `contracts/openapi/*.yaml` regenerated; `docs/sdlc/plan-state.md` + `docs/sdlc/22-codebase-status-review.md` refreshed (603 backend tests / 170 script tests / 221 schemas).
+
+Verification:
+- Backend targeted: `tests/test_g08_centre_counts_sort.py tests/test_centres.py tests/test_centre_roles.py tests/test_idempotency.py` — 16 passed.
+- Backend full: **600 passed, 3 skipped** in 530.66s (PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard targeted: `lib/centres-list.test.ts components/CentresPage.test.ts components/CentresNarrowLayout.test.ts components/CentreDetail.test.ts lib/centre-correction.test.ts` — 25 passed. Full `npm run test`: **625 passed, 1 failed** — same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Root checks: `check_openapi_contract.py --strict` PASSED (0 breaking / 0 additive); `check_api_contract_registry.py` PASSED; `check_contract_parity.py` PASSED; `check_route_authorization_matrix.py` PASSED; `generate_service_openapi.py --check` PASSED; `update_doc_counts.py --check` PASSED. Pre-existing failures unchanged: `check_architecture_boundaries.py --strict-modules` 1 dashboard violation (`components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions`); `check_pii.py --all` 8 findings (existing GSTIN test literals + `CentresPage.test.ts:70` phone); `pytest scripts/tests` 169 passed / 1 failed (`test_partition_covers_every_snapshot_operation_once` hardcodes 163 vs 169 operations).
+- Tracker: only RM-054 row updated to `Partly fixed` / `Batch 38` (522 rows, 11 columns intact). Limitations: no authenticated browser session or PostgreSQL runtime, so visual layout/sort/count rendering at 390/768/1440px and PostgreSQL keyset behavior were not browser/DB-verified; SQLite covers the queries here. Status tabs/status filter with inactive/merged visibility per role remains product-decision gated (MDA-267/RM-061) rather than implemented. `remediation-status.md` left unchanged (stale; needs reconciliation).
+
+## Batch 39 — G08 centre correction workflow tracking (IU-116)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| IU-116 | Live re-verification showed C1/C3 (Propose correction form/action, pending current-vs-proposed diff, contact verification) were already built in G09 Batches 5/11/33, unlike the review snapshot. Residual tracking gaps fixed: the centre detail page discarded `counts`/`next_cursor` from `GET /v1/change-requests?centre_id=...`, silently caught failures as an empty history, and only showed a truncated `N shown`. It now renders scoped status tabs with counts, status filter + forward cursor pager (`Older requests` / `Newest requests`), requester and reviewer who/when lines, a pending-not-on-page notice with a pending filter link, a retryable error state instead of false empty history, and uses `updated_at` for the Record `Updated` row (previously duplicated `Approved`). Audit/version-history link retained for `AUDIT_ROLES`; C4 duplicate remains under AUD-15/DB-07 and C5 is a planning ownership note. |
+
+Files:
+- Dashboard: new `lib/centre-requests.ts` (status/cursor parsing, stable API path, bookmarkable centre links, scoped status-count summary) and `lib/centre-requests.test.ts` (4 tests); `app/(app)/centres/[id]/page.tsx` (counts tabs, filter/pager links, who/when, error/empty distinction, pending-not-on-page notice, Updated row); `components/CentreDetail.test.ts` (3 new tests, 12 total).
+- Backend: unchanged; existing change-request API already returns scoped `counts` and `next_cursor`.
+
+Verification:
+- Dashboard targeted: `lib/centre-requests.test.ts components/CentreDetail.test.ts` — 16 passed.
+- Dashboard full: **632 passed, 1 failed** — same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend targeted (API unchanged): `tests/test_centres.py tests/test_centre_roles.py tests/test_centre_contact_verification.py tests/test_g08_centre_counts_sort.py` — 21 passed.
+- Root checks: `update_doc_counts.py --check` PASSED; PII scan unchanged at 8 pre-existing findings. No OpenAPI/schema changes, so contract refresh was not needed.
+- Tracker: only IU-116 row updated to `Fixed` / `Batch 39` (522 rows, 11 columns intact); `remediation-progress.md` appended. Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so visual rendering at 390/768/1440px and live role journeys were not browser-verified; field-app requesters remain outside the dashboard centre-role gate per the access matrix. `remediation-status.md` left unchanged (stale).
+
+## Batch 40 — G05 supplier receipt scanner/keyboard bundle (MDA-185)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-185 | Batch 3 had already delivered Enter-next-field, Ctrl/Cmd+Enter `Save & add another`, scanner-safe autofocus (picker scan input; quantity no longer autofocused), 44px controls and single-column `.receipt-form-grid`. Batch 40 closes the remaining bundle: the Save receipt / Save & add another bar is sticky within the receipt form (`.receipt-form .decision-actions`, bottom 0, safe-area padding) and a browser-session line counter shows `This session: N receipt lines recorded · supplier / GRN/day: n`. Only a server-verified saved receipt for the signed-in actor (already trusted confirmation `saved=1&saved_id=<uuid>`) is added, deduped by receipt id in sessionStorage so reloads/picker visits do not double-count; malformed storage is ignored. |
+
+Files:
+- Dashboard: new `lib/receipt-session.ts` (storage parse/dedupe, add, supplier/GRN/day grouping, summary text) and `lib/receipt-session.test.ts` (4 tests); new `components/ReceiptSessionCount.tsx` and `components/ReceiptSessionCount.test.ts` (3 tests); `app/(app)/inventory/receipts/page.tsx` (verified saved entry passed only when confirmation is trusted); `app/globals.css` (sticky receipt form actions + session counter style); `components/ReceiptsPage.test.ts` (+2, 5 total); `components/SupplierReceiptForm.test.ts` (+1, 7 total).
+- Backend: unchanged; supplier receipt API/validation already in place.
+
+Verification:
+- Dashboard targeted: `lib/receipt-session.test.ts components/ReceiptSessionCount.test.ts components/ReceiptsPage.test.ts components/SupplierReceiptForm.test.ts` — 19 passed.
+- Dashboard full: **642 passed, 1 failed** — same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend targeted (API unchanged): `tests/test_mw18_supplier_receipts.py` — 5 passed.
+- Root checks: `update_doc_counts.py --check` PASSED; `git diff --check` clean. No OpenAPI/schema changes, so contract refresh was not needed.
+- Tracker: only MDA-185 row updated to `Fixed` / `Batch 40` (522 rows, 11 columns intact); `remediation-progress.md` appended. Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so sticky action-bar computed positioning and manual keyboard/scanner flow at 390/768/1440px were not browser-verified (jsdom component/page tests and CSS review cover logic/markup). `remediation-status.md` left unchanged (stale).
+
+## Batch 41 — G08 misleading verification label verification (RM-052)
+
+**Status: verified fixed in the working tree (uncommitted; regression test added, no production code change).**
+
+| Bug | Change |
+|---|---|
+| RM-052 | Live re-verification confirmed both halves of the fix were already delivered (G09/Batch 34): the address panel uses the distinct `Address verification` label via `addressVerificationStatusLabel` (`Confirmed`/`Unverified`/`Suggested`, never generic `Verification`), while the separate `Contact verification` panel fetches `GET /v1/centres/{id}/contact-verification` and renders status, masked phone, verified-at, code expiry and attempts remaining with issue/verify actions gated to `APPROVER_ROLES`. Batch 41 adds regression coverage asserting all rendered values are distinct and correct for pending and verified states. |
+
+Files:
+- `dashboard/components/CentreDetail.test.ts` (+1 test, 13 total).
+- No production code or backend changes.
+
+Verification:
+- Dashboard targeted: `components/CentreDetail.test.ts lib/centre-correction.test.ts` — 19 passed.
+- Dashboard full: **643 passed, 1 failed** — same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint` pass; `npm run build` unchanged from Batch 40 (no production code delta).
+- Backend unchanged; no OpenAPI/schema delta.
+- Tracker: only RM-052 row updated to `Fixed` / `Batch 41` (522 rows, 11 columns intact); `remediation-progress.md` appended. Limitations: no authenticated browser session, so 390/768/1440px visual rendering and live role journeys were not browser-verified. `remediation-status.md` left unchanged (stale).
+
+## Batch 42 - G08 centre correction and contact-verification workflow verification (MDA-265, shared root RM-057/RM-059/WA-007)
+
+**Status: verified fixed via the shared root in the working tree (uncommitted; regression coverage added, no production code change).**
+
+| Bug | Change |
+|---|---|
+| MDA-265 | Live re-verification confirmed the shared G09 correction/verification workflow (Batches 5/11, with Batch 33 pending diff, Batch 39 history tabs/pager and Batch 41 labels) is implemented. Centre detail now has `Propose correction` with current values, local/server validation, required reason and `POST /v1/centres/{id}/change-requests`; pending current-vs-proposed `DiffTable` plus approval queue link; scoped status tabs/counts and cursor request history with requester/reviewer/decision note; `View centre audit / version history` link for audit roles; and a `Contact verification` panel showing status/masked phone/verified-at/expiry/attempts with approver-only issue and verify actions. |
+
+Shared-root duplicates closed with cross-references: `RM-057` (CEN-FN-01 correction loop), `RM-059` (CEN-FN-03 contact verification unusable), `WA-007` (centre correction request workflow missing). Backend role gates remain aligned: `CENTRE_READ_ROLES` for reads/status, `CENTRE_WRITE_ROLES` (master-data/system-admin + `field_visitor`) for proposals/change requests, and `APPROVER_ROLES` for contact issue/verify; approval remains in the queue before master changes.
+
+Files:
+- Dashboard: new `app/(app)/centres/[id]/actions.test.ts` (6 tests: role gates, payload/idempotency key, local validation, backend field/error mapping, contact issue/verify); `components/CentreDetail.test.ts` (+1 expired/resend status test, 14 total).
+- Backend: unchanged (existing `test_centres.py`, `test_centre_roles.py`, `test_centre_contact_verification.py` cover route gates and workflow).
+- Tracker: `MDA-265`, `RM-057`, `RM-059`, `WA-007` updated to `Fixed by shared root` / `Batch 42` (522 rows, 11 columns intact); `remediation-progress.md` appended.
+
+Verification:
+- Dashboard targeted: `app/(app)/centres/[id]/actions.test.ts components/CentreDetail.test.ts lib/centre-correction.test.ts` - 26 passed.
+- Dashboard full: **650 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend targeted: `tests/test_centres.py tests/test_centre_roles.py tests/test_centre_contact_verification.py` - 19 passed (SQLite).
+- Root checks: `update_doc_counts.py --check` PASSED; `check_openapi_contract.py --strict` PASSED (139 paths / 169 ops / 221 schemas, 0 breaking/additive); `check_api_contract_registry.py` PASSED; `check_contract_parity.py` PASSED; `check_route_authorization_matrix.py` PASSED; `generate_service_openapi.py --check` PASSED. No backend/OpenAPI schema change, so contract refresh was not needed.
+- Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px visual layout, live role journeys and keyboard measurement were not browser-verified; component/action tests and SQLite backend tests cover role gates, payloads, error mapping and rendered state. `remediation-status.md` left unchanged (stale).
+
+
+## Batch 43 - G09 ticket decision rationale enforcement (RM-011)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification against RM-011 and the PO addendum MP-07/UAT-D1 found centre return/reject/reject-duplicate notes, material movement reject reasons (10-500 chars) and commercial approval reject reasons already enforced, while ticket `return`/`reject` still accepted a blank note in the backend and the dashboard form hint named only return. Implemented the remaining enforceable MP-07/UAT-D1 ticket prong without changing the Pydantic contract or inventing policy.
+
+| Bug | Change |
+|---|---|
+| RM-011 | Backend `ticket_service.decide` now requires a non-blank note for `return` and `reject` (422 `VALIDATION_FAILED`, field `comment`, per-decision message) before any status/event/audit mutation; approve notes stay optional. Dashboard `decideTicketAction` blocks blank return/reject with per-decision messages before calling the API; `TicketDecisionForm` hint now states a note is required when returning or rejecting a ticket. Existing BRD v1.0 stays read-only; the addendum MP-07 record remains the rectification source. |
+
+Files:
+- Backend: `app/services/tickets.py` (note guard in `decide`), `tests/test_tickets.py` (+1 test covering blank/whitespace return/reject 422, unchanged pending state, and reject note stored on the event).
+- Dashboard: `app/(app)/tickets/[id]/actions.ts`, `components/TicketDecisionForm.tsx`, new `app/(app)/tickets/[id]/actions.test.ts` (5 tests: role gate, blank reject, blank return, reject payload/idempotency/redirect, approve with no note), new `components/TicketDecisionForm.test.ts` (1 test: buttons, ticket id and return/reject hint).
+- No OpenAPI/schema changes; `docs/sdlc/plan-state.md` and `docs/sdlc/22-codebase-status-review.md` doc counts refreshed to 604 backend tests / 170 script tests / 139 paths / 169 operations / 221 schemas.
+
+Verification:
+- Backend targeted: `tests/test_tickets.py` 13 passed; `tests/test_tickets.py tests/test_completion.py tests/test_centres.py tests/test_g09_queue.py` 34 passed (SQLite).
+- Dashboard targeted: `app/(app)/tickets/[id]/actions.test.ts components/TicketDecisionForm.test.ts` 6 passed.
+- Dashboard full `npm run test`: **656 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Root checks: `update_doc_counts.py --check` PASSED after `--write`; `check_openapi_contract.py --strict` PASSED (0 breaking / 0 additive); `check_api_contract_registry.py` PASSED; `check_contract_parity.py` PASSED; `check_route_authorization_matrix.py` PASSED (170 routes); `generate_service_openapi.py --check` PASSED. `check_pii.py --all`: 8 pre-existing findings. `check_architecture_boundaries.py --strict-modules`: 2 violations - the pre-existing `components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions` and Batch 42's new `app/(app)/centres/[id]/actions.test.ts -> infrastructure/api` (not introduced by Batch 43; flagged as follow-up).
+- Tracker: only `RM-011` row updated to `Fixed` / `Batch 43` (522 rows, 11 columns intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering/keyboard journeys and PG behavior were not browser/DB-verified; component/action tests and SQLite backend tests cover the enforced rule.
+
+## Batch 44 - G07 location create form field-level errors (MDA-003)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed the review snapshot was partly stale: Batch 24 had already added kind-dependent required controls (MDA-001/MDA-002) and the backend already returned structured `fields[]` (`_validate_location_links`, `RequestValidationError` handler, parsed by `ApiError.fields`), but `createLocationAction` still discarded `fields[]`, redirected with a single `?error=` string, and `LocationCreateForm` had no inline errors, `aria-invalid`/`aria-describedby`, focus management or preserved values after failure.
+
+| Bug | Change |
+|---|---|
+| MDA-003 | `createLocationAction` now uses action-state (`useActionState`) and returns `{error, code, fieldErrors}` instead of redirecting on validation/ApiError failures. Local validation mirrors backend code/name lengths and kind-specific link requirements (required + UUID shape for Engineer user / Van warehouse). Backend `fields[]` (`user_id`, `warehouse_location_id`, `kind`, `code`, `name`) map to form fields; raw Pydantic UUID parsing text becomes clear copy while inactive (`Choose an active user.`) and wrong-kind (`Choose an active stores location.`) messages stay distinct; duplicate-code and active-engineer-kit conflicts attach to the code/user fields. `LocationCreateForm` renders inline `field-error` messages with `aria-invalid` + `aria-describedby`, focuses the first invalid link field, keeps typed values via controlled state, clears stale server errors on edit, and still shows a general banner for unmapped/general failures. |
+
+Files:
+- Dashboard: new `lib/location-form.ts` (field keys/ids, validation, API field mapping, error-state helper) and `lib/location-form.test.ts` (8 tests); `components/LocationCreateForm.tsx` (action-state inline errors/focus/preserved values) and `components/LocationCreateForm.test.ts` (4 tests); `app/(app)/inventory/locations/actions.ts` (action-state create action); new `app/(app)/inventory/locations/actions.test.ts` (7 tests: role gate, local validation, backend field/conflict mapping, payload/idempotency/redirect, failure handling).
+- Backend: no production change; new `tests/test_g07_location_field_errors.py` (2 tests) locks malformed UUID, inactive user and wrong-kind warehouse `fields[]` names/messages.
+- Docs: `docs/sdlc/plan-state.md` and `docs/sdlc/22-codebase-status-review.md` doc counts refreshed (606 backend tests / 170 script tests / 139 paths / 169 operations / 221 schemas).
+
+Verification:
+- Dashboard targeted: `lib/location-form.test.ts components/LocationCreateForm.test.ts app/(app)/inventory/locations/actions.test.ts` - 19 passed.
+- Dashboard full: **674 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend targeted: `tests/test_g07_location_field_errors.py tests/test_location_links.py tests/test_inventory_locations.py` - 9 passed (SQLite).
+- Backend full: **603 passed, 3 skipped** (431.84s / 7m 11s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- Root checks: `update_doc_counts.py --check` PASSED after `--write`; `check_openapi_contract.py --strict` PASSED (139 paths / 169 ops / 221 schemas, 0 breaking / 0 additive); `check_api_contract_registry.py` PASSED; `check_contract_parity.py` PASSED; `check_route_authorization_matrix.py` PASSED; `generate_service_openapi.py --check` PASSED. No backend/OpenAPI schema change, so contract refresh was not needed. `check_architecture_boundaries.py --strict-modules`: same 2 pre-existing violations (`app/(app)/centres/[id]/actions.test.ts -> infrastructure/api`, `components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions`); the new component test mocks via `vi.hoisted` so it adds no pair. `check_pii.py --all`: 8 pre-existing findings.
+- Tracker: only `MDA-003` row updated to `Fixed` / `Batch 44` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session or PostgreSQL runtime, so 390/768/1440px visual inline-error/keyboard journeys and PostgreSQL behavior were not browser/DB-verified; jsdom component/action tests and SQLite backend tests cover markup, focus, payloads and field error messages. Scope note: field-level mapping covers the Add a location create form named in the reviewed claims (`createLocationAction`); the per-row Edit and Activate/Deactivate forms keep their existing page-level error banner.
+
+## Batch 45 - G07 location create form value preservation verification (MDA-004)
+
+**Status: verified fixed via shared root in the working tree (uncommitted; regression coverage added, no production code change).** Live re-verification confirmed Batch 44 (MDA-003) replaced redirect-only create failures with action state: `createLocationAction` returns `{error, code, fieldErrors}` without redirecting on local validation, ApiError field errors or conflicts, and `LocationCreateForm` keeps controlled values for code, name, kind, engineer user and van warehouse across local and backend failures; success still redirects to `?created=1`. MDA-004 shares the MDA-003 implementation root and its previously untested prongs were van kind + warehouse selection preservation and duplicate-code rejection.
+
+| Bug | Change |
+|---|---|
+| MDA-004 | Verified fixed by shared root (MDA-003, Batch 44). Batch 45 adds regression coverage asserting code, name, kind=van and warehouse selection remain after a local missing-warehouse failure and a backend link rejection (inline error + focus retained), and code/name/kind=engineer/user remain after a duplicate-code rejection. |
+
+Files:
+- `dashboard/components/LocationCreateForm.test.ts` (+2 tests, 6 total; UUID store fixture).
+- `dashboard/app/(app)/inventory/locations/actions.test.ts` (+1 no-redirect assertion on conflict mapping).
+- No production code or backend changes.
+
+Verification:
+- Dashboard targeted: `components/LocationCreateForm.test.ts app/(app)/inventory/locations/actions.test.ts lib/location-form.test.ts` - 21 passed.
+- Dashboard full: **676 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint` pass; `npm run build` unchanged from Batch 44 (no production code delta).
+- Backend unchanged; no OpenAPI/schema delta; `update_doc_counts.py --check` PASSED (606 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations.
+- Tracker: only `MDA-004` row updated to `Fixed by shared root` / `Batch 45` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering/keyboard journeys were not browser-verified; jsdom tests cover value preservation and inline errors.
+
+## Batch 46 - G07 location link field guidance (MDA-005)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification against MDA-005 found Batch 24 had already moved the create form to kind-dependent controls with basic hints and an active-Stores picker by code/name for Van (warehouse is a select of active Stores shown by `CODE · Name`, not a typed location UUID), and Batch 44 added explicit malformed-UUID field errors. Remaining gap: guidance did not explicitly distinguish location codes from UUIDs/IDs or state that Stores needs no link; the per-row edit forms had labels/placeholder only with no helper text or `aria-describedby`.
+
+| Bug | Change |
+|---|---|
+| MDA-005 | Added `LOCATION_LINK_HELP` copy in `lib/location-form.ts`: Stores ("Stores need no user or warehouse link."), Engineer ("Enter the active engineer's user UUID; a user code, name or phone is not accepted."), Van ("Choose an active Stores location by code and name from the list; do not type a location code such as ND-STORE."). Create form shows Stores hint when Kind=Stores, relabels Engineer input to "Engineer user UUID" and renders the Engineer/Van hints; edit forms add the same hints with `aria-describedby` and the Engineer UUID label. Van remains a required active-Stores picker by code/name; Engineer pending picker stays tracked under MDA-001 (no role-safe active-user API). |
+
+Files:
+- Dashboard: `lib/location-form.ts` (`LOCATION_LINK_HELP`); `components/LocationCreateForm.tsx` (per-Kind guidance, UUID label); `app/(app)/inventory/locations/page.tsx` (edit-form hint copy + `aria-describedby`); `components/LocationCreateForm.test.ts` (+1 guidance test, 7 total); new `components/LocationsPage.test.ts` (2: create Stores guidance; edit Engineer/Van hints, options and Stores no links).
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted: `lib/location-form.test.ts components/LocationCreateForm.test.ts components/LocationsPage.test.ts app/(app)/inventory/locations/actions.test.ts` - 24 passed.
+- Dashboard full: **679 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; no OpenAPI/schema delta; `update_doc_counts.py --check` PASSED (606 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations.
+- Tracker: only `MDA-005` row updated to `Fixed` / `Batch 46` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering/keyboard journeys and picker/search behaviour were not browser-verified; jsdom component/page tests cover guidance copy, labels, `aria-describedby`, select options and Stores no-link state.
+
+## Batch 47 - G07 location display names in payload and table (MDA-006)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed the dashboard table still rendered the linked engineer as `User <uuid>` and the backend `StockLocationOut`/`serialize_location` returned only IDs (the warehouse column had a client-side lookup by `locations` but fell back to a raw UUID when unresolved). Batch 47 adds joined display fields to the location API and renders names/codes in the table.
+
+| Bug | Change |
+|---|---|
+| MDA-006 | Backend `StockLocationOut` gains additive `user_name`, `warehouse_location_code`, `warehouse_location_name`; `serialize_locations(db, rows)` batch-loads linked users and warehouse locations (list, create and update responses/idempotent results include them; audit snapshots keep base `serialize_location`). Dashboard `StockLocation` type and new `locationLinkDisplay` helper render the linked user name (`Unknown user` fallback) and warehouse `CODE · Name` (code/name/unknown fallbacks, never raw UUID); the table replaces `User <uuid>`/UUID fallback with these labels and keeps the visible location code as the row identifier (own UUID intentionally not shown, per the review's prefer-code guidance). |
+
+Files:
+- Backend: `app/api_schemas/inventory.py` (StockLocationOut fields); `app/services/inventory.py` (serialize_location_out/serialize_locations, list_locations); `app/api/v1/inventory.py` (create/update response serialization); new `tests/test_g07_location_display_names.py` (2 tests).
+- Dashboard: `domain/types.ts` (StockLocation display fields); `lib/location-form.ts` (`locationLinkDisplay`); `lib/location-form.test.ts` (+2, 10 total); `app/(app)/inventory/locations/page.tsx` (table name/code cells); `components/LocationsPage.test.ts` (+1, 3 total).
+- Contracts/docs: `docs/openapi.json` additive refresh, `architecture/api_contract_registry.json` source sha, 12 `contracts/openapi/*.yaml` regenerated, `docs/sdlc/plan-state.md` + `22-codebase-status-review.md` doc counts (608 backend tests / 170 script tests / 139 paths / 169 operations / 221 schemas).
+
+Verification:
+- Backend targeted: `tests/test_g07_location_display_names.py tests/test_g07_location_field_errors.py tests/test_location_links.py tests/test_inventory_locations.py` - 11 passed (SQLite).
+- Backend full: **605 passed, 3 skipped** (469.70s / 7m 49s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard targeted: `lib/location-form.test.ts components/LocationsPage.test.ts components/LocationCreateForm.test.ts app/(app)/inventory/locations/actions.test.ts` - 27 passed.
+- Dashboard full: **682 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Root checks: `check_openapi_contract.py --strict` PASSED; `check_api_contract_registry.py` PASSED (12 services / 169 operations); `check_contract_parity.py` PASSED; `check_route_authorization_matrix.py` PASSED; `generate_service_openapi.py --check` PASSED; `update_doc_counts.py --check` PASSED; `check_architecture_boundaries.py --strict-modules` unchanged at same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `MDA-006` row updated to `Fixed` / `Batch 47` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering and live role journeys were not browser-verified; API tests run on SQLite and jsdom tests cover table cells/fallbacks.
+
+## Batch 48 - G07 location search, status filter and deactivation safety (MDA-008)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed the locations page loaded every location with no search/status controls, the row Deactivate/Activate was a plain form submitting immediately, and `toggleLocationAction` discarded the backend 409 code and `allowed_actions` (parsed live by `ApiError.allowedActions`) into a single banner string.
+
+| Bug | Change |
+|---|---|
+| MDA-008 | C1: new `lib/locations-list.ts` (`parseLocationListFilters`, `filterLocations`, `buildLocationsListHref`) drives a search form (`q` across code, name, kind and linked display names; trimmed, 100-char cap) and `All`/`Active`/`Inactive` chips on the Location master panel; default `All` preserves the existing `include_inactive=true` list; header shows `filtered of total`; filtered-empty state; `Clear`; availability view preserved in filter links and form. C2: rows use shared `ConfirmActionForm` dialogs for `Deactivate`/`Activate` with warning copy that deactivation is blocked while stock, pending movements or in-transit transfers exist. C3: `toggleLocationAction` detects `LOCATION_HAS_STOCK`/`LOCATION_HAS_TRANSIT` with a UUID location and redirects with `blocked`, `blocked_location` and repeated allow-listed `action` params; the page renders a `callout-warn` (`Deactivation blocked: …`) naming the location (`CODE · Name`) and linking to `/inventory?stock_location=<id>#stock-on-hand` (`view_location_stock`), `/inventory/transfers/new` (`transfer_stock`) and `/inventory/transfers?status=dispatched` (`view_transfers`); unknown blocked codes/actions are ignored and ordinary errors keep the banner. Added `id="stock-on-hand"` to the inventory Stock on hand panel. |
+
+Files:
+- Dashboard: new `lib/locations-list.ts` + `lib/locations-list.test.ts` (6 tests); `app/(app)/inventory/locations/page.tsx` (filters, confirm dialogs, blocked callout); `app/(app)/inventory/locations/actions.ts` (blocked-code + allowed_actions redirect); `app/(app)/inventory/page.tsx` (`id="stock-on-hand"` anchor); `components/LocationsPage.test.ts` (+3, 6 total); `app/(app)/inventory/locations/actions.test.ts` (+3, 10 total).
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted: `lib/locations-list.test.ts lib/location-form.test.ts components/LocationsPage.test.ts components/LocationCreateForm.test.ts app/(app)/inventory/locations/actions.test.ts` - 39 passed.
+- Dashboard full: **694 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; no OpenAPI/schema delta; `update_doc_counts.py --check` PASSED (608 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `MDA-008` row updated to `Fixed` / `Batch 48` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering, native dialog focus behaviour and live role journeys were not browser-verified; jsdom tests cover filters, dialogs, blocked callout/links and action redirects.
+
+## Batch 49 - G07 conditional location selectors umbrella (MDA-012)
+
+**Status: partly fixed in the working tree (uncommitted).** MDA-012 is the umbrella recommendation for MDA-001–MDA-008. Live re-verification showed most criteria were already delivered by Batches 24/44/45/47/48 except the edit flow: the per-row Edit form was a static server form with no kind-dependent fields (changing Kind did not reveal the matching link field), page-banner-only errors, lost values and no link clearing on kind changes.
+
+| Bug | Change |
+|---|---|
+| MDA-012 | Added `components/LocationEditForm.tsx` (kept free of an app-action import by receiving the server action as a prop — architecture violations stay at the same 2) with kind-dependent controls by selected Kind (Stores: no link + "Stores need no user or warehouse link."; Van: required active Stores select by `code · name`; Engineer: required Engineer user UUID field with guidance), immutable code hint, current linked user/warehouse names, inline field errors (`aria-invalid`/`aria-describedby`), focus on the first invalid field and preserved controlled values. `updateLocationAction` now uses action state with `validateLocationUpdateInput` + shared `locationFormErrorState` mapping (backend `fields[]`, conflicts, general error) and sends kind-appropriate links using `previousKind` to clear conflicting links when Kind changes while preserving any optional Stores parent on an unchanged kind. |
+
+Constituent criteria status:
+- C1: Stores no required link + clarification hint; Van required active-Stores dropdown; Engineer required UUID field with guidance — engineer active-user dropdown/search remains blocked on MDA-001 (no role-safe active-user picker API); Stores parent-store policy clarification remains MDA-009 decision-gated.
+- C2/C3: inline field errors and value preservation on both create (Batches 44–45) and edit (Batch 49) forms.
+- C4: linked names/codes in table (Batch 47) and current-link names in edit hints.
+- C5: edit flow now supports name/kind/links with conditional fields and link clearing.
+- C6: search/status filter and deactivation confirmation/blocked explanation (Batch 48).
+
+Files:
+- Dashboard: new `components/LocationEditForm.tsx` + `components/LocationEditForm.test.ts` (4 tests); `app/(app)/inventory/locations/actions.ts` (updateLocationAction action state + link-clearing payload); `app/(app)/inventory/locations/page.tsx` (uses `LocationEditForm`); `lib/location-form.ts` (`validateLocationUpdateInput`, shared link validation); `lib/location-form.test.ts` (+1, 11 total); `app/(app)/inventory/locations/actions.test.ts` (+4, 14 total); `components/LocationsPage.test.ts` (edit-form ids/hints updated, 6 total).
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted: `lib/location-form.test.ts lib/locations-list.test.ts components/LocationEditForm.test.ts components/LocationsPage.test.ts components/LocationCreateForm.test.ts app/(app)/inventory/locations/actions.test.ts` - 48 passed.
+- Dashboard full: **703 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; no OpenAPI/schema delta; `update_doc_counts.py --check` PASSED (608 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `MDA-012` row updated to `Partly fixed` / `Batch 49` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering/keyboard journeys, native dialog focus and live role journeys were not browser-verified; jsdom tests cover conditional fields, inline errors/focus/value preservation, current-link hints and action payloads.
+
+## Batch 50 - G07 material create/update error state and duplicate links (MDA-144)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed material create failures redirected to the list and update failures redirected back to the edit page with page-banner errors and saved record values, so submitted edits were lost; backend duplicate conflicts identified the field category in the message but returned no conflicting value/material id or link data.
+
+| Bug | Change |
+|---|---|
+| MDA-144 | Backend `conflict()` now accepts `fields`/`extra`; material `MATERIAL_ALREADY_EXISTS`, `BARCODE_DUPLICATE` and `PART_NUMBER_DUPLICATE` conflicts (create, update and `IntegrityError` fallback paths) return a field message naming the existing material code plus `existing_material_id`/`existing_material_code` fields and enriched detail. Dashboard: new `lib/material-form.ts` defines `MaterialFormState` (`values`, `fieldErrors`, `conflict`), value hydration/extraction, `materialFormErrorState` mapping backend fields (`unit_price_minor`→`sale_price`, `gst_rate_bp`→`gst_rate_percent`, `cost_price_minor`→`cost_price`, field paths, LOCATION_INACTIVE/unit/serialised/image errors) and `firstMaterialErrorKey`; `createMaterialAction`/`updateMaterialAction` return action state (field errors + preserved submitted values, conflict) instead of redirecting errors, keeping success/partial-post-success redirects; `MaterialForm` uses `useActionState` with controlled identity/stock/pricing/per-location fields, inline `field-error` + `aria-invalid`/`aria-describedby`, focus on first invalid field and a conflict banner linking `View existing material <code>` to the read-only material page. |
+
+Files:
+- Backend: `app/api/errors.py` (conflict fields/extra); `app/services/inventory.py` (`_material_duplicate_conflict`, create/update duplicate paths + IntegrityError fallbacks); new `tests/test_g07_material_duplicate_fields.py` (2 tests).
+- Dashboard: new `lib/material-form.ts` + `lib/material-form.test.ts` (9 tests); `components/MaterialForm.tsx` + new `components/MaterialForm.test.ts` (4 tests); `app/(app)/inventory/materials/actions.ts` + new `app/(app)/inventory/materials/actions.test.ts` (7 tests).
+- Docs: `docs/sdlc/plan-state.md` and `docs/sdlc/22-codebase-status-review.md` doc counts refreshed (610 backend tests / 170 script tests / 139 paths / 169 operations / 221 schemas).
+
+Verification:
+- Backend targeted: `tests/test_g07_material_duplicate_fields.py tests/test_material_update.py tests/test_barcode_lookup.py` - 19 passed (SQLite).
+- Backend full: **607 passed, 3 skipped** (486.13s / 8m 6s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard targeted: `lib/material-form.test.ts components/MaterialForm.test.ts app/(app)/inventory/materials/actions.test.ts components/MaterialsPages.test.ts` - 27 passed.
+- Dashboard full: **723 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Root checks: `update_doc_counts.py --check` PASSED after `--write`; `check_openapi_contract.py --strict` PASSED (139 paths / 169 ops / 221 schemas; error payloads are not part of the OpenAPI snapshot so no contract refresh needed); `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `MDA-144` row updated to `Fixed` / `Batch 50` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering/keyboard journeys and live role journeys were not browser-verified; file inputs cannot retain a selected image after a failed server submit (user reselects); jsdom component/action tests and SQLite backend tests cover value preservation, inline errors/focus, conflict links and API payloads.
+
+
+## Batch 51 - G07 role-aware post-create next steps (MDA-145)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed `createMaterialAction` redirected to `/inventory/materials?created=1` without the created material id and the materials page rendered only a generic "Material created." banner with no next-step links (`actions.ts:295-306`, `page.tsx` created block); the existing material detail page already role-gated `Record opening stock` correctly (not a bug). The create flow now carries the created id and offers role-aware next steps, and `/inventory/new` reads the selected material by direct by-ID lookup instead of scanning the capped first page so a created material beyond row 200 is not a dead end.
+
+| Bug | Change |
+|---|---|
+| MDA-145 | `createMaterialAction` success redirect now includes validated `created_id` (plus `chargeable=1` and any partial-failure `error`, preserving `created=1`); the materials list renders a success panel with `View material` (`/inventory/materials/<id>`) and `Add another` (`/inventory/materials/new`) for all permitted roles, `Record opening stock` (`/inventory/new?material_id=<id>&kind=opening`) only for `OPENING_STOCK_ROLES` (newly created material is active), and an allowed `Adjust stock` (`/inventory/new?material_id=<id>&kind=adjustment_increase`) fallback for other inventory roles; chargeable release-policy help is retained. Invalid/missing `created_id` is ignored and the panel keeps a non-dead-end `Add another` link. `/inventory/new` now reads a requested material via `GET /v1/materials/{material_id}` (UUID validated) and rejects inactive/404 records instead of scanning `/v1/materials?limit=200`. |
+
+Files:
+- Dashboard: `app/(app)/inventory/materials/actions.ts` (created_id redirect for success and partial failure); `app/(app)/inventory/materials/page.tsx` (role-aware success panel); `app/(app)/inventory/new/page.tsx` (direct by-ID read + active check); `components/MaterialsPages.test.ts` (+3, 10 total); `components/InventoryNewPrefill.test.ts` (+1 direct-read/inactive test, 4 total); `app/(app)/inventory/materials/actions.test.ts` (created_id redirect assertion, 7 total).
+- Backend/contracts: unchanged (no OpenAPI/schema delta).
+
+Verification:
+- Dashboard targeted: `components/MaterialsPages.test.ts components/InventoryNewPrefill.test.ts app/(app)/inventory/materials/actions.test.ts lib/materials-list.test.ts` - 26 passed.
+- Dashboard full: **727 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks: `update_doc_counts.py --check` PASSED (610 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_openapi_contract.py --strict` PASSED unchanged; `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `MDA-145` row updated to `Fixed` / `Batch 51` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering, native dialog focus and live role journeys were not browser-verified; jsdom page/action tests cover role-gated next steps, invalid-id fallback, created_id redirect and direct by-ID/inactive handling.
+
+## Batch 52 - G07 materials search, scanner guidance and filters (MDA-146)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed the materials search placeholder said only "Search by code or name" though backend `q` matches code, name, barcode and part number (including canonical keyboard-wedge barcodes); there was no scanner/focus guidance, and the list had only stock-status chips with no category or active/inactive filter. Scanner input itself already worked via the GET form and backend barcode matching (not a bug).
+
+| Bug | Change |
+|---|---|
+| MDA-146 | Search input is auto-focused with placeholder/aria-label naming barcode scanning and code, name, part number, and an `aria-describedby` hint explaining searchable fields plus keyboard-wedge behaviour (scanner types into the focused box and Enter submits). Added a category select built from distinct trimmed loaded-page categories (case-insensitive, selected value retained even when absent) and Active-status chips (`All statuses`/`Active`/`Inactive`) applied to the loaded page like the stock filter; `q`/`stock`/`category`/`status` are preserved across stock/status chips and pager links, hidden inputs keep stock/status across Search, Clear resets all filters, and filtered count/hint plus a filtered empty state are shown. Backend query unchanged. |
+
+Files:
+- Dashboard: `lib/materials-list.ts` (category/status parsing, `materialMatchesListFilters`, `materialCategoryOptions`, `hasMaterialListFilters`, href/query preservation); `lib/materials-list.test.ts` (+2, 7 total); `app/(app)/inventory/materials/page.tsx` (auto-focused search copy, category select, active-status chips, filtered count/empty state, pager/filter link preservation); `components/MaterialsPages.test.ts` (+4, 14 total).
+- Backend/contracts: unchanged (no OpenAPI/schema delta).
+
+Verification:
+- Dashboard targeted: `lib/materials-list.test.ts components/MaterialsPages.test.ts app/(app)/inventory/materials/actions.test.ts components/InventoryNewPrefill.test.ts` - 32 passed.
+- Dashboard full: **733 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks: `update_doc_counts.py --check` PASSED (610 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_openapi_contract.py --strict` PASSED unchanged; `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `MDA-146` row updated to `Fixed` / `Batch 52` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser session, Playwright/E2E or PostgreSQL runtime, so 390/768/1440px rendering, scanner hardware and live role journeys were not browser-verified; category/status filters apply to the loaded page (not server-side across cursor pages), consistent with the existing stock filter, and jsdom/helper tests cover copy, controls, filtering, empty state and URL-state preservation.
+
+## Batch 53 - G07 Materials persona usability/accessibility verification (MDA-148)
+
+**Status: partly fixed in the working tree (uncommitted).** Live re-verification confirmed MDA-148 is a verification-only follow-up (`g07-validate`, "Usability not verified (static review)"): repository evidence had no recorded authenticated persona/mobile/keyboard/scanner/screen-reader usability results, and no automated Materials persona/accessibility regression cover. Manual usability execution remains blocked because no authenticated QA accounts/safe data, authenticated browser session, scanner/screen-reader setup or Android device exists in this environment (`docs/qa-review/open-items.md`); no manual results were fabricated.
+
+| Bug | Change |
+|---|---|
+| MDA-148 | Added automated persona/accessibility regression coverage: `inventory_user` read-only pricing (locked/disabled commercial controls, cost fields hidden, stock fields enabled, role explanation), `master_data_admin` commercial pricing create/update payloads (sale/cost/GST/HSN/chargeable), forged commercial fields stripped for `inventory_user`, `field_visitor`/`website_admin` Materials nav/route exclusion, detail-page persona visibility (inventory user sale/GST without cost + opening-stock CTA; master-data admin cost/valuation, no opening stock, Adjust stock fallback), and `role="alert"`/`role="status"` announcement assertions. Created `docs/qa-review/materials-usability-verification.md` recording the automated evidence and the pending manual protocol (per-persona tasks/budgets from the Materials workflow spec §2.4, 390/768/1440px, keyboard-only, axe, screen-reader, scanner hardware, Android field navigation) with explicit Pending rows and blockers. |
+
+Files:
+- Dashboard tests: `components/MaterialForm.test.ts` (+2, 6 total); `components/MaterialsPages.test.ts` (+2, 16 total); `app/(app)/inventory/materials/actions.test.ts` (+3, 10 total); `domain/access.test.ts` (+1, 32 total).
+- Docs: new `docs/qa-review/materials-usability-verification.md` (automated evidence + pending manual usability/accessibility protocol).
+- Backend/contracts/production code: unchanged.
+
+Verification:
+- Dashboard targeted: `components/MaterialForm.test.ts components/MaterialsPages.test.ts app/(app)/inventory/materials/actions.test.ts domain/access.test.ts components/NavLinks.test.ts infrastructure/dashboard-guards.test.ts` - 133 passed.
+- Dashboard full: **741 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks: `update_doc_counts.py --check` PASSED (610 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_openapi_contract.py --strict` PASSED unchanged; `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `MDA-148` row updated to `Partly fixed` / `Batch 53` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations/blocker: manual persona usability, real-browser 390/768/1440px, keyboard-only, axe, screen-reader, scanner-hardware and Android field-navigation sessions are **not executed** and remain Pending in the verification record because authenticated QA accounts/safe data and those devices/runtimes are unavailable; automated jsdom/helper evidence is not presented as a substitute. MDA-148 stays `Partly fixed` until real sessions are recorded.
+
+## Batch 54 - G07 Inventory first-screen priority summary (IU-001)
+
+**Status: partly fixed in the working tree (uncommitted).** Live re-verification confirmed the Inventory page showed pending count/oldest age only in the header and pending-panel aside, while the stock-summary cards sat in the separate Stock on hand panel after the filters; there was no combined prioritized summary near the first screen. Approved S4 specifies Pending approvals (server count/oldest age) and Below minimum count cards with primary Record stock movement and page-header secondary links; no-minimum-set priority (C3) and global-sidebar placement (C6) remain PO/decision items, and above-the-fold visibility at target viewports (C2) cannot be browser-certified without an authenticated session/data.
+
+| Bug | Change |
+|---|---|
+| IU-001 | Added a compact `Inventory priority summary` section immediately after header banners and before the detail panels (and before the admin-only projection panel): **Pending approvals** card using the server `pending_count` + oldest age (falls back to loaded rows with an explicit "Loaded rows only — server count unavailable" hint when the summary fetch fails, and "Pending unavailable" when both fail; appends "rows unavailable" if pending rows failed while the server count loaded), linking to `#pending-approvals`; **Below minimum** card using the existing `low_stock` metric (`out_of_stock + below_minimum`, matching the existing Below minimum/Needs replenishment definition) with hint "Out of stock or below threshold", linking to `stock_status=low` with active state and `aria-current`, and an honest "—"/"Low-stock summary unavailable" state when stock-summary fails. Kept primary Record stock movement, all six secondary header links, existing detailed stock-summary cards and panels unchanged. No no-minimum-set priority card was added (C3 decision-pending per approved S4/PO gate); no sidebar change (C6 decision). |
+
+Files:
+- Dashboard: `app/(app)/inventory/page.tsx` (priority summary computation + markup); `app/globals.css` (`.inventory-priority-summary`, `.priority-summary-card/label/value` compact responsive styles); `components/InventoryLandingPage.test.ts` (+3, 16 total: placement/counts/links/aria, active filter state, failure hints).
+- Backend/contracts: unchanged (no OpenAPI/schema delta).
+
+Verification:
+- Dashboard targeted: `components/InventoryLandingPage.test.ts` - 16 passed.
+- Dashboard full: **744 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks: `update_doc_counts.py --check` PASSED (610 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_openapi_contract.py --strict` PASSED unchanged; `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `IU-001` row updated to `Partly fixed` / `Batch 54` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: above-the-fold visibility at 390/768/1440px widths/heights and real browser keyboard/visual layout were not browser-verified (no authenticated inventory_user session/browser); CSS/jsdom evidence only. No-minimum priority card (C3), sidebar placement (C6) and PO confirmation of whether "replenishment" means existing `low_stock`, `below_minimum` only, or `reorder_total` remain open decisions.
+
+## Batch 55 - G07 Inventory stock metric definitions (IU-002)
+
+**Status: partly fixed in the working tree (uncommitted).** Live re-verification confirmed the Below minimum overlap disclosure and Reorder total shortfall hint already existed (C1 not a bug), but Available, Proposed and Held had no plain-language definitions adjacent to their table columns, and No minimum set only said "Excluded from low-stock count" without explaining that no effective threshold is configured and that the status is distinct from a stockout. Rendered visual/keyboard/screen-reader verification (C3) remains blocked without an authenticated inventory_user browser session and representative data.
+
+| Bug | Change |
+|---|---|
+| IU-002 | Added an always-visible "How to read stock metrics" help panel (`role="note"`, `aria-labelledby`, semantic `<dl>`) in the Stock on hand panel after the stock summary cards and before the stock table. Definitions match backend availability/stock-summary formulas and DEC-03: On hand (active holds do not reduce it); Available (On hand minus pending outgoing Proposed and active Held, never below zero; pending incoming not counted until approved); Proposed (pending outgoing awaiting approval, already deducted from Available; incoming pending shown separately beside Available / Min); Held (active holds reduce Available, not On hand); Reorder / Reorder total (`max(0, minimum - Available)` per location, summed; no-minimum rows contribute zero); Below minimum count overlap (includes Out of stock and Below threshold only; overlaps the Out of stock count); Out of stock (Available <= 0 with effective minimum configured); Below threshold only; In stock; No minimum set (no effective threshold configured here; excluded from low-stock counts; not a stockout indicator — check On hand and Available). Changed the No minimum set summary-card hint to "No threshold configured — not a stockout indicator" while preserving the Below minimum overlap hint/aria-label and Reorder total hint. No metric/status semantics changed. |
+
+Files:
+- Dashboard: `app/(app)/inventory/page.tsx` (metric help panel + No minimum set hint); `app/globals.css` (`.stock-metric-help`, `.stock-metric-definitions` responsive styles); `components/InventoryLandingPage.test.ts` (+2, 18 total: accessible definitions/terms/summary hints; alignment with rendered row formulas on_hand 5, proposed 2, held 1, available 2, incoming pending 4 -> Reorder 3).
+- Backend/contracts: unchanged (no OpenAPI/schema delta).
+
+Verification:
+- Dashboard targeted: `components/InventoryLandingPage.test.ts` - 18 passed.
+- Dashboard full: **746 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks: `update_doc_counts.py --check` PASSED (610 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_openapi_contract.py --strict` PASSED unchanged; `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `IU-002` row updated to `Partly fixed` / `Batch 55` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: C3 rendered visual adjacency, wrapping, keyboard navigation and screen-reader presentation at 390/768/1440px were not browser-verified (no authenticated inventory_user session/browser); jsdom, CSS and semantic-markup evidence only. Definitions were cross-checked against the backend availability/stock-summary formulas and DEC-03; no semantic changes were made.
+
+## Batch 56 - G07 single-role Inventory UAT boundary (IU-011)
+
+**Status: partly fixed in the working tree (uncommitted).** Live re-verification confirmed the dashboard `/inventory` gate uses `requireRole(INVENTORY_ROLES)` with any-matching-role semantics, so a dual-role (`field_visitor` + `inventory_user`) session passes because of `inventory_user` and cannot prove either single-role boundary; backend access is endpoint-specific as designed (field users keep scoped materials/availability/stock-location reads with price/cost masked, while ledger/management/mutation routes require inventory roles). A root cause for dual-role role accounts was found: `identity.register` grants `field_visitor` by default and `backend/app/cli.py create-user` only appended requested `--role` values, so the documented one-account-per-role dev seeding (`create-user --role inventory_user`) produced `field_visitor + inventory_user` accounts. Live authenticated single-role browser UAT remains blocked (no authorized exact-role sessions or approval to run the documented local seed/setup; passwords must not be sent in chat).
+
+| Bug | Change |
+|---|---|
+| IU-011 | Fixed `create-user` to set exactly the requested `--role` list (dedupes, removes implicitly granted/extra role links, repeated `--role` supports intentional multi-role accounts) and clarified help text; added `test_cli.py::test_create_user_sets_exact_requested_roles` (new and existing dual-role normalization). Added `backend/tests/test_iu011_single_role_inventory_boundary.py` (4 tests): exact role claims for inventory-only/field-only/dual identities; inventory-only allowed reads + material create/patch with price visible/cost hidden; field-only permitted scoped reads (`/v1/materials`, `/materials/{id}`, `/materials/by-barcode/{code}`, `/v1/stock-locations`, `/v1/inventory/availability`) with price/GST/cost masked and 403 `FORBIDDEN` for transactions, stock-summary, balances, holds, pending-summary, receipts, transfers, counts and material create/patch; dual-role passes inventory checks because of role union (non-discriminating negative control). Added dashboard `domain/access.test.ts` explicit IU-011 test (+1, 33 total) asserting `/inventory` and nested management routes allowed for inventory_user-only, denied/nav-hidden for field_visitor-only, and dual-role union behavior. Added `docs/qa-review/single-role-uat-verification.md` recording automated evidence, expected role claims, pending authenticated direct-URL/API UAT matrix and blockers/completion steps. |
+
+Files:
+- Backend: `app/cli.py` (exact roles on create-user); `tests/test_cli.py` (+1 test); new `tests/test_iu011_single_role_inventory_boundary.py` (4 tests).
+- Dashboard: `domain/access.test.ts` (+1, 33 total).
+- Docs: `docs/qa-review/single-role-uat-verification.md` (new verification record); `deploy/local/DEV_SETUP.md` (exact single-role seeding note); `docs/sdlc/plan-state.md` and `docs/sdlc/22-codebase-status-review.md` doc counts refreshed (615 backend tests / 170 script tests / 221 schemas).
+- Contracts: unchanged (no OpenAPI/schema delta).
+
+Verification:
+- Backend targeted: `tests/test_iu011_single_role_inventory_boundary.py tests/test_cli.py tests/test_inventory.py::test_field_user_cannot_read_the_inventory_ledger tests/test_mw06_commercial_fields.py::test_non_inventory_roles_cannot_mutate_materials tests/test_mw05_pricing_visibility.py::test_material_pricing_matrix_across_roles_and_identity_modes` - 17 passed (SQLite).
+- Backend full: **612 passed, 3 skipped** (491.41s / 8m 11s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard targeted: `domain/access.test.ts` - 33 passed.
+- Dashboard full: **747 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Root checks: `update_doc_counts.py --check` PASSED (615 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_openapi_contract.py --strict`, `check_api_contract_registry.py`, `check_contract_parity.py`, `check_route_authorization_matrix.py`, `generate_service_openapi.py --check` PASSED; `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings; `pytest scripts/tests` same pre-existing 169 passed / 1 known operation-count failure (163 vs 169).
+- Tracker: only `IU-011` row updated to `Partly fixed` / `Batch 56` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations/blocker: no live QA account roster/authenticated single-role browser sessions; no approval to run the documented local setup/seed (which creates accounts/data) and no passwords may be sent in chat; existing dev DB accounts seeded before Batch 56 may still be dual-role until recreated/resynced. Automated SQLite/jsdom evidence is recorded but is not presented as proof of live authenticated direct-URL UAT; IU-011 stays `Partly fixed` until the single-role sessions/recorded results are provided. No PostgreSQL or product decision is required for this check.
+
+## Batch 57 - G04 transfer wizard focus order and material picker (IU-014)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification showed the review snapshot was partly stale: the current `TransferWizard` already carries the MDA-191/IU-043 explicit server-searchable picker (the new-transfer page loads only active locations; `searchTransferMaterialsAction` queries `/v1/materials?q=...&limit=50` across code/name/part number/barcode beyond the 200-row page; ambiguous queries render chooseable result buttons; there is no silent `Add line` first-material button; the scan input is not `autoFocus`ed). The remaining confirmed gap was initial focus: no control received focus on wizard mount, so focus did not start at Source. Added an initial Source focus (Source -> Destination -> lines) without auto-focusing the later scan box.
+
+| Bug | Change |
+|---|---|
+| IU-014 | Added `sourceSelectRef` + mount `useEffect` focusing `#transfer-source` so keyboard flow starts at Source and follows the existing DOM order Source -> Destination -> material search/lines; scan input remains non-autofocused and later in DOM. Existing server-searchable picker/no-silent-first-material behavior verified against live code and existing tests. Added `components/TransferWizard.test.ts` +2 (15 total): Source-first focus/DOM order/no autofocus assertions; numeric query `104` resolving an exact barcode/part number beyond 200 results instead of the first returned array item. |
+
+Files:
+- Dashboard: `components/TransferWizard.tsx` (Source select ref + mount focus effect); `components/TransferWizard.test.ts` (+2, 15 total).
+- Backend/contracts: unchanged (no OpenAPI/schema delta).
+
+Verification:
+- Dashboard targeted: `components/TransferWizard.test.ts components/TransferNewPage.test.ts app/(app)/inventory/transfers/new/actions.test.ts lib/transfers.test.ts` - 41 passed.
+- Dashboard full: **749 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks: `update_doc_counts.py --check` PASSED (615 backend / 170 script / 139 paths / 169 ops / 221 schemas); `check_openapi_contract.py --strict` PASSED unchanged; `check_architecture_boundaries.py --strict-modules` unchanged at the same 2 pre-existing violations; `check_pii.py --all` same 8 pre-existing findings.
+- Tracker: only `IU-014` row updated to `Fixed` / `Batch 57` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: C3 QA fixture specifics (MAT-DEMO-003 catalog ordering and whether sample `104` is a barcode, part number, material code or QA fixture identifier) could not be reproduced without an authenticated browser/QA dataset; generic numeric exact barcode/part-number resolution beyond 200 rows is covered. Real browser keyboard/visual checks at 390/768/1440px and scanner hardware were not run; jsdom component/action/helper tests cover the logic.
+
+## Batch 58 - G04 transfer wizard inline validation/accessibility (IU-016)
+
+**Status: verified fixed via shared root in the working tree (uncommitted; regression coverage added, no production code change).** Live re-verification confirmed Batch 19/IU-036/IU-042/IU-050/MDA-191 already delivered the validation behavior: `TransferWizard` form uses `noValidate` with no native `required`/`minlength`; client validation renders inline errors for source/destination/reason/line fields with `aria-invalid`/`aria-describedby` and a focusable error summary; backend `fields[]` are mapped by `transferErrorMapping` to inline wizard fields plus the top summary, with `allowed_actions` recovery links. Real-browser native-bubble reproduction (C1) remains browser-verification only; source-level no-native-constraint checks and jsdom associations cover the implementation.
+
+| Bug | Change |
+|---|---|
+| IU-016 | Added explicit regression coverage in `components/TransferWizard.test.ts` (+2, 17 total): (1) local inline errors assert `noValidate`, no `required`/`minlength` attributes, and `aria-invalid`/`aria-describedby` associations with the actual error elements for source, destination, reason and line quantity; (2) server-returned field errors render inline beside controls with `aria-invalid`/`aria-describedby` while preserving the top error summary. Shared-root Batch 19 implementation unchanged. |
+
+Files:
+- Dashboard: `components/TransferWizard.test.ts` (+2, 17 total).
+- Backend/contracts/production code: unchanged.
+
+Verification:
+- Dashboard targeted: `components/TransferWizard.test.ts components/TransferNewPage.test.ts app/(app)/inventory/transfers/new/actions.test.ts lib/transfers.test.ts` - 43 passed.
+- Dashboard full: **751 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks unchanged from Batch 57 (doc counts 615 backend / 170 script / 139 paths / 169 ops / 221 schemas pass; OpenAPI strict unchanged; architecture same 2 pre-existing violations; PII same 8 pre-existing findings).
+- Tracker: only `IU-016` row updated to `Fixed by shared root` / `Batch 58` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: C1 real-browser native-bubble behavior, keyboard traversal and screen-reader announcements were not verified in Chromium (no authenticated inventory_user session); jsdom component tests and source assertions cover `noValidate`, absent native attributes and aria associations.
+
+## Batch 59 - G04 transfer detail timeline, history and status closure (IU-017 + shared-root IU-024)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed the transfer detail page showed actor/timestamp fields but no chronological status timeline and no embedded audit history/link; the non-dispatched action panel used generic receipt-correction wording for cancelled transfers; and `received` had no StatusPill tone mapping (neutral fallback). Fixed the shared timeline/history root once for IU-017 and IU-024; IU-017 additionally covers cancelled copy and Received tone.
+
+| Bug | Change |
+|---|---|
+| IU-017 (shared root IU-024) | Added `transferStatusTimeline` (`lib/transfers.ts`) and a `Status timeline` panel on the transfer detail (`Created -> Dispatched -> Received or Cancelled` with actor, formatted time and cancellation reason). Added embedded `History` panel backed by `GET /v1/audit/entities/stock_transfer/{id}?limit=50` (inventory-authorized, role-masked `AuditHistory`, optional `history_cursor` paging with Newest first/Older events, error/retry and empty states) rather than relying on global `/audit`. Replaced generic non-dispatched copy with state-specific cancelled guidance ("This transfer is cancelled. Stock and serials were returned to the source location. Create a new transfer if you still need to move stock.") and received guidance. Added `received: "approved"` to `StatusPill` TONES. |
+| IU-024 (shared root) | Same transfer detail chronology + embedded inventory-authorized AuditHistory panel; separate acceptance evidence recorded in tracker. |
+
+Files:
+- Dashboard: `app/(app)/inventory/transfers/[id]/page.tsx` (timeline + embedded history + state-specific copy); `components/StatusPill.tsx` (`received: "approved"`); `lib/transfers.ts` (`transferStatusTimeline` + StockTransfer type import); `app/globals.css` (`.transfer-timeline*`, `.audit-history-pager` styles); `components/TransfersPages.test.ts` (+1, 4 total: received timeline/approved pill/embedded history/pager href; cancelled timeline/copy/rejected tone).
+- Backend/contracts: unchanged (uses existing audit entity endpoint; no OpenAPI/schema delta).
+
+Verification:
+- Dashboard targeted: `components/TransfersPages.test.ts components/TransferWizard.test.ts components/TransferNewPage.test.ts` - 24 passed.
+- Dashboard full: **752 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks unchanged from Batch 57 (doc counts 615 backend / 170 script / 139 paths / 169 ops / 221 schemas pass; OpenAPI strict unchanged; architecture same 2 pre-existing violations; PII same 8 pre-existing findings).
+- Tracker: only `IU-017` (`Fixed` / `Batch 59`) and `IU-024` (`Fixed by shared root` / `Batch 59`) updated (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser/Playwright session for visual timeline/pill colours, screen-reader announcements or 390/768/1440px layout; jsdom tests cover timeline entries/actors/cancellation detail, received/cancelled copy, status pill tones and embedded history/pager/error states. Audit history uses existing backend entity events; no new backend endpoint.
+
+## Batch 60 - G04 transfer error/invalid-link robustness (IU-026)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed transfer list/detail pages rendered arbitrary `?error=` text and showed success banners from query flags without checking transfer status; non-UUID detail paths called the API and surfaced raw backend 422 detail. C3/C4 were already fixed by MDA-191 (new-transfer page loads only active locations; wizard uses server material search + per-material availability).
+
+| Bug | Change |
+|---|---|
+| IU-026 | Added `isTransferId`, `transferQueryError` and `transferQueryErrorCode` in `lib/transfers.ts`: untrusted query text is ignored and only allowlisted error codes map to safe copy. Receive action redirects use `error_code=...` (missing id `TRANSFER_NOT_SPECIFIED`, API errors allowlisted, non-API `TRANSFER_RECEIVE_FAILED`) with existing action params. Transfer list and detail pages render only allowlisted `error_code` copy (arbitrary `?error=` ignored); detail success banners require both the flag and matching transfer status (dispatched/received/cancelled). Non-UUID transfer paths render a friendly "This transfer link is invalid..." state without calling the API; 404 still uses `notFound()`. |
+
+Files:
+- Dashboard: `lib/transfers.ts`; `app/(app)/inventory/transfers/page.tsx`; `app/(app)/inventory/transfers/[id]/page.tsx`; `app/(app)/inventory/transfers/[id]/actions.ts`; `components/TransfersPages.test.ts` (6 tests total); `app/(app)/inventory/transfers/[id]/actions.test.ts` (+1, 4 total); tests updated to valid UUID fixtures where detail validation applies.
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted: `components/TransfersPages.test.ts app/(app)/inventory/transfers/[id]/actions.test.ts lib/transfers.test.ts` - 26 passed.
+- Dashboard full: **755 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend unchanged; root checks unchanged from Batch 57 (doc counts 615 backend / 170 script / 139 paths / 169 ops / 221 schemas pass; OpenAPI strict unchanged; architecture same 2 pre-existing violations; PII same 8 pre-existing findings).
+- Tracker: only `IU-026` row updated to `Fixed` / `Batch 60` (522 rows, 11 columns, CRLF intact). `remediation-status.md` left unchanged (stale). Limitations: no authenticated browser visual confirmation of banners/invalid-link screen; jsdom tests cover query allowlist, flag/status mismatch, invalid UUID no-API state and action redirects.
+
+## Batch 61 - G04 multi-serial transfer ledger traceability (IU-022)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed a serialised transfer line created one ledger transaction per serial but `StockTransferLineOut` exposed only a single `out_transaction_id`/`in_transaction_id` (first transaction), so the detail page could link only one serial's Out/In row. Added additive per-serial transaction link arrays and rendered every serial's ledger links; existing single-id fields retained for compatibility.
+
+| Bug | Change |
+|---|---|
+| IU-022 | Backend `StockTransferTransactionLinkOut` (`transaction_id`, `part_serial`) and additive `StockTransferLineOut.out_transactions`/`in_transactions`; `serialize_transfer` loads all line transactions ordered by created_at/id and groups `transfer_out` vs `transfer_in` rows per line (dispatch, receive and cancel/return paths). Dashboard `StockTransferTransactionLink` type, `transferLineLedgerLinks` helper (per-serial matching by `part_serial` with index/legacy single-id fallback) and detail ledger cell renders serial-specific `Out` and `In`/`Return to source` links per serial with `.transfer-serial-ledger` spans (non-serial lines retain prior single link). |
+
+Files:
+- Backend: `app/api_schemas/inventory.py` (`StockTransferTransactionLinkOut`, additive line fields); `app/services/inventory.py` (`serialize_transfer` per-line transaction lookup); `tests/test_mw19_stock_transfers.py` (`test_serial_lines_expose_complete_per_serial_out_and_in_transaction_links`).
+- Dashboard: `domain/types.ts`; `lib/transfers.ts` (`transferLineLedgerLinks`); `app/(app)/inventory/transfers/[id]/page.tsx`; `app/globals.css`; `components/TransfersPages.test.ts` (per-serial received/cancelled links).
+- Contracts/docs: `docs/openapi.json` refreshed additively (139 paths / 169 operations / 222 schemas); `architecture/api_contract_registry.json` source sha `84e80a432e3ff8e9598e6fea5d0c0a6330cb93ade150e0a974a9418c481ce7c6`; 12 service contracts regenerated; doc counts 616 backend / 170 script / 222 schemas.
+
+Verification:
+- Backend targeted: `tests/test_mw19_stock_transfers.py` - 11 passed at IU-022 (13 after later Batch 62/63 tests).
+- Backend full: **613 passed, 3 skipped** (576.78s / 9m 36s, SQLite; includes IU-022 changes; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- Dashboard targeted: 23 passed; full **756 passed, 1 failed** - same pre-existing unrelated `app/(app)/admin/models/actions.test.ts` failure (`b0ff181`/`1996dfe`). `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Root checks: `check_openapi_contract.py --strict`, `check_api_contract_registry.py`, `check_contract_parity.py`, `check_route_authorization_matrix.py`, `generate_service_openapi.py --check`, `update_doc_counts.py --check` pass.
+- Tracker: only `IU-022` updated to `Fixed` / `Batch 61` (522 rows, 11 columns, CRLF intact). Limitation: no authenticated browser visual check at 390/768/1440.
+
+## Batch 62 - G04 transfer list filters, URL validation and trusted errors (IU-019 + IU-020 + shared-root IU-031/IU-081/IU-086)
+
+**Status: partly fixed in the working tree (uncommitted).** Live re-verification confirmed the transfers list forwarded only status/cursor though the backend accepts source_location_id, destination_location_id and material_id; invalid status was silently cleared; free-form URL text/raw list errors were risk surface; filters were not preserved on pagination. Wired the existing filter contract end-to-end and added URL validation/trusted copy. Code/actor/date filters, total/per-status counts, Previous/First cursor history, sort and page-size remain separately design/contract-gated per the G04 review.
+
+| Bug | Change |
+|---|---|
+| IU-019 (shared root IU-020/IU-031/IU-081/IU-086) | New `lib/transfers-list.ts`: status allowlist, UUID validation for source/destination/material filters, backend-shaped cursor validation (`base64url(iso|uuid)`), query/href builders preserving all active filters, filter option labels (inactive suffix + URL-selected fallback), and trusted list-load error mapping. Transfers page adds source/destination/material selects (locations + first 200 materials including inactive, truncation hint), loads options independently so list still renders on failure, rejects unknown status/malformed IDs/cursors with a visible alert + recovery link instead of silently clearing, shows filtered empty copy/Clear all, maps list load errors to trusted copy, and preserves filters on Next page. |
+| IU-020 (linked) | Existing backend filters exposed in UI; backend `test_list_filters_source_destination_material_validation_and_roles` covers source, destination, material, combinations with status, filtered cursor paging, invalid status, malformed UUID, malformed cursor and 403 for non-inventory role. |
+| IU-031/IU-081/IU-086 (shared root) | Status invalid validation, filter forwarding, Clear all/filtered empty state and trusted error copy delivered; design-gated remainder documented in tracker notes (date/code/actor, tabs/counts/chips/sort, totals, Previous/First/page-size). |
+
+Files:
+- Dashboard: new `lib/transfers-list.ts` + `lib/transfers-list.test.ts` (5 tests); `app/(app)/inventory/transfers/page.tsx`; `components/TransfersPages.test.ts` (+4, 11 total).
+- Backend: `tests/test_mw19_stock_transfers.py` (`test_list_filters_source_destination_material_validation_and_roles`).
+- Contracts: unchanged (uses existing OpenAPI filters).
+
+Verification:
+- Dashboard targeted transfer suite: 53 passed after Batch 64 tests; full **766 passed, 1 failed** - same pre-existing `admin/models/actions.test.ts` failure. Typecheck/lint/build pass.
+- Backend targeted: `tests/test_mw19_stock_transfers.py` - 13 passed (includes Batch 62 filter test, Batch 63 ordering test and IU-046 reason schema cases). Full backend run in progress at time of entry; see Batch 63 entry for final full result.
+- Tracker: `IU-019`, `IU-020`, `IU-031`, `IU-081`, `IU-086` updated to `Partly fixed` / `Batch 62`. Limitation: no authenticated browser visual/keyboard check at 390/768/1440; design-gated list redesign remains open.
+
+## Batch 64 - G04 transfer wizard responsive layout and accessibility (IU-037 + IU-039)
+
+**Status: fixed in the working tree (uncommitted), with browser verification limitations.** Live re-verification confirmed `.transfer-line-grid`/`.transfer-location-grid`/material-search had no scoped CSS despite the wizard markup, Remove line stretched as a grid block with identical accessible names, material names could truncate/overflow, the new-transfer page duplicated the transfers back link, and the per-line stock preview was not a live region; existing error summary, noValidate and aria-invalid/describedby wiring from Batch 19 were retained.
+
+| Bug | Change |
+|---|---|
+| IU-037 | Added scoped wizard CSS in `globals.css`: `.transfer-wizard-form` stack, 2-column `.transfer-location-grid`, wrapping search row/results, 4-column `.transfer-line-grid` with <=980px 2-column and <=760px single-column layouts, `overflow-wrap:anywhere` for full material/label names, small right-aligned `.transfer-remove-line` (start-aligned on mobile), and responsive result buttons. Removed duplicate `All transfers` header link from `new/page.tsx` (breadcrumb Transfers retained); test asserts one back link. |
+| IU-039 | Wired material-search hint (`aria-describedby`), reason hint+error and serial hint+error associations; added unique Remove line accessible names (`Remove line N: CODE`); exposed per-line ready stock preview as `aria-live="polite"` + `aria-atomic="true"`; kept inline errors/error summary/focus handling and added jsdom tests for Remove labels/live preview/hint associations. |
+
+Files:
+- Dashboard: `components/TransferWizard.tsx`; `app/(app)/inventory/transfers/new/page.tsx`; `app/globals.css`; `components/TransferWizard.test.ts` (+1 and updated associations, 18 total); `components/TransferNewPage.test.ts` (+1 assertion); `components/TransfersPages.test.ts` already covered list/detail presentation.
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted transfer suite: 53 passed; full **766 passed, 1 failed** - same pre-existing `app/(app)/admin/models/actions.test.ts` failure. `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Limitations: authenticated-browser `scrollWidth`/visual/keyboard/axe verification at 390/768/1440px not run (only unauthenticated login-a11y Playwright test exists; no QA accounts/devices); jsdom/CSS/markup evidence recorded. `IU-037` C1/C3 blocked claims remain browser-dependent.
+- Tracker: `IU-037` and `IU-039` updated to `Fixed` / `Batch 64`.
+
+## Batch 65 - G04 transfer UX, cancelled view, role copy and reference-data boundary (IU-043, IU-033, IU-094, IU-080, IU-083, IU-084, IU-030, IU-027, IU-047, IU-079, IU-082, IU-085, IU-029, IU-049, IU-051, IU-089)
+
+**Status: fixed / partly fixed in the working tree (uncommitted).** Live re-verification showed many G04 recommendations were already delivered by Batches 4/19/57/58/59/60/61/62/64 (server-searchable picker, pending dialog, validation, timeline/AuditHistory, per-serial links, grid/mobile labels). This batch closed the remaining independent frontend items and recorded remaining design/browser-gated prongs.
+
+| Bug | Change |
+|---|---|
+| IU-043 | NewTransferPage skips all reference-data fetches for roles without transfer permission, does not render the wizard when locations error/empty, and links no-active-location state to `/inventory/locations`; server-searchable picker/on-demand availability/compact props retained. |
+| IU-033 + IU-094 | New page title/subtitle conditional for read-only roles and outer Panel renamed `Transfer details`; wizard adds 3-step indicator, `(required)` markers on mandatory controls, plain-language internal-transfer hint, explicit irreversible dispatch/in-transit/cancel-before-receipt/post-receipt correction copy repeated in confirm dialog; list subtitle/detail received/cancelled notes role-aware for master_data_admin without action wording. |
+| IU-080 + IU-079 + IU-083 | List heading/subtitle filter-aware (Cancelled/Dispatched/Received variants); lifecycle strip links Dispatched/Received/Cancelled with `aria-current="step"` active chip and filter-preserving hrefs; cancelled rows show cancel reason; transfer code + View transfer sublabel are one link; existing per-unit/mobile labels/per-serial links retained. |
+| IU-082 + IU-085 | `EmptyState` gains optional `role` and actions; transfers empty states distinguish filtered vs no-record copy, pass `role="status"`, and provide Clear filters/New transfer actions. Panel aside announces page count via `aria-live="polite"`; status select keyed by status; filter/lifecycle controls get 44px min height; cancelled status uses distinct `.pill-cancelled` tone + ↩ icon instead of rejected styling. |
+| IU-084 + IU-030 + IU-089 | Detail load/history errors use trusted copy; added custom transfer `not-found.tsx`; role-aware action-panel copy; timeline/AuditHistory/per-serial Return to source/banner status matching retained (Batches 59/60/61). IU-030 remains partly fixed only for decision-needed receipt reason; IU-089 shared root Batch 59 recorded. |
+| IU-027 + IU-047 + IU-029/049/051 | Test coverage recorded across existing jsdom/backend suites; remaining prongs (authenticated Playwright/e2e at 390/768/1440, searchable location picker, sticky tablet bar, URL prefill/shortcut links) documented as partly fixed/blocked. |
+
+Files:
+- Dashboard: `app/(app)/inventory/transfers/new/page.tsx`; `app/(app)/inventory/transfers/page.tsx`; `app/(app)/inventory/transfers/[id]/page.tsx`; `app/(app)/inventory/transfers/[id]/not-found.tsx` (new); `components/TransferWizard.tsx`; `components/StatusPill.tsx`; `components/ui/EmptyState.tsx`; `lib/transfers-list.ts`; `app/globals.css`; tests `TransferWizard.test.ts` (19), `TransferNewPage.test.ts` (4), `TransfersPages.test.ts` (13).
+- Backend/contracts: unchanged in this batch.
+
+Verification:
+- Dashboard targeted transfer suite: **57 passed**; full **770 passed, 1 failed** - same pre-existing `app/(app)/admin/models/actions.test.ts` failure. `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Tracker updated for the 16 rows above (522 rows, 11 columns, CRLF intact); `remediation-status.md` unchanged (stale). Limitations: no authenticated browser/screen-reader/axe checks at 390/768/1440, no total/per-status counts (backend contract design-gated), no searchable location picker/sticky tablet bar/URL prefill, receipt reason decision pending.
+
+## Batch 63 - G04 transfer reason schema alignment and cancelled ordering (IU-046 + IU-087)
+
+**Status: fixed in the working tree (uncommitted).** Live re-verification confirmed the Batch 19 pending-aware dialog was already present (useActionState pending, disabled controls, Dispatching label, onCancel guard, pending test), while the create schema still advertised `reason` minLength 1 vs the service's 10–500 trimmed rule, and the cancelled list still ordered by `created_at` rather than cancellation time.
+
+| Bug | Change |
+|---|---|
+| IU-046 | `StockTransferCreate.reason` changed to `Field(min_length=10, max_length=500)` with a `field_validator("reason")` that strips and rejects blank/under-10 values with a field-level reason error; service check retained. API validation loop extended to `""`, `"short"`, 9 chars, 10 spaces and 501 chars asserting 422 `VALIDATION_FAILED` field `reason`. |
+| IU-087 | `list_transfers` selects sort column `cancelled_at` when `status="cancelled"` else `created_at`, orders desc with id tie-breaker, compares cursor against the active sort column and encodes the active timestamp; test verifies old-created/recently-cancelled ordering, default created order for unfiltered view, and limit=1 cursor stability. |
+
+Files:
+- Backend: `app/api_schemas/inventory.py`; `app/services/inventory.py`; `tests/test_mw19_stock_transfers.py`.
+- Contracts/docs: `docs/openapi.json` refreshed (139/169/222; StockTransferCreate.reason minLength 10); `architecture/api_contract_registry.json` sha `92af80ff657e53faaf0ff9122893a8a2f89cdd4a0e1b68e600039ecfcd4ca8f8`; 12 service contracts regenerated; doc counts 618 backend / 170 script / 222 schemas.
+
+Verification:
+- Backend targeted: `tests/test_mw19_stock_transfers.py` - 13 passed (includes Batch 62 filter test, IU-046 schema loop, IU-087 ordering test).
+- Backend full: **615 passed, 3 skipped** (633.06s / 10m 33s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`).
+- Root checks: `check_openapi_contract.py --strict`, `check_api_contract_registry.py`, `check_contract_parity.py`, `check_route_authorization_matrix.py`, `generate_service_openapi.py --check`, `update_doc_counts.py --check` pass.
+- Tracker: `IU-046` and `IU-087` updated `Fixed` / `Batch 63`.
+
+## Batch 66 - G05 supplier receipts P2 integrity, guidance and accessibility bundle (IU-054, IU-058, IU-060, IU-069, IU-070, IU-073, IU-078, MDA-157/158/159/166/178/179/189)
+
+**Status: fixed / partly fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| IU-058 + IU-060 | add_another redirect preserves `grn_line_no`; `PendingButton` shows distinct `Saving…` vs `Saving & adding another…` labels and disables both while pending; backend `fields[]` map into `ReceiptFieldErrors` and action returns them; `Record another receipt` links prefill supplier/GRN/invoice/date/line/location; recovery links retained. Line-number auto-increment policy remains partly fixed for IU-060. |
+| IU-069 + IU-070 + IU-078 | GRN/invoice labels state one-of pair required, shared hint moved beside pair and associated via aria-describedby; required markers added; form warns that Save posts an approved receipt immediately and posted receipts cannot be edited/deleted with `Record correction as adjustment` prefill; detail correction path retained. |
+| IU-073 | Backend `SERIAL_ALREADY_RECEIVED` includes `existing_receipt_id` field; `receiptErrorMapping` extracts existingReceiptId/fieldErrors for duplicate + validation; form renders `View existing receipt` link; backend `test_mw18` asserts returned id. |
+| MDA-157/158/159/166 | Empty material states get role=status + Add material/Clear search actions; no-active-locations link/banner disables posting; jargon replaced with immediate-posting plain copy; load errors passed into form for inline retry + disabled buttons; master_data_admin read-only callout explains review/cost capabilities and posting escalation. |
+| MDA-178/179/189 | Accessibility associations/focus for server field errors, invalid/describedby on remaining fields, hint relocation; expanded jsdom component/page/action/helper coverage; umbrella mapped to individual IDs with remaining open/parked items noted. IU-054 partly fixed for guided field-group/step restructure. |
+
+Files:
+- Backend: `app/services/inventory.py` (serial duplicate fields); `tests/test_mw18_supplier_receipts.py`.
+- Dashboard: `app/(app)/inventory/receipts/page.tsx`; `app/(app)/inventory/receipts/actions.ts`; `components/SupplierReceiptForm.tsx`; `app/(app)/inventory/[id]/page.tsx`; `lib/supplier-receipts.ts`; `app/globals.css`; tests `lib/supplier-receipts.test.ts` (10), `receipts/actions.test.ts` (3), `SupplierReceiptForm.test.ts` (11), `ReceiptsPage.test.ts` (8), `InventoryDetailCorrection.test.ts` (4).
+- Contracts: unchanged (no OpenAPI schema delta for error fields detail).
+
+Verification:
+- Dashboard targeted receipts suite: **36 passed**; full **778 passed, 1 failed** - same pre-existing `admin/models/actions.test.ts` failure; `npm run typecheck`, `npm run lint`, `npm run build` pass.
+- Backend targeted: `tests/test_mw18_supplier_receipts.py` - **5 passed** after serial existing-receipt link; latest recorded full backend before this serial field addition: **615 passed, 3 skipped** (633.06s). Final full-suite rerun still pending for the post-633s serial change; targeted covers it.
+- Tracker: 14 rows updated (522 rows, 11 columns, CRLF intact). Limitations: no authenticated browser/e2e or manual 390/768/1440 keyboard/screen-reader evidence; line auto-increment/receipt 3-step grouping/receipts read-only subtitle remain partly fixed.
+
+## Batch 67 - G05 receipt search-first picker and barcode resolution (IU-053, IU-067, IU-057, IU-061, MDA-155)
+
+**Status: fixed / partly fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-155 | Barcode resolution runs for every query regardless of text-search matches; only an unambiguous active barcode/unique result auto-selects; ambiguous/multiple candidates stay in picker; entire picker row is one accessible link target via `.receipt-row-link::after` without nesting controls. |
+| IU-067 | Search-first labels (`Record a receipt` / `Step 1 · Find the material` → `Step 2`) and unique-result auto-selection; picker shown only for ambiguous results; empty states retain Clear search/Add material actions. |
+| IU-053/057/061 | Step/recorded-area labels and `Search records (GRN / invoice reference)` box added; re-verified earlier filter/date/total/cursor/Previous/First/location/reference backend+UI work; remaining free-text cross-field records search, removable active-filter chips/page-size selector, history-aware material filter and browser/e2e checks recorded as partly fixed. |
+
+Files:
+- Dashboard: `app/(app)/inventory/receipts/page.tsx`; `app/globals.css`; `components/ReceiptsPage.test.ts` (+2, 10 total).
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted receipts page: **10 passed**; targeted receipts suite (before Batch 67 tests) 36 passed; typecheck/lint pass. Full dashboard/build after Batch 67 pending final rerun.
+- Tracker: 5 rows updated to Fixed/Partly fixed (522 rows, 11 columns, CRLF intact). Limitations: no authenticated browser/e2e checks; remaining list redesign items documented.
+
+## Batch 68 - G13 reports export clarity, labels and missing report CSS restoration (IU-121, IU-123, IU-125, IU-126, IU-129, IU-130, IU-131, MDA-276, MDA-278, MDA-280, MDA-282, MDA-283, MDA-285, MDA-288, RM-063, RM-064, RM-071)
+
+**Status: fixed / partly fixed in the working tree (uncommitted).** Found that commit `20d93f6` had deleted the late batch CSS sections from `dashboard/app/globals.css`, including the whole G13 report filter-grid/table/summary responsive block; restored the G13 block from `bc6994e` (other groups' deleted CSS blocks remain to be restored when those groups are worked).
+
+| Bug | Change |
+|---|---|
+| IU-123/IU-130/MDA-285 | JSON exports add dated `Content-Disposition` (`visits-all-all.json`/`materials-all-all.json`); UI label `Download JSON`, cap/truncation/header guidance, exports disabled on invalid filters; backend reversed-date 422 already covered. |
+| IU-125/MDA-280 | Ticketless material report rows show movement type label instead of `—`; verified shared status/movement labels and Recorded by wording; UTC/IST labels. |
+| MDA-276/RM-063/RM-064 + report CSS | Restored G13 report CSS (responsive filter grid, side-by-side From/To, District/Status rows, tables/mobile labels, summaries/export bar); existing presets/chips/Clear all verified. |
+| Partly fixed | IU-121, IU-126, IU-129, IU-131, MDA-278, MDA-282, MDA-283, MDA-288 recorded with remaining design/backend/browser-gated items; RM-071 shared-root verification recorded. |
+
+Files:
+- Backend: `app/api/v1/exports.py` (JSON filename); `tests/test_g13_reports_p1.py`.
+- Dashboard: `components/ReportFilters.tsx`; `app/(app)/reports/page.tsx`; `app/globals.css` (restored G13 CSS block); tests `ReportsPage.test.ts` (9), `ReportFilters.test.ts` (6), `app/api/exports/[kind]/route.test.ts` (3).
+
+Verification:
+- Backend targeted: `tests/test_g13_reports_p1.py tests/test_exports.py` - 13 passed.
+- Dashboard targeted: ReportsPage/ReportFilters/export route - 18 passed; `npm run typecheck`, `npm run lint` pass. Full dashboard/build after Batch 68 pending final rerun.
+- Tracker: 17 rows updated (522 rows, 11 columns, CRLF intact). Limitations: authenticated browser/e2e/download and 390/768/1440 visual checks not run; IST date-boundary conversion (MDA-287) remains open.
+
+## Batch 69 - G12 commercial register row facts, ageing and partial CSS restoration (MDA-108/109/110/112/116, RM-022/024/025/030/031/032/050, MDA-133)
+
+**Status: fixed / partly fixed in the working tree (uncommitted).** Restored commercial CSS blocks (G12 workspace + G12 P1) from pre-20d93f6 globals as part of the earlier CSS recovery work.
+
+| Bug | Change |
+|---|---|
+| MDA-110/RM-025 | Added `quoteValidityLabel` and `quoteAgeLabel`; register rows now show issued/created age, valid_until countdown/today/expired/overdue label (.commercial-overdue), CRM ID, PO value alongside existing identifiers/version/PDF/status/mismatch. |
+| MDA-116 | Pager uses summary quotation_count (`Showing N of M matching quotations`) while retaining Newest first/Next page links. |
+| Live re-verification fixed | MDA-108 filterbar/q/PO status/centre/engineer/dates/values/chips/Clear already implemented; MDA-109 KPI summary cards via summary endpoint; MDA-112 pending/amended identifiers/version badges; RM-032 consolidated register structure/detail links. |
+| Partly fixed | RM-024 origin copy/empty states, RM-025 engineer name/E2E, RM-030 mobile/a11y, RM-022/RM-031 header consolidation, RM-050 tests/e2e, MDA-133 rules/delegations decision-gated. |
+
+Files:
+- Dashboard: `lib/commercial-register.ts` (+2 helpers); `app/(app)/commercial/page.tsx`; `app/globals.css` (restored G12 CSS + overdue helper); tests `lib/commercial-register.test.ts` (8), `components/CommercialRegisterPage.test.ts` (8).
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted: commercial register page + helper **16 passed** (15+page row facts total 16? page 8 + helper 8 = 16); typecheck/lint pass. Full dashboard/build pending final rerun.
+- Tracker: 13 rows updated (522 rows, 11 columns, CRLF intact). Limitations: authenticated browser/e2e/mobile checks not run; MDA-113 parent linkage and RM-046 role decision remain open.
+
+## Batch 70 - G08 centre directory filters, wildcard-safe search and role guidance (IU-110/111/115/119/120, MDA-253/254/261/266/267/268, RM-051/053/055/056/060/061/062)
+
+**Status: fixed / partly fixed in the working tree (uncommitted).** Also restored all remaining CSS blocks deleted by `20d93f6` from its parent: MW-11 audit history, MW-14 global audit viewer, MW-15 projection health, MW-16 notifications, MW-20 cycle count, G10 equipment review v1/P1, G12 commercial v1/P1, G11 admin models, G09 queue P1 (G04 old block intentionally skipped because current G04 CSS supersedes it; G13 restored in Batch 68).
+
+| Bug | Change |
+|---|---|
+| IU-110/119 + MDA-254/266/267 | /centres now has visible labelled filters for Centre name, District, PIN, Status (Active default/Inactive/Merged/All), Sort; backend `status=` empty supports all; Clear filters resets to /centres; More centres paging preserves q/district/pin/status/sort/cursor/page; helper count labels cover status/district/pin. |
+| IU-111 | Truthful count summary + `count unavailable` on error verified with optional filter labels; no `0 active` on failure. |
+| MDA-253 + IU-115 | Heading/subtitle renamed `Centre directory` with accurate workflow copy; centre detail adds role/action guidance note while correction/verification controls remain role-gated. |
+| RM-053 | Backend `q` and district searches escape LIKE wildcards using `autoescape=True`; tests cover literal `%`/`_` in names/districts and all-status query. |
+| IU-120/MDA-268 | Shared-root verification of centre Change requests history panel + audit/version link; existing component tests cover role visibility/history. |
+| Partly fixed | RM-051, RM-055, RM-056, RM-060, RM-061, RM-062, MDA-261 documented with remaining schema/role/browser items. |
+
+Files:
+- Backend: `app/services/centres.py` (wildcard escaping); `tests/test_g08_centre_counts_sort.py` (+1 test).
+- Dashboard: `app/(app)/centres/page.tsx`; `app/(app)/centres/[id]/page.tsx`; `lib/centres-list.ts`; `app/globals.css` (restored deleted CSS blocks); tests `CentresPage.test.ts` (6), `lib/centres-list.test.ts` (5), `CentresNarrowLayout.test.ts` (2), `CentreDetail.test.ts` (14).
+- Contracts: unchanged (existing OpenAPI centre query params).
+
+Verification:
+- Backend targeted: `tests/test_g08_centre_counts_sort.py tests/test_centres.py` - **12 passed**.
+- Dashboard targeted centres suite: **22 passed**; typecheck/lint pass. Full dashboard/build pending final rerun.
+- Tracker: 18 rows updated (522 rows, 11 columns, CRLF intact). Limitations: authenticated browser/e2e/axe at widths not run; remaining schema/decision-gated items documented.
+
+## Batch 71 - G09 queue guidance, notification masking and decision summary enrichment (MDA-087/104/105, RM-002)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-087 | Added `maskRequesterPhone`; queue success banner and DecisionSummary show `Requester notified: +91 ******XXXX`; detail Request panel masks requester phone (no full number in page). |
+| MDA-104 | DecisionSummary shows `View request audit` link to `/audit?entity=change_request&entity_id=...` gated to system_admin (the role permitted change_request audit entities; master_data_admin/reporting_manager do not receive it), preserving existing audit role matrix. |
+| MDA-105 | DecisionSummary shows resulting centre version, masked notification and phone-change contact verification side-effect note; existing previous-requests/duplicate links retained. |
+| RM-002 | Nav label `Approvals` renamed `Centre approvals`; queue scope note, `How decisions work` disclosure, per-action consequences in DecisionForm before buttons. |
+
+Files:
+- Backend: unchanged (role matrix preserved; audit allowlist reverted after policy check).
+- Dashboard: `lib/queue.ts` (+mask helper); `app/(app)/queue/page.tsx`; `app/(app)/queue/[id]/page.tsx`; `components/DecisionForm.tsx`; `domain/access.ts`; tests `lib/queue.test.ts` (10), `components/QueuePages.test.ts` (11), `DecisionForm.test.ts` (6), `ApprovalDecisionForm.test.ts` (3), `NavLinks.test.ts` (10), `domain/access.test.ts` (33).
+
+Verification:
+- Dashboard targeted queue/nav suite: **73 passed** (29+11+10+... verified individually; QueuePages 11, DecisionForm 6, ApprovalDecisionForm 3, queue helper 10, NavLinks 10, access 33 = 73).
+- Backend targeted audit role-matrix tests: `tests/test_mw14_audit_viewer_export.py` - 5 passed (unchanged policy).
+- Typecheck/lint pass. Tracker: 4 rows updated. Limitations: authenticated browser/e2e and next-pending loop (MDA-083) remain; full backend/dashboard final rerun pending.
+
+## Batch 72 - G07 import workflow, field guide, error help and opening-stock confirmation totals (MDA-066/067/069/070)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-066 | `/admin/import` adds 6-step Import workflow list and dataset-specific prerequisite notice before upload. |
+| MDA-067 | Collapsible field guide lists every materials/opening_stock template column with required/rules/example matching backend headers/validators. |
+| MDA-069 | Validation errors group by code with count + how-to-fix help (incl MATERIAL_NOT_FOUND/MATERIAL_INACTIVE/LOCATION_* etc.), inline How to fix per row, and download button relabelled report-only with instruction to fix original CSV and re-upload. |
+| MDA-070 | Opening-stock confirmation displays entries and unit-grouped quantities by location via `openingStockLocationTotals` in page and ImportConfirmForm callout. |
+
+Files:
+- Dashboard: `lib/imports.ts`; `app/(app)/admin/import/page.tsx`; `components/ImportConfirmForm.tsx`; `app/globals.css`; tests `lib/imports.test.ts` (5), new `components/AdminImportPage.test.ts` (2).
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted: `lib/imports.test.ts components/AdminImportPage.test.ts` - 7 passed; typecheck/lint pass. Full dashboard/build pending final rerun.
+- Tracker: 4 rows updated. Limitations: MDA-071 recent-batches list/backend list endpoint remains open; browser checks not run.
+
+## Batch 73 - G01 shell/navigation accessibility, brand home and label alignment (MDA-310/312/313/314/315/316/317/319/321/323/324/325, RM-006)
+
+**Status: fixed / partly fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-310 | Nav labels aligned to destination H1s (Service tickets, Commercial register, Supplier receipts, Stock transfers, Stock locations, Stock holds, Centre directory, Catalogue models, Bulk import; Centre approvals already done). |
+| MDA-313/314/315 + MDA-323 | Sidebar nav scroll region with pinned brand/footer; brand link uses `homeRouteForRoles` + aria-label; AppLayout skip-to-main link and focusable `<main id="main-content" tabIndex={-1}>`; light sidebar focus rings and brand spacing. |
+| MDA-312 | Role captions humanized (Master data admin, Inventory user, Website admin); inherited field_visitor effective-label policy remains partly fixed. |
+| Shared/partly | MDA-319 grouped nav verified shared root; MDA-316/317/321/324/325 and RM-006 documented remaining metadata/tabs/overview/Playwright/gap items. |
+
+Files:
+- Dashboard: `domain/access.ts`; `components/Sidebar.tsx`; `app/(app)/layout.tsx`; `app/globals.css`; new tests `components/Sidebar.test.ts` (2), `components/AppLayout.test.ts` (1).
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted shell/nav suite: Sidebar 2 + AppLayout 1 + NavLinks 10 + access 33 = **46 passed**; typecheck/lint pass. Full dashboard/build pending final rerun.
+- Tracker: 13 rows updated (522 rows, 11 columns, CRLF intact). Limitations: authenticated Playwright/viewport/contrast checks blocked; remaining partly-fixed prongs documented.
+
+## Batch 74 - G04 dispatch review detail + stale G04/G10/G05 re-verification (MDA-193, IU-034, IU-088, MDA-190/294/297/298/174)
+
+**Status: fixed / partly fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-193 | Dispatch summary and confirm dialog include per-line serials and source before→after dispatch/destination before→after receipt previews alongside totals/line count; TransferWizard tests assert summary/dialog. |
+| IU-034/IU-088 | Shared-root closures verified (focus/server picker/exact match/no silent add; serial per-transaction links + Return to source label with ledger/audit intact). |
+| Partly fixed | MDA-190 (filters done; needs-receiving/overdue view open), MDA-294 (client combobox exists; server typeahead/pagination/create-link open), MDA-297 (history tabs/reviewer/notes/equipment history exist; reopen decision open), MDA-298 (CSS restored; generic .decision-form/mobile browser checks open), MDA-174 (shared receipt fixes done; cost column/export/void/import feature decisions open). |
+
+Files:
+- Dashboard: `components/TransferWizard.tsx`; `components/TransferWizard.test.ts` (+ assertions, 19 total); tracker/progress updates.
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted: `components/TransferWizard.test.ts` - **19 passed**; other reviewed suites previously green; typecheck/lint pass. Full dashboard/build and full backend final rerun pending.
+- Tracker: 8 rows updated (522 rows, 11 columns, CRLF intact). Limitations: no authenticated browser/Playwright checks.
+
+## Batch 75 - G14 archived notifications + restore (MDA-291)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-291 | Notifications inbox adds an **Archived** tab backed by `GET /v1/notifications?status=archived` (dismissed rows only). New idempotent `POST /v1/notifications/{notification_id}/restore` restores own dismissed notifications by clearing `dismissed_at`; unknown IDs return 404 and other users' IDs return 403. Archived rows show a `Dismissed` pill and timestamp with a **Restore** action (active rows keep mark-read/Dismiss), success notice confirms return to inbox, and the archived empty state explains restore. |
+
+Files:
+- Backend: `app/api/v1/notifications.py`; `app/services/notifications.py`; `tests/test_mw16_notification_inbox.py` (+2 tests: archive view/own-only restore/idempotency).
+- Dashboard: `lib/notifications.ts` (+6 lib tests); `lib/notifications.test.ts`; `app/(app)/notifications/actions.ts` (`restoreNotificationAction`); `app/(app)/notifications/page.tsx`; new `components/NotificationsPage.test.ts` (2).
+- Contracts/registry: OpenAPI refreshed to **140 paths / 170 operations / 222 schemas** (sha `9a182e2d7a48f24f13c7083eddf39488ce92f918d84589d8276284c9db3656be`); NTF registry implementation list and `route_authorization_matrix.json` add restore; service contracts regenerated; `update_doc_counts.py --write` now reports 620 backend / 170 script / 222 schemas.
+
+Verification:
+- Backend targeted: `pytest tests/test_mw16_notification_inbox.py -q` - **8 passed**.
+- Dashboard targeted: `lib/notifications.test.ts` (6) + `components/NotificationsPage.test.ts` (2) + `components/Sidebar.test.ts` (2) - **10 passed**; `npm run typecheck`, `npm run lint` pass.
+- Contracts: OpenAPI strict (0 breaking/additive deltas after snapshot), registry parity (12 services, 170 total), contract parity, route authorization matrix (171 routes classified, 170 OpenAPI covered), service OpenAPI current, doc counts current.
+- Tracker: MDA-291 -> Fixed / Batch 75 (522 rows, 11 columns, CRLF intact). Full dashboard/build and full backend final rerun remain pending after remaining independent batches.
+
+## Batch 76 - G08 centre directory pagination verification + actionable centre details (WA-003, WA-005)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| WA-003 | Verified the centre directory already provides cursor paging (More centres preserves q/district/pin/status/sort), filtered total_count ("Showing X–Y of Z"), validation/empty/clear states, and load-failure "count unavailable" (never "0 active") from Batch 70; tests cover paging, invalid filters and failed loads. |
+| WA-005 | Centre detail now renders per-phone `tel:` links with Indian display formatting, a Google Maps directions link only when valid centre or address coordinates exist, visible address-verification explanation text below the Address panel, readable/humanised service tags and graceful —/empty states for missing phones, coordinates, services and verification status. |
+
+Files:
+- Dashboard: `lib/centre-detail.ts` + `lib/centre-detail.test.ts` (4); `app/(app)/centres/[id]/page.tsx`; `components/CentreDetail.test.ts` (+2, 16 total); `app/globals.css` (phone/service styles); tracker/progress.
+- Backend/contracts: unchanged.
+
+Verification:
+- Dashboard targeted: `CentreDetail.test.ts` (16) + `centre-detail.test.ts` (4) + `centres-list.test.ts` (5) + `CentresPage.test.ts` (6) + `CentresNarrowLayout.test.ts` (2) = **33 passed**; typecheck pass.
+
+## Batch 77 - G09 pending queue position and Next pending request (MDA-083)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-083 | `GET /v1/change-requests/{id}` now exposes approver-only `queue_position`, `queue_total` and `next_pending_request_id` for pending requests using the same oldest-first `(created_at, id)` order as the queue list. Detail header/panel show "Queue 3 of 12" and "3 of 12 pending", plus a **Next pending request** link preserving `returnTo`, or last-item guidance. List rows and non-approvers keep nulls; decided requests clear the context. |
+
+Files:
+- Backend: `app/services/centres.py` (`pending_queue_context`); `app/api/v1/change_requests.py`; `app/api_schemas/centres.py` (additive ProposalOut fields); `tests/test_g09_queue.py` (+1, 7 total).
+- Dashboard: `domain/types.ts`; `app/(app)/queue/[id]/page.tsx`; `app/globals.css`; `components/QueuePages.test.ts` (+2, 13 total).
+
+Verification:
+- Backend targeted: `pytest tests/test_g09_queue.py -q` - **7 passed**.
+- Dashboard targeted: `QueuePages.test.ts` - **13 passed**; typecheck pass.
+
+## Batch 78 - G06/B-16 cycle-count trace fields in reports and exports (MDA-247)
+
+**Status: fixed in the working tree (uncommitted); RM visibility scope remains MDA-251.**
+
+| Bug | Change |
+|---|---|
+| MDA-247 | MaterialReportRow/JSON/CSV exports now include `reason`, `count_session_id` and `count_code` (outer join to `stock_count_sessions`); CSV adds `reason,count_session_id,count_code` columns. Reports Materials table adds **Cycle count** (code, linked to cycle-count detail only for inventory roles) and **Reason** columns so variance rows are traceable on screen and in downloads. |
+
+Files:
+- Backend: `app/api_schemas/reports.py`; `app/services/reports.py`; `tests/test_g13_reports_p1.py` (+1, 8 total).
+- Dashboard: `domain/types.ts`; `app/(app)/reports/page.tsx`; `components/ReportsPage.test.ts` (+1, 10 total).
+
+Verification:
+- Backend targeted: `test_g13_reports_p1.py` - **8 passed**.
+- Dashboard targeted: `ReportsPage.test.ts` - **10 passed**; typecheck pass.
+
+## Batch 79 - G07 recent import batches recovery list (MDA-071)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-071 | Added master-data `GET /v1/imports?limit=` recent batch summaries (newest first, total_count, limit 1–100, no errors/preview/result payloads). Bulk import landing page adds a **Recent import batches** panel with filename, dataset/mode, uploader, rows/errors, status pill and role-aware reopen actions (Review errors, Review & confirm, View progress, View result, Retry import); batch view links to All import batches. |
+
+Files:
+- Backend: `app/api_schemas/imports.py` (+ ImportBatchSummaryOut/ImportBatchListOut); `app/api/v1/imports.py`; `app/services/imports.py` (`list_batches`); `tests/test_mw12_bulk_import.py` (+1, 8 total).
+- Dashboard: `domain/types.ts`; `lib/imports.ts` (`importBatchOpenLabel`); `app/(app)/admin/import/page.tsx`; `app/globals.css`; `components/AdminImportPage.test.ts` (+1, 3 total).
+
+Verification:
+- Backend targeted: `test_mw12_bulk_import.py::test_recent_batches_list_newest_first_and_role_gated` **passed**.
+- Dashboard targeted: `AdminImportPage.test.ts` (3) + `lib/imports.test.ts` (5) - **8 passed**; typecheck pass.
+
+## Batch 80 - G13 report date semantics and UTC boundary tests (MDA-287)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-287 | Verified/documented date semantics: report filters are UTC calendar days (labeled in page note + Date range legend), timestamps display in IST with UTC hover titles (RM-012), reversed ranges are rejected inline/server-side, and added UTC-midnight boundary tests for visits/materials reports and materials export (`2026-12-01T23:59:59Z` vs `2026-12-02T00:00:00Z` assigned to distinct days). |
+
+Files:
+- Backend: `tests/test_g13_reports_p1.py` (+1 boundary test; 9 total).
+- Dashboard: no source change (existing labels/format verified); progress/tracker only.
+
+Verification:
+- Backend targeted: `test_g13_reports_p1.py::test_report_date_filters_use_utc_calendar_day_boundaries` **passed**; dashboard `format.test.ts`/`ReportsPage.test.ts` cover IST display and UTC labels.
+
+## Batch 81 - G12 quotation amendment revision chain (MDA-113)
+
+**Status: fixed in the working tree (uncommitted).**
+
+| Bug | Change |
+|---|---|
+| MDA-113 | Added durable `quotations.parent_quotation_id` (migration 0046) set by `amend_quotation`; amending an already-superseded source returns 409 `QUOTE_ALREADY_AMENDED`. QuotationOut/register expose parent id/number/version and superseded-by id/version/is_superseded. Register shows vN badges, a **Revised from** source link on amended rows and a **Superseded by vN** link on retained source rows; quotation detail shows a revision-chain callout and hides Amend on superseded versions. |
+
+Files:
+- Backend: `app/db/models/commercial.py`; `migrations/versions/0046_quotation_parent_link.py`; `app/api_schemas/commercial.py`; `app/services/commercial.py` (`serialize_quotation`, `amend_quotation`, register enrichment); `tests/test_commercial_quotations.py` (extended amend test: chain, 409 duplicate amend, register flags, v2→v3).
+- Dashboard: `domain/types.ts`; `lib/commercial-register.ts` (+`quoteRevisionFromLabel`, `quoteSupersededByLabel`); `app/(app)/commercial/page.tsx`; `app/(app)/commercial/quotations/[id]/page.tsx`; `components/QuotationLifecycleActions.tsx`; `app/globals.css`; tests `lib/commercial-register.test.ts` (9), `components/CommercialRegisterPage.test.ts` (9), `components/CommercialDetailPage.test.ts` (7).
+- Contracts: OpenAPI refreshed to **141 paths / 171 operations / 224 schemas** (sha `215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b`); INV registry adds `GET /v1/imports`; route matrix 172 routes/171 ops; service contracts regenerated; doc counts 624 backend / 170 script / 224 schemas.
+
+Verification:
+- Backend targeted: `test_commercial_quotations.py` - **9 passed**; `test_g13_reports_p1.py` - **9 passed**; `test_g09_queue.py` - **7 passed**; `test_mw12_bulk_import.py` recent test passed.
+- Dashboard targeted: commercial register/detail/helper suites - **25 passed**; reports (10), queue (13), import (8), centre (33) all passed; typecheck/lint pass.
+- Contracts: OpenAPI strict, registry, contract parity, route authorization matrix, service OpenAPI and doc counts all pass.
+- Tracker: Batches 76–81 rows fixed (522 rows, 11 columns, CRLF intact).
+- Final verification (after all batches): dashboard full `npm run test` **807 passed / 1 failed** (pre-existing `app/(app)/admin/models/actions.test.ts` only); `npm run build`, `npm run lint`, `npm run typecheck` pass. OpenAPI strict 141/171/224 (0 breaking/additive after snapshot), registry (12 services / 171 total), contract parity, route authorization matrix (172 routes/171 ops), service OpenAPI current and doc counts current (624 backend / 170 script / 224 schemas). Architecture boundaries unchanged at same 2 pre-existing dashboard violations; PII unchanged at same 8 pre-existing findings (new Batch 71/76 test fixtures adjusted to synthetic allowed values). Full backend suite: **621 passed, 3 skipped** in 523.71s (SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`; 624 collected matches doc counts).

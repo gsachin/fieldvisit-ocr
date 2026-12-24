@@ -26,7 +26,7 @@ info:
   - /v1/audit
   - /v1/audit/export
   - /v1/events/dlq
-  x-anita-source-sha256: 0ede6f09115b85445555daf687d22cbdf0d1a6bc20e7657a1398b3ae40eddbda
+  x-anita-source-sha256: 215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b
 paths:
   /v1/audit:
     get:
@@ -87,6 +87,15 @@ paths:
             type: string
           - type: 'null'
           title: Actor Phone
+      - in: query
+        name: reason
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Reason
       - in: query
         name: date_from
         required: false
@@ -309,6 +318,15 @@ paths:
           - type: 'null'
           title: Actor Phone
       - in: query
+        name: reason
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Reason
+      - in: query
         name: date_from
         required: false
         schema:
@@ -419,6 +437,11 @@ components:
           default: false
           title: Price Visible
           type: boolean
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
         request_id:
           anyOf:
           - type: string

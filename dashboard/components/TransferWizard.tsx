@@ -84,11 +84,18 @@ export function TransferWizard({
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const dialogRef = useRef<HTMLDialogElement>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
+  const sourceSelectRef = useRef<HTMLSelectElement>(null);
   const materialInputRef = useRef<HTMLInputElement>(null);
   const lineCounterRef = useRef(0);
   const loadingRef = useRef<Set<string>>(new Set());
   const submittingRef = useRef(false);
   const prevPendingRef = useRef(false);
+
+  // IU-014: initial focus follows Source -> Destination -> lines. Never
+  // autofocus the later scan box before locations are chosen.
+  useEffect(() => {
+    sourceSelectRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     setServerDismissed(false);
@@ -466,10 +473,17 @@ export function TransferWizard({
           </div>
         ) : null}
 
+        <ol className="transfer-steps" aria-label="Transfer steps">
+          <li>1. Source &amp; destination</li>
+          <li>2. Transfer lines</li>
+          <li>3. Reason &amp; dispatch</li>
+        </ol>
+
         <div className="transfer-location-grid">
           <div className="field">
-            <label htmlFor="transfer-source">Source location</label>
+            <label htmlFor="transfer-source">Source location (required)</label>
             <select
+              ref={sourceSelectRef}
               id="transfer-source"
               name="sourceId"
               value={sourceId}
@@ -489,6 +503,14 @@ export function TransferWizard({
               {locations.map((location) => (
                 <option key={location.id} value={location.id}>
                   {location.code} · {location.name} ({location.kind})
+                  {location.user_name ? ` · engineer ${location.user_name}` : ""}
+                  {location.warehouse_location_name ||
+                  location.warehouse_location_code
+                    ? ` · warehouse ${
+                        location.warehouse_location_name ??
+                        location.warehouse_location_code
+                      }`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -503,7 +525,9 @@ export function TransferWizard({
             ) : null}
           </div>
           <div className="field">
-            <label htmlFor="transfer-destination">Destination location</label>
+            <label htmlFor="transfer-destination">
+              Destination location (required)
+            </label>
             <select
               id="transfer-destination"
               name="destinationId"
@@ -524,7 +548,14 @@ export function TransferWizard({
               {locations.map((location) => (
                 <option key={location.id} value={location.id}>
                   {location.code} · {location.name} ({location.kind})
-                  {location.warehouse_location_id ? " · linked warehouse" : ""}
+                  {location.user_name ? ` · engineer ${location.user_name}` : ""}
+                  {location.warehouse_location_name ||
+                  location.warehouse_location_code
+                    ? ` · warehouse ${
+                        location.warehouse_location_name ??
+                        location.warehouse_location_code
+                      }`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -541,8 +572,8 @@ export function TransferWizard({
         </div>
 
         <div className="callout">
-          <strong>Add transfer lines</strong>
-          <p className="field-hint">
+          <strong>Transfer lines</strong>
+          <p className="field-hint" id="transfer-material-search-hint">
             Scan a barcode or search by material code, name, part number or
             barcode. Any active material can be found through server search.
           </p>
@@ -565,6 +596,7 @@ export function TransferWizard({
               }}
               placeholder="Scan barcode or type code, name or part number"
               aria-label="Scan barcode or search material by code, name or part number"
+              aria-describedby="transfer-material-search-hint"
               autoComplete="off"
             />
             <button
@@ -652,7 +684,7 @@ export function TransferWizard({
                         id={`transfer-line-${index}-material`}
                         tabIndex={-1}
                       >
-                        <span className="field-label">Material</span>
+                        <span className="field-label">Material (required)</span>
                         <strong>
                           {material?.code ?? "Material"} ·{" "}
                           {material?.name ?? ""}
@@ -669,7 +701,7 @@ export function TransferWizard({
                       </div>
                       <div className="field">
                         <label htmlFor={`transfer-line-${index}-qty`}>
-                          Quantity{material ? ` (${material.unit})` : ""}
+                          Quantity (required){material ? ` (${material.unit})` : ""}
                         </label>
                         <input
                           id={`transfer-line-${index}-qty`}
@@ -699,7 +731,7 @@ export function TransferWizard({
                       </div>
                       <div className="field">
                         <label htmlFor={`transfer-line-${index}-condition`}>
-                          Condition
+                          Condition (required)
                         </label>
                         <select
                           id={`transfer-line-${index}-condition`}
@@ -734,7 +766,10 @@ export function TransferWizard({
                       </div>
                       <button
                         type="button"
-                        className="btn btn-danger"
+                        className="btn btn-danger transfer-remove-line"
+                        aria-label={`Remove line ${index + 1}${
+                          material ? `: ${material.code}` : ""
+                        }`}
                         onClick={() => removeLine(index)}
                       >
                         Remove line
@@ -743,7 +778,8 @@ export function TransferWizard({
                     {material?.serialised ? (
                       <div className="field">
                         <label htmlFor={`transfer-line-${index}-serials`}>
-                          Part serials (one per unit, comma or space separated)
+                          Part serials (required, one per unit, comma or space
+                          separated)
                         </label>
                         <input
                           id={`transfer-line-${index}-serials`}
@@ -751,17 +787,20 @@ export function TransferWizard({
                           aria-invalid={Boolean(
                             effectiveErrors[`lines.${index}.serials`],
                           )}
-                          aria-describedby={
+                          aria-describedby={`${
                             effectiveErrors[`lines.${index}.serials`]
-                              ? `transfer-line-${index}-serials-error`
-                              : undefined
-                          }
+                              ? `transfer-line-${index}-serials-error `
+                              : ""
+                          }transfer-line-${index}-serials-hint`}
                           onChange={(event) =>
                             updateLine(index, { serials: event.target.value })
                           }
                           placeholder="Scan/enter serial numbers"
                         />
-                        <span className="field-hint">
+                        <span
+                          className="field-hint"
+                          id={`transfer-line-${index}-serials-hint`}
+                        >
                           {serials.length} serial(s) entered; quantity{" "}
                           {qty > 0 ? qty : "—"}.
                         </span>
@@ -799,7 +838,11 @@ export function TransferWizard({
                         </div>
                       ) : ready ? (
                         <>
-                          <p className="field-hint">
+                          <p
+                            className="field-hint"
+                            aria-live="polite"
+                            aria-atomic="true"
+                          >
                             {preview.sourceSelected
                               ? preview.sourceHasRow
                                 ? `Source ${preview.sourceLocationCode}: ${preview.condition} stock ${formatTransferQuantity(preview.sourceConditionOnHand)} ${preview.unit}, total available ${formatTransferQuantity(preview.sourceTotalAvailable)} ${preview.unit}.`
@@ -901,13 +944,13 @@ export function TransferWizard({
               clearLocalError("reason");
             }}
             aria-invalid={Boolean(effectiveErrors.reason)}
-            aria-describedby={
-              effectiveErrors.reason ? "transfer-reason-error" : undefined
-            }
+            aria-describedby={`transfer-reason-hint${
+              effectiveErrors.reason ? " transfer-reason-error" : ""
+            }`}
           />
-          <span className="field-hint">
-            {reason.trim().length}/{TRANSFER_REASON_MAX}. Transfers never need a
-            customer release.
+          <span className="field-hint" id="transfer-reason-hint">
+            {reason.trim().length}/{TRANSFER_REASON_MAX}. Internal stock
+            transfer — no customer approval or release is needed.
           </span>
           {effectiveErrors.reason ? (
             <span
@@ -926,9 +969,14 @@ export function TransferWizard({
             {sourceLocation?.code ?? "source"} →{" "}
             {destinationLocation?.code ?? "destination"}
             {" · "}
-            {lines.length} line{lines.length === 1 ? "" : "s"}. Dispatching
-            removes stock from the source immediately and marks it in transit
-            until received or cancelled.
+            {lines.length} line{lines.length === 1 ? "" : "s"}.
+          </p>
+          <p className="field-hint">
+            Dispatching removes stock from the source immediately and cannot be
+            undone. The transfer stays in transit until the destination
+            receives it, or until it is cancelled before receipt (a
+            cancellation reason is required). After receipt, corrections use an
+            adjustment or a transfer back.
           </p>
           {lines.length > 0 ? (
             <>
@@ -939,11 +987,46 @@ export function TransferWizard({
                   const qtyText = parsed.ok
                     ? formatTransferQuantity(parsed.value)
                     : line.quantity.trim() || "—";
+                  const serials = parseSerialInput(line.serials);
+                  const preview = previewFor(line);
+                  const ready = lineAvailabilityReady(line);
                   return (
                     <li key={line.key}>
                       {material?.code ?? "Material"} ·{" "}
                       {material?.name ?? ""} · {qtyText}{" "}
                       {material?.unit ?? ""} · {line.condition}
+                      {serials.length > 0
+                        ? ` · serials: ${serials.join(", ")}`
+                        : ""}
+                      {ready && preview.sourceSelected ? (
+                        <span className="queue-sub">
+                          Source {preview.sourceLocationCode ?? "source"}:{" "}
+                          {preview.condition}{" "}
+                          {formatTransferQuantity(
+                            preview.sourceConditionOnHand,
+                          )}{" "}
+                          →{" "}
+                          {preview.sourceAfterDispatch !== null
+                            ? formatTransferQuantity(
+                                preview.sourceAfterDispatch,
+                              )
+                            : "—"}{" "}
+                          {preview.unit} after dispatch
+                          {preview.destinationSelected
+                            ? `; destination ${
+                                preview.destinationLocationCode ?? "destination"
+                              }: ${formatTransferQuantity(
+                                preview.destinationOnHand,
+                              )} → ${
+                                preview.destinationAfterReceipt !== null
+                                  ? formatTransferQuantity(
+                                      preview.destinationAfterReceipt,
+                                    )
+                                  : "—"
+                              } ${preview.unit} after receipt`
+                            : ""}
+                        </span>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -992,16 +1075,54 @@ export function TransferWizard({
               ?
             </p>
             <ul>
-              {lines.map((line) => (
-                <li key={line.key}>
-                  {materialCache[line.materialId]?.code ?? "Material"} ·{" "}
-                  {line.quantity} {materialCache[line.materialId]?.unit ?? ""}{" "}
-                  · {line.condition}
-                </li>
-              ))}
+              {lines.map((line) => {
+                const preview = previewFor(line);
+                const ready = lineAvailabilityReady(line);
+                const serials = parseSerialInput(line.serials);
+                return (
+                  <li key={line.key}>
+                    {materialCache[line.materialId]?.code ?? "Material"} ·{" "}
+                    {line.quantity} {materialCache[line.materialId]?.unit ?? ""}{" "}
+                    · {line.condition}
+                    {serials.length > 0
+                      ? ` · serials: ${serials.join(", ")}`
+                      : ""}
+                    {ready && preview.sourceSelected ? (
+                      <span className="queue-sub">
+                        {preview.sourceLocationCode ?? "source"}:{" "}
+                        {preview.condition}{" "}
+                        {formatTransferQuantity(preview.sourceConditionOnHand)}{" "}
+                        →{" "}
+                        {preview.sourceAfterDispatch !== null
+                          ? formatTransferQuantity(preview.sourceAfterDispatch)
+                          : "—"}{" "}
+                        {preview.unit} after dispatch
+                        {preview.destinationSelected
+                          ? ` · ${
+                              preview.destinationLocationCode ?? "destination"
+                            }: ${formatTransferQuantity(
+                              preview.destinationOnHand,
+                            )} → ${
+                              preview.destinationAfterReceipt !== null
+                                ? formatTransferQuantity(
+                                    preview.destinationAfterReceipt,
+                                  )
+                                : "—"
+                            } ${preview.unit} after receipt`
+                          : ""}
+                      </span>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
             <p className="field-hint">Totals by unit: {summaryTotals}</p>
             <p>{reason.trim()}</p>
+            <p className="callout callout-warn">
+              Dispatch removes stock from the source immediately and cannot be
+              undone. It stays in transit until the destination receives it or
+              it is cancelled before receipt.
+            </p>
           </div>
           <div className="decision-actions confirm-dialog-actions">
             <button

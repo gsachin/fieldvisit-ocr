@@ -24,20 +24,26 @@ import type {
   MaterialMaster,
 } from "@/domain/types";
 import {
+  INITIAL_MATERIAL_FORM_STATE,
+  materialErrorMessage,
+  materialFormErrorState,
+  materialFormValuesFromFormData,
+  type MaterialFieldErrors,
+  type MaterialFormState,
+} from "@/lib/material-form";
+import {
   diffLocationMinimums,
   overrideMap,
   parseLocationMinimumEntries,
   type LocationMinimumChange,
 } from "@/lib/material-minimums";
 import { validateMaterialPricing } from "@/lib/material-pricing";
+import { isMaterialId } from "@/lib/materials-list";
 
 const MATERIALS_PATH = "/inventory/materials";
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-type ParsedFields =
-  | { values: Record<string, unknown> }
-  | { error: string };
 type ParsedImage = { file: File | null } | { error: string };
 
 function fail(message: string): never {
@@ -50,66 +56,46 @@ function text(formData: FormData, key: string): string {
 
 function messageFor(error: unknown, fallback: string): string {
   if (!(error instanceof ApiError)) return fallback;
-  switch (error.code) {
-    case "MATERIAL_ALREADY_EXISTS":
-      return "A material with that code already exists.";
-    case "BARCODE_DUPLICATE":
-      return "Another material already uses that barcode.";
-    case "PART_NUMBER_DUPLICATE":
-      return "Another material already uses that part number.";
-    case "MATERIAL_IMAGE_TOO_LARGE":
-      return "The image must be 5 MB or smaller.";
-    case "MATERIAL_IMAGE_INVALID":
-      return "Use a JPEG, PNG or WebP image.";
-    case "COMMERCIAL_FIELD_FORBIDDEN":
-      return "Only master-data or system admins can edit pricing, cost, chargeability, GST or HSN/SAC.";
-    case "LOCATION_ID_REQUIRED":
-      return "Choose a stock location from the list. Free-text locations are no longer accepted.";
-    case "LOCATION_INACTIVE":
-      return error.message;
-    case "MATERIAL_UNIT_LOCKED":
-      return "Unit cannot change because stock or ledger history exists for this material. Create a new material if the unit is different.";
-    case "MATERIAL_SERIALISED_LOCKED":
-      return "Serial tracking cannot change while stock, holds or pending movements exist.";
-    case "MATERIAL_HAS_STOCK":
-    case "MATERIAL_HAS_HOLDS":
-    case "MATERIAL_HAS_PENDING_TXNS":
-    case "MATERIAL_INACTIVE":
-      return error.message;
-    case "VALIDATION_FAILED":
-      return error.fields[0]?.message ?? error.message;
-    case "FORBIDDEN":
-      return "Your role cannot edit the material master.";
-    default:
-      return error.message;
-  }
+  return materialErrorMessage(
+    { code: error.code, message: error.message, fields: error.fields },
+    fallback,
+  );
 }
 
 function readFields(
   formData: FormData,
   includeCommercial: boolean,
   includeCost: boolean,
-): ParsedFields {
+): { values: Record<string, unknown>; fieldErrors: MaterialFieldErrors } {
+  const fieldErrors: MaterialFieldErrors = {};
   const name = text(formData, "name");
   const unit = text(formData, "unit");
-  if (!name) return { error: "Material name is required." };
-  if (!unit) return { error: "Unit is required." };
+  if (!name) {
+    fieldErrors.name = "Enter a material name.";
+  } else if (name.length > 200) {
+    fieldErrors.name = "Material name must be 200 characters or fewer.";
+  }
+  if (!unit) {
+    fieldErrors.unit = "Enter a unit.";
+  } else if (unit.length > 20) {
+    fieldErrors.unit = "Unit must be 20 characters or fewer.";
+  }
 
   const description = text(formData, "description");
   const category = text(formData, "category");
   const partNumber = text(formData, "part_number");
   const barcode = text(formData, "barcode");
   if (description.length > 2000) {
-    return { error: "The description must be 2000 characters or fewer." };
+    fieldErrors.description = "The description must be 2000 characters or fewer.";
   }
   if (category.length > 80) {
-    return { error: "The category must be 80 characters or fewer." };
+    fieldErrors.category = "The category must be 80 characters or fewer.";
   }
   if (partNumber.length > 80) {
-    return { error: "The part number must be 80 characters or fewer." };
+    fieldErrors.part_number = "The part number must be 80 characters or fewer.";
   }
   if (barcode.length > 80) {
-    return { error: "The barcode must be 80 characters or fewer." };
+    fieldErrors.barcode = "The barcode must be 80 characters or fewer.";
   }
 
   const minimumRaw = text(formData, "minimum_level");
@@ -117,9 +103,11 @@ function readFields(
   if (minimumRaw) {
     const parsed = Number(minimumRaw);
     if (!Number.isFinite(parsed) || parsed < 0) {
-      return { error: "The minimum level must be zero or a positive number." };
+      fieldErrors.minimum_level =
+        "The minimum level must be zero or a positive number.";
+    } else {
+      minimumLevel = parsed;
     }
-    minimumLevel = parsed;
   }
 
   const values: Record<string, unknown> = {
@@ -151,14 +139,14 @@ function readFields(
       includeCost,
     });
     if (pricing.values === null) {
-      const firstError = Object.values(pricing.errors).find(
-        (message) => typeof message === "string" && message.length > 0,
-      );
-      return { error: firstError ?? "Check the pricing fields." };
+      for (const [key, message] of Object.entries(pricing.errors)) {
+        if (message) fieldErrors[key as keyof MaterialFieldErrors] = message;
+      }
+    } else {
+      Object.assign(values, pricing.values);
     }
-    Object.assign(values, pricing.values);
   }
-  return { values };
+  return { values, fieldErrors };
 }
 
 function readImage(formData: FormData): ParsedImage {
@@ -222,20 +210,37 @@ async function applyLocationMinimums(
   return errors;
 }
 
-export async function createMaterialAction(formData: FormData) {
+export async function createMaterialAction(
+  _previousState: MaterialFormState,
+  formData: FormData,
+): Promise<MaterialFormState> {
   const session = await requireRole(INVENTORY_ROLES);
   const includeCommercial = hasRole(session, MASTER_DATA_ROLES);
   const includeCost = includeCommercial && hasRole(session, COST_ROLES);
+  const values = materialFormValuesFromFormData(formData, {
+    includeCommercial,
+    includeCost,
+  });
   const code = text(formData, "code");
-  if (!code) fail("Material code is required.");
-  if (code.length > 80) fail("The material code must be 80 characters or fewer.");
+  const fieldErrors: MaterialFieldErrors = {};
+  if (!code) {
+    fieldErrors.code = "Enter a material code.";
+  } else if (code.length > 80) {
+    fieldErrors.code = "The material code must be 80 characters or fewer.";
+  }
 
   const fields = readFields(formData, includeCommercial, includeCost);
-  if ("error" in fields) fail(fields.error);
+  Object.assign(fieldErrors, fields.fieldErrors);
   const image = readImage(formData);
-  if ("error" in image) fail(image.error);
+  const imageFile = "file" in image ? image.file : null;
+  if ("error" in image) fieldErrors.image = image.error;
   const parsedMinimums = parseLocationMinimumEntries(formData.entries());
-  if (parsedMinimums.error) fail(parsedMinimums.error);
+  if (parsedMinimums.error) {
+    fieldErrors.location_minimums = parsedMinimums.error;
+  }
+  if (Object.keys(fieldErrors).length > 0) {
+    return { ...INITIAL_MATERIAL_FORM_STATE, values, fieldErrors };
+  }
   const minimumChanges = diffLocationMinimums(parsedMinimums.values, {});
   const createdChargeable =
     includeCommercial && fields.values.chargeable === true;
@@ -249,13 +254,29 @@ export async function createMaterialAction(formData: FormData) {
       crypto.randomUUID(),
     );
   } catch (error) {
-    fail(messageFor(error, "The material could not be created."));
+    if (error instanceof ApiError) {
+      return materialFormErrorState({
+        code: error.code,
+        message: error.message,
+        fields: error.fields,
+        values,
+        fallback: "The material could not be created.",
+      });
+    }
+    return {
+      ...INITIAL_MATERIAL_FORM_STATE,
+      values,
+      error:
+        error instanceof Error && error.message
+          ? error.message
+          : "The material could not be created.",
+    };
   }
 
   let imageError: string | null = null;
-  if (image.file) {
+  if (imageFile) {
     try {
-      await uploadImage(material.id, image.file, session.phone);
+      await uploadImage(material.id, imageFile, session.phone);
     } catch (error) {
       imageError = messageFor(error, "The image could not be uploaded.");
     }
@@ -271,47 +292,70 @@ export async function createMaterialAction(formData: FormData) {
   if (minimumErrors.length > 0) {
     problems.push(`per-location minimums failed: ${minimumErrors.join(" ")}`);
   }
-  const chargeableQuery = createdChargeable ? "&chargeable=1" : "";
+  // MDA-145: carry the created material id so the success panel can offer
+  // role-aware next steps (view material, record opening stock, add another).
+  const successParams = new URLSearchParams({ created: "1" });
+  if (isMaterialId(material.id)) {
+    successParams.set("created_id", material.id);
+  }
+  if (createdChargeable) successParams.set("chargeable", "1");
   revalidatePath(MATERIALS_PATH);
   revalidatePath("/inventory");
   revalidatePath(`/inventory/materials/${material.id}`);
   revalidatePath("/inventory/locations");
   if (problems.length > 0) {
-    redirect(
-      `${MATERIALS_PATH}?created=1${chargeableQuery}&error=${encodeURIComponent(
-        `Material created, but ${problems.join("; ")}`,
-      )}`,
-    );
+    const errorParams = new URLSearchParams(successParams);
+    errorParams.set("error", `Material created, but ${problems.join("; ")}`);
+    redirect(`${MATERIALS_PATH}?${errorParams.toString()}`);
   }
-  redirect(`${MATERIALS_PATH}?created=1${chargeableQuery}`);
+  redirect(`${MATERIALS_PATH}?${successParams.toString()}`);
 }
 
-export async function updateMaterialAction(formData: FormData) {
+export async function updateMaterialAction(
+  _previousState: MaterialFormState,
+  formData: FormData,
+): Promise<MaterialFormState> {
   const session = await requireRole(INVENTORY_ROLES);
   const includeCommercial = hasRole(session, MASTER_DATA_ROLES);
   const includeCost = includeCommercial && hasRole(session, COST_ROLES);
+  const values = materialFormValuesFromFormData(formData, {
+    includeCommercial,
+    includeCost,
+  });
   const materialId = text(formData, "materialId");
-  if (!materialId) fail("The material was not specified.");
-  const failUpdate = (message: string): never => {
-    redirect(
-      `/inventory/materials/${materialId}/edit?error=${encodeURIComponent(message)}`,
-    );
-  };
+  if (!materialId) {
+    return {
+      ...INITIAL_MATERIAL_FORM_STATE,
+      values,
+      error: "The material was not specified.",
+    };
+  }
 
   const fields = readFields(formData, includeCommercial, includeCost);
-  if ("error" in fields) return failUpdate(fields.error);
+  const fieldErrors: MaterialFieldErrors = { ...fields.fieldErrors };
   const image = readImage(formData);
-  if ("error" in image) return failUpdate(image.error);
+  const imageFile = "file" in image ? image.file : null;
+  if ("error" in image) fieldErrors.image = image.error;
   const parsedMinimums = parseLocationMinimumEntries(formData.entries());
-  if (parsedMinimums.error) return failUpdate(parsedMinimums.error);
+  if (parsedMinimums.error) {
+    fieldErrors.location_minimums = parsedMinimums.error;
+  }
+  if (Object.keys(fieldErrors).length > 0) {
+    return { ...INITIAL_MATERIAL_FORM_STATE, values, fieldErrors };
+  }
 
   let existingMinimums: Record<string, number | null>;
   try {
     existingMinimums = await loadLocationMinimums(materialId, session.phone);
   } catch (error) {
-    return failUpdate(
-      messageFor(error, "Current per-location minimums could not load."),
-    );
+    return {
+      ...INITIAL_MATERIAL_FORM_STATE,
+      values,
+      error: messageFor(
+        error,
+        "Current per-location minimums could not load.",
+      ),
+    };
   }
   const minimumChanges = diffLocationMinimums(
     parsedMinimums.values,
@@ -334,13 +378,29 @@ export async function updateMaterialAction(formData: FormData) {
       crypto.randomUUID(),
     );
   } catch (error) {
-    failUpdate(messageFor(error, "The material could not be saved."));
+    if (error instanceof ApiError) {
+      return materialFormErrorState({
+        code: error.code,
+        message: error.message,
+        fields: error.fields,
+        values,
+        fallback: "The material could not be saved.",
+      });
+    }
+    return {
+      ...INITIAL_MATERIAL_FORM_STATE,
+      values,
+      error:
+        error instanceof Error && error.message
+          ? error.message
+          : "The material could not be saved.",
+    };
   }
 
   let imageError: string | null = null;
-  if (image.file) {
+  if (imageFile) {
     try {
-      await uploadImage(materialId, image.file, session.phone);
+      await uploadImage(materialId, imageFile, session.phone);
     } catch (error) {
       imageError = messageFor(error, "The image could not be uploaded.");
     }

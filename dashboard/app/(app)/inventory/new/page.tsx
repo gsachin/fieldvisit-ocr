@@ -12,7 +12,13 @@ import {
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
-import { isMovementKind, type MovementKind } from "@/lib/stock-movement";
+import { isMaterialId } from "@/lib/materials-list";
+import {
+  isMovementKind,
+  parseStockQuantity,
+  STOCK_REASON_MAX,
+  type MovementKind,
+} from "@/lib/stock-movement";
 import type {
   Availability,
   AvailabilityList,
@@ -32,6 +38,9 @@ export default async function NewStockMovementPage({
     material_id?: string;
     location_id?: string;
     kind?: string;
+    reason?: string;
+    quantity?: string;
+    part_serial?: string;
   }>;
 }) {
   const session = await requireRole(INVENTORY_ROLES);
@@ -39,6 +48,14 @@ export default async function NewStockMovementPage({
   const canPostOpening = hasRole(session, OPENING_STOCK_ROLES);
   const q = (params.q ?? "").trim();
   const requestedMaterialId = (params.material_id ?? "").trim();
+  // MDA-164/MDA-187: optional correction prefill (reason / quantity / serial).
+  const rawReason = (params.reason ?? "").trim();
+  const initialReason = rawReason ? rawReason.slice(0, STOCK_REASON_MAX) : "";
+  const rawQuantity = (params.quantity ?? "").trim();
+  const initialQuantity =
+    rawQuantity && parseStockQuantity(rawQuantity).ok ? rawQuantity : "";
+  const rawSerial = (params.part_serial ?? "").trim();
+  const initialPartSerial = rawSerial ? rawSerial.slice(0, 120) : "";
 
   let locations: StockLocation[] = [];
   let locationsError: string | null = null;
@@ -58,24 +75,35 @@ export default async function NewStockMovementPage({
   let selectedMaterial: MaterialMaster | null = null;
   let materialError: string | null = null;
   if (requestedMaterialId) {
-    try {
-      const materialResponse = await apiGet<MaterialMasterList>(
-        "/v1/materials?limit=200",
-        session.phone,
-      );
-      selectedMaterial =
-        materialResponse.items.find(
-          (material) => material.id === requestedMaterialId,
-        ) ?? null;
-      if (!selectedMaterial) {
-        materialError =
-          "That material is not active or could not be found. Choose an active material below.";
-      }
-    } catch (err) {
+    // MDA-145: read the selected/created material directly by ID. Scanning the
+    // capped first page hid materials beyond row 200, which made a freshly
+    // created material's "Record opening stock" next step a dead end.
+    if (!isMaterialId(requestedMaterialId)) {
       materialError =
-        err instanceof Error
-          ? err.message
-          : "The selected material could not load.";
+        "That material is not active or could not be found. Choose an active material below.";
+    } else {
+      try {
+        const materialRow = await apiGet<MaterialMaster>(
+          `/v1/materials/${encodeURIComponent(requestedMaterialId)}`,
+          session.phone,
+        );
+        if (materialRow.active) {
+          selectedMaterial = materialRow;
+        } else {
+          materialError =
+            "That material is not active or could not be found. Choose an active material below.";
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          materialError =
+            "That material is not active or could not be found. Choose an active material below.";
+        } else {
+          materialError =
+            err instanceof Error
+              ? err.message
+              : "The selected material could not load.";
+        }
+      }
     }
   }
 
@@ -168,6 +196,17 @@ export default async function NewStockMovementPage({
       ? "The requested stock location is inactive or unavailable. Choose an active location below."
       : null;
 
+  function withPrefill(target: URLSearchParams): URLSearchParams {
+    if (requestedKind) target.set("kind", requestedKind);
+    if (initialReason) target.set("reason", initialReason);
+    if (initialQuantity) target.set("quantity", initialQuantity);
+    if (initialPartSerial) target.set("part_serial", initialPartSerial);
+    return target;
+  }
+  const prefillQuery = withPrefill(new URLSearchParams()).toString();
+  const isCorrectionPrefill =
+    Boolean(initialReason) && requestedKind === "adjustment_decrease";
+
   return (
     <>
       <PageHeader
@@ -211,6 +250,16 @@ export default async function NewStockMovementPage({
           {locationWarning}
         </div>
       ) : null}
+      {isCorrectionPrefill ? (
+        <div className="callout" role="note">
+          <strong>Correction prefill</strong>
+          <p>
+            This adjustment decrease proposes a correction to a posted entry.
+            It does not edit or delete the original movement; a different
+            inventory approver must approve it before stock changes.
+          </p>
+        </div>
+      ) : null}
 
       {!selectedMaterial ? (
         <Panel
@@ -220,6 +269,19 @@ export default async function NewStockMovementPage({
           <form className="search" method="get" action="/inventory/new">
             {requestedKind ? (
               <input type="hidden" name="kind" value={requestedKind} />
+            ) : null}
+            {initialReason ? (
+              <input type="hidden" name="reason" value={initialReason} />
+            ) : null}
+            {initialQuantity ? (
+              <input type="hidden" name="quantity" value={initialQuantity} />
+            ) : null}
+            {initialPartSerial ? (
+              <input
+                type="hidden"
+                name="part_serial"
+                value={initialPartSerial}
+              />
             ) : null}
             <input
               name="q"
@@ -259,11 +321,14 @@ export default async function NewStockMovementPage({
                 <span />
               </div>
               {candidates.map((material) => {
-                const href = `/inventory/new?material_id=${material.id}${
-                  material.default_location_id
-                    ? `&location_id=${material.default_location_id}`
-                    : ""
-                }${requestedKind ? `&kind=${requestedKind}` : ""}`;
+                const hrefParams = new URLSearchParams({
+                  material_id: material.id,
+                });
+                if (material.default_location_id) {
+                  hrefParams.set("location_id", material.default_location_id);
+                }
+                withPrefill(hrefParams);
+                const href = `/inventory/new?${hrefParams.toString()}`;
                 return (
                   <Link
                     key={material.id}
@@ -304,8 +369,8 @@ export default async function NewStockMovementPage({
               <Link
                 className="inline-link"
                 href={
-                  requestedKind
-                    ? `/inventory/new?kind=${requestedKind}`
+                  prefillQuery
+                    ? `/inventory/new?${prefillQuery}`
                     : "/inventory/new"
                 }
               >
@@ -373,6 +438,9 @@ export default async function NewStockMovementPage({
               initialLocationId={initialLocationId}
               initialKind={initialKind}
               locationWarning={locationWarning}
+              initialQuantity={initialQuantity}
+              initialReason={initialReason}
+              initialPartSerial={initialPartSerial}
             />
           )}
         </>

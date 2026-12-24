@@ -83,11 +83,19 @@ def validation_error(
     )
 
 
-def conflict(code: str, detail: str, allowed_actions: list[str] | None = None) -> AppError:
+def conflict(
+    code: str,
+    detail: str,
+    allowed_actions: list[str] | None = None,
+    fields: list[dict[str, str]] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> AppError:
     return AppError(
         409,
         code,
         detail,
         title="Conflict",
+        fields=fields or [],
         allowed_actions=allowed_actions or [],
+        extra=extra,
     )

@@ -547,4 +547,80 @@ describe("CommercialQuotationDetailPage G12", () => {
     expect(container.textContent).toContain("Customer chose another supplier.");
     expect(container.textContent).toContain("No further lifecycle actions");
   });
+
+  it("shows revision chain links and hides amend for a superseded version (MDA-113)", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return {
+          ...quotation,
+          status: "issued",
+          version: 1,
+          parent_quotation_id: null,
+          parent_number: null,
+          parent_version: null,
+          superseded_by_quotation_id: "quote-2",
+          superseded_by_version: 2,
+        };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Superseded by:");
+    expect(
+      container.querySelector(
+        '.commercial-revision-chain a[href="/commercial/quotations/quote-2"]',
+      )?.textContent,
+    ).toBe("v2");
+    expect(container.textContent).toContain(
+      "This version was superseded by a newer version.",
+    );
+    expect(container.textContent).not.toContain("Amend to new version");
+
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return {
+          ...quotation,
+          status: "draft",
+          number: null,
+          version: 2,
+          parent_quotation_id: "quote-0",
+          parent_number: "Q-2026-0001",
+          parent_version: 1,
+          superseded_by_quotation_id: null,
+          superseded_by_version: null,
+        };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Revised from:");
+    expect(
+      container.querySelector(
+        '.commercial-revision-chain a[href="/commercial/quotations/quote-0"]',
+      )?.textContent,
+    ).toBe("Q-2026-0001");
+    expect(container.textContent).toContain("(v1)");
+  });
 });

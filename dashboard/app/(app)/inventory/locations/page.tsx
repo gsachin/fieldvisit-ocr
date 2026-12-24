@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ConfirmActionForm } from "@/components/ConfirmActionForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -11,6 +12,20 @@ import {
   minimumSourceLabel,
   stockReorderLabel,
 } from "@/lib/inventory-stock";
+import { locationLinkDisplay } from "@/lib/location-form";
+import {
+  EMPTY_LOCATION_LIST_FILTERS,
+  LOCATION_STATUS_FILTERS,
+  blockedLocationActionHref,
+  blockedLocationActionLabel,
+  blockedLocationMessage,
+  blockedLocationTitle,
+  buildLocationsListHref,
+  filterLocations,
+  hasLocationListFilters,
+  parseBlockedLocation,
+  parseLocationListFilters,
+} from "@/lib/locations-list";
 import type {
   Availability,
   AvailabilityList,
@@ -18,6 +33,7 @@ import type {
   StockLocationList,
 } from "@/domain/types";
 import { LocationCreateForm } from "@/components/LocationCreateForm";
+import { LocationEditForm } from "@/components/LocationEditForm";
 import { toggleLocationAction, updateLocationAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +46,11 @@ export default async function InventoryLocationsPage({
     updated?: string;
     error?: string;
     view?: string;
+    q?: string;
+    status?: string;
+    blocked?: string;
+    blocked_location?: string;
+    action?: string | string[];
   }>;
 }) {
   const session = await requireRole(INVENTORY_ROLES);
@@ -38,6 +59,18 @@ export default async function InventoryLocationsPage({
   const view = views.includes((params.view ?? "") as (typeof views)[number])
     ? params.view
     : undefined;
+  const listFilters = parseLocationListFilters({
+    q: typeof params.q === "string" ? params.q : "",
+    status: typeof params.status === "string" ? params.status : "",
+  });
+  const blockedState = parseBlockedLocation({
+    blocked: typeof params.blocked === "string" ? params.blocked : undefined,
+    blocked_location:
+      typeof params.blocked_location === "string"
+        ? params.blocked_location
+        : undefined,
+    action: params.action,
+  });
 
   let locations: StockLocation[] = [];
   let availability: Availability[] = [];
@@ -57,6 +90,11 @@ export default async function InventoryLocationsPage({
     error =
       err instanceof Error ? err.message : "The location master could not load.";
   }
+  const filteredLocations = filterLocations(locations, listFilters);
+  const hasFilters = hasLocationListFilters(listFilters);
+  const blockedLocation = blockedState?.locationId
+    ? locations.find((location) => location.id === blockedState.locationId) ?? null
+    : null;
 
   return (
     <>
@@ -71,7 +109,11 @@ export default async function InventoryLocationsPage({
             <Link className="inline-link" href="/inventory/cycle-counts">
               Cycle counts
             </Link>
-            <span>{locations.length}</span>
+            <span>
+              {hasFilters
+                ? `${filteredLocations.length} of ${locations.length}`
+                : locations.length}
+            </span>
             <span className="meta-label">locations</span>
           </>
         }
@@ -87,7 +129,33 @@ export default async function InventoryLocationsPage({
           Location updated.
         </div>
       ) : null}
-      {params.error ? (
+      {blockedState ? (
+        <div className="callout callout-warn" role="alert">
+          <strong>{blockedLocationTitle(blockedState.code)}</strong>
+          <p>{blockedLocationMessage(blockedState.code, blockedLocation)}</p>
+          {blockedState.actions.length > 0 ? (
+            <ul>
+              {blockedState.actions.map((action) => {
+                const href = blockedLocationActionHref(
+                  action,
+                  blockedState.locationId,
+                );
+                if (!href) return null;
+                return (
+                  <li key={action}>
+                    <Link className="inline-link" href={href}>
+                      {blockedLocationActionLabel(action)}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          <span className="field-hint">
+            Resolve these items, then try deactivating the location again.
+          </span>
+        </div>
+      ) : params.error ? (
         <div className="banner banner-error" role="alert">
           {params.error}
         </div>
@@ -109,10 +177,70 @@ export default async function InventoryLocationsPage({
         title="Location master"
         aside={<span className="panel-aside">Deactivate instead of deleting</span>}
       >
+        <form className="search" method="get" action="/inventory/locations">
+          {view ? <input type="hidden" name="view" value={view} /> : null}
+          {listFilters.status !== "all" ? (
+            <input type="hidden" name="status" value={listFilters.status} />
+          ) : null}
+          <input
+            name="q"
+            defaultValue={listFilters.q}
+            placeholder="Search code, name, kind or link"
+            aria-label="Search stock locations"
+            maxLength={100}
+          />
+          <button className="btn" type="submit">
+            Search
+          </button>
+          {hasFilters ? (
+            <Link
+              className="btn"
+              href={buildLocationsListHref(
+                EMPTY_LOCATION_LIST_FILTERS,
+                {},
+                { view },
+              )}
+            >
+              Clear
+            </Link>
+          ) : null}
+        </form>
+
+        <div
+          className="chip-row"
+          role="group"
+          aria-label="Location status filter"
+          style={{ marginTop: "10px" }}
+        >
+          {LOCATION_STATUS_FILTERS.map((option) => (
+            <Link
+              key={option.value}
+              className={`chip ${
+                listFilters.status === option.value ? "chip-active" : ""
+              }`}
+              href={buildLocationsListHref(
+                listFilters,
+                { status: option.value },
+                { view },
+              )}
+              aria-current={
+                listFilters.status === option.value ? "true" : undefined
+              }
+            >
+              {option.label}
+            </Link>
+          ))}
+        </div>
+
         {locations.length === 0 ? (
           <EmptyState
             title="No stock locations yet"
             body="Create the first store, van or engineer kit."
+          />
+        ) : filteredLocations.length === 0 ? (
+          <EmptyState
+            title="No locations match these filters"
+            body="Change the search text or status filter to see stock locations."
           />
         ) : (
           <div className="table">
@@ -124,98 +252,53 @@ export default async function InventoryLocationsPage({
               <span>Warehouse</span>
               <span />
             </div>
-            {locations.map((location) => (
+            {filteredLocations.map((location) => (
               <div className="table-row" key={location.id}>
                 <span>
                   <span className="table-title">{location.name}</span>
                   <span className="queue-sub">{location.code}</span>
                 </span>
                 <span>{location.kind}</span>
-                <span>{location.user_id ? `User ${location.user_id}` : "—"}</span>
+                <span>{locationLinkDisplay(location).user}</span>
                 <span>{location.active ? "Active" : "Inactive"}</span>
-                <span>
-                  {location.warehouse_location_id
-                    ? (() => {
-                        const warehouse = locations.find(
-                          (candidate) => candidate.id === location.warehouse_location_id,
-                        );
-                        return warehouse
-                          ? `${warehouse.code} · ${warehouse.name}`
-                          : location.warehouse_location_id;
-                      })()
-                    : "—"}
-                </span>
+                <span>{locationLinkDisplay(location).warehouse}</span>
                 <span>
                   <details>
                     <summary className="btn">Edit</summary>
-                    <form action={updateLocationAction} className="location-edit-form">
-                      <input type="hidden" name="locationId" value={location.id} />
-                      <div className="field">
-                        <label htmlFor={`location-name-${location.id}`}>Name</label>
-                        <input
-                          id={`location-name-${location.id}`}
-                          name="name"
-                          defaultValue={location.name}
-                          required
-                          maxLength={120}
-                        />
-                      </div>
-                      <div className="field">
-                        <label htmlFor={`location-kind-${location.id}`}>Kind</label>
-                        <select
-                          id={`location-kind-${location.id}`}
-                          name="kind"
-                          defaultValue={location.kind}
-                        >
-                          <option value="stores">Stores</option>
-                          <option value="van">Van</option>
-                          <option value="engineer">Engineer</option>
-                        </select>
-                      </div>
-                      {location.kind === "engineer" ? (
-                        <div className="field">
-                          <label htmlFor={`location-user-${location.id}`}>Engineer user ID</label>
-                          <input
-                            id={`location-user-${location.id}`}
-                            name="userId"
-                            defaultValue={location.user_id ?? ""}
-                            placeholder="Active user UUID"
-                          />
-                        </div>
-                      ) : null}
-                      {location.kind === "van" ? (
-                        <div className="field">
-                          <label htmlFor={`location-warehouse-${location.id}`}>Warehouse</label>
-                          <select
-                            id={`location-warehouse-${location.id}`}
-                            name="warehouseId"
-                            defaultValue={location.warehouse_location_id ?? ""}
-                          >
-                            <option value="">Choose an active stores location</option>
-                            {locations
-                              .filter((candidate) => candidate.active && candidate.kind === "stores")
-                              .map((store) => (
-                                <option key={store.id} value={store.id}>
-                                  {store.code} · {store.name}
-                                </option>
-                              ))}
-                          </select>
-                        </div>
-                      ) : null}
-                      <button className="btn btn-primary" type="submit">Save changes</button>
-                    </form>
-                  </details>
-                  <form action={toggleLocationAction}>
-                    <input type="hidden" name="locationId" value={location.id} />
-                    <input
-                      type="hidden"
-                      name="active"
-                      value={location.active ? "true" : "false"}
+                    <LocationEditForm
+                      location={location}
+                      locations={locations}
+                      action={updateLocationAction}
                     />
-                    <button className="btn" type="submit">
-                      {location.active ? "Deactivate" : "Activate"}
-                    </button>
-                  </form>
+                  </details>
+                  <ConfirmActionForm
+                    action={toggleLocationAction}
+                    hidden={{
+                      locationId: location.id,
+                      active: location.active ? "true" : "false",
+                    }}
+                    triggerLabel={location.active ? "Deactivate" : "Activate"}
+                    title={
+                      location.active
+                        ? `Deactivate ${location.code}?`
+                        : `Activate ${location.code}?`
+                    }
+                    confirmLabel={
+                      location.active ? "Deactivate location" : "Activate location"
+                    }
+                    confirmClassName={
+                      location.active ? "btn btn-danger" : "btn btn-primary"
+                    }
+                    pendingLabel={
+                      location.active ? "Deactivating…" : "Activating…"
+                    }
+                  >
+                    <p>
+                      {location.active
+                        ? `Deactivating ${location.code} · ${location.name} hides it from pickers and new stock movements. History is preserved and it can be reactivated later. Deactivation is blocked while stock, pending movements or in-transit transfers exist.`
+                        : `Reactivating ${location.code} · ${location.name} makes it selectable for stock movements and pickers again. History is preserved.`}
+                    </p>
+                  </ConfirmActionForm>
                 </span>
               </div>
             ))}
@@ -227,20 +310,31 @@ export default async function InventoryLocationsPage({
         title="Availability"
         aside={
           <span className="panel-aside">
-            <Link className="inline-link" href="/inventory/locations">
+            <Link
+              className="inline-link"
+              href={buildLocationsListHref(listFilters, {}, {})}
+            >
               All
             </Link>
             {" · "}
             <Link
               className="inline-link"
-              href="/inventory/locations?view=new_for_replacement"
+              href={buildLocationsListHref(
+                listFilters,
+                {},
+                { view: "new_for_replacement" },
+              )}
             >
               New
             </Link>
             {" · "}
             <Link
               className="inline-link"
-              href="/inventory/locations?view=used_collected"
+              href={buildLocationsListHref(
+                listFilters,
+                {},
+                { view: "used_collected" },
+              )}
             >
               Used/collected
             </Link>

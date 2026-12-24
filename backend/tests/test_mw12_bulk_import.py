@@ -1128,3 +1128,75 @@ def test_async_import_over_1000_rows_completes_atomically(
             )
             == 1
         )
+
+
+def test_recent_batches_list_newest_first_and_role_gated(
+    client, approved_centre, register_user
+) -> None:
+    """MDA-071: recent batches endpoint allows reopening without a URL."""
+    _install_workload(client)
+    users = _users(client, register_user)
+    mda_jwt, mda_id = users["mda"]
+    inventory_jwt, _ = users["inventory"]
+    manager_jwt, _ = users["manager"]
+    field_jwt = users["field"]
+
+    invalid = _dry_run(
+        client,
+        mda_jwt,
+        dataset="materials",
+        filename="invalid-rows.csv",
+        content=_csv_bytes(
+            MATERIAL_HEADERS,
+            [_material_row(code="", name="")],
+        ),
+    )
+    assert invalid.status_code == 200, invalid.text
+    invalid_batch = invalid.json()
+    assert invalid_batch["error_count"] > 0
+
+    valid = _dry_run(
+        client,
+        mda_jwt,
+        dataset="materials",
+        filename="valid-rows.csv",
+        content=_csv_bytes(
+            MATERIAL_HEADERS,
+            [_material_row(code="IMP-RECENT-1", name="Recent import")],
+        ),
+    )
+    assert valid.status_code == 200, valid.text
+    valid_batch = valid.json()
+
+    listing = client.get("/v1/imports?limit=10", headers=mda_jwt)
+    assert listing.status_code == 200, listing.text
+    body = listing.json()
+    assert body["total_count"] == 2
+    assert [item["id"] for item in body["items"]] == [
+        valid_batch["id"],
+        invalid_batch["id"],
+    ]
+    summary = body["items"][0]
+    assert summary["filename"] == "valid-rows.csv"
+    assert summary["dataset"] == "materials"
+    assert summary["status"] == "validated"
+    assert summary["row_count"] == 1
+    assert summary["error_count"] == 0
+    assert summary["created_by"] == mda_id
+    assert summary["created_by_name"] == "MW12 Master Data"
+    assert "errors" not in summary
+    assert "preview" not in summary
+    assert body["items"][1]["error_count"] > 0
+    assert body["items"][1]["filename"] == "invalid-rows.csv"
+
+    limited = client.get("/v1/imports?limit=1", headers=mda_jwt)
+    assert limited.status_code == 200, limited.text
+    assert len(limited.json()["items"]) == 1
+    assert limited.json()["total_count"] == 2
+
+    for headers in (inventory_jwt, manager_jwt, field_jwt):
+        denied = client.get("/v1/imports", headers=headers)
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["code"] == "FORBIDDEN"
+    assert client.get("/v1/imports?limit=0", headers=mda_jwt).status_code == 422
+    assert client.get("/v1/imports?limit=101", headers=mda_jwt).status_code == 422

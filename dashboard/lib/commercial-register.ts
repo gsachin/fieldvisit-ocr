@@ -307,6 +307,37 @@ export function quoteIdentifier(
   return "Draft · no number yet";
 }
 
+/** MDA-113: "Revised from <source number> (vN)" for amended drafts. */
+export function quoteRevisionFromLabel(
+  item: Pick<
+    CommercialRegisterItem,
+    "parent_quotation_id" | "parent_number" | "parent_version"
+  >,
+): string | null {
+  if (!item.parent_quotation_id) return null;
+  const source =
+    item.parent_number ?? `quotation ${item.parent_quotation_id.slice(0, 8)}`;
+  const version =
+    item.parent_version !== null && item.parent_version !== undefined
+      ? ` (v${item.parent_version})`
+      : "";
+  return `Revised from ${source}${version}`;
+}
+
+/** MDA-113: "Superseded by vN" marker for the retained source version. */
+export function quoteSupersededByLabel(
+  item: Pick<
+    CommercialRegisterItem,
+    "superseded_by_quotation_id" | "superseded_by_version"
+  >,
+): string | null {
+  if (!item.superseded_by_quotation_id) return null;
+  return item.superseded_by_version !== null &&
+    item.superseded_by_version !== undefined
+    ? `Superseded by v${item.superseded_by_version}`
+    : "Superseded by a newer version";
+}
+
 export function quoteVersionLabel(version: number): string {
   return `v${version}`;
 }
@@ -402,6 +433,74 @@ export function mismatchLabel(
   return mismatchPaise > 0
     ? `PO higher by ${amount}`
     : `PO lower by ${amount}`;
+}
+
+export interface QuoteValidityLabel {
+  label: string;
+  overdue: boolean;
+  expiring: boolean;
+}
+
+/** MDA-110/RM-025: validity countdown/overdue label from valid_until. */
+export function quoteValidityLabel(
+  validUntil: string | null | undefined,
+  status: string,
+  now: Date = new Date(),
+): QuoteValidityLabel | null {
+  const raw = (validUntil ?? "").trim();
+  if (!raw) return null;
+  const dateText = raw.slice(0, 10);
+  const parsed = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(dateText)
+      ? `${dateText}T00:00:00Z`
+      : raw,
+  );
+  if (Number.isNaN(parsed.getTime())) {
+    return { label: `Valid until ${raw}`, overdue: false, expiring: false };
+  }
+  const todayUtc = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  );
+  const days = Math.ceil((parsed.getTime() - todayUtc) / 86_400_000);
+  const dateLabel = formatCommercialDate(dateText);
+  if (status === "expired" || days < 0) {
+    return { label: `Expired ${dateLabel}`, overdue: true, expiring: false };
+  }
+  if (days === 0) {
+    return {
+      label: `Expires today (${dateLabel})`,
+      overdue: false,
+      expiring: true,
+    };
+  }
+  if (days <= 7) {
+    return {
+      label: `Expires in ${days} day${days === 1 ? "" : "s"} (${dateLabel})`,
+      overdue: false,
+      expiring: true,
+    };
+  }
+  return { label: `Valid until ${dateLabel}`, overdue: false, expiring: false };
+}
+
+/** MDA-110/RM-025: quote age anchored on issued_at (fallback created_at). */
+export function quoteAgeLabel(
+  item: { issued_at: string | null; created_at: string },
+  now: Date = new Date(),
+): string {
+  const base = item.issued_at || item.created_at;
+  const prefix = item.issued_at ? "Issued" : "Created";
+  const parsed = new Date(base);
+  if (Number.isNaN(parsed.getTime())) return prefix;
+  const days = Math.max(
+    0,
+    Math.floor((now.getTime() - parsed.getTime()) / 86_400_000),
+  );
+  const age =
+    days === 0 ? "today" : days === 1 ? "1 day old" : `${days} days old`;
+  return `${prefix} ${formatCommercialDate(base)} · ${age}`;
 }
 
 export function pdfStatusLabel(status: string): string {

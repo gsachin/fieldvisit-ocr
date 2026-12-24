@@ -24,6 +24,8 @@ import {
   parseQueueRequestId,
   queueActiveFilterChips,
   queueAgeCue,
+  queueMetaLabel,
+  maskRequesterPhone,
   queueRequestHref,
   queueReturnTo,
   queueStatusLabel,
@@ -160,8 +162,8 @@ export default async function QueuePage({
         subtitle={subtitle}
         meta={
           <>
-            <span>{statusCount ?? "—"}</span>
-            <span className="meta-label">{status}</span>
+            <span className="queue-meta-count">{statusCount ?? "—"}</span>
+            <span className="meta-label">{queueMetaLabel(status)}</span>
           </>
         }
       />
@@ -172,6 +174,15 @@ export default async function QueuePage({
             <>
               <strong>{requestCentreHeading(decidedRequest)}</strong>{" "}
               {decisionOutcomeLabel(decided)}.{" "}
+              {decidedRequest.requester_phone ? (
+                <>
+                  Requester notified:{" "}
+                  <span className="mono">
+                    {maskRequesterPhone(decidedRequest.requester_phone)}
+                  </span>
+                  .{" "}
+                </>
+              ) : null}
               {["approve", "link_duplicate"].includes(decided) &&
               centreLinkId ? (
                 <>
@@ -210,6 +221,33 @@ export default async function QueuePage({
           {params.error}
         </div>
       ) : null}
+
+      <p className="report-scope-note" role="note">
+        Centre proposals and updates are reviewed here. Decisions are recorded
+        against your reviewer account and the requester is notified.
+      </p>
+      <details className="inline-help queue-help">
+        <summary>How decisions work</summary>
+        <ul>
+          <li>
+            <strong>Approve</strong> creates or updates the approved centre
+            record and increments its version where applicable.
+          </li>
+          <li>
+            <strong>Return for correction</strong> requires a reviewer note;
+            the requester must submit a fresh request.
+          </li>
+          <li>
+            <strong>Reject</strong> requires a reviewer note and closes the
+            request without changing the centre.
+          </li>
+          <li>
+            <strong>Duplicate resolution</strong> links the proposal to an
+            existing centre or rejects it as a duplicate with a note.
+          </li>
+          <li>The requester is notified when a decision is recorded.</li>
+        </ul>
+      </details>
 
       <div className="queue-toolbar">
         <nav className="filters" aria-label="Change request status">

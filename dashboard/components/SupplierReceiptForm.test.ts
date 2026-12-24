@@ -152,16 +152,21 @@ async function render(props: {
   defaults?: ReturnType<typeof defaults>;
   canViewCost?: boolean;
   previewAsOf?: string;
+  filters?: Record<string, string>;
+  loadError?: string | null;
+  locationList?: StockLocation[];
 } = {}) {
   await act(async () => {
     root.render(
       createElement(SupplierReceiptForm, {
         material,
-        locations,
+        locations: props.locationList ?? locations,
         availability,
         canViewCost: props.canViewCost ?? false,
         defaults: props.defaults ?? defaults(),
         previewAsOf: props.previewAsOf ?? "24 Dec 2026, 10:00",
+        filters: props.filters,
+        loadError: props.loadError,
       }),
     );
   });
@@ -256,6 +261,38 @@ describe("G05 supplier receipt draft preservation", () => {
     expect(params.get("grn_line_no")).toBe("3");
     expect(params.get("location_id")).toBe("loc-new");
   });
+
+  it("preserves recorded-list filters in hidden inputs and Choose another material", async () => {
+    await render({
+      filters: {
+        filter_supplier: "MedSupply",
+        filter_q: "GRN-9",
+        filter_location_id: "loc-a",
+        filter_from: "2026-12-20",
+        filter_to: "2026-12-21",
+      },
+    });
+    const names = Array.from(
+      container.querySelectorAll('input[type="hidden"]'),
+    ).map((element) => element.getAttribute("name"));
+    expect(names).toContain("filter_supplier");
+    expect(names).toContain("filter_q");
+    expect(names).toContain("filter_location_id");
+    expect(names).toContain("filter_from");
+    expect(names).toContain("filter_to");
+
+    const link = Array.from(container.querySelectorAll("a")).find((anchor) =>
+      anchor.textContent?.includes("Choose another material"),
+    );
+    const params = new URLSearchParams(
+      (link?.getAttribute("href") ?? "").split("?")[1],
+    );
+    expect(params.get("filter_supplier")).toBe("MedSupply");
+    expect(params.get("filter_q")).toBe("GRN-9");
+    expect(params.get("filter_location_id")).toBe("loc-a");
+    expect(params.get("filter_from")).toBe("2026-12-20");
+    expect(params.get("filter_to")).toBe("2026-12-21");
+  });
 });
 
 describe("G05 supplier receipt keyboard/scanner flow", () => {
@@ -273,6 +310,19 @@ describe("G05 supplier receipt keyboard/scanner flow", () => {
     });
     expect(document.activeElement).toBe(grn);
     expect(container.textContent).toContain("Press Enter to move to the next field");
+  });
+
+  it("renders sticky Save receipt / Save & add another action container", async () => {
+    await render();
+    const form = container.querySelector("form.receipt-form");
+    expect(form).not.toBeNull();
+    const actions = form?.querySelector(".decision-actions");
+    expect(actions).not.toBeNull();
+    expect(
+      Array.from(actions?.querySelectorAll("button") ?? []).map((button) =>
+        button.textContent?.trim(),
+      ),
+    ).toEqual(["Save receipt", "Save & add another"]);
   });
 
   it("Ctrl+Enter submits Save & add another", async () => {
@@ -297,5 +347,139 @@ describe("G05 supplier receipt keyboard/scanner flow", () => {
     const formData = call[1] as FormData;
     expect(formData.get("intent")).toBe("add_another");
     expect(formData.get("supplierName")).toBe("MedSupply");
+  });
+});
+
+describe("G05 receipt guidance, accessibility and prerequisite states", () => {
+  it("renders plain posting copy, required markers, correction path and associated hints", async () => {
+    await render({ canViewCost: true });
+    expect(container.textContent).toContain(
+      "Posts to stock immediately — no approval or sales order is needed.",
+    );
+    expect(container.textContent).toContain(
+      "Posted receipts cannot be edited or deleted.",
+    );
+    expect(container.textContent).not.toContain("customer release");
+    expect(container.textContent).not.toContain("Direct-post");
+    expect(container.textContent).toContain("Supplier name (required)");
+    expect(container.textContent).toContain(
+      "GRN reference (one of GRN or invoice required)",
+    );
+    expect(container.textContent).toContain(
+      "Invoice reference (one of GRN or invoice required)",
+    );
+    expect(input("receipt-grn").getAttribute("aria-describedby")).toContain(
+      "receipt-ref-hint",
+    );
+    expect(input("receipt-invoice").getAttribute("aria-describedby")).toContain(
+      "receipt-ref-hint",
+    );
+    expect(
+      container.querySelector("#receipt-ref-hint")?.textContent,
+    ).toContain("at least one is required");
+    expect(input("receipt-line-no").getAttribute("aria-describedby")).toContain(
+      "receipt-line-hint",
+    );
+    expect(input("receipt-cost").getAttribute("aria-describedby")).toContain(
+      "receipt-cost-hint",
+    );
+    const correction = Array.from(container.querySelectorAll("a")).find(
+      (link) => link.textContent?.includes("Record correction as adjustment"),
+    );
+    const href = correction?.getAttribute("href") ?? "";
+    const params = new URLSearchParams(href.split("?")[1]);
+    expect(params.get("material_id")).toBe("mat-1");
+    expect(params.get("location_id")).toBe("loc-a");
+    expect(params.get("kind")).toBe("adjustment_decrease");
+  });
+
+  it("shows distinct pending labels while saving and add-another stays disabled during pending", async () => {
+    let resolveAction: ((value: typeof INITIAL_SUPPLIER_RECEIPT_STATE) => void) | null =
+      null;
+    actionMocks.createSupplierReceiptAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveAction = resolve;
+        }),
+    );
+    await render({ locationList: locations });
+    await type(input("receipt-quantity"), "2");
+    await type(input("receipt-supplier"), "MedSupply");
+    await type(input("receipt-grn"), "GRN-1");
+    const addAnother = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((button) => button.textContent?.trim() === "Save & add another");
+    await act(async () => {
+      addAnother?.click();
+    });
+    const buttons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    );
+    expect(
+      buttons.some((button) => button.textContent?.trim() === "Saving & adding another…"),
+    ).toBe(true);
+    expect(buttons.every((button) => button.disabled)).toBe(true);
+    await act(async () => {
+      resolveAction?.(INITIAL_SUPPLIER_RECEIPT_STATE);
+    });
+  });
+
+  it("disables posting and offers retry when locations fail or are empty", async () => {
+    await render({ loadError: "Stock locations could not load." });
+    expect(container.textContent).toContain("Stock locations could not load.");
+    const retry = Array.from(container.querySelectorAll("a")).find((link) =>
+      link.textContent?.includes("Retry loading locations"),
+    );
+    expect(retry).not.toBeNull();
+    const save = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((button) => button.textContent?.trim() === "Save receipt");
+    expect(save?.disabled).toBe(true);
+
+    await render({ locationList: [] });
+    expect(container.textContent).toContain(
+      "No active stock locations are available.",
+    );
+    const manage = Array.from(container.querySelectorAll("a")).find((link) =>
+      link.textContent?.includes("Manage stock locations"),
+    );
+    expect(manage?.getAttribute("href")).toBe("/inventory/locations");
+    expect(
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).every(
+        (button) => button.disabled,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("G05 receipt duplicate/serial recovery links", () => {
+  it("renders the existing receipt link beside a duplicate serial error", async () => {
+    actionMocks.createSupplierReceiptAction.mockResolvedValueOnce({
+      error: "Serial SN-1 has already been received.",
+      code: "SERIAL_ALREADY_RECEIVED",
+      existingReceiptId: "receipt-77",
+      fieldErrors: {},
+    });
+    await render();
+    await type(input("receipt-quantity"), "2");
+    await type(input("receipt-supplier"), "MedSupply");
+    await type(input("receipt-grn"), "GRN-1");
+    const save = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((button) => button.textContent?.trim() === "Save receipt");
+    await act(async () => {
+      save?.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain(
+      "Serial SN-1 has already been received.",
+    );
+    const existing = Array.from(container.querySelectorAll("a")).find((link) =>
+      link.textContent?.includes("View existing receipt"),
+    );
+    expect(existing?.getAttribute("href")).toBe("/inventory/receipt-77");
   });
 });

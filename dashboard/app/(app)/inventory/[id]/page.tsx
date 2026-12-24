@@ -21,11 +21,7 @@ import {
   billingModeLabel,
   commercialReleaseInfo,
 } from "@/lib/commercial-release";
-import {
-  formatDateTime,
-  formatInrFromPaise,
-  statusLabel,
-} from "@/lib/format";
+import { formatDateTime, formatInrFromPaise } from "@/lib/format";
 import { isLedgerCursor } from "@/lib/inventory-ledger";
 import {
   decisionCommentForDisplay,
@@ -33,9 +29,14 @@ import {
   REJECT_REASON_MESSAGE,
 } from "@/lib/material-decision";
 import {
+  correctionReasonFor,
+  isDirectPostMovement,
+  movementStatusLabel,
   movementTypeLabel,
   projectedStockOnHand,
+  receiptReferenceSummary,
   signedTransactionQuantity,
+  stockMovementHref,
 } from "@/lib/stock-movement";
 import type {
   AuditEventList,
@@ -45,16 +46,6 @@ import type {
 } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
-
-function movementHref(
-  materialId: string,
-  locationId: string | null | undefined,
-  kind: "opening" | "adjustment_increase",
-): string {
-  return `/inventory/new?material_id=${materialId}${
-    locationId ? `&location_id=${locationId}` : ""
-  }&kind=${kind}`;
-}
 
 export default async function MaterialTransactionPage({
   params,
@@ -172,6 +163,36 @@ export default async function MaterialTransactionPage({
   const projectedNegative =
     isProposed && projectedOnHand !== null && projectedOnHand < 0;
   const effectiveLocationId = item.location_id ?? stockRow?.location_id ?? null;
+  // MDA-163/MDA-164/MDA-187: received and opening rows post immediately.
+  const isDirectPost = isDirectPostMovement(item.transaction_type);
+  const statusText = movementStatusLabel(item.transaction_type, item.status);
+  const receiptSummary =
+    item.transaction_type === "received" ? receiptReferenceSummary(item) : "";
+  const canRecordCorrection = isDirectPost && item.status === "approved";
+  const correctionHref = canRecordCorrection
+    ? stockMovementHref({
+        materialId: item.material_id,
+        locationId: effectiveLocationId,
+        kind: "adjustment_decrease",
+        reason: correctionReasonFor(item),
+        quantity: absQuantity,
+        partSerial: item.part_serial ?? null,
+      })
+    : null;
+  const anotherReceiptQuery = new URLSearchParams();
+  if (item.supplier_name) anotherReceiptQuery.set("supplier", item.supplier_name);
+  if (item.grn_reference) anotherReceiptQuery.set("grn", item.grn_reference);
+  if (item.invoice_reference) {
+    anotherReceiptQuery.set("invoice_reference", item.invoice_reference);
+  }
+  if (item.invoice_date) anotherReceiptQuery.set("invoice_date", item.invoice_date);
+  if (item.grn_line_no) anotherReceiptQuery.set("grn_line_no", item.grn_line_no);
+  if (effectiveLocationId) {
+    anotherReceiptQuery.set("location_id", effectiveLocationId);
+  }
+  const anotherReceiptHref = anotherReceiptQuery.toString()
+    ? `/inventory/receipts?${anotherReceiptQuery.toString()}`
+    : "/inventory/receipts";
   const releaseInfo = item.ticket_id ? commercialReleaseInfo(item) : null;
   const stockContext =
     stockRow && projectedOnHand !== null
@@ -199,14 +220,37 @@ export default async function MaterialTransactionPage({
         title={item.material_name ?? "Material movement"}
         subtitle={`${movementLabel} ${absQuantity} ${item.unit}${
           item.ticket_code ? ` · ${item.ticket_code}` : ""
-        }`}
+        }${receiptSummary ? ` · ${receiptSummary}` : ""}`}
         meta={
           <div className="header-pills">
-            <StatusPill status={item.status} />
+            <StatusPill status={item.status} label={statusText} />
+            {correctionHref ? (
+              <Link className="btn" href={correctionHref}>
+                Record correction
+              </Link>
+            ) : null}
             <span className="mono">{item.id.slice(0, 8)}</span>
           </div>
         }
       />
+
+      {correctionHref ? (
+        <div className="callout" role="note">
+          <strong>Posted entries are not edited or deleted</strong>
+          <p>
+            To fix a mis-posted{" "}
+            {item.transaction_type === "received"
+              ? "receipt"
+              : "opening stock"}{" "}
+            entry, record a correction as an adjustment decrease proposal. A
+            different inventory approver must approve it before stock changes;
+            the original movement stays in the ledger.{" "}
+            <Link className="inline-link" href={correctionHref}>
+              Record correction
+            </Link>
+          </p>
+        </div>
+      ) : null}
 
       {isProposed && item.no_approver_available ? (
         <div className="banner banner-warn" role="status">
@@ -271,7 +315,7 @@ export default async function MaterialTransactionPage({
             <> Balance summary unavailable: {stockError}.</>
           ) : null}
           <div className="decision-actions" style={{ marginTop: "8px" }}>
-            <Link className="inline-link" href="/inventory/receipts">
+            <Link className="inline-link" href={anotherReceiptHref}>
               Record another receipt
             </Link>
             <Link className="inline-link" href="/inventory">
@@ -324,22 +368,22 @@ export default async function MaterialTransactionPage({
               {canRecordOpening ? (
                 <Link
                   className="inline-link"
-                  href={movementHref(
-                    item.material_id,
-                    effectiveLocationId,
-                    "opening",
-                  )}
+                  href={stockMovementHref({
+                    materialId: item.material_id,
+                    locationId: effectiveLocationId,
+                    kind: "opening",
+                  })}
                 >
                   Record opening stock
                 </Link>
               ) : null}
               <Link
                 className="inline-link"
-                href={movementHref(
-                  item.material_id,
-                  effectiveLocationId,
-                  "adjustment_increase",
-                )}
+                href={stockMovementHref({
+                  materialId: item.material_id,
+                  locationId: effectiveLocationId,
+                  kind: "adjustment_increase",
+                })}
               >
                 Add stock by adjustment
               </Link>
@@ -416,11 +460,11 @@ export default async function MaterialTransactionPage({
                 <dd>{item.stock_location ?? "Unassigned"}</dd>
               </div>
               <div>
-                <dt>Submitted by</dt>
+                <dt>{isDirectPost ? "Recorded by" : "Submitted by"}</dt>
                 <dd>{item.submitted_by_name ?? "—"}</dd>
               </div>
               <div>
-                <dt>Submitted</dt>
+                <dt>{isDirectPost ? "Recorded" : "Submitted"}</dt>
                 <dd>{formatDateTime(item.created_at)}</dd>
               </div>
               <div>
@@ -451,14 +495,18 @@ export default async function MaterialTransactionPage({
                   </dd>
                 </div>
               ) : null}
-              <div>
-                <dt>Approved by</dt>
-                <dd>{item.approved_by_name ?? "—"}</dd>
-              </div>
-              <div>
-                <dt>Decided</dt>
-                <dd>{formatDateTime(item.approved_at)}</dd>
-              </div>
+              {!isDirectPost ? (
+                <>
+                  <div>
+                    <dt>Approved by</dt>
+                    <dd>{item.approved_by_name ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Decided</dt>
+                    <dd>{formatDateTime(item.approved_at)}</dd>
+                  </div>
+                </>
+              ) : null}
               {item.part_serial ? (
                 <div>
                   <dt>Serial</dt>
@@ -597,24 +645,26 @@ export default async function MaterialTransactionPage({
             </Panel>
           ) : null}
 
-          <Panel title="Material slip">
-            {item.evidence_attachment_id ? (
-              <a
-                className="material-evidence"
-                href={`/api/attachments/${item.evidence_attachment_id}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/api/attachments/${item.evidence_attachment_id}`}
-                  alt="Material slip"
-                />
-              </a>
-            ) : (
-              <p className="muted">No material slip was attached.</p>
-            )}
-          </Panel>
+          {!isDirectPost ? (
+            <Panel title="Material slip">
+              {item.evidence_attachment_id ? (
+                <a
+                  className="material-evidence"
+                  href={`/api/attachments/${item.evidence_attachment_id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/api/attachments/${item.evidence_attachment_id}`}
+                    alt="Material slip"
+                  />
+                </a>
+              ) : (
+                <p className="muted">No material slip was attached.</p>
+              )}
+            </Panel>
+          ) : null}
 
           <Panel
             title="History"
@@ -789,22 +839,22 @@ export default async function MaterialTransactionPage({
                       {canRecordOpening ? (
                         <Link
                           className="inline-link"
-                          href={movementHref(
-                            item.material_id,
-                            effectiveLocationId,
-                            "opening",
-                          )}
+                          href={stockMovementHref({
+                            materialId: item.material_id,
+                            locationId: effectiveLocationId,
+                            kind: "opening",
+                          })}
                         >
                           Record opening stock
                         </Link>
                       ) : null}
                       <Link
                         className="inline-link"
-                        href={movementHref(
-                          item.material_id,
-                          effectiveLocationId,
-                          "adjustment_increase",
-                        )}
+                        href={stockMovementHref({
+                          materialId: item.material_id,
+                          locationId: effectiveLocationId,
+                          kind: "adjustment_increase",
+                        })}
                       >
                         Add stock by adjustment
                       </Link>
@@ -813,8 +863,8 @@ export default async function MaterialTransactionPage({
                 ) : null}
                 {!isProposed ? (
                   <p className="field-hint">
-                    This movement is {statusLabel(item.status)}; the figures
-                    above are the current stock.
+                    This movement is {statusText}; the figures above are the
+                    current stock.
                   </p>
                 ) : null}
               </>
@@ -834,58 +884,60 @@ export default async function MaterialTransactionPage({
             </p>
           </Panel>
 
-          <Panel title="Inventory decision">
-            {isProposed ? (
-              <MaterialDecisionForm
-                transactionId={item.id}
-                isSubmitter={isSubmitter}
-                serverRejectError={
-                  errorCode === "REJECT_REASON_REQUIRED"
-                    ? error ?? REJECT_REASON_MESSAGE
-                    : null
-                }
-                projectedNegative={projectedNegative}
-                canOverride={canOverride}
-                expectedProjected={projectedOnHand}
-                stockContext={stockContext}
-              />
-            ) : (
-              <div className="decision-summary">
-                <StatusPill status={item.status} />
-                <p className="decision-comment">
-                  {item.status === "approved"
-                    ? "Stock is updated from this approved movement."
-                    : "This movement was rejected and does not change stock."}
-                </p>
-                {item.status === "approved" && item.decision_comment ? (
-                  <div className="callout">
-                    <strong>Approval note</strong>
-                    <p>{item.decision_comment}</p>
-                  </div>
-                ) : null}
-                {item.status === "rejected" ? (
-                  <div className="callout">
-                    <strong>
-                      {isWithdrawal
-                        ? "Reason for withdrawal"
-                        : "Reason for rejection"}
-                    </strong>
-                    <p>{decisionCommentForDisplay(item.decision_comment)}</p>
-                  </div>
-                ) : null}
-                <dl className="kv">
-                  <div>
-                    <dt>Decided by</dt>
-                    <dd>{item.approved_by_name ?? "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Decided</dt>
-                    <dd>{formatDateTime(item.approved_at)}</dd>
-                  </div>
-                </dl>
-              </div>
-            )}
-          </Panel>
+          {!isDirectPost ? (
+            <Panel title="Inventory decision">
+              {isProposed ? (
+                <MaterialDecisionForm
+                  transactionId={item.id}
+                  isSubmitter={isSubmitter}
+                  serverRejectError={
+                    errorCode === "REJECT_REASON_REQUIRED"
+                      ? error ?? REJECT_REASON_MESSAGE
+                      : null
+                  }
+                  projectedNegative={projectedNegative}
+                  canOverride={canOverride}
+                  expectedProjected={projectedOnHand}
+                  stockContext={stockContext}
+                />
+              ) : (
+                <div className="decision-summary">
+                  <StatusPill status={item.status} />
+                  <p className="decision-comment">
+                    {item.status === "approved"
+                      ? "Stock is updated from this approved movement."
+                      : "This movement was rejected and does not change stock."}
+                  </p>
+                  {item.status === "approved" && item.decision_comment ? (
+                    <div className="callout">
+                      <strong>Approval note</strong>
+                      <p>{item.decision_comment}</p>
+                    </div>
+                  ) : null}
+                  {item.status === "rejected" ? (
+                    <div className="callout">
+                      <strong>
+                        {isWithdrawal
+                          ? "Reason for withdrawal"
+                          : "Reason for rejection"}
+                      </strong>
+                      <p>{decisionCommentForDisplay(item.decision_comment)}</p>
+                    </div>
+                  ) : null}
+                  <dl className="kv">
+                    <div>
+                      <dt>Decided by</dt>
+                      <dd>{item.approved_by_name ?? "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>Decided</dt>
+                      <dd>{formatDateTime(item.approved_at)}</dd>
+                    </div>
+                  </dl>
+                </div>
+              )}
+            </Panel>
+          ) : null}
         </aside>
       </div>
     </>

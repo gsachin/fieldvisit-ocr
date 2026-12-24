@@ -18,6 +18,11 @@ class StockLocationOut(BaseModel):
     active: bool
     user_id: UUID | None = None
     warehouse_location_id: UUID | None = None
+    # G07 / MDA-006: joined display names so tables render people/stores by
+    # name and code instead of raw UUIDs.
+    user_name: str | None = None
+    warehouse_location_code: str | None = None
+    warehouse_location_name: str | None = None
 
 
 class StockLocationCreate(BaseModel):
@@ -103,6 +108,8 @@ class MaterialCreate(BaseModel):
 class MaterialList(BaseModel):
     items: list[MaterialOut]
     next_cursor: str | None = None
+    # MDA-143: total materials matching q/include_inactive across all pages.
+    total_count: int | None = None
 
 
 class MaterialUpdate(BaseModel):
@@ -235,14 +242,31 @@ class StockTransferCreate(BaseModel):
 
     source_location_id: UUID
     destination_location_id: UUID
-    reason: str = Field(min_length=1, max_length=500)
+    # IU-046: align the schema contract with the service rule (10-500 trimmed
+    # characters) so short/whitespace-only reasons fail at the schema boundary.
+    reason: str = Field(min_length=10, max_length=500)
     lines: list[TransferLineCreate] = Field(min_length=1, max_length=200)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_not_blank(cls, value: str) -> str:
+        trimmed = (value or "").strip()
+        if len(trimmed) < 10:
+            raise ValueError("Reason must be at least 10 characters.")
+        return trimmed
 
 
 class StockTransferCancelRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: str = Field(min_length=1, max_length=500)
+
+
+class StockTransferTransactionLinkOut(BaseModel):
+    """IU-022: one ledger row for a transfer line (serial-level when serialised)."""
+
+    transaction_id: UUID
+    part_serial: str | None = None
 
 
 class StockTransferLineOut(BaseModel):
@@ -258,6 +282,13 @@ class StockTransferLineOut(BaseModel):
     in_transit_quantity: float = 0.0
     out_transaction_id: UUID | None = None
     in_transaction_id: UUID | None = None
+    # IU-022: complete per-line dispatch / receive-or-return transaction set.
+    out_transactions: list[StockTransferTransactionLinkOut] = Field(
+        default_factory=list
+    )
+    in_transactions: list[StockTransferTransactionLinkOut] = Field(
+        default_factory=list
+    )
 
 
 class StockTransferOut(BaseModel):
@@ -548,6 +579,8 @@ class MaterialTxnOut(BaseModel):
 class MaterialTxnList(BaseModel):
     items: list[MaterialTxnOut]
     next_cursor: str | None = None
+    # MDA-186: filtered total across all pages for list pagers.
+    total_count: int | None = None
 
 
 class InventoryBalanceOut(BaseModel):

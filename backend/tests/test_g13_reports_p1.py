@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+import csv
+import io
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from app.db.models import Ticket, User
+from app.db.models import (
+    InventoryTransaction,
+    StockCountSession,
+    StockLocation,
+    Ticket,
+    User,
+)
 from app.db.models.enums import ApprovalState, TicketStatus
 from app.services import reports
 from tests.conftest import ADMIN_PHONE, FIELD_PHONE
@@ -311,6 +320,9 @@ def test_exports_expose_cap_and_truncation_metadata(
     assert json_export.headers["x-export-truncated"] == "true"
     assert json_export.headers["x-export-row-cap"] == "1"
     assert json_export.headers["x-export-row-count"] == "1"
+    assert json_export.headers["content-disposition"] == (
+        'attachment; filename="visits-all-all.json"'
+    )
 
     csv_export = client.get("/v1/exports/visits", headers=headers)
     assert csv_export.status_code == 200
@@ -339,6 +351,9 @@ def test_exports_expose_cap_and_truncation_metadata(
     assert mat_export.status_code == 200, mat_export.text
     assert mat_export.json()["truncated"] is False
     assert mat_export.headers["x-export-truncated"] == "false"
+    assert mat_export.headers["content-disposition"] == (
+        'attachment; filename="materials-all-all.json"'
+    )
 
     monkeypatch.setattr(reports, "EXPORT_ROW_LIMIT", 10_000)
     untruncated = client.get(
@@ -419,3 +434,215 @@ def test_export_filters_work_across_supported_fields(
     )
     assert mat_unmatched.status_code == 200, mat_unmatched.text
     assert mat_unmatched.json()["items"] == []
+
+
+def test_material_report_and_exports_include_cycle_count_trace(
+    client, headers, approved_centre, mobile_headers
+):
+    """MDA-247: cycle-count variance rows expose reason/count session/code."""
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="mda247-ticket"
+    )
+    material = create_material(
+        client,
+        headers,
+        code="MDA247-TRACE",
+        name="MDA-247 trace part",
+        unit="pcs",
+        key="mda247-material",
+    )
+    added = add_material(
+        client,
+        mobile_headers,
+        ticket["id"],
+        material["id"],
+        quantity=2,
+        key="mda247-add",
+    )
+    assert added.status_code == 201, added.text
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.phone == ADMIN_PHONE))
+        assert admin is not None
+        txn = db.scalar(
+            select(InventoryTransaction).where(
+                InventoryTransaction.material_id == uuid.UUID(material["id"])
+            )
+        )
+        assert txn is not None
+        suffix = uuid.uuid4().hex[:8]
+        location = StockLocation(
+            code=f"MDA247-LOC-{suffix}",
+            name="MDA-247 trace location",
+            kind="stores",
+            active=True,
+        )
+        db.add(location)
+        db.flush()
+        count_code = f"CC-MDA247-{suffix}"
+        count_session = StockCountSession(
+            code=count_code,
+            location_id=location.id,
+            scope_type="all",
+            blind_count=True,
+            status="submitted",
+            created_by=admin.id,
+        )
+        db.add(count_session)
+        db.flush()
+        tx_id = txn.id
+        count_id = count_session.id
+        reason = f"Cycle count {count_code} variance"
+        txn.count_session_id = count_id
+        txn.reason = reason
+        db.commit()
+
+    body = _material_report(client, headers, material_id=material["id"])
+    row = next(item for item in body["items"] if item["transaction_id"] == str(tx_id))
+    assert row["reason"] == reason
+    assert row["count_session_id"] == str(count_id)
+    assert row["count_code"] == count_code
+    # Non-count movements are still explicit nulls, not omitted keys.
+    assert {"reason", "count_session_id", "count_code"} <= set(row)
+
+    csv_response = client.get(
+        "/v1/exports/materials",
+        params={"material_id": material["id"], "format": "csv"},
+        headers=headers,
+    )
+    assert csv_response.status_code == 200, csv_response.text
+    csv_rows = list(csv.DictReader(io.StringIO(csv_response.text)))
+    assert len(csv_rows) == 1
+    assert csv_rows[0]["reason"] == reason
+    assert csv_rows[0]["count_session_id"] == str(count_id)
+    assert csv_rows[0]["count_code"] == count_code
+    assert "count_code" in csv_response.text.splitlines()[0].split(",")
+
+    json_response = client.get(
+        "/v1/exports/materials",
+        params={"material_id": material["id"], "format": "json"},
+        headers=headers,
+    )
+    assert json_response.status_code == 200, json_response.text
+    exported = json_response.json()["items"][0]
+    assert exported["reason"] == reason
+    assert exported["count_session_id"] == str(count_id)
+    assert exported["count_code"] == count_code
+
+
+def test_report_date_filters_use_utc_calendar_day_boundaries(
+    client, headers, approved_centre, mobile_headers
+):
+    """MDA-287: UTC-midnight boundaries are tested for visits and materials."""
+    first_ticket = in_progress_ticket(
+        client,
+        headers,
+        approved_centre["id"],
+        mobile_headers,
+        key="mda287-visit-1",
+    )
+    second_ticket = in_progress_ticket(
+        client,
+        headers,
+        approved_centre["id"],
+        mobile_headers,
+        key="mda287-visit-2",
+    )
+    material = create_material(
+        client,
+        headers,
+        code="MDA287-BOUND",
+        name="MDA-287 boundary part",
+        unit="pcs",
+        key="mda287-material",
+    )
+    for ticket, key in (
+        (first_ticket, "mda287-add-1"),
+        (second_ticket, "mda287-add-2"),
+    ):
+        added = add_material(
+            client,
+            mobile_headers,
+            ticket["id"],
+            material["id"],
+            quantity=1,
+            key=key,
+        )
+        assert added.status_code == 201, added.text
+
+    before_midnight = datetime(2026, 12, 1, 23, 59, 59, tzinfo=timezone.utc)
+    at_midnight = datetime(2026, 12, 2, 0, 0, 0, tzinfo=timezone.utc)
+    factory = client.app.state.session_factory
+    with factory() as db:
+        for ticket, created in (
+            (first_ticket, before_midnight),
+            (second_ticket, at_midnight),
+        ):
+            ticket_row = db.get(Ticket, uuid.UUID(ticket["id"]))
+            assert ticket_row is not None
+            ticket_row.created_at = created
+            txn = db.scalar(
+                select(InventoryTransaction).where(
+                    InventoryTransaction.ticket_id == uuid.UUID(ticket["id"])
+                )
+            )
+            assert txn is not None
+            txn.created_at = created
+        db.commit()
+
+    visit_first_day = _visit_report(
+        client,
+        headers,
+        date_from="2026-12-01",
+        date_to="2026-12-01",
+    )
+    assert {row["ticket_code"] for row in visit_first_day["items"]} == {
+        first_ticket["code"]
+    }
+    visit_second_day = _visit_report(
+        client,
+        headers,
+        date_from="2026-12-02",
+        date_to="2026-12-02",
+    )
+    assert {row["ticket_code"] for row in visit_second_day["items"]} == {
+        second_ticket["code"]
+    }
+
+    material_first_day = _material_report(
+        client,
+        headers,
+        date_from="2026-12-01",
+        date_to="2026-12-01",
+        material_id=material["id"],
+    )
+    assert {
+        row["ticket_code"] for row in material_first_day["items"]
+    } == {first_ticket["code"]}
+    material_second_day = _material_report(
+        client,
+        headers,
+        date_from="2026-12-02",
+        date_to="2026-12-02",
+        material_id=material["id"],
+    )
+    assert {
+        row["ticket_code"] for row in material_second_day["items"]
+    } == {second_ticket["code"]}
+
+    # Exported rows use the same UTC day boundary as the on-screen report.
+    exported = client.get(
+        "/v1/exports/materials",
+        params={
+            "date_from": "2026-12-01",
+            "date_to": "2026-12-01",
+            "material_id": material["id"],
+            "format": "json",
+        },
+        headers=headers,
+    )
+    assert exported.status_code == 200, exported.text
+    assert {
+        row["ticket_code"] for row in exported.json()["items"]
+    } == {first_ticket["code"]}

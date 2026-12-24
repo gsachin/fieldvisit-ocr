@@ -82,6 +82,7 @@ const centre = {
   latitude: 18.5,
   longitude: 73.8,
   approved_at: "2026-12-05T10:00:00Z",
+  updated_at: "2026-12-06T10:00:00Z",
   address: {
     id: "addr-1",
     line1: "12 MG Road",
@@ -126,6 +127,27 @@ const previousRequest = {
   decision_comment: "Approved rename.",
   created_at: "2026-12-03T10:00:00Z",
   decided_at: "2026-12-04T10:00:00Z",
+};
+
+const pendingUpdateRequest = {
+  ...previousRequest,
+  id: "44444444-4444-4444-8444-444444444444",
+  status: "pending",
+  previous_values: {
+    centre: { centre_name: "Shree Diagnostics" },
+    address: { pin: "411001" },
+    centre_version: 2,
+  },
+  proposed_values: {
+    changes: { centre_name: "Shree Diagnostics & Imaging" },
+    address: { pin: "411002" },
+  },
+  reason: "Signboard shows a new name and PIN.",
+  reviewer_user_id: null,
+  reviewer_name: null,
+  decision_comment: null,
+  created_at: "2026-12-06T10:00:00Z",
+  decided_at: null,
 };
 
 let container: HTMLDivElement;
@@ -245,6 +267,190 @@ describe("G09 centre detail page", () => {
         "/audit?entity=centre&entity_id=centre-1",
     );
     expect(auditLink).toBeTruthy();
+
+    const terms = Array.from(container.querySelectorAll("dt"));
+    const addressTerm = terms.find(
+      (term) => term.textContent?.trim() === "Address verification",
+    );
+    expect(addressTerm).toBeTruthy();
+    expect(addressTerm?.nextElementSibling?.textContent?.trim()).toBe(
+      "Confirmed",
+    );
+    expect(terms.map((term) => term.textContent?.trim())).not.toContain(
+      "Verification",
+    );
+  });
+
+  it("renders actionable phones, map directions, verification help and readable service labels (WA-005)", async () => {
+    await renderPage();
+    const phoneLink = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.getAttribute("href") === "tel:+919876543210",
+    );
+    expect(phoneLink?.textContent?.trim()).toBe("+91 98765 43210");
+    const directions = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.includes("Get directions"),
+    );
+    expect(directions?.getAttribute("href")).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=18.5,73.8",
+    );
+    expect(directions?.getAttribute("target")).toBe("_blank");
+    expect(directions?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(container.textContent).toContain(
+      "Confirmed: the address was verified against centre evidence or an approved correction.",
+    );
+    expect(container.textContent).toContain("CT scan");
+    expect(container.textContent).toContain("X-ray");
+    expect(
+      container.querySelector('ul[aria-label="Services offered"]'),
+    ).toBeTruthy();
+  });
+
+  it("handles missing phones, coordinates, services and verification status gracefully (WA-005)", async () => {
+    const sparseCentre = {
+      ...centre,
+      phones: [],
+      services: [],
+      latitude: null,
+      longitude: null,
+      address: {
+        ...centre.address,
+        latitude: null,
+        longitude: null,
+        verification_status: null,
+      },
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return sparseCentre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return verificationPending;
+      }
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return { items: [], next_cursor: null, counts: {} };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(
+      Array.from(container.querySelectorAll("a")).some((anchor) =>
+        (anchor.getAttribute("href") ?? "").startsWith("tel:"),
+      ),
+    ).toBe(false);
+    expect(container.textContent).not.toContain("Get directions");
+    expect(container.textContent).toContain("No services recorded.");
+    expect(container.textContent).toContain(
+      "No address verification status has been recorded.",
+    );
+  });
+
+  it("shows a distinct Address verification label and separate contact verification status", async () => {
+    mocks.roles = ["inventory_user"];
+    const unverifiedCentre = {
+      ...centre,
+      address: { ...centre.address, verification_status: "unverified" },
+    };
+    const verifiedContact = {
+      centre_id: "centre-1",
+      status: "verified",
+      verified: true,
+      masked_phone: "***3210",
+      verified_at: "2026-12-06T10:00:00Z",
+      expires_at: null,
+      attempts_remaining: null,
+      allowed_actions: ["view_centre"],
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return unverifiedCentre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return verifiedContact;
+      }
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return { items: [], next_cursor: null, counts: {} };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+
+    const terms = Array.from(container.querySelectorAll("dt"));
+    const addressTerm = terms.find(
+      (term) => term.textContent?.trim() === "Address verification",
+    );
+    expect(addressTerm?.nextElementSibling?.textContent?.trim()).toBe(
+      "Unverified",
+    );
+    expect(terms.map((term) => term.textContent?.trim())).not.toContain(
+      "Verification",
+    );
+    expect(container.textContent).toContain("Contact verification");
+    expect(container.textContent).toContain("Verified");
+    expect(container.textContent).toContain("***3210");
+    expect(container.textContent).not.toContain("Send verification code");
+    expect(container.textContent).not.toContain("unverified");
+  });
+
+  it("renders verified-at, masked phone, expiry and attempts for contact verification separately from address verification", async () => {
+    await renderPage();
+
+    const kvValue = (label: string) => {
+      const term = Array.from(container.querySelectorAll("dt")).find(
+        (item) => item.textContent?.trim() === label,
+      );
+      return term?.nextElementSibling?.textContent?.trim() ?? null;
+    };
+    expect(kvValue("Address verification")).toBe("Confirmed");
+    expect(kvValue("Status")).toBe("Code pending");
+    expect(kvValue("Verified phone")).toBe("***3210");
+    expect(kvValue("Attempts remaining")).toBe("4");
+    expect(kvValue("Code expires")).toContain("24 Dec 2026");
+    expect(kvValue("Code expires")).toContain("3:30 pm");
+
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return centre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return {
+          ...verificationPending,
+          status: "verified",
+          verified: true,
+          verified_at: "2026-12-06T10:00:00Z",
+          expires_at: null,
+          attempts_remaining: null,
+        };
+      }
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return { items: [], next_cursor: null, counts: {} };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(kvValue("Status")).toBe("Verified");
+    expect(kvValue("Verified phone")).toBe("***3210");
+    expect(kvValue("Verified")).toContain("6 Dec 2026");
+    expect(kvValue("Verified")).toContain("3:30 pm");
+    expect(kvValue("Code expires")).toBeNull();
+    expect(kvValue("Attempts remaining")).toBeNull();
+  });
+
+  it("shows expired contact code status with resend but no verify form", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return centre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return {
+          ...verificationPending,
+          status: "expired",
+          expires_at: "2026-12-01T10:00:00Z",
+          attempts_remaining: null,
+        };
+      }
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return { items: [], next_cursor: null, counts: {} };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+
+    expect(container.textContent).toContain("Code expired");
+    expect(container.textContent).toContain("Send verification code");
+    expect(container.textContent).not.toContain("Verify contact");
+    expect(container.querySelector("#contact-verify-code")).toBeNull();
   });
 
   it("hides verification controls for non-approver roles but keeps status", async () => {
@@ -259,6 +465,10 @@ describe("G09 centre detail page", () => {
     // restricted to master-data/system-admin (backend returns 403 otherwise).
     expect(container.textContent).not.toContain("Propose correction");
     expect(container.querySelector("#correction-centre_name")).toBeNull();
+    expect(container.textContent).toContain("Read-only centre view");
+    expect(container.textContent).toContain(
+      "Only approval roles can review centre requests or issue and verify contact codes.",
+    );
   });
 
   it("hides the correction form for reporting managers (read-only centre master)", async () => {
@@ -348,5 +558,201 @@ describe("G09 centre detail page", () => {
       .calls[0][1] as FormData;
     expect(verifyForm.get("code")).toBe("123456");
     expect(container.textContent).toContain("Primary contact verified.");
+  });
+
+  it("shows a pending request's current vs proposed values with an approval queue link", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return centre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return verificationPending;
+      }
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return {
+          items: [pendingUpdateRequest, previousRequest],
+          next_cursor: null,
+          counts: {},
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+
+    expect(container.textContent).toContain("Pending change request");
+    expect(container.textContent).toContain(
+      "Signboard shows a new name and PIN.",
+    );
+    const diff = container.querySelector("table.diff");
+    expect(diff).not.toBeNull();
+    expect(
+      Array.from(diff?.querySelectorAll("thead th") ?? []).map((header) =>
+        header.textContent?.trim(),
+      ),
+    ).toEqual(["Field", "Current", "Proposed"]);
+    const rows = Array.from(diff?.querySelectorAll("tbody tr") ?? []).map(
+      (row) =>
+        Array.from(row.querySelectorAll("td")).map((cell) =>
+          cell.textContent?.trim(),
+        ),
+    );
+    const nameRow = rows.find((row) => row[0]?.startsWith("Centre name"));
+    expect(nameRow?.[0]).toContain("changed");
+    expect(nameRow?.[1]).toBe("Shree Diagnostics");
+    expect(nameRow?.[2]).toBe("Shree Diagnostics & Imaging");
+    const pinRow = rows.find((row) => row[0]?.startsWith("PIN"));
+    expect(pinRow?.[1]).toBe("411001");
+    expect(pinRow?.[2]).toBe("411002");
+
+    const queueLink = Array.from(container.querySelectorAll("a")).find(
+      (anchor) =>
+        anchor.getAttribute("href") ===
+        "/queue/44444444-4444-4444-8444-444444444444?returnTo=%2Fqueue%3Fstatus%3Dpending",
+    );
+    expect(queueLink?.textContent?.trim()).toBe("Review in approval queue");
+  });
+
+  it("shows the pending diff for inventory users without a queue link", async () => {
+    mocks.roles = ["inventory_user"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return centre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return verificationPending;
+      }
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return { items: [pendingUpdateRequest], next_cursor: null, counts: {} };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+
+    expect(container.textContent).toContain("Pending change request");
+    expect(container.textContent).toContain("Shree Diagnostics & Imaging");
+    expect(container.textContent).toContain(
+      "An approval role must review this request in the centre approvals queue",
+    );
+    expect(
+      Array.from(container.querySelectorAll("a")).some((anchor) =>
+        (anchor.getAttribute("href") ?? "").startsWith("/queue/44444444"),
+      ),
+    ).toBe(false);
+  });
+
+  it("tracks scoped request status counts, pager history, who/when details and Updated freshness", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return centre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return verificationPending;
+      }
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return {
+          items: [pendingUpdateRequest, previousRequest],
+          next_cursor: "cursor-older",
+          counts: { pending: 1, approved: 3, returned: 1, rejected: 0 },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+
+    expect(container.textContent).toContain("2 shown of 5 total");
+    const pendingTab = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Pending (1)",
+    );
+    expect(pendingTab?.getAttribute("href")).toBe(
+      "/centres/centre-1?request_status=pending",
+    );
+    const older = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Older requests",
+    );
+    expect(older?.getAttribute("href")).toBe(
+      "/centres/centre-1?requests_cursor=cursor-older",
+    );
+    expect(container.textContent).toContain("Raised by Rahul");
+    expect(container.textContent).toContain("Decided by Meera Joshi");
+    const terms = Array.from(container.querySelectorAll("dt"));
+    const updatedTerm = terms.find(
+      (term) => term.textContent?.trim() === "Updated",
+    );
+    expect(updatedTerm?.nextElementSibling?.textContent?.trim()).not.toBe(
+      "—",
+    );
+    expect(terms.map((term) => term.textContent?.trim())).not.toContain(
+      "Approved",
+    );
+  });
+
+  it("applies a status filter and cursor, links back to newest and reports older pending requests", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return centre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return verificationPending;
+      }
+      if (
+        path ===
+        "/v1/change-requests?centre_id=centre-1&limit=20&status=pending&cursor=cursor-older"
+      ) {
+        return {
+          items: [pendingUpdateRequest],
+          next_cursor: "cursor-next",
+          counts: { pending: 3, approved: 1, returned: 0, rejected: 0 },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({
+      request_status: "pending",
+      requests_cursor: "cursor-older",
+    });
+
+    const active = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Pending (3)",
+    );
+    expect(active?.getAttribute("aria-current")).toBe("page");
+    expect(container.textContent).toContain(
+      "2 pending requests are not on this page.",
+    );
+    const viewPending = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "View pending requests",
+    );
+    expect(viewPending?.getAttribute("href")).toBe(
+      "/centres/centre-1?request_status=pending",
+    );
+    const newest = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Newest requests",
+    );
+    expect(newest?.getAttribute("href")).toBe(
+      "/centres/centre-1?request_status=pending",
+    );
+    const older = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Older requests",
+    );
+    expect(older?.getAttribute("href")).toBe(
+      "/centres/centre-1?request_status=pending&requests_cursor=cursor-next",
+    );
+    expect(container.textContent).toContain("older page");
+  });
+
+  it("shows a retryable error instead of an empty history when change requests fail to load", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/centres/centre-1") return centre;
+      if (path === "/v1/centres/centre-1/contact-verification") {
+        return verificationPending;
+      }
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        throw new Error("Change request history unavailable");
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+
+    expect(container.textContent).toContain(
+      "Change request history unavailable",
+    );
+    expect(container.textContent).not.toContain(
+      "No change requests recorded for this centre yet.",
+    );
+    const retry = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Retry",
+    );
+    expect(retry?.getAttribute("href")).toBe("/centres/centre-1");
   });
 });

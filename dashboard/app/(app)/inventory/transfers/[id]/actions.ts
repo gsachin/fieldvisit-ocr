@@ -10,6 +10,7 @@ import {
   INITIAL_TRANSFER_CANCEL_STATE,
   cancelReasonValidation,
   transferErrorMapping,
+  transferQueryErrorCode,
   type TransferCancelActionState,
 } from "@/lib/transfers";
 
@@ -21,7 +22,7 @@ export async function receiveTransferAction(formData: FormData): Promise<void> {
   const session = await requireRole(TRANSFER_ROLES);
   const transferId = text(formData, "transferId");
   if (!transferId) {
-    redirect("/inventory/transfers?error=The%20transfer%20was%20not%20specified.");
+    redirect("/inventory/transfers?error_code=TRANSFER_NOT_SPECIFIED");
   }
   try {
     await apiPost<StockTransfer>(
@@ -38,14 +39,14 @@ export async function receiveTransferAction(formData: FormData): Promise<void> {
         fields: error.fields,
         allowedActions: error.allowedActions,
       });
-      const params = new URLSearchParams({ error: mapping.message });
+      const params = new URLSearchParams({
+        error_code: transferQueryErrorCode(mapping.code),
+      });
       for (const action of mapping.allowedActions) params.append("action", action);
       redirect(`/inventory/transfers/${transferId}?${params.toString()}`);
     }
     redirect(
-      `/inventory/transfers/${transferId}?error=${encodeURIComponent(
-        "The transfer could not be received.",
-      )}`,
+      `/inventory/transfers/${transferId}?error_code=TRANSFER_RECEIVE_FAILED`,
     );
   }
   revalidatePath("/inventory");

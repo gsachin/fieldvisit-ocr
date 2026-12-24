@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: 0ede6f09115b85445555daf687d22cbdf0d1a6bc20e7657a1398b3ae40eddbda
+  x-anita-source-sha256: 215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b
 paths:
   /v1/address/resolve:
     post:
@@ -109,6 +109,14 @@ paths:
           - type: 'null'
           default: active
           title: Status
+      - in: query
+        name: sort
+        required: false
+        schema:
+          default: newest
+          maxLength: 32
+          title: Sort
+          type: string
       - in: query
         name: limit
         required: false
@@ -1145,6 +1153,11 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total Count
       required:
       - items
       title: CentreList
@@ -1212,6 +1225,10 @@ components:
         status:
           title: Status
           type: string
+        updated_at:
+          format: date-time
+          title: Updated At
+          type: string
         version:
           title: Version
           type: integer
@@ -1227,6 +1244,7 @@ components:
       - version
       - address
       - approved_at
+      - updated_at
       title: CentreOut
       type: object
     ChangeRequestList:
@@ -1787,7 +1805,8 @@ components:
           type: string
         public_description:
           anyOf:
-          - type: string
+          - maxLength: 2000
+            type: string
           - type: 'null'
           title: Public Description
         website_published:
@@ -1900,7 +1919,8 @@ components:
           title: Name
         public_description:
           anyOf:
-          - type: string
+          - maxLength: 2000
+            type: string
           - type: 'null'
           title: Public Description
         website_published:
@@ -2138,6 +2158,12 @@ components:
         kind:
           title: Kind
           type: string
+        next_pending_request_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Next Pending Request Id
         previous_values:
           anyOf:
           - additionalProperties: true
@@ -2148,6 +2174,16 @@ components:
           additionalProperties: true
           title: Proposed Values
           type: object
+        queue_position:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Queue Position
+        queue_total:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Queue Total
         readiness:
           anyOf:
           - $ref: '#/components/schemas/ChangeRequestReadinessOut'
@@ -2322,6 +2358,10 @@ components:
         requires_approval:
           title: Requires Approval
           type: boolean
+        ticket_count:
+          default: 0
+          title: Ticket Count
+          type: integer
       required:
       - id
       - code

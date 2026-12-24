@@ -27,8 +27,37 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: 0ede6f09115b85445555daf687d22cbdf0d1a6bc20e7657a1398b3ae40eddbda
+  x-anita-source-sha256: 215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b
 paths:
+  /v1/imports:
+    get:
+      operationId: list_import_batches_v1_imports_get
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 20
+          maximum: 100
+          minimum: 1
+          title: Limit
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchListOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: List Import Batches
+      tags:
+      - imports
   /v1/imports/dry-run:
     post:
       operationId: dry_run_import_v1_imports_dry_run_post
@@ -940,7 +969,14 @@ paths:
       - inventory
   /v1/inventory/receipts:
     get:
-      description: 'MW-18: paginated supplier receipt list (filter supplier/date/material).'
+      description: 'MW-18: paginated supplier receipt list.
+
+
+        Filters: supplier, material, stock location, GRN/invoice reference ``q``
+
+        (partial, case-insensitive), and date range (``date_from`` inclusive,
+
+        ``date_to_exclusive`` half-open). Returns the filtered ``total_count``.'
       operationId: list_supplier_receipts_v1_inventory_receipts_get
       parameters:
       - in: query
@@ -962,6 +998,24 @@ paths:
           - type: 'null'
           title: Material Id
       - in: query
+        name: location_id
+        required: false
+        schema:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Location Id
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 120
+            type: string
+          - type: 'null'
+          title: Q
+      - in: query
         name: date_from
         required: false
         schema:
@@ -979,6 +1033,15 @@ paths:
             type: string
           - type: 'null'
           title: Date To
+      - in: query
+        name: date_to_exclusive
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date To Exclusive
       - in: query
         name: limit
         required: false
@@ -1170,6 +1233,15 @@ paths:
             type: string
           - type: 'null'
           title: Date To
+      - in: query
+        name: date_to_exclusive
+        required: false
+        schema:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Date To Exclusive
       - in: query
         name: count_session_id
         required: false
@@ -1564,6 +1636,38 @@ paths:
       tags:
       - inventory
   /v1/materials/{material_id}:
+    get:
+      description: 'MDA-143: direct by-ID read for the dashboard detail/edit pages.
+
+
+        Returns active and inactive materials (the detail and edit pages show
+
+        inactive records) with the same MW-05 pricing/cost masking as the list.'
+      operationId: get_material_v1_materials__material_id__get
+      parameters:
+      - in: path
+        name: material_id
+        required: true
+        schema:
+          format: uuid
+          title: Material Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Get Material
+      tags:
+      - inventory
     patch:
       operationId: update_material_v1_materials__material_id__patch
       parameters:
@@ -2167,6 +2271,19 @@ components:
           type: array
       title: HTTPValidationError
       type: object
+    ImportBatchListOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ImportBatchSummaryOut'
+          title: Items
+          type: array
+        total_count:
+          default: 0
+          title: Total Count
+          type: integer
+      title: ImportBatchListOut
+      type: object
     ImportBatchOut:
       properties:
         applied_by:
@@ -2281,6 +2398,85 @@ components:
       - created_at
       title: ImportBatchOut
       type: object
+    ImportBatchSummaryOut:
+      description: 'MDA-071: recent import batch row without heavy errors/preview payloads.'
+      properties:
+        completed_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Completed At
+        create_count:
+          title: Create Count
+          type: integer
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        created_by:
+          format: uuid
+          title: Created By
+          type: string
+        created_by_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Created By Name
+        dataset:
+          title: Dataset
+          type: string
+        error_count:
+          title: Error Count
+          type: integer
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+        filename:
+          title: Filename
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        mode:
+          title: Mode
+          type: string
+        row_count:
+          title: Row Count
+          type: integer
+        skip_count:
+          title: Skip Count
+          type: integer
+        status:
+          title: Status
+          type: string
+        update_count:
+          title: Update Count
+          type: integer
+        validated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Validated At
+      required:
+      - id
+      - dataset
+      - mode
+      - filename
+      - status
+      - row_count
+      - create_count
+      - update_count
+      - skip_count
+      - error_count
+      - created_by
+      - created_at
+      title: ImportBatchSummaryOut
+      type: object
     ImportErrorOut:
       properties:
         code:
@@ -2309,6 +2505,16 @@ components:
       type: object
     ImportPreviewRowOut:
       properties:
+        action:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action
+        changed_fields:
+          items:
+            type: string
+          title: Changed Fields
+          type: array
         condition:
           anyOf:
           - type: string
@@ -2323,8 +2529,10 @@ components:
           title: Line
           type: integer
         location_code:
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Location Code
-          type: string
         material_code:
           title: Material Code
           type: string
@@ -2339,13 +2547,20 @@ components:
           - type: 'null'
           title: Projected On Hand
         quantity:
+          anyOf:
+          - type: number
+          - type: 'null'
           title: Quantity
-          type: number
         reason:
           anyOf:
           - type: string
           - type: 'null'
           title: Reason
+        reference:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reference
         unit:
           anyOf:
           - type: string
@@ -2354,8 +2569,6 @@ components:
       required:
       - line
       - material_code
-      - location_code
-      - quantity
       title: ImportPreviewRowOut
       type: object
     ImportResultRowOut:
@@ -2723,6 +2936,11 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total Count
       required:
       - items
       title: MaterialList
@@ -3030,6 +3248,11 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        total_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Total Count
       required:
       - items
       title: MaterialTxnList
@@ -4481,12 +4704,27 @@ components:
             type: string
           - type: 'null'
           title: User Id
+        user_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: User Name
+        warehouse_location_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Warehouse Location Code
         warehouse_location_id:
           anyOf:
           - format: uuid
             type: string
           - type: 'null'
           title: Warehouse Location Id
+        warehouse_location_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Warehouse Location Name
       required:
       - id
       - code
@@ -4590,7 +4828,7 @@ components:
           type: array
         reason:
           maxLength: 500
-          minLength: 1
+          minLength: 10
           title: Reason
           type: string
         source_location_id:
@@ -4619,6 +4857,11 @@ components:
             type: string
           - type: 'null'
           title: In Transaction Id
+        in_transactions:
+          items:
+            $ref: '#/components/schemas/StockTransferTransactionLinkOut'
+          title: In Transactions
+          type: array
         in_transit_quantity:
           default: 0.0
           title: In Transit Quantity
@@ -4646,6 +4889,11 @@ components:
             type: string
           - type: 'null'
           title: Out Transaction Id
+        out_transactions:
+          items:
+            $ref: '#/components/schemas/StockTransferTransactionLinkOut'
+          title: Out Transactions
+          type: array
         part_serials:
           items:
             type: string
@@ -4820,6 +5068,22 @@ components:
       - dispatched_by
       - dispatched_at
       title: StockTransferOut
+      type: object
+    StockTransferTransactionLinkOut:
+      description: 'IU-022: one ledger row for a transfer line (serial-level when serialised).'
+      properties:
+        part_serial:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Part Serial
+        transaction_id:
+          format: uuid
+          title: Transaction Id
+          type: string
+      required:
+      - transaction_id
+      title: StockTransferTransactionLinkOut
       type: object
     SupplierReceiptCreate:
       additionalProperties: false

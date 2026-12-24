@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AuditHistory } from "@/components/AuditHistory";
 import { ConfirmActionForm } from "@/components/ConfirmActionForm";
 import { TransferCancelForm } from "@/components/TransferCancelForm";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { TransferResolutionLinks } from "@/components/TransferResolutionLinks";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -15,8 +17,16 @@ import {
   requireRole,
 } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
-import { formatUnitQuantities } from "@/lib/transfers";
-import type { StockTransfer } from "@/domain/types";
+import { isLedgerCursor } from "@/lib/inventory-ledger";
+import {
+  formatUnitQuantities,
+  isTransferId,
+  transferLineLedgerLinks,
+  transferQueryError,
+  transferStatusTimeline,
+} from "@/lib/transfers";
+import { transferDetailLoadError } from "@/lib/transfers-list";
+import type { AuditEventList, StockTransfer } from "@/domain/types";
 
 import { receiveTransferAction } from "./actions";
 
@@ -28,17 +38,27 @@ export default async function TransferDetailPage({
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{
+    error_code?: string;
     error?: string;
     action?: string | string[];
     dispatched?: string;
     received?: string;
     cancelled?: string;
+    history_cursor?: string;
   }>;
 }) {
   const session = await requireRole(INVENTORY_ROLES);
   const canTransfer = hasRole(session, TRANSFER_ROLES);
   const { id } = await params;
-  const { error, action, dispatched, received, cancelled } = await searchParams;
+  const {
+    error_code,
+    action,
+    dispatched,
+    received,
+    cancelled,
+    history_cursor,
+  } = await searchParams;
+  const queryError = transferQueryError(error_code);
   const errorActions = Array.isArray(action)
     ? action
     : action
@@ -47,15 +67,19 @@ export default async function TransferDetailPage({
 
   let transfer: StockTransfer | null = null;
   let loadError: string | null = null;
-  try {
-    transfer = await apiGet<StockTransfer>(
-      `/v1/inventory/transfers/${id}`,
-      session.phone,
-    );
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) notFound();
+  if (!isTransferId(id)) {
     loadError =
-      err instanceof Error ? err.message : "The transfer could not load.";
+      "This transfer link is invalid. Check the URL or return to the transfers list.";
+  } else {
+    try {
+      transfer = await apiGet<StockTransfer>(
+        `/v1/inventory/transfers/${id}`,
+        session.phone,
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) notFound();
+      loadError = transferDetailLoadError(err);
+    }
   }
   if (!transfer) {
     return (
@@ -70,6 +94,25 @@ export default async function TransferDetailPage({
       </>
     );
   }
+  const historyCursor = isLedgerCursor(history_cursor) ? history_cursor : "";
+  let history: AuditEventList = { items: [], next_cursor: null };
+  let historyError: string | null = null;
+  const historyQuery = new URLSearchParams({ limit: "50" });
+  if (historyCursor) historyQuery.set("cursor", historyCursor);
+  try {
+    history = await apiGet<AuditEventList>(
+      `/v1/audit/entities/stock_transfer/${transfer.id}?${historyQuery.toString()}`,
+      session.phone,
+    );
+  } catch {
+    historyError =
+      "Transfer history could not load. Check your connection and try again.";
+  }
+  const timeline = transferStatusTimeline(transfer);
+  const historyHref = (cursor?: string) =>
+    cursor
+      ? `/inventory/transfers/${transfer.id}?history_cursor=${encodeURIComponent(cursor)}`
+      : `/inventory/transfers/${transfer.id}`;
   const isDispatched = transfer.status === "dispatched";
   const lineUnitTotals = formatUnitQuantities(
     transfer.lines.map((line) => ({ quantity: line.quantity, unit: line.unit })),
@@ -106,27 +149,27 @@ export default async function TransferDetailPage({
         }
       />
 
-      {dispatched === "1" ? (
+      {dispatched === "1" && transfer.status === "dispatched" ? (
         <div className="banner banner-ok" role="status">
           <strong>Transfer dispatched.</strong> Stock left the source and is in
           transit until received at the destination or cancelled.
         </div>
       ) : null}
-      {received === "1" ? (
+      {received === "1" && transfer.status === "received" ? (
         <div className="banner banner-ok" role="status">
           <strong>Transfer received.</strong> Stock was added at the
           destination and cleared from in-transit.
         </div>
       ) : null}
-      {cancelled === "1" ? (
+      {cancelled === "1" && transfer.status === "cancelled" ? (
         <div className="banner banner-ok" role="status">
           <strong>Transfer cancelled.</strong> Stock and serials were returned
           to the source location.
         </div>
       ) : null}
-      {error ? (
+      {queryError ? (
         <div className="banner banner-error" role="alert">
-          {error}
+          {queryError}
         </div>
       ) : null}
       {errorActions.length > 0 ? (
@@ -229,6 +272,33 @@ export default async function TransferDetailPage({
           </Panel>
 
           <Panel
+            title="Status timeline"
+            aside={
+              <span className="panel-aside">
+                Created → dispatched → received or cancelled
+              </span>
+            }
+          >
+            <ol
+              className="transfer-timeline"
+              aria-label="Transfer status timeline"
+            >
+              {timeline.map((entry) => (
+                <li className="transfer-timeline-item" key={entry.key}>
+                  <strong>{entry.label}</strong>
+                  <span className="transfer-timeline-meta">
+                    {entry.actorName ?? "—"} ·{" "}
+                    {entry.at ? formatDateTime(entry.at) : "—"}
+                  </span>
+                  {entry.detail ? (
+                    <span className="field-hint">{entry.detail}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </Panel>
+
+          <Panel
             title="Lines"
             aside={
               <span className="panel-aside">{lineUnitTotals} total</span>
@@ -268,32 +338,108 @@ export default async function TransferDetailPage({
                       : "—"}
                   </span>
                   <span data-label="Ledger">
-                    {line.out_transaction_id ? (
-                      <Link
-                        className="inline-link"
-                        href={`/inventory/${line.out_transaction_id}`}
-                      >
-                        Out
-                      </Link>
-                    ) : null}
-                    {line.out_transaction_id && line.in_transaction_id ? " · " : null}
-                    {line.in_transaction_id ? (
-                      <Link
-                        className="inline-link"
-                        href={`/inventory/${line.in_transaction_id}`}
-                      >
-                        {transfer.status === "cancelled"
-                          ? "Return to source"
-                          : "In"}
-                      </Link>
-                    ) : null}
-                    {!line.out_transaction_id && !line.in_transaction_id
-                      ? "—"
-                      : null}
+                    {transferLineLedgerLinks(line).map((entry, entryIndex) => {
+                      if (
+                        !entry.outTransactionId &&
+                        !entry.inTransactionId &&
+                        !entry.serial
+                      ) {
+                        return "—";
+                      }
+                      return (
+                        <span
+                          className="transfer-serial-ledger"
+                          key={`${entry.serial || "line"}-${entryIndex}`}
+                        >
+                          {entry.serial ? (
+                            <span className="mono">{entry.serial} </span>
+                          ) : null}
+                          {entry.outTransactionId ? (
+                            <Link
+                              className="inline-link"
+                              href={`/inventory/${entry.outTransactionId}`}
+                            >
+                              Out
+                            </Link>
+                          ) : null}
+                          {entry.outTransactionId && entry.inTransactionId
+                            ? " · "
+                            : null}
+                          {entry.inTransactionId ? (
+                            <Link
+                              className="inline-link"
+                              href={`/inventory/${entry.inTransactionId}`}
+                            >
+                              {transfer.status === "cancelled"
+                                ? "Return to source"
+                                : "In"}
+                            </Link>
+                          ) : null}
+                        </span>
+                      );
+                    })}
                   </span>
                 </div>
               ))}
             </div>
+          </Panel>
+
+          <Panel
+            id="transfer-history"
+            title="History"
+            aside={
+              <span className="panel-aside">
+                {historyError
+                  ? "History unavailable"
+                  : `${history.items.length} event${
+                      history.items.length === 1 ? "" : "s"
+                    } · role-masked · newest first`}
+              </span>
+            }
+          >
+            {historyError ? (
+              <div className="banner banner-error" role="alert">
+                {historyError}{" "}
+                <Link className="inline-link" href={historyHref()}>
+                  Retry
+                </Link>
+              </div>
+            ) : null}
+            {!historyError && history.items.length === 0 ? (
+              <EmptyState
+                title="No history yet"
+                body="Dispatch, receipt and cancellation events will appear here as they happen."
+              />
+            ) : null}
+            {history.items.length > 0 ? (
+              <>
+                <AuditHistory events={history.items} />
+                {historyCursor || history.next_cursor ? (
+                  <div className="audit-history-pager">
+                    <span className="muted">
+                      {history.items.length} event
+                      {history.items.length === 1 ? "" : "s"} shown
+                      {historyCursor ? " · older page" : ""}
+                    </span>
+                    <div className="decision-actions">
+                      {historyCursor ? (
+                        <Link className="btn" href={historyHref()}>
+                          Newest first
+                        </Link>
+                      ) : null}
+                      {history.next_cursor ? (
+                        <Link
+                          className="btn"
+                          href={historyHref(history.next_cursor)}
+                        >
+                          Older events
+                        </Link>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
           </Panel>
         </div>
 
@@ -357,10 +503,26 @@ export default async function TransferDetailPage({
                   Only inventory users or system admins can receive or cancel
                   this transfer.
                 </p>
+              ) : transfer.status === "cancelled" ? (
+                <p className="muted">
+                  This transfer is cancelled. Stock and serials were returned to
+                  the source location.
+                  {canTransfer
+                    ? " Create a new transfer if you still need to move stock."
+                    : ""}
+                </p>
+              ) : transfer.status === "received" ? (
+                <p className="muted">
+                  This transfer has been received. Stock was added at the
+                  destination.
+                  {canTransfer
+                    ? " Corrections after receipt use an adjustment or a transfer back."
+                    : ""}
+                </p>
               ) : (
                 <p className="muted">
-                  This transfer is {transfer.status}. Corrections after receipt
-                  use an adjustment or a transfer back.
+                  This transfer is {transfer.status}. No actions are available
+                  for your role or this state.
                 </p>
               )}
             </Panel>

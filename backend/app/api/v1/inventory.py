@@ -106,7 +106,7 @@ def list_materials(
 ):
     assert auth.user is not None
     visibility = inventory_service.pricing_visibility(db, auth.user)
-    items, next_cursor = inventory_service.list_materials(
+    items, next_cursor, total_count = inventory_service.list_materials(
         db,
         q=q,
         limit=limit,
@@ -114,7 +114,11 @@ def list_materials(
         visibility=visibility,
         cursor=cursor,
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "total_count": total_count,
+    }
 
 
 @router.get(
@@ -158,6 +162,24 @@ def lookup_material_by_barcode(
         visibility=visibility,
         location_id=_field_location_scope(db, auth.user),
     )
+
+
+@router.get("/materials/{material_id}", response_model=MaterialOut)
+def get_material(
+    material_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+):
+    """MDA-143: direct by-ID read for the dashboard detail/edit pages.
+
+    Returns active and inactive materials (the detail and edit pages show
+    inactive records) with the same MW-05 pricing/cost masking as the list.
+    """
+
+    assert auth.user is not None
+    row = inventory_service.get_material(db, material_id)
+    visibility = inventory_service.pricing_visibility(db, auth.user)
+    return inventory_service.material_response(db, row, visibility=visibility)
 
 
 @router.get(
@@ -400,6 +422,7 @@ def list_inventory_transactions(
     centre_id: uuid.UUID | None = Query(default=None),
     date_from: datetime | None = Query(default=None),
     date_to: datetime | None = Query(default=None),
+    date_to_exclusive: datetime | None = Query(default=None),
     count_session_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
@@ -433,7 +456,7 @@ def list_inventory_transactions(
                     }
                 ],
             ) from exc
-    items, next_cursor = inventory_service.list_transactions(
+    items, next_cursor, total_count = inventory_service.list_transactions(
         db,
         status=status,
         ticket_id=ticket_id,
@@ -443,12 +466,17 @@ def list_inventory_transactions(
         centre_id=centre_id,
         date_from=date_from,
         date_to=date_to,
+        date_to_exclusive=date_to_exclusive,
         count_session_id=count_session_id,
         limit=limit,
         cursor=cursor,
         include_cost=inventory_service.pricing_visibility(db, auth.user).cost_visible,
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "total_count": total_count,
+    }
 
 
 @router.post(
@@ -700,30 +728,44 @@ def list_supplier_receipts(
     db: Session = Depends(get_db),
     supplier: str | None = Query(default=None, max_length=120),
     material_id: uuid.UUID | None = Query(default=None),
+    location_id: uuid.UUID | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=120),
     date_from: datetime | None = Query(default=None),
     date_to: datetime | None = Query(default=None),
+    date_to_exclusive: datetime | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
 ):
-    """MW-18: paginated supplier receipt list (filter supplier/date/material)."""
+    """MW-18: paginated supplier receipt list.
+
+    Filters: supplier, material, stock location, GRN/invoice reference ``q``
+    (partial, case-insensitive), and date range (``date_from`` inclusive,
+    ``date_to_exclusive`` half-open). Returns the filtered ``total_count``.
+    """
 
     assert auth.user is not None
-    items, next_cursor = inventory_service.list_transactions(
+    items, next_cursor, total_count = inventory_service.list_transactions(
         db,
         status=None,
         ticket_id=None,
         material_id=material_id,
         transaction_type=InventoryTxnType.RECEIVED.value,
-        location_id=None,
+        location_id=location_id,
         centre_id=None,
         date_from=date_from,
         date_to=date_to,
+        date_to_exclusive=date_to_exclusive,
         supplier=supplier,
+        reference=q,
         limit=limit,
         cursor=cursor,
         include_cost=inventory_service.pricing_visibility(db, auth.user).cost_visible,
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "total_count": total_count,
+    }
 
 
 @router.post(
@@ -955,7 +997,7 @@ def create_stock_location(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = inventory_service.serialize_location(row)
+    result = inventory_service.serialize_locations(db, [row])[0]
     idempotency.save_result(
         db, "stock_locations.create", key, body, 201, result, settings.idempotency_ttl_hours
     )
@@ -995,7 +1037,7 @@ def update_stock_location(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = inventory_service.serialize_location(row)
+    result = inventory_service.serialize_locations(db, [row])[0]
     idempotency.save_result(
         db,
         "stock_locations.update",

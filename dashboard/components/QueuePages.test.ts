@@ -5,6 +5,9 @@
  * readiness checklist, duplicate warning and previous-requests panel.
  */
 
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +15,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
   apiPost: vi.fn(),
+  session: {
+    userId: "user-1",
+    name: "Master Data",
+    phone: "+919700000001",
+    roles: ["master_data_admin"],
+  },
 }));
 
 vi.mock("@/infrastructure/api", () => ({
@@ -27,12 +36,7 @@ vi.mock("@/infrastructure/auth", () => ({
   APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
   AUDIT_ROLES: ["master_data_admin", "system_admin"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
-  requireRole: async () => ({
-    userId: "user-1",
-    name: "Master Data",
-    phone: "+919700000001",
-    roles: ["master_data_admin"],
-  }),
+  requireRole: async () => mocks.session,
   hasRole: (session: { roles: string[] }, allowed: string[]) =>
     session.roles.some((role) => allowed.includes(role)),
 }));
@@ -196,6 +200,7 @@ beforeEach(() => {
   root = createRoot(container);
   mocks.apiGet.mockReset();
   mocks.apiPost.mockReset();
+  mocks.session.roles = ["master_data_admin"];
   mocks.apiPost.mockResolvedValue({ threshold: 0.55, candidates: [] });
 });
 
@@ -229,9 +234,14 @@ describe("G09 queue list page", () => {
     })) as ReactElement;
     await renderElement(element);
 
-    const headerMeta = container.querySelector(".page-header-meta")?.textContent;
-    expect(headerMeta ?? container.textContent).toContain("12");
-    expect(container.textContent).not.toContain("1 pending");
+    const evidenceHeader = container.querySelector(".page-meta");
+    expect(evidenceHeader?.querySelector(".queue-meta-count")?.textContent).toBe(
+      "12",
+    );
+    expect(evidenceHeader?.querySelector(".meta-label")?.textContent).toBe(
+      "pending approvals",
+    );
+    expect(evidenceHeader?.textContent).not.toContain("1 pending");
     const tabs = Array.from(container.querySelectorAll(".filters a")).map(
       (anchor) => anchor.textContent?.trim(),
     );
@@ -314,8 +324,15 @@ describe("G09 queue list page", () => {
     await renderElement(element);
     const banner = container.querySelector("#queue-result");
     expect(banner).not.toBeNull();
+    expect(container.textContent).toContain("How decisions work");
+    expect(container.textContent).toContain(
+      "Centre proposals and updates are reviewed here.",
+    );
     expect(banner?.textContent).toContain("New Clinic");
     expect(banner?.textContent).toContain("approved");
+    expect(banner?.textContent).toContain("Requester notified:");
+    expect(banner?.textContent).toContain("+91 ******3210");
+    expect(banner?.textContent).not.toContain("+919876543210");
     expect(banner?.textContent).toContain("Back to pending (5 left)");
     const links = Array.from(banner?.querySelectorAll("a") ?? []);
     expect(
@@ -347,11 +364,76 @@ describe("G09 queue detail page", () => {
     expect(container.textContent).toContain("Approval readiness");
     expect(container.textContent).toContain("Blocked");
     expect(container.textContent).toContain("Centre code NEW-01 already exists.");
+    expect(container.textContent).toContain("What each decision does");
+    expect(container.textContent).toContain(
+      "Return for correction: requires a note",
+    );
     const approve = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent?.trim() === "Approve",
     ) as HTMLButtonElement | undefined;
     expect(approve).toBeDefined();
     expect(approve?.disabled).toBe(true);
+  });
+
+  it("shows pending queue position and Next pending request action (MDA-083)", async () => {
+    const positioned: ChangeRequest = {
+      ...pendingCreate,
+      queue_position: 3,
+      queue_total: 12,
+      next_pending_request_id: REQ_UPDATE_ID,
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === `/v1/change-requests/${REQ_CREATE_ID}`) {
+        return positioned;
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await RequestPage({
+      params: Promise.resolve({ id: REQ_CREATE_ID }),
+      searchParams: Promise.resolve({ returnTo: "/queue?status=pending" }),
+    })) as ReactElement;
+    await renderElement(element);
+
+    expect(container.textContent).toContain("Queue 3 of 12");
+    expect(container.textContent).toContain("3 of 12 pending");
+    const nextLink = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.includes("Next pending request"),
+    );
+    expect(nextLink?.getAttribute("href")).toBe(
+      `/queue/${REQ_UPDATE_ID}?returnTo=${encodeURIComponent(
+        "/queue?status=pending",
+      )}`,
+    );
+  });
+
+  it("treats the final pending request as having no next item (MDA-083)", async () => {
+    const last: ChangeRequest = {
+      ...pendingCreate,
+      queue_position: 12,
+      queue_total: 12,
+      next_pending_request_id: null,
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === `/v1/change-requests/${REQ_CREATE_ID}`) {
+        return last;
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await RequestPage({
+      params: Promise.resolve({ id: REQ_CREATE_ID }),
+      searchParams: Promise.resolve({}),
+    })) as ReactElement;
+    await renderElement(element);
+
+    expect(container.textContent).toContain("Queue 12 of 12");
+    expect(container.textContent).toContain(
+      "This is the last request in the pending queue.",
+    );
+    expect(
+      Array.from(container.querySelectorAll("a")).some((anchor) =>
+        anchor.textContent?.includes("Next pending request"),
+      ),
+    ).toBe(false);
   });
 
   it("shows stored duplicate candidate, centre version, last approved change and audit link", async () => {
@@ -597,5 +679,79 @@ describe("G09 queue P1 filters, row facts, empty states and detail context", () 
     expect(
       container.querySelector(".queue-panel-evidence"),
     ).not.toBeNull();
+  });
+});
+
+describe("MDA-311 queue header meta typography", () => {
+  const cssPath = [
+    resolve(process.cwd(), "app", "globals.css"),
+    resolve(process.cwd(), "dashboard", "app", "globals.css"),
+  ].find((candidate) => existsSync(candidate));
+  if (!cssPath) throw new Error("globals.css not found from the test cwd");
+  const css = readFileSync(cssPath, "utf8");
+
+  it("styles the queue count larger and darker than its label", () => {
+    expect(css).toMatch(
+      /\.queue-meta-count\s*\{[^}]*color:\s*var\(--ink\)[^}]*font-size:\s*17px[^}]*font-weight:\s*600/,
+    );
+    expect(css).toMatch(
+      /\.page-meta \.queue-meta-count \+ \.meta-label\s*\{[^}]*font-size:\s*11\.5px/,
+    );
+  });
+});
+
+describe('G09 queue decision summary enrichment (MDA-087/MDA-104/MDA-105)', () => {
+  it("enriches an approved decision summary with version, phone verification note, audit link and masked requester", async () => {
+    mocks.session.roles = ["system_admin"];
+    const approvedPhoneUpdate: ChangeRequest = {
+      ...pendingUpdate,
+      requester_phone: "+919812345678",
+      status: "approved",
+      reviewer_name: "Meera Joshi",
+      decision_comment: "Approved new phone.",
+      decided_at: "2026-12-04T10:00:00Z",
+      readiness: null,
+      previous_values: {
+        centre: {
+          centre_name: "Shree Diagnostics",
+          phones: ["+919876543210"],
+        },
+        address: {},
+        centre_version: 1,
+      },
+      proposed_values: {
+        changes: { phones: ["+919700000001"] },
+      },
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === `/v1/change-requests/${REQ_UPDATE_ID}`) {
+        return approvedPhoneUpdate;
+      }
+      if (path === "/v1/centres/centre-1") return centreRecord;
+      if (path === "/v1/change-requests?centre_id=centre-1&limit=20") {
+        return { items: [approvedPhoneUpdate], next_cursor: null, counts: {} };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await RequestPage({
+      params: Promise.resolve({ id: REQ_UPDATE_ID }),
+      searchParams: Promise.resolve({}),
+    })) as ReactElement;
+    await renderElement(element);
+    const summary = container.querySelector(".decision-summary") as HTMLElement;
+    expect(summary.textContent).toContain("Resulting centre version");
+    expect(summary.textContent).toContain("v2");
+    expect(summary.textContent).toContain(
+      "Phone numbers changed in this approved update",
+    );
+    expect(summary.textContent).toContain("Requester notified");
+    expect(summary.textContent).toContain("+91 ******5678");
+    expect(summary.textContent).not.toContain("+919812345678");
+    expect(
+      summary.querySelector(
+        `a[href="/audit?entity=change_request&entity_id=${REQ_UPDATE_ID}"]`,
+      ),
+    ).not.toBeNull();
+    expect(container.textContent).not.toContain("+919812345678");
   });
 });

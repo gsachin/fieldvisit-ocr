@@ -150,6 +150,9 @@ export function AuditViewer({
                         {statusLabel(beforeStatus)} → {statusLabel(afterStatus)}
                       </span>
                     ) : null}
+                    {event.reason ? (
+                      <div className="queue-sub">Reason: {event.reason}</div>
+                    ) : null}
                   </td>
                   <td className="audit-request-cell">
                     {event.request_id ? (

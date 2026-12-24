@@ -3,6 +3,7 @@
 // validates required local fields before the server action runs.
 
 import type { Centre, CentreContactVerification } from "../domain/types";
+import { statusLabel } from "./format";
 
 export const CORRECTION_CENTRE_FIELDS = [
   { key: "centre_name", label: "Centre name", required: true, list: false },
@@ -188,5 +189,22 @@ export function contactVerificationStatusLabel(
       return "Locked (too many attempts)";
     default:
       return status.verified ? "Verified" : "Not verified";
+  }
+}
+
+/** MDA-257: readable address verification label for the centre detail page. */
+export function addressVerificationStatusLabel(
+  status: string | null | undefined,
+): string {
+  if (!status) return "Unknown";
+  switch (status) {
+    case "confirmed":
+      return "Confirmed";
+    case "suggested":
+      return "Suggested";
+    case "unverified":
+      return "Unverified";
+    default:
+      return statusLabel(status);
   }
 }

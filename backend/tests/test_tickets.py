@@ -345,6 +345,67 @@ def test_returned_ticket_can_be_corrected_and_resubmitted(
     assert approved.json()["approval_state"] == "approved"
 
 
+def test_return_and_reject_require_a_non_blank_note(
+    client, headers, approved_centre, mobile_headers
+):
+    amc = _service_type(client, headers, "amc")
+    created = _create_ticket(
+        client,
+        mobile_headers,
+        approved_centre["id"],
+        amc["id"],
+        key="ticket-reason-required",
+    )
+    assert created.status_code == 201, created.text
+    ticket_id = created.json()["id"]
+
+    for decision, payload in (
+        ("reject", {"comment": None}),
+        ("reject", {"comment": ""}),
+        ("reject", {"comment": "   "}),
+        ("return", {"comment": None}),
+        ("return", {"comment": "   "}),
+    ):
+        body = {"decision": decision, "reviewer_phone": ADMIN_PHONE, **payload}
+        blocked = client.post(
+            f"/v1/tickets/{ticket_id}/decision",
+            json=body,
+            headers={
+                **headers,
+                "Idempotency-Key": f"ticket-reason-{decision}-{len(str(payload))}",
+            },
+        )
+        assert blocked.status_code == 422, blocked.text
+        error = blocked.json()
+        assert error["code"] == "VALIDATION_FAILED"
+        assert [item["field"] for item in error["fields"]] == ["comment"]
+
+    detail = client.get(f"/v1/tickets/{ticket_id}", headers=headers)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["status"] == "pending_approval"
+    assert [event["event_type"] for event in detail.json()["events"]] == [
+        "ticket.created"
+    ]
+
+    rejected = client.post(
+        f"/v1/tickets/{ticket_id}/decision",
+        json={
+            "decision": "reject",
+            "comment": "Duplicate request for this centre.",
+            "reviewer_phone": ADMIN_PHONE,
+        },
+        headers={**headers, "Idempotency-Key": "ticket-reason-reject-ok"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "rejected"
+    reject_event = next(
+        event
+        for event in rejected.json()["events"]
+        if event["event_type"] == "ticket.reject"
+    )
+    assert reject_event["comment"] == "Duplicate request for this centre."
+
+
 def test_invalid_transition_is_rejected(client, headers, approved_centre, mobile_headers):
     bd = _service_type(client, headers, "business_development")
     created = _create_ticket(

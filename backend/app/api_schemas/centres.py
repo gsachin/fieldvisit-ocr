@@ -178,6 +178,11 @@ class ProposalOut(BaseModel):
     submission_summary: SubmissionSummaryOut | None = None
     supersedes_request_id: UUID | None = None
     superseded_by_request_id: UUID | None = None
+    # G09 / MDA-083: pending queue position and next item for reviewers
+    # (detail response only; list rows leave these null).
+    queue_position: int | None = None
+    queue_total: int | None = None
+    next_pending_request_id: UUID | None = None
 
 
 class CentreAddressOut(BaseModel):
@@ -212,11 +217,14 @@ class CentreOut(BaseModel):
     longitude: float | None = None
     address: CentreAddressOut
     approved_at: datetime
+    updated_at: datetime
 
 
 class CentreList(BaseModel):
     items: list[CentreOut]
     next_cursor: str | None = None
+    # RM-054: filtered total across all pages for honest "Showing X-Y of Z".
+    total_count: int | None = None
 
 
 class ContactVerificationIssue(BaseModel):

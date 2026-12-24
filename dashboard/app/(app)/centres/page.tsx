@@ -6,22 +6,65 @@ import { apiGet } from "@/infrastructure/api";
 import { CENTRE_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
 import type { CentreList } from "@/domain/types";
+import {
+  CENTRE_PAGE_SIZE,
+  CENTRE_SORT_OPTIONS,
+  CENTRE_STATUS_OPTIONS,
+  centreCountSummary,
+  centresListHref,
+  parseCentrePage,
+  parseCentreSort,
+  parseCentreStatus,
+  parseCentreText,
+} from "@/lib/centres-list";
 
 export const dynamic = "force-dynamic";
 
 export default async function CentresPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; cursor?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    district?: string;
+    pin?: string;
+    status?: string;
+    cursor?: string;
+    sort?: string;
+    page?: string;
+  }>;
 }) {
   const session = await requireRole(CENTRE_ROLES);
-  const { q, cursor } = await searchParams;
-  const query = (q ?? "").trim();
+  const {
+    q,
+    district: districtParam,
+    pin: pinParam,
+    status: statusParam,
+    cursor,
+    sort: sortParam,
+    page: pageParam,
+  } = await searchParams;
+  const query = parseCentreText(q, 200);
+  const district = parseCentreText(districtParam, 120);
+  const pin = parseCentreText(pinParam, 10);
+  const status = parseCentreStatus(
+    typeof statusParam === "string" ? statusParam : undefined,
+  );
   const cursorValue = typeof cursor === "string" ? cursor : "";
+  const sort = parseCentreSort(
+    typeof sortParam === "string" ? sortParam : undefined,
+  );
+  const page = parseCentrePage(
+    typeof pageParam === "string" ? pageParam : undefined,
+  );
   const params = new URLSearchParams();
-  params.set("limit", "100");
-  params.set("status", "active");
+  params.set("limit", String(CENTRE_PAGE_SIZE));
+  // Empty status asks the backend for every status (used by "All statuses");
+  // omitted/active stays the default active directory.
+  params.set("status", status === "all" ? "" : status);
   if (query) params.set("q", query);
+  if (district) params.set("district", district);
+  if (pin) params.set("pin", pin);
+  if (sort !== "newest") params.set("sort", sort);
   if (cursorValue) params.set("cursor", cursorValue);
 
   let data: CentreList | null = null;
@@ -34,44 +77,126 @@ export default async function CentresPage({
   }
 
   const items = data?.items ?? [];
+  const totalCount =
+    typeof data?.total_count === "number" ? data.total_count : null;
+  const meta = centreCountSummary({
+    error,
+    itemsLength: items.length,
+    totalCount,
+    page,
+    query,
+    district,
+    pin,
+    status,
+  });
   const nextHref = data?.next_cursor
-    ? `/centres?${new URLSearchParams({
-        ...(query ? { q: query } : {}),
+    ? centresListHref({
+        q: query,
+        district,
+        pin,
+        status,
+        sort,
         cursor: data.next_cursor,
-      }).toString()}`
+        page: page + 1,
+      })
     : null;
-  const newestHref = query ? `/centres?q=${encodeURIComponent(query)}` : "/centres";
+  const resetHref = "/centres";
+  const hasViewState =
+    Boolean(query) ||
+    Boolean(district) ||
+    Boolean(pin) ||
+    status !== "active" ||
+    Boolean(cursorValue) ||
+    page > 1 ||
+    sort !== "newest";
 
   return (
     <>
       <PageHeader
-        title="Approved centres"
-        subtitle="The centre and address master used by field service."
+        title="Centre directory"
+        subtitle="Search centres used by field service. Open a centre to review its address, contact verification, correction history and approved record."
         meta={
           <>
-            <span>{items.length}</span>
-            <span className="meta-label">shown</span>
+            <span className="queue-meta-count">{meta.count}</span>{" "}
+            <span className="meta-label">{meta.label}</span>
           </>
         }
       />
 
       <div className="queue-toolbar">
-        <form className="search" action="/centres" method="get">
-          <input
-            name="q"
-            defaultValue={query}
-            placeholder="Search by centre name"
-            aria-label="Search centres"
-          />
-          <button className="btn" type="submit">
-            Search
-          </button>
-          {query || cursorValue ? (
-            <Link className="btn" href={newestHref}>
-              Clear
-            </Link>
-          ) : null}
+        <form
+          className="ledger-filters centres-filters"
+          action="/centres"
+          method="get"
+          aria-label="Filter centre directory"
+        >
+          <div className="field">
+            <label htmlFor="centre-q">Centre name</label>
+            <input
+              id="centre-q"
+              name="q"
+              defaultValue={query}
+              maxLength={200}
+              placeholder="Search by centre name"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="centre-district">District</label>
+            <input
+              id="centre-district"
+              name="district"
+              defaultValue={district}
+              maxLength={120}
+              placeholder="District"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="centre-pin">PIN code</label>
+            <input
+              id="centre-pin"
+              name="pin"
+              defaultValue={pin}
+              maxLength={10}
+              inputMode="numeric"
+              placeholder="PIN code"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="centre-status">Status</label>
+            <select id="centre-status" name="status" defaultValue={status}>
+              {CENTRE_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="centre-sort">Sort</label>
+            <select id="centre-sort" name="sort" defaultValue={sort}>
+              {CENTRE_SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ledger-actions">
+            <button className="btn btn-primary" type="submit">
+              Search
+            </button>
+            {hasViewState ? (
+              <Link className="btn" href={resetHref}>
+                Clear filters
+              </Link>
+            ) : null}
+          </div>
         </form>
+        <p className="field-hint">
+          Centre name is a partial, case-insensitive match; district is a
+          partial match and PIN is exact. Wildcards such as % and _ are
+          treated as literal characters.
+        </p>
       </div>
 
       {error ? (
@@ -86,44 +211,82 @@ export default async function CentresPage({
       {!error && items.length === 0 ? (
         <div className="table">
           <EmptyState
-            title={query ? "No centres match that search" : "No centres yet"}
+            role="status"
+            title={
+              hasViewState
+                ? "No centres match these filters"
+                : "No centres yet"
+            }
             body={
-              query
-                ? "Try a shorter name or clear the search."
+              hasViewState
+                ? "Try a shorter name, another district/PIN or clear the filters."
                 : "Approved centre proposals appear here after review."
+            }
+            action={
+              hasViewState ? (
+                <Link className="btn" href={resetHref}>
+                  Clear filters
+                </Link>
+              ) : undefined
             }
           />
         </div>
       ) : null}
 
       {items.length > 0 ? (
-        <div className="table">
-          <div className="table-head" aria-hidden="true">
-            <span>Centre</span>
-            <span>District</span>
-            <span>Phones</span>
-            <span>Version</span>
-            <span>Approved</span>
-            <span />
-          </div>
-          {items.map((centre) => (
-            <Link
-              key={centre.id}
-              href={`/centres/${centre.id}`}
-              className="table-row"
-            >
-              <span className="table-title">{centre.centre_name}</span>
-              <span>{centre.address.district ?? "—"}</span>
-              <span className="mono">
-                {centre.phones.length ? centre.phones.join(", ") : "—"}
-              </span>
-              <span className="mono">v{centre.version}</span>
-              <span>{formatDateTime(centre.approved_at)}</span>
-              <span className="queue-chev" aria-hidden="true">
-                ›
-              </span>
-            </Link>
-          ))}
+        <div className="centres-table">
+          <table className="centres-table-table">
+            <caption>Centre directory</caption>
+            <thead>
+              <tr>
+                <th scope="col">Centre</th>
+                <th scope="col">District</th>
+                <th scope="col">Phones</th>
+                <th scope="col">Version</th>
+                <th scope="col">Approved</th>
+                <th scope="col">Updated</th>
+                <th scope="col">Open</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((centre) => (
+                <tr key={centre.id}>
+                  <td data-label="Centre">
+                    <Link
+                      className="table-title inline-link"
+                      href={`/centres/${centre.id}`}
+                    >
+                      {centre.centre_name}
+                    </Link>
+                  </td>
+                  <td data-label="District">
+                    {centre.address.district ?? "—"}
+                  </td>
+                  <td data-label="Phones" className="mono">
+                    {centre.phones.length ? centre.phones.join(", ") : "—"}
+                  </td>
+                  <td data-label="Version" className="mono">
+                    v{centre.version}
+                  </td>
+                  <td data-label="Approved">
+                    {formatDateTime(centre.approved_at)}
+                  </td>
+                  <td data-label="Updated">
+                    {formatDateTime(centre.updated_at)}
+                  </td>
+                  <td data-label="Open" className="centres-open">
+                    <Link
+                      className="inline-link"
+                      href={`/centres/${centre.id}`}
+                      aria-label={`Open ${centre.centre_name}`}
+                    >
+                      Open <span aria-hidden="true">›</span>
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : null}
 

@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.errors import AppError
@@ -1370,6 +1370,48 @@ def dry_run_import(
     db.commit()
     db.refresh(batch)
     return serialize_batch(db, batch)
+
+
+def list_batches(db: Session, *, limit: int = 20) -> tuple[list[dict[str, Any]], int]:
+    """MDA-071: recent import batches, newest first, for batch recovery."""
+    safe_limit = max(1, min(int(limit), 100))
+    total = int(db.scalar(select(func.count(ImportBatch.id))) or 0)
+    rows = db.scalars(
+        select(ImportBatch)
+        .order_by(ImportBatch.created_at.desc(), ImportBatch.id.desc())
+        .limit(safe_limit)
+    ).all()
+    creator_ids = {row.created_by for row in rows}
+    creators: dict[uuid.UUID, str] = {}
+    if creator_ids:
+        creators = {
+            user.id: user.name
+            for user in db.scalars(
+                select(User).where(User.id.in_(creator_ids))
+            ).all()
+        }
+    items = [
+        {
+            "id": row.id,
+            "dataset": row.dataset,
+            "mode": row.mode,
+            "filename": row.filename,
+            "status": row.status,
+            "row_count": row.row_count,
+            "create_count": row.create_count,
+            "update_count": row.update_count,
+            "skip_count": row.skip_count,
+            "error_count": row.error_count,
+            "created_by": row.created_by,
+            "created_by_name": creators.get(row.created_by),
+            "created_at": row.created_at,
+            "validated_at": row.validated_at,
+            "completed_at": row.completed_at,
+            "error_message": row.error_message,
+        }
+        for row in rows
+    ]
+    return items, total
 
 
 def get_batch(db: Session, batch_id: uuid.UUID) -> ImportBatch:

@@ -8,15 +8,20 @@ import {
   STOCK_REASON_MAX,
   STOCK_REASON_MIN,
   adjustmentDirection,
+  correctionReasonFor,
+  isDirectPostMovement,
   isMovementKind,
   movementKindLabel,
   movementQuantitySummary,
+  movementStatusLabel,
   movementTypeLabel,
   parseOpeningQuantity,
   parseStockQuantity,
   projectedStockOnHand,
+  receiptReferenceSummary,
   signedMovementQuantity,
   signedTransactionQuantity,
+  stockMovementHref,
   validateAdjustment,
   validateOpeningStock,
 } from "./stock-movement";
@@ -261,5 +266,89 @@ describe("MW-01.2 adjustment validation and stock impact helpers", () => {
     expect(movementQuantitySummary("opening", 10, "pcs")).toBe(
       "Opening stock 10 pcs",
     );
+  });
+});
+
+describe("MDA-163/MDA-164/MDA-187 direct-post presentation helpers", () => {
+  it("treats received and opening rows as direct posts", () => {
+    expect(isDirectPostMovement("received")).toBe(true);
+    expect(isDirectPostMovement("opening")).toBe(true);
+    expect(isDirectPostMovement("adjustment")).toBe(false);
+    expect(isDirectPostMovement("transfer_in")).toBe(false);
+    expect(movementStatusLabel("received", "approved")).toBe("Posted");
+    expect(movementStatusLabel("opening", "approved")).toBe("Posted");
+    expect(movementStatusLabel("received", "rejected")).toBe("Rejected");
+    expect(movementStatusLabel("adjustment", "approved")).toBe("Approved");
+    expect(movementStatusLabel("adjustment", "proposed")).toBe("Proposed");
+  });
+
+  it("summarises receipt references for the detail header", () => {
+    expect(
+      receiptReferenceSummary({
+        supplier_name: "MedSupply",
+        grn_reference: "GRN-1",
+        invoice_reference: "INV-9",
+        grn_line_no: "2",
+      }),
+    ).toBe("MedSupply · GRN GRN-1 line 2 · Invoice INV-9");
+    expect(
+      receiptReferenceSummary({
+        supplier_name: "MedSupply",
+        invoice_reference: "INV-9",
+      }),
+    ).toBe("MedSupply · Invoice INV-9");
+    expect(receiptReferenceSummary({})).toBe("");
+  });
+
+  it("builds correction reasons and prefill links", () => {
+    expect(
+      correctionReasonFor({
+        transaction_type: "received",
+        grn_reference: "GRN-1",
+        invoice_reference: "INV-9",
+      }),
+    ).toBe("Receipt correction — GRN GRN-1");
+    expect(
+      correctionReasonFor({
+        transaction_type: "received",
+        invoice_reference: "INV-9",
+      }),
+    ).toBe("Receipt correction — invoice INV-9");
+    expect(
+      correctionReasonFor({ transaction_type: "received" }),
+    ).toBe("Receipt correction");
+    expect(
+      correctionReasonFor({ transaction_type: "opening" }),
+    ).toBe("Opening stock correction");
+
+    const href = stockMovementHref({
+      materialId: "mat-1",
+      locationId: "loc-1",
+      kind: "adjustment_decrease",
+      reason: "Receipt correction — GRN GRN-1",
+      quantity: 5,
+      partSerial: "SER-9",
+    });
+    const params = new URL(href, "http://x").searchParams;
+    expect(params.get("material_id")).toBe("mat-1");
+    expect(params.get("location_id")).toBe("loc-1");
+    expect(params.get("kind")).toBe("adjustment_decrease");
+    expect(params.get("reason")).toBe("Receipt correction — GRN GRN-1");
+    expect(params.get("quantity")).toBe("5");
+    expect(params.get("part_serial")).toBe("SER-9");
+
+    const plain = new URL(
+      stockMovementHref({
+        materialId: "mat-1",
+        locationId: null,
+        kind: "opening",
+      }),
+      "http://x",
+    ).searchParams;
+    expect(plain.get("kind")).toBe("opening");
+    expect(plain.has("location_id")).toBe(false);
+    expect(plain.has("reason")).toBe(false);
+    expect(plain.has("quantity")).toBe(false);
+    expect(plain.has("part_serial")).toBe(false);
   });
 });

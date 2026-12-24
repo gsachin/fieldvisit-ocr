@@ -153,6 +153,24 @@ def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         ) from exc
 
 
+def _encode_text_cursor(value: str, row_id: uuid.UUID) -> str:
+    return base64.urlsafe_b64encode(
+        f"{value}|{row_id}".encode("utf-8")
+    ).decode("ascii")
+
+
+def _decode_text_cursor(cursor: str) -> tuple[str, uuid.UUID]:
+    try:
+        raw = base64.urlsafe_b64decode(cursor.encode("ascii")).decode("utf-8")
+        value, row_id = raw.rsplit("|", 1)
+        return value, uuid.UUID(row_id)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise validation_error(
+            "Cursor is not valid.",
+            fields=[{"field": "cursor", "message": "Use the next_cursor value from the previous page."}],
+        ) from exc
+
+
 def _mask_tax_ids(values: Any) -> Any:
     """Deep-copy change-request payloads with PAN masked (MOD-04 §5).
 
@@ -250,6 +268,7 @@ def serialize_centre(centre: Centre) -> dict[str, Any]:
             "verification_status": address.verification_status.value,
         },
         "approved_at": centre.approved_at,
+        "updated_at": centre.updated_at,
     }
 
 
@@ -879,6 +898,9 @@ def _mandatory_error(missing: list[str]) -> AppError:
     )
 
 
+CENTRE_SORTS = ("newest", "oldest", "name_asc", "name_desc", "updated")
+
+
 def list_centres(
     db: Session,
     *,
@@ -888,33 +910,127 @@ def list_centres(
     status: str | None,
     limit: int,
     cursor: str | None,
-) -> tuple[list[dict[str, Any]], str | None]:
-    stmt = select(Centre).order_by(Centre.created_at.desc(), Centre.id.desc())
-    if q:
-        stmt = stmt.where(Centre.centre_name.ilike(f"%{q.strip()}%"))
-    if status:
-        stmt = stmt.where(Centre.status == status)
-    if district or pin:
-        stmt = stmt.join(Address, Centre.address_id == Address.id)
-        if district:
-            stmt = stmt.where(Address.district.ilike(f"%{district.strip()}%"))
-        if pin:
-            stmt = stmt.where(Address.pin == pin.strip())
-    if cursor:
-        created_at, row_id = _decode_cursor(cursor)
-        stmt = stmt.where(
-            or_(
-                Centre.created_at < created_at,
-                and_(Centre.created_at == created_at, Centre.id < row_id),
-            )
+    sort: str = "newest",
+) -> tuple[list[dict[str, Any]], str | None, int]:
+    """List centres with honest totals and keyset cursor pagination.
+
+    RM-054: returns the filtered total across all pages and supports an
+    allow-listed sort (each sort has its own matching keyset cursor).
+    """
+    if sort not in CENTRE_SORTS:
+        raise validation_error(
+            "Unknown centre sort.",
+            fields=[
+                {
+                    "field": "sort",
+                    "message": f"Use one of: {', '.join(CENTRE_SORTS)}.",
+                }
+            ],
         )
+
+    conditions = []
+    join_address = bool(district or pin)
+    if q:
+        term = q.strip().casefold()
+        if term:
+            conditions.append(
+                func.lower(Centre.centre_name).contains(term, autoescape=True)
+            )
+    if status:
+        conditions.append(Centre.status == status)
+    if district:
+        term = district.strip().casefold()
+        if term:
+            conditions.append(
+                func.lower(Address.district).contains(term, autoescape=True)
+            )
+    if pin:
+        conditions.append(Address.pin == pin.strip())
+
+    count_stmt = select(func.count()).select_from(Centre)
+    if join_address:
+        count_stmt = count_stmt.join(Address, Centre.address_id == Address.id)
+    if conditions:
+        count_stmt = count_stmt.where(*conditions)
+    total_count = int(db.scalar(count_stmt) or 0)
+
+    stmt = select(Centre)
+    if join_address:
+        stmt = stmt.join(Address, Centre.address_id == Address.id)
+    if conditions:
+        stmt = stmt.where(*conditions)
+
+    name_expr = func.lower(Centre.centre_name)
+    if sort in ("newest", "oldest"):
+        descending = sort == "newest"
+        stmt = stmt.order_by(
+            Centre.created_at.desc() if descending else Centre.created_at.asc(),
+            Centre.id.desc() if descending else Centre.id.asc(),
+        )
+        if cursor:
+            created_at, row_id = _decode_cursor(cursor)
+            if descending:
+                stmt = stmt.where(
+                    or_(
+                        Centre.created_at < created_at,
+                        and_(Centre.created_at == created_at, Centre.id < row_id),
+                    )
+                )
+            else:
+                stmt = stmt.where(
+                    or_(
+                        Centre.created_at > created_at,
+                        and_(Centre.created_at == created_at, Centre.id > row_id),
+                    )
+                )
+        cursor_builder = (
+            lambda row: _encode_cursor(row.created_at, row.id)
+        )
+    elif sort == "updated":
+        descending = True
+        stmt = stmt.order_by(Centre.updated_at.desc(), Centre.id.desc())
+        if cursor:
+            updated_at, row_id = _decode_cursor(cursor)
+            stmt = stmt.where(
+                or_(
+                    Centre.updated_at < updated_at,
+                    and_(Centre.updated_at == updated_at, Centre.id < row_id),
+                )
+            )
+        cursor_builder = (
+            lambda row: _encode_cursor(row.updated_at, row.id)
+        )
+    else:
+        descending = sort == "name_desc"
+        stmt = stmt.order_by(
+            name_expr.desc() if descending else name_expr.asc(),
+            Centre.id.desc() if descending else Centre.id.asc(),
+        )
+        if cursor:
+            name_key, row_id = _decode_text_cursor(cursor)
+            if descending:
+                stmt = stmt.where(
+                    or_(
+                        name_expr < name_key,
+                        and_(name_expr == name_key, Centre.id < row_id),
+                    )
+                )
+            else:
+                stmt = stmt.where(
+                    or_(
+                        name_expr > name_key,
+                        and_(name_expr == name_key, Centre.id > row_id),
+                    )
+                )
+        cursor_builder = (
+            lambda row: _encode_text_cursor(row.centre_name.lower(), row.id)
+        )
+
     rows = db.scalars(stmt.limit(limit + 1)).all()
     has_more = len(rows) > limit
     page = rows[:limit]
-    next_cursor = (
-        _encode_cursor(page[-1].created_at, page[-1].id) if has_more and page else None
-    )
-    return [serialize_centre(row) for row in page], next_cursor
+    next_cursor = cursor_builder(page[-1]) if has_more and page else None
+    return [serialize_centre(row) for row in page], next_cursor, total_count
 
 
 def get_centre(db: Session, centre_id: uuid.UUID) -> Centre:
@@ -1229,6 +1345,63 @@ def count_change_requests(
         key = status_value.value if hasattr(status_value, "value") else str(status_value)
         counts[key] = int(total)
     return counts
+
+
+def pending_queue_context(
+    db: Session, request: CentreChangeRequest
+) -> dict[str, Any]:
+    """G09 / MDA-083: oldest-first pending queue position and next request.
+
+    Uses the same ordering as the default pending queue (created_at, id asc)
+    so the counter and Next pending link never disagree with the list page.
+    """
+    empty = {
+        "queue_position": None,
+        "queue_total": None,
+        "next_pending_request_id": None,
+    }
+    if request.status != ChangeRequestStatus.PENDING:
+        return empty
+    pending = CentreChangeRequest.status == ChangeRequestStatus.PENDING
+    created_at = request.created_at
+    before = db.scalar(
+        select(func.count(CentreChangeRequest.id)).where(
+            pending,
+            or_(
+                CentreChangeRequest.created_at < created_at,
+                and_(
+                    CentreChangeRequest.created_at == created_at,
+                    CentreChangeRequest.id < request.id,
+                ),
+            ),
+        )
+    )
+    total = db.scalar(
+        select(func.count(CentreChangeRequest.id)).where(pending)
+    )
+    next_id = db.scalar(
+        select(CentreChangeRequest.id)
+        .where(
+            pending,
+            or_(
+                CentreChangeRequest.created_at > created_at,
+                and_(
+                    CentreChangeRequest.created_at == created_at,
+                    CentreChangeRequest.id > request.id,
+                ),
+            ),
+        )
+        .order_by(
+            CentreChangeRequest.created_at.asc(),
+            CentreChangeRequest.id.asc(),
+        )
+        .limit(1)
+    )
+    return {
+        "queue_position": int(before or 0) + 1,
+        "queue_total": int(total or 0),
+        "next_pending_request_id": next_id,
+    }
 
 
 def get_change_request(db: Session, request_id: uuid.UUID) -> CentreChangeRequest:

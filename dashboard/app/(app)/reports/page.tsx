@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import {
+  INVENTORY_ROLES,
   REPORT_VIEW_ROLES,
   TICKET_APPROVER_ROLES,
   hasRole,
@@ -54,6 +55,7 @@ export default async function ReportsPage({
   const base = parseReportSearchParams(params.tab, params);
   const tab = base.tab;
   const canOpenTickets = hasRole(session, TICKET_APPROVER_ROLES);
+  const canOpenCycleCounts = hasRole(session, INVENTORY_ROLES);
 
   let options: ReportFilterOptions | null = null;
   try {
@@ -453,6 +455,8 @@ export default async function ReportsPage({
                   <th scope="col">Type</th>
                   <th scope="col">Qty</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Cycle count</th>
+                  <th scope="col">Reason</th>
                   <th scope="col">Centre</th>
                   <th scope="col">Recorded by</th>
                   <th scope="col">Created</th>
@@ -474,7 +478,12 @@ export default async function ReportsPage({
                           <span className="table-title">{row.ticket_code}</span>
                         )
                       ) : (
-                        "—"
+                        <span className="muted">
+                          {movementTypeLabel(
+                            row.transaction_type,
+                            row.quantity,
+                          )}
+                        </span>
                       )}
                     </td>
                     <td data-label="Material">
@@ -489,6 +498,29 @@ export default async function ReportsPage({
                     <td data-label="Status">
                       <StatusPill status={row.status} />
                     </td>
+                    <td data-label="Cycle count">
+                      {row.count_session_id ? (
+                        canOpenCycleCounts ? (
+                          <Link
+                            className="inline-link mono"
+                            href={`/inventory/cycle-counts/${row.count_session_id}`}
+                          >
+                            {row.count_code ??
+                              row.count_session_id.slice(0, 8)}
+                          </Link>
+                        ) : (
+                          <span className="mono">
+                            {row.count_code ??
+                              row.count_session_id.slice(0, 8)}
+                          </span>
+                        )
+                      ) : row.count_code ? (
+                        <span className="mono">{row.count_code}</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td data-label="Reason">{row.reason ?? "—"}</td>
                     <td data-label="Centre">{row.centre_name ?? "—"}</td>
                     <td data-label="Recorded by">
                       {row.engineer_name ?? "—"}

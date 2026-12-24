@@ -790,7 +790,48 @@ def test_receipt_duplicates_idempotency_and_serials(
         part_serial="SN-MW18-1",
     )
     assert same_serial_other_ref.status_code == 409, same_serial_other_ref.text
-    assert same_serial_other_ref.json()["code"] == "SERIAL_ALREADY_RECEIVED"
+    serial_dup_body = same_serial_other_ref.json()
+    assert serial_dup_body["code"] == "SERIAL_ALREADY_RECEIVED"
+    first_serial_receipt = _receipt(
+        client,
+        inventory_headers,
+        material_id=serialised["id"],
+        location_id=location["id"],
+        key="mw18-serial-first-for-link",
+        supplier="MedSupply",
+        grn="GRN-SER-3",
+        quantity=1,
+        part_serial="SN-MW18-2",
+    )
+    assert first_serial_receipt.status_code == 201, first_serial_receipt.text
+    serialised_existing_id = first_serial_receipt.json()["id"]
+    same_serial_new = _receipt(
+        client,
+        inventory_headers,
+        material_id=serialised["id"],
+        location_id=location["id"],
+        key="mw18-serial-dup-link",
+        supplier="MedSupply",
+        grn="GRN-SER-4",
+        quantity=1,
+        part_serial="SN-MW18-2",
+    )
+    assert same_serial_new.status_code == 409, same_serial_new.text
+    serial_link_body = same_serial_new.json()
+    assert serial_link_body["code"] == "SERIAL_ALREADY_RECEIVED"
+    assert any(
+        field["field"] == "existing_receipt_id"
+        and field["message"] == serialised_existing_id
+        for field in serial_link_body["fields"]
+    )
+    assert set(serial_link_body["allowed_actions"]) >= {
+        "view_existing_receipt",
+        "use_another_serial",
+    }
+    assert serial_dup_body["allowed_actions"] == [
+        "view_existing_receipt",
+        "use_another_serial",
+    ]
 
 
 def test_migration_0033_received_type_and_receipt_columns(

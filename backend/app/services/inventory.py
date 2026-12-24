@@ -11,10 +11,10 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any
+from typing import Any, Sequence
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import Text, and_, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -361,6 +361,57 @@ def serialize_location(row: StockLocation) -> dict[str, Any]:
     }
 
 
+def serialize_location_out(
+    row: StockLocation,
+    *,
+    user_names: dict[uuid.UUID, str],
+    warehouses: dict[uuid.UUID, StockLocation],
+) -> dict[str, Any]:
+    """API payload with linked user/warehouse display names (MDA-006)."""
+    data = serialize_location(row)
+    warehouse = (
+        warehouses.get(row.warehouse_location_id)
+        if row.warehouse_location_id is not None
+        else None
+    )
+    data["user_name"] = (
+        user_names.get(row.user_id) if row.user_id is not None else None
+    )
+    data["warehouse_location_code"] = warehouse.code if warehouse is not None else None
+    data["warehouse_location_name"] = warehouse.name if warehouse is not None else None
+    return data
+
+
+def serialize_locations(
+    db: Session, rows: Sequence[StockLocation]
+) -> list[dict[str, Any]]:
+    """Batch-serialize locations with linked user and warehouse names."""
+    user_ids = {row.user_id for row in rows if row.user_id is not None}
+    warehouse_ids = {
+        row.warehouse_location_id
+        for row in rows
+        if row.warehouse_location_id is not None
+    }
+    user_names: dict[uuid.UUID, str] = {}
+    if user_ids:
+        user_names = {
+            user.id: user.name
+            for user in db.scalars(select(User).where(User.id.in_(user_ids))).all()
+        }
+    warehouses: dict[uuid.UUID, StockLocation] = {}
+    if warehouse_ids:
+        warehouses = {
+            location.id: location
+            for location in db.scalars(
+                select(StockLocation).where(StockLocation.id.in_(warehouse_ids))
+            ).all()
+        }
+    return [
+        serialize_location_out(row, user_names=user_names, warehouses=warehouses)
+        for row in rows
+    ]
+
+
 def _validate_location_links(
     db: Session,
     kind: str,
@@ -480,7 +531,7 @@ def list_locations(db: Session, *, include_inactive: bool = False) -> list[dict[
     if not include_inactive:
         stmt = stmt.where(StockLocation.active.is_(True))
     rows = db.scalars(stmt.order_by(StockLocation.name, StockLocation.code)).all()
-    return [serialize_location(row) for row in rows]
+    return serialize_locations(db, rows)
 
 
 def create_location(
@@ -743,12 +794,17 @@ def list_materials(
     include_inactive: bool = False,
     visibility: PricingVisibility,
     cursor: str | None = None,
-) -> tuple[list[dict[str, Any]], str | None]:
-    """List materials (MW-03 keyset cursor on name + unique code)."""
+) -> tuple[list[dict[str, Any]], str | None, int]:
+    """List materials (MW-03 keyset cursor on name + unique code).
 
-    stmt = select(Material)
+    Returns ``(items, next_cursor, total_count)`` where ``total_count`` is the
+    number of materials matching ``q``/``include_inactive`` across all pages
+    (MDA-143: the list can page past the first 200 rows and label the total).
+    """
+
+    base_conditions = []
     if not include_inactive:
-        stmt = stmt.where(Material.active.is_(True))
+        base_conditions.append(Material.active.is_(True))
     if q:
         cleaned_q = q.strip()
         term = f"%{cleaned_q}%"
@@ -762,7 +818,11 @@ def list_materials(
         canonical = normalize_barcode(cleaned_q)
         if canonical is not None:
             conditions.append(Material.barcode == canonical)
-        stmt = stmt.where(or_(*conditions))
+        base_conditions.append(or_(*conditions))
+
+    stmt = select(Material)
+    if base_conditions:
+        stmt = stmt.where(*base_conditions)
     if cursor:
         after_name, after_code = _decode_pair_cursor(cursor)
         stmt = stmt.where(
@@ -784,11 +844,15 @@ def list_materials(
         if has_more and page
         else None
     )
+    count_stmt = select(func.count()).select_from(Material)
+    if base_conditions:
+        count_stmt = count_stmt.where(*base_conditions)
+    total_count = int(db.scalar(count_stmt) or 0)
     items = [serialize_material(row, visibility=visibility) for row in page]
     valuations = stock_valuations(db, page) if visibility.cost_visible else {}
     for item in items:
         item["stock_value_minor"] = valuations.get(item["id"])
-    return items, next_cursor
+    return items, next_cursor, total_count
 
 
 def _round_paise(value: Decimal) -> int:
@@ -1124,6 +1188,55 @@ def check_material_activation_change(
     _guard_material_activation_change(db, material, target_active=target_active)
 
 
+def _material_duplicate_conflict(
+    code: str,
+    *,
+    field: str,
+    existing: Material | None,
+    allowed_actions: list[str],
+) -> AppError:
+    """G07 / MDA-144: identify the conflicting field and existing material."""
+    if field == "code":
+        detail = (
+            f"A material with this code already exists ({existing.code})."
+            if existing is not None
+            else "A material with this code already exists."
+        )
+        message = (
+            f"This code is already used by material {existing.code}."
+            if existing is not None
+            else detail
+        )
+    elif field == "barcode":
+        detail = (
+            f"Another material ({existing.code}) already uses this barcode."
+            if existing is not None
+            else "Another material already uses this barcode."
+        )
+        message = detail
+    else:
+        detail = (
+            f"Another material ({existing.code}) already uses this part number."
+            if existing is not None
+            else "Another material already uses this part number."
+        )
+        message = detail
+    fields: list[dict[str, str]] = [{"field": field, "message": message}]
+    if existing is not None:
+        fields.append(
+            {"field": "existing_material_id", "message": str(existing.id)}
+        )
+        fields.append(
+            {"field": "existing_material_code", "message": existing.code}
+        )
+    return conflict(
+        code,
+        detail,
+        allowed_actions=allowed_actions,
+        fields=fields,
+    )
+
+
 def create_material(
     db: Session,
     payload: MaterialCreate,
@@ -1138,9 +1251,10 @@ def create_material(
         select(Material).where(func.lower(Material.code) == code.casefold())
     )
     if existing is not None:
-        raise conflict(
+        raise _material_duplicate_conflict(
             "MATERIAL_ALREADY_EXISTS",
-            "A material with this code already exists.",
+            field="code",
+            existing=existing,
             allowed_actions=["search_materials"],
         )
 
@@ -1148,9 +1262,10 @@ def create_material(
     if barcode is not None:
         duplicate = db.scalar(select(Material).where(Material.barcode == barcode))
         if duplicate is not None:
-            raise conflict(
+            raise _material_duplicate_conflict(
                 "BARCODE_DUPLICATE",
-                "Another material already uses this barcode.",
+                field="barcode",
+                existing=duplicate,
                 allowed_actions=["search_materials", "request_master_data"],
             )
     part_number = _clean(payload.part_number)
@@ -1159,9 +1274,10 @@ def create_material(
             select(Material).where(Material.part_number == part_number)
         )
         if duplicate is not None:
-            raise conflict(
+            raise _material_duplicate_conflict(
                 "PART_NUMBER_DUPLICATE",
-                "Another material already uses this part number.",
+                field="part_number",
+                existing=duplicate,
                 allowed_actions=["search_materials", "request_master_data"],
             )
 
@@ -1211,16 +1327,38 @@ def create_material(
         db.rollback()
         detail = str(getattr(exc, "orig", exc)).lower()
         if "part_number" in detail or "ix_materials_part_number_unique" in detail:
-            raise conflict(
+            existing_pn = (
+                db.scalar(
+                    select(Material).where(Material.part_number == part_number)
+                )
+                if part_number is not None
+                else None
+            )
+            raise _material_duplicate_conflict(
                 "PART_NUMBER_DUPLICATE",
-                "Another material already uses this part number.",
+                field="part_number",
+                existing=existing_pn,
                 allowed_actions=["search_materials", "request_master_data"],
             ) from None
-        raise conflict(
-            "BARCODE_DUPLICATE" if barcode is not None else "MATERIAL_ALREADY_EXISTS",
-            "Another material already uses this barcode."
+        existing_bc = (
+            db.scalar(select(Material).where(Material.barcode == barcode))
             if barcode is not None
-            else "A material with this code already exists.",
+            else None
+        )
+        if existing_bc is not None:
+            raise _material_duplicate_conflict(
+                "BARCODE_DUPLICATE",
+                field="barcode",
+                existing=existing_bc,
+                allowed_actions=["search_materials", "request_master_data"],
+            ) from None
+        existing_code = db.scalar(
+            select(Material).where(func.lower(Material.code) == code.casefold())
+        )
+        raise _material_duplicate_conflict(
+            "MATERIAL_ALREADY_EXISTS",
+            field="code",
+            existing=existing_code,
             allowed_actions=["search_materials", "request_master_data"],
         ) from None
     audit.record(
@@ -1418,9 +1556,10 @@ def update_material(
                 )
             )
             if duplicate is not None:
-                raise conflict(
+                raise _material_duplicate_conflict(
                     "PART_NUMBER_DUPLICATE",
-                    "Another material already uses this part number.",
+                    field="part_number",
+                    existing=duplicate,
                     allowed_actions=["search_materials", "request_master_data"],
                 )
         row.part_number = part_number
@@ -1438,9 +1577,10 @@ def update_material(
                 )
             )
             if duplicate is not None:
-                raise conflict(
+                raise _material_duplicate_conflict(
                     "BARCODE_DUPLICATE",
-                    "Another material already uses this barcode.",
+                    field="barcode",
+                    existing=duplicate,
                     allowed_actions=["search_materials", "request_master_data"],
                 )
         row.barcode = barcode
@@ -1464,20 +1604,49 @@ def update_material(
         )
         default_changed = row.default_location_id != previous_default
 
+    saved_part_number = (
+        _clean(payload.part_number) if "part_number" in fields else None
+    )
+    saved_barcode = (
+        normalize_barcode(payload.barcode) if "barcode" in fields else None
+    )
+    row_id = row.id
     try:
         db.flush()
     except IntegrityError as exc:
         db.rollback()
         detail = str(getattr(exc, "orig", exc)).lower()
         if "part_number" in detail or "ix_materials_part_number_unique" in detail:
-            raise conflict(
+            existing_pn = (
+                db.scalar(
+                    select(Material).where(
+                        Material.part_number == saved_part_number,
+                        Material.id != row_id,
+                    )
+                )
+                if saved_part_number is not None
+                else None
+            )
+            raise _material_duplicate_conflict(
                 "PART_NUMBER_DUPLICATE",
-                "Another material already uses this part number.",
+                field="part_number",
+                existing=existing_pn,
                 allowed_actions=["search_materials", "request_master_data"],
             ) from None
-        raise conflict(
+        existing_bc = (
+            db.scalar(
+                select(Material).where(
+                    Material.barcode == saved_barcode,
+                    Material.id != row_id,
+                )
+            )
+            if saved_barcode is not None
+            else None
+        )
+        raise _material_duplicate_conflict(
             "BARCODE_DUPLICATE",
-            "Another material already uses this barcode.",
+            field="barcode",
+            existing=existing_bc,
             allowed_actions=["search_materials", "request_master_data"],
         ) from None
 
@@ -2985,6 +3154,12 @@ def create_supplier_receipt(
             raise conflict(
                 "SERIAL_ALREADY_RECEIVED",
                 f"Serial {part_serial} has already been received.",
+                fields=[
+                    {
+                        "field": "existing_receipt_id",
+                        "message": str(serial_duplicate),
+                    }
+                ],
                 allowed_actions=["view_existing_receipt", "use_another_serial"],
             )
 
@@ -3174,9 +3349,42 @@ def serialize_transfer(db: Session, transfer: StockTransfer) -> dict[str, Any]:
         .where(StockTransferLine.transfer_id == transfer.id)
         .order_by(StockTransferLine.line_no, StockTransferLine.id)
     ).all()
+    line_ids = [line.id for line in line_rows]
+    txns_by_line: dict[uuid.UUID, list[InventoryTransaction]] = {}
+    if line_ids:
+        line_txns = db.scalars(
+            select(InventoryTransaction)
+            .where(InventoryTransaction.transfer_line_id.in_(line_ids))
+            .order_by(
+                InventoryTransaction.created_at.asc(),
+                InventoryTransaction.id.asc(),
+            )
+        ).all()
+        for txn in line_txns:
+            if txn.transfer_line_id is not None:
+                txns_by_line.setdefault(txn.transfer_line_id, []).append(txn)
     lines = []
     for line in line_rows:
         material = db.get(Material, line.material_id)
+        txns = txns_by_line.get(line.id, [])
+        # IU-022: preserve every serial ledger transaction for the line rather
+        # than exposing only the first out/in id.
+        out_transactions = [
+            {
+                "transaction_id": txn.id,
+                "part_serial": txn.part_serial,
+            }
+            for txn in txns
+            if txn.transaction_type == InventoryTxnType.TRANSFER_OUT
+        ]
+        in_transactions = [
+            {
+                "transaction_id": txn.id,
+                "part_serial": txn.part_serial,
+            }
+            for txn in txns
+            if txn.transaction_type == InventoryTxnType.TRANSFER_IN
+        ]
         lines.append(
             {
                 "id": line.id,
@@ -3191,6 +3399,8 @@ def serialize_transfer(db: Session, transfer: StockTransfer) -> dict[str, Any]:
                 "in_transit_quantity": float(line.in_transit_quantity or 0),
                 "out_transaction_id": line.out_transaction_id,
                 "in_transaction_id": line.in_transaction_id,
+                "out_transactions": out_transactions,
+                "in_transactions": in_transactions,
             }
         )
     return {
@@ -3626,8 +3836,17 @@ def list_transfers(
                 }
             ],
         )
+    # IU-087: the cancelled view is ordered by cancellation time so a recently
+    # cancelled old transfer is not buried under newer creations. Other status
+    # views keep created_at ordering. The cursor uses the active sort key and
+    # the row id tie-breaker so pages stay stable.
+    sort_column = (
+        StockTransfer.cancelled_at
+        if status == "cancelled"
+        else StockTransfer.created_at
+    )
     stmt = select(StockTransfer).order_by(
-        StockTransfer.created_at.desc(), StockTransfer.id.desc()
+        sort_column.desc(), StockTransfer.id.desc()
     )
     if status:
         stmt = stmt.where(StockTransfer.status == status)
@@ -3646,12 +3865,12 @@ def list_transfers(
             )
         )
     if cursor:
-        created_at, row_id = decode_cursor(cursor)
+        cursor_at, row_id = decode_cursor(cursor)
         stmt = stmt.where(
             or_(
-                StockTransfer.created_at < created_at,
+                sort_column < cursor_at,
                 and_(
-                    StockTransfer.created_at == created_at,
+                    sort_column == cursor_at,
                     StockTransfer.id < row_id,
                 ),
             )
@@ -3659,11 +3878,11 @@ def list_transfers(
     rows = db.scalars(stmt.limit(limit + 1)).all()
     has_more = len(rows) > limit
     page = rows[:limit]
-    next_cursor = (
-        encode_cursor(page[-1].created_at, page[-1].id)
-        if has_more and page
-        else None
-    )
+    next_cursor = None
+    if has_more and page:
+        last = page[-1]
+        next_at = getattr(last, sort_column.key, None) or last.created_at
+        next_cursor = encode_cursor(next_at, last.id)
     return [serialize_transfer(db, row) for row in page], next_cursor
 
 
@@ -3980,12 +4199,30 @@ def list_transactions(
     centre_id: uuid.UUID | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
+    date_to_exclusive: datetime | None = None,
     supplier: str | None = None,
+    reference: str | None = None,
     count_session_id: uuid.UUID | None = None,
     limit: int,
     cursor: str | None,
     include_cost: bool = False,
-) -> tuple[list[dict[str, Any]], str | None]:
+) -> tuple[list[dict[str, Any]], str | None, int]:
+    """List inventory transactions with keyset cursor pagination.
+
+    Returns ``(items, next_cursor, total_count)``; ``total_count`` is the
+    filtered count across all pages (MDA-186 receipts list pager).
+    """
+
+    if date_to is not None and date_to_exclusive is not None:
+        raise validation_error(
+            "Use either date_to or date_to_exclusive, not both.",
+            fields=[
+                {
+                    "field": "date_to_exclusive",
+                    "message": "Send date_to or date_to_exclusive, not both.",
+                }
+            ],
+        )
     if (
         date_from is not None
         and date_to is not None
@@ -4000,42 +4237,85 @@ def list_transactions(
                 }
             ],
         )
-    stmt = select(InventoryTransaction).order_by(
-        InventoryTransaction.created_at.desc(),
-        InventoryTransaction.id.desc(),
-    )
+    if (
+        date_from is not None
+        and date_to_exclusive is not None
+        and _hold_aware(date_from) > _hold_aware(date_to_exclusive)
+    ):
+        raise validation_error(
+            "The date range is invalid.",
+            fields=[
+                {
+                    "field": "date_from",
+                    "message": "date_from must be on or before date_to_exclusive.",
+                }
+            ],
+        )
+    conditions = []
     if status:
-        stmt = stmt.where(InventoryTransaction.status == status)
+        conditions.append(InventoryTransaction.status == status)
     if ticket_id is not None:
-        stmt = stmt.where(InventoryTransaction.ticket_id == ticket_id)
+        conditions.append(InventoryTransaction.ticket_id == ticket_id)
     if material_id is not None:
-        stmt = stmt.where(InventoryTransaction.material_id == material_id)
+        conditions.append(InventoryTransaction.material_id == material_id)
     if transaction_type:
-        stmt = stmt.where(InventoryTransaction.transaction_type == transaction_type)
+        conditions.append(
+            InventoryTransaction.transaction_type == transaction_type
+        )
     if supplier:
         term = " ".join(supplier.split()).strip().casefold()
         if term:
-            stmt = stmt.where(
+            conditions.append(
                 func.lower(func.coalesce(InventoryTransaction.supplier_name, "")).contains(
                     term, autoescape=True
                 )
             )
+    if reference:
+        # MDA-186/MDA-160: partial, case-insensitive GRN or invoice reference
+        # search (SQL wildcards escaped by autoescape).
+        ref_term = " ".join(reference.split()).strip().casefold()
+        if ref_term:
+            conditions.append(
+                or_(
+                    func.lower(
+                        func.coalesce(InventoryTransaction.grn_reference, "")
+                    ).contains(ref_term, autoescape=True),
+                    func.lower(
+                        func.coalesce(InventoryTransaction.invoice_reference, "")
+                    ).contains(ref_term, autoescape=True),
+                )
+            )
     if location_id is not None:
-        stmt = stmt.where(InventoryTransaction.location_id == location_id)
+        conditions.append(InventoryTransaction.location_id == location_id)
     if centre_id is not None:
-        stmt = stmt.where(InventoryTransaction.centre_id == centre_id)
+        conditions.append(InventoryTransaction.centre_id == centre_id)
     if count_session_id is not None:
-        stmt = stmt.where(
+        conditions.append(
             InventoryTransaction.count_session_id == count_session_id
         )
     if date_from is not None:
-        stmt = stmt.where(
+        conditions.append(
             InventoryTransaction.created_at >= _hold_aware(date_from)
         )
     if date_to is not None:
-        stmt = stmt.where(
+        conditions.append(
             InventoryTransaction.created_at <= _hold_aware(date_to)
         )
+    if date_to_exclusive is not None:
+        # MDA-161: half-open end boundary so sub-second records on the To day
+        # are included and the next day's midnight is excluded.
+        conditions.append(
+            InventoryTransaction.created_at < _hold_aware(date_to_exclusive)
+        )
+
+    count_stmt = select(func.count()).select_from(InventoryTransaction)
+    if conditions:
+        count_stmt = count_stmt.where(*conditions)
+    total_count = int(db.scalar(count_stmt) or 0)
+
+    stmt = select(InventoryTransaction)
+    if conditions:
+        stmt = stmt.where(*conditions)
     if cursor:
         created_at, row_id = decode_cursor(cursor)
         stmt = stmt.where(
@@ -4047,7 +4327,12 @@ def list_transactions(
                 ),
             )
         )
-    rows = db.scalars(stmt.limit(limit + 1)).all()
+    rows = db.scalars(
+        stmt.order_by(
+            InventoryTransaction.created_at.desc(),
+            InventoryTransaction.id.desc(),
+        ).limit(limit + 1)
+    ).all()
     has_more = len(rows) > limit
     page = rows[:limit]
     next_cursor = (
@@ -4055,9 +4340,11 @@ def list_transactions(
         if has_more and page
         else None
     )
-    return [
-        serialize_transaction(db, row, include_cost=include_cost) for row in page
-    ], next_cursor
+    return (
+        [serialize_transaction(db, row, include_cost=include_cost) for row in page],
+        next_cursor,
+        total_count,
+    )
 
 
 def _location_code(
@@ -6794,6 +7081,7 @@ AUDIT_EXPORT_COLUMNS = [
     "entity",
     "entity_id",
     "summary",
+    "reason",
     "request_id",
     "before_masked",
     "after_masked",
@@ -7215,6 +7503,7 @@ def serialize_audit_event(
         visibility=visibility,
         context=context,
     )
+    reason = _audit_event_reason(after, before)
     return {
         "id": row.id,
         "created_at": row.created_at,
@@ -7229,9 +7518,39 @@ def serialize_audit_event(
         "after": after,
         "request_id": row.request_id,
         "summary": summary,
+        "reason": reason,
         "price_visible": visibility.price_visible,
         "cost_visible": visibility.cost_visible,
     }
+
+
+# MDA-306/DB-24: payload keys that carry the human reason/note for an event.
+_AUDIT_REASON_KEYS = (
+    "reason",
+    "override_reason",
+    "release_reason",
+    "cancel_reason",
+    "rejection_reason",
+    "exception_reason",
+    "decision_comment",
+    "comment",
+)
+
+
+def _audit_event_reason(
+    after: dict[str, Any] | None,
+    before: dict[str, Any] | None,
+) -> str | None:
+    """Extract the first non-blank reason/note from masked payloads."""
+
+    for payload in (after, before):
+        if not isinstance(payload, dict):
+            continue
+        for key in _AUDIT_REASON_KEYS:
+            value = payload.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return None
 
 
 def _audit_scope_entities(
@@ -7279,6 +7598,7 @@ def _build_audit_query(
     actor: str | None,
     actor_user_id: uuid.UUID | None,
     actor_phone: str | None,
+    reason: str | None = None,
     date_from: datetime | None,
     date_to: datetime | None,
     cursor: str | None,
@@ -7376,6 +7696,22 @@ def _build_audit_query(
     actor_predicate = _audit_actor_term_predicate(db, actor)
     if actor_predicate is not None:
         stmt = stmt.where(actor_predicate)
+    reason_clean = (reason or "").strip()
+    if reason_clean:
+        # MDA-306/DB-24: case-insensitive substring match against the reason/
+        # note text recorded in the before/after payloads (SQL wildcards
+        # escaped). Casting to text keeps SQLite and PostgreSQL aligned.
+        reason_term = reason_clean.casefold()
+        stmt = stmt.where(
+            or_(
+                func.lower(
+                    func.coalesce(cast(AuditLog.before, Text), "")
+                ).contains(reason_term, autoescape=True),
+                func.lower(
+                    func.coalesce(cast(AuditLog.after, Text), "")
+                ).contains(reason_term, autoescape=True),
+            )
+        )
     if date_from is not None:
         stmt = stmt.where(AuditLog.created_at >= _hold_aware(date_from))
     if date_to is not None:
@@ -7475,6 +7811,7 @@ def list_audit_events(
     actor_filter: str | None = None,
     actor_user_id: uuid.UUID | None = None,
     actor_phone: str | None = None,
+    reason: str | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     cursor: str | None = None,
@@ -7495,6 +7832,7 @@ def list_audit_events(
         actor=actor_filter,
         actor_user_id=actor_user_id,
         actor_phone=actor_phone,
+        reason=reason,
         date_from=date_from,
         date_to=date_to,
         cursor=cursor,
@@ -7554,6 +7892,7 @@ def audit_events_to_csv(items: list[dict[str, Any]]) -> str:
             "entity": item.get("entity") or "",
             "entity_id": str(item.get("entity_id") or ""),
             "summary": item.get("summary") or "",
+            "reason": item.get("reason") or "",
             "request_id": item.get("request_id") or "",
             "before_masked": json.dumps(
                 before_value, ensure_ascii=False, sort_keys=True, default=str
@@ -7582,6 +7921,7 @@ def export_audit_events(
     actor_filter: str | None = None,
     actor_user_id: uuid.UUID | None = None,
     actor_phone: str | None = None,
+    reason: str | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     request_id: str | None = None,
@@ -7599,6 +7939,7 @@ def export_audit_events(
         actor=actor_filter,
         actor_user_id=actor_user_id,
         actor_phone=actor_phone,
+        reason=reason,
         date_from=date_from,
         date_to=date_to,
         cursor=None,
@@ -7624,6 +7965,7 @@ def export_audit_events(
         "actor": (actor_filter or "").strip() or None,
         "actor_user_id": str(actor_user_id) if actor_user_id else None,
         "actor_phone": _audit_mask_phone(actor_phone) if actor_phone else None,
+        "reason": (reason or "").strip() or None,
         "date_from": _hold_aware(date_from).isoformat() if date_from else None,
         "date_to": _hold_aware(date_to).isoformat() if date_to else None,
     }

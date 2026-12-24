@@ -281,6 +281,20 @@ export function queueStatusLabel(status: QueueStatus): string {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
+/** MDA-311: readable header-meta label for each queue status. */
+export function queueMetaLabel(status: QueueStatus): string {
+  switch (status) {
+    case "pending":
+      return "pending approvals";
+    case "approved":
+      return "approved requests";
+    case "returned":
+      return "returned for correction";
+    case "rejected":
+      return "rejected requests";
+  }
+}
+
 /** Canonical list URL for a status/cursor pair (used for tabs and paging). */
 export function queueReturnTo(input: {
   status?: QueueStatus;
@@ -404,3 +418,20 @@ export const INITIAL_DECISION_STATE: DecisionActionState = {
   requestId: null,
   allowedActions: [],
 };
+
+
+/** G09/MDA-087: mask requester phone for success/decision notices. */
+export function maskRequesterPhone(
+  phone: string | null | undefined,
+): string | null {
+  const raw = (phone ?? "").trim();
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 4) return "••••";
+  const country =
+    raw.startsWith("+") && digits.length > 10 ? digits.slice(0, digits.length - 10) : "";
+  const last4 = digits.slice(-4);
+  const prefix = country ? `+${country} ` : raw.startsWith("+") ? "+" : "";
+  const maskLength = Math.max(4, digits.length - country.length - 4);
+  return `${prefix}${"*".repeat(maskLength)}${last4}`;
+}

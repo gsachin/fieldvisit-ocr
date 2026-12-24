@@ -28,10 +28,15 @@ _EXPORT_RESPONSES = {
 }
 
 
-def _filename(kind: str, date_from: date | None, date_to: date | None) -> str:
+def _filename(
+    kind: str,
+    date_from: date | None,
+    date_to: date | None,
+    extension: str = "csv",
+) -> str:
     start = date_from.isoformat() if date_from else "all"
     end = date_to.isoformat() if date_to else "all"
-    return f"{kind}-{start}-{end}.csv"
+    return f"{kind}-{start}-{end}.{extension}"
 
 
 def _export_headers(row_count: int, truncated: bool) -> dict[str, str]:
@@ -90,7 +95,13 @@ def export_visits(
                     "truncated": truncated,
                 }
             ),
-            headers=secure_headers,
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="'
+                    f'{_filename("visits", date_from, date_to, "json")}"'
+                ),
+                **secure_headers,
+            },
         )
     return Response(
         content=csv_text,
@@ -144,7 +155,13 @@ def export_materials(
                     "truncated": truncated,
                 }
             ),
-            headers=secure_headers,
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="'
+                    f'{_filename("materials", date_from, date_to, "json")}"'
+                ),
+                **secure_headers,
+            },
         )
     return Response(
         content=csv_text,

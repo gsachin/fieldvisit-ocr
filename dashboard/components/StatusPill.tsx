@@ -12,7 +12,8 @@ const TONES: Record<string, string> = {
   expired: "returned",
   completed: "approved",
   rejected: "rejected",
-  cancelled: "rejected",
+  cancelled: "cancelled",
+  received: "approved",
   returned: "returned",
   awaiting_information: "returned",
   in_progress: "returned",
@@ -61,6 +62,10 @@ const STOCK_ICONS: Record<string, string> = {
   counted: "•",
 };
 
+const STATUS_ICONS: Record<string, string> = {
+  cancelled: "↩",
+};
+
 export function StatusPill({
   status,
   label,
@@ -69,7 +74,7 @@ export function StatusPill({
   label?: string;
 }) {
   const tone = TONES[status] ?? STOCK_TONES[status] ?? "neutral";
-  const icon = STOCK_ICONS[status];
+  const icon = STOCK_ICONS[status] ?? STATUS_ICONS[status];
   return (
     <span className={`pill pill-${tone}`}>
       {icon ? (

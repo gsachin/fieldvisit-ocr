@@ -3,7 +3,7 @@ import Link from "next/link";
 import { MaterialForm } from "@/components/MaterialForm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
-import { apiGet } from "@/infrastructure/api";
+import { ApiError, apiGet } from "@/infrastructure/api";
 import {
   COST_ROLES,
   INVENTORY_ROLES,
@@ -18,7 +18,6 @@ import type {
   InventoryHoldList,
   MaterialLocationMinimumList,
   MaterialMaster,
-  MaterialMasterList,
   MaterialTransaction,
   MaterialTransactionList,
   StockLocation,
@@ -29,6 +28,7 @@ import {
   computeLifecycleSummary,
   computeMaterialLocks,
 } from "@/lib/material-lifecycle";
+import { isMaterialId } from "@/lib/materials-list";
 
 import { updateMaterialAction } from "../../actions";
 
@@ -51,32 +51,36 @@ export default async function EditMaterialPage({
   let locations: StockLocation[] = [];
   let locationMinimums: MaterialLocationMinimumList["items"] = [];
   let loadError: string | null = null;
-  try {
-    const [materialResponse, locationResponse, minimumResponse] =
-      await Promise.all([
-        apiGet<MaterialMasterList>(
-          "/v1/materials?limit=200&include_inactive=true",
-          session.phone,
-        ),
-        apiGet<StockLocationList>(
-          "/v1/stock-locations?include_inactive=true",
-          session.phone,
-        ),
-        apiGet<MaterialLocationMinimumList>(
-          `/v1/materials/${id}/location-minimums`,
-          session.phone,
-        ),
-      ]);
-    material =
-      materialResponse.items.find((item) => item.id === id) ?? null;
-    locations = locationResponse.items;
-    locationMinimums = minimumResponse.items;
-    if (!material) {
-      loadError = "Material not found.";
+  if (!isMaterialId(id)) {
+    loadError = "Material not found.";
+  } else {
+    try {
+      const [materialRow, locationResponse, minimumResponse] =
+        await Promise.all([
+          apiGet<MaterialMaster>(
+            `/v1/materials/${encodeURIComponent(id)}`,
+            session.phone,
+          ),
+          apiGet<StockLocationList>(
+            "/v1/stock-locations?include_inactive=true",
+            session.phone,
+          ),
+          apiGet<MaterialLocationMinimumList>(
+            `/v1/materials/${encodeURIComponent(id)}/location-minimums`,
+            session.phone,
+          ),
+        ]);
+      material = materialRow;
+      locations = locationResponse.items;
+      locationMinimums = minimumResponse.items;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        loadError = "Material not found.";
+      } else {
+        loadError =
+          err instanceof Error ? err.message : "The material could not load.";
+      }
     }
-  } catch (err) {
-    loadError =
-      err instanceof Error ? err.message : "The material could not load.";
   }
 
   if (!material) {

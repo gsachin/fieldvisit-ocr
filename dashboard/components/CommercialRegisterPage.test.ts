@@ -480,4 +480,102 @@ describe("CommercialRegisterPage G12", () => {
     expect(rows[1].querySelector(".pill-pending")?.textContent).toBe("PDF pending");
     expect(rows[1].textContent).toContain("No PO yet");
   });
+
+  it("shows quote age, validity/overdue labels, CRM, PO value and truthful pager count", async () => {
+    const factItems = [
+      {
+        ...items[0],
+        valid_until: "2099-12-31",
+        issued_at: "2026-12-01T10:00:00Z",
+        crm_id: "CRM-9",
+      },
+      {
+        ...items[1],
+        valid_until: "2020-01-01",
+        status: "expired",
+        po_value_paise: 500000,
+      },
+    ];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 1, recently_decided: [] };
+      }
+      if (path.startsWith("/v1/commercial/register/summary")) {
+        return { ...summary, quotation_count: 12 };
+      }
+      if (path.startsWith("/v1/commercial/register?")) {
+        return { items: factItems, next_cursor: NEXT_CURSOR };
+      }
+      if (path.startsWith("/v1/centres")) return { items: centres, next_cursor: null };
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    const rows = Array.from(
+      container.querySelectorAll(".commercial-register-row"),
+    ) as HTMLElement[];
+    expect(rows[0].textContent).toContain("Issued 1 Dec 2026");
+    expect(rows[0].textContent).toContain("Valid until 31 Dec 2099");
+    expect(rows[0].textContent).toContain("CRM CRM-9");
+    expect(rows[1].textContent).toContain("Expired 1 Jan 2020");
+    expect(rows[1].querySelector(".commercial-overdue")).not.toBeNull();
+    expect(rows[1].textContent).toContain("PO value ₹5,000.00");
+    expect(container.textContent).toContain(
+      "Showing 2 of 12 matching quotations",
+    );
+  });
+
+  it("shows revised-from and superseded-by links for amended quotations (MDA-113)", async () => {
+    const chainItems = [
+      {
+        ...items[1],
+        id: "quote-source",
+        number: "Q-2026-001",
+        status: "issued",
+        version: 1,
+        superseded_by_quotation_id: "quote-amended",
+        superseded_by_version: 2,
+        superseded_by_is_present: undefined,
+        is_superseded: true,
+      },
+      {
+        ...items[0],
+        id: "quote-amended",
+        number: null,
+        status: "draft",
+        version: 2,
+        parent_quotation_id: "quote-source",
+        parent_number: "Q-2026-001",
+        parent_version: 1,
+        is_superseded: false,
+      },
+    ];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path.startsWith("/v1/commercial/register/summary")) return summary;
+      if (path.startsWith("/v1/commercial/register?")) {
+        return { items: chainItems, next_cursor: null };
+      }
+      if (path.startsWith("/v1/centres")) return { items: centres, next_cursor: null };
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    const rows = Array.from(
+      container.querySelectorAll(".commercial-register-row"),
+    ) as HTMLElement[];
+    expect(rows).toHaveLength(2);
+    const supersededLink = rows[0].querySelector(
+      '.commercial-superseded-by a[href="/commercial/quotations/quote-amended"]',
+    );
+    expect(supersededLink?.textContent).toBe("Superseded by v2");
+    expect(rows[0].textContent).toContain("retained for history");
+    const revisedLink = rows[1].querySelector(
+      '.commercial-revision-from a[href="/commercial/quotations/quote-source"]',
+    );
+    expect(revisedLink?.textContent).toBe("Q-2026-001");
+    expect(rows[1].querySelector(".commercial-revision-from")?.textContent).toContain(
+      "(v1)",
+    );
+  });
 });

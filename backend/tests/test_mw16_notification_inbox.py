@@ -1068,3 +1068,59 @@ def test_migration_0039_notification_inbox_states(tmp_path, monkeypatch) -> None
         assert "notification_inbox_states" not in inspect(engine).get_table_names()
     finally:
         engine.dispose()
+
+
+def test_restore_dismissed_notification_own_only_idempotent_and_archived_view(
+    client, headers, register_user
+) -> None:
+    users = _users(client, register_user)
+    inv1 = users["inv1"][0]
+    inv2 = users["inv2"][0]
+    inv1_id = _user_id(client, INV1_PHONE)
+    notification_id = _insert_outbox(
+        client,
+        recipient_user_id=inv1_id,
+        phone=INV1_PHONE,
+        payload={"title": "Restore test", "summary": "Restore test summary"},
+    )
+
+    # Dismiss moves the row out of the active list into archived without deleting it.
+    dismissed = client.post(
+        f"/v1/notifications/{notification_id}/dismiss", headers=inv1
+    )
+    assert dismissed.status_code == 200, dismissed.text
+    assert dismissed.json()["dismissed_at"] is not None
+    active = _list(client, inv1, status="all")
+    assert notification_id not in [item["id"] for item in active.json()["items"]]
+    archived = _list(client, inv1, status="archived")
+    assert archived.status_code == 200, archived.text
+    archived_items = [item["id"] for item in archived.json()["items"]]
+    assert archived_items == [notification_id]
+    assert client.get("/v1/notifications/unread-count", headers=inv1).json()[
+        "unread_count"
+    ] == 0
+
+    # Cross-user restore is forbidden and leaves the state unchanged.
+    other = client.post(
+        f"/v1/notifications/{notification_id}/restore", headers=inv2
+    )
+    assert other.status_code == 403, other.text
+    assert other.json()["code"] == "FORBIDDEN"
+
+    restored = client.post(
+        f"/v1/notifications/{notification_id}/restore", headers=inv1
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["dismissed_at"] is None
+    assert restored.json()["unread"] is True
+    # Restore is idempotent and puts the row back in active/unread.
+    again = client.post(
+        f"/v1/notifications/{notification_id}/restore", headers=inv1
+    )
+    assert again.status_code == 200, again.text
+    assert _list(client, inv1, status="archived").json()["items"] == []
+    active_after = _list(client, inv1, status="all").json()["items"]
+    assert [item["id"] for item in active_after] == [notification_id]
+    assert client.get("/v1/notifications/unread-count", headers=inv1).json()[
+        "unread_count"
+    ] == 1

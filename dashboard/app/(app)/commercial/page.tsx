@@ -12,7 +12,7 @@ import {
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
-import { formatInrFromPaise, relativeAge } from "@/lib/format";
+import { formatInrFromPaise } from "@/lib/format";
 import {
   PO_STATUS_OPTIONS,
   QUOTE_STATUS_OPTIONS,
@@ -21,7 +21,10 @@ import {
   commercialKpiCards,
   mismatchLabel,
   parseCommercialRegisterFilters,
+  quoteAgeLabel,
   quoteIdentifier,
+  quoteSupersededByLabel,
+  quoteValidityLabel,
   quoteVersionLabel,
 } from "@/lib/commercial-register";
 import type {
@@ -337,7 +340,7 @@ export default async function CommercialRegisterPage({
           ) : (
             <EmptyState
               title="No quotations yet"
-              body="Quotations created from service tickets appear here with their purchase-order conversion status."
+              body="Quotations and POs are created through the commercial or field workflow. This read-only register lists quotations in your scope with their purchase-order conversion status."
             />
           )}
         </div>
@@ -367,6 +370,8 @@ export default async function CommercialRegisterPage({
               item.mismatch_paise !== null &&
               item.mismatch_paise !== undefined &&
               item.mismatch_paise !== 0;
+            const validity = quoteValidityLabel(item.valid_until, item.status);
+            const supersededBy = quoteSupersededByLabel(item);
             return (
               <div
                 key={item.id}
@@ -395,6 +400,45 @@ export default async function CommercialRegisterPage({
                       label={`PDF ${item.pdf_status.replaceAll("_", " ")}`}
                     />
                   </span>
+                  {item.parent_quotation_id ? (
+                    <span className="queue-sub commercial-revision-from">
+                      Revised from{" "}
+                      <Link
+                        className="inline-link"
+                        href={`/commercial/quotations/${item.parent_quotation_id}`}
+                      >
+                        {item.parent_number ??
+                          `quotation ${item.parent_quotation_id.slice(0, 8)}`}
+                      </Link>
+                      {item.parent_version !== null &&
+                      item.parent_version !== undefined
+                        ? ` (v${item.parent_version})`
+                        : ""}
+                    </span>
+                  ) : null}
+                  {supersededBy && item.superseded_by_quotation_id ? (
+                    <span className="queue-sub commercial-superseded-by">
+                      <Link
+                        className="inline-link"
+                        href={`/commercial/quotations/${item.superseded_by_quotation_id}`}
+                      >
+                        {supersededBy}
+                      </Link>{" "}
+                      — retained for history
+                    </span>
+                  ) : null}
+                  <span className="queue-sub commercial-row-age">
+                    {quoteAgeLabel(item)}
+                  </span>
+                  {validity ? (
+                    <span
+                      className={`queue-sub commercial-row-validity${
+                        validity.overdue ? " commercial-overdue" : ""
+                      }`}
+                    >
+                      {validity.label}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="queue-centre" role="cell">
                   <span className="queue-title">
@@ -410,8 +454,8 @@ export default async function CommercialRegisterPage({
                       </Link>
                     ) : (
                       (item.ticket_code ?? "Ticket")
-                    )}{" "}
-                    · {relativeAge(item.created_at)}
+                    )}
+                    {item.crm_id ? ` · CRM ${item.crm_id}` : ""}
                   </span>
                 </span>
                 <span
@@ -440,6 +484,12 @@ export default async function CommercialRegisterPage({
                   ) : (
                     <StatusPill status="none" label="No PO yet" />
                   )}
+                  {item.po_value_paise !== null &&
+                  item.po_value_paise !== undefined ? (
+                    <span className="queue-sub">
+                      PO value {formatInrFromPaise(item.po_value_paise)}
+                    </span>
+                  ) : null}
                   {mismatch ? (
                     <span
                       className={`queue-sub ${
@@ -471,7 +521,19 @@ export default async function CommercialRegisterPage({
 
       {data && (data.next_cursor || filters.cursor) ? (
         <div className="ledger-pager">
-          <span className="muted">{items.length} quotations shown · newest first</span>
+          <span className="muted">
+            Showing {items.length}
+            {typeof summary?.quotation_count === "number"
+              ? ` of ${summary.quotation_count}`
+              : ""}{" "}
+            matching quotation
+            {(typeof summary?.quotation_count === "number"
+              ? summary.quotation_count
+              : items.length) === 1
+              ? ""
+              : "s"}{" "}
+            · newest first
+          </span>
           <div className="decision-actions">
             {filters.cursor ? (
               <Link

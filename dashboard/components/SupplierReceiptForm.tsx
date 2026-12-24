@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   useActionState,
+  useEffect,
   useRef,
   useState,
   type FormEvent,
@@ -19,6 +20,7 @@ import type {
 } from "@/domain/types";
 import {
   INITIAL_SUPPLIER_RECEIPT_STATE,
+  RECEIPT_FILTER_PARAM_KEYS,
   RECEIPT_NOTE_MAX,
   receiptPickerHref,
   resolveReceiptStockPreview,
@@ -26,18 +28,41 @@ import {
   type ReceiptFieldErrors,
 } from "@/lib/supplier-receipts";
 
+const RECEIPT_FIELD_IDS: Record<keyof ReceiptFieldErrors, string> = {
+  material_id: "receipt-material",
+  location_id: "receipt-location",
+  quantity: "receipt-quantity",
+  supplier_name: "receipt-supplier",
+  grn_reference: "receipt-grn",
+  invoice_reference: "receipt-invoice",
+  invoice_date: "receipt-invoice-date",
+  grn_line_no: "receipt-line-no",
+  part_serial: "receipt-serial",
+  reason: "receipt-note",
+  received_cost_price_minor: "receipt-cost",
+};
+
 function PendingButton({
   value,
   label,
+  pendingLabel,
+  pendingIntent,
+  disabled,
   className,
   buttonRef,
+  onClick,
 }: {
   value: string;
   label: string;
+  pendingLabel: string;
+  pendingIntent: string | null;
+  disabled?: boolean;
   className: string;
   buttonRef?: Ref<HTMLButtonElement>;
+  onClick: () => void;
 }) {
   const { pending } = useFormStatus();
+  const active = pending && pendingIntent === value;
   return (
     <button
       ref={buttonRef}
@@ -45,9 +70,10 @@ function PendingButton({
       name="intent"
       value={value}
       className={className}
-      disabled={pending}
+      disabled={pending || Boolean(disabled)}
+      onClick={onClick}
     >
-      {pending ? "Saving…" : label}
+      {active ? pendingLabel : label}
     </button>
   );
 }
@@ -68,6 +94,8 @@ export function SupplierReceiptForm({
   canViewCost,
   defaults,
   previewAsOf,
+  filters = {},
+  loadError = null,
 }: {
   material: MaterialMaster;
   locations: StockLocation[];
@@ -82,11 +110,18 @@ export function SupplierReceiptForm({
     locationId: string;
   };
   previewAsOf: string;
+  /** MDA-162/MDA-186: recorded-list filters carried through this form. */
+  filters?: Record<string, string>;
+  /** MDA-159: prerequisite load failure disables posting and offers retry. */
+  loadError?: string | null;
 }) {
   const [state, formAction] = useActionState(
     createSupplierReceiptAction,
     INITIAL_SUPPLIER_RECEIPT_STATE,
   );
+  const [pendingIntent, setPendingIntent] = useState<string | null>(null);
+  const stateErrorRef = useRef<HTMLDivElement>(null);
+  const prerequisitesBlocked = Boolean(loadError) || locations.length === 0;
   const [locationId, setLocationId] = useState(defaults.locationId);
   const [quantity, setQuantity] = useState("");
   const [supplierName, setSupplierName] = useState(defaults.supplier);
@@ -123,25 +158,30 @@ export function SupplierReceiptForm({
     invoiceDate,
     grnLineNo,
     locationId,
+    filters,
   });
   const effectiveErrors: ReceiptFieldErrors = {
     ...state.fieldErrors,
     ...errors,
   };
+  const correctionQuery = new URLSearchParams({
+    material_id: material.id,
+    kind: "adjustment_decrease",
+  });
+  if (locationId) correctionQuery.set("location_id", locationId);
+  const preSaveCorrectionHref = `/inventory/new?${correctionQuery.toString()}`;
 
-  const fieldIds: Record<keyof ReceiptFieldErrors, string> = {
-    material_id: "receipt-material",
-    location_id: "receipt-location",
-    quantity: "receipt-quantity",
-    supplier_name: "receipt-supplier",
-    grn_reference: "receipt-grn",
-    invoice_reference: "receipt-invoice",
-    invoice_date: "receipt-invoice-date",
-    grn_line_no: "receipt-line-no",
-    part_serial: "receipt-serial",
-    reason: "receipt-note",
-    received_cost_price_minor: "receipt-cost",
-  };
+  useEffect(() => {
+    if (state.error) {
+      const firstKey = Object.keys(state.fieldErrors ?? {})[0] as
+        | keyof ReceiptFieldErrors
+        | undefined;
+      const target = firstKey
+        ? document.getElementById(RECEIPT_FIELD_IDS[firstKey])
+        : stateErrorRef.current;
+      target?.focus();
+    }
+  }, [state]);
 
   function formControls(
     form: HTMLFormElement,
@@ -177,6 +217,7 @@ export function SupplierReceiptForm({
     if (event.ctrlKey || event.metaKey) {
       // Ctrl/Cmd+Enter saves and starts another receipt (S10 scanner flow).
       event.preventDefault();
+      setPendingIntent("add_another");
       const addAnother =
         addAnotherButtonRef.current ??
         form.querySelector<HTMLButtonElement>(
@@ -226,11 +267,12 @@ export function SupplierReceiptForm({
     });
     if (validation.values === null) {
       event.preventDefault();
+      setPendingIntent(null);
       setErrors(validation.errors);
       const first = Object.keys(validation.errors)[0] as
         | keyof ReceiptFieldErrors
         | undefined;
-      if (first) document.getElementById(fieldIds[first])?.focus();
+      if (first) document.getElementById(RECEIPT_FIELD_IDS[first])?.focus();
       return;
     }
     setErrors({});
@@ -252,9 +294,38 @@ export function SupplierReceiptForm({
       />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <input type="hidden" name="includeCost" value={canViewCost ? "1" : "0"} />
+      {RECEIPT_FILTER_PARAM_KEYS.map((name) => {
+        const value = filters[name]?.trim();
+        return value ? (
+          <input key={name} type="hidden" name={name} value={value} />
+        ) : null;
+      })}
+
+      {loadError ? (
+        <div className="banner banner-error" role="alert">
+          {loadError}{" "}
+          <Link className="inline-link" href={chooseAnotherHref}>
+            Retry loading locations
+          </Link>
+        </div>
+      ) : null}
+      {locations.length === 0 ? (
+        <div className="banner banner-warn" role="status">
+          No active stock locations are available. Add or activate a location
+          before recording a receipt.{" "}
+          <Link className="inline-link" href="/inventory/locations">
+            Manage stock locations
+          </Link>
+        </div>
+      ) : null}
 
       {state.error ? (
-        <div className="banner banner-error" role="alert">
+        <div
+          ref={stateErrorRef}
+          tabIndex={-1}
+          className="banner banner-error"
+          role="alert"
+        >
           {state.error}
           {state.existingReceiptId ? (
             <>
@@ -285,11 +356,12 @@ export function SupplierReceiptForm({
 
       <div className="receipt-form-grid">
         <div className="field">
-          <label htmlFor="receipt-location">Stock location</label>
+          <label htmlFor="receipt-location">Stock location (required)</label>
           <select
             id="receipt-location"
             name="locationId"
             required
+            disabled={prerequisitesBlocked}
             value={locationId}
             onChange={(event) => {
               setLocationId(event.target.value);
@@ -317,7 +389,7 @@ export function SupplierReceiptForm({
 
         <div className="field">
           <label htmlFor="receipt-quantity">
-            Quantity received ({material.unit})
+            Quantity received (required, {material.unit})
           </label>
           <input
             id="receipt-quantity"
@@ -341,7 +413,7 @@ export function SupplierReceiptForm({
         </div>
 
         <div className="field">
-          <label htmlFor="receipt-supplier">Supplier name</label>
+          <label htmlFor="receipt-supplier">Supplier name (required)</label>
           <input
             id="receipt-supplier"
             name="supplierName"
@@ -364,7 +436,9 @@ export function SupplierReceiptForm({
         </div>
 
         <div className="field">
-          <label htmlFor="receipt-grn">GRN reference</label>
+          <label htmlFor="receipt-grn">
+            GRN reference (one of GRN or invoice required)
+          </label>
           <input
             id="receipt-grn"
             name="grnReference"
@@ -375,9 +449,9 @@ export function SupplierReceiptForm({
               setErrors((prev) => ({ ...prev, grn_reference: undefined }));
             }}
             aria-invalid={Boolean(effectiveErrors.grn_reference)}
-            aria-describedby={
-              effectiveErrors.grn_reference ? "receipt-grn-error" : "receipt-ref-hint"
-            }
+            aria-describedby={`receipt-ref-hint${
+              effectiveErrors.grn_reference ? " receipt-grn-error" : ""
+            }`}
           />
           <FieldError
             id="receipt-grn-error"
@@ -386,7 +460,9 @@ export function SupplierReceiptForm({
         </div>
 
         <div className="field">
-          <label htmlFor="receipt-invoice">Invoice reference (optional)</label>
+          <label htmlFor="receipt-invoice">
+            Invoice reference (one of GRN or invoice required)
+          </label>
           <input
             id="receipt-invoice"
             name="invoiceReference"
@@ -397,12 +473,21 @@ export function SupplierReceiptForm({
               setErrors((prev) => ({ ...prev, invoice_reference: undefined }));
             }}
             aria-invalid={Boolean(effectiveErrors.invoice_reference)}
+            aria-describedby={`receipt-ref-hint${
+              effectiveErrors.invoice_reference ? " receipt-invoice-error" : ""
+            }`}
           />
           <FieldError
             id="receipt-invoice-error"
             message={effectiveErrors.invoice_reference}
           />
         </div>
+        <p
+          className="field-hint receipt-reference-hint"
+          id="receipt-ref-hint"
+        >
+          Enter a GRN or invoice reference — at least one is required.
+        </p>
 
         <div className="field">
           <label htmlFor="receipt-invoice-date">Invoice date (optional)</label>
@@ -416,6 +501,11 @@ export function SupplierReceiptForm({
               setErrors((prev) => ({ ...prev, invoice_date: undefined }));
             }}
             aria-invalid={Boolean(effectiveErrors.invoice_date)}
+            aria-describedby={
+              effectiveErrors.invoice_date
+                ? "receipt-invoice-date-error"
+                : undefined
+            }
           />
           <FieldError
             id="receipt-invoice-date-error"
@@ -434,14 +524,18 @@ export function SupplierReceiptForm({
               setGrnLineNo(event.target.value);
               setErrors((prev) => ({ ...prev, grn_line_no: undefined }));
             }}
+            aria-invalid={Boolean(effectiveErrors.grn_line_no)}
+            aria-describedby={`receipt-line-hint${
+              effectiveErrors.grn_line_no ? " receipt-line-no-error" : ""
+            }`}
           />
           <FieldError
             id="receipt-line-no-error"
             message={effectiveErrors.grn_line_no}
           />
-          <span className="field-hint" id="receipt-ref-hint">
-            Enter a GRN or invoice reference. Use a line no. only for multiple
-            lines on one GRN.
+          <span className="field-hint" id="receipt-line-hint">
+            Optional; use a line number when one GRN has multiple material
+            lines. Preserved by Save &amp; add another.
           </span>
         </div>
 
@@ -488,12 +582,17 @@ export function SupplierReceiptForm({
                 }));
               }}
               aria-invalid={Boolean(effectiveErrors.received_cost_price_minor)}
+              aria-describedby={`receipt-cost-hint${
+                effectiveErrors.received_cost_price_minor
+                  ? " receipt-cost-error"
+                  : ""
+              }`}
             />
             <FieldError
               id="receipt-cost-error"
               message={effectiveErrors.received_cost_price_minor}
             />
-            <span className="field-hint">
+            <span className="field-hint" id="receipt-cost-hint">
               Leave blank to snapshot the material standard cost for valuation.
             </span>
           </div>
@@ -521,6 +620,10 @@ export function SupplierReceiptForm({
             setReason(event.target.value);
             setErrors((prev) => ({ ...prev, reason: undefined }));
           }}
+          aria-invalid={Boolean(effectiveErrors.reason)}
+          aria-describedby={
+            effectiveErrors.reason ? "receipt-note-error" : undefined
+          }
         />
         <FieldError id="receipt-note-error" message={effectiveErrors.reason} />
       </div>
@@ -550,9 +653,19 @@ export function SupplierReceiptForm({
           </p>
         )}
         <p className="field-hint">
-          Supplier receipts post immediately as{" "}
-          <strong>received</strong> movements and never need a customer
-          release.
+          Posts to stock immediately — no approval or sales order is needed.
+        </p>
+      </div>
+
+      <div className="callout callout-warn" role="note">
+        <strong>Saving posts an approved receipt immediately.</strong>
+        <p>
+          Posted receipts cannot be edited or deleted. If a mistake is found
+          after saving, record a stock adjustment from the receipt detail; a
+          different inventory approver must approve it.{" "}
+          <Link className="inline-link" href={preSaveCorrectionHref}>
+            Record correction as adjustment
+          </Link>
         </p>
       </div>
 
@@ -560,14 +673,22 @@ export function SupplierReceiptForm({
         <PendingButton
           value="save"
           label="Save receipt"
+          pendingLabel="Saving…"
+          pendingIntent={pendingIntent}
+          disabled={prerequisitesBlocked}
           className="btn btn-primary"
           buttonRef={saveButtonRef}
+          onClick={() => setPendingIntent("save")}
         />
         <PendingButton
           value="add_another"
           label="Save & add another"
+          pendingLabel="Saving & adding another…"
+          pendingIntent={pendingIntent}
+          disabled={prerequisitesBlocked}
           className="btn"
           buttonRef={addAnotherButtonRef}
+          onClick={() => setPendingIntent("add_another")}
         />
       </div>
       <p className="field-hint">

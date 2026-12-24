@@ -19,10 +19,12 @@ export async function decideTicketAction(formData: FormData) {
     redirect("/tickets?error=The%20decision%20was%20not%20valid.");
   }
   const { decision, comment } = parsed.data;
-  if (decision === "return" && !comment) {
-    redirect(
-      `/tickets/${ticketId}?error=${encodeURIComponent("Add a note explaining what needs correction.")}`,
-    );
+  if ((decision === "return" || decision === "reject") && !comment) {
+    const message =
+      decision === "return"
+        ? "Add a note explaining what needs correction."
+        : "Add a note explaining why the ticket is rejected.";
+    redirect(`/tickets/${ticketId}?error=${encodeURIComponent(message)}`);
   }
 
   try {

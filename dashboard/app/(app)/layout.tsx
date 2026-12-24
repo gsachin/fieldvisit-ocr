@@ -75,15 +75,22 @@ export default async function AppLayout({
   const unreadCount =
     unreadSummary?.unread_count ?? unreadSummary?.count ?? null;
   return (
-    <div className="shell">
-      <Sidebar
-        session={session}
-        pendingCount={pendingCount}
-        queuePendingCount={queuePendingCount}
-        equipmentPendingCount={equipmentPendingCount}
-        unreadCount={unreadCount}
-      />
-      <main className="workspace">{children}</main>
-    </div>
+    <>
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
+      <div className="shell">
+        <Sidebar
+          session={session}
+          pendingCount={pendingCount}
+          queuePendingCount={queuePendingCount}
+          equipmentPendingCount={equipmentPendingCount}
+          unreadCount={unreadCount}
+        />
+        <main id="main-content" tabIndex={-1} className="workspace">
+          {children}
+        </main>
+      </div>
+    </>
   );
 }

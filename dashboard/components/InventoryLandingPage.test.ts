@@ -3,6 +3,12 @@
  * G07 / IU-003: inventory landing page tracks each fetch separately, shows
  * explicit error/retry states and never renders a misleading empty state or
  * stock-entry actions when the underlying fetch failed.
+ * G07 / IU-001: compact first-screen priority summary combines pending
+ * approvals (server count/oldest age) and the below-minimum count ahead of the
+ * detail panels, with honest unavailable hints.
+ * G07 / IU-002: plain-language stock metric definitions (Available, Proposed,
+ * Held, Reorder, status overlap and no-minimum semantics) are rendered beside
+ * the stock metrics and match the backend/DEC-03 formulas.
  */
 
 import { act, type ReactElement } from "react";
@@ -379,5 +385,272 @@ describe("Inventory ledger timezone display regression test", () => {
     );
     expect(timestamp).not.toBeNull();
     expect(timestamp?.getAttribute("title")).toContain("UTC:");
+  });
+});
+
+describe("Inventory first-screen priority summary (IU-001)", () => {
+  it("combines pending approvals and below-minimum counts ahead of the detail panels", async () => {
+    await renderInventory({
+      data: {
+        summary: {
+          pending_count: 7,
+          oldest_age_minutes: 195,
+          override_pending_count: 2,
+          no_approver_pending_count: 1,
+        },
+        stockCounts: {
+          below_minimum: 2,
+          out_of_stock: 1,
+          low_stock: 3,
+          in_stock: 10,
+          no_minimum_set: 4,
+          reorder_total: 12,
+        },
+      },
+    });
+
+    const summaryRegion = container.querySelector(
+      ".inventory-priority-summary",
+    ) as HTMLElement;
+    expect(summaryRegion).not.toBeNull();
+    expect(summaryRegion.getAttribute("aria-label")).toBe(
+      "Inventory priority summary",
+    );
+    const cards = Array.from(
+      summaryRegion.querySelectorAll<HTMLAnchorElement>(
+        "a.priority-summary-card",
+      ),
+    );
+    expect(cards).toHaveLength(2);
+    const pendingCard = cards.find((card) =>
+      card.textContent?.includes("Pending approvals"),
+    );
+    expect(pendingCard?.getAttribute("href")).toBe("#pending-approvals");
+    expect(pendingCard?.textContent).toContain("7");
+    expect(pendingCard?.textContent).toContain("Oldest 3h 15m");
+    expect(pendingCard?.getAttribute("aria-label")).toContain(
+      "Pending approvals: 7",
+    );
+    const lowCard = cards.find((card) =>
+      card.textContent?.includes("Below minimum"),
+    );
+    expect(lowCard?.getAttribute("href")).toBe("/inventory?stock_status=low");
+    expect(lowCard?.textContent).toContain("3");
+    expect(lowCard?.textContent).toContain("Out of stock or below threshold");
+    expect(summaryRegion.textContent).not.toContain("No minimum set");
+
+    const pendingPanel = container.querySelector("#pending-approvals");
+    const stockPanel = container.querySelector("#stock-on-hand");
+    expect(
+      summaryRegion.compareDocumentPosition(pendingPanel as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      summaryRegion.compareDocumentPosition(stockPanel as Node) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(headerCta()?.textContent?.trim()).toBe("Record stock movement");
+    expect(headerCta()?.className).toContain("btn-primary");
+  });
+
+  it("marks the below-minimum summary active when the needs-replenishment filter is applied", async () => {
+    await renderInventory({
+      searchParams: { stock_status: "low" },
+      data: {
+        stockCounts: {
+          below_minimum: 1,
+          out_of_stock: 1,
+          low_stock: 2,
+          in_stock: 0,
+          no_minimum_set: 0,
+          reorder_total: 0,
+        },
+      },
+    });
+
+    const lowCard = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(
+        ".inventory-priority-summary a.priority-summary-card",
+      ),
+    ).find((card) => card.textContent?.includes("Below minimum"));
+    expect(lowCard?.getAttribute("aria-current")).toBe("true");
+    expect(lowCard?.className).toContain("priority-summary-card-active");
+    expect(lowCard?.getAttribute("href")).toBe("/inventory?stock_status=low");
+  });
+
+  it("shows honest unavailable hints when summary fetches fail", async () => {
+    await renderInventory({ fail: ["summary", "stockCounts"] });
+
+    const cards = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(
+        ".inventory-priority-summary a.priority-summary-card",
+      ),
+    );
+    const pendingCard = cards.find((card) =>
+      card.textContent?.includes("Pending approvals"),
+    );
+    const lowCard = cards.find((card) =>
+      card.textContent?.includes("Below minimum"),
+    );
+    expect(pendingCard?.textContent).toContain(
+      "Loaded rows only — server count unavailable",
+    );
+    expect(pendingCard?.textContent).toContain("0");
+    expect(lowCard?.textContent).toContain("—");
+    expect(lowCard?.textContent).toContain("Low-stock summary unavailable");
+  });
+});
+
+describe("Inventory stock metric definitions (IU-002)", () => {
+  it("renders accessible plain-language definitions beside the stock summaries", async () => {
+    await renderInventory();
+
+    const help = container.querySelector("#stock-metric-help") as HTMLElement;
+    expect(help).not.toBeNull();
+    expect(help.getAttribute("role")).toBe("note");
+    expect(help.getAttribute("aria-labelledby")).toBe(
+      "stock-metric-help-title",
+    );
+    expect(container.querySelector("#stock-metric-help-title")?.textContent).toBe(
+      "How to read stock metrics",
+    );
+    const stockPanel = container.querySelector(
+      "#stock-on-hand",
+    ) as HTMLElement;
+    expect(stockPanel.querySelector("#stock-metric-help")).not.toBeNull();
+
+    const terms = Array.from(help.querySelectorAll("dt")).map((dt) =>
+      dt.textContent?.trim(),
+    );
+    expect(terms).toEqual([
+      "On hand",
+      "Available",
+      "Proposed",
+      "Held",
+      "Reorder / Reorder total",
+      "Below minimum count",
+      "Out of stock",
+      "Below threshold only",
+      "In stock",
+      "No minimum set",
+    ]);
+    const definitions = Object.fromEntries(
+      Array.from(help.querySelectorAll("dl > div")).map((row) => [
+        row.querySelector("dt")?.textContent?.trim() ?? "",
+        row
+          .querySelector("dd")
+          ?.textContent?.replace(/\s+/g, " ")
+          .trim() ?? "",
+      ]),
+    );
+    expect(definitions.Available).toContain(
+      "On hand minus pending outgoing movements (Proposed) and active holds (Held), never below zero.",
+    );
+    expect(definitions.Available).toContain(
+      "Pending incoming is not counted until it is approved.",
+    );
+    expect(definitions.Proposed).toContain(
+      "Pending outgoing quantity awaiting approval — already deducted from Available.",
+    );
+    expect(definitions.Proposed).toContain(
+      "Incoming pending is shown beside Available / Min and does not increase Available.",
+    );
+    expect(definitions.Held).toContain(
+      "Quantity reserved by active holds — reduces Available but not On hand.",
+    );
+    expect(definitions["Reorder / Reorder total"]).toContain(
+      "minimum minus Available, never below zero",
+    );
+    expect(definitions["Reorder / Reorder total"]).toContain(
+      "rows with no minimum set contribute zero",
+    );
+    expect(definitions["Below minimum count"]).toContain(
+      "includes both Out of stock and Below threshold only rows",
+    );
+    expect(definitions["Below minimum count"]).toContain(
+      "overlaps the Out of stock count",
+    );
+    expect(definitions["No minimum set"]).toContain(
+      "No effective threshold is configured here",
+    );
+    expect(definitions["No minimum set"]).toContain(
+      "this status is not a stockout indicator",
+    );
+
+    const summaryCards = Array.from(
+      container.querySelectorAll<HTMLElement>(".stock-summary .stock-summary-card"),
+    );
+    const lowCard = summaryCards.find((card) =>
+      card.textContent?.includes("Below minimum"),
+    );
+    expect(lowCard?.getAttribute("aria-label")).toContain(
+      "out of stock or below minimum",
+    );
+    expect(lowCard?.textContent).toContain(
+      "Out of stock or below threshold · show rows",
+    );
+    const reorderCard = summaryCards.find((card) =>
+      card.textContent?.includes("Reorder total"),
+    );
+    expect(reorderCard?.textContent).toContain("Sum of per-location shortfall");
+    const noMinCard = summaryCards.find((card) =>
+      card.textContent?.includes("No minimum set"),
+    );
+    expect(noMinCard?.textContent).toContain(
+      "No threshold configured — not a stockout indicator",
+    );
+  });
+
+  it("keeps the definitions aligned with the rendered row formulas", async () => {
+    await renderInventory({
+      data: {
+        stock: {
+          items: [
+            {
+              ...stockRow,
+              on_hand: 5,
+              proposed: 2,
+              held: 1,
+              available: 2,
+              minimum_level: 5,
+              effective_minimum: 5,
+              reorder_quantity: 3,
+              incoming_pending: 4,
+              stock_status: "below_minimum",
+            },
+          ],
+          view: null,
+          next_cursor: null,
+          projection_status: "in_sync",
+          projection_checked_at: null,
+        },
+        stockCounts: {
+          below_minimum: 1,
+          out_of_stock: 0,
+          low_stock: 1,
+          in_stock: 0,
+          no_minimum_set: 0,
+          reorder_total: 3,
+        },
+      },
+    });
+
+    const help = container.querySelector("#stock-metric-help");
+    const ledger = container.querySelector(".stock-ledger");
+    expect(help).not.toBeNull();
+    expect(ledger).not.toBeNull();
+    expect(
+      help!.compareDocumentPosition(ledger!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const row = ledger?.querySelector(".ledger-row") as HTMLElement;
+    const cells = Array.from(row.children).map((cell) =>
+      cell.textContent?.replace(/\s+/g, " ").trim(),
+    );
+    expect(cells[2]).toBe("5 pcs");
+    expect(cells[3]).toContain("2 / 5 pcs");
+    expect(cells[3]).toContain("Incoming pending 4");
+    expect(cells[4]).toBe("2");
+    expect(cells[5]).toBe("1");
+    expect(cells[6]).toBe("Reorder 3");
   });
 });

@@ -15,6 +15,16 @@ export const REFERENCE_MAX = 80;
 export const GRN_LINE_MAX = 40;
 export const RECEIPT_NOTE_MAX = 500;
 
+/** MDA-162/MDA-186: recorded-list filter params preserved across the new-receipt flow. */
+export const RECEIPT_FILTER_PARAM_KEYS = [
+  "filter_supplier",
+  "filter_material_id",
+  "filter_q",
+  "filter_location_id",
+  "filter_from",
+  "filter_to",
+] as const;
+
 export interface ReceiptFieldErrors {
   material_id?: string;
   location_id?: string;
@@ -153,6 +163,34 @@ export interface ReceiptErrorResult {
   message: string;
   code: string;
   existingReceiptId: string | null;
+  fieldErrors: ReceiptFieldErrors;
+}
+
+const RECEIPT_FIELD_KEYS: (keyof ReceiptFieldErrors)[] = [
+  "material_id",
+  "location_id",
+  "quantity",
+  "supplier_name",
+  "grn_reference",
+  "invoice_reference",
+  "invoice_date",
+  "grn_line_no",
+  "part_serial",
+  "reason",
+  "received_cost_price_minor",
+];
+
+function receiptFieldErrors(
+  fields?: { field: string; message: string }[],
+): ReceiptFieldErrors {
+  const errors: ReceiptFieldErrors = {};
+  for (const field of fields ?? []) {
+    const key = field.field as keyof ReceiptFieldErrors;
+    const message = (field.message ?? "").trim().replace(/^Value error,\s*/i, "");
+    if (!RECEIPT_FIELD_KEYS.includes(key) || !message || errors[key]) continue;
+    errors[key] = message;
+  }
+  return errors;
 }
 
 export function receiptErrorMapping({
@@ -165,7 +203,11 @@ export function receiptErrorMapping({
   fields?: { field: string; message: string }[];
 }): ReceiptErrorResult {
   const normalized = code ?? "UNKNOWN";
+  const fieldErrors = receiptFieldErrors(fields);
   const fieldMessage = fields?.[0]?.message?.replace(/^Value error,\s*/i, "");
+  const existingReceiptId =
+    fields?.find((field) => field.field === "existing_receipt_id")?.message ??
+    null;
   switch (normalized) {
     case "RECEIPT_DUPLICATE":
       return {
@@ -173,9 +215,8 @@ export function receiptErrorMapping({
           message ??
           "A supplier receipt with this supplier/GRN reference already exists for this material.",
         code: normalized,
-        existingReceiptId:
-          fields?.find((field) => field.field === "existing_receipt_id")
-            ?.message ?? null,
+        existingReceiptId,
+        fieldErrors,
       };
     case "SERIAL_ALREADY_RECEIVED":
       return {
@@ -183,7 +224,8 @@ export function receiptErrorMapping({
           message ??
           "That serial number has already been received. Use another serial or view the existing receipt.",
         code: normalized,
-        existingReceiptId: null,
+        existingReceiptId,
+        fieldErrors,
       };
     case "COMMERCIAL_FIELD_FORBIDDEN":
       return {
@@ -191,6 +233,7 @@ export function receiptErrorMapping({
           "Only master-data or system admins can enter a received cost price.",
         code: normalized,
         existingReceiptId: null,
+        fieldErrors: {},
       };
     case "LOCATION_INACTIVE":
       return {
@@ -198,12 +241,14 @@ export function receiptErrorMapping({
           "That stock location is inactive. Choose an active location.",
         code: normalized,
         existingReceiptId: null,
+        fieldErrors: {},
       };
     case "LOCATION_UNKNOWN":
       return {
         message: "That stock location was not found. Choose a location from the list.",
         code: normalized,
         existingReceiptId: null,
+        fieldErrors: {},
       };
     case "VALIDATION_FAILED":
       return {
@@ -213,6 +258,7 @@ export function receiptErrorMapping({
           "Check the receipt fields and submit again.",
         code: normalized,
         existingReceiptId: null,
+        fieldErrors,
       };
     case "FORBIDDEN":
       return {
@@ -220,6 +266,7 @@ export function receiptErrorMapping({
           "Your role cannot record supplier receipts. Ask an inventory user or system admin.",
         code: normalized,
         existingReceiptId: null,
+        fieldErrors: {},
       };
     case "SESSION_INVALID":
     case "ACTOR_REQUIRED":
@@ -229,12 +276,14 @@ export function receiptErrorMapping({
           "Your session has expired or could not be verified. Sign in again to continue.",
         code: normalized,
         existingReceiptId: null,
+        fieldErrors: {},
       };
     default:
       return {
         message: message ?? "The supplier receipt could not be recorded.",
         code: normalized,
-        existingReceiptId: null,
+        existingReceiptId,
+        fieldErrors,
       };
   }
 }
@@ -262,12 +311,15 @@ export interface ReceiptDraft {
   invoiceDate?: string | null;
   grnLineNo?: string | null;
   locationId?: string | null;
+  /** MDA-162/MDA-186: recorded-list filters preserved through the picker. */
+  filters?: Record<string, string>;
 }
 
 /**
  * Query for the receipt picker preserving typed header values. The
  * "Choose another material" link builds this from live form state so
- * supplier/GRN/invoice/date/line/location survive the picker round-trip.
+ * supplier/GRN/invoice/date/line/location (and recorded-list filters) survive
+ * the picker round-trip.
  */
 export function buildReceiptDraftQuery(draft: ReceiptDraft): string {
   const params = new URLSearchParams();
@@ -286,6 +338,11 @@ export function buildReceiptDraftQuery(draft: ReceiptDraft): string {
   }
   if (draft.locationId && draft.locationId.trim()) {
     params.set("location_id", draft.locationId);
+  }
+  const filters = draft.filters ?? {};
+  for (const key of RECEIPT_FILTER_PARAM_KEYS) {
+    const value = filters[key]?.trim();
+    if (value) params.set(key, value);
   }
   return params.toString();
 }

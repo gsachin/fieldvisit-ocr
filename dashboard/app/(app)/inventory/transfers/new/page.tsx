@@ -20,19 +20,24 @@ export default async function NewTransferPage() {
   const canTransfer = hasRole(session, TRANSFER_ROLES);
 
   let locationsError: string | null = null;
+  let noActiveLocations = false;
   let locations: StockLocationList["items"] = [];
-  try {
-    const locationRes = await apiGet<StockLocationList>(
-      "/v1/stock-locations",
-      session.phone,
-    );
-    locations = locationRes.items.filter((location) => location.active);
-  } catch {
-    locationsError =
-      "Stock locations could not load. Check your connection and try again.";
-  }
-  if (locations.length === 0 && !locationsError) {
-    locationsError = "No active stock locations are available.";
+  // IU-043: roles that cannot dispatch never trigger reference-data loads.
+  if (canTransfer) {
+    try {
+      const locationRes = await apiGet<StockLocationList>(
+        "/v1/stock-locations",
+        session.phone,
+      );
+      locations = locationRes.items.filter((location) => location.active);
+    } catch {
+      locationsError =
+        "Stock locations could not load. Check your connection and try again.";
+    }
+    if (locations.length === 0 && !locationsError) {
+      noActiveLocations = true;
+      locationsError = "No active stock locations are available.";
+    }
   }
   return (
     <>
@@ -42,18 +47,22 @@ export default async function NewTransferPage() {
         <span>New transfer</span>
       </div>
       <PageHeader
-        title="New stock transfer"
-        subtitle="Move stock between active stores, vans and engineer kits. Dispatch reduces the source immediately and records the quantity in transit until it is received or cancelled."
-        meta={
-          <Link className="inline-link" href="/inventory/transfers">
-            All transfers
-          </Link>
+        title={canTransfer ? "New stock transfer" : "Transfer dispatch restricted"}
+        subtitle={
+          canTransfer
+            ? "Move stock between active stores, vans and engineer kits. Dispatch reduces the source immediately and records the quantity in transit until it is received or cancelled."
+            : "Only inventory users or system admins can dispatch, receive or cancel stock transfers. Use the transfers list to review existing records."
         }
       />
 
       {locationsError ? (
         <div className="banner banner-error" role="alert">
-          {locationsError}
+          <p>{locationsError}</p>
+          {noActiveLocations ? (
+            <Link className="btn" href="/inventory/locations">
+              Add or activate a stock location
+            </Link>
+          ) : null}
         </div>
       ) : null}
 
@@ -65,9 +74,9 @@ export default async function NewTransferPage() {
             cancel stock transfers.
           </p>
         </div>
-      ) : (
+      ) : locationsError ? null : (
         <Panel
-          title="Transfer lines"
+          title="Transfer details"
           aside={<span className="panel-aside">Source → destination → lines</span>}
         >
           <TransferWizard

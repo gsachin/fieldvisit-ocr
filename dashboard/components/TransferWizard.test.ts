@@ -428,6 +428,10 @@ describe("G04 transfer wizard preview and blocking", () => {
     expect(summary).toContain("FIL-01 · CT Filter · 2 pcs · new");
     expect(summary).toContain("BOX-02 · Kit box · 1 box · new");
     expect(summary).toContain("Totals by unit: 1 box · 2 pcs");
+    expect(summary).toContain("Source LOC-SRC: new 50 → 48 pcs after dispatch");
+    expect(summary).toContain(
+      "destination LOC-DST: 3 → 5 pcs after receipt",
+    );
     expect(buttonByText("Dispatch transfer").disabled).toBe(false);
   });
 });
@@ -603,6 +607,10 @@ describe("G04 transfer wizard validation, state and errors", () => {
     await clickNoFlush("Dispatch transfer");
     const dialog = element<HTMLDialogElement>("dialog.confirm-dialog");
     expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.textContent).toContain(
+      "LOC-SRC: new 50 → 49 pcs after dispatch",
+    );
+    expect(dialog.textContent).toContain("LOC-DST: 3 → 4 pcs after receipt");
     const confirm = buttonByText("Confirm dispatch");
     expect(confirm.disabled).toBe(false);
 
@@ -722,5 +730,250 @@ describe("G04 transfer wizard validation, state and errors", () => {
       "Only 0 pcs of FIL-01 is available at LOC-SRC.",
     );
     expect(container.querySelector('[aria-label="Suggested fixes"]')).toBeNull();
+  });
+});
+
+describe("G04 transfer wizard focus order and numeric scan (IU-014)", () => {
+  it("focuses the Source location first and keeps Source -> Destination -> material search in DOM order", async () => {
+    await render();
+    const source = element<HTMLSelectElement>("#transfer-source");
+    const destination = element<HTMLSelectElement>("#transfer-destination");
+    const search = element<HTMLInputElement>("#transfer-material-search");
+
+    expect(document.activeElement).toBe(source);
+    expect(source.hasAttribute("autofocus")).toBe(false);
+    expect(search.hasAttribute("autofocus")).toBe(false);
+    expect(
+      source.compareDocumentPosition(destination) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      destination.compareDocumentPosition(search) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const focusable = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        "select, input, textarea, button",
+      ),
+    ).filter((item) => !(item as HTMLButtonElement).disabled);
+    expect(focusable[0]).toBe(source);
+    expect(focusable[1]).toBe(destination);
+    expect(focusable[2]).toBe(search);
+  });
+
+  it("resolves numeric query 104 by exact barcode/part number beyond 200 results instead of the first array item", async () => {
+    const sample = material("mat-104", "SAMPLE-104", "Opening sample", "pcs", {
+      barcode: "104",
+      part_number: "104",
+    });
+    actionMocks.searchTransferMaterialsAction.mockImplementationOnce(
+      async () => ({
+        items: [
+          ...Array.from({ length: 200 }, (_, index) =>
+            material(
+              `other-${index}`,
+              `OTH-${String(index).padStart(3, "0")}`,
+              `Other picker item ${index}`,
+              "pcs",
+            ),
+          ),
+          sample,
+        ],
+        error: null,
+        code: null,
+      }),
+    );
+    actionMocks.loadTransferMaterialAvailabilityAction.mockResolvedValueOnce({
+      items: [
+        availabilityRow("mat-104", "loc-src", "LOC-SRC", "pcs", {
+          onHand: 5,
+          available: 5,
+          newQuantity: 5,
+        }),
+      ],
+      error: null,
+      code: null,
+    });
+
+    await render();
+    await setupLocations();
+    await type("#transfer-material-search", "104");
+    await pressEnter("#transfer-material-search");
+
+    expect(actionMocks.searchTransferMaterialsAction).toHaveBeenCalledWith(
+      "104",
+    );
+    expect(actionMocks.loadTransferMaterialAvailabilityAction).toHaveBeenCalledWith(
+      "mat-104",
+    );
+    expect(container.textContent).toContain("SAMPLE-104 · Opening sample");
+    expect(container.textContent).toContain(
+      "Source LOC-SRC: new stock 5 pcs",
+    );
+  });
+});
+
+describe("G04 transfer wizard validation accessibility (IU-016)", () => {
+  it("associates local inline errors with source, destination, reason and line quantity controls", async () => {
+    await render();
+    const form = element<HTMLFormElement>("form.transfer-wizard-form");
+    expect(form.noValidate).toBe(true);
+    for (const selector of [
+      "#transfer-source",
+      "#transfer-destination",
+      "#transfer-reason",
+    ]) {
+      const control = element<HTMLElement>(selector);
+      expect(control.hasAttribute("required")).toBe(false);
+      expect(control.hasAttribute("minlength")).toBe(false);
+    }
+
+    await click("Dispatch transfer");
+    const source = element<HTMLSelectElement>("#transfer-source");
+    const destination = element<HTMLSelectElement>("#transfer-destination");
+    const reason = element<HTMLTextAreaElement>("#transfer-reason");
+    expect(source.getAttribute("aria-invalid")).toBe("true");
+    expect(source.getAttribute("aria-describedby")).toBe(
+      "transfer-source-error",
+    );
+    expect(element("#transfer-source-error").textContent).toContain(
+      "Choose an active source location.",
+    );
+    expect(destination.getAttribute("aria-invalid")).toBe("true");
+    expect(destination.getAttribute("aria-describedby")).toBe(
+      "transfer-destination-error",
+    );
+    expect(reason.getAttribute("aria-invalid")).toBe("true");
+    expect(reason.getAttribute("aria-describedby")).toBe(
+      "transfer-reason-hint transfer-reason-error",
+    );
+    expect(element("#transfer-reason-hint").textContent).toContain(
+      "Internal stock transfer — no customer approval or release is needed.",
+    );
+    expect(element("#transfer-reason-error").textContent).toContain(
+      "Reason must be at least 10 characters.",
+    );
+    expect(
+      element("#transfer-material-search").getAttribute("aria-describedby"),
+    ).toBe("transfer-material-search-hint");
+    expect(element("#transfer-material-search-hint").textContent).toContain(
+      "Any active material can be found through server search.",
+    );
+    expect(
+      element(".transfer-error-summary").textContent,
+    ).toContain("Reason must be at least 10 characters.");
+
+    await setupLocations();
+    await addByScan("FIL-01");
+    await type("#transfer-line-0-qty", "0");
+    await type("#transfer-reason", "Replenish van stock for the week");
+    await click("Dispatch transfer");
+    const qty = element<HTMLInputElement>("#transfer-line-0-qty");
+    expect(qty.getAttribute("aria-invalid")).toBe("true");
+    expect(qty.getAttribute("aria-describedby")).toBe(
+      "transfer-line-0-qty-error",
+    );
+    expect(element("#transfer-line-0-qty-error").textContent).toContain(
+      "greater than 0",
+    );
+  });
+
+  it("renders server-returned field errors inline beside their controls with aria associations and a summary", async () => {
+    actionMocks.dispatchTransferAction.mockResolvedValueOnce({
+      error: "Check the highlighted fields.",
+      code: "VALIDATION_FAILED",
+      errors: {
+        "lines.0.quantity": "Reduce this line to 1 pcs.",
+        reason: "Add more detail to the reason.",
+      },
+      allowedActions: [],
+    });
+    await render();
+    await setupLocationsAndLine();
+    await type("#transfer-reason", "Replenish van stock for the week");
+    await clickNoFlush("Dispatch transfer");
+    await act(async () => {
+      buttonByText("Confirm dispatch").click();
+    });
+    await flush();
+
+    const qty = element<HTMLInputElement>("#transfer-line-0-qty");
+    expect(qty.getAttribute("aria-invalid")).toBe("true");
+    expect(qty.getAttribute("aria-describedby")).toBe(
+      "transfer-line-0-qty-error",
+    );
+    expect(element("#transfer-line-0-qty-error").textContent).toContain(
+      "Reduce this line to 1 pcs.",
+    );
+    const reason = element<HTMLTextAreaElement>("#transfer-reason");
+    expect(reason.getAttribute("aria-invalid")).toBe("true");
+    expect(reason.getAttribute("aria-describedby")).toBe(
+      "transfer-reason-hint transfer-reason-error",
+    );
+    expect(element("#transfer-reason-error").textContent).toContain(
+      "Add more detail to the reason.",
+    );
+    const summary = element<HTMLElement>(".transfer-error-summary");
+    expect(summary.textContent).toContain("Reduce this line to 1 pcs.");
+    expect(summary.textContent).toContain("Add more detail to the reason.");
+  });
+
+  it("gives Remove line unique accessible names and exposes the per-line preview as a polite live region", async () => {
+    await render();
+    await setupLocations();
+    await addByScan("FIL-01");
+    await addByScan("BOX-02");
+
+    const removeButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(
+        ".transfer-line-grid .transfer-remove-line",
+      ),
+    );
+    expect(removeButtons.map((button) => button.textContent?.trim())).toEqual([
+      "Remove line",
+      "Remove line",
+    ]);
+    expect(removeButtons.map((button) => button.getAttribute("aria-label"))).toEqual(
+      ["Remove line 1: FIL-01", "Remove line 2: BOX-02"],
+    );
+
+    const preview = container.querySelector(
+      ".transfer-line-preview .field-hint[aria-live='polite']",
+    );
+    expect(preview).not.toBeNull();
+    expect(preview?.getAttribute("aria-atomic")).toBe("true");
+    expect(preview?.textContent).toContain("Source LOC-SRC: new stock 50 pcs");
+    expect(preview?.textContent).toContain(
+      "Destination LOC-DST: on hand 3 pcs → after receipt 4 pcs",
+    );
+  });
+
+  it("shows the three transfer steps, required markers and irreversibility guidance in summary and confirm dialog", async () => {
+    await render();
+    await setupLocationsAndLine();
+    const steps = Array.from(
+      container.querySelectorAll(".transfer-steps li"),
+    ).map((item) => item.textContent?.trim());
+    expect(steps).toEqual([
+      "1. Source & destination",
+      "2. Transfer lines",
+      "3. Reason & dispatch",
+    ]);
+    expect(container.textContent).toContain("Source location (required)");
+    expect(container.textContent).toContain("Destination location (required)");
+    expect(container.textContent).toContain("Quantity (required)");
+    expect(container.textContent).toContain("Condition (required)");
+    expect(container.textContent).toContain("Internal stock transfer — no customer approval or release is needed.");
+    expect(container.textContent).toContain("cannot be undone");
+    expect(container.textContent).toContain(
+      "cancelled before receipt (a cancellation reason is required)",
+    );
+
+    await type("#transfer-reason", "Replenish van stock for the week");
+    await click("Dispatch transfer");
+    const dialog = container.querySelector("dialog.confirm-dialog");
+    expect(dialog?.getAttribute("open")).toBe("");
+    expect(dialog?.textContent).toContain("cannot be undone");
+    expect(dialog?.textContent).toContain("cancelled before receipt");
   });
 });

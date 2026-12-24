@@ -12,55 +12,148 @@ import {
   requireRole,
 } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
-import { formatUnitQuantities } from "@/lib/transfers";
-import type { StockTransfer, StockTransferList } from "@/domain/types";
+import { formatUnitQuantities, transferQueryError } from "@/lib/transfers";
+import {
+  TRANSFER_STATUS_OPTIONS,
+  buildTransferListHref,
+  buildTransferListQuery,
+  hasTransferListFilters,
+  locationFilterOptions,
+  materialFilterOptions,
+  parseTransferListParams,
+  transferListLoadError,
+} from "@/lib/transfers-list";
+import type {
+  MaterialMaster,
+  MaterialMasterList,
+  StockLocation,
+  StockLocationList,
+  StockTransfer,
+  StockTransferList,
+} from "@/domain/types";
 
 export const dynamic = "force-dynamic";
-
-const STATUS_OPTIONS = [
-  { value: "dispatched", label: "Dispatched / in transit" },
-  { value: "received", label: "Received" },
-  { value: "cancelled", label: "Cancelled" },
-];
 
 export default async function TransfersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; cursor?: string; error?: string }>;
+  searchParams: Promise<{
+    status?: string | string[];
+    source_location_id?: string | string[];
+    destination_location_id?: string | string[];
+    material_id?: string | string[];
+    cursor?: string | string[];
+    error_code?: string;
+    error?: string;
+  }>;
 }) {
   const session = await requireRole(INVENTORY_ROLES);
   const canTransfer = hasRole(session, TRANSFER_ROLES);
   const params = await searchParams;
-  const status = STATUS_OPTIONS.some((option) => option.value === params.status)
-    ? (params.status as string)
-    : "";
-  const query = new URLSearchParams({ limit: "50" });
-  if (status) query.set("status", status);
-  if (params.cursor) query.set("cursor", params.cursor);
+  const queryError = transferQueryError(params.error_code);
+  const { filters, issues } = parseTransferListParams({
+    status: params.status,
+    source_location_id: params.source_location_id,
+    destination_location_id: params.destination_location_id,
+    material_id: params.material_id,
+    cursor: params.cursor,
+  });
+  const hasFilters = hasTransferListFilters(filters);
+  const query = buildTransferListQuery(filters);
 
   let transfers: StockTransfer[] = [];
   let nextCursor: string | null = null;
   let loadError: string | null = null;
+  let locations: StockLocation[] = [];
+  let materials: MaterialMaster[] = [];
+  let materialTotalCount: number | null = null;
+  let optionsError: string | null = null;
+
+  const listPromise = apiGet<StockTransferList>(
+    `/v1/inventory/transfers?${query}`,
+    session.phone,
+  );
+  const locationPromise = apiGet<StockLocationList>(
+    "/v1/stock-locations?include_inactive=true",
+    session.phone,
+  ).catch(() => null);
+  const materialPromise = apiGet<MaterialMasterList>(
+    "/v1/materials?limit=200&include_inactive=true",
+    session.phone,
+  ).catch(() => null);
+
   try {
-    const response = await apiGet<StockTransferList>(
-      `/v1/inventory/transfers?${query.toString()}`,
-      session.phone,
-    );
+    const response = await listPromise;
     transfers = response.items;
     nextCursor = response.next_cursor;
   } catch (err) {
-    loadError =
-      err instanceof Error ? err.message : "Stock transfers could not load.";
+    loadError = transferListLoadError(err);
   }
-  const nextQuery = new URLSearchParams();
-  if (status) nextQuery.set("status", status);
-  if (nextCursor) nextQuery.set("cursor", nextCursor);
+
+  const [locationResponse, materialResponse] = await Promise.all([
+    locationPromise,
+    materialPromise,
+  ]);
+  if (locationResponse) {
+    locations = locationResponse.items;
+  }
+  if (materialResponse) {
+    materials = materialResponse.items;
+    materialTotalCount = materialResponse.total_count ?? null;
+  }
+  if (!locationResponse || !materialResponse) {
+    optionsError =
+      "Some location or material filter options could not load. You can still filter by status or use the filters already in the URL.";
+  }
+  const locationOptions = locationFilterOptions(
+    locations,
+    filters.sourceLocationId,
+  );
+  const materialOptions = materialFilterOptions(materials, filters.materialId);
+  const materialOptionsTruncated =
+    materialTotalCount !== null && materialTotalCount > materials.length;
+  const recoveryHref = buildTransferListHref({ ...filters, cursor: "" });
+  const recoveryLabel = issues.some((issue) => issue.field === "cursor")
+    ? "Start from the first page"
+    : hasFilters
+      ? "Show transfers with valid filters"
+      : "Show all transfers";
+  const nextHref = nextCursor
+    ? buildTransferListHref({ ...filters, cursor: nextCursor })
+    : null;
+  const heading =
+    filters.status === "cancelled"
+      ? "Cancelled stock transfers"
+      : filters.status === "dispatched"
+        ? "Dispatched stock transfers"
+        : filters.status === "received"
+          ? "Received stock transfers"
+          : "Stock transfers";
+  const subtitle =
+    filters.status === "cancelled"
+      ? "Cancelled transfers returned stock and serials to the source location. Cancellation requires a reason and is only possible before receipt."
+      : filters.status === "dispatched"
+        ? "Dispatched stock is in transit until the destination receives it or it is cancelled back to source."
+        : filters.status === "received"
+          ? "Received transfers added stock at the destination. Post-receipt corrections use an adjustment or a transfer back."
+          : canTransfer
+            ? "Move stock between active stores, vans and engineer kits. Dispatched stock is in transit until received at the destination or cancelled back to source."
+            : "View stock transfers between active stores, vans and engineer kits. Dispatched stock is in transit until received at the destination or cancelled back to source.";
+  const lifecycleSteps = TRANSFER_STATUS_OPTIONS.map((option) => ({
+    ...option,
+    href: buildTransferListHref({
+      ...filters,
+      status: option.value,
+      cursor: "",
+    }),
+    active: filters.status === option.value,
+  }));
 
   return (
     <>
       <PageHeader
-        title="Stock transfers"
-        subtitle="Move stock between active stores, vans and engineer kits. Dispatched stock is in transit until received at the destination or cancelled back to source."
+        title={heading}
+        subtitle={subtitle}
         meta={
           <>
             {canTransfer ? (
@@ -77,9 +170,27 @@ export default async function TransfersPage({
           </>
         }
       />
-      {params.error ? (
+      {queryError ? (
         <div className="banner banner-error" role="alert">
-          {params.error}
+          {queryError}
+        </div>
+      ) : null}
+      {issues.length > 0 ? (
+        <div className="banner banner-error" role="alert">
+          <strong>Check the transfer list filters.</strong>
+          <ul>
+            {issues.map((issue) => (
+              <li key={issue.field}>{issue.message}</li>
+            ))}
+          </ul>
+          <Link className="btn" href={recoveryHref}>
+            {recoveryLabel}
+          </Link>
+        </div>
+      ) : null}
+      {optionsError ? (
+        <div className="banner banner-warn" role="status">
+          {optionsError}
         </div>
       ) : null}
       {!canTransfer ? (
@@ -91,36 +202,122 @@ export default async function TransfersPage({
           </p>
         </div>
       ) : null}
+      <nav className="transfer-lifecycle-nav" aria-label="Transfer lifecycle">
+        <ol className="transfer-lifecycle">
+          {lifecycleSteps.map((step) => (
+            <li key={step.value}>
+              <Link
+                className={`chip ${step.active ? "chip-active" : ""}`}
+                href={step.href}
+                aria-current={step.active ? "step" : undefined}
+              >
+                {step.label}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
       <Panel
         title="Transfers"
         aside={
-          <span className="panel-aside">
-            {transfers.length} shown · newest first
+          <span className="panel-aside" aria-live="polite">
+            {transfers.length} shown
+            {filters.status ? ` · ${filters.status}` : ""} · newest first
           </span>
         }
       >
-        <form className="search" method="get" action="/inventory/transfers">
-          <label htmlFor="transfer-status-filter" className="field-hint">
-            Status
-          </label>
-          <select id="transfer-status-filter" name="status" defaultValue={status}>
-            <option value="">All statuses</option>
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <button className="btn btn-primary" type="submit">
-            Filter
-          </button>
-          {status ? (
-            <Link className="btn" href="/inventory/transfers">
-              Clear
-            </Link>
-          ) : null}
+        <form
+          className="ledger-filters transfers-filters"
+          method="get"
+          action="/inventory/transfers"
+        >
+          <div className="field">
+            <label htmlFor="transfer-status-filter">Status</label>
+            <select
+              key={filters.status}
+              id="transfer-status-filter"
+              name="status"
+              defaultValue={filters.status}
+            >
+              <option value="">All statuses</option>
+              {TRANSFER_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="transfer-source-filter">Source location</label>
+            <select
+              id="transfer-source-filter"
+              name="source_location_id"
+              defaultValue={filters.sourceLocationId}
+            >
+              <option value="">All source locations</option>
+              {locationOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="transfer-destination-filter">
+              Destination location
+            </label>
+            <select
+              id="transfer-destination-filter"
+              name="destination_location_id"
+              defaultValue={filters.destinationLocationId}
+            >
+              <option value="">All destination locations</option>
+              {locationOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="transfer-material-filter">Material</label>
+            <select
+              id="transfer-material-filter"
+              name="material_id"
+              defaultValue={filters.materialId}
+              aria-describedby={
+                materialOptionsTruncated
+                  ? "transfer-material-filter-hint"
+                  : undefined
+              }
+            >
+              <option value="">All materials</option>
+              {materialOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ledger-actions">
+            <button className="btn btn-primary" type="submit">
+              Filter
+            </button>
+            {hasFilters ? (
+              <Link className="btn" href="/inventory/transfers">
+                Clear all
+              </Link>
+            ) : null}
+          </div>
         </form>
+        {materialOptionsTruncated ? (
+          <p className="field-hint" id="transfer-material-filter-hint">
+            Material options show the first {materials.length} of{" "}
+            {materialTotalCount}. A material filter already in the URL still
+            applies.
+          </p>
+        ) : null}
 
         {loadError ? (
           <div className="banner banner-error" role="alert">
@@ -129,11 +326,35 @@ export default async function TransfersPage({
         ) : null}
         {transfers.length === 0 && !loadError ? (
           <EmptyState
-            title={status ? "No transfers match this status" : "No stock transfers yet"}
+            role="status"
+            title={
+              hasFilters
+                ? "No transfers match these filters"
+                : "No stock transfers yet"
+            }
             body={
-              status
-                ? "Try another status or clear the filter."
-                : "Dispatch a transfer to move stock from a store to a van or engineer kit."
+              hasFilters
+                ? "Try changing or clearing the filters. The current filters may exclude every transfer."
+                : canTransfer
+                  ? "Dispatch a transfer to move stock from a store to a van or engineer kit."
+                  : "No stock transfers have been recorded yet. Transfers appear here after an inventory user or system admin dispatches one."
+            }
+            action={
+              <div className="decision-actions">
+                {hasFilters ? (
+                  <Link className="btn btn-primary" href="/inventory/transfers">
+                    Clear filters
+                  </Link>
+                ) : null}
+                {canTransfer ? (
+                  <Link
+                    className="btn"
+                    href="/inventory/transfers/new"
+                  >
+                    New transfer
+                  </Link>
+                ) : null}
+              </div>
             }
           />
         ) : (
@@ -172,8 +393,8 @@ export default async function TransfersPage({
                       href={`/inventory/transfers/${transfer.id}`}
                     >
                       {transfer.code}
+                      <span className="queue-sub">View transfer</span>
                     </Link>
-                    <span className="queue-sub">View transfer</span>
                   </span>
                   <span data-label="Status">
                     <StatusPill status={transfer.status} />
@@ -210,19 +431,25 @@ export default async function TransfersPage({
                             transfer.cancelled_by_name ?? "—"
                           }`
                         : "—"}
+                    {transfer.status === "cancelled" &&
+                    transfer.cancel_reason ? (
+                      <span className="queue-sub">
+                        Reason: {transfer.cancel_reason}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
               );
             })}
           </div>
         )}
-        {nextCursor ? (
+        {nextHref ? (
           <div className="ledger-pager">
-            <span className="muted">{transfers.length} transfers shown</span>
-            <Link
-              className="btn"
-              href={`/inventory/transfers?${nextQuery.toString()}`}
-            >
+            <span className="muted">
+              {transfers.length} transfers shown
+              {hasFilters ? " with these filters" : ""}
+            </span>
+            <Link className="btn" href={nextHref}>
               Next page
             </Link>
           </div>

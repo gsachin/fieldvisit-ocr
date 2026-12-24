@@ -883,3 +883,80 @@ def test_returned_resubmission_links_supersedes_and_superseded_by(
     )
     assert bad_approved.status_code == 422, bad_approved.text
     assert bad_approved.json()["fields"][0]["field"] == "supersedes_request_id"
+
+
+def test_pending_detail_queue_position_and_next_request(
+    client,
+    headers,
+    register_user,
+    grant_role,
+    make_submission,
+    extract_submission,
+    make_proposal,
+):
+    """MDA-083: detail exposes oldest-first position and next pending item."""
+    _seed_admin_and_field(client, register_user, grant_role)
+    admin = {**headers, "X-Actor-Phone": ADMIN_PHONE}
+    created = []
+    for index in range(3):
+        proposal = _submission_with_proposal(
+            client,
+            make_submission,
+            extract_submission,
+            make_proposal,
+            suffix=f"queue-position-{index}",
+            centre={
+                "centre_name": f"Queue Position Clinic {index}",
+                "phones": ["+919876543210"],
+                "centre_code": None,
+            },
+        )
+        created.append(proposal)
+
+    listing = client.get(
+        "/v1/change-requests?status=pending&order=oldest&limit=50",
+        headers=admin,
+    )
+    assert listing.status_code == 200
+    ordered = [item["id"] for item in listing.json()["items"]]
+    assert set(ordered) == {item["id"] for item in created}
+    assert listing.json()["counts"]["pending"] == 3
+
+    for index, request_id in enumerate(ordered):
+        detail = client.get(f"/v1/change-requests/{request_id}", headers=admin)
+        assert detail.status_code == 200, detail.text
+        body = detail.json()
+        assert body["queue_position"] == index + 1
+        assert body["queue_total"] == 3
+        expected_next = ordered[index + 1] if index + 1 < len(ordered) else None
+        assert body["next_pending_request_id"] == expected_next
+
+        # List rows do not claim a position until the detail is fetched.
+        row = next(
+            item for item in listing.json()["items"] if item["id"] == request_id
+        )
+        assert row["queue_position"] is None
+        assert row["next_pending_request_id"] is None
+
+    # Requesters only see their own request; queue metadata is approver-only.
+    own = client.get(
+        f"/v1/change-requests/{ordered[1]}",
+        headers={**headers, "X-Actor-Phone": FIELD_PHONE},
+    )
+    assert own.status_code == 200, own.text
+    assert own.json()["queue_position"] is None
+    assert own.json()["queue_total"] is None
+    assert own.json()["next_pending_request_id"] is None
+
+    # Once decided, the detail no longer reports a pending position.
+    decided = _decide(
+        client, headers, ordered[0], key="g09-position-approve-0"
+    )
+    assert decided.status_code == 200, decided.text
+    decided_detail = client.get(
+        f"/v1/change-requests/{ordered[0]}", headers=admin
+    )
+    assert decided_detail.status_code == 200
+    assert decided_detail.json()["queue_position"] is None
+    assert decided_detail.json()["queue_total"] is None
+    assert decided_detail.json()["next_pending_request_id"] is None

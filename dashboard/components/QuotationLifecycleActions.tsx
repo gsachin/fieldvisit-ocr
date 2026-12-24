@@ -40,12 +40,14 @@ export function QuotationLifecycleActions({
   pdfStatus,
   pdfErrorCode = null,
   canManage,
+  isSuperseded = false,
 }: {
   quotationId: string;
   status: string;
   pdfStatus: string;
   pdfErrorCode?: string | null;
   canManage: boolean;
+  isSuperseded?: boolean;
 }) {
   const [idempotencyKey] = useState(() => {
     try {
@@ -124,6 +126,12 @@ export function QuotationLifecycleActions({
           actions are available.
         </p>
       ) : null}
+      {isSuperseded ? (
+        <p className="callout callout-warn" role="note">
+          This version was superseded by a newer version. It is retained for
+          history; amend the latest version instead.
+        </p>
+      ) : null}
 
       {(status === "draft" || status === "issued" || status === "expired") ? (
         <div className="quotation-action-row">
@@ -153,7 +161,7 @@ export function QuotationLifecycleActions({
               </button>
             </form>
           ) : null}
-          {status === "issued" || status === "expired" ? (
+          {!isSuperseded && (status === "issued" || status === "expired") ? (
             <form action={amendFormAction}>
               <input type="hidden" name="quotationId" value={quotationId} />
               <input

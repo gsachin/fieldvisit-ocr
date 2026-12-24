@@ -63,3 +63,29 @@ class ImportBatchOut(BaseModel):
     errors: list[ImportErrorOut] = Field(default_factory=list)
     preview: list[ImportPreviewRowOut] = Field(default_factory=list)
     result_rows: list[ImportResultRowOut] = Field(default_factory=list)
+
+
+class ImportBatchSummaryOut(BaseModel):
+    """MDA-071: recent import batch row without heavy errors/preview payloads."""
+
+    id: UUID
+    dataset: str
+    mode: str
+    filename: str
+    status: str
+    row_count: int
+    create_count: int
+    update_count: int
+    skip_count: int
+    error_count: int
+    created_by: UUID
+    created_by_name: str | None = None
+    created_at: datetime
+    validated_at: datetime | None = None
+    completed_at: datetime | None = None
+    error_message: str | None = None
+
+
+class ImportBatchListOut(BaseModel):
+    items: list[ImportBatchSummaryOut] = Field(default_factory=list)
+    total_count: int = 0

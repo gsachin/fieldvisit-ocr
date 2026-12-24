@@ -101,6 +101,7 @@ def test_material_pricing_matrix_across_roles_and_identity_modes(
         )
         list_results = []
         scan_results = []
+        direct_results = []
         for mode, hdrs in modes:
             listed = client.get(
                 "/v1/materials", params={"q": "MW05-MAT"}, headers=hdrs
@@ -134,12 +135,39 @@ def test_material_pricing_matrix_across_roles_and_identity_modes(
                 assert scan["gst_rate_bp"] is None, (role, mode, scan)
             scan_results.append((mode, scan))
 
+            # MDA-143: the direct by-ID read follows the same masking rule.
+            direct = client.get(
+                f"/v1/materials/{material['id']}", headers=hdrs
+            )
+            assert direct.status_code == 200, (role, mode, direct.text)
+            direct_body = direct.json()
+            assert direct_body["price_visible"] is price_visible, (
+                role,
+                mode,
+                direct_body,
+            )
+            assert direct_body["cost_visible"] is cost_visible, (
+                role,
+                mode,
+                direct_body,
+            )
+            if price_visible:
+                assert direct_body["unit_price_minor"] == 12345, (role, mode)
+                assert direct_body["gst_rate_bp"] == 1800, (role, mode)
+            else:
+                assert direct_body["unit_price_minor"] is None, (role, mode, direct_body)
+                assert direct_body["gst_rate_bp"] is None, (role, mode, direct_body)
+            direct_results.append((mode, direct_body))
+
         baseline_mode, baseline = list_results[0]
         for mode, item in list_results[1:]:
             assert item == baseline, (role, baseline_mode, mode)
         baseline_mode, baseline = scan_results[0]
         for mode, scan in scan_results[1:]:
             assert scan == baseline, (role, baseline_mode, mode)
+        baseline_mode, baseline = direct_results[0]
+        for mode, direct_body in direct_results[1:]:
+            assert direct_body == baseline, (role, baseline_mode, mode)
 
 
 def test_mutation_responses_follow_the_same_masking_rule(

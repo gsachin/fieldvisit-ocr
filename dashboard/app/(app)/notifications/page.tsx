@@ -32,6 +32,7 @@ import {
   dismissNotificationAction,
   markAllNotificationsReadAction,
   markNotificationReadAction,
+  restoreNotificationAction,
   retryNotificationOutboxAction,
 } from "./actions";
 
@@ -200,6 +201,19 @@ export default async function NotificationsPage({
             >
               All
             </Link>
+            <Link
+              className={`panel-tab ${
+                tab === "archived" ? "panel-tab-active" : ""
+              }`}
+              aria-current={tab === "archived" ? "page" : undefined}
+              href={buildNotificationsHref({
+                status: "archived",
+                ...outboxFields,
+                outboxCursor: outbox?.filters.cursor,
+              })}
+            >
+              Archived
+            </Link>
           </nav>
           {inbox.unread_count > 0 ? (
             <form action={markAllNotificationsReadAction}>
@@ -232,12 +246,16 @@ export default async function NotificationsPage({
             title={
               tab === "unread"
                 ? "You’re all caught up"
-                : "No notifications yet"
+                : tab === "archived"
+                  ? "No archived notifications"
+                  : "No notifications yet"
             }
             body={
               tab === "unread"
                 ? "New approval requests, decisions and acknowledgements will appear here."
-                : "Notifications addressed to you will appear here."
+                : tab === "archived"
+                  ? "Dismissed notifications appear here; restore one to return it to your inbox."
+                  : "Notifications addressed to you will appear here."
             }
           />
         ) : inbox.items.length > 0 ? (
@@ -253,8 +271,20 @@ export default async function NotificationsPage({
                   <div className="notification-item-head">
                     <h3 className="notification-title">{item.title}</h3>
                     <StatusPill
-                      status={item.unread ? "pending" : "approved"}
-                      label={item.unread ? "Unread" : "Read"}
+                      status={
+                        item.dismissed_at
+                          ? "cancelled"
+                          : item.unread
+                            ? "pending"
+                            : "approved"
+                      }
+                      label={
+                        item.dismissed_at
+                          ? "Dismissed"
+                          : item.unread
+                            ? "Unread"
+                            : "Read"
+                      }
                     />
                   </div>
                   <p className="notification-summary">{item.summary}</p>
@@ -270,6 +300,11 @@ export default async function NotificationsPage({
                     ) : null}
                     {item.read_at ? (
                       <span>Read {formatDateTime(item.read_at)}</span>
+                    ) : null}
+                    {item.dismissed_at ? (
+                      <span>
+                        <span>Dismissed {formatDateTime(item.dismissed_at)}</span>
+                      </span>
                     ) : null}
                   </div>
                   {item.entity_links.length > 0 ? (
@@ -287,8 +322,8 @@ export default async function NotificationsPage({
                   ) : null}
                 </div>
                 <div className="notification-actions">
-                  {item.unread ? (
-                    <form action={markNotificationReadAction}>
+                  {item.dismissed_at ? (
+                    <form action={restoreNotificationAction}>
                       <input
                         type="hidden"
                         name="notificationId"
@@ -296,23 +331,48 @@ export default async function NotificationsPage({
                       />
                       <input type="hidden" name="returnTo" value={returnTo} />
                       <PendingSubmitButton
-                        label="Mark read"
-                        pendingLabel="Updating…"
+                        label="Restore"
+                        pendingLabel="Restoring…"
                       />
                     </form>
-                  ) : null}
-                  <form action={dismissNotificationAction}>
-                    <input
-                      type="hidden"
-                      name="notificationId"
-                      value={item.id}
-                    />
-                    <input type="hidden" name="returnTo" value={returnTo} />
-                    <PendingSubmitButton
-                      label="Dismiss"
-                      pendingLabel="Dismissing…"
-                    />
-                  </form>
+                  ) : (
+                    <>
+                      {item.unread ? (
+                        <form action={markNotificationReadAction}>
+                          <input
+                            type="hidden"
+                            name="notificationId"
+                            value={item.id}
+                          />
+                          <input
+                            type="hidden"
+                            name="returnTo"
+                            value={returnTo}
+                          />
+                          <PendingSubmitButton
+                            label="Mark read"
+                            pendingLabel="Updating…"
+                          />
+                        </form>
+                      ) : null}
+                      <form action={dismissNotificationAction}>
+                        <input
+                          type="hidden"
+                          name="notificationId"
+                          value={item.id}
+                        />
+                        <input
+                          type="hidden"
+                          name="returnTo"
+                          value={returnTo}
+                        />
+                        <PendingSubmitButton
+                          label="Dismiss"
+                          pendingLabel="Dismissing…"
+                        />
+                      </form>
+                    </>
+                  )}
                 </div>
               </li>
             ))}

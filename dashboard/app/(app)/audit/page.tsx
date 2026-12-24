@@ -33,6 +33,7 @@ export default async function AuditPage({
     entity_id?: string;
     action?: string;
     actor?: string;
+    reason?: string;
     date_from?: string;
     date_to?: string;
     limit?: string;
@@ -87,10 +88,13 @@ export default async function AuditPage({
       <div className="callout">
         <strong>Append-only audit trail</strong>
         <p>
-          Audit events are retained for 7 years (configurable) and cannot be
-          edited or deleted from the UI or API. Price/GST and cost/valuation
-          values are masked by your role; exports apply the same filters and
-          masking as the table.
+          Audit events cannot be edited or deleted from the UI or API. The
+          documented retention policy is 7 years
+          ({" "}
+          <code>audit_retention_years</code>), but automated purge/archival is
+          not yet implemented. Price/GST and cost/valuation values are masked
+          by your role; exports apply the same filters and masking as the
+          table.
         </p>
       </div>
 
@@ -107,7 +111,7 @@ export default async function AuditPage({
         title="Filters"
         aside={
           <span className="panel-aside">
-            Bookmarkable URL · UTC date inputs · local time display
+            Bookmarkable URL · UTC date inputs · IST time display
           </span>
         }
       >
@@ -166,6 +170,16 @@ export default async function AuditPage({
             />
           </div>
           <div className="field">
+            <label htmlFor="audit-reason">Reason</label>
+            <input
+              id="audit-reason"
+              name="reason"
+              defaultValue={parsed.filters.reason}
+              placeholder="Reason or note text"
+              maxLength={200}
+            />
+          </div>
+          <div className="field">
             <label htmlFor="audit-date-from">From date (UTC)</label>
             <input
               id="audit-date-from"
@@ -210,9 +224,11 @@ export default async function AuditPage({
         </form>
         <p className="field-hint">
           Dates are interpreted in UTC (YYYY-MM-DD); table times are shown in
-          your local timezone with a UTC tooltip. Action matches an exact action
-          or namespace prefix (e.g. <code>material</code> matches{" "}
-          <code>material.*</code>); add <code>*</code> for an arbitrary prefix.
+          IST with a UTC tooltip. Action matches an exact action or namespace
+          prefix (e.g. <code>material</code> matches <code>material.*</code>);
+          add <code>*</code> for an arbitrary prefix. Reason matches the
+          reason/note text recorded in the event&apos;s before/after payload
+          (case-insensitive).
         </p>
       </Panel>
 

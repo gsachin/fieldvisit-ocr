@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
-import { apiGet } from "@/infrastructure/api";
+import { ApiError, apiGet } from "@/infrastructure/api";
 import {
   INVENTORY_ROLES,
   OPENING_STOCK_ROLES,
@@ -32,6 +32,7 @@ import {
   computeDeactivationBlockers,
   computeLifecycleSummary,
 } from "@/lib/material-lifecycle";
+import { isMaterialId } from "@/lib/materials-list";
 import type {
   AuditEventList,
   Availability,
@@ -39,7 +40,6 @@ import type {
   InventoryHold,
   InventoryHoldList,
   MaterialMaster,
-  MaterialMasterList,
   MaterialTransaction,
   MaterialTransactionList,
 } from "@/domain/types";
@@ -69,16 +69,22 @@ export default async function MaterialDetailPage({
   let loadError: string | null = null;
   let stockRows: Availability[] = [];
   let stockError: string | null = null;
-  try {
-    const response = await apiGet<MaterialMasterList>(
-      "/v1/materials?limit=200&include_inactive=true",
-      session.phone,
-    );
-    material = response.items.find((item) => item.id === id) ?? null;
-    if (!material) loadError = "Material not found.";
-  } catch (err) {
-    loadError =
-      err instanceof Error ? err.message : "The material could not load.";
+  if (!isMaterialId(id)) {
+    loadError = "Material not found.";
+  } else {
+    try {
+      material = await apiGet<MaterialMaster>(
+        `/v1/materials/${encodeURIComponent(id)}`,
+        session.phone,
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        loadError = "Material not found.";
+      } else {
+        loadError =
+          err instanceof Error ? err.message : "The material could not load.";
+      }
+    }
   }
   let transactions: MaterialTransaction[] = [];
   let activeHolds: InventoryHold[] = [];

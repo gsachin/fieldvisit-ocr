@@ -6,15 +6,20 @@ import {
   AUDIT_ROLES as AUDIT_ROLE_SET,
   CENTRE_ROLES,
   INVENTORY_ROLES,
+  NAV_GROUPS,
   NAV_LINKS,
   OVERRIDE_ROLES,
   RECEIPT_ROLES,
   REPORT_VIEW_ROLES,
+  ROLE_HOME,
+  ROLE_HOME_PRIORITY,
   TRANSFER_ROLES,
   TICKET_APPROVER_ROLES,
   activeNavHref,
   canAccessPath,
   homeRouteForRoles,
+  rolesAllow,
+  visibleNavGroups,
   visibleNavLinks,
 } from "./access";
 
@@ -130,6 +135,8 @@ describe("MW-06 truthful navigation", () => {
       "/inventory/receipts",
       "/inventory/transfers",
       "/inventory/cycle-counts",
+      "/inventory/locations",
+      "/inventory/holds",
       "/centres",
       "/reports",
       "/notifications",
@@ -150,14 +157,16 @@ describe("MW-06 truthful navigation", () => {
       "/inventory/receipts",
       "/inventory/transfers",
       "/inventory/cycle-counts",
+      "/inventory/locations",
+      "/inventory/holds",
       "/centres",
-      "/reports",
-      "/notifications",
-      "/audit",
-      "/equipment/review",
       "/admin/models",
       "/admin/service-types",
+      "/equipment/review",
       "/admin/import",
+      "/reports",
+      "/audit",
+      "/notifications",
     ]);
     expect(hrefs(["system_admin"])).toEqual(
       NAV_LINKS.map((link) => link.href),
@@ -196,7 +205,12 @@ describe("MW-06 truthful navigation", () => {
     expect(activeNavHref("/inventory/materials/abc", inventoryLinks)).toBe(
       "/inventory/materials",
     );
-    expect(activeNavHref("/inventory/holds", inventoryLinks)).toBe("/inventory");
+    expect(activeNavHref("/inventory/locations", inventoryLinks)).toBe(
+      "/inventory/locations",
+    );
+    expect(activeNavHref("/inventory/holds", inventoryLinks)).toBe(
+      "/inventory/holds",
+    );
     expect(activeNavHref("/inventory/receipts", inventoryLinks)).toBe(
       "/inventory/receipts",
     );
@@ -222,5 +236,232 @@ describe("MW-06 truthful navigation", () => {
         expect(canAccessPath([role], home)).toBe(true);
       }
     }
+  });
+
+  it("uses an explicit role home map with deterministic multi-role precedence", () => {
+    expect(Object.keys(ROLE_HOME).sort()).toEqual([...ALL_ROLES].sort());
+    expect(ROLE_HOME_PRIORITY).toEqual([
+      "reporting_manager",
+      "master_data_admin",
+      "system_admin",
+      "inventory_user",
+      "website_admin",
+      "field_visitor",
+    ]);
+    for (const role of ALL_ROLES) {
+      expect(homeRouteForRoles([role])).toBe(ROLE_HOME[role]);
+      expect(canAccessPath([role], ROLE_HOME[role])).toBe(true);
+    }
+    // Multi-role combinations keep the previous priority order.
+    expect(homeRouteForRoles(["field_visitor", "inventory_user"])).toBe(
+      "/inventory",
+    );
+    expect(homeRouteForRoles(["inventory_user", "reporting_manager"])).toBe(
+      "/queue",
+    );
+    expect(homeRouteForRoles(["website_admin", "master_data_admin"])).toBe(
+      "/queue",
+    );
+    expect(homeRouteForRoles(["inventory_user", "website_admin"])).toBe(
+      "/inventory",
+    );
+    expect(homeRouteForRoles([])).toBe("/no-access");
+    expect(homeRouteForRoles(["unknown_role"])).toBe("/no-access");
+  });
+});
+
+describe("MDA-309 grouped role-filtered navigation", () => {
+  it("defines every link in a declared group and keeps group order coherent", () => {
+    expect(NAV_GROUPS.map((group) => group.label)).toEqual([
+      "Work",
+      "Inventory",
+      "Master data",
+      "Insight",
+      "Administration",
+    ]);
+    const groupIds = new Set(NAV_GROUPS.map((group) => group.id));
+    for (const link of NAV_LINKS) {
+      expect(groupIds.has(link.group)).toBe(true);
+    }
+    const hrefs = NAV_LINKS.map((link) => link.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+
+    const order = (href: string) => hrefs.indexOf(href);
+    // Model review sits with Models/Service types and Import stays in the
+    // master-data section (not far from Materials across the flat list).
+    expect(order("/equipment/review")).toBeGreaterThan(order("/admin/models"));
+    expect(order("/admin/service-types")).toBeGreaterThan(
+      order("/admin/models"),
+    );
+    expect(order("/equipment/review")).toBeLessThan(order("/admin/import"));
+    expect(order("/admin/import")).toBeLessThan(order("/reports"));
+    // Inventory workflow links stay contiguous.
+    for (const href of [
+      "/inventory",
+      "/inventory/materials",
+      "/inventory/receipts",
+      "/inventory/transfers",
+      "/inventory/cycle-counts",
+      "/inventory/locations",
+      "/inventory/holds",
+    ]) {
+      expect(order(href)).toBeGreaterThan(order("/commercial"));
+      expect(order(href)).toBeLessThan(order("/centres"));
+    }
+  });
+
+  it("includes Locations and Holds as inventory links with the same role gate", () => {
+    for (const role of INVENTORY_ROLES) {
+      const hrefs = visibleNavLinks([role]).map((link) => link.href);
+      expect(hrefs).toContain("/inventory/locations");
+      expect(hrefs).toContain("/inventory/holds");
+    }
+    for (const role of ALL_ROLES.filter(
+      (role) => !INVENTORY_ROLES.includes(role),
+    )) {
+      const hrefs = visibleNavLinks([role]).map((link) => link.href);
+      expect(hrefs).not.toContain("/inventory/locations");
+      expect(hrefs).not.toContain("/inventory/holds");
+    }
+  });
+
+  it("drops empty groups and preserves the visible links in each group", () => {
+    expect(visibleNavGroups(["field_visitor"])).toEqual([
+      {
+        id: "insight",
+        label: "Insight",
+        links: [expect.objectContaining({ href: "/notifications" })],
+      },
+    ]);
+
+    const groups = visibleNavGroups(["inventory_user"]);
+    expect(groups.map((group) => group.label)).toEqual([
+      "Inventory",
+      "Master data",
+      "Insight",
+    ]);
+    expect(groups[0].links.map((link) => link.href)).toEqual([
+      "/inventory",
+      "/inventory/materials",
+      "/inventory/receipts",
+      "/inventory/transfers",
+      "/inventory/cycle-counts",
+      "/inventory/locations",
+      "/inventory/holds",
+    ]);
+    expect(groups[1].links.map((link) => link.href)).toEqual(["/centres"]);
+    expect(groups.flatMap((group) => group.links).map((link) => link.href)).toEqual(
+      visibleNavLinks(["inventory_user"]).map((link) => link.href),
+    );
+
+    const systemGroups = visibleNavGroups(["system_admin"]);
+    expect(systemGroups.map((group) => group.label)).toEqual([
+      "Work",
+      "Inventory",
+      "Master data",
+      "Insight",
+      "Administration",
+    ]);
+    expect(systemGroups[2].links.map((link) => link.href)).toEqual([
+      "/centres",
+      "/admin/models",
+      "/admin/service-types",
+      "/equipment/review",
+      "/admin/import",
+    ]);
+  });
+
+  it("highlights the Locations/Holds link rather than Inventory for nested inventory routes", () => {
+    const inventoryLinks = visibleNavLinks(["inventory_user"]);
+    for (const pathname of [
+      "/inventory/locations",
+      "/inventory/locations/loc-1",
+      "/inventory/holds",
+      "/inventory/holds/hold-1",
+    ]) {
+      const active = activeNavHref(pathname, inventoryLinks);
+      expect(active).not.toBe("/inventory");
+      expect(active).toBe(
+        pathname.startsWith("/inventory/locations")
+          ? "/inventory/locations"
+          : "/inventory/holds",
+      );
+    }
+  });
+});
+
+describe("G07 Materials persona access (MDA-148)", () => {
+  it("hides Materials navigation and routes from field_visitor and website_admin", () => {
+    for (const role of ["field_visitor", "website_admin"]) {
+      const hrefs = visibleNavLinks([role]).map((link) => link.href);
+      expect(hrefs).not.toContain("/inventory");
+      expect(hrefs).not.toContain("/inventory/materials");
+      expect(
+        visibleNavGroups([role])
+          .flatMap((group) => group.links)
+          .map((link) => link.href),
+      ).toEqual(["/notifications"]);
+      for (const pathname of [
+        "/inventory/materials",
+        "/inventory/materials/new",
+        "/inventory/materials/11111111-1111-4111-8111-111111111111",
+        "/inventory/materials/11111111-1111-4111-8111-111111111111/edit",
+      ]) {
+        expect(canAccessPath([role], pathname)).toBe(false);
+      }
+      expect(homeRouteForRoles([role])).toBe("/notifications");
+    }
+    for (const role of INVENTORY_ROLES) {
+      expect(visibleNavLinks([role]).map((link) => link.href)).toContain(
+        "/inventory/materials",
+      );
+      expect(canAccessPath([role], "/inventory/materials/new")).toBe(true);
+    }
+    expect(
+      visibleNavLinks(["reporting_manager"]).map((link) => link.href),
+    ).not.toContain("/inventory/materials");
+    expect(canAccessPath(["reporting_manager"], "/inventory/materials")).toBe(
+      false,
+    );
+  });
+});
+describe("G07 single-role Inventory UAT boundary (IU-011)", () => {
+  it("isolates the inventory_user-only allowance from field_visitor-only denial", () => {
+    const inventoryPaths = [
+      "/inventory",
+      "/inventory/materials",
+      "/inventory/locations",
+      "/inventory/holds",
+      "/inventory/receipts",
+      "/inventory/transfers",
+      "/inventory/cycle-counts",
+    ];
+    for (const pathname of inventoryPaths) {
+      expect(canAccessPath(["inventory_user"], pathname)).toBe(true);
+      expect(canAccessPath(["field_visitor"], pathname)).toBe(false);
+    }
+
+    const inventoryHrefs = visibleNavLinks(["inventory_user"]).map(
+      (link) => link.href,
+    );
+    const fieldHrefs = visibleNavLinks(["field_visitor"]).map(
+      (link) => link.href,
+    );
+    expect(inventoryHrefs).toEqual(
+      expect.arrayContaining(["/inventory", "/inventory/materials"]),
+    );
+    expect(fieldHrefs).not.toContain("/inventory");
+    expect(fieldHrefs).not.toContain("/inventory/materials");
+
+    expect(rolesAllow(["inventory_user"], INVENTORY_ROLES)).toBe(true);
+    expect(rolesAllow(["field_visitor"], INVENTORY_ROLES)).toBe(false);
+    // Any matching role passes the gate, so a dual-role session is not valid
+    // proof of either single-role boundary.
+    expect(
+      rolesAllow(["field_visitor", "inventory_user"], INVENTORY_ROLES),
+    ).toBe(true);
+    expect(
+      canAccessPath(["field_visitor", "inventory_user"], "/inventory"),
+    ).toBe(true);
   });
 });

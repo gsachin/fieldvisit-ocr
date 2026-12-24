@@ -118,6 +118,7 @@ export function AuditHistory({
                   {event.actor_phone_masked
                     ? ` · ${event.actor_phone_masked}`
                     : ""}
+                  {event.reason ? ` · Reason: ${event.reason}` : ""}
                 </span>
               </span>
               <span className="audit-event-tags">
@@ -160,6 +161,11 @@ export function AuditHistory({
                   )
                 ) : null}
               </div>
+              {event.reason ? (
+                <p className="body-text">
+                  <strong>Reason:</strong> {event.reason}
+                </p>
+              ) : null}
               <div className="audit-diff-grid">
                 <div>
                   <h4>Before</h4>

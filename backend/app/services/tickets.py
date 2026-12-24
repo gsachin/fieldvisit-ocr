@@ -657,6 +657,17 @@ def decide(
             "This ticket is not waiting for approval.",
             allowed_actions=["view_ticket"],
         )
+    if decision in {"return", "reject"} and not (comment and comment.strip()):
+        if decision == "return":
+            detail = "A note is required when returning a ticket for correction."
+            field_message = "Explain what needs correction."
+        else:
+            detail = "A note is required when rejecting a ticket."
+            field_message = "Explain why the ticket is rejected."
+        raise validation_error(
+            detail,
+            fields=[{"field": "comment", "message": field_message}],
+        )
 
     before = {
         "status": ticket.status.value,

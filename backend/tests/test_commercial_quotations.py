@@ -620,3 +620,62 @@ def test_amend_issued_creates_new_draft_version(
     assert body["number"] is None
     assert body["total_paise"] == 28320
     assert body["id"] != quote_id
+    amended_id = body["id"]
+    # MDA-113: durable revision link from the amended draft to its source.
+    assert body["parent_quotation_id"] == quote_id
+    assert body["parent_version"] == 1
+    assert body["parent_number"] == issued.json()["number"]
+    assert body["superseded_by_quotation_id"] is None
+
+    source_detail = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
+    assert source_detail.status_code == 200, source_detail.text
+    source_body = source_detail.json()
+    assert source_body["status"] == "issued"
+    assert source_body["superseded_by_quotation_id"] == amended_id
+    assert source_body["superseded_by_version"] == 2
+
+    # Amending the already-superseded source again is blocked instead of
+    # producing duplicate-looking v2 rows.
+    duplicate_amend = client.post(
+        f"/v1/quotations/{quote_id}/amend",
+        headers={**mobile_headers, "Idempotency-Key": "q-amend-again"},
+    )
+    assert duplicate_amend.status_code == 409, duplicate_amend.text
+    assert duplicate_amend.json()["code"] == "QUOTE_ALREADY_AMENDED"
+
+    register = client.get(
+        "/v1/commercial/register",
+        params={"ticket_id": ticket["id"], "limit": 50},
+        headers=mobile_headers,
+    )
+    assert register.status_code == 200, register.text
+    rows = {row["id"]: row for row in register.json()["items"]}
+    assert rows[quote_id]["version"] == 1
+    assert rows[quote_id]["is_superseded"] is True
+    assert rows[quote_id]["superseded_by_quotation_id"] == amended_id
+    assert rows[quote_id]["superseded_by_version"] == 2
+    assert rows[amended_id]["version"] == 2
+    assert rows[amended_id]["parent_quotation_id"] == quote_id
+    assert rows[amended_id]["parent_number"] == issued.json()["number"]
+    assert rows[amended_id]["parent_version"] == 1
+    assert rows[amended_id]["is_superseded"] is False
+    assert rows[amended_id]["superseded_by_quotation_id"] is None
+
+    # Issuing the amended draft makes the chain visible in both directions.
+    issued_v2 = client.post(
+        f"/v1/quotations/{amended_id}/issue",
+        headers={**mobile_headers, "Idempotency-Key": "q-amend-issue-v2"},
+    )
+    assert issued_v2.status_code == 200, issued_v2.text
+    amended_v2 = client.post(
+        f"/v1/quotations/{amended_id}/amend",
+        headers={**mobile_headers, "Idempotency-Key": "q-amend-v2-to-v3"},
+    )
+    assert amended_v2.status_code == 201, amended_v2.text
+    v3 = amended_v2.json()
+    assert v3["version"] == 3
+    assert v3["parent_quotation_id"] == amended_id
+    assert v3["parent_number"] == issued_v2.json()["number"]
+    v2_detail = client.get(f"/v1/quotations/{amended_id}", headers=mobile_headers)
+    assert v2_detail.status_code == 200, v2_detail.text
+    assert v2_detail.json()["superseded_by_quotation_id"] == v3["id"]

@@ -127,10 +127,27 @@ describe("MW-18 receipt error mapping", () => {
       message: "Already received.",
       code: "RECEIPT_DUPLICATE",
       existingReceiptId: "receipt-123",
+      fieldErrors: {},
     });
-    expect(
-      receiptErrorMapping({ code: "SERIAL_ALREADY_RECEIVED" }).message,
-    ).toContain("already been received");
+    const serialDuplicate = receiptErrorMapping({
+      code: "SERIAL_ALREADY_RECEIVED",
+      message: "Serial SN-1 has already been received.",
+      fields: [{ field: "existing_receipt_id", message: "receipt-999" }],
+    });
+    expect(serialDuplicate.existingReceiptId).toBe("receipt-999");
+    expect(serialDuplicate.message).toContain("already been received");
+    const validationFields = receiptErrorMapping({
+      code: "VALIDATION_FAILED",
+      fields: [
+        { field: "grn_reference", message: "Value error, Enter a GRN reference." },
+        { field: "quantity", message: "Enter a quantity greater than 0." },
+        { field: "unknown_field", message: "Ignore me." },
+      ],
+    });
+    expect(validationFields.fieldErrors).toEqual({
+      grn_reference: "Enter a GRN reference.",
+      quantity: "Enter a quantity greater than 0.",
+    });
     expect(
       receiptErrorMapping({ code: "COMMERCIAL_FIELD_FORBIDDEN" }).message,
     ).toContain("Only master-data or system admins");

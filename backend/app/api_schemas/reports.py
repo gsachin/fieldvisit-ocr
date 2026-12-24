@@ -50,6 +50,10 @@ class MaterialReportRow(BaseModel):
     engineer_name: str | None = None
     created_at: datetime
     approved_at: datetime | None = None
+    # MDA-247: ledger trace fields for cycle-count variance adjustments.
+    reason: str | None = None
+    count_session_id: UUID | None = None
+    count_code: str | None = None
 
 
 class MaterialQuantityTotal(BaseModel):

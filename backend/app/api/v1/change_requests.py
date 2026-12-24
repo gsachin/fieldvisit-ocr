@@ -112,6 +112,11 @@ def get_change_request(
             duplicate_threshold=settings.match_threshold,
             duplicate_limit=settings.match_limit,
         )
+        # G09 / MDA-083: only approvers see queue position/next request.
+        if _is_approver(db, auth.user):
+            result.update(
+                centre_service.pending_queue_context(db, change_request)
+            )
     return result
 
 

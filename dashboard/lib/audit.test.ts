@@ -62,8 +62,51 @@ describe("MW-11/MW-14 audit helpers", () => {
       auditEventEntityLink({ entity: "model", entity_id: TXN_ID })?.href,
     ).toBe("/admin/models");
     expect(
+      auditEventEntityLink({ entity: "equipment", entity_id: TXN_ID }),
+    ).toEqual({ href: `/equipment/${TXN_ID}`, label: "View equipment" });
+    expect(
+      auditEventEntityLink({ entity: "quotation", entity_id: TXN_ID }),
+    ).toEqual({
+      href: `/commercial/quotations/${TXN_ID}`,
+      label: "View quotation",
+    });
+    expect(
+      auditEventEntityLink({ entity: "change_request", entity_id: TXN_ID }),
+    ).toEqual({ href: `/queue/${TXN_ID}`, label: "View change request" });
+    expect(
+      auditEventEntityLink({ entity: "attachment", entity_id: TXN_ID }),
+    ).toEqual({
+      href: `/api/attachments/${TXN_ID}`,
+      label: "View attachment",
+    });
+    expect(
+      auditEventEntityLink({ entity: "report", entity_id: TXN_ID })?.href,
+    ).toBe("/reports");
+    expect(
+      auditEventEntityLink({
+        entity: "commercial_finance_export",
+        entity_id: TXN_ID,
+      })?.href,
+    ).toBe("/commercial/finance-export");
+    expect(
       auditEventEntityLink({ entity: "unknown", entity_id: "not-a-uuid" }),
     ).toBeNull();
+    // MDA-306: unmapped/balance entities never fall back to a material page.
+    expect(
+      auditEventEntityLink({ entity: "unknown", entity_id: TXN_ID }),
+    ).toBeNull();
+    for (const entity of [
+      "inventory_balance",
+      "parts_release",
+      "commercial_release",
+      "approval_rule",
+      "approval_decision",
+      "approval_delegation",
+      "service_report",
+      "verification_code",
+    ]) {
+      expect(auditEventEntityLink({ entity, entity_id: TXN_ID })).toBeNull();
+    }
   });
 
   it("extracts ticket references from before/after payloads", () => {
@@ -90,7 +133,7 @@ describe("MW-11/MW-14 audit helpers", () => {
     expect(auditActorLabel({ actor_name: null })).toBe("System");
     expect(
       auditActorRolesText({ actor_roles: ["inventory_user", "system_admin"] }),
-    ).toBe("Inventory, System admin");
+    ).toBe("Inventory user, System admin");
     expect(auditEntityLabel("inventory_transaction")).toBe("Inventory Transaction");
     expect(auditTimestampTitle("2026-12-20T10:00:00Z")).toBe(
       "UTC: 2026-12-20T10:00:00.000Z",
@@ -109,6 +152,7 @@ describe("MW-11/MW-14 audit helpers", () => {
       entity_id: TXN_ID,
       action: "material",
       actor: "Meera",
+      reason: " damaged packaging ",
       date_from: "2026-12-01",
       date_to: "2026-12-31",
       limit: "200",
@@ -121,6 +165,7 @@ describe("MW-11/MW-14 audit helpers", () => {
       entity_id: TXN_ID,
       action: "material",
       actor: "Meera",
+      reason: "damaged packaging",
       date_from: "2026-12-01",
       date_to: "2026-12-31",
       limit: 200,
@@ -131,6 +176,7 @@ describe("MW-11/MW-14 audit helpers", () => {
     expect(api.get("entity_id")).toBe(TXN_ID);
     expect(api.get("action")).toBe("material");
     expect(api.get("actor")).toBe("Meera");
+    expect(api.get("reason")).toBe("damaged packaging");
     expect(api.get("date_from")).toBe("2026-12-01T00:00:00Z");
     expect(api.get("date_to")).toBe("2026-12-31T23:59:59.999999Z");
     expect(api.get("limit")).toBe("200");
@@ -154,6 +200,10 @@ describe("MW-11/MW-14 audit helpers", () => {
       parseAuditFilters({ date_from: "2026-12-10", date_to: "2026-12-01" }).error,
     ).toBe("The start date must be on or before the end date.");
     expect(parseAuditFilters({ cursor: "bad" }).error).toContain("cursor");
+    expect(parseAuditFilters({ reason: "x".repeat(201) }).error).toBe(
+      "The reason filter must be 200 characters or fewer.",
+    );
+    expect(parseAuditFilters({ reason: "  reason  " }).active).toBe(true);
     expect(
       parseAuditFilters(
         { entity: "user" },
@@ -190,9 +240,14 @@ describe("MW-11/MW-14 audit helpers", () => {
     );
     const filtered = filterAuditExportParams(
       new URLSearchParams(
-        "entity=material&actor=Meera&cursor=abc&limit=200&evil=1",
+        "entity=material&actor=Meera&reason=damaged&cursor=abc&limit=200&evil=1",
       ),
     );
-    expect(filtered).toBe("entity=material&actor=Meera");
+    expect(filtered).toBe("entity=material&actor=Meera&reason=damaged");
+    expect(
+      buildAuditExportHref(
+        parseAuditFilters({ reason: "damaged" }).filters,
+      ),
+    ).toBe("/api/audit/export?reason=damaged");
   });
 });

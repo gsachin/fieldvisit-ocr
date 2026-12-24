@@ -563,7 +563,7 @@ def test_transfer_validation_roles_and_workload_actor(
     assert same.status_code == 422, same.text
     assert same.json()["fields"][0]["field"] == "destination_location_id"
 
-    for index, reason in enumerate(("", "short", "x" * 501)):
+    for index, reason in enumerate(("", "short", "123456789", " " * 10, "x" * 501)):
         bad_reason = _transfer(
             client,
             inv_a,
@@ -574,6 +574,8 @@ def test_transfer_validation_roles_and_workload_actor(
             reason=reason,
         )
         assert bad_reason.status_code == 422, bad_reason.text
+        assert bad_reason.json()["code"] == "VALIDATION_FAILED"
+        assert bad_reason.json()["fields"][0]["field"] == "reason"
 
     for index, qty in enumerate((0, -1)):
         bad_qty = _transfer(
@@ -1403,3 +1405,385 @@ def test_new_condition_bucket_overdraw_blocked_when_other_bucket_has_stock(
     assert after["on_hand"] == 5
     assert after["new_quantity"] == 0
     assert after["used_collected_quantity"] == 5
+
+def test_serial_lines_expose_complete_per_serial_out_and_in_transaction_links(
+    client, headers, approved_centre, register_user
+) -> None:
+    """IU-022: every serial keeps its own reachable out and in/return ledger row."""
+
+    users = _users(client, register_user)
+    inv_a = users["inv_a"][0]
+    inv_b = users["inv_b"][0]
+    source = _location(client, headers, "IU022-SRC", key="iu022-src")
+    destination = _location(
+        client,
+        headers,
+        "IU022-DST",
+        key="iu022-dst",
+        kind="van",
+        warehouse_location_id=source["id"],
+    )
+    serialised = _material(
+        client,
+        headers,
+        "IU022-SER",
+        location_id=source["id"],
+        serialised=True,
+        key="iu022-mat",
+    )
+    for index in range(1, 5):
+        _receipt(
+            client,
+            headers,
+            material_id=serialised["id"],
+            location_id=source["id"],
+            serial=f"SN-IU022-{index}",
+            key=f"iu022-r{index}",
+        )
+
+    dispatched = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[
+            {
+                "material_id": serialised["id"],
+                "quantity": 2,
+                "part_serials": ["SN-IU022-1", "SN-IU022-2"],
+            }
+        ],
+        key="iu022-dispatch",
+    )
+    assert dispatched.status_code == 201, dispatched.text
+    line = dispatched.json()["lines"][0]
+    assert len(line["out_transactions"]) == 2
+    assert {entry["part_serial"] for entry in line["out_transactions"]} == {
+        "SN-IU022-1",
+        "SN-IU022-2",
+    }
+    assert len({entry["transaction_id"] for entry in line["out_transactions"]}) == 2
+    assert line["in_transactions"] == []
+    out_by_serial = {
+        entry["part_serial"]: entry["transaction_id"]
+        for entry in line["out_transactions"]
+    }
+    out_detail = client.get(
+        f"/v1/inventory/transactions/{out_by_serial['SN-IU022-1']}",
+        headers=inv_b,
+    )
+    assert out_detail.status_code == 200, out_detail.text
+    assert out_detail.json()["transaction_type"] == "transfer_out"
+    assert out_detail.json()["part_serial"] == "SN-IU022-1"
+
+    received = _receive(client, inv_b, dispatched.json()["id"], key="iu022-receive")
+    assert received.status_code == 200, received.text
+    received_line = received.json()["lines"][0]
+    assert len(received_line["in_transactions"]) == 2
+    assert {entry["part_serial"] for entry in received_line["in_transactions"]} == {
+        "SN-IU022-1",
+        "SN-IU022-2",
+    }
+    in_by_serial = {
+        entry["part_serial"]: entry["transaction_id"]
+        for entry in received_line["in_transactions"]
+    }
+    in_detail = client.get(
+        f"/v1/inventory/transactions/{in_by_serial['SN-IU022-2']}",
+        headers=inv_a,
+    )
+    assert in_detail.status_code == 200, in_detail.text
+    assert in_detail.json()["transaction_type"] == "transfer_in"
+    assert in_detail.json()["part_serial"] == "SN-IU022-2"
+
+    cancelled_transfer = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[
+            {
+                "material_id": serialised["id"],
+                "quantity": 2,
+                "part_serials": ["SN-IU022-3", "SN-IU022-4"],
+            }
+        ],
+        key="iu022-dispatch-cancel",
+    )
+    assert cancelled_transfer.status_code == 201, cancelled_transfer.text
+    cancelled = _cancel(
+        client,
+        inv_b,
+        cancelled_transfer.json()["id"],
+        key="iu022-cancel",
+        reason="Loaded onto the wrong van",
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    cancelled_line = cancelled.json()["lines"][0]
+    assert len(cancelled_line["out_transactions"]) == 2
+    assert len(cancelled_line["in_transactions"]) == 2
+    assert {entry["part_serial"] for entry in cancelled_line["in_transactions"]} == {
+        "SN-IU022-3",
+        "SN-IU022-4",
+    }
+    return_by_serial = {
+        entry["part_serial"]: entry["transaction_id"]
+        for entry in cancelled_line["in_transactions"]
+    }
+    return_detail = client.get(
+        f"/v1/inventory/transactions/{return_by_serial['SN-IU022-3']}",
+        headers=inv_a,
+    )
+    assert return_detail.status_code == 200, return_detail.text
+    assert return_detail.json()["transaction_type"] == "transfer_in"
+    assert return_detail.json()["part_serial"] == "SN-IU022-3"
+
+
+def test_list_filters_source_destination_material_validation_and_roles(
+    client, headers, approved_centre, register_user
+) -> None:
+    """IU-019/IU-020: list API applies source/destination/material filters,
+    validates invalid status/UUID values and enforces the inventory role gate.
+    """
+
+    users = _users(client, register_user)
+    inv_a = users["inv_a"][0]
+    inv_b = users["inv_b"][0]
+    rm_headers = users["rm"][0]
+    source_a = _location(client, headers, "MW19-FILTER-SA", key="mw19-filter-sa")
+    source_b = _location(client, headers, "MW19-FILTER-SB", key="mw19-filter-sb")
+    dest_1 = _location(client, headers, "MW19-FILTER-D1", key="mw19-filter-d1")
+    dest_2 = _location(client, headers, "MW19-FILTER-D2", key="mw19-filter-d2")
+    material_a = _material(
+        client, headers, "MW19-FILTER-MA", location_id=source_a["id"], key="mw19-filter-ma"
+    )
+    material_b = _material(
+        client, headers, "MW19-FILTER-MB", location_id=source_b["id"], key="mw19-filter-mb"
+    )
+    _opening(
+        client, headers, material_a["id"], source_a["id"], 10, key="mw19-filter-open-a"
+    )
+    _opening(
+        client, headers, material_b["id"], source_b["id"], 10, key="mw19-filter-open-b"
+    )
+
+    t_a = _transfer(
+        client,
+        inv_a,
+        source_id=source_a["id"],
+        destination_id=dest_1["id"],
+        lines=[{"material_id": material_a["id"], "quantity": 1}],
+        key="mw19-filter-t-a",
+    )
+    assert t_a.status_code == 201, t_a.text
+    t_b = _transfer(
+        client,
+        inv_a,
+        source_id=source_b["id"],
+        destination_id=dest_1["id"],
+        lines=[{"material_id": material_b["id"], "quantity": 1}],
+        key="mw19-filter-t-b",
+    )
+    assert t_b.status_code == 201, t_b.text
+    t_c = _transfer(
+        client,
+        inv_a,
+        source_id=source_a["id"],
+        destination_id=dest_2["id"],
+        lines=[{"material_id": material_a["id"], "quantity": 1}],
+        key="mw19-filter-t-c",
+    )
+    assert t_c.status_code == 201, t_c.text
+    id_a, id_b, id_c = t_a.json()["id"], t_b.json()["id"], t_c.json()["id"]
+
+    def ids(params: dict[str, str]) -> set[str]:
+        response = client.get(
+            "/v1/inventory/transfers", params=params, headers=inv_b
+        )
+        assert response.status_code == 200, response.text
+        return {item["id"] for item in response.json()["items"]}
+
+    assert ids({"source_location_id": source_a["id"]}) == {id_a, id_c}
+    assert ids({"source_location_id": source_b["id"]}) == {id_b}
+    assert ids({"destination_location_id": dest_1["id"]}) == {id_a, id_b}
+    assert ids({"destination_location_id": dest_2["id"]}) == {id_c}
+    assert ids({"material_id": material_a["id"]}) == {id_a, id_c}
+    assert ids({"material_id": material_b["id"]}) == {id_b}
+    assert ids(
+        {
+            "source_location_id": source_a["id"],
+            "destination_location_id": dest_1["id"],
+            "material_id": material_a["id"],
+            "status": "dispatched",
+        }
+    ) == {id_a}
+    assert ids(
+        {
+            "source_location_id": source_b["id"],
+            "destination_location_id": dest_1["id"],
+            "material_id": material_a["id"],
+        }
+    ) == set()
+    assert ids({"status": "received", "source_location_id": source_a["id"]}) == set()
+
+    # Cursor filters stay active on the next page.
+    first_page = client.get(
+        "/v1/inventory/transfers",
+        params={"source_location_id": source_a["id"], "limit": 1},
+        headers=inv_b,
+    )
+    assert first_page.status_code == 200, first_page.text
+    first_body = first_page.json()
+    assert len(first_body["items"]) == 1
+    assert first_body["next_cursor"] is not None
+    second_page = client.get(
+        "/v1/inventory/transfers",
+        params={
+            "source_location_id": source_a["id"],
+            "limit": 1,
+            "cursor": first_body["next_cursor"],
+        },
+        headers=inv_b,
+    )
+    assert second_page.status_code == 200, second_page.text
+    second_body = second_page.json()
+    assert len(second_body["items"]) == 1
+    assert second_body["items"][0]["id"] != first_body["items"][0]["id"]
+    assert {first_body["items"][0]["id"], second_body["items"][0]["id"]} == {
+        id_a,
+        id_c,
+    }
+
+    invalid_status = client.get(
+        "/v1/inventory/transfers",
+        params={"status": "bogus"},
+        headers=inv_b,
+    )
+    assert invalid_status.status_code == 422, invalid_status.text
+    invalid_body = invalid_status.json()
+    assert invalid_body["code"] == "VALIDATION_FAILED"
+    assert invalid_body["fields"][0]["field"] == "status"
+
+    invalid_uuid = client.get(
+        "/v1/inventory/transfers",
+        params={"source_location_id": "not-a-uuid"},
+        headers=inv_b,
+    )
+    assert invalid_uuid.status_code == 422, invalid_uuid.text
+
+    invalid_cursor = client.get(
+        "/v1/inventory/transfers",
+        params={"cursor": "not-a-valid-cursor"},
+        headers=inv_b,
+    )
+    assert invalid_cursor.status_code == 422, invalid_cursor.text
+    assert invalid_cursor.json()["code"] == "VALIDATION_FAILED"
+
+    forbidden = client.get("/v1/inventory/transfers", headers=rm_headers)
+    assert forbidden.status_code == 403, forbidden.text
+    assert forbidden.json()["code"] == "FORBIDDEN"
+
+
+def test_cancelled_list_orders_by_cancelled_at_with_stable_cursor(
+    client, headers, approved_centre, register_user
+) -> None:
+    """IU-087: status=cancelled orders by cancellation time, not creation time,
+    while unfiltered/default ordering remains created_at desc; cursor paging
+    follows the active sort key without duplicates.
+    """
+
+    from datetime import datetime, timezone
+
+    users = _users(client, register_user)
+    inv_a = users["inv_a"][0]
+    inv_b = users["inv_b"][0]
+    source = _location(client, headers, "MW19-ORD-SRC", key="mw19-ord-src")
+    destination = _location(
+        client,
+        headers,
+        "MW19-ORD-DST",
+        key="mw19-ord-dst",
+        kind="van",
+        warehouse_location_id=source["id"],
+    )
+    material = _material(
+        client, headers, "MW19-ORD-MAT", location_id=source["id"], key="mw19-ord-mat"
+    )
+    _opening(client, headers, material["id"], source["id"], 10, key="mw19-ord-open")
+
+    older_created = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[{"material_id": material["id"], "quantity": 1}],
+        key="mw19-ord-t-old",
+    )
+    assert older_created.status_code == 201, older_created.text
+    newer_created = _transfer(
+        client,
+        inv_a,
+        source_id=source["id"],
+        destination_id=destination["id"],
+        lines=[{"material_id": material["id"], "quantity": 1}],
+        key="mw19-ord-t-new",
+    )
+    assert newer_created.status_code == 201, newer_created.text
+    old_id = older_created.json()["id"]
+    new_id = newer_created.json()["id"]
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        old_row = db.get(StockTransfer, uuid.UUID(old_id))
+        new_row = db.get(StockTransfer, uuid.UUID(new_id))
+        assert old_row is not None and new_row is not None
+        old_row.created_at = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
+        new_row.created_at = datetime(2026, 2, 1, 9, 0, tzinfo=timezone.utc)
+        db.commit()
+
+    # Cancel the newer-created transfer first, then the older-created one, so
+    # the older transfer has the most recent cancellation timestamp.
+    early_cancel = _cancel(
+        client, inv_b, new_id, key="mw19-ord-cancel-new", reason="No longer needed"
+    )
+    assert early_cancel.status_code == 200, early_cancel.text
+    late_cancel = _cancel(
+        client, inv_b, old_id, key="mw19-ord-cancel-old", reason="Wrong van assigned"
+    )
+    assert late_cancel.status_code == 200, late_cancel.text
+    with factory() as db:
+        old_row = db.get(StockTransfer, uuid.UUID(old_id))
+        new_row = db.get(StockTransfer, uuid.UUID(new_id))
+        assert old_row is not None and new_row is not None
+        old_row.cancelled_at = datetime(2026, 3, 2, 9, 0, tzinfo=timezone.utc)
+        new_row.cancelled_at = datetime(2026, 3, 1, 9, 0, tzinfo=timezone.utc)
+        db.commit()
+
+    default_list = client.get("/v1/inventory/transfers", headers=inv_b)
+    assert default_list.status_code == 200, default_list.text
+    assert [item["id"] for item in default_list.json()["items"]] == [new_id, old_id]
+
+    first_page = client.get(
+        "/v1/inventory/transfers",
+        params={"status": "cancelled", "limit": 1},
+        headers=inv_b,
+    )
+    assert first_page.status_code == 200, first_page.text
+    first_body = first_page.json()
+    assert [item["id"] for item in first_body["items"]] == [old_id]
+    assert first_body["items"][0]["cancelled_at"].startswith("2026-03-02")
+    assert first_body["next_cursor"] is not None
+
+    second_page = client.get(
+        "/v1/inventory/transfers",
+        params={
+            "status": "cancelled",
+            "limit": 1,
+            "cursor": first_body["next_cursor"],
+        },
+        headers=inv_b,
+    )
+    assert second_page.status_code == 200, second_page.text
+    second_body = second_page.json()
+    assert [item["id"] for item in second_body["items"]] == [new_id]
+    assert second_body["next_cursor"] is None

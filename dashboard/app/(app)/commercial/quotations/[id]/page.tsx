@@ -347,6 +347,18 @@ export default async function CommercialQuotationDetailPage({
 
   const displayNumber = quoteIdentifier(quotation);
   const centreName = registerItem?.centre_name ?? quotation.centre_id;
+  const parentId = quotation.parent_quotation_id ?? null;
+  const parentLabel =
+    quotation.parent_number ??
+    (parentId ? `quotation ${parentId.slice(0, 8)}` : null);
+  const parentVersion =
+    quotation.parent_version !== null &&
+    quotation.parent_version !== undefined
+      ? quotation.parent_version
+      : null;
+  const supersededById = quotation.superseded_by_quotation_id ?? null;
+  const supersededByVersion =
+    quotation.superseded_by_version ?? null;
   const pdfReady = quotation.pdf_status === "ready";
   const partLines = quotation.lines
     .filter((line) => line.kind === "part" && line.material_id)
@@ -552,6 +564,37 @@ export default async function CommercialQuotationDetailPage({
         </dl>
       </Panel>
 
+      {parentId || supersededById ? (
+        <div className="callout commercial-revision-chain" role="note">
+          {parentId && parentLabel ? (
+            <p>
+              <strong>Revised from:</strong>{" "}
+              <Link
+                className="inline-link"
+                href={`/commercial/quotations/${parentId}`}
+              >
+                {parentLabel}
+              </Link>
+              {parentVersion !== null ? ` (v${parentVersion})` : ""}.
+            </p>
+          ) : null}
+          {supersededById ? (
+            <p>
+              <strong>Superseded by:</strong>{" "}
+              <Link
+                className="inline-link"
+                href={`/commercial/quotations/${supersededById}`}
+              >
+                {supersededByVersion !== null
+                  ? `v${supersededByVersion}`
+                  : "newer version"}
+              </Link>
+              . This version is retained for history.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {canManage ? (
         <Panel
           title="Quotation actions"
@@ -567,6 +610,7 @@ export default async function CommercialQuotationDetailPage({
             pdfStatus={quotation.pdf_status}
             pdfErrorCode={quotation.pdf_error_code ?? null}
             canManage={canManage}
+            isSuperseded={Boolean(supersededById)}
           />
         </Panel>
       ) : null}

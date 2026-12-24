@@ -99,6 +99,29 @@ export async function dismissNotificationAction(formData: FormData): Promise<voi
   backWithNotice(returnTo, "dismissed");
 }
 
+/** MW-16/MDA-291: restore one own dismissed notification to the active inbox. */
+export async function restoreNotificationAction(formData: FormData): Promise<void> {
+  const session = await requireRole(AUTHENTICATED_ROLES);
+  const notificationId = text(formData, "notificationId");
+  const returnTo = safeNotificationReturnTo(text(formData, "returnTo"));
+  if (!UUID_PATTERN.test(notificationId)) {
+    backWithError(returnTo, "That notification is no longer available.");
+  }
+  try {
+    await apiPost<unknown>(
+      `/v1/notifications/${notificationId}/restore`,
+      {},
+      session.phone,
+    );
+  } catch (error) {
+    backWithError(
+      returnTo,
+      actionError(error, "The notification could not be restored."),
+    );
+  }
+  backWithNotice(returnTo, "restored");
+}
+
 /** MW-16: system-admin retry of a failed outbox delivery (audited backend). */
 export async function retryNotificationOutboxAction(formData: FormData): Promise<void> {
   const session = await requireRole(SYSTEM_ADMIN_ROLES);

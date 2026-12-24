@@ -96,13 +96,22 @@ describe("NewTransferPage G04 P1", () => {
     expect(
       (mocks.wizardProps[0].locations as { id: string }[]).map((item) => item.id),
     ).toEqual(["loc-src"]);
+    expect(
+      container.querySelectorAll('a[href="/inventory/transfers"]'),
+    ).toHaveLength(1);
+    expect(container.textContent).not.toContain("All transfers");
   });
 
-  it("shows the read-only callout for roles without transfer permission", async () => {
+  it("shows the read-only callout for roles without transfer permission without loading reference data", async () => {
     mocks.session.roles = ["master_data_admin"];
+    mocks.apiGet.mockClear();
     await renderPage();
-    expect(container.textContent).toContain("Transfer dispatch is restricted");
+    expect(container.textContent).toContain("Transfer dispatch restricted");
+    expect(container.textContent).toContain(
+      "Only inventory users or system admins can dispatch, receive or cancel stock transfers. Use the transfers list to review existing records.",
+    );
     expect(mocks.wizardProps).toHaveLength(0);
+    expect(mocks.apiGet).not.toHaveBeenCalled();
   });
 
   it("shows a friendly error when locations cannot load", async () => {
@@ -112,5 +121,31 @@ describe("NewTransferPage G04 P1", () => {
       "Stock locations could not load. Check your connection and try again.",
     );
     expect(container.textContent).not.toContain("SQL detail secret");
+    expect(
+      container.querySelector('a[href="/inventory/locations"]'),
+    ).toBeNull();
+  });
+
+  it("links to stock locations when no active location exists", async () => {
+    mocks.apiGet.mockResolvedValueOnce({
+      items: [
+        {
+          id: "loc-off",
+          code: "LOC-OFF",
+          name: "Closed store",
+          kind: "stores",
+          active: false,
+        },
+      ],
+    });
+    await renderPage();
+    expect(container.textContent).toContain(
+      "No active stock locations are available.",
+    );
+    const link = Array.from(container.querySelectorAll("a")).find((anchor) =>
+      anchor.textContent?.includes("Add or activate a stock location"),
+    );
+    expect(link?.getAttribute("href")).toBe("/inventory/locations");
+    expect(mocks.wizardProps).toHaveLength(0);
   });
 });

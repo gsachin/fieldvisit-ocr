@@ -22,6 +22,9 @@ class AuditEventOut(BaseModel):
     after: dict[str, Any] | None = None
     request_id: str | None = None
     summary: str
+    # MDA-306/DB-24: reason recorded in the event payload (before/after),
+    # masked with the same rule as the payload. None when no reason exists.
+    reason: str | None = None
     price_visible: bool = False
     cost_visible: bool = False
 

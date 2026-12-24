@@ -317,6 +317,21 @@ def _user_name_map(db: Session | None, user_ids: set[uuid.UUID | None]) -> dict[
 
 def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, Any]:
     names = _user_name_map(db, {row.created_by, row.engineer_id})
+    parent = (
+        db.get(Quotation, row.parent_quotation_id)
+        if db is not None and row.parent_quotation_id is not None
+        else None
+    )
+    superseded_by = (
+        db.scalar(
+            select(Quotation)
+            .where(Quotation.parent_quotation_id == row.id)
+            .order_by(Quotation.created_at.desc(), Quotation.id.desc())
+            .limit(1)
+        )
+        if db is not None
+        else None
+    )
     return {
         "id": row.id,
         "number": row.number,
@@ -345,6 +360,15 @@ def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, 
         "pdf_generated_at": row.pdf_generated_at,
         "pdf_error_code": row.pdf_error_code,
         "rejection_reason": getattr(row, "rejection_reason", None),
+        "parent_quotation_id": getattr(row, "parent_quotation_id", None),
+        "parent_number": parent.number if parent is not None else None,
+        "parent_version": parent.version if parent is not None else None,
+        "superseded_by_quotation_id": (
+            superseded_by.id if superseded_by is not None else None
+        ),
+        "superseded_by_version": (
+            superseded_by.version if superseded_by is not None else None
+        ),
         "created_by": row.created_by,
         "created_by_name": names.get(row.created_by),
         "engineer_name": names.get(row.engineer_id),
@@ -1412,6 +1436,17 @@ def amend_quotation(
             "Only an Issued or Expired quotation can be amended into a new version.",
             allowed_actions=["view_quotation"],
         )
+    existing_revision = db.scalar(
+        select(Quotation.id)
+        .where(Quotation.parent_quotation_id == source.id)
+        .limit(1)
+    )
+    if existing_revision is not None:
+        raise conflict(
+            "QUOTE_ALREADY_AMENDED",
+            "This quotation has already been amended. Amend the latest version instead.",
+            allowed_actions=["view_quotation"],
+        )
     centre = db.get(Centre, source.centre_id)
     seller_code = _seller_state_code(settings)
     pos_code = source.place_of_supply_state_code or _centre_state_code(centre)
@@ -1443,6 +1478,7 @@ def amend_quotation(
         terms=source.terms,
         valid_until=None,
         version=source.version + 1,
+        parent_quotation_id=source.id,
         created_by=actor.id,
     )
     _apply_totals(row, line_inputs, result)
@@ -1460,6 +1496,7 @@ def amend_quotation(
         after={
             "source_quotation_id": str(source.id),
             "source_number": source.number,
+            "parent_quotation_id": str(source.id),
             "status": "draft",
             "version": row.version,
         },
@@ -2772,11 +2809,37 @@ def list_commercial_register(
         c.id: c
         for c in db.scalars(select(Centre).where(Centre.id.in_(centre_ids))).all()
     } if centre_ids else {}
+    parent_ids = {
+        row[0].parent_quotation_id
+        for row in page
+        if row[0].parent_quotation_id is not None
+    }
+    parents = {
+        q.id: q
+        for q in db.scalars(
+            select(Quotation).where(Quotation.id.in_(parent_ids))
+        ).all()
+    } if parent_ids else {}
+    superseding: dict[uuid.UUID, Quotation] = {}
+    if quote_ids:
+        for child in db.scalars(
+            select(Quotation)
+            .where(Quotation.parent_quotation_id.in_(quote_ids))
+            .order_by(Quotation.created_at.desc(), Quotation.id.desc())
+        ).all():
+            if child.parent_quotation_id is not None:
+                superseding.setdefault(child.parent_quotation_id, child)
 
     items: list[dict[str, Any]] = []
     for quotation_row, ticket_row in page:
         po = latest_po.get(quotation_row.id)
         centre = centres.get(quotation_row.centre_id)
+        parent = (
+            parents.get(quotation_row.parent_quotation_id)
+            if quotation_row.parent_quotation_id is not None
+            else None
+        )
+        superseded_by = superseding.get(quotation_row.id)
         items.append(
             {
                 "id": quotation_row.id,
@@ -2792,6 +2855,16 @@ def list_commercial_register(
                 "tax_paise": quotation_row.tax_paise,
                 "pdf_status": quotation_row.pdf_status,
                 "version": quotation_row.version,
+                "parent_quotation_id": quotation_row.parent_quotation_id,
+                "parent_number": parent.number if parent is not None else None,
+                "parent_version": parent.version if parent is not None else None,
+                "superseded_by_quotation_id": (
+                    superseded_by.id if superseded_by is not None else None
+                ),
+                "superseded_by_version": (
+                    superseded_by.version if superseded_by is not None else None
+                ),
+                "is_superseded": superseded_by is not None,
                 "issued_at": quotation_row.issued_at,
                 "valid_until": quotation_row.valid_until,
                 "created_at": quotation_row.created_at,

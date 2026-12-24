@@ -1399,6 +1399,17 @@
             "title": "Price Visible",
             "type": "boolean"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
           "request_id": {
             "anyOf": [
               {
@@ -2042,6 +2053,17 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Count"
           }
         },
         "required": [
@@ -2164,6 +2186,11 @@
             "title": "Status",
             "type": "string"
           },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -2186,7 +2213,8 @@
           "status",
           "version",
           "address",
-          "approved_at"
+          "approved_at",
+          "updated_at"
         ],
         "title": "CentreOut",
         "type": "object"
@@ -2552,6 +2580,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_superseded": {
+            "default": false,
+            "title": "Is Superseded",
+            "type": "boolean"
+          },
           "issued_at": {
             "anyOf": [
               {
@@ -2585,6 +2618,40 @@
               }
             ],
             "title": "Number"
+          },
+          "parent_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Number"
+          },
+          "parent_quotation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Quotation Id"
+          },
+          "parent_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Version"
           },
           "pdf_status": {
             "default": "not_generated",
@@ -2639,6 +2706,29 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "superseded_by_quotation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By Quotation Id"
+          },
+          "superseded_by_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By Version"
           },
           "tax_paise": {
             "title": "Tax Paise",
@@ -4459,6 +4549,24 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "ImportBatchListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportBatchSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_count": {
+            "default": 0,
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "title": "ImportBatchListOut",
+        "type": "object"
+      },
       "ImportBatchOut": {
         "properties": {
           "applied_by": {
@@ -4637,6 +4745,124 @@
         "title": "ImportBatchOut",
         "type": "object"
       },
+      "ImportBatchSummaryOut": {
+        "description": "MDA-071: recent import batch row without heavy errors/preview payloads.",
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "create_count": {
+            "title": "Create Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "error_count": {
+            "title": "Error Count",
+            "type": "integer"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "skip_count": {
+            "title": "Skip Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "update_count": {
+            "title": "Update Count",
+            "type": "integer"
+          },
+          "validated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validated At"
+          }
+        },
+        "required": [
+          "id",
+          "dataset",
+          "mode",
+          "filename",
+          "status",
+          "row_count",
+          "create_count",
+          "update_count",
+          "skip_count",
+          "error_count",
+          "created_by",
+          "created_at"
+        ],
+        "title": "ImportBatchSummaryOut",
+        "type": "object"
+      },
       "ImportErrorOut": {
         "properties": {
           "code": {
@@ -4678,6 +4904,24 @@
       },
       "ImportPreviewRowOut": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
           "condition": {
             "anyOf": [
               {
@@ -4705,8 +4949,15 @@
             "type": "integer"
           },
           "location_code": {
-            "title": "Location Code",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Code"
           },
           "material_code": {
             "title": "Material Code",
@@ -4735,8 +4986,15 @@
             "title": "Projected On Hand"
           },
           "quantity": {
-            "title": "Quantity",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
           },
           "reason": {
             "anyOf": [
@@ -4748,6 +5006,17 @@
               }
             ],
             "title": "Reason"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
           },
           "unit": {
             "anyOf": [
@@ -4763,9 +5032,7 @@
         },
         "required": [
           "line",
-          "material_code",
-          "location_code",
-          "quantity"
+          "material_code"
         ],
         "title": "ImportPreviewRowOut",
         "type": "object"
@@ -5666,6 +5933,17 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Count"
           }
         },
         "required": [
@@ -6043,6 +6321,29 @@
             ],
             "title": "Centre Name"
           },
+          "count_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Code"
+          },
+          "count_session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Session Id"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -6080,6 +6381,17 @@
           "quantity": {
             "title": "Quantity",
             "type": "number"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "status": {
             "title": "Status",
@@ -6380,6 +6692,17 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Count"
           }
         },
         "required": [
@@ -7234,6 +7557,7 @@
           "public_description": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -7425,6 +7749,7 @@
           "public_description": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -8947,6 +9272,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "next_pending_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Pending Request Id"
+          },
           "previous_values": {
             "anyOf": [
               {
@@ -8963,6 +9300,28 @@
             "additionalProperties": true,
             "title": "Proposed Values",
             "type": "object"
+          },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Position"
+          },
+          "queue_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Total"
           },
           "readiness": {
             "anyOf": [
@@ -10095,6 +10454,40 @@
             ],
             "title": "Number"
           },
+          "parent_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Number"
+          },
+          "parent_quotation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Quotation Id"
+          },
+          "parent_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Version"
+          },
           "pdf_error_code": {
             "anyOf": [
               {
@@ -10167,6 +10560,29 @@
           "subtotal_paise": {
             "title": "Subtotal Paise",
             "type": "integer"
+          },
+          "superseded_by_quotation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By Quotation Id"
+          },
+          "superseded_by_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By Version"
           },
           "tax_paise": {
             "title": "Tax Paise",
@@ -11126,6 +11542,11 @@
           "requires_approval": {
             "title": "Requires Approval",
             "type": "boolean"
+          },
+          "ticket_count": {
+            "default": 0,
+            "title": "Ticket Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -12312,6 +12733,28 @@
             ],
             "title": "User Id"
           },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
+          "warehouse_location_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warehouse Location Code"
+          },
           "warehouse_location_id": {
             "anyOf": [
               {
@@ -12323,6 +12766,17 @@
               }
             ],
             "title": "Warehouse Location Id"
+          },
+          "warehouse_location_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warehouse Location Name"
           }
         },
         "required": [
@@ -12478,7 +12932,7 @@
           },
           "reason": {
             "maxLength": 500,
-            "minLength": 1,
+            "minLength": 10,
             "title": "Reason",
             "type": "string"
           },
@@ -12519,6 +12973,13 @@
               }
             ],
             "title": "In Transaction Id"
+          },
+          "in_transactions": {
+            "items": {
+              "$ref": "#/components/schemas/StockTransferTransactionLinkOut"
+            },
+            "title": "In Transactions",
+            "type": "array"
           },
           "in_transit_quantity": {
             "default": 0.0,
@@ -12567,6 +13028,13 @@
               }
             ],
             "title": "Out Transaction Id"
+          },
+          "out_transactions": {
+            "items": {
+              "$ref": "#/components/schemas/StockTransferTransactionLinkOut"
+            },
+            "title": "Out Transactions",
+            "type": "array"
           },
           "part_serials": {
             "items": {
@@ -12864,6 +13332,32 @@
           "dispatched_at"
         ],
         "title": "StockTransferOut",
+        "type": "object"
+      },
+      "StockTransferTransactionLinkOut": {
+        "description": "IU-022: one ledger row for a transfer line (serial-level when serialised).",
+        "properties": {
+          "part_serial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Serial"
+          },
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id"
+        ],
+        "title": "StockTransferTransactionLinkOut",
         "type": "object"
       },
       "SubmissionCreate": {
@@ -15858,6 +16352,23 @@
           },
           {
             "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
             "name": "date_from",
             "required": false,
             "schema": {
@@ -16243,6 +16754,23 @@
           },
           {
             "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
             "name": "date_from",
             "required": false,
             "schema": {
@@ -16441,6 +16969,17 @@
               ],
               "default": "active",
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "maxLength": 32,
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
@@ -18512,6 +19051,51 @@
         "summary": "Extract"
       }
     },
+    "/v1/imports": {
+      "get": {
+        "operationId": "list_import_batches_v1_imports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatchListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Import Batches",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
     "/v1/imports/dry-run": {
       "post": {
         "operationId": "dry_run_import_v1_imports_dry_run_post",
@@ -20000,7 +20584,7 @@
     },
     "/v1/inventory/receipts": {
       "get": {
-        "description": "MW-18: paginated supplier receipt list (filter supplier/date/material).",
+        "description": "MW-18: paginated supplier receipt list.\n\nFilters: supplier, material, stock location, GRN/invoice reference ``q``\n(partial, case-insensitive), and date range (``date_from`` inclusive,\n``date_to_exclusive`` half-open). Returns the filtered ``total_count``.",
         "operationId": "list_supplier_receipts_v1_inventory_receipts_get",
         "parameters": [
           {
@@ -20039,6 +20623,40 @@
           },
           {
             "in": "query",
+            "name": "location_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
             "name": "date_from",
             "required": false,
             "schema": {
@@ -20069,6 +20687,23 @@
                 }
               ],
               "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to_exclusive",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To Exclusive"
             }
           },
           {
@@ -20408,6 +21043,23 @@
                 }
               ],
               "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to_exclusive",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To Exclusive"
             }
           },
           {
@@ -21061,6 +21713,48 @@
       }
     },
     "/v1/materials/{material_id}": {
+      "get": {
+        "description": "MDA-143: direct by-ID read for the dashboard detail/edit pages.\n\nReturns active and inactive materials (the detail and edit pages show\ninactive records) with the same MW-05 pricing/cost masking as the list.",
+        "operationId": "get_material_v1_materials__material_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Material Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Material",
+        "tags": [
+          "inventory"
+        ]
+      },
       "patch": {
         "operationId": "update_material_v1_materials__material_id__patch",
         "parameters": [
@@ -21560,7 +22254,8 @@
               "default": "all",
               "enum": [
                 "unread",
-                "all"
+                "all",
+                "archived"
               ],
               "title": "Status",
               "type": "string"
@@ -21953,6 +22648,50 @@
           }
         },
         "summary": "Mark Notification Read",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/notifications/{notification_id}/restore": {
+      "post": {
+        "description": "Restore one own dismissed notification back into the active inbox.",
+        "operationId": "restore_notification_v1_notifications__notification_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Notification Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationInboxItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Notification",
         "tags": [
           "notifications"
         ]

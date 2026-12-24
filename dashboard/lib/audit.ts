@@ -60,13 +60,17 @@ export interface AuditLink {
   label: string;
 }
 
+/**
+ * MDA-306: map audit entities to the page that actually holds that record.
+ * Never default unmapped entities to a material page; entities without a
+ * dashboard page return null and render as plain text.
+ */
 export function auditEventEntityLink(
   event: Pick<AuditEvent, "entity" | "entity_id">,
 ): AuditLink | null {
   const id = event.entity_id;
   switch (event.entity) {
     case "material":
-    case "inventory_balance":
       return { href: `/inventory/materials/${id}`, label: "View material" };
     case "inventory_transaction":
       return { href: `/inventory/${id}`, label: "View movement" };
@@ -91,15 +95,28 @@ export function auditEventEntityLink(
     case "service_type":
       return { href: "/admin/service-types", label: "View service types" };
     case "equipment":
-      return { href: "/equipment/review", label: "View equipment review" };
+      return { href: `/equipment/${id}`, label: "View equipment" };
+    case "quotation":
+      return { href: `/commercial/quotations/${id}`, label: "View quotation" };
+    case "change_request":
+      return { href: `/queue/${id}`, label: "View change request" };
+    case "attachment":
+      return UUID_PATTERN.test(id)
+        ? { href: `/api/attachments/${id}`, label: "View attachment" }
+        : null;
+    case "report":
+      return { href: "/reports", label: "View reports" };
+    case "commercial_finance_export":
+      return { href: "/commercial/finance-export", label: "View finance export" };
     case "audit_log":
       return { href: "/audit", label: "View audit" };
     case "user":
       return { href: "/admin/users", label: "View users" };
+    // No dedicated dashboard page (balance rows, releases, approval rules,
+    // delegations/decisions, service reports, verification codes) or unknown
+    // entities: omit the link rather than guessing a page.
     default:
-      return UUID_PATTERN.test(id)
-        ? { href: `/inventory/materials/${id}`, label: "View related record" }
-        : null;
+      return null;
   }
 }
 
@@ -177,6 +194,7 @@ export interface AuditSearchParams {
   entity_id?: string;
   action?: string;
   actor?: string;
+  reason?: string;
   date_from?: string;
   date_to?: string;
   limit?: string;
@@ -188,6 +206,7 @@ export interface AuditFilters {
   entity_id: string;
   action: string;
   actor: string;
+  reason: string;
   date_from: string;
   date_to: string;
   limit: AuditPageLimit;
@@ -219,6 +238,7 @@ function filterParams(filters: AuditFilters): URLSearchParams {
   if (filters.entity_id) params.set("entity_id", filters.entity_id);
   if (filters.action) params.set("action", filters.action);
   if (filters.actor) params.set("actor", filters.actor);
+  if (filters.reason) params.set("reason", filters.reason);
   if (filters.date_from) params.set("date_from", filters.date_from);
   if (filters.date_to) params.set("date_to", filters.date_to);
   return params;
@@ -232,6 +252,7 @@ export function parseAuditFilters(
   const entityId = (input.entity_id ?? "").trim();
   const action = (input.action ?? "").trim();
   const actor = (input.actor ?? "").trim();
+  const reason = (input.reason ?? "").trim();
   const dateFrom = (input.date_from ?? "").trim();
   const dateTo = (input.date_to ?? "").trim();
   const cursorRaw = (input.cursor ?? "").trim();
@@ -251,6 +272,8 @@ export function parseAuditFilters(
     error = "The action filter must be 80 characters or fewer.";
   } else if (actor.length > 120) {
     error = "The actor filter must be 120 characters or fewer.";
+  } else if (reason.length > 200) {
+    error = "The reason filter must be 200 characters or fewer.";
   } else if (
     (dateFrom && !isIsoDate(dateFrom)) ||
     (dateTo && !isIsoDate(dateTo))
@@ -267,6 +290,7 @@ export function parseAuditFilters(
     entity_id: entityId,
     action,
     actor,
+    reason,
     date_from: dateFrom,
     date_to: dateTo,
     limit: normaliseLimit(input.limit),
@@ -304,6 +328,7 @@ export function parseAuditFilters(
         filters.entity_id ||
         filters.action ||
         filters.actor ||
+        filters.reason ||
         filters.date_from ||
         filters.date_to,
     ),
@@ -341,6 +366,7 @@ const AUDIT_EXPORT_ALLOWED = new Set([
   "entity_id",
   "action",
   "actor",
+  "reason",
   "date_from",
   "date_to",
 ]);

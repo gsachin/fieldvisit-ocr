@@ -98,6 +98,7 @@ def list_centres(
     district: str | None = Query(default=None, max_length=120),
     pin: str | None = Query(default=None, max_length=10),
     status: str | None = Query(default="active", max_length=20),
+    sort: str = Query(default="newest", max_length=32),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None),
 ):
@@ -110,7 +111,7 @@ def list_centres(
                 fields=[{"field": "status", "message": "Use active, inactive or merged."}],
             ) from exc
 
-    items, next_cursor = centre_service.list_centres(
+    items, next_cursor, total_count = centre_service.list_centres(
         db,
         q=q,
         district=district,
@@ -118,8 +119,9 @@ def list_centres(
         status=status,
         limit=limit,
         cursor=cursor,
+        sort=sort,
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {"items": items, "next_cursor": next_cursor, "total_count": total_count}
 
 
 @router.get("/{centre_id}", response_model=CentreOut)

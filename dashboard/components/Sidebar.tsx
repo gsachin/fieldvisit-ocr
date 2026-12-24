@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { logoutAction } from "@/app/login/actions";
-import { roleLabel } from "@/domain/access";
+import { homeRouteForRoles, roleLabel } from "@/domain/access";
 import type { Session } from "@/domain/types";
 
 import { Brand } from "@/components/ui/Brand";
@@ -20,9 +20,14 @@ export function Sidebar({
   equipmentPendingCount?: number | null;
   unreadCount?: number | null;
 }) {
+  const home = homeRouteForRoles(session.roles);
   return (
     <aside className="sidebar">
-      <Link href="/queue" className="brand-link">
+      <Link
+        href={home}
+        className="brand-link"
+        aria-label="Anita Medical Operations console"
+      >
         <Brand />
       </Link>
       <NavLinks

@@ -1,7 +1,12 @@
 // MW-19 / DEC-01: pure validation, serial parsing and error mapping for the
 // S9 stock transfer wizard/detail.
 
-import type { Availability, MaterialMaster } from "../domain/types";
+import type {
+  Availability,
+  MaterialMaster,
+  StockTransfer,
+  StockTransferLine,
+} from "../domain/types";
 import { parseStockQuantity } from "./stock-movement";
 
 export const TRANSFER_REASON_MIN = 10;
@@ -705,4 +710,179 @@ export function transferResolutionActions(
     items.push({ action, label, href, focusId });
   }
   return items;
+}
+
+export interface TransferTimelineEntry {
+  key: "created" | "dispatched" | "received" | "cancelled";
+  label: string;
+  actorName: string | null;
+  at: string | null;
+  detail: string | null;
+}
+
+/** Chronological S9 lifecycle timeline for a stock transfer detail page. */
+export function transferStatusTimeline(
+  transfer: Pick<
+    StockTransfer,
+    | "created_at"
+    | "created_by_name"
+    | "dispatched_at"
+    | "dispatched_by_name"
+    | "received_at"
+    | "received_by_name"
+    | "cancelled_at"
+    | "cancelled_by_name"
+    | "cancel_reason"
+  >,
+): TransferTimelineEntry[] {
+  const entries: TransferTimelineEntry[] = [
+    {
+      key: "created",
+      label: "Created",
+      actorName: transfer.created_by_name,
+      at: transfer.created_at,
+      detail: null,
+    },
+  ];
+  if (transfer.dispatched_at) {
+    entries.push({
+      key: "dispatched",
+      label: "Dispatched",
+      actorName: transfer.dispatched_by_name,
+      at: transfer.dispatched_at,
+      detail: "Stock left the source location and entered transit.",
+    });
+  }
+  if (transfer.received_at) {
+    entries.push({
+      key: "received",
+      label: "Received",
+      actorName: transfer.received_by_name,
+      at: transfer.received_at,
+      detail: "Stock was added at the destination location.",
+    });
+  }
+  if (transfer.cancelled_at) {
+    entries.push({
+      key: "cancelled",
+      label: "Cancelled",
+      actorName: transfer.cancelled_by_name,
+      at: transfer.cancelled_at,
+      detail: transfer.cancel_reason
+        ? `Reason: ${transfer.cancel_reason}`
+        : "Stock and serials returned to the source location.",
+    });
+  }
+  return entries;
+}
+
+const TRANSFER_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isTransferId(
+  value: string | null | undefined,
+): value is string {
+  return typeof value === "string" && TRANSFER_ID_PATTERN.test(value.trim());
+}
+
+// IU-026: URL state is untrusted. Only these server/action codes may render
+// a transfer error banner; arbitrary ?error= / ?error_code= text is ignored.
+const TRANSFER_QUERY_ERROR_MESSAGES: Record<string, string> = {
+  TRANSFER_NOT_SPECIFIED: "The transfer was not specified.",
+  TRANSFER_RECEIVE_FAILED: "The transfer could not be received.",
+  TRANSFER_SOURCE_INSUFFICIENT:
+    "Not enough available stock at the source location. Reduce the transfer quantity or record opening stock.",
+  SERIAL_NOT_AT_SOURCE:
+    "A serial number is not available at the source location. Check the serials and source stock.",
+  SERIAL_IN_TRANSIT:
+    "A serial number is already in transit on another transfer.",
+  TRANSFER_ALREADY_RECEIVED:
+    "This transfer has already been received and cannot be changed.",
+  TRANSFER_ALREADY_CANCELLED: "This transfer was cancelled and cannot be received.",
+  TRANSFER_NOT_DISPATCHED: "This transfer is not in a dispatched state.",
+  LOCATION_INACTIVE:
+    "A selected stock location is inactive. Choose an active location.",
+  VALIDATION_FAILED: "Check the transfer fields.",
+  FORBIDDEN:
+    "Your role cannot dispatch, receive or cancel stock transfers. Ask an inventory user or system admin.",
+  SESSION_INVALID:
+    "Your session has expired or could not be verified. Sign in again to continue.",
+  ACTOR_REQUIRED:
+    "Your session has expired or could not be verified. Sign in again to continue.",
+  UNAUTHORIZED:
+    "Your session has expired or could not be verified. Sign in again to continue.",
+  UNKNOWN: "The stock transfer could not be saved.",
+};
+
+export function transferQueryError(
+  code: string | null | undefined,
+): string | null {
+  const key = typeof code === "string" ? code.trim() : "";
+  if (!key || key.length > 80) return null;
+  return TRANSFER_QUERY_ERROR_MESSAGES[key] ?? null;
+}
+
+export function transferQueryErrorCode(code: string | null | undefined): string {
+  const key = typeof code === "string" ? code.trim() : "";
+  return key && TRANSFER_QUERY_ERROR_MESSAGES[key] ? key : "UNKNOWN";
+}
+
+export interface TransferLedgerLinkRow {
+  serial: string;
+  outTransactionId: string | null;
+  inTransactionId: string | null;
+}
+
+/**
+ * IU-022: expand a line into one ledger link row per serial (or one row for a
+ * non-serial line), matching out/in transactions by part_serial with legacy
+ * single-id fallback.
+ */
+export function transferLineLedgerLinks(
+  line: Pick<
+    StockTransferLine,
+    | "part_serials"
+    | "out_transaction_id"
+    | "in_transaction_id"
+    | "out_transactions"
+    | "in_transactions"
+  >,
+): TransferLedgerLinkRow[] {
+  const outs =
+    line.out_transactions && line.out_transactions.length > 0
+      ? line.out_transactions
+      : line.out_transaction_id
+        ? [{ transaction_id: line.out_transaction_id, part_serial: null }]
+        : [];
+  const ins =
+    line.in_transactions && line.in_transactions.length > 0
+      ? line.in_transactions
+      : line.in_transaction_id
+        ? [{ transaction_id: line.in_transaction_id, part_serial: null }]
+        : [];
+  const serials = line.part_serials ?? [];
+  if (serials.length === 0) {
+    return [
+      {
+        serial: "",
+        outTransactionId: outs[0]?.transaction_id ?? null,
+        inTransactionId: ins[0]?.transaction_id ?? null,
+      },
+    ];
+  }
+  return serials.map((serial, index) => {
+    const out =
+      outs.find((entry) => entry.part_serial === serial) ??
+      (outs.length === serials.length ? outs[index] : undefined) ??
+      (outs.length === 1 && outs[0].part_serial === null ? outs[0] : undefined);
+    const inn =
+      ins.find((entry) => entry.part_serial === serial) ??
+      (ins.length === serials.length ? ins[index] : undefined) ??
+      (ins.length === 1 && ins[0].part_serial === null ? ins[0] : undefined);
+    return {
+      serial,
+      outTransactionId: out?.transaction_id ?? null,
+      inTransactionId: inn?.transaction_id ?? null,
+    };
+  });
 }

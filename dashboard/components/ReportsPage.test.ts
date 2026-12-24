@@ -38,6 +38,7 @@ vi.mock("@/infrastructure/auth", () => ({
     "inventory_user",
   ],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
+  INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
   hasRole: (
     session: { roles: string[] },
     allowed: string[],
@@ -259,14 +260,15 @@ describe("Reports page G13", () => {
     );
     expect(exportLinks.map((link) => link.textContent?.trim())).toEqual([
       "Download CSV",
-      "JSON preview",
+      "Download JSON",
     ]);
     expect(exportLinks[0].getAttribute("href")).toBe(
       `/api/exports/visits?date_from=2026-12-01&date_to=2026-12-07&centre_id=${CENTRE_ID}&status=completed&format=csv`,
     );
     expect(exportLinks[1].getAttribute("href")).toContain("format=json");
     expect(pageText).toContain("X-Export-Truncated");
-    expect(pageText).toContain("10,000-row cap");
+    expect(pageText).toContain("Export all rows matching filters (max 10,000)");
+    expect(pageText).toContain("narrow the filters");
 
     const table = container.querySelector<HTMLTableElement>("table.report-table");
     expect(table).not.toBeNull();
@@ -419,11 +421,69 @@ describe("Reports page G13", () => {
     expect(
       container.querySelector('td[data-label="Material"]')?.textContent,
     ).toContain("CT filter · FILTER-01");
+    const ticketCells = Array.from(
+      container.querySelectorAll('td[data-label="Ticket"]'),
+    );
+    expect(ticketCells[1]?.textContent).toContain("Supplier receipt");
+    expect(ticketCells[1]?.textContent).not.toBe("—");
     const labels = Array.from(container.querySelectorAll(".field label")).map(
       (label) => label.textContent?.trim(),
     );
     expect(labels).toContain("Recorded by");
     expect(labels).not.toContain("Engineer");
+  });
+
+  it("shows cycle-count trace code and reason, linking only for inventory roles (MDA-247)", async () => {
+    const countId = "99999999-9999-4999-8999-999999999999";
+    const traceRow = {
+      ...materialRows[0],
+      transaction_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      transaction_type: "adjustment",
+      quantity: -1,
+      reason: "Cycle count CC-2026-01 variance",
+      count_session_id: countId,
+      count_code: "CC-2026-01",
+    };
+    mocks.session.roles = ["inventory_user"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/reports/options") return options;
+      if (path.startsWith("/v1/reports/materials?")) {
+        return {
+          items: [traceRow],
+          next_cursor: null,
+          total_count: 1,
+          quantity_totals: [
+            { unit: "pcs", transaction_type: "adjustment", quantity: -1 },
+          ],
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "materials" });
+    const headers = Array.from(container.querySelectorAll("thead th")).map(
+      (th) => th.textContent?.trim(),
+    );
+    expect(headers).toContain("Cycle count");
+    expect(headers).toContain("Reason");
+    const countLink = container.querySelector<HTMLAnchorElement>(
+      `a[href="/inventory/cycle-counts/${countId}"]`,
+    );
+    expect(countLink?.textContent?.trim()).toBe("CC-2026-01");
+    expect(text()).toContain("Cycle count CC-2026-01 variance");
+
+    // Reporting managers see the trace code/reason as text without a link
+    // to a cycle-count page their role cannot open.
+    mocks.session.roles = ["reporting_manager"];
+    await renderPage({ tab: "materials" });
+    expect(
+      container.querySelector(
+        `a[href="/inventory/cycle-counts/${countId}"]`,
+      ),
+    ).toBeNull();
+    expect(container.querySelector('td[data-label="Cycle count"]')?.textContent?.trim()).toBe(
+      "CC-2026-01",
+    );
+    expect(text()).toContain("Cycle count CC-2026-01 variance");
   });
 
   it("hides ticket links for roles that cannot open tickets", async () => {

@@ -11,13 +11,25 @@ import { MASTER_DATA_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
 import {
   IMPORT_DATASETS,
+  IMPORT_FIELD_GUIDES,
+  IMPORT_WORKFLOW_STEPS,
+  formatOpeningLocationTotals,
+  groupImportErrors,
   importActionLabel,
+  importBatchOpenLabel,
   importDatasetLabel,
+  importErrorHelp,
   importModeLabel,
+  importPrerequisiteNotice,
   importStatusLabel,
   isImportDataset,
+  openingStockLocationTotals,
 } from "@/lib/imports";
-import type { ImportBatch } from "@/domain/types";
+import type {
+  ImportBatch,
+  ImportBatchList,
+  ImportBatchSummary,
+} from "@/domain/types";
 
 import { confirmImportAction, dryRunImportAction } from "./actions";
 
@@ -56,6 +68,28 @@ export default async function AdminImportPage({
     }
   }
 
+  let recentBatches: ImportBatchSummary[] = [];
+  let recentTotal = 0;
+  let recentError: string | null = null;
+  if (!batchId) {
+    try {
+      const recent = await apiGet<ImportBatchList>(
+        "/v1/imports?limit=20",
+        session.phone,
+      );
+      recentBatches = Array.isArray(recent?.items) ? recent.items : [];
+      recentTotal =
+        typeof recent?.total_count === "number"
+          ? recent.total_count
+          : recentBatches.length;
+    } catch (err) {
+      recentError =
+        err instanceof Error
+          ? err.message
+          : "Recent import batches could not load.";
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -91,6 +125,19 @@ export default async function AdminImportPage({
         <BatchView batch={batch} />
       ) : !batchId ? (
         <>
+          <section className="import-workflow" aria-label="Import workflow">
+            <h2 className="panel-title">Import workflow</h2>
+            <ol className="import-steps">
+              {IMPORT_WORKFLOW_STEPS.map((step) => (
+                <li key={step.number}>
+                  <strong>
+                    {step.number}. {step.label}
+                  </strong>
+                  <span className="queue-sub">{step.detail}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
           <div className="import-grid">
             {IMPORT_DATASETS.map((item) => {
               const selected = item.value === dataset;
@@ -138,6 +185,31 @@ export default async function AdminImportPage({
               </a>
             }
           >
+            <p className="callout callout-warn" role="note">
+              {importPrerequisiteNotice(dataset)}
+            </p>
+            <details className="inline-help import-field-guide">
+              <summary>
+                Field guide — {importDatasetLabel(dataset)} columns, rules and
+                examples
+              </summary>
+              <div className="table import-field-guide-table">
+                <div className="table-head" aria-hidden="true">
+                  <span>Column</span>
+                  <span>Required</span>
+                  <span>Rules</span>
+                  <span>Example</span>
+                </div>
+                {IMPORT_FIELD_GUIDES[dataset].map((row) => (
+                  <div className="table-row" key={row.column}>
+                    <span className="mono">{row.column}</span>
+                    <span>{row.required}</span>
+                    <span>{row.rules}</span>
+                    <span className="mono">{row.example}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
             <ImportUploadForm dataset={dataset} action={dryRunImportAction} />
             <p className="field-hint">
               Uploading only validates the file and creates a dry-run batch.
@@ -145,6 +217,93 @@ export default async function AdminImportPage({
               with zero errors. Corrections after import use normal edits or
               stock adjustments with audit — there is no automatic undo.
             </p>
+          </Panel>
+
+          <Panel
+            id="recent-imports"
+            title="Recent import batches"
+            aside={
+              recentTotal > 0 ? (
+                <span className="panel-aside">
+                  Latest {recentBatches.length} of {recentTotal}
+                </span>
+              ) : undefined
+            }
+          >
+            {recentError ? (
+              <div className="banner banner-error" role="alert">
+                {recentError}{" "}
+                <Link className="inline-link" href="/admin/import#recent-imports">
+                  Retry
+                </Link>
+              </div>
+            ) : recentBatches.length === 0 ? (
+              <p className="muted">
+                No import batches yet. Your first dry-run will appear here so
+                you can reopen it without keeping the batch link.
+              </p>
+            ) : (
+              <div className="import-recent-table">
+                <div className="import-recent-head" aria-hidden="true">
+                  <span>Batch</span>
+                  <span>Uploaded</span>
+                  <span>Rows / errors</span>
+                  <span>Status</span>
+                  <span />
+                </div>
+                {recentBatches.map((item) => (
+                  <div className="import-recent-row" key={item.id}>
+                    <span className="import-recent-main">
+                      <Link
+                        className="inline-link table-title"
+                        href={`/admin/import?batch_id=${encodeURIComponent(
+                          item.id,
+                        )}&dataset=${encodeURIComponent(item.dataset)}`}
+                      >
+                        {item.filename}
+                      </Link>
+                      <span className="queue-sub">
+                        {importDatasetLabel(item.dataset)} ·{" "}
+                        {importModeLabel(item.dataset, item.mode)} ·{" "}
+                        <span className="mono">{item.id.slice(0, 8)}</span>
+                      </span>
+                    </span>
+                    <span className="import-recent-meta">
+                      {formatDateTime(item.created_at)}
+                      {item.created_by_name ? (
+                        <span className="queue-sub">
+                          by {item.created_by_name}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="import-recent-counts mono">
+                      {item.row_count} rows
+                      {item.error_count > 0
+                        ? ` · ${item.error_count} error${
+                            item.error_count === 1 ? "" : "s"
+                          }`
+                        : ""}
+                    </span>
+                    <span>
+                      <StatusPill
+                        status={item.status}
+                        label={importStatusLabel(item.status)}
+                      />
+                    </span>
+                    <span className="import-recent-action">
+                      <Link
+                        className="btn"
+                        href={`/admin/import?batch_id=${encodeURIComponent(
+                          item.id,
+                        )}&dataset=${encodeURIComponent(item.dataset)}`}
+                      >
+                        {importBatchOpenLabel(item)}
+                      </Link>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </Panel>
         </>
       ) : (
@@ -265,7 +424,7 @@ function BatchView({ batch }: { batch: ImportBatch }) {
             href={`/api/imports/${batch.id}/errors`}
             download
           >
-            Download error CSV
+            Download error report CSV (report only)
           </a>
           {batch.status === "completed" ? (
             <a
@@ -282,6 +441,9 @@ function BatchView({ batch }: { batch: ImportBatch }) {
           >
             Upload another file
           </Link>
+          <Link className="btn" href="/admin/import#recent-imports">
+            All import batches
+          </Link>
         </div>
       </Panel>
 
@@ -296,9 +458,20 @@ function BatchView({ batch }: { batch: ImportBatch }) {
           }
         >
           <div className="banner banner-warn" role="status">
-            Fix these rows in the CSV and upload a new file. Nothing is applied
-            while any error exists.
+            Fix these rows in the original CSV and upload a new file. Nothing
+            is applied while any error exists. The error CSV is a report only,
+            not an upload-ready corrected file.
           </div>
+          <ul className="plain-list import-error-groups">
+            {groupImportErrors(batch.errors).map((group) => (
+              <li key={group.code}>
+                <strong>
+                  {group.code} × {group.count}
+                </strong>{" "}
+                — {group.help}
+              </li>
+            ))}
+          </ul>
           <div className="table import-errors-table">
             <div className="table-head" aria-hidden="true">
               <span>Line</span>
@@ -315,7 +488,12 @@ function BatchView({ batch }: { batch: ImportBatch }) {
                 <span className="mono">{error.line}</span>
                 <span className="mono">{error.column}</span>
                 <span className="mono">{error.code}</span>
-                <span>{error.message}</span>
+                <span>
+                  {error.message}
+                  <span className="queue-sub">
+                    How to fix: {importErrorHelp(error.code)}
+                  </span>
+                </span>
                 <span className="mono">{error.value ?? "—"}</span>
               </div>
             ))}
@@ -398,10 +576,21 @@ function BatchView({ batch }: { batch: ImportBatch }) {
 
       {batch.status === "validated" && batch.error_count === 0 ? (
         <Panel title="Confirm import">
+          {isOpening && batch.preview.length > 0 ? (
+            <p className="field-hint">
+              Opening stock entries and quantities by location:{" "}
+              {formatOpeningLocationTotals(
+                openingStockLocationTotals(batch.preview),
+              )}
+            </p>
+          ) : null}
           <ImportConfirmForm
             batchId={batch.id}
             dataset={batch.dataset}
             counts={resultCounts}
+            openingTotals={
+              isOpening ? openingStockLocationTotals(batch.preview) : []
+            }
             action={confirmImportAction}
           />
         </Panel>
@@ -413,6 +602,9 @@ function BatchView({ batch }: { batch: ImportBatch }) {
             batchId={batch.id}
             dataset={batch.dataset}
             counts={resultCounts}
+            openingTotals={
+              isOpening ? openingStockLocationTotals(batch.preview) : []
+            }
             action={confirmImportAction}
             retry
           />

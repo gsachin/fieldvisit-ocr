@@ -19,9 +19,13 @@ describe("MW-16 notification helpers", () => {
   it("parses inbox tab and builds bounded query strings", () => {
     expect(parseNotificationTab(undefined)).toBe("unread");
     expect(parseNotificationTab("all")).toBe("all");
+    expect(parseNotificationTab("archived")).toBe("archived");
     expect(parseNotificationTab("bogus")).toBe("unread");
     expect(inboxQuery({ status: "unread" })).toBe("status=unread&limit=50");
     expect(inboxQuery({ status: "all", limit: 25 })).toBe("status=all&limit=25");
+    expect(inboxQuery({ status: "archived" })).toBe(
+      "status=archived&limit=50",
+    );
     const cursor = Buffer.from(
       `2026-12-20T10:00:00+00:00|${"00000000-0000-0000-0000-000000000001"}`,
     )

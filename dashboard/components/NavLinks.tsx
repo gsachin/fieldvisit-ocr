@@ -2,10 +2,112 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
-import { activeNavHref, visibleNavLinks } from "@/domain/access";
+import {
+  NAV_GROUPS,
+  activeNavHref,
+  visibleNavGroups,
+  type NavGroupId,
+} from "@/domain/access";
 import { formatPendingBadge } from "@/lib/inventory-stock";
 import { formatUnreadBadge, unreadBadgeLabel } from "@/lib/notifications";
+
+export const NAV_COLLAPSED_STORAGE_KEY = "anita.nav.collapsedGroups.v1";
+
+const VALID_GROUPS = new Set<string>(NAV_GROUPS.map((group) => group.id));
+
+function readCollapsedGroups(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(NAV_COLLAPSED_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(
+      parsed.filter(
+        (value): value is string =>
+          typeof value === "string" && VALID_GROUPS.has(value),
+      ),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function writeCollapsedGroups(collapsed: Set<string>) {
+  if (typeof window === "undefined") return;
+  try {
+    if (collapsed.size === 0) {
+      window.localStorage.removeItem(NAV_COLLAPSED_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(
+      NAV_COLLAPSED_STORAGE_KEY,
+      JSON.stringify(Array.from(collapsed)),
+    );
+  } catch {
+    // Storage can be unavailable (private mode/quota); collapse still works
+    // for the current render tree without persistence.
+  }
+}
+
+function GroupIcon({ id }: { id: NavGroupId }) {
+  const common = {
+    width: 14,
+    height: 14,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (id === "work") {
+    return (
+      <svg {...common}>
+        <path d="M4 7h16v12H4z" />
+        <path d="M9 7V5h6v2" />
+        <path d="M4 12h16" />
+      </svg>
+    );
+  }
+  if (id === "inventory") {
+    return (
+      <svg {...common}>
+        <path d="M3 8l9-4 9 4-9 4-9-4z" />
+        <path d="M3 8v8l9 4 9-4V8" />
+        <path d="M12 12v8" />
+      </svg>
+    );
+  }
+  if (id === "master_data") {
+    return (
+      <svg {...common}>
+        <ellipse cx="12" cy="6" rx="7" ry="3" />
+        <path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
+        <path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" />
+      </svg>
+    );
+  }
+  if (id === "insight") {
+    return (
+      <svg {...common}>
+        <path d="M4 20h16" />
+        <path d="M7 20v-7" />
+        <path d="M12 20V6" />
+        <path d="M17 20v-4" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1z" />
+    </svg>
+  );
+}
 
 export function NavLinks({
   roles = [],
@@ -21,47 +123,143 @@ export function NavLinks({
   unreadCount?: number | null;
 }) {
   const pathname = usePathname();
-  const visible = visibleNavLinks(roles);
+  const groups = useMemo(() => visibleNavGroups(roles), [roles]);
+  const visible = useMemo(
+    () => groups.flatMap((group) => group.links),
+    [groups],
+  );
   const activeHref = activeNavHref(pathname, visible);
+  const activeGroupId =
+    groups.find((group) =>
+      group.links.some((link) => link.href === activeHref),
+    )?.id ?? null;
   const inventoryBadge = formatPendingBadge(pendingCount);
   const queueBadge = formatPendingBadge(queuePendingCount);
   const equipmentBadge = formatPendingBadge(equipmentPendingCount);
   const notificationBadge = formatUnreadBadge(unreadCount);
+
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const stored = readCollapsedGroups();
+    if (activeGroupId) {
+      stored.delete(activeGroupId);
+      writeCollapsedGroups(stored);
+    }
+    setCollapsed(stored);
+    // Load persisted collapse state once on mount; later active-route changes
+    // are handled by the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!activeGroupId) return;
+    setCollapsed((current) => {
+      if (!current.has(activeGroupId)) return current;
+      const next = new Set(current);
+      next.delete(activeGroupId);
+      writeCollapsedGroups(next);
+      return next;
+    });
+  }, [activeGroupId]);
+
+  const toggleGroup = (id: string) => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      writeCollapsedGroups(next);
+      return next;
+    });
+  };
+
   return (
     <nav className="nav" aria-label="Main">
-      {visible.map((link) => {
-        const active = activeHref === link.href;
-        const badge =
-          link.href === "/inventory"
-            ? inventoryBadge
-            : link.href === "/queue"
-              ? queueBadge
-              : link.href === "/equipment/review"
-                ? equipmentBadge
-                : link.href === "/notifications"
-                  ? notificationBadge
-                  : "";
-        const badgeLabel =
-          link.href === "/queue"
-            ? `${queuePendingCount} pending centre approvals`
-            : link.href === "/equipment/review"
-              ? `${equipmentPendingCount} pending equipment reviews`
-              : link.href === "/notifications"
-                ? unreadBadgeLabel(unreadCount)
-                : `${pendingCount} pending inventory movements`;
+      {groups.map((group) => {
+        const listId = `nav-group-${group.id}`;
+        const headingId = `${listId}-label`;
+        const expanded = !collapsed.has(group.id);
         return (
-          <Link
-            key={link.href}
-            href={link.href}
-            aria-current={active ? "page" : undefined}
+          <section
+            key={group.id}
+            className="nav-group"
+            aria-labelledby={headingId}
           >
-            <span>{link.label}</span>
-            {badge ? (
-              <span className="nav-badge" aria-label={badgeLabel}>
-                {badge}
-              </span>
-            ) : null}
-          </Link>
+            <h2 className="nav-group-heading">
+              <button
+                type="button"
+                id={headingId}
+                className="nav-group-toggle"
+                aria-expanded={expanded}
+                aria-controls={listId}
+                onClick={() => toggleGroup(group.id)}
+              >
+                <span className="nav-group-icon">
+                  <GroupIcon id={group.id} />
+                </span>
+                <span className="nav-group-title">{group.label}</span>
+                <svg
+                  className="nav-group-chevron"
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+            </h2>
+            <ul
+              id={listId}
+              className="nav-group-list"
+              hidden={!expanded}
+            >
+              {group.links.map((link) => {
+                const active = activeHref === link.href;
+                const badge =
+                  link.href === "/inventory"
+                    ? inventoryBadge
+                    : link.href === "/queue"
+                      ? queueBadge
+                      : link.href === "/equipment/review"
+                        ? equipmentBadge
+                        : link.href === "/notifications"
+                          ? notificationBadge
+                          : "";
+                const badgeLabel =
+                  link.href === "/queue"
+                    ? `${queuePendingCount} pending centre approvals`
+                    : link.href === "/equipment/review"
+                      ? `${equipmentPendingCount} pending equipment reviews`
+                      : link.href === "/notifications"
+                        ? unreadBadgeLabel(unreadCount)
+                        : `${pendingCount} pending inventory movements`;
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      <span>{link.label}</span>
+                      {badge ? (
+                        <span className="nav-badge" aria-label={badgeLabel}>
+                          {badge}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         );
       })}
     </nav>

@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  IMPORT_ERROR_HELP,
+  IMPORT_FIELD_GUIDES,
   IMPORT_MAX_BYTES,
+  IMPORT_WORKFLOW_STEPS,
+  formatOpeningLocationTotals,
+  groupImportErrors,
   importActionLabel,
   importConfirmSummary,
   importDatasetLabel,
+  importErrorHelp,
   importErrorMessage,
   importModeLabel,
+  importPrerequisiteNotice,
   importStatusLabel,
   isImportDataset,
+  openingStockLocationTotals,
   validateImportFileSelection,
 } from "./imports";
 
@@ -85,6 +93,64 @@ describe("MW-12 import helpers", () => {
     );
     expect(importConfirmSummary("materials", { create: 0, update: 0, skip: 2 })).toBe(
       "skips 2 unchanged materials. This cannot be undone automatically.",
+    );
+  });
+
+  it("provides workflow steps, field guides, error help and opening totals", () => {
+    expect(IMPORT_WORKFLOW_STEPS.map((step) => step.label)).toContain(
+      "Download & fill template",
+    );
+    expect(IMPORT_FIELD_GUIDES.materials.map((row) => row.column)).toEqual([
+      "code",
+      "name",
+      "unit",
+      "description",
+      "category",
+      "part_number",
+      "barcode",
+      "hsn_sac",
+      "gst_rate_percent",
+      "sale_price_inr",
+      "chargeable",
+      "cost_price_inr",
+      "minimum_level",
+      "default_location_code",
+      "serialised",
+      "active",
+    ]);
+    expect(IMPORT_FIELD_GUIDES.opening_stock.map((row) => row.column)).toEqual([
+      "material_code",
+      "location_code",
+      "quantity",
+      "condition",
+      "reason",
+      "received_cost_inr",
+    ]);
+    expect(importPrerequisiteNotice("opening_stock")).toContain(
+      "existing active materials",
+    );
+    expect(IMPORT_ERROR_HELP.MATERIAL_NOT_FOUND).toContain("does not exist");
+    expect(importErrorHelp("SOME_NEW_CODE")).toContain("original CSV");
+    const groups = groupImportErrors([
+      { line: 2, column: "material_code", code: "MATERIAL_NOT_FOUND", message: "x", value: "A" },
+      { line: 3, column: "material_code", code: "MATERIAL_NOT_FOUND", message: "y", value: "B" },
+      { line: 4, column: "location_code", code: "LOCATION_UNKNOWN", message: "z", value: "L" },
+    ]);
+    expect(groups[0]).toMatchObject({ code: "MATERIAL_NOT_FOUND", count: 2 });
+    expect(groups[0].help).toContain("material_code");
+    expect(groups[1].code).toBe("LOCATION_UNKNOWN");
+
+    const totals = openingStockLocationTotals([
+      { line: 2, material_code: "A", material_name: "A", location_code: "LOC-B", quantity: 2, unit: "pcs", current_on_hand: 0, projected_on_hand: 2, condition: "new", reason: null },
+      { line: 3, material_code: "B", material_name: "B", location_code: "LOC-B", quantity: 3, unit: "pcs", current_on_hand: 0, projected_on_hand: 3, condition: "new", reason: null },
+      { line: 4, material_code: "C", material_name: "C", location_code: "LOC-A", quantity: 1, unit: "box", current_on_hand: 0, projected_on_hand: 1, condition: "new", reason: null },
+    ]);
+    expect(totals).toEqual([
+      { locationCode: "LOC-A", entries: 1, quantities: [{ unit: "box", quantity: 1 }] },
+      { locationCode: "LOC-B", entries: 2, quantities: [{ unit: "pcs", quantity: 5 }] },
+    ]);
+    expect(formatOpeningLocationTotals(totals)).toContain(
+      "LOC-B: 2 entries · 5 pcs",
     );
   });
 });

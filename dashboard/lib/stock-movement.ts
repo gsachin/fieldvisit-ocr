@@ -108,6 +108,86 @@ export function movementTypeLabel(
   return statusLabel(transactionType);
 }
 
+// --- MDA-163/MDA-164/MDA-187: direct-post detail presentation ------------
+
+/** Movements posted immediately without an approval decision. */
+export function isDirectPostMovement(transactionType: string): boolean {
+  return transactionType === "received" || transactionType === "opening";
+}
+
+/** Direct-posted approved rows read "Posted"; other rows keep statusLabel. */
+export function movementStatusLabel(
+  transactionType: string,
+  status: string,
+): string {
+  if (isDirectPostMovement(transactionType) && status === "approved") {
+    return "Posted";
+  }
+  return statusLabel(status);
+}
+
+/** Supplier + GRN/invoice reference summary for receipt headers. */
+export function receiptReferenceSummary(item: {
+  supplier_name?: string | null;
+  grn_reference?: string | null;
+  invoice_reference?: string | null;
+  grn_line_no?: string | null;
+}): string {
+  const parts: string[] = [];
+  if (item.supplier_name) parts.push(item.supplier_name);
+  if (item.grn_reference) {
+    parts.push(
+      `GRN ${item.grn_reference}${
+        item.grn_line_no ? ` line ${item.grn_line_no}` : ""
+      }`,
+    );
+  }
+  if (item.invoice_reference) {
+    parts.push(`Invoice ${item.invoice_reference}`);
+  }
+  return parts.join(" · ");
+}
+
+/** Preset reason for a correction adjustment linked from a posted row. */
+export function correctionReasonFor(item: {
+  transaction_type: string;
+  grn_reference?: string | null;
+  invoice_reference?: string | null;
+}): string {
+  if (item.grn_reference) return `Receipt correction — GRN ${item.grn_reference}`;
+  if (item.invoice_reference) {
+    return `Receipt correction — invoice ${item.invoice_reference}`;
+  }
+  return item.transaction_type === "received"
+    ? "Receipt correction"
+    : "Opening stock correction";
+}
+
+/** Builds `/inventory/new` links with optional correction prefill values. */
+export function stockMovementHref(input: {
+  materialId: string;
+  locationId?: string | null;
+  kind: MovementKind;
+  reason?: string | null;
+  quantity?: number | string | null;
+  partSerial?: string | null;
+}): string {
+  const params = new URLSearchParams();
+  params.set("material_id", input.materialId);
+  if (input.locationId) params.set("location_id", input.locationId);
+  params.set("kind", input.kind);
+  if (input.reason) params.set("reason", input.reason);
+  if (
+    input.quantity !== null &&
+    input.quantity !== undefined &&
+    String(input.quantity).trim() !== ""
+  ) {
+    params.set("quantity", String(input.quantity));
+  }
+  if (input.partSerial) params.set("part_serial", input.partSerial);
+  return `/inventory/new?${params.toString()}`;
+}
+
 export function projectedStockOnHand(
   onHand: number,
   signedQuantity: number,

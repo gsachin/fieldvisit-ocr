@@ -25,7 +25,7 @@ info:
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
   x-anita-planned-surface: []
-  x-anita-source-sha256: 0ede6f09115b85445555daf687d22cbdf0d1a6bc20e7657a1398b3ae40eddbda
+  x-anita-source-sha256: 215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:
@@ -1861,6 +1861,10 @@ components:
           format: uuid
           title: Id
           type: string
+        is_superseded:
+          default: false
+          title: Is Superseded
+          type: boolean
         issued_at:
           anyOf:
           - format: date-time
@@ -1877,6 +1881,22 @@ components:
           - type: string
           - type: 'null'
           title: Number
+        parent_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parent Number
+        parent_quotation_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Parent Quotation Id
+        parent_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Parent Version
         pdf_status:
           default: not_generated
           title: Pdf Status
@@ -1905,6 +1925,17 @@ components:
         status:
           title: Status
           type: string
+        superseded_by_quotation_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Superseded By Quotation Id
+        superseded_by_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Superseded By Version
         tax_paise:
           title: Tax Paise
           type: integer
@@ -3104,6 +3135,22 @@ components:
           - type: string
           - type: 'null'
           title: Number
+        parent_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parent Number
+        parent_quotation_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Parent Quotation Id
+        parent_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Parent Version
         pdf_error_code:
           anyOf:
           - type: string
@@ -3143,6 +3190,17 @@ components:
         subtotal_paise:
           title: Subtotal Paise
           type: integer
+        superseded_by_quotation_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Superseded By Quotation Id
+        superseded_by_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Superseded By Version
         tax_paise:
           title: Tax Paise
           type: integer

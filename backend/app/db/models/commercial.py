@@ -115,6 +115,15 @@ class Quotation(TimestampMixin, Base):
     # G12/RM-045: customer rejection rationale captured on issued -> rejected.
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # MDA-113: revision chain; an amended draft points at the issued/expired
+    # source quotation it was copied from. The source stays retained and is
+    # marked superseded in the register/contract via this link.
+    parent_quotation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("quotations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Slice B PDF state: not_generated -> pending -> ready | failed(pending retry).
     pdf_status: Mapped[str] = mapped_column(

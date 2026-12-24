@@ -5,7 +5,7 @@
 import type { NotificationOutboxItem } from "../domain/types";
 import { isLedgerCursor } from "./inventory-ledger";
 
-export const NOTIFICATION_TABS = ["unread", "all"] as const;
+export const NOTIFICATION_TABS = ["unread", "all", "archived"] as const;
 export type NotificationTab = (typeof NOTIFICATION_TABS)[number];
 export const NOTIFICATION_PAGE_LIMIT = 50;
 
@@ -20,6 +20,7 @@ export const NOTIFICATION_NOTICE_LABELS: Record<string, string> = {
   read: "Notification marked read.",
   read_all: "All notifications marked read.",
   dismissed: "Notification dismissed.",
+  restored: "Notification restored to your inbox.",
   retry: "Delivery retry queued.",
 };
 
@@ -39,7 +40,9 @@ export interface ParsedOutboxFilters {
 }
 
 export function parseNotificationTab(value: string | undefined): NotificationTab {
-  return value === "all" ? "all" : "unread";
+  if (value === "all") return "all";
+  if (value === "archived") return "archived";
+  return "unread";
 }
 
 export function formatUnreadBadge(count: number | null | undefined): string {

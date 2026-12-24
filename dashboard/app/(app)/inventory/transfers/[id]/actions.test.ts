@@ -84,11 +84,27 @@ describe("transfer detail actions G04 P1", () => {
     const target = String(mocks.redirect.mock.calls[0][0]);
     const url = new URL(target, "http://local");
     expect(url.pathname).toBe("/inventory/transfers/tr-1");
-    expect(url.searchParams.get("error")).toContain("destination location is inactive");
+    expect(url.searchParams.get("error_code")).toBe("LOCATION_INACTIVE");
+    expect(url.searchParams.get("error")).toBeNull();
     expect(url.searchParams.getAll("action")).toEqual([
       "activate_location",
       "cancel_transfer",
     ]);
+  });
+
+  it("redirects missing ids and non-API receive failures with allowlisted error codes", async () => {
+    mocks.redirect.mockImplementation((url: string) => {
+      throw new Error(`NEXT_REDIRECT:${url}`);
+    });
+    await expect(receiveTransferAction(formData({}))).rejects.toThrow(
+      "NEXT_REDIRECT:/inventory/transfers?error_code=TRANSFER_NOT_SPECIFIED",
+    );
+    mocks.apiPost.mockRejectedValueOnce(new Error("socket secret detail"));
+    await expect(
+      receiveTransferAction(formData({ transferId: "tr-1" })),
+    ).rejects.toThrow(
+      "NEXT_REDIRECT:/inventory/transfers/tr-1?error_code=TRANSFER_RECEIVE_FAILED",
+    );
   });
 
   it("redirects to received=1 after successful receipt", async () => {

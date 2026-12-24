@@ -111,6 +111,7 @@ const ACTIONS: Record<string, string[] | Record<string, string[]>> = {
     markNotificationReadAction: AUTHENTICATED_ROLES,
     markAllNotificationsReadAction: AUTHENTICATED_ROLES,
     dismissNotificationAction: AUTHENTICATED_ROLES,
+    restoreNotificationAction: AUTHENTICATED_ROLES,
     retryNotificationOutboxAction: SYSTEM_ADMIN_ROLES,
   },
   "app/(app)/queue/[id]/actions.ts": APPROVER_ROLES,

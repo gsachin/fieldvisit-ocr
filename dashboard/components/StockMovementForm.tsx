@@ -89,6 +89,9 @@ export function StockMovementForm({
   initialLocationId,
   initialKind,
   locationWarning,
+  initialQuantity = "",
+  initialReason = "",
+  initialPartSerial = "",
 }: {
   material: MaterialMaster;
   locations: StockLocation[];
@@ -99,6 +102,9 @@ export function StockMovementForm({
   initialLocationId: string;
   initialKind: MovementKind;
   locationWarning?: string | null;
+  initialQuantity?: string;
+  initialReason?: string;
+  initialPartSerial?: string;
 }) {
   const router = useRouter();
   const startingKind: MovementKind =
@@ -113,13 +119,13 @@ export function StockMovementForm({
   const [adjustmentState, adjustmentFormAction, adjustmentPending] =
     useActionState(createAdjustmentAction, INITIAL_STOCK_MOVEMENT_STATE);
   const [locationId, setLocationId] = useState(initialLocationId);
-  const [quantity, setQuantity] = useState("");
+  const [quantity, setQuantity] = useState(initialQuantity);
   const [condition, setCondition] = useState(
     startingKind === "adjustment_decrease" ? "used" : "new",
   );
   const [conditionTouched, setConditionTouched] = useState(false);
-  const [reason, setReason] = useState("");
-  const [partSerial, setPartSerial] = useState("");
+  const [reason, setReason] = useState(initialReason);
+  const [partSerial, setPartSerial] = useState(initialPartSerial);
   const [costPrice, setCostPrice] = useState("");
   const [errors, setErrors] = useState<StockMovementErrors>({});
   const [idempotencyKey] = useState(() => crypto.randomUUID());

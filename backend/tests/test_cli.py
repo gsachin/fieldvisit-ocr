@@ -242,3 +242,78 @@ def test_init_db_rejects_a_short_admin_password_without_creating_the_user(cli_en
     assert result == 2
     _, _, users, _ = _read(cli_env)
     assert users == []
+
+def test_create_user_sets_exact_requested_roles(cli_env):
+    """IU-011: CLI role accounts are exactly the requested roles.
+
+    Registration grants field_visitor implicitly; create-user must not leave
+    an inventory_user-only (or other single-role) UAT account dual-role.
+    """
+    phone = "+447700900004"
+
+    assert (
+        main(
+            [
+                "create-user",
+                "--phone",
+                phone,
+                "--name",
+                "Inventory User Dev",
+                "--role",
+                "inventory_user",
+                "--password",
+                "strong-password-123",
+            ]
+        )
+        == 0
+    )
+    _, _, _, user_roles = _read(cli_env)
+    assert {code for user_phone, code in user_roles if user_phone == phone} == {
+        "inventory_user"
+    }
+
+    # An existing dual-role account is normalized when create-user is rerun.
+    assert (
+        main(
+            [
+                "create-user",
+                "--phone",
+                phone,
+                "--name",
+                "Inventory User Dev",
+                "--role",
+                "field_visitor",
+                "--role",
+                "inventory_user",
+                "--password",
+                "strong-password-123",
+            ]
+        )
+        == 0
+    )
+    _, _, _, user_roles = _read(cli_env)
+    assert {code for user_phone, code in user_roles if user_phone == phone} == {
+        "field_visitor",
+        "inventory_user",
+    }
+
+    assert (
+        main(
+            [
+                "create-user",
+                "--phone",
+                phone,
+                "--name",
+                "Inventory User Dev",
+                "--role",
+                "inventory_user",
+                "--password",
+                "strong-password-123",
+            ]
+        )
+        == 0
+    )
+    _, _, _, user_roles = _read(cli_env)
+    assert {code for user_phone, code in user_roles if user_phone == phone} == {
+        "inventory_user"
+    }

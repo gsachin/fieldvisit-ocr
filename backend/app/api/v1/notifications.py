@@ -38,7 +38,7 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 def list_notifications(
     auth: ClientAuth = Depends(require_actor),
     db: Session = Depends(get_db),
-    status: Literal["unread", "all"] = Query(default="all"),
+    status: Literal["unread", "all", "archived"] = Query(default="all"),
     cursor: str | None = Query(default=None, max_length=500),
     limit: int = Query(default=50, ge=1, le=200),
     include_dismissed: bool = Query(default=False),
@@ -153,5 +153,21 @@ def dismiss_notification(
 
     assert auth.user is not None
     return notifications_service.dismiss_notification(
+        db, actor=auth.user, notification_id=notification_id
+    )
+
+
+@router.post(
+    "/{notification_id}/restore", response_model=NotificationInboxItemOut
+)
+def restore_notification(
+    notification_id: uuid.UUID,
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+):
+    """Restore one own dismissed notification back into the active inbox."""
+
+    assert auth.user is not None
+    return notifications_service.restore_notification(
         db, actor=auth.user, notification_id=notification_id
     )

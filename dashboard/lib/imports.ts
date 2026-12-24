@@ -1,6 +1,8 @@
 // MW-12: pure helpers for the /admin/import page, upload form validation,
 // status/dataset labels and backend error mapping.
 
+import type { ImportError, ImportPreviewRow } from "../domain/types";
+
 export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export const IMPORT_MAX_ROWS = 5000;
 
@@ -42,6 +44,21 @@ export function importModeLabel(dataset: string, mode: string): string {
   if (dataset === "opening_stock") return "Create opening stock";
   if (mode === "upsert") return "Upsert by code";
   return "Create only";
+}
+
+export function importBatchOpenLabel(batch: {
+  status: string;
+  error_count: number;
+}): string {
+  if (batch.status === "validated") {
+    return batch.error_count > 0 ? "Review errors" : "Review & confirm";
+  }
+  if (batch.status === "queued" || batch.status === "running") {
+    return "View progress";
+  }
+  if (batch.status === "completed") return "View result";
+  if (batch.status === "failed") return "Retry import";
+  return "Open batch";
 }
 
 export function importStatusLabel(status: string): string {
@@ -175,4 +192,193 @@ export function importConfirmSummary(
   }
   const summary = parts.length > 0 ? parts.join(", ") : "No changes to apply";
   return `${summary}. This cannot be undone automatically.`;
+}
+
+
+// --- G07 P2 import workflow, guide, error help and opening totals ----------
+
+export const IMPORT_WORKFLOW_STEPS = [
+  {
+    number: 1,
+    label: "Choose dataset",
+    detail: "Pick Materials & prices or Opening stock.",
+  },
+  {
+    number: 2,
+    label: "Download & fill template",
+    detail: "Use the exact CSV header and UTF-8 comma-separated format.",
+  },
+  {
+    number: 3,
+    label: "Upload & validate",
+    detail: "Dry-run validates every row; nothing changes yet.",
+  },
+  {
+    number: 4,
+    label: "Review errors / preview",
+    detail: "Fix the original CSV and upload again while errors remain.",
+  },
+  {
+    number: 5,
+    label: "Confirm",
+    detail: "One all-or-nothing transaction with no automatic undo.",
+  },
+  {
+    number: 6,
+    label: "Results",
+    detail: "Download result or error report CSV and verify records.",
+  },
+] as const;
+
+export function importPrerequisiteNotice(dataset: ImportDataset): string {
+  if (dataset === "opening_stock") {
+    return "Prerequisite: opening-stock rows need existing active materials and existing active stock locations. Each material/location pair can be opened only once, with no prior movements or pending proposals.";
+  }
+  return "Prerequisite: choose create_only to add new material codes, or upsert to update existing codes; default_location_code must refer to an existing active stock location when supplied.";
+}
+
+export interface ImportFieldGuideRow {
+  column: string;
+  required: string;
+  rules: string;
+  example: string;
+}
+
+export const IMPORT_FIELD_GUIDES: Record<ImportDataset, ImportFieldGuideRow[]> = {
+  materials: [
+    { column: "code", required: "Required", rules: "Unique material code, max 80 characters; existing codes fail create_only.", example: "FIL-001" },
+    { column: "name", required: "Required", rules: "Material name.", example: "CT Filter" },
+    { column: "unit", required: "Required", rules: "Unit such as pcs, box or kit.", example: "pcs" },
+    { column: "description", required: "Optional", rules: "Free-text description.", example: "Reusable CT filter" },
+    { column: "category", required: "Optional", rules: "Category label.", example: "Filters" },
+    { column: "part_number", required: "Optional", rules: "Unique part number when supplied.", example: "PN-104" },
+    { column: "barcode", required: "Optional", rules: "Unique barcode when supplied.", example: "8901234567890" },
+    { column: "hsn_sac", required: "Optional", rules: "HSN/SAC code.", example: "90229090" },
+    { column: "gst_rate_percent", required: "Optional", rules: "GST rate 0-100 (for example 18).", example: "18" },
+    { column: "sale_price_inr", required: "Optional", rules: "Non-negative sale price in rupees.", example: "1250.00" },
+    { column: "chargeable", required: "Optional", rules: "true or false (default false).", example: "true" },
+    { column: "cost_price_inr", required: "Optional", rules: "Non-negative cost price in rupees.", example: "900.00" },
+    { column: "minimum_level", required: "Optional", rules: "Non-negative stock threshold.", example: "5" },
+    { column: "default_location_code", required: "Optional", rules: "Existing active stock location code.", example: "STORE-MAIN" },
+    { column: "serialised", required: "Optional", rules: "true or false; locked after stock movements.", example: "false" },
+    { column: "active", required: "Optional", rules: "true or false (default true).", example: "true" },
+  ],
+  opening_stock: [
+    { column: "material_code", required: "Required", rules: "Existing active material code.", example: "FIL-001" },
+    { column: "location_code", required: "Required", rules: "Existing active stock location code.", example: "STORE-MAIN" },
+    { column: "quantity", required: "Required", rules: "Positive number; serialised materials need one row per unit/serial if supported.", example: "10" },
+    { column: "condition", required: "Optional", rules: "new or used (default new).", example: "new" },
+    { column: "reason", required: "Optional", rules: "Reason text; default Opening stock import when supplied blank.", example: "Opening stock import" },
+    { column: "received_cost_inr", required: "Optional", rules: "Non-negative cost in rupees.", example: "900.00" },
+  ],
+};
+
+export const IMPORT_ERROR_HELP: Record<string, string> = {
+  IMPORT_ROW_INVALID:
+    "A cell is missing or invalid for its column. Compare the row against the field guide, fix the original CSV and upload a new file.",
+  IMPORT_HEADER_INVALID:
+    "The CSV header does not exactly match the template. Download the template and keep the exact column names and order.",
+  IMPORT_DUPLICATE_KEY:
+    "The same material/location pair appears more than once. Keep one row per pair and upload again.",
+  MATERIAL_NOT_FOUND:
+    "The material_code does not exist yet. Import or create the material first, then upload opening stock.",
+  MATERIAL_INACTIVE:
+    "The material is inactive. Reactivate it before importing or updating it.",
+  MATERIAL_ALREADY_EXISTS:
+    "The code already exists (or is duplicated in the file). Use upsert mode for existing codes or correct the duplicate.",
+  MATERIAL_UNIT_LOCKED:
+    "The unit cannot be changed after movements exist for this material. Leave the existing unit unchanged.",
+  MATERIAL_SERIALISED_LOCKED:
+    "The serialised flag cannot be changed after movements exist. Leave it unchanged or use the correct material.",
+  PART_NUMBER_DUPLICATE:
+    "The part number is already assigned to another material. Use a unique part number or clear it.",
+  BARCODE_DUPLICATE:
+    "The barcode is already assigned to another material or repeats in the file. Use a unique barcode.",
+  LOCATION_UNKNOWN:
+    "The location code was not found. Create/activate the stock location or correct the code.",
+  LOCATION_INACTIVE:
+    "The stock location is inactive. Choose an active location or reactivate it first.",
+  OPENING_STOCK_ALREADY_POSTED:
+    "Opening stock was already posted for this material/location, or a movement/proposal exists. Use an adjustment or supplier receipt instead.",
+  IMPORT_FILE_TOO_LARGE: "The file is larger than 5 MB. Split it into smaller files and upload each separately.",
+  IMPORT_TOO_MANY_ROWS: "The file has more than 5,000 rows. Split it into batches of 5,000 rows or fewer.",
+  IMPORT_FILE_EMPTY: "The file has no data rows. Add rows and upload again.",
+  IMPORT_FILE_INVALID: "The file is not valid UTF-8 CSV. Save as UTF-8 comma-separated CSV and upload again.",
+  IMPORT_NOT_FOUND: "The batch was not found. Upload the file again.",
+};
+
+export function importErrorHelp(code: string): string {
+  return (
+    IMPORT_ERROR_HELP[code] ??
+    "Fix the row in the original CSV, download a fresh template if needed, and upload a new file."
+  );
+}
+
+export interface ImportErrorGroup {
+  code: string;
+  count: number;
+  help: string;
+}
+
+export function groupImportErrors(errors: ImportError[]): ImportErrorGroup[] {
+  const counts = new Map<string, number>();
+  for (const error of errors) {
+    counts.set(error.code, (counts.get(error.code) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([code, count]) => ({ code, count, help: importErrorHelp(code) }))
+    .sort((left, right) => right.count - left.count || left.code.localeCompare(right.code));
+}
+
+export interface OpeningStockLocationTotal {
+  locationCode: string;
+  entries: number;
+  quantities: { unit: string; quantity: number }[];
+}
+
+export function openingStockLocationTotals(
+  rows: ImportPreviewRow[],
+): OpeningStockLocationTotal[] {
+  const byLocation = new Map<
+    string,
+    { entries: number; units: Map<string, number> }
+  >();
+  for (const row of rows) {
+    const location = (row.location_code ?? "Unspecified").trim() || "Unspecified";
+    const bucket =
+      byLocation.get(location) ?? { entries: 0, units: new Map<string, number>() };
+    bucket.entries += 1;
+    const unit = (row.unit ?? "units").trim() || "units";
+    const quantity = Number(row.quantity ?? 0);
+    if (Number.isFinite(quantity)) {
+      bucket.units.set(unit, (bucket.units.get(unit) ?? 0) + quantity);
+    }
+    byLocation.set(location, bucket);
+  }
+  return Array.from(byLocation.entries())
+    .map(([locationCode, bucket]) => ({
+      locationCode,
+      entries: bucket.entries,
+      quantities: Array.from(bucket.units.entries())
+        .map(([unit, quantity]) => ({
+          unit,
+          quantity: Number(quantity.toFixed(3)),
+        }))
+        .sort((left, right) => left.unit.localeCompare(right.unit)),
+    }))
+    .sort((left, right) => left.locationCode.localeCompare(right.locationCode));
+}
+
+export function formatOpeningLocationTotals(totals: OpeningStockLocationTotal[]): string {
+  if (totals.length === 0) return "No opening stock rows to preview.";
+  return totals
+    .map((total) => {
+      const quantities = total.quantities
+        .map((entry) => `${entry.quantity} ${entry.unit}`)
+        .join(" + ");
+      return `${total.locationCode}: ${total.entries} entr${
+        total.entries === 1 ? "y" : "ies"
+      }${quantities ? ` · ${quantities}` : ""}`;
+    })
+    .join("; ");
 }

@@ -140,7 +140,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "MW-14/DEC-07 global read-only audit viewer for MASTER_DATA_ROLES (resolved actor MW-13); system_admin may read all entities, master_data_admin limited to material/inventory/stock/import/master-data/audit_log entities; before/after and summaries masked by MW-05 PRICE_ROLES/COST_ROLES (cost/valuation null for non-COST_ROLES); sensitive keys removed for non-system-admin; filters entity/entity_id/action/actor/date; cursor pagination max 200; reads never write audit rows."
+      "scope": "MW-14/DEC-07 global read-only audit viewer for MASTER_DATA_ROLES (resolved actor MW-13); system_admin may read all entities, master_data_admin limited to material/inventory/stock/import/master-data/audit_log entities; before/after and summaries masked by MW-05 PRICE_ROLES/COST_ROLES (cost/valuation null for non-COST_ROLES); sensitive keys removed for non-system-admin; filters entity/entity_id/action/actor/reason/date; derived reason (first nonblank reason/comment key from masked before/after) returned on AuditEventOut; cursor pagination max 200; reads never write audit rows."
     },
     {
       "method": "GET",
@@ -163,7 +163,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "MW-14/DEC-07 safe CSV export of the filtered global audit set for MASTER_DATA_ROLES (resolved actor MW-13); same role scope/masking/filters as /v1/audit; max 10,000 rows with 422 AUDIT_EXPORT_TOO_LARGE (no silent truncation); quote-all CSV with formula-injection escaping and control-char stripping; private/no-store/nosniff attachment; writes audit.exported with filters and row count (no sensitive payload)."
+      "scope": "MW-14/DEC-07 safe CSV export of the filtered global audit set for MASTER_DATA_ROLES (resolved actor MW-13); same role scope/masking/filters as /v1/audit (including reason substring filter and reason CSV column); max 10,000 rows with 422 AUDIT_EXPORT_TOO_LARGE (no silent truncation); quote-all CSV with formula-injection escaping and control-char stripping; private/no-store/nosniff attachment; writes audit.exported with filters and row count (no sensitive payload)."
     },
     {
       "method": "POST",
@@ -193,7 +193,7 @@
         "inventory_user",
         "field_visitor"
       ],
-      "scope": "Centre master read roles (BRD v1.0 §2.3 + Android field app); website_admin denied (MDA-263/MDA-269)."
+      "scope": "Centre master read roles (BRD v1.0 §2.3 + Android field app); website_admin denied (MDA-263/MDA-269). Read-only list returns next_cursor, filtered total_count (active status + q/district/pin) and supports sort=newest|oldest|name_asc|name_desc|updated with matching keyset cursors (RM-054)."
     },
     {
       "method": "POST",
@@ -453,6 +453,17 @@
         "system_admin"
       ],
       "scope": "CSV template download (materials | opening_stock) for MASTER_DATA_ROLES via MW-13 resolved actor; private, no-store, nosniff."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/imports",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "MDA-071 recent import batch summaries (newest first, limit 1-100, total_count) for MASTER_DATA_ROLES resolved actor; no errors/preview/result payloads."
     },
     {
       "method": "GET",
@@ -739,7 +750,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "Read-only paginated supplier receipt list for INVENTORY_ROLES; filters supplier/material/date; cost masked for non-COST_ROLES."
+      "scope": "Read-only paginated supplier receipt list for INVENTORY_ROLES; filters supplier/material_id/location_id/GRN-or-invoice reference q/date_from/date_to/date_to_exclusive (MDA-161 half-open end; MDA-160/186 reference+location); date_to and date_to_exclusive are mutually exclusive; returns filtered total_count; cost masked for non-COST_ROLES."
     },
     {
       "method": "POST",
@@ -774,7 +785,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "Inventory roles."
+      "scope": "Inventory roles; list filters include date_from/date_to/date_to_exclusive (MDA-161 half-open end; date_to and date_to_exclusive are mutually exclusive)."
     },
     {
       "method": "GET",
@@ -880,6 +891,14 @@
       "auth": "require_actor",
       "roles": [],
       "scope": "Any active user; price/GST visible only to reporting_manager/master_data_admin/system_admin/inventory_user; field kit location scope."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/materials/{material_id}",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active user; direct by-ID material read (active or inactive) with the same MW-05 pricing/cost masking and valuation rule as the list; 404 NOT_FOUND for unknown IDs."
     },
     {
       "method": "PATCH",
@@ -1030,6 +1049,14 @@
       "auth": "require_actor",
       "roles": [],
       "scope": "MW-16/DEC-08 idempotent soft dismiss/archive for one own notification; sets dismissed_at (never deletes outbox row); cross-user 403, unknown 404."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/notifications/{notification_id}/restore",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "MW-16/DEC-08 idempotent restore of one own archived notification; clears dismissed_at back to active inbox; cross-user 403, unknown 404."
     },
     {
       "method": "POST",

@@ -6,7 +6,12 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
-import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
+import {
+  INVENTORY_ROLES,
+  OPENING_STOCK_ROLES,
+  hasRole,
+  requireRole,
+} from "@/infrastructure/auth";
 import {
   formatGstPercent,
   formatInrFromPaise,
@@ -16,11 +21,20 @@ import {
   MATERIAL_STOCK_FILTER_OPTIONS,
   materialMatchesStockFilter,
   materialStockHeadline,
-  parseMaterialStockFilter,
   replenishmentLocationId,
   summarizeMaterialStock,
 } from "@/lib/inventory-stock";
 import { computeDeactivationBlockers } from "@/lib/material-lifecycle";
+import {
+  MATERIAL_ACTIVE_FILTER_OPTIONS,
+  buildMaterialsHref,
+  buildMaterialsListQuery,
+  hasMaterialListFilters,
+  isMaterialId,
+  materialCategoryOptions,
+  materialMatchesListFilters,
+  parseMaterialsListParams,
+} from "@/lib/materials-list";
 import type {
   Availability,
   AvailabilityList,
@@ -45,7 +59,11 @@ export default async function MaterialsPage({
   searchParams: Promise<{
     q?: string;
     stock?: string;
+    category?: string;
+    status?: string;
+    cursor?: string;
     created?: string;
+    created_id?: string;
     chargeable?: string;
     updated?: string;
     error?: string;
@@ -53,18 +71,43 @@ export default async function MaterialsPage({
 }) {
   const session = await requireRole(INVENTORY_ROLES);
   const params = await searchParams;
-  const query = (params.q ?? "").trim();
-  const stockFilter = parseMaterialStockFilter(params.stock);
+  const canRecordOpening = hasRole(session, OPENING_STOCK_ROLES);
+  const createdMaterialId =
+    params.created && isMaterialId(params.created_id)
+      ? params.created_id
+      : null;
+  const {
+    q: query,
+    stock: stockFilter,
+    category: categoryFilter,
+    status: statusFilter,
+    cursor,
+  } = parseMaterialsListParams({
+    q: params.q,
+    stock: params.stock,
+    category: params.category,
+    status: params.status,
+    cursor: params.cursor,
+  });
 
   let materials: MaterialMaster[] = [];
+  let totalCount: number | null = null;
+  let nextCursor: string | null = null;
   let error: string | null = null;
   try {
-    const search = query ? `&q=${encodeURIComponent(query)}` : "";
     const materialResponse = await apiGet<MaterialMasterList>(
-      `/v1/materials?limit=200&include_inactive=true${search}`,
+      `/v1/materials?${buildMaterialsListQuery({
+        q: query,
+        stock: stockFilter,
+        category: categoryFilter,
+        status: statusFilter,
+        cursor,
+      })}`,
       session.phone,
     );
     materials = materialResponse.items;
+    totalCount = materialResponse.total_count ?? null;
+    nextCursor = materialResponse.next_cursor ?? null;
   } catch (err) {
     error =
       err instanceof Error ? err.message : "The material master could not load.";
@@ -91,24 +134,17 @@ export default async function MaterialsPage({
     bucket.push(row);
     stockByMaterial.set(row.material_id, bucket);
   }
-  const visibleMaterials = materials.filter((material) =>
-    materialMatchesStockFilter(
-      stockByMaterial.get(material.id) ?? [],
-      stockFilter,
-    ),
+  const visibleMaterials = materials.filter(
+    (material) =>
+      materialMatchesListFilters(material, {
+        category: categoryFilter,
+        status: statusFilter,
+      }) &&
+      materialMatchesStockFilter(
+        stockByMaterial.get(material.id) ?? [],
+        stockFilter,
+      ),
   );
-
-  function materialsHref(
-    overrides: Record<string, string | undefined>,
-  ): string {
-    const next = new URLSearchParams();
-    const q = "q" in overrides ? overrides.q : query;
-    const stock = "stock" in overrides ? overrides.stock : stockFilter;
-    if (q) next.set("q", q);
-    if (stock) next.set("stock", stock);
-    const value = next.toString();
-    return value ? `/inventory/materials?${value}` : "/inventory/materials";
-  }
 
   // MW-09: blockers for the deactivate/reactivate confirmation dialogs.
   let activeHolds: InventoryHold[] = [];
@@ -148,6 +184,19 @@ export default async function MaterialsPage({
   }
 
   const activeCount = materials.filter((material) => material.active).length;
+  const hasFilters = Boolean(
+    query || stockFilter || categoryFilter || statusFilter,
+  );
+  const pageFiltersActive = hasMaterialListFilters({
+    stock: stockFilter,
+    category: categoryFilter,
+    status: statusFilter,
+  });
+  const categoryOptions = materialCategoryOptions(materials, categoryFilter);
+  const selectedCategory =
+    categoryOptions.find(
+      (option) => option.toLowerCase() === categoryFilter.toLowerCase(),
+    ) ?? categoryFilter;
 
   return (
     <>
@@ -162,18 +211,27 @@ export default async function MaterialsPage({
             <Link className="btn btn-primary" href="/inventory/materials/new">
               Add material
             </Link>
-            <span>{activeCount}</span>
-            <span className="meta-label">active of {materials.length}</span>
+            <span>
+              {materials.length}
+              {totalCount !== null && totalCount > materials.length
+                ? ` of ${totalCount}`
+                : ""}
+            </span>
+            <span className="meta-label">
+              materials shown
+              {activeCount !== materials.length
+                ? ` · ${activeCount} active on this page`
+                : ""}
+            </span>
           </>
         }
       />
 
       {params.created ? (
-        <div className="banner banner-ok" role="status">
+        <div className="callout" role="status">
           <strong>Material created.</strong>
           {params.chargeable === "1" ? (
             <>
-              {" "}
               Chargeable part — customer-billable consumption will require an
               approved release.{" "}
               <details className="inline-help">
@@ -188,6 +246,52 @@ export default async function MaterialsPage({
               </details>
             </>
           ) : null}
+          {createdMaterialId ? (
+            <>
+              <div className="decision-actions" style={{ marginTop: "8px" }}>
+                {canRecordOpening ? (
+                  <Link
+                    className="btn btn-primary"
+                    href={`/inventory/new?material_id=${createdMaterialId}&kind=opening`}
+                  >
+                    Record opening stock
+                  </Link>
+                ) : (
+                  <Link
+                    className="btn btn-primary"
+                    href={`/inventory/new?material_id=${createdMaterialId}&kind=adjustment_increase`}
+                  >
+                    Adjust stock
+                  </Link>
+                )}
+                <Link
+                  className="btn"
+                  href={`/inventory/materials/${createdMaterialId}`}
+                >
+                  View material
+                </Link>
+                <Link className="btn" href="/inventory/materials/new">
+                  Add another
+                </Link>
+              </div>
+              <span className="field-hint">
+                {canRecordOpening
+                  ? "Record opening stock now, or open the material and continue below."
+                  : "Your role can propose an adjustment or view the material; opening stock is posted by an inventory user or system admin."}
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="decision-actions" style={{ marginTop: "8px" }}>
+                <Link className="btn" href="/inventory/materials/new">
+                  Add another
+                </Link>
+              </div>
+              <span className="field-hint">
+                Open the new material from the list below or add another.
+              </span>
+            </>
+          )}
         </div>
       ) : null}
       {params.updated ? (
@@ -224,21 +328,43 @@ export default async function MaterialsPage({
           {stockFilter ? (
             <input type="hidden" name="stock" value={stockFilter} />
           ) : null}
+          {statusFilter ? (
+            <input type="hidden" name="status" value={statusFilter} />
+          ) : null}
           <input
             name="q"
             defaultValue={query}
-            placeholder="Search by code or name"
-            aria-label="Search materials"
+            placeholder="Scan barcode or search code, name or part number"
+            aria-label="Scan barcode or search materials by code, name, part number or barcode"
+            aria-describedby="material-search-hint"
+            autoFocus
           />
+          <select
+            name="category"
+            defaultValue={selectedCategory}
+            aria-label="Category filter"
+          >
+            <option value="">All categories</option>
+            {categoryOptions.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
           <button className="btn" type="submit">
             Search
           </button>
-          {query || stockFilter ? (
+          {hasFilters ? (
             <Link className="btn" href="/inventory/materials">
               Clear
             </Link>
           ) : null}
         </form>
+        <p className="field-hint" id="material-search-hint">
+          Searches code, name, part number and barcode. To scan with a
+          keyboard-wedge scanner, focus the box above and scan — the scanner
+          types the barcode and Enter submits the search.
+        </p>
 
         <div
           className="chip-row"
@@ -252,8 +378,11 @@ export default async function MaterialsPage({
               className={`chip ${
                 stockFilter === option.value ? "chip-active" : ""
               }`}
-              href={materialsHref({
+              href={buildMaterialsHref({
+                q: query,
                 stock: option.value || undefined,
+                category: categoryFilter,
+                status: statusFilter,
               })}
               aria-current={stockFilter === option.value ? "true" : undefined}
             >
@@ -261,14 +390,47 @@ export default async function MaterialsPage({
             </Link>
           ))}
         </div>
+        <div
+          className="chip-row"
+          role="group"
+          aria-label="Active status filter"
+        >
+          {MATERIAL_ACTIVE_FILTER_OPTIONS.map((option) => (
+            <Link
+              key={option.value || "all"}
+              className={`chip ${
+                statusFilter === option.value ? "chip-active" : ""
+              }`}
+              href={buildMaterialsHref({
+                q: query,
+                stock: stockFilter,
+                category: categoryFilter,
+                status: option.value || undefined,
+              })}
+              aria-current={statusFilter === option.value ? "true" : undefined}
+            >
+              {option.label}
+            </Link>
+          ))}
+        </div>
+        {pageFiltersActive ? (
+          <p className="field-hint">
+            Showing {visibleMaterials.length} of {materials.length} material
+            {materials.length === 1 ? "" : "s"} on this page. Stock, category
+            and active-status filters apply to the materials loaded on this
+            page.
+          </p>
+        ) : null}
 
         {visibleMaterials.length === 0 ? (
           <EmptyState
-            title="No materials match"
+            title={cursor ? "No materials on this page" : "No materials match"}
             body={
-              stockFilter
-                ? "No materials match this stock filter. Clear the filter or search."
-                : "Clear the search or add a new material to the master."
+              cursor
+                ? "This page is past the end of the material master. Return to the first page."
+                : pageFiltersActive
+                  ? "No materials match these filters on this page. Clear the filters or search."
+                  : "Clear the search or add a new material to the master."
             }
           />
         ) : (
@@ -489,6 +651,48 @@ export default async function MaterialsPage({
             );
           })
         )}
+
+        {cursor || nextCursor ? (
+          <div className="ledger-pager">
+            <span className="muted">
+              {materials.length} material
+              {materials.length === 1 ? "" : "s"} shown
+              {totalCount !== null ? ` of ${totalCount}` : ""}
+              {pageFiltersActive && visibleMaterials.length !== materials.length
+                ? ` · ${visibleMaterials.length} match the filters on this page`
+                : ""}
+            </span>
+            <div className="decision-actions">
+              {cursor ? (
+                <Link
+                  className="btn"
+                  href={buildMaterialsHref({
+                    q: query,
+                    stock: stockFilter,
+                    category: categoryFilter,
+                    status: statusFilter,
+                  })}
+                >
+                  First page
+                </Link>
+              ) : null}
+              {nextCursor ? (
+                <Link
+                  className="btn"
+                  href={buildMaterialsHref({
+                    q: query,
+                    stock: stockFilter,
+                    category: categoryFilter,
+                    status: statusFilter,
+                    cursor: nextCursor,
+                  })}
+                >
+                  More materials
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </Panel>
     </>
   );

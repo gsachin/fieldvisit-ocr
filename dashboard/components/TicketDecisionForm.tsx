@@ -40,7 +40,7 @@ export function TicketDecisionForm({ ticketId }: { ticketId: string }) {
           placeholder="What did you check before approving this visit?"
         />
         <span className="field-hint">
-          A note is required when returning a ticket for correction.
+          A note is required when returning or rejecting a ticket.
         </span>
       </div>
       <div className="decision-actions">

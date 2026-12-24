@@ -118,6 +118,12 @@ class QuotationOut(BaseModel):
     pdf_generated_at: datetime | None = None
     pdf_error_code: str | None = None
     rejection_reason: str | None = None
+    # MDA-113: visible revision chain (parent = revised from, superseded_by).
+    parent_quotation_id: UUID | None = None
+    parent_number: str | None = None
+    parent_version: int | None = None
+    superseded_by_quotation_id: UUID | None = None
+    superseded_by_version: int | None = None
     created_by: UUID | None = None
     created_by_name: str | None = None
     engineer_name: str | None = None
@@ -312,6 +318,13 @@ class CommercialRegisterItemOut(BaseModel):
     tax_paise: int
     pdf_status: str = "not_generated"
     version: int
+    # MDA-113: revision chain visible on every register row.
+    parent_quotation_id: UUID | None = None
+    parent_number: str | None = None
+    parent_version: int | None = None
+    superseded_by_quotation_id: UUID | None = None
+    superseded_by_version: int | None = None
+    is_superseded: bool = False
     issued_at: datetime | None = None
     valid_until: date | None = None
     created_at: datetime

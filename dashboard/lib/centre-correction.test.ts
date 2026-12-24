@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Centre } from "../domain/types";
 import {
+  addressVerificationStatusLabel,
   buildCentreCorrectionDiff,
   centreToCorrectionValues,
   contactVerificationStatusLabel,
@@ -23,6 +24,7 @@ const centre = {
   latitude: 18.5,
   longitude: 73.8,
   approved_at: "2026-12-01T10:00:00Z",
+  updated_at: "2026-12-02T10:00:00Z",
   address: {
     id: "addr-1",
     line1: "12 MG Road",
@@ -100,5 +102,16 @@ describe("G09 centre correction helpers", () => {
     expect(contactVerificationStatusLabel({ status: "pending", verified: false })).toBe("Code pending");
     expect(contactVerificationStatusLabel({ status: "expired", verified: false })).toBe("Code expired");
     expect(contactVerificationStatusLabel({ status: "not_verified", verified: false })).toBe("Not verified");
+    expect(contactVerificationStatusLabel({ status: "locked", verified: false })).toBe(
+      "Locked (too many attempts)",
+    );
+  });
+
+  it("labels address verification states readably (MDA-257)", () => {
+    expect(addressVerificationStatusLabel("confirmed")).toBe("Confirmed");
+    expect(addressVerificationStatusLabel("suggested")).toBe("Suggested");
+    expect(addressVerificationStatusLabel("unverified")).toBe("Unverified");
+    expect(addressVerificationStatusLabel("needs_review")).toBe("Needs Review");
+    expect(addressVerificationStatusLabel(null)).toBe("Unknown");
   });
 });

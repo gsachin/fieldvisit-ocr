@@ -497,7 +497,7 @@ export function ReportFilters({
                 Download CSV
               </Link>
               <Link className="btn" href={exportHrefs.json}>
-                JSON preview
+                Download JSON
               </Link>
             </>
           ) : (
@@ -506,16 +506,18 @@ export function ReportFilters({
                 Download CSV
               </button>
               <button type="button" className="btn" disabled>
-                JSON preview
+                Download JSON
               </button>
             </>
           )}
         </div>
         <p className="field-hint report-export-note">
-          Exports include every matching row beyond this page, up to the
-          10,000-row cap. A truncated export is flagged in the{" "}
-          <code>X-Export-Truncated</code> response header and in the JSON
-          preview.
+          Export all rows matching filters (max 10,000). CSV and JSON
+          downloads include dated filenames and{" "}
+          <code>X-Export-Truncated</code>, <code>X-Export-Row-Count</code> and{" "}
+          <code>X-Export-Row-Cap</code> headers; the JSON download also includes{" "}
+          <code>row_count</code>, <code>row_cap</code> and{" "}
+          <code>truncated</code>. When truncated, narrow the filters.
         </p>
       </div>
     </div>

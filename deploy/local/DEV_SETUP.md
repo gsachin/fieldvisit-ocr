@@ -100,6 +100,13 @@ The `+4477009000xx` numbers are from the UK Ofcom drama range reserved for
 fictional use, not real subscribers. The two Indian numbers are the project's
 approved synthetic fixtures.
 
+Role accounts are seeded with exactly the single role shown in the table
+(`python -m app.cli create-user --role <role>` removes the implicit
+`field_visitor` role from self-registration unless it is explicitly requested).
+If an older local stack has a dual-role dev account, verify `user.roles` from
+login and resync it on the isolated dev stack with `create-user --role <role>`
+or reset the stack before role-scoped UAT.
+
 The default `.env.example` admin credentials are:
 
 ```text

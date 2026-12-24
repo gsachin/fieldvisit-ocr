@@ -11,6 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
+  session: {
+    userId: "user-1",
+    name: "Inventory User",
+    phone: "+919700000001",
+    roles: ["inventory_user"],
+  },
 }));
 
 vi.mock("@/infrastructure/api", () => ({
@@ -25,12 +31,7 @@ vi.mock("@/infrastructure/auth", () => ({
   COST_ROLES: ["master_data_admin", "system_admin"],
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
   RECEIPT_ROLES: ["inventory_user", "system_admin"],
-  requireRole: async () => ({
-    userId: "user-1",
-    name: "Inventory User",
-    phone: "+919700000001",
-    roles: ["inventory_user"],
-  }),
+  requireRole: async () => mocks.session,
   hasRole: (session: { roles: string[] }, allowed: string[]) =>
     session.roles.some((role) => allowed.includes(role)),
 }));
@@ -109,6 +110,8 @@ const receipts = [
     stock_location: "LOC-A",
     created_at: "2026-12-01T10:00:00Z",
     transaction_type: "received",
+    status: "approved",
+    submitted_by: "user-1",
   },
 ];
 
@@ -116,10 +119,12 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   mocks.apiGet.mockReset();
+  mocks.session.roles = ["inventory_user"];
   mocks.apiGet.mockImplementation(async (path: string) => {
     if (path === "/v1/stock-locations") return { items: locations };
     if (path === "/v1/materials?limit=200") {
@@ -178,6 +183,14 @@ describe("G05 receipts page", () => {
       "+919700000001",
     );
     expect(container.textContent).toContain("MAT-201 · Material 201");
+    expect(container.textContent).toContain(
+      "Posts immediately · no approval needed",
+    );
+    expect(container.textContent).toContain(
+      "Posted receipts cannot be edited or deleted.",
+    );
+    expect(container.textContent).not.toContain("Direct-post");
+    expect(container.textContent).not.toContain("customer release");
     expect(container.textContent).not.toContain(
       "That material is not active or could not be found",
     );
@@ -204,7 +217,7 @@ describe("G05 receipts page", () => {
       ledger?.querySelectorAll(".ledger-row > span") ?? [],
     ).map((span) => span.getAttribute("data-label"));
     expect(labels).toEqual([
-      "When",
+      "When (IST)",
       "Supplier",
       "Reference",
       "Material",
@@ -225,6 +238,81 @@ describe("G05 receipts page", () => {
       picker?.querySelectorAll('[role="columnheader"]') ?? [],
     ).map((header) => header.textContent?.trim());
     expect(pickerHeaders).toEqual(["Material", "Unit", "Default location", "Select"]);
+    expect(container.textContent).toContain(
+      "Posts to stock immediately — no approval or sales order needed.",
+    );
+    expect(container.textContent).not.toContain("Direct-post");
+    expect(container.textContent).not.toContain("customer release");
+  });
+
+  it("offers clear/add-material actions for empty material search and catalogue states", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/stock-locations") return { items: locations };
+      if (path.startsWith("/v1/materials/by-barcode/")) {
+        return { id: "missing", code: "MISSING" };
+      }
+      if (path.startsWith("/v1/materials")) {
+        return { items: [], next_cursor: null };
+      }
+      if (path.startsWith("/v1/inventory/receipts")) {
+        return { items: [], next_cursor: null, total_count: 0 };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ q: "NOPE" });
+    const empty = container.querySelector('.empty[role="status"]');
+    expect(empty?.textContent).toContain("No active material matches");
+    const clear = Array.from(empty?.querySelectorAll("a") ?? []).find((link) =>
+      link.textContent?.includes("Clear search"),
+    );
+    expect(clear).not.toBeNull();
+    const add = Array.from(empty?.querySelectorAll("a") ?? []).find((link) =>
+      link.textContent?.includes("Add material"),
+    );
+    expect(add?.getAttribute("href")).toBe("/inventory/materials/new");
+  });
+
+  it("explains read-only capabilities for master_data_admin", async () => {
+    mocks.session.roles = ["master_data_admin"];
+    await renderPage({});
+    expect(container.textContent).toContain("Read-only receipts list");
+    expect(container.textContent).toContain(
+      "review recorded supplier receipts and cost/valuation fields",
+    );
+    expect(container.textContent).toContain(
+      "Only a system admin can both post a receipt and enter a received cost price",
+    );
+    expect(container.querySelector(".receipt-picker")).toBeNull();
+  });
+
+  it("shows a retry link and disables posting when locations fail to load", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/stock-locations") throw new Error("locations down");
+      if (path === "/v1/materials?limit=200") {
+        return { items: catalogPage1, next_cursor: null };
+      }
+      if (path.startsWith("/v1/inventory/availability")) {
+        return { items: [], view: null, next_cursor: null };
+      }
+      if (path.startsWith("/v1/inventory/receipts")) {
+        return { items: receipts, next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ material_id: "mat-1" });
+    const retry = Array.from(container.querySelectorAll("a")).find((link) =>
+      link.textContent?.includes("Retry loading locations"),
+    );
+    expect(retry).not.toBeNull();
+    const buttons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    ).filter((button) =>
+      ["Save receipt", "Save & add another"].includes(
+        button.textContent?.trim() ?? "",
+      ),
+    );
+    expect(buttons.length).toBe(2);
+    expect(buttons.every((button) => button.disabled)).toBe(true);
   });
 
   it("carries draft header params through the picker material links", async () => {
@@ -243,5 +331,102 @@ describe("G05 receipts page", () => {
     expect(params.get("supplier")).toBe("MedSupply");
     expect(params.get("grn")).toBe("GRN-9");
     expect(params.get("location_id")).toBe("loc-a");
+  });
+
+  it("counts only a server-verified saved receipt in the session counter", async () => {
+    await renderPage({
+      saved: "1",
+      saved_id: "11111111-1111-1111-1111-111111111111",
+    });
+    expect(container.textContent).toContain("Receipt recorded");
+    expect(container.textContent).toContain(
+      "This session: 1 receipt line recorded · MedSupply / GRN-1 · 2026-12-01: 1",
+    );
+  });
+
+  it("ignores an unverified saved receipt in the session counter", async () => {
+    await renderPage({
+      saved: "1",
+      saved_id: "not-a-uuid",
+    });
+    expect(container.textContent).not.toContain("This session:");
+    expect(container.textContent).not.toContain("Receipt recorded");
+  });
+});
+
+describe("G05 receipt picker search-first and barcode resolution", () => {
+  it("auto-selects an unambiguous barcode even when text search also returns matches", async () => {
+    const mat1 = catalogPage1[0];
+    const mat2 = catalogPage1[1];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/stock-locations") return { items: locations };
+      if (path === "/v1/materials?limit=200") {
+        return { items: catalogPage1, next_cursor: null };
+      }
+      if (path === "/v1/materials?q=8901234567890&limit=50") {
+        return { items: [mat1, mat2], next_cursor: null };
+      }
+      if (path === "/v1/materials/by-barcode/8901234567890") {
+        return { id: mat2.id, code: mat2.code };
+      }
+      if (path.startsWith("/v1/inventory/availability")) {
+        return { items: [], view: null, next_cursor: null };
+      }
+      if (path.startsWith("/v1/inventory/receipts")) {
+        return { items: [], next_cursor: null, total_count: 0 };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ q: "8901234567890" });
+    expect(container.textContent).toContain("MAT-002 · Material 2");
+    expect(container.textContent).toContain("Step 2 · Posts immediately");
+    expect(container.querySelector(".receipt-picker")).toBeNull();
+    expect(
+      container.querySelector('form.receipt-form input[name="materialId"]'),
+    ).toHaveProperty("value", "mat-2");
+  });
+
+  it("auto-selects a single text result and keeps the picker for multiple or barcode-ambiguous results", async () => {
+    const mat1 = catalogPage1[0];
+    const mat2 = catalogPage1[1];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/stock-locations") return { items: locations };
+      if (path === "/v1/materials?limit=200") {
+        return { items: catalogPage1, next_cursor: null };
+      }
+      if (path === "/v1/materials?q=ONLY&limit=50") {
+        return { items: [mat1], next_cursor: null };
+      }
+      if (path === "/v1/materials?q=MULTI&limit=50") {
+        return { items: [mat1, mat2], next_cursor: null };
+      }
+      if (path.startsWith("/v1/materials/by-barcode/")) {
+        return { id: "no-barcode-match", code: "NONE" };
+      }
+      if (path.startsWith("/v1/materials?q=NONE&limit=5")) {
+        return { items: [], next_cursor: null };
+      }
+      if (path.startsWith("/v1/inventory/availability")) {
+        return { items: [], view: null, next_cursor: null };
+      }
+      if (path.startsWith("/v1/inventory/receipts")) {
+        return { items: [], next_cursor: null, total_count: 0 };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ q: "ONLY" });
+    expect(
+      container.querySelector('form.receipt-form input[name="materialId"]'),
+    ).toHaveProperty("value", "mat-1");
+    expect(container.querySelector(".receipt-picker")).toBeNull();
+
+    await renderPage({ q: "MULTI" });
+    const picker = container.querySelector(".receipt-picker");
+    expect(picker?.querySelectorAll(".ledger-row").length).toBe(2);
+    expect(container.textContent).toContain("Step 1 · Find the material");
+    expect(container.textContent).toContain(
+      "Search records (GRN / invoice reference)",
+    );
+    expect(picker?.querySelector("a.receipt-row-link")).not.toBeNull();
   });
 });

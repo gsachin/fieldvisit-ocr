@@ -345,6 +345,28 @@ export function DecisionForm({
         </div>
       ) : null}
 
+      <div className="callout" id="decision-consequences">
+        <strong>What each decision does</strong>
+        <ul>
+          <li>
+            <strong>Approve:</strong> creates or updates the approved centre
+            record (version increments on update).
+          </li>
+          <li>
+            <strong>Return for correction:</strong> requires a note; sends the
+            request back so the requester can submit a fresh request.
+          </li>
+          <li>
+            <strong>Reject:</strong> requires a note; closes the request with no
+            centre change.
+          </li>
+          <li>
+            <strong>Link / reject as duplicate:</strong> uses the selected
+            existing centre and notifies the requester.
+          </li>
+        </ul>
+      </div>
+
       <div className="decision-actions">
         <TriggerButton
           label="Approve"

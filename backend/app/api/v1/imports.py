@@ -8,6 +8,7 @@ from fastapi import (
     Depends,
     File,
     Form,
+    Query,
     Request,
     Response,
     UploadFile,
@@ -20,7 +21,7 @@ from app.api import idempotency
 from app.api.deps import ClientAuth, require_master_data
 from app.api.errors import AppError, conflict
 from app.api.uploads import read_upload_limited
-from app.api_schemas.imports import ImportBatchOut
+from app.api_schemas.imports import ImportBatchListOut, ImportBatchOut
 from app.db.session import get_db
 from app.services import imports as imports_service
 
@@ -75,6 +76,16 @@ async def dry_run_import(
         actor=auth.user,
         request_id=getattr(request.state, "request_id", None),
     )
+
+
+@router.get("", response_model=ImportBatchListOut)
+def list_import_batches(
+    limit: int = Query(default=20, ge=1, le=100),
+    _auth: ClientAuth = Depends(require_master_data),
+    db: Session = Depends(get_db),
+):
+    items, total_count = imports_service.list_batches(db, limit=limit)
+    return {"items": items, "total_count": total_count}
 
 
 @router.get("/{batch_id}", response_model=ImportBatchOut)

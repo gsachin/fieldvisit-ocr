@@ -115,6 +115,10 @@ export interface ChangeRequest {
   } | null;
   supersedes_request_id?: string | null;
   superseded_by_request_id?: string | null;
+  /** G09 / MDA-083: approver-only pending detail queue context. */
+  queue_position?: number | null;
+  queue_total?: number | null;
+  next_pending_request_id?: string | null;
 }
 
 export interface ChangeRequestList {
@@ -165,11 +169,15 @@ export interface Centre {
   longitude: number | null;
   address: CentreAddress;
   approved_at: string;
+  /** RM-054: freshness timestamp for the list "Updated" column. */
+  updated_at: string;
 }
 
 export interface CentreList {
   items: Centre[];
   next_cursor: string | null;
+  /** RM-054: filtered total across all pages when the backend provides it. */
+  total_count?: number | null;
 }
 
 export interface CentreExtraction {
@@ -349,6 +357,10 @@ export interface MaterialReportRow {
   engineer_name: string | null;
   created_at: string;
   approved_at: string | null;
+  /** MDA-247: cycle-count and adjustment trace fields. */
+  reason?: string | null;
+  count_session_id?: string | null;
+  count_code?: string | null;
 }
 
 export interface MaterialQuantityTotal {
@@ -544,6 +556,11 @@ export interface MaterialTransaction {
   created_at: string;
 }
 
+export interface StockTransferTransactionLink {
+  transaction_id: string;
+  part_serial: string | null;
+}
+
 export interface StockTransferLine {
   id: string;
   line_no: number;
@@ -557,6 +574,9 @@ export interface StockTransferLine {
   in_transit_quantity: number;
   out_transaction_id: string | null;
   in_transaction_id: string | null;
+  // IU-022: complete per-line out/in ledger transaction links (one per serial).
+  out_transactions?: StockTransferTransactionLink[];
+  in_transactions?: StockTransferTransactionLink[];
 }
 
 export interface StockTransfer {
@@ -597,6 +617,8 @@ export interface StockTransferList {
 export interface MaterialTransactionList {
   items: MaterialTransaction[];
   next_cursor: string | null;
+  /** MDA-186: filtered total across all pages for list pagers. */
+  total_count?: number | null;
 }
 
 export interface InventoryBalance {
@@ -644,6 +666,8 @@ export interface AuditEvent {
   after: Record<string, unknown> | null;
   request_id: string | null;
   summary: string;
+  /** MDA-306/DB-24: reason/note recorded in the event payload, if any. */
+  reason?: string | null;
   price_visible: boolean;
   cost_visible: boolean;
 }
@@ -712,6 +736,31 @@ export interface ImportBatch {
   result_rows: ImportResultRow[];
 }
 
+/** MDA-071: recent import batch row (summary without heavy detail payloads). */
+export interface ImportBatchSummary {
+  id: string;
+  dataset: string;
+  mode: string;
+  filename: string;
+  status: string;
+  row_count: number;
+  create_count: number;
+  update_count: number;
+  skip_count: number;
+  error_count: number;
+  created_by: string;
+  created_by_name: string | null;
+  created_at: string;
+  validated_at: string | null;
+  completed_at: string | null;
+  error_message: string | null;
+}
+
+export interface ImportBatchList {
+  items: ImportBatchSummary[];
+  total_count: number;
+}
+
 export interface CommercialRegisterItem {
   id: string;
   number: string | null;
@@ -726,6 +775,13 @@ export interface CommercialRegisterItem {
   tax_paise: number;
   pdf_status: string;
   version: number;
+  /** MDA-113: revision chain links visible in the commercial register. */
+  parent_quotation_id?: string | null;
+  parent_number?: string | null;
+  parent_version?: number | null;
+  superseded_by_quotation_id?: string | null;
+  superseded_by_version?: number | null;
+  is_superseded?: boolean;
   issued_at: string | null;
   valid_until: string | null;
   created_at: string;
@@ -799,6 +855,12 @@ export interface Quotation {
   pdf_generated_at: string | null;
   pdf_error_code?: string | null;
   rejection_reason?: string | null;
+  /** MDA-113: revision chain links (nullable on unchanged quotations). */
+  parent_quotation_id?: string | null;
+  parent_number?: string | null;
+  parent_version?: number | null;
+  superseded_by_quotation_id?: string | null;
+  superseded_by_version?: number | null;
   created_by?: string | null;
   created_by_name?: string | null;
   engineer_name?: string | null;
@@ -1072,6 +1134,9 @@ export interface StockLocation {
   active: boolean;
   user_id: string | null;
   warehouse_location_id: string | null;
+  user_name?: string | null;
+  warehouse_location_code?: string | null;
+  warehouse_location_name?: string | null;
 }
 
 export interface StockLocationList {
@@ -1263,6 +1328,8 @@ export interface MaterialMaster {
 export interface MaterialMasterList {
   items: MaterialMaster[];
   next_cursor?: string | null;
+  /** MDA-143: total materials matching q/include_inactive across all pages. */
+  total_count?: number | null;
 }
 
 // US-004/US-MM-12: a reservation that reduces availability but never on-hand.

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ReceiptSessionCount } from "@/components/ReceiptSessionCount";
 import { SupplierReceiptForm } from "@/components/SupplierReceiptForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -12,8 +13,22 @@ import {
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
-import { formatDateTime } from "@/lib/format";
-import { RECEIPT_PAGE_LIMIT } from "@/lib/supplier-receipts";
+import { formatDateTime, utcTimestampTitle } from "@/lib/format";
+import {
+  RECEIPT_CONFIRMATION_UNVERIFIED_MESSAGE,
+  isVerifiedReceiptConfirmation,
+  receiptSavedBanner,
+} from "@/lib/receipt-query-state";
+import {
+  buildReceiptListViewQuery,
+  buildReceiptsHref,
+  mapReceiptDateFieldErrors,
+  parseReceiptTrail,
+  receiptFilterParams,
+  receiptsPageSummary,
+  validateReceiptDates,
+} from "@/lib/receipts-filters";
+import type { ReceiptSessionEntry } from "@/lib/receipt-session";
 import type {
   Availability,
   AvailabilityList,
@@ -29,7 +44,6 @@ export const dynamic = "force-dynamic";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function SupplierReceiptsPage({
   searchParams,
@@ -45,10 +59,12 @@ export default async function SupplierReceiptsPage({
     grn_line_no?: string;
     saved?: string;
     saved_id?: string;
-    error?: string;
     cursor?: string;
+    trail?: string;
     filter_supplier?: string;
     filter_material_id?: string;
+    filter_q?: string;
+    filter_location_id?: string;
     filter_from?: string;
     filter_to?: string;
   }>;
@@ -140,34 +156,51 @@ export default async function SupplierReceiptsPage({
         );
         candidates = response.items;
         searchNextCursor = response.next_cursor ?? null;
-        if (candidates.length === 0) {
-          try {
-            const scanned = await apiGet<{ id: string; code: string }>(
-              `/v1/materials/by-barcode/${encodeURIComponent(q)}`,
-              session.phone,
-            );
+      } catch (err) {
+        searchError =
+          err instanceof Error ? err.message : "Material search failed.";
+      }
+
+      // MDA-155: resolve a scanned/text barcode independently of text search
+      // matches; auto-select only when it resolves to exactly one active part.
+      let barcodeMaterial: MaterialMaster | null = null;
+      try {
+        const scanned = await apiGet<{ id: string; code: string }>(
+          `/v1/materials/by-barcode/${encodeURIComponent(q)}`,
+          session.phone,
+        );
+        if (scanned?.id) {
+          const local = candidates.find(
+            (material) => material.id === scanned.id,
+          );
+          if (local) {
+            barcodeMaterial = local;
+          } else {
             const byCode = await apiGet<MaterialMasterList>(
               `/v1/materials?q=${encodeURIComponent(scanned.code)}&limit=5`,
               session.phone,
             );
-            candidates = byCode.items.filter(
+            const matches = byCode.items.filter(
               (material) => material.id === scanned.id,
             );
-            searchNextCursor = null;
-            if (candidates.length === 1) {
-              selectedMaterial = candidates[0];
-              candidates = [];
-            }
-          } catch (err) {
-            if (!(err instanceof ApiError && err.status === 404)) {
-              searchError =
-                err instanceof Error ? err.message : "Barcode lookup failed.";
-            }
+            if (matches.length === 1) barcodeMaterial = matches[0];
           }
         }
       } catch (err) {
-        searchError =
-          err instanceof Error ? err.message : "Material search failed.";
+        if (!(err instanceof ApiError && err.status === 404)) {
+          searchError =
+            err instanceof Error ? err.message : "Barcode lookup failed.";
+        }
+      }
+      if (barcodeMaterial) {
+        selectedMaterial = barcodeMaterial;
+        candidates = [];
+        searchNextCursor = null;
+      } else if (candidates.length === 1) {
+        // IU-053/067: a unique active search result goes straight to the form.
+        selectedMaterial = candidates[0];
+        candidates = [];
+        searchNextCursor = null;
       }
     }
   }
@@ -194,6 +227,65 @@ export default async function SupplierReceiptsPage({
       ? selectedMaterial.default_location_id
       : "";
 
+  // Receipts list filters (MDA-160/161/162/186).
+  const filterSupplier = (params.filter_supplier ?? "").trim();
+  const filterMaterialId =
+    params.filter_material_id && UUID_PATTERN.test(params.filter_material_id)
+      ? params.filter_material_id
+      : "";
+  const filterQ = (params.filter_q ?? "").trim().slice(0, 120);
+  const filterLocationId =
+    params.filter_location_id && UUID_PATTERN.test(params.filter_location_id)
+      ? params.filter_location_id
+      : "";
+  const dateCheck = validateReceiptDates(params.filter_from, params.filter_to);
+  const filterFrom = dateCheck.from;
+  const filterTo = dateCheck.to;
+  const clientDateErrors = {
+    from: dateCheck.fromError,
+    to: dateCheck.toError,
+    range: dateCheck.rangeError,
+  };
+  const hasClientDateError = Boolean(
+    dateCheck.fromError || dateCheck.toError || dateCheck.rangeError,
+  );
+  const trail = parseReceiptTrail({
+    trail: params.trail,
+    cursor: params.cursor,
+  });
+  const currentCursor = trail.length ? trail[trail.length - 1] : "";
+  const page = trail.length + 1;
+  const filterValues = {
+    supplier: filterSupplier,
+    materialId: filterMaterialId,
+    reference: filterQ,
+    locationId: filterLocationId,
+    from: filterFrom,
+    to: filterTo,
+  };
+  const filterParams = receiptFilterParams(filterValues);
+  const hasRecordedFilter = Boolean(
+    filterSupplier ||
+      filterMaterialId ||
+      filterQ ||
+      filterLocationId ||
+      filterFrom ||
+      filterTo,
+  );
+  // MDA-161: half-open UTC day range (date_from inclusive, next-day start
+  // exclusive) so 23:59:59.5 on the To day is included exactly once.
+  const listQuery = new URLSearchParams(
+    buildReceiptListViewQuery({
+      supplier: filterSupplier,
+      materialId: filterMaterialId,
+      locationId: filterLocationId,
+      reference: filterQ,
+      from: filterFrom,
+      to: filterTo,
+      cursor: currentCursor,
+    }),
+  );
+
   const draftParams = new URLSearchParams();
   if (params.supplier) draftParams.set("supplier", params.supplier);
   if (params.grn) draftParams.set("grn", params.grn);
@@ -203,6 +295,10 @@ export default async function SupplierReceiptsPage({
   if (params.invoice_date) draftParams.set("invoice_date", params.invoice_date);
   if (params.grn_line_no) draftParams.set("grn_line_no", params.grn_line_no);
   if (requestedLocationId) draftParams.set("location_id", requestedLocationId);
+  // MDA-162/MDA-186: carry recorded-list filters into the new-receipt flow.
+  for (const [key, value] of filterParams.entries()) {
+    draftParams.set(key, value);
+  }
 
   function materialHref(materialId: string): string {
     const query = new URLSearchParams(draftParams);
@@ -218,80 +314,122 @@ export default async function SupplierReceiptsPage({
       : "/inventory/receipts";
   }
 
-  // Receipts list (paginated, supplier/material/date filters).
-  const filterSupplier = (params.filter_supplier ?? "").trim();
-  const filterMaterialId =
-    params.filter_material_id && UUID_PATTERN.test(params.filter_material_id)
-      ? params.filter_material_id
-      : "";
-  const filterFrom =
-    params.filter_from && DATE_PATTERN.test(params.filter_from)
-      ? params.filter_from
-      : "";
-  const filterTo =
-    params.filter_to && DATE_PATTERN.test(params.filter_to)
-      ? params.filter_to
-      : "";
-  const listQuery = new URLSearchParams({ limit: RECEIPT_PAGE_LIMIT });
-  if (filterSupplier) listQuery.set("supplier", filterSupplier);
-  if (filterMaterialId) listQuery.set("material_id", filterMaterialId);
-  if (filterFrom) listQuery.set("date_from", `${filterFrom}T00:00:00Z`);
-  if (filterTo) listQuery.set("date_to", `${filterTo}T23:59:59Z`);
-  if (params.cursor) listQuery.set("cursor", params.cursor);
-  const filterParams = new URLSearchParams();
-  if (filterSupplier) filterParams.set("filter_supplier", filterSupplier);
-  if (filterMaterialId) filterParams.set("filter_material_id", filterMaterialId);
-  if (filterFrom) filterParams.set("filter_from", filterFrom);
-  if (filterTo) filterParams.set("filter_to", filterTo);
-
   let receipts: MaterialTransaction[] = [];
   let receiptsNext: string | null = null;
+  let receiptsTotal: number | null = null;
   let receiptsError: string | null = null;
-  try {
-    const response = await apiGet<MaterialTransactionList>(
-      `/v1/inventory/receipts?${listQuery.toString()}`,
-      session.phone,
-    );
-    receipts = response.items;
-    receiptsNext = response.next_cursor;
-  } catch (err) {
-    receiptsError =
-      err instanceof Error
-        ? err.message
-        : "Supplier receipts could not load.";
+  let serverDateErrors: { from: string | null; to: string | null } = {
+    from: null,
+    to: null,
+  };
+  if (!hasClientDateError) {
+    try {
+      const response = await apiGet<MaterialTransactionList>(
+        `/v1/inventory/receipts?${listQuery.toString()}`,
+        session.phone,
+      );
+      receipts = response.items;
+      receiptsNext = response.next_cursor;
+      receiptsTotal =
+        typeof response.total_count === "number"
+          ? response.total_count
+          : null;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 422) {
+        const mapped = mapReceiptDateFieldErrors(err.fields);
+        if (mapped.from || mapped.to) {
+          serverDateErrors = mapped;
+        } else {
+          receiptsError = err.message;
+        }
+      } else {
+        receiptsError =
+          err instanceof Error
+            ? err.message
+            : "Supplier receipts could not load.";
+      }
+    }
   }
+  const dateErrors = {
+    from: serverDateErrors.from ?? clientDateErrors.from,
+    to: serverDateErrors.to ?? clientDateErrors.to,
+    range:
+      serverDateErrors.from || serverDateErrors.to
+        ? null
+        : clientDateErrors.range,
+  };
+  const hasDateError = Boolean(
+    dateErrors.from || dateErrors.to || dateErrors.range,
+  );
+  const dateDescribedBy =
+    [
+      "receipts-date-hint",
+      dateErrors.from ? "filter-from-error" : null,
+      dateErrors.to ? "filter-to-error" : null,
+      dateErrors.range ? "filter-date-range-error" : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
+  // MDA-162: Previous/First pager via a cursor trail (legacy `?cursor=`
+  // becomes a single-entry trail) plus truthful "showing A–B of N" text.
+  const firstHref =
+    trail.length > 0 ? buildReceiptsHref(filterValues) : null;
+  const previousHref =
+    trail.length > 0
+      ? buildReceiptsHref(filterValues, trail.slice(0, -1))
+      : null;
+  const nextHref = receiptsNext
+    ? buildReceiptsHref(filterValues, [...trail, receiptsNext])
+    : null;
+  const pageSummary = receiptsPageSummary(page, receipts.length, receiptsTotal);
 
+  // MDA-177: `?saved=1&saved_id=` is untrusted URL state. Only render the
+  // receipt confirmation for a fetched, approved `received` row submitted by
+  // this actor; mismatches are ignored and fetch failures show a neutral
+  // notice instead of success copy.
   let savedBanner: string | null = null;
+  let savedRowId: string | null = null;
+  let savedUnverified = false;
+  let savedSessionEntry: ReceiptSessionEntry | null = null;
   if (params.saved === "1" && params.saved_id && UUID_PATTERN.test(params.saved_id)) {
     try {
       const savedRow = await apiGet<MaterialTransaction>(
         `/v1/inventory/transactions/${params.saved_id}`,
         session.phone,
       );
-      let balanceText = "";
-      if (savedRow.material_id && savedRow.location_id) {
-        try {
-          const projection = await apiGet<AvailabilityList>(
-            `/v1/inventory/availability?material_id=${savedRow.material_id}&location_id=${savedRow.location_id}&limit=5`,
-            session.phone,
-          );
-          const row = projection.items.find(
-            (item) => item.location_id === savedRow.location_id,
-          );
-          if (row) {
-            balanceText = ` New on hand: ${row.on_hand} ${row.unit}.`;
+      if (isVerifiedReceiptConfirmation(savedRow, session.userId)) {
+        let balanceText = "";
+        if (savedRow.material_id && savedRow.location_id) {
+          try {
+            const projection = await apiGet<AvailabilityList>(
+              `/v1/inventory/availability?material_id=${savedRow.material_id}&location_id=${savedRow.location_id}&limit=5`,
+              session.phone,
+            );
+            const row = projection.items.find(
+              (item) => item.location_id === savedRow.location_id,
+            );
+            if (row) {
+              balanceText = ` New on hand: ${row.on_hand} ${row.unit}.`;
+            }
+          } catch {
+            balanceText = "";
           }
-        } catch {
-          balanceText = "";
         }
+        savedBanner = receiptSavedBanner(savedRow, balanceText);
+        savedRowId = savedRow.id;
+        // MDA-185/MDA-154: count only server-verified receipts recorded by
+        // this actor in the browser session (never from URL params alone).
+        savedSessionEntry = {
+          id: savedRow.id,
+          supplier: savedRow.supplier_name ?? "",
+          reference:
+            savedRow.grn_reference ?? savedRow.invoice_reference ?? "",
+          lineNo: savedRow.grn_line_no ?? "",
+          day: savedRow.created_at.slice(0, 10),
+        };
       }
-      savedBanner = `Receipt recorded — ${savedRow.supplier_name ?? "supplier"} ${
-        savedRow.grn_reference ?? savedRow.invoice_reference ?? ""
-      }: ${savedRow.material_code ?? "material"} ${savedRow.quantity} ${
-        savedRow.unit
-      } at ${savedRow.stock_location ?? "location"}.${balanceText}`;
     } catch {
-      savedBanner = "Supplier receipt recorded.";
+      savedUnverified = true;
     }
   }
 
@@ -305,7 +443,7 @@ export default async function SupplierReceiptsPage({
     <>
       <PageHeader
         title="Supplier receipts"
-        subtitle="Record stock received from a supplier against a GRN or invoice. Receipts post directly as received movements and never need a customer release."
+        subtitle="Record stock received from a supplier against a GRN or invoice. Posts to stock immediately — no approval or sales order needed."
         meta={
           <>
             <Link className="inline-link" href="/inventory">
@@ -324,12 +462,12 @@ export default async function SupplierReceiptsPage({
       {savedBanner ? (
         <div className="banner banner-ok" role="status">
           {savedBanner}
-          {params.saved_id ? (
+          {savedRowId ? (
             <>
               {" "}
               <Link
                 className="inline-link"
-                href={`/inventory/${params.saved_id}`}
+                href={`/inventory/${savedRowId}`}
               >
                 View receipt
               </Link>
@@ -337,29 +475,45 @@ export default async function SupplierReceiptsPage({
           ) : null}
         </div>
       ) : null}
-      {params.error ? (
-        <div className="banner banner-error" role="alert">
-          {params.error}
+      <ReceiptSessionCount saved={savedSessionEntry} />
+      {savedUnverified ? (
+        <div className="banner banner-warn" role="status">
+          {RECEIPT_CONFIRMATION_UNVERIFIED_MESSAGE}
         </div>
       ) : null}
       {locationsError ? (
         <div className="banner banner-error" role="alert">
-          {locationsError}
+          {locationsError}{" "}
+          <Link className="inline-link" href={chooseAnotherHref()}>
+            Retry loading locations
+          </Link>
         </div>
       ) : null}
       {catalogError ? (
         <div className="banner banner-warn" role="status">
-          {catalogError}
+          {catalogError}{" "}
+          <Link className="inline-link" href="/inventory/receipts">
+            Retry loading materials
+          </Link>
+        </div>
+      ) : null}
+      {canRecord && locations.length === 0 && !locationsError ? (
+        <div className="banner banner-warn" role="status">
+          No active stock locations are available. Add or activate a stock
+          location before recording a supplier receipt.{" "}
+          <Link className="inline-link" href="/inventory/locations">
+            Manage stock locations
+          </Link>
         </div>
       ) : null}
 
       {canRecord ? (
         selectedMaterial ? (
           <Panel
-            title="New supplier receipt"
+            title="Record a receipt"
             aside={
               <span className="panel-aside">
-                Direct-post · received movement
+                Step 2 · Posts immediately · no approval needed
               </span>
             }
           >
@@ -375,6 +529,7 @@ export default async function SupplierReceiptsPage({
               availability={availabilityRows}
               canViewCost={canViewCost}
               previewAsOf={formatDateTime(new Date().toISOString())}
+              loadError={locationsError}
               defaults={{
                 supplier: params.supplier ?? "",
                 grn: params.grn ?? "",
@@ -383,12 +538,17 @@ export default async function SupplierReceiptsPage({
                 grnLineNo: params.grn_line_no ?? "",
                 locationId: initialLocationId,
               }}
+              filters={Object.fromEntries(filterParams.entries())}
             />
           </Panel>
         ) : (
           <Panel
-            title="New supplier receipt"
-            aside={<span className="panel-aside">Active materials only</span>}
+            title="Record a receipt"
+            aside={
+              <span className="panel-aside">
+                Step 1 · Find the material
+              </span>
+            }
           >
             {materialError ? (
               <div className="banner banner-warn" role="alert">
@@ -447,11 +607,27 @@ export default async function SupplierReceiptsPage({
             ) : null}
             {candidateList.length === 0 ? (
               <EmptyState
+                role="status"
                 title={q ? "No active material matches" : "No active materials"}
                 body={
                   q
-                    ? "Check the barcode or search code, name or part number."
+                    ? "Check the barcode or search code, name or part number, or create an active material."
                     : "Add an active material before recording a supplier receipt."
+                }
+                action={
+                  <div className="decision-actions">
+                    {q ? (
+                      <Link className="btn" href={chooseAnotherHref()}>
+                        Clear search
+                      </Link>
+                    ) : null}
+                    <Link
+                      className="btn btn-primary"
+                      href="/inventory/materials/new"
+                    >
+                      Add material
+                    </Link>
+                  </div>
                 }
               />
             ) : (
@@ -477,7 +653,7 @@ export default async function SupplierReceiptsPage({
                     </span>
                     <span data-label="Select" role="cell">
                       <Link
-                        className="btn"
+                        className="btn receipt-row-link"
                         href={materialHref(material.id)}
                       >
                         Receive this material
@@ -493,17 +669,22 @@ export default async function SupplierReceiptsPage({
         <div className="callout callout-warn" role="status">
           <strong>Read-only receipts list</strong>
           <p>
-            Only inventory users or system admins can record supplier receipts.
-            You can still review recorded receipts below.
+            Your role can review recorded supplier receipts
+            {canViewCost ? " and cost/valuation fields" : ""}, but cannot
+            record new receipts. Ask an inventory user or system admin to post
+            the receipt.
+            {canViewCost
+              ? " Only a system admin can both post a receipt and enter a received cost price; other roles record receipts with the material standard cost snapshot."
+              : ""}
           </p>
         </div>
       )}
 
       <Panel
-        title="Recorded supplier receipts"
+        title="Recorded receipts"
         aside={
           <span className="panel-aside">
-            {receipts.length} shown · newest first
+            {receipts.length} on this page · newest first
           </span>
         }
       >
@@ -519,6 +700,18 @@ export default async function SupplierReceiptsPage({
               name="filter_supplier"
               defaultValue={filterSupplier}
               maxLength={120}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="filter-reference">
+              Search records (GRN / invoice reference)
+            </label>
+            <input
+              id="filter-reference"
+              name="filter_q"
+              defaultValue={filterQ}
+              maxLength={120}
+              placeholder="Search GRN or invoice reference"
             />
           </div>
           <div className="field">
@@ -543,34 +736,91 @@ export default async function SupplierReceiptsPage({
             ) : null}
           </div>
           <div className="field">
-            <label htmlFor="filter-from">From</label>
+            <label htmlFor="filter-location">Location</label>
+            <select
+              id="filter-location"
+              name="filter_location_id"
+              defaultValue={filterLocationId}
+            >
+              <option value="">Any location</option>
+              {locations.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {location.code} · {location.name}
+                </option>
+              ))}
+              {filterLocationId &&
+              !locations.some((location) => location.id === filterLocationId) ? (
+                <option value={filterLocationId}>Selected location</option>
+              ) : null}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="filter-from">From (UTC)</label>
             <input
               id="filter-from"
               name="filter_from"
               type="date"
-              defaultValue={filterFrom}
+              defaultValue={dateCheck.rawFrom}
+              aria-invalid={dateErrors.from || dateErrors.range ? true : undefined}
+              aria-describedby={dateDescribedBy}
             />
+            {dateErrors.from ? (
+              <p id="filter-from-error" className="field-error" role="alert">
+                {dateErrors.from}
+              </p>
+            ) : null}
           </div>
           <div className="field">
-            <label htmlFor="filter-to">To</label>
+            <label htmlFor="filter-to">To (UTC)</label>
             <input
               id="filter-to"
               name="filter_to"
               type="date"
-              defaultValue={filterTo}
+              defaultValue={dateCheck.rawTo}
+              aria-invalid={dateErrors.to || dateErrors.range ? true : undefined}
+              aria-describedby={dateDescribedBy}
             />
+            {dateErrors.to ? (
+              <p id="filter-to-error" className="field-error" role="alert">
+                {dateErrors.to}
+              </p>
+            ) : null}
+            {dateErrors.range ? (
+              <p
+                id="filter-date-range-error"
+                className="field-error"
+                role="alert"
+              >
+                {dateErrors.range}{" "}
+                <Link
+                  className="inline-link"
+                  href={buildReceiptsHref({
+                    ...filterValues,
+                    from: "",
+                    to: "",
+                  })}
+                >
+                  Clear dates
+                </Link>
+              </p>
+            ) : null}
           </div>
           <div className="ledger-actions">
             <button className="btn btn-primary" type="submit">
               Filter receipts
             </button>
-            {filterSupplier || filterMaterialId || filterFrom || filterTo ? (
+            {hasRecordedFilter ? (
               <Link className="btn" href="/inventory/receipts">
                 Clear
               </Link>
             ) : null}
           </div>
         </form>
+        <p className="field-hint" id="receipts-date-hint">
+          Date filters use UTC calendar days; both From and To dates are
+          included. Receipt times display in IST — hover or focus a time to
+          reveal the exact UTC instant.
+        </p>
 
         {receiptsError ? (
           <div className="banner banner-error" role="alert">
@@ -579,22 +829,24 @@ export default async function SupplierReceiptsPage({
         ) : null}
 
         {receipts.length === 0 ? (
-          <EmptyState
-            title={
-              filterSupplier || filterMaterialId || filterFrom || filterTo
-                ? "No receipts match these filters"
-                : "No supplier receipts yet"
-            }
-            body={
-              filterSupplier || filterMaterialId || filterFrom || filterTo
-                ? "Widen the filters to see more supplier receipts."
-                : "Recorded supplier GRNs appear here with their references and ledger links."
-            }
-          />
+          receiptsError || hasDateError || hasClientDateError ? null : (
+            <EmptyState
+              title={
+                hasRecordedFilter
+                  ? "No receipts match these filters"
+                  : "No supplier receipts yet"
+              }
+              body={
+                hasRecordedFilter
+                  ? "Widen the filters to see more supplier receipts."
+                  : "Recorded supplier GRNs appear here with their references and ledger links."
+              }
+            />
+          )
         ) : (
           <div className="ledger receipts-ledger" role="table" aria-label="Recorded supplier receipts">
             <div className="ledger-head" role="row">
-              <span role="columnheader">When</span>
+              <span role="columnheader">When (IST)</span>
               <span role="columnheader">Supplier</span>
               <span role="columnheader">Reference</span>
               <span role="columnheader">Material</span>
@@ -604,8 +856,13 @@ export default async function SupplierReceiptsPage({
             </div>
             {receipts.map((receipt) => (
               <div className="ledger-row" role="row" key={receipt.id}>
-                <span data-label="When" role="cell">
-                  {formatDateTime(receipt.created_at)}
+                <span data-label="When (IST)" role="cell">
+                  <time
+                    dateTime={receipt.created_at}
+                    title={utcTimestampTitle(receipt.created_at)}
+                  >
+                    {formatDateTime(receipt.created_at)}
+                  </time>
                 </span>
                 <span data-label="Supplier" role="cell">
                   {receipt.supplier_name ?? "—"}
@@ -647,20 +904,26 @@ export default async function SupplierReceiptsPage({
             ))}
           </div>
         )}
-        {receiptsNext ? (
+        {!receiptsError && !hasDateError && (receipts.length > 0 || trail.length > 0) ? (
           <div className="ledger-pager">
-            <span className="muted">
-              {receipts.length} receipt{receipts.length === 1 ? "" : "s"} shown
-            </span>
-            <Link
-              className="btn"
-              href={`/inventory/receipts?${new URLSearchParams({
-                ...Object.fromEntries(filterParams.entries()),
-                cursor: receiptsNext,
-              }).toString()}`}
-            >
-              Next page
-            </Link>
+            <span className="muted">{pageSummary}</span>
+            <div className="decision-actions">
+              {firstHref ? (
+                <Link className="btn" href={firstHref}>
+                  First page
+                </Link>
+              ) : null}
+              {previousHref ? (
+                <Link className="btn" href={previousHref}>
+                  Previous page
+                </Link>
+              ) : null}
+              {nextHref ? (
+                <Link className="btn" href={nextHref}>
+                  Next page
+                </Link>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </Panel>

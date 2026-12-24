@@ -9,7 +9,11 @@ import {
   mismatchLabel,
   parseCommercialRegisterFilters,
   pdfStatusLabel,
+  quoteAgeLabel,
   quoteIdentifier,
+  quoteRevisionFromLabel,
+  quoteSupersededByLabel,
+  quoteValidityLabel,
   quoteVersionLabel,
 } from "./commercial-register";
 import type { CommercialRegisterSummary } from "../domain/types";
@@ -239,5 +243,79 @@ describe("G12 commercial register helpers", () => {
     expect(mismatchLabel(2500)).toBe("PO higher by ₹25.00");
     expect(mismatchLabel(-2500)).toBe("PO lower by ₹25.00");
     expect(pdfStatusLabel("not_generated")).toBe("PDF not generated");
+  });
+
+  it("formats quote validity countdown/overdue and issued-anchored age", () => {
+    const now = new Date("2026-12-24T10:00:00Z");
+    expect(quoteValidityLabel(null, "issued", now)).toBeNull();
+    const expired = quoteValidityLabel("2026-12-20", "expired", now);
+    expect(expired?.label).toContain("Expired");
+    expect(expired?.overdue).toBe(true);
+    const overdue = quoteValidityLabel("2026-12-20", "issued", now);
+    expect(overdue?.overdue).toBe(true);
+    const today = quoteValidityLabel("2026-12-24", "accepted", now);
+    expect(today?.label).toContain("Expires today");
+    expect(today?.expiring).toBe(true);
+    const soon = quoteValidityLabel("2026-12-29", "issued", now);
+    expect(soon?.label).toContain("Expires in 5 days");
+    const later = quoteValidityLabel("2027-01-31", "issued", now);
+    expect(later?.label).toBe("Valid until 31 Jan 2027");
+
+    expect(
+      quoteAgeLabel(
+        { issued_at: "2026-12-20T10:00:00Z", created_at: "2026-12-01T10:00:00Z" },
+        now,
+      ),
+    ).toBe("Issued 20 Dec 2026 · 4 days old");
+    expect(
+      quoteAgeLabel(
+        { issued_at: null, created_at: "2026-12-24T08:00:00Z" },
+        now,
+      ),
+    ).toBe("Created 24 Dec 2026 · today");
+  });
+});
+
+describe("MDA-113 quotation revision labels", () => {
+  it("builds revised-from and superseded-by labels with safe fallbacks", () => {
+    expect(
+      quoteRevisionFromLabel({
+        parent_quotation_id: "11111111-1111-4111-8111-111111111111",
+        parent_number: "QTN-2026-0001",
+        parent_version: 1,
+      }),
+    ).toBe("Revised from QTN-2026-0001 (v1)");
+    expect(
+      quoteRevisionFromLabel({
+        parent_quotation_id: "11111111-1111-4111-8111-111111111111",
+        parent_number: null,
+        parent_version: null,
+      }),
+    ).toBe("Revised from quotation 11111111");
+    expect(
+      quoteRevisionFromLabel({
+        parent_quotation_id: null,
+        parent_number: null,
+        parent_version: null,
+      }),
+    ).toBeNull();
+    expect(
+      quoteSupersededByLabel({
+        superseded_by_quotation_id: "22222222-2222-4222-8222-222222222222",
+        superseded_by_version: 2,
+      }),
+    ).toBe("Superseded by v2");
+    expect(
+      quoteSupersededByLabel({
+        superseded_by_quotation_id: "22222222-2222-4222-8222-222222222222",
+        superseded_by_version: null,
+      }),
+    ).toBe("Superseded by a newer version");
+    expect(
+      quoteSupersededByLabel({
+        superseded_by_quotation_id: null,
+        superseded_by_version: null,
+      }),
+    ).toBeNull();
   });
 });

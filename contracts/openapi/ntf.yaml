@@ -30,7 +30,7 @@ info:
   - internal dispatch/retry
   - provider webhooks
   - delivery receipts
-  x-anita-source-sha256: 0ede6f09115b85445555daf687d22cbdf0d1a6bc20e7657a1398b3ae40eddbda
+  x-anita-source-sha256: 215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b
 paths:
   /v1/notifications:
     get:
@@ -45,6 +45,7 @@ paths:
           enum:
           - unread
           - all
+          - archived
           title: Status
           type: string
       - in: query
@@ -282,6 +283,34 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Mark Notification Read
+      tags:
+      - notifications
+  /v1/notifications/{notification_id}/restore:
+    post:
+      description: Restore one own dismissed notification back into the active inbox.
+      operationId: restore_notification_v1_notifications__notification_id__restore_post
+      parameters:
+      - in: path
+        name: notification_id
+        required: true
+        schema:
+          format: uuid
+          title: Notification Id
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationInboxItemOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Restore Notification
       tags:
       - notifications
 components:

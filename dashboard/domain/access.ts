@@ -78,9 +78,9 @@ export const CENTRE_ROLES = [...APPROVER_ROLES, "inventory_user"];
 export const ROLE_LABELS: Record<string, string> = {
   field_visitor: "Field visitor",
   reporting_manager: "Reporting manager",
-  master_data_admin: "Master data",
-  inventory_user: "Inventory",
-  website_admin: "Website",
+  master_data_admin: "Master data admin",
+  inventory_user: "Inventory user",
+  website_admin: "Website admin",
   system_admin: "System admin",
 };
 
@@ -88,61 +88,165 @@ export function roleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role;
 }
 
+export type NavGroupId =
+  | "work"
+  | "inventory"
+  | "master_data"
+  | "insight"
+  | "admin";
+
+export interface NavGroup {
+  id: NavGroupId;
+  label: string;
+}
+
+// MDA-309 / NAV-UX-02: the sidebar is grouped by workflow area instead of one
+// flat list. Groups with no role-visible links are omitted by
+// visibleNavGroups(); every link still carries its own role set.
+export const NAV_GROUPS: NavGroup[] = [
+  { id: "work", label: "Work" },
+  { id: "inventory", label: "Inventory" },
+  { id: "master_data", label: "Master data" },
+  { id: "insight", label: "Insight" },
+  { id: "admin", label: "Administration" },
+];
+
 export interface NavLink {
   href: string;
   label: string;
   roles: string[];
+  group: NavGroupId;
 }
 
 // Truthful navigation: every link renders only for the roles that can open
-// its target page (the page repeats the same gate server-side).
+// its target page (the page repeats the same gate server-side). Links are
+// ordered within their NAV_GROUPS section.
 export const NAV_LINKS: NavLink[] = [
-  { href: "/queue", label: "Approvals", roles: APPROVER_ROLES },
-  { href: "/tickets", label: "Tickets", roles: TICKET_APPROVER_ROLES },
-  { href: "/commercial", label: "Commercial", roles: APPROVER_ROLES },
-  { href: "/inventory", label: "Inventory", roles: INVENTORY_ROLES },
+  {
+    href: "/queue",
+    label: "Centre approvals",
+    roles: APPROVER_ROLES,
+    group: "work",
+  },
+  {
+    href: "/tickets",
+    label: "Service tickets",
+    roles: TICKET_APPROVER_ROLES,
+    group: "work",
+  },
+  {
+    href: "/commercial",
+    label: "Commercial register",
+    roles: APPROVER_ROLES,
+    group: "work",
+  },
+  {
+    href: "/inventory",
+    label: "Inventory",
+    roles: INVENTORY_ROLES,
+    group: "inventory",
+  },
   {
     href: "/inventory/materials",
     label: "Materials",
     roles: INVENTORY_ROLES,
+    group: "inventory",
   },
   {
     href: "/inventory/receipts",
-    label: "Receipts",
+    label: "Supplier receipts",
     roles: INVENTORY_ROLES,
+    group: "inventory",
   },
   {
     href: "/inventory/transfers",
-    label: "Transfers",
+    label: "Stock transfers",
     roles: INVENTORY_ROLES,
+    group: "inventory",
   },
   {
     href: "/inventory/cycle-counts",
     label: "Cycle counts",
     roles: INVENTORY_ROLES,
+    group: "inventory",
   },
-  { href: "/centres", label: "Centres", roles: CENTRE_ROLES },
-  { href: "/reports", label: "Reports", roles: REPORT_VIEW_ROLES },
-  { href: "/notifications", label: "Notifications", roles: AUTHENTICATED_ROLES },
-  { href: "/audit", label: "Audit", roles: AUDIT_ROLES },
   {
-    href: "/equipment/review",
-    label: "Model review",
-    roles: MODEL_REVIEW_ROLES,
+    href: "/inventory/locations",
+    label: "Stock locations",
+    roles: INVENTORY_ROLES,
+    group: "inventory",
   },
-  { href: "/admin/models", label: "Models", roles: MASTER_DATA_ROLES },
+  {
+    href: "/inventory/holds",
+    label: "Stock holds",
+    roles: INVENTORY_ROLES,
+    group: "inventory",
+  },
+  {
+    href: "/centres",
+    label: "Centre directory",
+    roles: CENTRE_ROLES,
+    group: "master_data",
+  },
+  {
+    href: "/admin/models",
+    label: "Catalogue models",
+    roles: MASTER_DATA_ROLES,
+    group: "master_data",
+  },
   {
     href: "/admin/service-types",
     label: "Service types",
     roles: MASTER_DATA_ROLES,
+    group: "master_data",
   },
-  { href: "/admin/import", label: "Import", roles: MASTER_DATA_ROLES },
-  { href: "/admin/users", label: "Users", roles: SYSTEM_ADMIN_ROLES },
-  { href: "/admin/teams", label: "Teams", roles: SYSTEM_ADMIN_ROLES },
+  {
+    href: "/equipment/review",
+    label: "Model review",
+    roles: MODEL_REVIEW_ROLES,
+    group: "master_data",
+  },
+  {
+    href: "/admin/import",
+    label: "Bulk import",
+    roles: MASTER_DATA_ROLES,
+    group: "master_data",
+  },
+  {
+    href: "/reports",
+    label: "Reports",
+    roles: REPORT_VIEW_ROLES,
+    group: "insight",
+  },
+  {
+    href: "/audit",
+    label: "Audit",
+    roles: AUDIT_ROLES,
+    group: "insight",
+  },
+  {
+    href: "/notifications",
+    label: "Notifications",
+    roles: AUTHENTICATED_ROLES,
+    group: "insight",
+  },
+  {
+    href: "/admin/users",
+    label: "Users",
+    roles: SYSTEM_ADMIN_ROLES,
+    group: "admin",
+  },
+  {
+    href: "/admin/teams",
+    label: "Teams",
+    roles: SYSTEM_ADMIN_ROLES,
+    group: "admin",
+  },
   {
     href: "/admin/config",
     label: "Configuration",
     roles: SYSTEM_ADMIN_ROLES,
+    group: "admin",
   },
 ];
 
@@ -183,6 +287,22 @@ export function visibleNavLinks(roles: string[] = []): NavLink[] {
   return NAV_LINKS.filter((link) => rolesAllow(roles, link.roles));
 }
 
+export interface VisibleNavGroup extends NavGroup {
+  links: NavLink[];
+}
+
+// Grouped, role-filtered navigation view for the sidebar (MDA-309). Empty
+// groups are dropped so a role only sees sections it can actually open.
+export function visibleNavGroups(roles: string[] = []): VisibleNavGroup[] {
+  const visible = visibleNavLinks(roles);
+  const groups: VisibleNavGroup[] = [];
+  for (const group of NAV_GROUPS) {
+    const links = visible.filter((link) => link.group === group.id);
+    if (links.length > 0) groups.push({ ...group, links });
+  }
+  return groups;
+}
+
 export function activeNavHref(
   pathname: string,
   links: NavLink[] = NAV_LINKS,
@@ -210,7 +330,37 @@ export function canAccessPath(roles: string[], pathname: string): boolean {
   return rolesAllow(roles, ROUTE_ACCESS[bestRoute]);
 }
 
+// MDA-311 / NAV-UX-04: explicit role home mapping instead of deriving the
+// landing route from the first visible sidebar link. Destinations preserve the
+// existing role homes (no product-level overview page was added); a dedicated
+// overview/landing decision remains tracked separately.
+export const ROLE_HOME: Record<string, string> = {
+  field_visitor: "/notifications",
+  website_admin: "/notifications",
+  inventory_user: "/inventory",
+  reporting_manager: "/queue",
+  master_data_admin: "/queue",
+  system_admin: "/queue",
+};
+
+// Deterministic precedence when a session holds multiple roles; mirrors the
+// previous first-visible-link behaviour (approval queue → inventory → inbox).
+export const ROLE_HOME_PRIORITY = [
+  "reporting_manager",
+  "master_data_admin",
+  "system_admin",
+  "inventory_user",
+  "website_admin",
+  "field_visitor",
+] as const;
+
 export function homeRouteForRoles(roles: string[] = []): string {
-  const links = visibleNavLinks(roles);
-  return links.length > 0 ? links[0].href : "/no-access";
+  for (const role of ROLE_HOME_PRIORITY) {
+    if (roles.includes(role)) return ROLE_HOME[role];
+  }
+  for (const role of roles) {
+    const home = ROLE_HOME[role];
+    if (home) return home;
+  }
+  return "/no-access";
 }
