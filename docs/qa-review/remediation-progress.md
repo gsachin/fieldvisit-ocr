@@ -1978,3 +1978,14 @@ RM-047 ("COM-FN-08 finance export scope", required outcome "Scope enforced; prev
 - **Tracker:** RM-054 row 523 remains `Partly fixed`, batch `Batch 94`, commit blank; existing Batch 38 note preserved and Batch 94 verification/caveats appended. Ledger task 7 outcome PARTLY. No historical review JSONL/workbook edited.
 - **Tracker:** RM-054 row 523 remains `Partly fixed`, batch `Batch 94`, commit blank; original Batch 38 note preserved and appended with current verification plus an explicit clarification that MDA-267/Batch 70 delivered the status filter while role-specific visibility remains open. Ledger task 7 outcome PARTLY. No historical review JSONL/workbook edited.
 - **Tracker integrity:** re-read using `csv.DictReader`; 522 data rows, 11 columns, unique IDs, original row order retained, CRLF line endings retained; comparison to HEAD found only `RM-054` changed.
+
+
+## Batch 95 - G13 report/export API role-policy decision (RM-072)
+
+**Outcome: DECISION needed - parked; no code change (HEAD 7808896).**
+
+RM-072 ("Report API role-policy gap", workbook row 541, P1) was re-traced and the revised decision dossier independently reviewed (verdict APPROVE on parking; previous REVISE points addressed). Dashboard `/reports` and the `/api/exports/[kind]` proxy remain gated to `REPORT_VIEW_ROLES`; backend `/v1/reports/{visits,materials}` and `/v1/exports/{visits,materials}` remain `require_actor` with actor/team/admin scoping and no report-role allow-list. Whether direct API access for `field_visitor`/`website_admin` is an approved actor-scoped exception (Option B), should be denied via `REPORT_VIEW_ROLES` (Option A), or uses a separate API role set (Option C) is an open shared decision recorded as `d-rm-077` (RM-077/IU-127) in `docs/qa-review/loop-state/decisions-needed.md`. No roles, scope, or PII exposure changed.
+
+- **Validation this session:** backend `pytest tests/test_reports.py tests/test_exports.py tests/test_mw13_security.py::test_user_routes_fail_closed_without_an_actor -q` -> **12 passed**. Not run: browser/Playwright, PostgreSQL, Android device.
+- **Tracker:** RM-072 row 541 -> status `Decision needed - parked`, batch `Batch 95`, existing commit `bc6994e` preserved, Batch 17 note retained and Batch 95 decision appended. CSV re-read: 522 rows, 11 columns, CRLF, only RM-072 changed.
+- **Next:** frozen ledger task 9, IU-001 (Batch 96).

@@ -51,6 +51,7 @@ Dashboard pages and export proxy restrict the reporting UI to `REPORT_VIEW_ROLES
 - Reviewer required explicit role/data scope, external/mobile compatibility uncertainty, and shared RM-077/IU-127 identity (not MDA-127). These are included in this revised dossier and shared decision record. Website_admin is not explicitly tested for current positive own-scope access.
 - Current-task verification run after review: actor-scope report/export and fail-closed tests → 4 passed; reviewer ran no tests.
 - Policy remains unresolved; no roles, data scope, or PII exposure are changed. Final fresh review of this revised DECISION record is pending.
+- Final review (orchestrator second pass, 2026-12-25): re-read the revised dossier and re-verified live code at `dashboard/app/(app)/reports/page.tsx:55-65`, `dashboard/app/api/exports/[kind]/route.ts:25-45`, `backend/app/api/v1/reports.py`, `backend/app/api/v1/exports.py` and `backend/app/api/deps.py` `require_actor`. The role/data-scope, external-consumer uncertainty and `d-rm-077` shared-decision points are covered; no code or policy was invented. Verdict: **APPROVE** the DECISION (parking) record only; policy implementation remains blocked on `d-rm-077`.
 
 ## Step 6. Impact analysis and dry run
 
@@ -66,9 +67,9 @@ Dashboard pages and export proxy restrict the reporting UI to `REPORT_VIEW_ROLES
 ## Step 7. Implement and validate
 
 - No production code changed because role policy is undecided.
-- Current behavior verification will run targeted tests covering report/export actor scope and relevant role matrix; results will be entered before commit.
-- No browser, Android-device, PostgreSQL, or external-client test is claimed unless actually run.
-- Acceptance AC1 and AC4 are supported by inspected code. AC2/AC3 remain DECISION/BLOCKED. AC5 is partial because no Android caller is found in repository search but external consumer inventory is unknown.
+- Verification run this session (from `backend/`): `.venv\Scripts\python.exe -m pytest tests/test_reports.py tests/test_exports.py tests/test_mw13_security.py::test_user_routes_fail_closed_without_an_actor -q` -> **12 passed**.
+- Acceptance AC1 and AC4 are supported by inspected code and passing tests. AC2/AC3 remain DECISION/BLOCKED on `d-rm-077`. AC5 is partial because no Android caller is found in repository search but external consumer inventory is unknown.
+- Not run: browser/Playwright, PostgreSQL, Android device.
 
 ## Step 8. Commit the code
 
@@ -77,7 +78,7 @@ Dashboard pages and export proxy restrict the reporting UI to `REPORT_VIEW_ROLES
 
 ## Step 9. Record, verify, commit
 
-- Update only RM-072 CSV row to `Decision needed — parked`, batch 95, preserve commit `bc6994e`, append decision and actor-scope facts to the existing note.
-- Append Batch 95 to `remediation-progress.md`, ledger row 8 outcome DECISION / batch 95 / commit none / attempts 1, append `d-rm-072` linked to IU-127/RM-077, and update G13 `open-items.md` to show the decision is now recorded.
-- Validate CSV shape/order/line endings and that only RM-072 row changed.
-- After explicit-path docs commit, task 8 is terminal; resume with frozen ledger task 9, IU-001, batch 96.
+- Tracker updated: RM-072 row 541 -> `Decision needed — parked`, batch `Batch 95`, existing commit `bc6994e` preserved, Batch 17 note retained and Batch 95 appended.
+- Progress log Batch 95 appended; ledger row 8 -> DECISION / Batch 95 / commit none / attempts 1.
+- Verified CSV: 522 data rows, 11 columns, same order, CRLF, only RM-072 row changed.
+- Task 8 complete; resume with frozen ledger task 9, IU-001, batch 96.

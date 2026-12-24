@@ -28,7 +28,7 @@ Branch: `manual-qa-fix`. Batches 85–86 committed in `d8b8d0d` before loop star
 | 5 | MDA-311 | 455 | NAV-UX-04 no overview/badges | DECISION | 92 | none | 1 |
 | 6 | RM-047 | 516 | COM-FN-08 finance export scope | DECISION | 93 | none | 1 |
 | 7 | RM-054 | 523 | Centre counts and scale | PARTLY | 94 | none | 1 |
-| 8 | RM-072 | 541 | Report API role-policy gap | pending | 95 | | 0 |
+| 8 | RM-072 | 541 | Report API role-policy gap | DECISION | 95 | none | 1 |
 | 9 | IU-001 | 2 | Inventory first screen priority summary | pending | 96 | | 0 |
 | 10 | IU-002 | 3 | Explain stock metrics | pending | 97 | | 0 |
 | 11 | IU-011 | 12 | Single-role UAT not proven | pending | 98 | | 0 |
