@@ -63,11 +63,13 @@ export async function GET(
       "Content-Disposition":
         upstream.headers.get("content-disposition") ?? "attachment",
     };
-    // RM-084: surface cap/truncation metadata to callers of CSV and JSON exports.
+    // RM-084: surface scope metadata from MDA-284 reports on CSV and JSON exports.
     for (const name of [
       "x-export-truncated",
       "x-export-row-cap",
       "x-export-row-count",
+      "x-export-scope",
+      "x-export-scope-label",
     ]) {
       const value = upstream.headers.get(name);
       if (value) headers[name] = value;

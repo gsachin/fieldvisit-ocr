@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildNotificationsHref,
   buildOutboxQuery,
+  formatOutboxAge,
   formatUnreadBadge,
   inboxQuery,
   notificationErrorMessage,
   notificationNoticeLabel,
+  outboxHealthCards,
   outboxRecipientLabel,
   parseNotificationTab,
   parseOutboxFilters,
@@ -173,5 +175,77 @@ describe("MW-16 notification helpers", () => {
         recipient_user_id: null,
       }),
     ).toBe("Legacy · —");
+  });
+
+  it("formats outbox ages for health metrics", () => {
+    expect(formatOutboxAge(null)).toBe("—");
+    expect(formatOutboxAge(undefined)).toBe("—");
+    expect(formatOutboxAge(0)).toBe("0s");
+    expect(formatOutboxAge(45)).toBe("45s");
+    expect(formatOutboxAge(125)).toBe("2m 5s");
+    expect(formatOutboxAge(3725)).toBe("1h 2m");
+    expect(formatOutboxAge(90000)).toBe("1d 1h");
+  });
+
+  it("builds outbox health cards and SLO breach state", () => {
+    const breach = outboxHealthCards({
+      generated_at: "2026-12-24T10:00:00Z",
+      total: 5,
+      pending: 2,
+      sent: 1,
+      failed: 2,
+      oldest_pending_at: "2026-12-24T09:57:55Z",
+      oldest_pending_age_seconds: 125,
+      freshness_slo_seconds: 60,
+      freshness_slo_breached: true,
+    });
+    expect(breach.map((card) => card.key)).toEqual([
+      "pending",
+      "oldest-pending",
+      "failed",
+      "sent",
+    ]);
+    expect(breach[0]).toMatchObject({
+      label: "Pending backlog",
+      value: "2",
+      detail: "2 rows awaiting delivery",
+    });
+    expect(breach[1]).toMatchObject({
+      label: "Oldest pending",
+      value: "2m 5s",
+      detail: "Breached 60s freshness SLO",
+      tone: "warn",
+    });
+    expect(breach[2]).toMatchObject({
+      label: "Failed",
+      value: "2",
+      detail: "Retry failed rows from the table",
+    });
+    expect(breach[3]).toMatchObject({
+      label: "Sent",
+      value: "1",
+      detail: "5 outbox rows total",
+    });
+
+    const ok = outboxHealthCards({
+      generated_at: "2026-12-24T10:00:00Z",
+      total: 1,
+      pending: 0,
+      sent: 1,
+      failed: 0,
+      oldest_pending_at: null,
+      oldest_pending_age_seconds: null,
+      freshness_slo_seconds: 60,
+      freshness_slo_breached: false,
+    });
+    expect(ok[0].detail).toBe("0 rows awaiting delivery");
+    expect(ok[1]).toMatchObject({
+      value: "—",
+      detail: "No pending deliveries",
+    });
+    expect(ok[1].tone).toBeUndefined();
+    expect(ok[2].detail).toBe("No failed deliveries");
+    expect(ok[3].detail).toBe("1 outbox row total");
+    expect(outboxHealthCards(null)).toEqual([]);
   });
 });

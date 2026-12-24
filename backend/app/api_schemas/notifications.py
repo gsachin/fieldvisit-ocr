@@ -67,6 +67,26 @@ class NotificationOutboxItemOut(BaseModel):
     recipient_phone_masked: str | None = None
 
 
+class NotificationOutboxSummaryOut(BaseModel):
+    """MDA-290: outbox-wide delivery health (all statuses, unfiltered).
+
+    ``oldest_pending_age_seconds`` is null only when there are no pending rows.
+    ``freshness_slo_seconds`` mirrors the NTF outbox_age freshness objective
+    (oldest pending row under 60 seconds); breach is age > SLO.
+    """
+
+    generated_at: datetime
+    total: int = 0
+    pending: int = 0
+    sent: int = 0
+    failed: int = 0
+    oldest_pending_at: datetime | None = None
+    oldest_pending_age_seconds: int | None = None
+    freshness_slo_seconds: int = 60
+    freshness_slo_breached: bool = False
+
+
 class NotificationOutboxList(BaseModel):
     items: list[NotificationOutboxItemOut] = Field(default_factory=list)
     next_cursor: str | None = None
+    summary: NotificationOutboxSummaryOut | None = None

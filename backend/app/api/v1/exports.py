@@ -10,7 +10,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import ClientAuth, require_actor
-from app.api.v1.reports import report_scope
+from app.api.v1.reports import (
+    material_scope_info,
+    report_scope,
+    visit_scope_info,
+)
 from app.db.models.enums import RoleCode
 from app.db.session import get_db
 from app.services import reports
@@ -39,15 +43,22 @@ def _filename(
     return f"{kind}-{start}-{end}.{extension}"
 
 
-def _export_headers(row_count: int, truncated: bool) -> dict[str, str]:
+def _export_headers(
+    row_count: int, truncated: bool, scope: dict[str, str] | None = None
+) -> dict[str, str]:
     """RM-084: expose cap/truncation metadata on both CSV and JSON exports."""
-    return {
+    headers = {
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Export-Row-Count": str(row_count),
         "X-Export-Row-Cap": str(reports.EXPORT_ROW_LIMIT),
         "X-Export-Truncated": "true" if truncated else "false",
     }
+    if scope is not None:
+        # MDA-284: effective actor scope travels with the exported rows.
+        headers["X-Export-Scope"] = scope["code"]
+        headers["X-Export-Scope-Label"] = scope["label"]
+    return headers
 
 
 @router.get("/visits", response_class=Response, responses=_EXPORT_RESPONSES)
@@ -84,7 +95,8 @@ def export_visits(
         team_user_ids=team_user_ids,
         request_id=getattr(request.state, "request_id", None),
     )
-    secure_headers = _export_headers(len(items), truncated)
+    scope = visit_scope_info(is_admin=is_admin, is_approver=is_approver)
+    secure_headers = _export_headers(len(items), truncated, scope)
     if format == "json":
         return JSONResponse(
             jsonable_encoder(
@@ -93,6 +105,7 @@ def export_visits(
                     "row_count": len(items),
                     "row_cap": reports.EXPORT_ROW_LIMIT,
                     "truncated": truncated,
+                    "scope": scope,
                 }
             ),
             headers={
@@ -152,7 +165,10 @@ def export_materials(
         team_user_ids=team_user_ids,
         request_id=getattr(request.state, "request_id", None),
     )
-    secure_headers = _export_headers(len(items), truncated)
+    scope = material_scope_info(
+        can_see_all=can_see_all, is_approver=is_approver
+    )
+    secure_headers = _export_headers(len(items), truncated, scope)
     if format == "json":
         return JSONResponse(
             jsonable_encoder(
@@ -161,6 +177,7 @@ def export_materials(
                     "row_count": len(items),
                     "row_cap": reports.EXPORT_ROW_LIMIT,
                     "truncated": truncated,
+                    "scope": scope,
                 }
             ),
             headers={

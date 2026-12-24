@@ -3564,6 +3564,82 @@ a.stock-summary-card:hover,
   min-width: 1120px;
 }
 
+/* MDA-290: outbox-wide delivery health summary above the monitor filters. */
+.outbox-health {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.outbox-health-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.outbox-health-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.outbox-health-note,
+.outbox-health-scope {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.outbox-health-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.outbox-health-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.outbox-health-card-warn {
+  border-color: var(--red-line);
+}
+
+.outbox-health-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.outbox-health-value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.outbox-health-detail {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.outbox-health-card-warn .outbox-health-detail {
+  color: var(--red);
+  font-weight: 600;
+}
+
 @media (max-width: 720px) {
   .notification-item {
     flex-direction: column;

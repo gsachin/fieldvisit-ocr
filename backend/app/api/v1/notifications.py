@@ -92,7 +92,7 @@ def list_notification_outbox(
     cursor: str | None = Query(default=None, max_length=500),
     limit: int = Query(default=50, ge=1, le=200),
 ):
-    """System-admin delivery monitor: status/template/date filters, masked PII."""
+    """System-admin delivery monitor: filters, masked PII and outbox health summary."""
 
     return notifications_service.list_notification_outbox(
         db,

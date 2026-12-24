@@ -1776,3 +1776,74 @@ Verification:
 - Full dashboard: **833 passed, 1 pre-existing failure** (`app/(app)/admin/models/actions.test.ts` only); typecheck, lint and production build pass.
 - Contracts: OpenAPI strict (143/173/227, 0 breaking), registry (166 implemented + 3 platform + 4 legacy = 173), contract parity, route authorization matrix, service OpenAPI current, doc counts current (630 backend / 170 script / 227 schemas).
 - Full backend suite: **627 passed, 3 skipped** in 498.30s (8m 18s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`; 630 collected matches doc counts).
+
+## Batch 85 - G13 report/export scope metadata, role-aware labels and asymmetry guidance (MDA-284)
+
+**Status: fixed in the working tree (uncommitted).**
+
+Adopted conservative options (user-directed continuation; no role/scope widening and no change to the default Visits tab):
+
+- **Effective scope metadata:** `GET /v1/reports/visits` and `GET /v1/reports/materials` return additive `scope: {code,label}` derived from effective role scope (`all`, `managed_team`, `own_team`, `own`). JSON exports include the same `scope` object, and CSV/JSON exports add `X-Export-Scope` / `X-Export-Scope-Label` headers alongside the existing cap/truncation headers; the dashboard export BFF proxy forwards the new headers.
+- **Reports scope label:** the Reports page shows the active tab's effective scope from API metadata with a role-derived fallback, retaining the cross-tab role policy statement and UTC/IST date note.
+- **Inventory-user asymmetry:** keeps Visits as the default tab (no default switch) and explains on empty Visits states that Inventory User visits reports show only tickets the user recorded, with a filter-preserving `View material transactions` link to the Materials tab.
+- **Master-data-admin ticket drill-down:** ticket links remain restricted to `TICKET_APPROVER_ROLES` (`reporting_manager`, `system_admin`). When a role without ticket access sees rows, ticket codes stay plain text and the page explains that tickets are unavailable for the role. (The C3 claim that reports tables had no ticket links was stale: links already existed for allowed roles; the gap was the missing explanation.)
+- **Reporting-manager material scope:** unchanged from Batch 84/MDA-251 option B; the scope label/explanation reflects `own_team` and retains the inventory-wide exclusion note.
+
+| Claim | Resolution |
+|---|---|
+| C1 (inventory_user asymmetric scope) | Confirmed and documented in UI: Visits remain own-only by default with the asymmetry explanation and Materials switch; Materials scope label/API metadata shows all material transactions. |
+| C2 (RM visits vs materials scope) | Confirmed; effective labels and API/export metadata now reflect `managed_team` visits and `own_team` materials; scope policy remains MDA-251 option B. |
+| C3 (master_data_admin ticket drill-down) | Master data admins see all visits but cannot open `/tickets/[id]`; plain ticket codes and an explicit role-aware unavailable note are now rendered; no role widening. |
+| C4 (no effective scope label) | Additive backend report/export scope metadata and UI active-scope label with role fallback delivered. |
+| C5 (decision-needed recommendation) | Conservative options adopted: show scope, keep Visits default and explain/switch for inventory users, explain ticket-link absence instead of widening `TICKET_APPROVER_ROLES`; RM scope fixed by prior MDA-251 decision. |
+| C6 (missing dashboard tests) | Added helper/component tests for API/fallback labels, inventory-user empty Visits/switch links, master-data ticket note, plain codes, and export header forwarding. |
+
+Files:
+- Backend: `app/api_schemas/reports.py` (`ReportScopeInfo`, nullable additive `scope` on `VisitReportPage`/`MaterialReportPage`); `app/api/v1/reports.py` (`visit_scope_info`, `material_scope_info`, populated in both routes); `app/api/v1/exports.py` (`_export_headers` scope headers, JSON `scope`); new `tests/test_mda284_report_scope_metadata.py` (2 tests).
+- Dashboard: `domain/types.ts` (`ReportScopeInfo`, optional `scope` on report page types); `lib/reports.ts` (`fallbackReportScope`, `reportScopeInfo`, `isInventoryOnlyReportViewer`); `app/(app)/reports/page.tsx` (active scope label, ticket-unavailable note, inventory-user empty-state copy/switch links); `app/api/exports/[kind]/route.ts` (forward scope headers); `components/ReportFilters.tsx` (export help lists scope headers/JSON field); tests `lib/reports.test.ts` (+2, 14), `components/ReportsPage.test.ts` (+5, 17), `app/api/exports/[kind]/route.test.ts` assertions.
+- Contracts: OpenAPI additive refresh to **143 paths / 173 operations / 228 schemas** (sha `854d53b9f160ec6ddc96d15af10f79bd9142975e45e0579fd5b69857ba0b298d`); registry source sha updated; route matrix scope text updated for the 4 report/export routes (174 routes / 173 operations); 12 service contracts regenerated; doc counts **632 backend / 170 script / 228 schemas**.
+
+Verification:
+- Backend targeted: `test_mda284_report_scope_metadata.py` + `test_reports.py` + `test_exports.py` + `test_g13_reports_p1.py` - **23 passed**.
+- Dashboard targeted: `lib/reports.test.ts` (14) + `components/ReportsPage.test.ts` (17) + `app/api/exports/[kind]/route.test.ts` (3) - **34 passed**.
+- Full dashboard: **840 passed, 1 pre-existing failure** (`app/(app)/admin/models/actions.test.ts` only); typecheck, lint, production build pass.
+- Contracts: OpenAPI strict (143/173/228, 0 breaking), registry (166 implemented + 3 platform + 4 legacy = 173), route authorization matrix (174 routes / 173 operations), contract parity, consumer contracts, service OpenAPI current, doc counts current (632 backend / 170 script / 228 schemas).
+- Scripts: `pytest scripts/tests` - **169 passed, 1 pre-existing failure** (`test_api_contract_registry.py::test_partition_covers_every_snapshot_operation_once` still hardcodes `163` while snapshot has 173 operations).
+- Boundaries/PII: unchanged from baseline - 2 pre-existing dashboard architecture violations; 7 pre-existing backend GSTIN test literals. No new findings.
+- Full backend suite: **629 passed, 3 skipped** in 358.80s (5m 58s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`; 632 collected matches doc counts). Note: run via a temporary Python 3.12 environment because the checked-in `backend/.venv` is Python 3.9 and cannot import the SQLAlchemy 2 annotated models.
+- Limitations: no authenticated browser/Playwright session and no PostgreSQL runtime were available; those verifications remain pending/unrun. No production code outside reports/exports scope metadata and Reports UI guidance was changed.
+
+
+## Batch 86 - G14 system-admin outbox delivery health metrics (MDA-290)
+
+**Status: partly fixed in the working tree (uncommitted); approval ageing and broader integration-health indicators remain decision-gated.**
+
+Adopted conservative, data-grounded measures (no product policy invented):
+
+- **Outbox-wide delivery health only:** additive `summary` on `GET /v1/notifications/outbox` (still `system_admin` only) with total/pending/sent/failed row counts, oldest pending timestamp and age in seconds, `generated_at`, and the existing committed NTF freshness objective (`outbox_age` <=60s from `architecture/slo_baseline.json`) as `freshness_slo_seconds` / `freshness_slo_breached` (breach = age >60s). Summary is deliberately unfiltered by status/template/date so it always describes the whole outbox; it contains no recipient phone, payload or ciphertext.
+- **Shared oldest-pending helper:** `outbox_age_seconds` (used by `/metrics`) and the new summary both read `_oldest_pending_outbox_at`, keeping the NTF freshness gauge and UI consistent.
+- **Delivery monitor metrics strip:** system admins see Pending backlog, Oldest pending (formatted age + within/breached SLO detail), Failed and Sent cards above the existing filters/table/retry. Displays measured time (IST with UTC title), a filter-preserving manual `Refresh delivery health` link (page is already `force-dynamic`; no auto-polling cadence invented), and an explicit scope note that approval queue ageing and broader integration health are not included. Existing filters, masked recipients, pagination and retry behavior are unchanged.
+- **Remaining decision:** approval-ageing source/definition (which queues/approvals and age buckets) and broader integration-health indicators/thresholds still need product/ops definition; DB-29 remains partial and no definition was guessed.
+
+| Claim | Resolution |
+|---|---|
+| C1 (filters/retry exist) | Retained unchanged and covered by existing MW-16 tests plus the new page test. |
+| C2 (no backlog/age summaries, approval ageing, integration health) | Outbox backlog counts, oldest pending age vs 60s freshness SLO, failed/sent counts and generated timestamp added; approval ageing and broader integration health explicitly noted as not included and remain decision-gated. |
+| C3/C5 (no metrics tests) | New backend `test_mda290_outbox_health_metrics.py` (2 tests: counts/oldest age/SLO breach/unfiltered summary/role gate/no PII leak; empty + within-SLO states) and dashboard lib/page tests (4 new). |
+| C4 (decision needed on definitions) | Conservative definitions limited to existing outbox data + committed NTF 60s freshness objective documented in schema/service/UI/route matrix/tracker; undefined measures not invented. |
+| C6 (DB-29 partial) | Status set to `Partly fixed` with the remaining decision recorded. |
+
+Files:
+- Backend: `app/api_schemas/notifications.py` (`NotificationOutboxSummaryOut`, additive nullable `summary` on `NotificationOutboxList`); `app/services/notifications.py` (`OUTBOX_FRESHNESS_SLO_SECONDS`, `_oldest_pending_outbox_at`, `outbox_summary`, summary in outbox list); `app/api/v1/notifications.py` (docstring); new `tests/test_mda290_outbox_health_metrics.py` (2).
+- Dashboard: `domain/types.ts` (`NotificationOutboxSummary`, optional summary on outbox list); `lib/notifications.ts` (`formatOutboxAge`, `outboxHealthCards`); `app/(app)/notifications/page.tsx` (metrics section, measured time, Refresh link, scope note, unavailable fallback); `app/globals.css` (`.outbox-health*` responsive grid/cards/warn state); tests `lib/notifications.test.ts` (+2, 8), `components/NotificationsPage.test.ts` (+2, 4; mock session variable for system-admin role, synthetic phone literal kept allowlisted).
+- Contracts: OpenAPI additive refresh to **143 paths / 173 operations / 229 schemas** (sha `ac7112a891cc1e8306dbb6fb0dc60776f0fd1424fe506916607c89b82ba35494`); registry source sha updated; route matrix scope text updated for `GET /v1/notifications/outbox` (174 routes / 173 operations); 12 service contracts regenerated; doc counts **634 backend / 170 script / 229 schemas**.
+
+Verification:
+- Backend targeted: `test_mda290_outbox_health_metrics.py` + `test_mw16_notification_inbox.py` - **10 passed** (11.98s).
+- Full backend suite: **631 passed, 3 skipped** in 287.99s (4m 48s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`; 634 collected matches doc counts).
+- Dashboard targeted: `lib/notifications.test.ts` (8) + `components/NotificationsPage.test.ts` (4) - **12 passed**; typecheck, lint and production build pass.
+- Full dashboard: **844 passed, 1 pre-existing failure** (`app/(app)/admin/models/actions.test.ts` only).
+- Contracts: OpenAPI strict (143/173/229, 0 breaking), registry (12 services; 166 implemented + 3 platform + 4 legacy = 173), contract parity, route authorization matrix (174 routes/173 ops), service OpenAPI current, doc counts current (634 backend / 170 script / 229 schemas).
+- Scripts: `pytest scripts/tests` - **169 passed, 1 pre-existing failure** (`test_api_contract_registry.py::test_partition_covers_every_snapshot_operation_once` hardcodes `163` while snapshot has 173 operations).
+- Boundaries/PII: unchanged from baseline after fixing new test literals - 2 pre-existing dashboard architecture violations; 7 pre-existing backend GSTIN test literals.
+- Limitations: no authenticated browser/Playwright session and no PostgreSQL runtime were available; those verifications remain pending/unrun. No production code outside notifications outbox summary/delivery-monitor metrics and related contracts/tests/docs was changed.

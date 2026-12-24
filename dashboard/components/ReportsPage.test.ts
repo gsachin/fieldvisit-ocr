@@ -636,3 +636,155 @@ describe("reports material scope documentation (MDA-251)", () => {
     expect(text()).toContain("use an inventory role to view them");
   });
 });
+
+describe("reports scope labels and role-aware drill-down explanations (MDA-284)", () => {
+  it("shows API scope metadata and keeps ticket links for reporting managers", async () => {
+    mocks.session.roles = ["reporting_manager"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/reports/options") return options;
+      if (path.startsWith("/v1/reports/visits?")) {
+        return {
+          items: [visitRow],
+          next_cursor: null,
+          total_count: 1,
+          status_counts: { completed: 1 },
+          scope: {
+            code: "managed_team",
+            label: "Your records, managed tickets and team visits",
+          },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "visits" });
+    const pageText = text();
+    expect(pageText).toContain(
+      "Visits scope: Your records, managed tickets and team visits.",
+    );
+    expect(
+      container.querySelector(
+        `.report-active-scope[data-scope="managed_team"]`,
+      ),
+    ).not.toBeNull();
+    expect(
+      container.querySelector<HTMLAnchorElement>(
+        `a[href="/tickets/${TICKET_ID}"]`,
+      )?.textContent,
+    ).toBe("TKT-100");
+    expect(container.querySelector(".report-ticket-links-note")).toBeNull();
+  });
+
+  it("falls back to role-derived scope labels when API metadata is absent", async () => {
+    mocks.session.roles = ["reporting_manager"];
+    await renderPage({ tab: "visits" });
+    expect(text()).toContain(
+      "Visits scope: Your records, managed tickets and team visits.",
+    );
+  });
+
+  it("explains unavailable ticket drill-down for master_data_admin instead of linking", async () => {
+    mocks.session.roles = ["master_data_admin"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/reports/options") return options;
+      if (path.startsWith("/v1/reports/visits?")) {
+        return {
+          items: [visitRow],
+          next_cursor: null,
+          total_count: 1,
+          status_counts: { completed: 1 },
+          scope: { code: "all", label: "All centres" },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "visits" });
+    const pageText = text();
+    expect(pageText).toContain("Visits scope: All centres.");
+    expect(
+      container.querySelector(`a[href="/tickets/${TICKET_ID}"]`),
+    ).toBeNull();
+    const note = container.querySelector(".report-ticket-links-note");
+    expect(note?.getAttribute("role")).toBe("note");
+    expect(note?.textContent).toContain(
+      "Tickets are not available for your role.",
+    );
+    expect(pageText).toContain("TKT-100");
+  });
+
+  it("explains inventory_user visits asymmetry and offers a Materials switch", async () => {
+    mocks.session.roles = ["inventory_user"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/reports/options") return options;
+      if (path.startsWith("/v1/reports/visits?")) {
+        return {
+          items: [],
+          next_cursor: null,
+          total_count: 0,
+          status_counts: {},
+          scope: { code: "own", label: "Your records" },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({
+      tab: "visits",
+      date_from: "2026-12-01",
+      date_to: "2026-12-07",
+    });
+    const pageText = text();
+    expect(pageText).toContain("Visits scope: Your records.");
+    expect(pageText).toContain("No visits recorded by you in this period.");
+    expect(pageText).toContain(
+      "Inventory User visits reports show only tickets you recorded yourself.",
+    );
+    const switchLink = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>("a"),
+    ).find((link) => link.textContent?.trim() === "View material transactions");
+    expect(switchLink?.getAttribute("href")).toBe(
+      "/reports?tab=materials&date_from=2026-12-01&date_to=2026-12-07",
+    );
+
+    await renderPage({ tab: "visits" });
+    expect(text()).toContain("No visits recorded by you");
+    const defaultSwitchLink = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>("a"),
+    ).find((link) => link.textContent?.trim() === "View material transactions");
+    expect(defaultSwitchLink?.getAttribute("href")).toBe(
+      "/reports?tab=materials",
+    );
+  });
+
+  it("shows all-materials scope and unavailable ticket links for inventory_user materials", async () => {
+    mocks.session.roles = ["inventory_user"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/reports/options") return options;
+      if (path.startsWith("/v1/reports/materials?")) {
+        return {
+          items: materialRows,
+          next_cursor: null,
+          total_count: 2,
+          quantity_totals: [
+            { unit: "box", transaction_type: "received", quantity: 2 },
+            { unit: "pcs", transaction_type: "used", quantity: 1.5 },
+          ],
+          scope: { code: "all", label: "All material transactions" },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "materials" });
+    const pageText = text();
+    expect(pageText).toContain("Materials scope: All material transactions.");
+    expect(
+      container.querySelector(
+        `.report-active-scope[data-scope="all"]`,
+      ),
+    ).not.toBeNull();
+    expect(
+      container.querySelector(`a[href="/tickets/${TICKET_ID}"]`),
+    ).toBeNull();
+    expect(
+      container.querySelector(".report-ticket-links-note")?.textContent,
+    ).toContain("Tickets are not available for your role.");
+  });
+});

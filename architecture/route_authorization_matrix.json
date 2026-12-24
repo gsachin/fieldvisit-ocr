@@ -414,7 +414,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows; reporting_manager own+team-submitted rows only (G06/MDA-251 policy: inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded; use an inventory role to view them); others own only; CSV/JSON mirror report rows with reason/count_session_id/count_code; private, no-store, nosniff."
+      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows; reporting_manager own+team-submitted rows only (G06/MDA-251 policy: inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded; use an inventory role to view them); others own only; CSV/JSON mirror report rows with reason/count_session_id/count_code; JSON scope and X-Export-Scope/X-Export-Scope-Label headers expose MDA-284 effective scope; private, no-store, nosniff."
     },
     {
       "method": "GET",
@@ -422,7 +422,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "report_scope: system_admin/master_data_admin all rows, reporting_manager team, others own; private, no-store, nosniff."
+      "scope": "report_scope: system_admin/master_data_admin all rows, reporting_manager team, others own; JSON scope and X-Export-Scope/X-Export-Scope-Label headers expose MDA-284 effective scope; private, no-store, nosniff."
     },
     {
       "method": "POST",
@@ -1014,7 +1014,7 @@
       "roles": [
         "system_admin"
       ],
-      "scope": "MW-16/DEC-08 system_admin-only delivery monitor (resolved actor MW-13); filters status/template/date_from/date_to with cursor/limit; recipient phone masked (last 3 digits) and no payload/code ciphertext/raw phone exposed; legacy rows included with masked phone."
+      "scope": "MW-16/DEC-08 + MDA-290 system_admin-only delivery monitor (resolved actor MW-13); filters status/template/date_from/date_to with cursor/limit; recipient phone masked (last 3 digits) and no payload/code ciphertext/raw phone exposed; legacy rows included with masked phone; response includes outbox-wide unfiltered health summary (total/pending/sent/failed counts, oldest pending timestamp/age against 60s NTF freshness SLO; approval ageing/integration health excluded)."
     },
     {
       "method": "POST",
@@ -1241,7 +1241,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows; reporting_manager own+team-submitted rows only (G06/MDA-251 policy: inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded; use an inventory role to view them); others own only. Trace fields reason/count_session_id/count_code added in MDA-247."
+      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows; reporting_manager own+team-submitted rows only (G06/MDA-251 policy: inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded; use an inventory role to view them); others own only. Trace fields reason/count_session_id/count_code added in MDA-247. Response scope metadata/label added in MDA-284."
     },
     {
       "method": "GET",
@@ -1262,7 +1262,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "report_scope: system_admin/master_data_admin all rows, reporting_manager team, others own."
+      "scope": "report_scope: system_admin/master_data_admin all rows, reporting_manager team, others own. Response scope metadata/label added in MDA-284."
     },
     {
       "method": "GET",

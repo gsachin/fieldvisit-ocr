@@ -5,6 +5,8 @@ import {
   decodeReportTrail,
   districtOptionsFromCentres,
   filtersWithoutDates,
+  fallbackReportScope,
+  isInventoryOnlyReportViewer,
   materialUnitSummary,
   parseReportSearchParams,
   reportActiveFilterChips,
@@ -13,6 +15,7 @@ import {
   reportExportHref,
   reportHref,
   reportPageSummary,
+  reportScopeInfo,
   reportScopeStatement,
   reportTabHref,
   validateReportFilterOptions,
@@ -278,6 +281,61 @@ describe("G13 report summaries and paging", () => {
     expect(reportScopeStatement(["system_admin"])).not.toContain(
       "inventory-wide supplier receipts",
     );
+  });
+
+  it("resolves MDA-284 scope labels from API metadata or role fallback", () => {
+    expect(fallbackReportScope("visits", ["system_admin"])).toEqual({
+      code: "all",
+      label: "All centres",
+    });
+    expect(fallbackReportScope("visits", ["reporting_manager"])).toEqual({
+      code: "managed_team",
+      label: "Your records, managed tickets and team visits",
+    });
+    expect(fallbackReportScope("visits", ["inventory_user"])).toEqual({
+      code: "own",
+      label: "Your records",
+    });
+    expect(fallbackReportScope("materials", ["inventory_user"])).toEqual({
+      code: "all",
+      label: "All material transactions",
+    });
+    expect(fallbackReportScope("materials", ["reporting_manager"])).toEqual({
+      code: "own_team",
+      label: "Material transactions you or your team recorded",
+    });
+    // Backend metadata wins when present; missing code/label falls back.
+    expect(
+      reportScopeInfo(
+        "visits",
+        { code: "all", label: "All centres" },
+        ["inventory_user"],
+      ),
+    ).toEqual({ code: "all", label: "All centres" });
+    expect(
+      reportScopeInfo("visits", undefined, ["inventory_user"]),
+    ).toEqual({ code: "own", label: "Your records" });
+    expect(
+      reportScopeInfo(
+        "materials",
+        { code: "", label: "All material transactions" },
+        ["reporting_manager"],
+      ),
+    ).toEqual({ code: "own_team", label: "All material transactions" });
+  });
+
+  it("identifies inventory-only report viewers for the visits asymmetry explanation", () => {
+    expect(isInventoryOnlyReportViewer(["inventory_user"])).toBe(true);
+    expect(isInventoryOnlyReportViewer(["inventory_user", "field_visitor"])).toBe(
+      true,
+    );
+    expect(
+      isInventoryOnlyReportViewer(["inventory_user", "reporting_manager"]),
+    ).toBe(false);
+    expect(
+      isInventoryOnlyReportViewer(["inventory_user", "master_data_admin"]),
+    ).toBe(false);
+    expect(isInventoryOnlyReportViewer(["reporting_manager"])).toBe(false);
   });
 
   it("labels page ranges and totals accurately", () => {

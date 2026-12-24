@@ -514,10 +514,12 @@ export function ReportFilters({
         <p className="field-hint report-export-note">
           Export all rows matching filters (max 10,000). CSV and JSON
           downloads include dated filenames and{" "}
-          <code>X-Export-Truncated</code>, <code>X-Export-Row-Count</code> and{" "}
-          <code>X-Export-Row-Cap</code> headers; the JSON download also includes{" "}
-          <code>row_count</code>, <code>row_cap</code> and{" "}
-          <code>truncated</code>. When truncated, narrow the filters.
+          <code>X-Export-Truncated</code>, <code>X-Export-Row-Count</code>,{" "}
+          <code>X-Export-Row-Cap</code>, <code>X-Export-Scope</code> and{" "}
+          <code>X-Export-Scope-Label</code> headers; the JSON download also
+          includes <code>row_count</code>, <code>row_cap</code>,{" "}
+          <code>truncated</code> and <code>scope</code>. When truncated, narrow
+          the filters.
         </p>
       </div>
     </div>

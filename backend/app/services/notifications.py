@@ -60,19 +60,70 @@ APPROVAL_GATE_EVENTS = frozenset(
 )
 
 
+OUTBOX_FRESHNESS_SLO_SECONDS = 60
+
+
+def _oldest_pending_outbox_at(db: Session) -> datetime | None:
+    oldest = db.scalar(
+        select(func.min(NotificationOutbox.created_at)).where(
+            NotificationOutbox.status == NotificationStatus.PENDING
+        )
+    )
+    return _aware(oldest)
+
+
 def outbox_age_seconds(db: Session) -> float:
     """Age of the oldest pending outbox row, used by the NTF freshness SLO."""
-    oldest = db.scalar(
-        select(NotificationOutbox.created_at)
-        .where(NotificationOutbox.status == NotificationStatus.PENDING)
-        .order_by(NotificationOutbox.created_at)
-        .limit(1)
-    )
+    oldest = _oldest_pending_outbox_at(db)
     if oldest is None:
         return 0.0
-    if oldest.tzinfo is None:
-        oldest = oldest.replace(tzinfo=timezone.utc)
     return max(0.0, (datetime.now(timezone.utc) - oldest).total_seconds())
+
+
+def outbox_summary(db: Session) -> dict[str, Any]:
+    """MDA-290: outbox-wide delivery health for the system-admin monitor.
+
+    Deliberately unfiltered so status counts and oldest-pending age always
+    describe the whole outbox, not just the current table page/filter.
+    Approval ageing and broader integration health remain undefined by
+    product/ops and are not inferred here.
+    """
+    now = datetime.now(timezone.utc)
+    counts = {"pending": 0, "sent": 0, "failed": 0}
+    rows = db.execute(
+        select(NotificationOutbox.status, func.count())
+        .select_from(NotificationOutbox)
+        .group_by(NotificationOutbox.status)
+    ).all()
+    for raw_status, count in rows:
+        key = (
+            raw_status.value
+            if hasattr(raw_status, "value")
+            else str(raw_status)
+        )
+        if key in counts:
+            counts[key] = int(count or 0)
+    total = sum(counts.values())
+    oldest = _oldest_pending_outbox_at(db)
+    age_seconds = (
+        None
+        if oldest is None
+        else max(0, int((now - oldest).total_seconds()))
+    )
+    return {
+        "generated_at": now,
+        "total": total,
+        "pending": counts["pending"],
+        "sent": counts["sent"],
+        "failed": counts["failed"],
+        "oldest_pending_at": oldest,
+        "oldest_pending_age_seconds": age_seconds,
+        "freshness_slo_seconds": OUTBOX_FRESHNESS_SLO_SECONDS,
+        "freshness_slo_breached": (
+            age_seconds is not None
+            and age_seconds > OUTBOX_FRESHNESS_SLO_SECONDS
+        ),
+    }
 
 
 def enqueue(
@@ -1281,6 +1332,7 @@ def list_notification_outbox(
             for row in page
         ],
         "next_cursor": next_cursor,
+        "summary": outbox_summary(db),
     }
 
 

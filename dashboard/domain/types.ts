@@ -350,11 +350,17 @@ export interface VisitReportRow {
   verification: string;
 }
 
+export interface ReportScopeInfo {
+  code: string;
+  label: string;
+}
+
 export interface VisitReportPage {
   items: VisitReportRow[];
   next_cursor: string | null;
   total_count?: number;
   status_counts?: Record<string, number>;
+  scope?: ReportScopeInfo | null;
 }
 
 export interface MaterialReportRow {
@@ -391,6 +397,7 @@ export interface MaterialReportPage {
   next_cursor: string | null;
   total_count?: number;
   quantity_totals?: MaterialQuantityTotal[];
+  scope?: ReportScopeInfo | null;
 }
 
 export interface ReportCentreOption {
@@ -1425,9 +1432,22 @@ export interface NotificationOutboxItem {
   recipient_phone_masked: string | null;
 }
 
+export interface NotificationOutboxSummary {
+  generated_at: string;
+  total: number;
+  pending: number;
+  sent: number;
+  failed: number;
+  oldest_pending_at: string | null;
+  oldest_pending_age_seconds: number | null;
+  freshness_slo_seconds: number;
+  freshness_slo_breached: boolean;
+}
+
 export interface NotificationOutboxList {
   items: NotificationOutboxItem[];
   next_cursor: string | null;
+  summary?: NotificationOutboxSummary | null;
 }
 
 // MW-20 / DEC-01: cycle count sessions, lines and variance proposals.

@@ -13,13 +13,19 @@ import {
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
-import { formatDateTime, relativeAge, statusLabel } from "@/lib/format";
+import {
+  formatDateTime,
+  relativeAge,
+  statusLabel,
+  utcTimestampTitle,
+} from "@/lib/format";
 import { isLedgerCursor } from "@/lib/inventory-ledger";
 import {
   OUTBOX_STATUS_OPTIONS,
   buildNotificationsHref,
   inboxQuery,
   notificationNoticeLabel,
+  outboxHealthCards,
   outboxRecipientLabel,
   parseNotificationTab,
   parseOutboxFilters,
@@ -135,6 +141,8 @@ export default async function NotificationsPage({
         outbox.filters.date_from ||
         outbox.filters.date_to),
   );
+  const outboxSummary = outboxList.summary ?? null;
+  const healthCards = outboxHealthCards(outboxSummary);
 
   return (
     <>
@@ -425,6 +433,61 @@ export default async function NotificationsPage({
             </span>
           }
         >
+          {outboxSummary ? (
+            <section
+              className="outbox-health"
+              aria-label="Delivery health metrics"
+            >
+              <div className="outbox-health-head">
+                <div>
+                  <h3 className="outbox-health-title">
+                    Outbox-wide delivery health
+                  </h3>
+                  <p className="outbox-health-note">
+                    All statuses, unfiltered · refreshed on page load ·{" "}
+                    <time
+                      dateTime={outboxSummary.generated_at}
+                      title={utcTimestampTitle(outboxSummary.generated_at)}
+                    >
+                      measured {formatDateTime(outboxSummary.generated_at)}
+                    </time>
+                  </p>
+                </div>
+                <Link className="btn" href={outboxReturnTo}>
+                  Refresh delivery health
+                </Link>
+              </div>
+              <div className="outbox-health-grid">
+                {healthCards.map((card) => (
+                  <div
+                    key={card.key}
+                    className={`outbox-health-card${
+                      card.tone === "warn" ? " outbox-health-card-warn" : ""
+                    }`}
+                  >
+                    <span className="outbox-health-label">{card.label}</span>
+                    <strong className="outbox-health-value">
+                      {card.value}
+                    </strong>
+                    <span className="outbox-health-detail">
+                      {card.detail}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="outbox-health-scope">
+                Covers outbox backlog, failed deliveries and oldest pending
+                age against the {outboxSummary.freshness_slo_seconds}s NTF
+                freshness SLO. Approval queue ageing and broader integration
+                health are not included.
+              </p>
+            </section>
+          ) : !outboxError ? (
+            <p className="muted outbox-health-unavailable">
+              Delivery health summary unavailable for this response.
+            </p>
+          ) : null}
+
           <form className="ledger-filters" action="/notifications" method="get">
             {tab === "all" ? (
               <input type="hidden" name="status" value="all" />

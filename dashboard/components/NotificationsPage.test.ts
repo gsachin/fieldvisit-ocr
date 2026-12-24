@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
-/** G14 MIL-291: archived notifications view and restore action availability. */
+/** G14 MIL-291/290: archived notifications and delivery health metrics. */
 
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ apiGet: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  session: {
+    userId: "user-1",
+    name: "Inventory User",
+    phone: "+919700000001",
+    roles: ["inventory_user"] as string[],
+  },
+}));
 
 vi.mock("@/infrastructure/api", () => ({
   apiGet: (...args: unknown[]) => mocks.apiGet(...args),
@@ -23,12 +31,7 @@ vi.mock("@/infrastructure/auth", () => ({
   SYSTEM_ADMIN_ROLES: ["system_admin"],
   hasRole: (session: { roles: string[] }, allowed: string[]) =>
     session.roles.some((role) => allowed.includes(role)),
-  requireRole: async () => ({
-    userId: "user-1",
-    name: "Inventory User",
-    phone: "+919700000001",
-    roles: ["inventory_user"],
-  }),
+  requireRole: async () => mocks.session,
 }));
 
 vi.mock("@/app/(app)/notifications/actions", () => ({
@@ -70,6 +73,12 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   mocks.apiGet.mockReset();
+  mocks.session = {
+    userId: "user-1",
+    name: "Inventory User",
+    phone: "+919700000001",
+    roles: ["inventory_user"],
+  };
 });
 
 afterEach(async () => {
@@ -124,5 +133,145 @@ describe("NotificationsPage archived/restore (MDA-291)", () => {
     await renderPage({ status: "archived" });
     expect(container.textContent).toContain("No archived notifications");
     expect(container.textContent).toContain("restore one to return it");
+  });
+});
+
+const failedOutboxItem = {
+  id: "22222222-2222-4222-8222-222222222222",
+  template_key: "material_pending_approval",
+  event: "material_pending_approval",
+  status: "failed",
+  attempts: 2,
+  next_attempt_at: null,
+  channel: "push",
+  provider: "fcm",
+  last_error_code: "PROVIDER_ERROR",
+  created_at: "2026-12-24T09:00:00Z",
+  sent_at: null,
+  recipient_user_id: "33333333-3333-4333-8333-333333333333",
+  recipient_name: "Asha",
+  recipient_phone_masked: "***501",
+};
+
+function mockNotifications(
+  outbox: Record<string, unknown>,
+  inbox: Record<string, unknown> = {
+    items: [],
+    next_cursor: null,
+    unread_count: 0,
+  },
+) {
+  mocks.apiGet.mockImplementation((path: unknown) => {
+    if (String(path).startsWith("/v1/notifications/outbox")) {
+      return Promise.resolve(outbox);
+    }
+    return Promise.resolve(inbox);
+  });
+}
+
+describe("NotificationsPage delivery health metrics (MDA-290)", () => {
+  it("shows outbox-wide backlog, oldest pending SLO breach, failed/sent counts and scope note", async () => {
+    mocks.session = {
+      userId: "user-2",
+      name: "System Admin",
+      phone: "+919700000001",
+      roles: ["system_admin"],
+    };
+    mockNotifications({
+      items: [failedOutboxItem],
+      next_cursor: null,
+      summary: {
+        generated_at: "2026-12-24T10:00:00Z",
+        total: 5,
+        pending: 2,
+        sent: 1,
+        failed: 2,
+        oldest_pending_at: "2026-12-24T09:57:55Z",
+        oldest_pending_age_seconds: 125,
+        freshness_slo_seconds: 60,
+        freshness_slo_breached: true,
+      },
+    });
+
+    await renderPage({
+      outbox_status: "failed",
+      outbox_template: "material_pending_approval",
+      outbox_from: "2026-12-20",
+      outbox_to: "2026-12-24",
+    });
+
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/notifications/outbox?status=failed&template=material_pending_approval&date_from=2026-12-20&date_to=2026-12-24&limit=50",
+      "+919700000001",
+    );
+    const metrics = container.querySelector(
+      'section[aria-label="Delivery health metrics"]',
+    );
+    expect(metrics).not.toBeNull();
+    expect(metrics?.textContent).toContain("Outbox-wide delivery health");
+    expect(metrics?.textContent).toContain("All statuses, unfiltered");
+    expect(metrics?.textContent).toContain("Pending backlog");
+    expect(metrics?.textContent).toContain("2 rows awaiting delivery");
+    expect(metrics?.textContent).toContain("Oldest pending");
+    expect(metrics?.textContent).toContain("2m 5s");
+    expect(metrics?.textContent).toContain("Breached 60s freshness SLO");
+    expect(metrics?.textContent).toContain("Failed");
+    expect(metrics?.textContent).toContain("Retry failed rows from the table");
+    expect(metrics?.textContent).toContain("Sent");
+    expect(metrics?.textContent).toContain("5 outbox rows total");
+    expect(metrics?.textContent).toContain(
+      "Approval queue ageing and broader integration health are not included.",
+    );
+    expect(
+      metrics?.querySelector(".outbox-health-card-warn")?.textContent,
+    ).toContain("2m 5s");
+    expect(
+      metrics
+        ?.querySelector(".outbox-health time")
+        ?.getAttribute("datetime"),
+    ).toBe("2026-12-24T10:00:00Z");
+    const refresh = Array.from(container.querySelectorAll("a")).find(
+      (link) => link.textContent?.trim() === "Refresh delivery health",
+    );
+    expect(refresh?.getAttribute("href")).toBe(
+      "/notifications?outbox_status=failed&outbox_template=material_pending_approval&outbox_from=2026-12-20&outbox_to=2026-12-24#delivery-monitor",
+    );
+    // Delivery table/filter/retry behavior remains available below the metrics.
+    expect(container.textContent).toContain("PROVIDER_ERROR");
+    expect(container.textContent).toContain("Retry");
+  });
+
+  it("shows no-pending and within-SLO states without a warning tone", async () => {
+    mocks.session = {
+      userId: "user-2",
+      name: "System Admin",
+      phone: "+919700000001",
+      roles: ["system_admin"],
+    };
+    mockNotifications({
+      items: [],
+      next_cursor: null,
+      summary: {
+        generated_at: "2026-12-24T10:00:00Z",
+        total: 1,
+        pending: 1,
+        sent: 0,
+        failed: 0,
+        oldest_pending_at: "2026-12-24T09:59:30Z",
+        oldest_pending_age_seconds: 30,
+        freshness_slo_seconds: 60,
+        freshness_slo_breached: false,
+      },
+    });
+    await renderPage({});
+
+    const metrics = container.querySelector(
+      'section[aria-label="Delivery health metrics"]',
+    );
+    expect(metrics?.textContent).toContain("Oldest pending");
+    expect(metrics?.textContent).toContain("30s");
+    expect(metrics?.textContent).toContain("Within 60s freshness SLO");
+    expect(metrics?.querySelector(".outbox-health-card-warn")).toBeNull();
+    expect(metrics?.textContent).toContain("No failed deliveries");
   });
 });

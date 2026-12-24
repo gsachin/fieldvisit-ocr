@@ -25,12 +25,21 @@ class VisitReportRow(BaseModel):
     verification: str
 
 
+class ReportScopeInfo(BaseModel):
+    """MDA-284: effective actor scope returned with reports and exports."""
+
+    code: str
+    label: str
+
+
 class VisitReportPage(BaseModel):
     items: list[VisitReportRow] = Field(default_factory=list)
     next_cursor: str | None = None
     # G13/RM-079/RM-082: filtered + scoped totals (all pages, not just this page).
     total_count: int = 0
     status_counts: dict[str, int] = Field(default_factory=dict)
+    # MDA-284: additive optional metadata; always populated by the route.
+    scope: ReportScopeInfo | None = None
 
 
 class MaterialReportRow(BaseModel):
@@ -69,6 +78,8 @@ class MaterialReportPage(BaseModel):
     # units are never summed together.
     total_count: int = 0
     quantity_totals: list[MaterialQuantityTotal] = Field(default_factory=list)
+    # MDA-284: additive optional metadata; always populated by the route.
+    scope: ReportScopeInfo | None = None
 
 
 class ReportCentreOption(BaseModel):

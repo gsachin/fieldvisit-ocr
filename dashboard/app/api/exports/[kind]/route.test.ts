@@ -87,6 +87,8 @@ describe("report export proxy (G13/RM-084)", () => {
           "x-export-truncated": "true",
           "x-export-row-cap": "1",
           "x-export-row-count": "1",
+          "x-export-scope": "managed_team",
+          "x-export-scope-label": "Your records, managed tickets and team visits",
         },
       }),
     );
@@ -106,6 +108,10 @@ describe("report export proxy (G13/RM-084)", () => {
     expect(response.headers.get("x-export-truncated")).toBe("true");
     expect(response.headers.get("x-export-row-cap")).toBe("1");
     expect(response.headers.get("x-export-row-count")).toBe("1");
+    expect(response.headers.get("x-export-scope")).toBe("managed_team");
+    expect(response.headers.get("x-export-scope-label")).toBe(
+      "Your records, managed tickets and team visits",
+    );
     expect(response.headers.get("content-disposition")).toContain(
       "visits-all-all.csv",
     );

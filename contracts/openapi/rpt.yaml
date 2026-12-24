@@ -25,7 +25,7 @@ info:
   - Billing remains out of committed scope under ADR-014.
   x-anita-planned-surface:
   - /v1/catalogue/*
-  x-anita-source-sha256: 3e628b02d8590a427fdf917b798c20c8efb1a9587c29165411125cf71f37134a
+  x-anita-source-sha256: ac7112a891cc1e8306dbb6fb0dc60776f0fd1424fe506916607c89b82ba35494
 paths:
   /v1/exports/materials:
     get:
@@ -536,6 +536,10 @@ components:
             $ref: '#/components/schemas/MaterialQuantityTotal'
           title: Quantity Totals
           type: array
+        scope:
+          anyOf:
+          - $ref: '#/components/schemas/ReportScopeInfo'
+          - type: 'null'
         total_count:
           default: 0
           title: Total Count
@@ -760,6 +764,20 @@ components:
       - name
       title: ReportModelOption
       type: object
+    ReportScopeInfo:
+      description: 'MDA-284: effective actor scope returned with reports and exports.'
+      properties:
+        code:
+          title: Code
+          type: string
+        label:
+          title: Label
+          type: string
+      required:
+      - code
+      - label
+      title: ReportScopeInfo
+      type: object
     ReportServiceTypeOption:
       properties:
         active:
@@ -820,6 +838,10 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        scope:
+          anyOf:
+          - $ref: '#/components/schemas/ReportScopeInfo'
+          - type: 'null'
         status_counts:
           additionalProperties:
             type: integer

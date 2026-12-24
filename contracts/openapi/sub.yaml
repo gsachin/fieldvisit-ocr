@@ -25,7 +25,7 @@ info:
   - /v1/transcriptions
   - provider health
   - extraction transcripts
-  x-anita-source-sha256: 3e628b02d8590a427fdf917b798c20c8efb1a9587c29165411125cf71f37134a
+  x-anita-source-sha256: ac7112a891cc1e8306dbb6fb0dc60776f0fd1424fe506916607c89b82ba35494
 paths:
   /v1/submissions:
     post:

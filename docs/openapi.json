@@ -6347,6 +6347,16 @@
             "title": "Quantity Totals",
             "type": "array"
           },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScopeInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "total_count": {
             "default": 0,
             "title": "Total Count",
@@ -8198,9 +8208,87 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationOutboxSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "NotificationOutboxList",
+        "type": "object"
+      },
+      "NotificationOutboxSummaryOut": {
+        "description": "MDA-290: outbox-wide delivery health (all statuses, unfiltered).\n\n``oldest_pending_age_seconds`` is null only when there are no pending rows.\n``freshness_slo_seconds`` mirrors the NTF outbox_age freshness objective\n(oldest pending row under 60 seconds); breach is age > SLO.",
+        "properties": {
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "freshness_slo_breached": {
+            "default": false,
+            "title": "Freshness Slo Breached",
+            "type": "boolean"
+          },
+          "freshness_slo_seconds": {
+            "default": 60,
+            "title": "Freshness Slo Seconds",
+            "type": "integer"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "oldest_pending_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Pending Age Seconds"
+          },
+          "oldest_pending_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Pending At"
+          },
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "sent": {
+            "default": 0,
+            "title": "Sent",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generated_at"
+        ],
+        "title": "NotificationOutboxSummaryOut",
         "type": "object"
       },
       "NotificationReadAllOut": {
@@ -11295,6 +11383,25 @@
           "name"
         ],
         "title": "ReportModelOption",
+        "type": "object"
+      },
+      "ReportScopeInfo": {
+        "description": "MDA-284: effective actor scope returned with reports and exports.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "ReportScopeInfo",
         "type": "object"
       },
       "ReportServiceTypeOption": {
@@ -15721,6 +15828,16 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScopeInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status_counts": {
             "additionalProperties": {
@@ -22542,7 +22659,7 @@
     },
     "/v1/notifications/outbox": {
       "get": {
-        "description": "System-admin delivery monitor: status/template/date filters, masked PII.",
+        "description": "System-admin delivery monitor: filters, masked PII and outbox health summary.",
         "operationId": "list_notification_outbox_v1_notifications_outbox_get",
         "parameters": [
           {

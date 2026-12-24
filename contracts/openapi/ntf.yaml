@@ -30,7 +30,7 @@ info:
   - internal dispatch/retry
   - provider webhooks
   - delivery receipts
-  x-anita-source-sha256: 3e628b02d8590a427fdf917b798c20c8efb1a9587c29165411125cf71f37134a
+  x-anita-source-sha256: ac7112a891cc1e8306dbb6fb0dc60776f0fd1424fe506916607c89b82ba35494
 paths:
   /v1/notifications:
     get:
@@ -91,7 +91,7 @@ paths:
       - notifications
   /v1/notifications/outbox:
     get:
-      description: 'System-admin delivery monitor: status/template/date filters, masked PII.'
+      description: 'System-admin delivery monitor: filters, masked PII and outbox health summary.'
       operationId: list_notification_outbox_v1_notifications_outbox_get
       parameters:
       - in: query
@@ -535,7 +535,64 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        summary:
+          anyOf:
+          - $ref: '#/components/schemas/NotificationOutboxSummaryOut'
+          - type: 'null'
       title: NotificationOutboxList
+      type: object
+    NotificationOutboxSummaryOut:
+      description: 'MDA-290: outbox-wide delivery health (all statuses, unfiltered).
+
+
+        ``oldest_pending_age_seconds`` is null only when there are no pending rows.
+
+        ``freshness_slo_seconds`` mirrors the NTF outbox_age freshness objective
+
+        (oldest pending row under 60 seconds); breach is age > SLO.'
+      properties:
+        failed:
+          default: 0
+          title: Failed
+          type: integer
+        freshness_slo_breached:
+          default: false
+          title: Freshness Slo Breached
+          type: boolean
+        freshness_slo_seconds:
+          default: 60
+          title: Freshness Slo Seconds
+          type: integer
+        generated_at:
+          format: date-time
+          title: Generated At
+          type: string
+        oldest_pending_age_seconds:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Oldest Pending Age Seconds
+        oldest_pending_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Oldest Pending At
+        pending:
+          default: 0
+          title: Pending
+          type: integer
+        sent:
+          default: 0
+          title: Sent
+          type: integer
+        total:
+          default: 0
+          title: Total
+          type: integer
+      required:
+      - generated_at
+      title: NotificationOutboxSummaryOut
       type: object
     NotificationReadAllOut:
       properties:

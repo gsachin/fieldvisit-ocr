@@ -5,6 +5,7 @@ import type {
   ReportFilterOptions,
   ReportMaterialOption,
   ReportModelOption,
+  ReportScopeInfo,
   ReportServiceTypeOption,
 } from "../domain/types";
 import { statusLabel } from "./format";
@@ -614,6 +615,65 @@ export function reportDatePresets(
       active,
     };
   });
+}
+
+export function fallbackReportScope(
+  tab: ReportTab,
+  roles: string[],
+): ReportScopeInfo {
+  const isAdmin =
+    roles.includes("system_admin") || roles.includes("master_data_admin");
+  const isManager = roles.includes("reporting_manager");
+  const isInventory = roles.includes("inventory_user");
+  if (tab === "visits") {
+    if (isAdmin) return { code: "all", label: "All centres" };
+    if (isManager) {
+      return {
+        code: "managed_team",
+        label: "Your records, managed tickets and team visits",
+      };
+    }
+    return { code: "own", label: "Your records" };
+  }
+  if (isAdmin || isInventory) {
+    return { code: "all", label: "All material transactions" };
+  }
+  if (isManager) {
+    return {
+      code: "own_team",
+      label: "Material transactions you or your team recorded",
+    };
+  }
+  return { code: "own", label: "Your records" };
+}
+
+/** MDA-284: prefer backend-resolved scope metadata, fall back to session roles. */
+export function reportScopeInfo(
+  tab: ReportTab,
+  scope: ReportScopeInfo | null | undefined,
+  roles: string[],
+): ReportScopeInfo {
+  if (scope && typeof scope.label === "string" && scope.label.trim()) {
+    const fallback = fallbackReportScope(tab, roles);
+    return {
+      code:
+        typeof scope.code === "string" && scope.code.trim()
+          ? scope.code
+          : fallback.code,
+      label: scope.label.trim(),
+    };
+  }
+  return fallbackReportScope(tab, roles);
+}
+
+/** True when inventory_user is the only report-broadening role (own visits only). */
+export function isInventoryOnlyReportViewer(roles: string[]): boolean {
+  return (
+    roles.includes("inventory_user") &&
+    !roles.some((role) =>
+      ["system_admin", "master_data_admin", "reporting_manager"].includes(role),
+    )
+  );
 }
 
 export function reportScopeStatement(roles: string[]): string {

@@ -23,6 +23,7 @@ import {
   canonicalDistrict,
   filtersWithoutDates,
   formatQuantity,
+  isInventoryOnlyReportViewer,
   materialUnitSummary,
   parseReportSearchParams,
   reportActiveFilterChips,
@@ -31,6 +32,7 @@ import {
   reportExportHref,
   reportHref,
   reportPageSummary,
+  reportScopeInfo,
   reportScopeStatement,
   reportTabHref,
   validateReportFilterOptions,
@@ -56,6 +58,7 @@ export default async function ReportsPage({
   const tab = base.tab;
   const canOpenTickets = hasRole(session, TICKET_APPROVER_ROLES);
   const canOpenCycleCounts = hasRole(session, INVENTORY_ROLES);
+  const inventoryOnlyViewer = isInventoryOnlyReportViewer(session.roles);
 
   let options: ReportFilterOptions | null = null;
   try {
@@ -127,6 +130,11 @@ export default async function ReportsPage({
   const visits = tab === "visits" ? (data as VisitReportPage | null) : null;
   const materials =
     tab === "materials" ? (data as MaterialReportPage | null) : null;
+  const activeScope =
+    tab === "visits" ? visits?.scope : materials?.scope;
+  const scopeInfo = reportScopeInfo(tab, activeScope, session.roles);
+  const inventoryOnlyVisits = tab === "visits" && inventoryOnlyViewer;
+  const switchToMaterialsHref = reportTabHref("materials", validFilters);
   const items = visits?.items ?? materials?.items ?? [];
   const nextCursor = visits?.next_cursor ?? materials?.next_cursor ?? null;
   const rawTotal = visits?.total_count ?? materials?.total_count;
@@ -162,6 +170,8 @@ export default async function ReportsPage({
   const filterKey = `${tab}:${JSON.stringify(values)}:${JSON.stringify(
     errors,
   )}:${dateRangeError ?? ""}:${trail.join(",")}:${options ? "1" : "0"}`;
+  const inventoryVisitsBody =
+    "Inventory User visits reports show only tickets you recorded yourself. Material transactions across all centres are available on the Materials tab.";
 
   return (
     <>
@@ -179,9 +189,24 @@ export default async function ReportsPage({
       />
 
       <p className="report-scope-note" role="note">
+        <strong className="report-active-scope" data-scope={scopeInfo.code}>
+          {tab === "visits" ? "Visits" : "Materials"} scope:{" "}
+          {scopeInfo.label}.
+        </strong>{" "}
         {reportScopeStatement(session.roles)} Dates filter by UTC calendar day;
         timestamps are shown in IST.
       </p>
+
+      {!canOpenTickets && loaded && items.length > 0 ? (
+        <p
+          className="field-hint report-ticket-links-note"
+          role="note"
+        >
+          Tickets are not available for your role. Ticket numbers are shown as
+          plain text; Reporting Manager and System Admin roles can open ticket
+          records.
+        </p>
+      ) : null}
 
       <nav className="filters report-tabs" aria-label="Report tabs">
         <Link
@@ -319,8 +344,16 @@ export default async function ReportsPage({
             />
           ) : hasNonDateFilters ? (
             <EmptyState
-              title="No rows match these filters."
-              body="Try removing a filter or widening the date range."
+              title={
+                inventoryOnlyVisits
+                  ? "No visits recorded by you match these filters."
+                  : "No rows match these filters."
+              }
+              body={
+                inventoryOnlyVisits
+                  ? inventoryVisitsBody
+                  : "Try removing a filter or widening the date range."
+              }
               action={
                 <div className="decision-actions">
                   {hasDates ? (
@@ -331,28 +364,61 @@ export default async function ReportsPage({
                   <Link className="btn" href={clearAllHref}>
                     Clear all filters
                   </Link>
+                  {inventoryOnlyVisits ? (
+                    <Link className="btn" href={switchToMaterialsHref}>
+                      View material transactions
+                    </Link>
+                  ) : null}
                 </div>
               }
             />
           ) : hasDates ? (
             <EmptyState
-              title="No report data in this period."
-              body="Nothing was recorded in the selected date range for your scope."
+              title={
+                inventoryOnlyVisits
+                  ? "No visits recorded by you in this period."
+                  : "No report data in this period."
+              }
+              body={
+                inventoryOnlyVisits
+                  ? inventoryVisitsBody
+                  : "Nothing was recorded in the selected date range for your scope."
+              }
               action={
-                <Link className="btn" href={clearAllHref}>
-                  Show all time
-                </Link>
+                <div className="decision-actions">
+                  <Link className="btn" href={clearAllHref}>
+                    Show all time
+                  </Link>
+                  {inventoryOnlyVisits ? (
+                    <Link className="btn" href={switchToMaterialsHref}>
+                      View material transactions
+                    </Link>
+                  ) : null}
+                </div>
               }
             />
           ) : (
             <EmptyState
-              title="No report data yet"
+              title={
+                inventoryOnlyVisits
+                  ? "No visits recorded by you"
+                  : "No report data yet"
+              }
               body={
                 tab === "materials"
                   ? canOpenCycleCounts
                     ? "Material transactions appear here once engineers record material usage."
                     : "No material transactions recorded by you or your team appear here. Inventory-wide supplier receipts, stock transfers and cycle-count adjustments recorded by other inventory users are excluded; use an inventory role to view them."
-                  : "Visits appear here once tickets are created."
+                  : inventoryOnlyVisits
+                    ? inventoryVisitsBody
+                    : "Visits appear here once tickets are created."
+              }
+              action={
+                inventoryOnlyVisits ? (
+                  <Link className="btn" href={switchToMaterialsHref}>
+                    View material transactions
+                  </Link>
+                ) : undefined
               }
             />
           )}

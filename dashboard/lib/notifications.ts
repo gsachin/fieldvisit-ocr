@@ -2,7 +2,10 @@
 // Backend is the source of truth for per-user scope, link access, payload
 // sanitization and role gates; helpers only parse/build URLs and safe copy.
 
-import type { NotificationOutboxItem } from "../domain/types";
+import type {
+  NotificationOutboxItem,
+  NotificationOutboxSummary,
+} from "../domain/types";
 import { isLedgerCursor } from "./inventory-ledger";
 
 export const NOTIFICATION_TABS = ["unread", "all", "archived"] as const;
@@ -207,4 +210,82 @@ export function outboxRecipientLabel(
   if (item.recipient_name) return `${item.recipient_name} · ${phone}`;
   if (item.recipient_user_id) return `${item.recipient_user_id.slice(0, 8)} · ${phone}`;
   return `Legacy · ${phone}`;
+}
+
+export interface OutboxHealthCard {
+  key: string;
+  label: string;
+  value: string;
+  detail: string;
+  tone?: "warn";
+}
+
+/** MDA-290: compact age formatting for outbox oldest-pending freshness. */
+export function formatOutboxAge(
+  seconds: number | null | undefined,
+): string {
+  if (
+    seconds === null ||
+    seconds === undefined ||
+    !Number.isFinite(seconds)
+  ) {
+    return "—";
+  }
+  const total = Math.max(0, Math.floor(seconds));
+  if (total < 60) return `${total}s`;
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${minutes}m ${total % 60}s`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ${minutes % 60}m`;
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+}
+
+/**
+ * MDA-290: outbox-wide delivery health cards. Definitions follow the existing
+ * outbox statuses and NTF freshness objective (oldest pending under SLO).
+ */
+export function outboxHealthCards(
+  summary: NotificationOutboxSummary | null | undefined,
+): OutboxHealthCard[] {
+  if (!summary) return [];
+  const pendingDetail =
+    summary.pending === 1
+      ? "1 row awaiting delivery"
+      : `${summary.pending} rows awaiting delivery`;
+  let ageDetail = "No pending deliveries";
+  if (summary.oldest_pending_age_seconds !== null) {
+    ageDetail = summary.freshness_slo_breached
+      ? `Breached ${summary.freshness_slo_seconds}s freshness SLO`
+      : `Within ${summary.freshness_slo_seconds}s freshness SLO`;
+  }
+  return [
+    {
+      key: "pending",
+      label: "Pending backlog",
+      value: String(summary.pending),
+      detail: pendingDetail,
+    },
+    {
+      key: "oldest-pending",
+      label: "Oldest pending",
+      value: formatOutboxAge(summary.oldest_pending_age_seconds),
+      detail: ageDetail,
+      tone: summary.freshness_slo_breached ? "warn" : undefined,
+    },
+    {
+      key: "failed",
+      label: "Failed",
+      value: String(summary.failed),
+      detail:
+        summary.failed > 0
+          ? "Retry failed rows from the table"
+          : "No failed deliveries",
+    },
+    {
+      key: "sent",
+      label: "Sent",
+      value: String(summary.sent),
+      detail: `${summary.total} outbox row${summary.total === 1 ? "" : "s"} total`,
+    },
+  ];
 }

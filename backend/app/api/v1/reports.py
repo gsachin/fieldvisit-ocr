@@ -55,6 +55,30 @@ def report_scope(auth: ClientAuth, db: Session):
     return user, roles, bool(roles & _ADMIN_ROLES), is_approver, team_user_ids
 
 
+def visit_scope_info(*, is_admin: bool, is_approver: bool) -> dict[str, str]:
+    """MDA-284: human-readable effective scope mirroring visit_report filters."""
+    if is_admin:
+        return {"code": "all", "label": "All centres"}
+    if is_approver:
+        return {
+            "code": "managed_team",
+            "label": "Your records, managed tickets and team visits",
+        }
+    return {"code": "own", "label": "Your records"}
+
+
+def material_scope_info(*, can_see_all: bool, is_approver: bool) -> dict[str, str]:
+    """MDA-284: effective material-report scope (MDA-251 option B policy)."""
+    if can_see_all:
+        return {"code": "all", "label": "All material transactions"}
+    if is_approver:
+        return {
+            "code": "own_team",
+            "label": "Material transactions you or your team recorded",
+        }
+    return {"code": "own", "label": "Your records"}
+
+
 @router.get("/visits", response_model=VisitReportPage)
 def visit_report(
     request: Request,
@@ -97,6 +121,9 @@ def visit_report(
         "next_cursor": next_cursor,
         "total_count": total_count,
         "status_counts": status_counts,
+        "scope": visit_scope_info(
+            is_admin=is_admin, is_approver=is_approver
+        ),
     }
 
 
@@ -148,6 +175,9 @@ def material_report(
         "next_cursor": next_cursor,
         "total_count": total_count,
         "quantity_totals": quantity_totals,
+        "scope": material_scope_info(
+            can_see_all=can_see_all, is_approver=is_approver
+        ),
     }
 
 
