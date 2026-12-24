@@ -135,3 +135,13 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
   4. Optional page-size/sort controls and whether any of these alter mobile/external API consumers.
 - **Recommendation:** keep Batch 62 current surface truthful; implement only after PO/Backend agree the minimal filter set and counts/paging contract in the API schema/OpenAPI and tests.
 - **Evidence:** `docs/qa-review/loop-state/task-12-IU-019.md`; backend targeted 1 passed; dashboard targeted 18 passed; no code change.
+
+## d-iu-030 / IU-030 — Transfer receipt reason capture policy
+
+- **Status:** OPEN — blocks the final buildable prong of IU-030 (Batch 102 keeps `Partly fixed`); no receipt reason field or API input exists.
+- **Owner:** Product/domain owner (warehouse/transfer operations), with backend + dashboard leads for implementation if approved.
+- **Question:** Should receiving a dispatched stock transfer capture a reason/note? Current model has cancellation reason only (`StockTransfer.cancel_reason`); `receive_stock_transfer` takes no reason and `StockTransferOut` exposes created/dispatched/received/cancelled actor/times plus cancellation reason (verified in `backend/app/services/inventory.py:3893-3910,4037-4055`, `backend/app/api_schemas/inventory.py:259-320`; transfer detail renders those fields). Decide whether absence is acceptable and documented, or whether a receipt note/reason is required.
+- **Options:** (A) no receipt reason — document that only cancellation requires a reason (suggested default; matches current schema and avoids migration; acceptance notes receipt reason as not modelled); (B) optional receipt note (define field/length/masking/audit/export and migration + receive UI/API); (C) mandatory receipt reason 10–500 chars (same contract work plus validation/error mapping and tests; coordinate with cancelled reason policy).
+- **Data considerations:** migration would be additive nullable field if B/C; existing received rows would have no historical reason; audit payloads/CSV/report exposure must be decided; do not expose extra PII.
+- **Recommendation:** keep current behavior (A) unless operations has a concrete need for exception/damage/discrepancy notes on receipt; if B/C is chosen, implement migration + schema/service/OpenAPI + receive action/dialog inline validation and tests in a follow-up batch. Authenticated 390/768/1440px browser/AT verification remains unavailable regardless.
+- **Evidence:** `docs/qa-review/loop-state/task-15-IU-030.md`; targeted re-verification this session: dashboard `TransfersPages.test.ts` + `lib/transfers.test.ts` 29 passed; backend `test_mw19_stock_transfers.py` 13 passed; script suite 169 passed / 1 pre-existing hardcoded-163 failure after LF normalization of `docs/openapi.json`.

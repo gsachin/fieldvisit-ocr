@@ -2061,3 +2061,14 @@ IU-029 ("Recommendation: safe self-explaining wizard", workbook row 30, P2) rema
 - **Remaining:** only real-browser keyboard/visual verification (no product decision pending).
 - **Tracker:** IU-029 row 30 remains `Partly fixed`, batch `Batch 101`, commit `bd51cc8`; Batch 65 note retained and Batch 101 note appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-029 changed.
 - **Next:** frozen ledger task 15, IU-030 (Batch 102).
+
+## Batch 102 - G04 transfer detail S9 completeness verification (IU-030)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD a1f45ff).**
+
+IU-030 ("Recommendation: complete detail per S9", workbook row 31, P2) was re-traced against current HEAD. All buildable detail items are already live from Batches 59/60/61/65: chronological transfer status timeline with actor/time/cancellation reason; key-value actor/time fields and cancellation-reason callout; embedded role-masked `AuditHistory` panel with cursor paging backed by `GET /v1/audit/entities/stock_transfer/{id}`; per-serial `out_transactions`/`in_transactions` ledger links with cancelled transfers labelled `Return to source` (IU-021/IU-022); distinct cancelled/received/read-only guidance; friendly invalid-UUID state, custom `not-found.tsx` for missing transfers and trusted load errors; receive pending dialog.
+
+- **Validation this session:** dashboard `npx vitest run components/TransfersPages.test.ts lib/transfers.test.ts` -> **2 files, 29 passed**; backend `pytest tests/test_mw19_stock_transfers.py -q` -> **13 passed**. Registry/script baseline verified after normalizing working-copy `docs/openapi.json` line endings to LF (committed blob unchanged): registry PASS, scripts **169 passed, 1 pre-existing failure** (hardcoded 163 vs 173). Not run: authenticated 390/768/1440px browser/AT keyboard checks, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** receipt reason capture — no field/schema/service input exists (`receive_stock_transfer` takes no reason; `StockTransferOut` exposes actor/time/cancel reason only). Recorded as `d-iu-030` in `loop-state/decisions-needed.md`; no policy invented.
+- **Tracker:** IU-030 row 31 remains `Partly fixed`, batch `Batch 102`, commit blank preserved; Batch 65 note retained and Batch 102 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-030 changed.
+- **Next:** frozen ledger task 16, IU-031 (Batch 103).
