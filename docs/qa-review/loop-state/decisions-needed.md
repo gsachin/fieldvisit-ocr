@@ -174,3 +174,8 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) preserve entered line only (current) and improve duplicate prompt to point at GRN line no./existing receipt (suggested least-surprise; no backend change); (B) auto-increment numeric line for same supplier+GRN+material (define blank->1/2? non-numeric behavior, multi-GRN/supplier switch, and tests); (C) clear line and block/guide blank-line second receipt with explicit prompt.
 - **Recommendation:** choose A unless operations requires automatic numbering; keep backend duplicate key as designed and add browser/e2e multi-line fixture validation. Authenticated browser checks unavailable regardless.
 - **Evidence:** `docs/qa-review/loop-state/task-22-IU-060.md`; targeted this session receipt dashboard suites 8 files 60 passed; backend `test_receipt_duplicates_idempotency_and_serials` 1 passed; full backend 632 passed/3 skipped; full dashboard 850 passed/1 pre-existing.
+
+## d-iu-061 (shared with d-iu-057) — Receipt list page-size and history-aware material filter
+
+- **Status:** OPEN — IU-061 remains `Partly fixed` after Batch 110 verification; the same remaining UX/contract choices are captured in `d-iu-057` above (page-size options/reset, removable chips, history-aware server-searched material filter including inactive/referenced materials, timezone confirmation).
+- **Evidence:** `docs/qa-review/loop-state/task-23-IU-061.md`; backend `test_g05_receipts_list_filters.py` 4 passed; receipt suites 8 files 60 passed.

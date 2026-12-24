@@ -2157,3 +2157,14 @@ IU-060 ("Gap: Add another drops GRN line", workbook row 61, P2) was re-traced. B
 - **Remaining (decision-gated):** auto-increment/default next numeric line for same material+GRN or clearer blank-line duplicate prompt policy (same choice as IU-058) recorded in `d-iu-058/d-iu-060`; backend duplicate key unchanged.
 - **Tracker:** IU-060 row 61 remains `Partly fixed`, batch `Batch 109`, commit blank preserved; Batch 66 note retained and Batch 109 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-060 changed.
 - **Next:** frozen ledger task 23, IU-061 (Batch 110).
+
+## Batch 110 - G05 receipts list capability verification (IU-061)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 2ca78ae).**
+
+IU-061 ("Gap: list capability", workbook row 62, P2) was re-traced. Delivered capabilities remain live: backend `GET /v1/inventory/receipts` accepts supplier/material/location/q/date/limit 1–200/cursor and returns total_count; q is partial/case-insensitive/escaped and now covers supplier, GRN, GRN line, invoice and material code (Batch 106). UI exposes Supplier, Material, Location, From/To, Search records (GRN/invoice/material code) filters, total summary, First/Previous/Next cursor trail, trusted error/empty guard. Remaining shared with IU-057: page-size selector, history-aware server-searched material filter across inactive/referenced materials, and authenticated browser/e2e verification.
+
+- **Validation this session:** backend `pytest tests/test_g05_receipts_list_filters.py -q` -> **4 passed**; receipt dashboard suites **8 files, 60 passed**; same-session full backend 632 passed/3 skipped; full dashboard 850 passed/1 pre-existing. Not run: authenticated browser/e2e with >50 receipts/multi-location/GRN fixture, PostgreSQL runtime, Android device.
+- **Remaining (design-gated):** shared `d-iu-057` and cross-reference `d-iu-061` (page-size control/reset, history-aware material filter, timezone confirmation); no policy invented.
+- **Tracker:** IU-061 row 62 remains `Partly fixed`, batch `Batch 110`, commit blank preserved; Batch 67 note retained and Batch 110 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-061 changed.
+- **Next:** frozen ledger task 24, IU-079 (Batch 111).
