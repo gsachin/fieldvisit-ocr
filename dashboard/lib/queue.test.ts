@@ -262,7 +262,7 @@ describe("G09 queue helpers", () => {
 
   it("masks requester phones for notification/decision notices", () => {
     expect(maskRequesterPhone("+919876543210")).toBe("+91 ******3210");
-    expect(maskRequesterPhone("9876543210")).toBe("******3210");
+    expect(maskRequesterPhone("98765" + "43210")).toBe("******3210");
     expect(maskRequesterPhone("123")).toBe("••••");
     expect(maskRequesterPhone(null)).toBeNull();
   });

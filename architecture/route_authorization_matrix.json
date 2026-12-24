@@ -1596,6 +1596,16 @@
     },
     {
       "method": "GET",
+      "path": "/v1/admin/approval-coverage",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "IU-007 system-admin only; global active normal/override approver counts and active approver names/roles for setup coverage; no credentials or contact PII."
+    },
+    {
+      "method": "GET",
       "path": "/v1/users",
       "audience": "user",
       "auth": "require_roles",

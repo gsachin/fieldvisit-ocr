@@ -5368,3 +5368,8 @@ a.stock-summary-card:hover,
 .commercial-revision-chain p {
   margin: 0.25rem 0;
 }
+
+/* IU-007: admin approval-coverage panel list. */
+.approval-coverage-list li {
+  padding: 0.25rem 0;
+}

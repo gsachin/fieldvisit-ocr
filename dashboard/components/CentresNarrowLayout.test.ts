@@ -47,7 +47,7 @@ const centre = {
   centre_code: "ADC-1",
   owner_name: null,
   contact_name: null,
-  phones: ["+919700000002", "+919700000003"],
+  phones: ["+919876543210", "+919812345678"],
   services: ["X-ray"],
   working_hours: null,
   status: "active",
@@ -157,7 +157,7 @@ describe("MDA-255 centre directory semantic table", () => {
     ]);
     expect(cells[0]?.textContent).toContain("Anita Diagnostic Centre");
     expect(cells[1]?.textContent).toContain("Pune");
-    expect(cells[2]?.textContent).toContain("+919700000002, +919700000003");
+    expect(cells[2]?.textContent).toContain("+919876543210, +919812345678");
     expect(cells[3]?.textContent).toContain("v3");
     expect(cells[6]?.querySelector("a")?.getAttribute("aria-label")).toBe(
       "Open Anita Diagnostic Centre",

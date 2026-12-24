@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b",
+    "sha256": "3c2ae1c7796f2a0f8173b10105a6b1dff7a1ff18108ee9d3f3315f065ac4ae4b",
     "openapi": "3.1.0",
-    "operation_count": 171,
-    "path_count": 141,
+    "operation_count": 172,
+    "path_count": 142,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -54,7 +54,8 @@
         "PATCH /v1/users/{user_id}",
         "GET /v1/teams",
         "POST /v1/teams",
-        "PATCH /v1/teams/{team_id}"
+        "PATCH /v1/teams/{team_id}",
+        "GET /v1/admin/approval-coverage"
       ],
       "planned_surface": [
         "/v1/roles",

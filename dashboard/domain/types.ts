@@ -307,6 +307,23 @@ export interface TeamAdmin {
   member_count: number;
 }
 
+export interface CoverageApprover {
+  id: string;
+  name: string;
+  roles: string[];
+}
+
+/** IU-007: active global approver coverage from GET /v1/admin/approval-coverage. */
+export interface ApprovalCoverage {
+  minimum_required: number;
+  normal_approver_count: number;
+  override_approver_count: number;
+  normal_covered: boolean;
+  override_covered: boolean;
+  needs_attention: boolean;
+  active_approvers: CoverageApprover[];
+}
+
 export interface AdminConfig {
   mandatory_centre_fields: string[];
   notification_template_keys: string[];

@@ -32,6 +32,7 @@ import {
   effectiveStockStatus,
   isPendingAged,
   minimumSourceLabel,
+  noApproverGuidance,
   parseStockFilters,
   pendingNoApproverNotice,
   pendingSummaryAgeLabel,
@@ -96,6 +97,11 @@ export default async function InventoryPage({
   const session = await requireRole(INVENTORY_ROLES);
   const canRecordOpening = hasRole(session, OPENING_STOCK_ROLES);
   const canManageProjection = hasRole(session, SYSTEM_ADMIN_ROLES);
+  const canManageApprovers = hasRole(session, SYSTEM_ADMIN_ROLES);
+  const approverGuidance = noApproverGuidance({
+    canManageUsers: canManageApprovers,
+    isSubmitter: false,
+  });
   const params = await searchParams;
   const ledger = parseLedgerFilters({
     type: params.type,
@@ -419,7 +425,21 @@ export default async function InventoryPage({
 
       {noApproverNotice ? (
         <div className="banner banner-warn" role="status">
-          <strong>Approver attention needed.</strong> {noApproverNotice}
+          <strong>Approver attention needed.</strong> {noApproverNotice}{" "}
+          {approverGuidance.detail}
+          {canManageApprovers &&
+          approverGuidance.actionHref &&
+          approverGuidance.actionLabel ? (
+            <>
+              {" "}
+              <Link
+                className="inline-link"
+                href={approverGuidance.actionHref}
+              >
+                {approverGuidance.actionLabel}
+              </Link>
+            </>
+          ) : null}
         </div>
       ) : null}
 

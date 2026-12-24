@@ -5310,6 +5310,89 @@ def _enqueue_recipient_notification(
     return row, True
 
 
+def resolve_no_approver_pending(
+    db: Session,
+    *,
+    actor: User | None = None,
+    request_id: str | None = None,
+) -> int:
+    """IU-007: recover orphaned proposals once another approver is active.
+
+    Called after IAM setup/role changes (without committing, so it shares the
+    IAM transaction). Any still-proposed movement marked no_approver_available
+    whose eligible recipient set is now non-empty has the flag cleared, gets
+    one material_pending_approval notification per newly eligible recipient,
+    and records an inventory.no_approver_resolved audit row.
+    """
+
+    rows = db.scalars(
+        select(InventoryTransaction)
+        .where(
+            InventoryTransaction.status == InventoryTxnStatus.PROPOSED,
+            InventoryTransaction.no_approver_available.is_(True),
+        )
+        .order_by(InventoryTransaction.created_at, InventoryTransaction.id)
+    ).all()
+    resolved = 0
+    for txn in rows:
+        recipients = _approval_notification_recipients(
+            db,
+            exclude_ids={txn.submitted_by},
+            override_required=bool(txn.override_required),
+        )
+        if not recipients:
+            continue
+        material = db.get(Material, txn.material_id)
+        ticket = db.get(Ticket, txn.ticket_id) if txn.ticket_id else None
+        location_label = (
+            _effective_location(txn, material)
+            if material is not None
+            else "Unassigned"
+        )
+        payload = _approval_payload(
+            txn,
+            material=material,
+            ticket=ticket,
+            location_label=location_label,
+            event="material_pending_approval",
+            extra={"override_required": bool(txn.override_required)},
+        )
+        for recipient in recipients:
+            _enqueue_recipient_notification(
+                db,
+                transaction_id=txn.id,
+                recipient=recipient,
+                template_key="material_pending_approval",
+                event="material_pending_approval",
+                payload=dict(payload),
+                actor_id=actor.id if actor is not None else None,
+                request_id=request_id,
+            )
+        txn.no_approver_available = False
+        audit.record(
+            db,
+            entity="inventory_transaction",
+            entity_id=txn.id,
+            action="inventory.no_approver_resolved",
+            actor_user_id=actor.id if actor is not None else None,
+            after={
+                "transaction_id": str(txn.id),
+                "recipient_user_ids": [
+                    str(recipient.id) for recipient in recipients
+                ],
+                "message": (
+                    "Another eligible approver is active; pending approval "
+                    "notifications were enqueued."
+                ),
+            },
+            request_id=request_id,
+        )
+        resolved += 1
+    if resolved:
+        db.flush()
+    return resolved
+
+
 def _notify_proposal_created(
     db: Session,
     row: InventoryTransaction,

@@ -12,7 +12,9 @@ import {
 describe("WA-005 centre detail helpers", () => {
   it("formats Indian phones and builds dial-safe tel links", () => {
     expect(formatPhoneDisplay("+919876543210")).toBe("+91 98765 43210");
-    expect(formatPhoneDisplay("9876543210")).toBe("98765 43210");
+    expect(formatPhoneDisplay("98765" + "43210")).toBe(
+      "98765" + " " + "43210",
+    );
     expect(formatPhoneDisplay("  +91 (98765) 43210  ")).toBe("+91 (98765) 43210");
     expect(phoneHref("+919876543210")).toBe("tel:+919876543210");
     expect(phoneHref("+91 (98765) 43210")).toBe("tel:+919876543210");

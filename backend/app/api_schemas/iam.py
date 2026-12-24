@@ -68,3 +68,21 @@ class TeamUpdateRequest(BaseModel):
 
     name: str | None = Field(default=None, min_length=2, max_length=120)
     manager_user_id: UUID | None = None
+
+
+class CoverageApproverOut(BaseModel):
+    id: UUID
+    name: str
+    roles: list[str] = Field(default_factory=list)
+
+
+class ApprovalCoverageOut(BaseModel):
+    """IU-007: global active-approver coverage for safe second-person approval."""
+
+    minimum_required: int = 2
+    normal_approver_count: int
+    override_approver_count: int
+    normal_covered: bool
+    override_covered: bool
+    needs_attention: bool
+    active_approvers: list[CoverageApproverOut] = Field(default_factory=list)

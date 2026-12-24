@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
+  roles: ["inventory_user"] as string[],
 }));
 
 vi.mock("@/infrastructure/api", () => ({
@@ -37,7 +38,7 @@ vi.mock("@/infrastructure/auth", () => ({
     userId: "user-1",
     name: "Inventory User",
     phone: "+919700000001",
-    roles: ["inventory_user"],
+    roles: mocks.roles,
   }),
 }));
 
@@ -130,6 +131,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   mocks.apiGet.mockReset();
+  mocks.roles = ["inventory_user"];
 });
 
 afterEach(async () => {
@@ -652,5 +654,37 @@ describe("Inventory stock metric definitions (IU-002)", () => {
     expect(cells[4]).toBe("2");
     expect(cells[5]).toBe("1");
     expect(cells[6]).toBe("Reorder 3");
+  });
+
+});
+
+describe("IU-007 no-approver landing guidance", () => {
+  it("shows escalation guidance for inventory users and an assignment link for system admins", async () => {
+    const data = {
+      summary: {
+        pending_count: 1,
+        oldest_age_minutes: 30,
+        override_pending_count: 0,
+        no_approver_pending_count: 1,
+      },
+    };
+    await renderInventory({ data });
+    expect(container.textContent).toContain("Approver attention needed.");
+    expect(container.textContent).toContain("Ask a system administrator");
+    expect(
+      container.querySelector('a[href="/admin/users#new-staff-account"]'),
+    ).toBeNull();
+
+    mocks.roles = ["system_admin"];
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await renderInventory({ data });
+    const link = container.querySelector(
+      'a[href="/admin/users#new-staff-account"]',
+    );
+    expect(link?.textContent?.trim()).toBe("Assign another approver");
+    expect(container.textContent).toContain("notified automatically");
   });
 });

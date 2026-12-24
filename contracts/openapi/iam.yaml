@@ -34,8 +34,22 @@ info:
   x-anita-planned-surface:
   - /v1/roles
   - /v1/sessions
-  x-anita-source-sha256: 215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b
+  x-anita-source-sha256: 3c2ae1c7796f2a0f8173b10105a6b1dff7a1ff18108ee9d3f3315f065ac4ae4b
 paths:
+  /v1/admin/approval-coverage:
+    get:
+      description: 'IU-007: active normal/override approver coverage for setup readiness.'
+      operationId: approval_coverage_v1_admin_approval_coverage_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalCoverageOut'
+          description: Successful Response
+      summary: Approval Coverage
+      tags:
+      - iam
   /v1/auth/login:
     post:
       operationId: login_v1_auth_login_post
@@ -341,6 +355,60 @@ paths:
       - iam
 components:
   schemas:
+    ApprovalCoverageOut:
+      description: 'IU-007: global active-approver coverage for safe second-person approval.'
+      properties:
+        active_approvers:
+          items:
+            $ref: '#/components/schemas/CoverageApproverOut'
+          title: Active Approvers
+          type: array
+        minimum_required:
+          default: 2
+          title: Minimum Required
+          type: integer
+        needs_attention:
+          title: Needs Attention
+          type: boolean
+        normal_approver_count:
+          title: Normal Approver Count
+          type: integer
+        normal_covered:
+          title: Normal Covered
+          type: boolean
+        override_approver_count:
+          title: Override Approver Count
+          type: integer
+        override_covered:
+          title: Override Covered
+          type: boolean
+      required:
+      - normal_approver_count
+      - override_approver_count
+      - normal_covered
+      - override_covered
+      - needs_attention
+      title: ApprovalCoverageOut
+      type: object
+    CoverageApproverOut:
+      properties:
+        id:
+          format: uuid
+          title: Id
+          type: string
+        name:
+          title: Name
+          type: string
+        roles:
+          items:
+            type: string
+          title: Roles
+          type: array
+      required:
+      - id
+      - name
+      title: CoverageApproverOut
+      type: object
     HTTPValidationError:
       properties:
         detail:

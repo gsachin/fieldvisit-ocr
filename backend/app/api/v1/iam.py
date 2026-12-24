@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api import idempotency
 from app.api.deps import ClientAuth, require_system_admin
 from app.api_schemas.iam import (
+    ApprovalCoverageOut,
     TeamAdminOut,
     TeamCreateRequest,
     TeamUpdateRequest,
@@ -17,6 +18,7 @@ from app.api_schemas.iam import (
 )
 from app.db.session import get_db
 from app.services import identity
+from app.services import inventory as inventory_service
 
 router = APIRouter(tags=["iam"])
 
@@ -61,6 +63,11 @@ def create_user(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
+    # IU-007: assigning another active approver recovers orphaned proposals.
+    inventory_service.resolve_no_approver_pending(
+        db, actor=actor, request_id=getattr(request.state, "request_id", None)
+    )
+    db.commit()
     result = identity.admin_user(db, user)
     idempotency.save_result(
         db,
@@ -92,7 +99,22 @@ def update_user(
         actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
+    # IU-007: activating/assigning an approver recovers orphaned proposals.
+    inventory_service.resolve_no_approver_pending(
+        db, actor=actor, request_id=getattr(request.state, "request_id", None)
+    )
+    db.commit()
     return identity.admin_user(db, user)
+
+
+@router.get("/admin/approval-coverage", response_model=ApprovalCoverageOut)
+def approval_coverage(
+    _auth: ClientAuth = Depends(require_system_admin),
+    db: Session = Depends(get_db),
+):
+    """IU-007: active normal/override approver coverage for setup readiness."""
+
+    return identity.approval_coverage(db)
 
 
 @router.get("/teams", response_model=list[TeamAdminOut])

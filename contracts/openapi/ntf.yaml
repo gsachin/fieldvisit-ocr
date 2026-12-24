@@ -30,7 +30,7 @@ info:
   - internal dispatch/retry
   - provider webhooks
   - delivery receipts
-  x-anita-source-sha256: 215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b
+  x-anita-source-sha256: 3c2ae1c7796f2a0f8173b10105a6b1dff7a1ff18108ee9d3f3315f065ac4ae4b
 paths:
   /v1/notifications:
     get:

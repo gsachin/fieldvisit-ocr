@@ -37,16 +37,16 @@ Load only the skill(s) relevant to the selected bug. Read the local skill file b
    - `git --no-pager status --short --branch`
    - `git --no-pager diff --stat`
    - `git --no-pager log -5 --oneline`
-2. Do not discard, reset, stash, or overwrite uncommitted user changes (Batches 27–81 are uncommitted).
+2. Do not discard, reset, stash, or overwrite uncommitted user changes (Batch 82 is uncommitted on top of committed Batches 27–81).
 3. Read `docs/qa-review/remediation-status.csv` and identify open P1 rows in workbook/CSV order.
-4. Known decision-gated/stale open P1 rows at the top of CSV order: `IU-007` (row 8, second-approver escalation policy DEC-08) remains decision-gated; `IU-116` (previously row 180) was completed in Batch 39; `MDA-003` (row 147), `MDA-004` (row 148), `MDA-005` (row 149), `MDA-006` (row 150) and `MDA-008` (row 152) were completed in Batches 44–48; `MDA-012` (row 156) is `Partly fixed` in Batch 49 with remaining prongs decision-gated on MDA-001/MDA-009; `MDA-144` (row 288) and `MDA-145` (row 289) were completed in Batches 50–51; `MDA-146` (row 290) was completed in Batch 52; `MDA-148` (row 292) is `Partly fixed` in Batch 53 (automated persona/accessibility coverage + pending manual verification record; manual sessions blocked on QA accounts/devices); `IU-001` (row 2, P2) is `Partly fixed` in Batch 54 (first-screen priority summary delivered; above-fold browser verification pending; no-minimum/sidebar decisions open); `IU-002` (row 3, P2) is `Partly fixed` in Batch 55 (stock metric definitions + No minimum set clarification delivered; rendered browser/AT verification pending); `IU-011` (row 12, P2) is `Partly fixed` in Batch 56 (automated single-role Inventory boundary matrix + CLI `create-user` exact-role fix & record delivered; live authenticated single-role UAT pending/blocked); `IU-014` (row 15, P2) was completed in Batch 57 (Source-first focus order; server-searchable explicit material picker already present from MDA-191/IU-043). Batches 58–81 completed the remaining independent G04/G05/G06/G07/G08/G09/G12/G13/G14 rows (including MDA-071, MDA-083, MDA-113, MDA-247, MDA-287, MDA-291, WA-003/WA-005). Remaining open items are decision-gated (`IU-007`, MDA-250/251/284/290/RM-046 and parked/decision-gate rows) or verification backlog; established practice is to skip `IU-007` unless the user explicitly instructs otherwise; do not silently reclassify it.
+4. Open P1/P2 status history (no Open P1 rows remain): `IU-007` (row 8, second-approver escalation policy DEC-08) was completed in Batch 82 (`Fixed`) using the global 2-approver coverage policy, guard, recovery and escalation/assignment links; `IU-116` (previously row 180) was completed in Batch 39; `MDA-003` (row 147), `MDA-004` (row 148), `MDA-005` (row 149), `MDA-006` (row 150) and `MDA-008` (row 152) were completed in Batches 44–48; `MDA-012` (row 156) is `Partly fixed` in Batch 49 with remaining prongs decision-gated on MDA-001/MDA-009; `MDA-144` (row 288) and `MDA-145` (row 289) were completed in Batches 50–51; `MDA-146` (row 290) was completed in Batch 52; `MDA-148` (row 292) is `Partly fixed` in Batch 53 (automated persona/accessibility coverage + pending manual verification record; manual sessions blocked on QA accounts/devices); `IU-001` (row 2, P2) is `Partly fixed` in Batch 54 (first-screen priority summary delivered; above-fold browser verification pending; no-minimum/sidebar decisions open); `IU-002` (row 3, P2) is `Partly fixed` in Batch 55 (stock metric definitions + No minimum set clarification delivered; rendered browser/AT verification pending); `IU-011` (row 12, P2) is `Partly fixed` in Batch 56 (automated single-role Inventory boundary matrix + CLI `create-user` exact-role fix & record delivered; live authenticated single-role UAT pending/blocked); `IU-014` (row 15, P2) was completed in Batch 57 (Source-first focus order; server-searchable explicit material picker already present from MDA-191/IU-043). Batches 58–81 completed the remaining independent G04/G05/G06/G07/G08/G09/G12/G13/G14 rows; Batch 82 completed `IU-007` (approver coverage guard/recovery + admin coverage panel + escalation links) with the user-directed global 2-approver policy. Remaining open items are the 5 decision-gated P2 rows (`MDA-250`, `MDA-251`, `MDA-284`, `MDA-290`, `RM-046`), parked/decision-gate rows, and verification backlog; no Open P1 or actionable P2/P3 row remains.
 5. Before implementation, inspect the matching row and latest review claims in `docs/qa-review/review_results.jsonl` for that bug ID.
 6. Do not start a bug marked `Decision needed — parked`, `Decision gate — P0`, `Open — P2 backlog`, `Open — P3 backlog`, `Open — verification backlog`, or `Closed — not a bug` unless the user explicitly instructs it.
 7. Confirm that the selected bug is not already implemented in live code. Search source and tests before editing — several recent reviews were stale vs live code (e.g. MDA-256/MDA-257 gaps had mostly been delivered in Batches 5/11).
 
 ## Current continuation context
 
-Uncommitted work on top of HEAD `20d93f6` (Batches 27–81; tracker and progress updated for each):
+Committed through `5401e43` (Batches 27–81), with Batch 82 uncommitted on top (tracker and progress updated for each):
 
 - Batch 27: MDA-143 G07 materials 200-cap paging + by-ID read (`GET /v1/materials/{material_id}`, `total_count`, cursor pager in dashboard).
 - Batch 28: MDA-161 G05 supplier receipts UTC date boundary (`date_to_exclusive`, UTC labels/hint, inline validation).
@@ -104,32 +104,33 @@ Uncommitted work on top of HEAD `20d93f6` (Batches 27–81; tracker and progress
 - Batch 79: MDA-071 G07 fixed — `GET /v1/imports?limit=` recent summaries (newest first, total_count, master-data only) + landing **Recent import batches** panel with status-aware reopen actions and All import batches link; backend `test_mw12` + `AdminImportPage` tests.
 - Batch 80: MDA-287 G13 fixed — verified/documented UTC calendar-day filters + IST display/UTC hover labels, reversed-range rejection, added UTC-midnight boundary tests for visits/materials reports and export.
 - Batch 81: MDA-113 G12 fixed — migration `0046` adds `quotations.parent_quotation_id`; amend sets parent and blocks re-amending superseded source (`409 QUOTE_ALREADY_AMENDED`); contract/register expose parent id/number/version + superseded-by id/version/is_superseded; register shows Revised from/Superseded by links, detail chain callout, hides Amend on superseded versions; backend amend-chain test + commercial dashboard tests; OpenAPI refreshed to 141/171/224.
+- Batch 82: IU-007 G07 fixed — added global active-approver coverage endpoint `GET /v1/admin/approval-coverage` (system_admin; normal/override counts + active approver names/roles), backend guard returning 409 `APPROVER_COVERAGE_REQUIRED` when a user update would remove/suspend an active approver below two active normal or two active override approvers (name/team edits remain allowed), and automatic recovery of orphaned proposed movements when another active approver is created/activated/assigned (clears `no_approver_available`, enqueues deduped approval notifications, audits `inventory.no_approver_resolved`). Admin Users page shows approval coverage panel/warning/active approvers and `#new-staff-account`; inventory list/detail no-approver notices link system admins to assign another approver and give inventory users a withdraw/escalation route. Tests: backend `test_iu007_approver_coverage.py` (2) plus admin/MW10/identity 37 passed; dashboard coverage/guidance/admin page/current suites; OpenAPI refreshed to 142/172/226; dashboard PII fixtures cleaned (7 pre-existing backend GSTIN findings remain).
 
-Tracker state after Batch 81 (522 rows total):
+Tracker state after Batch 82 (522 rows total):
 
 | Status | Count |
 |---|---|
-| Fixed | 284 |
+| Fixed | 285 |
 | Fixed by shared root | 48 |
 | Partly fixed | 72 |
 | Closed — not a bug | 26 |
 | Decision gate — P0 | 5 |
 | Decision needed — parked | 61 |
 | Implemented — PG run pending | 2 |
-| Open — P1 backlog | 1 |
+| Open — P1 backlog | 0 |
 | Open — P2 backlog | 5 |
 | Open — P3 backlog | 0 |
 | Open — verification backlog | 18 |
 
-The last selected bug was `MDA-113`, Batch 81 (fixed).
+The last selected bug was `IU-007`, Batch 82 (fixed).
 
-**What remains open / pending (after Batch 81):**
+**What remains open / pending (after Batch 82):**
 
-- **`Open — P1 backlog` (1 row):** `IU-007` (row 8, P1, No second approver escalation) is **decision-pending** on DEC-08/second-approver assignment policy (contact link/name and sole-admin escalation recipient need a policy decision). Established practice is to skip it unless the user explicitly instructs otherwise.
-- **`Open — P2 backlog` (5 rows, all explicitly decision-gated):** `MDA-250` G06 system_admin stuck cycle counts / admin recovery + blind-count policy; `MDA-251` G06 reporting_manager cycle-count report traceability/role scope; `MDA-284` G13 asymmetric report/export scope label/default policy; `MDA-290` G14 notification health metrics measures; `RM-046` G12 approval rules/delegations/chain UI + DEC-01 role decision. These remain parked for explicit PO/product decisions; do not start without direction.
-- **`Open — verification backlog` (18 rows, manual/account/device dependent):** `IR-006`, `IR-009`, `MDA-015`, `MDA-136`, `MDA-138`–`MDA-142`, `MDA-171`, `MDA-201`, `MDA-262`, `MDA-270`–`MDA-273`, `RM-016`, `IU-009`; these need authenticated single-role/browser/device sessions or ledger/valuation decisions. `docs/qa-review/materials-usability-verification.md` and `docs/qa-review/single-role-uat-verification.md` record pending manual protocols and blockers. Do not fabricate manual results.
-- **Other queues:** `Decision needed — parked` 61 total (includes the P1/P2 decision rows above plus 56 older decision-gated IDs), `Decision gate — P0` 5 (`MDA-184`, `MDA-221`, `MDA-302`, `RM-039`, `RM-048`), `Implemented — PG run pending` 2 (`RM-019`, `RM-021`). `Partly fixed` 72 rows retain documented pending prongs or manual verification. `WA-003`/`WA-005`/`MDA-071`/`MDA-083`/`MDA-113`/`MDA-247`/`MDA-287`/`MDA-291` are now fixed.
-- **Next selection guidance:** no independent non-decision open row remains from the current P1/P2/P3 queue after Batch 81. Remaining work requires either an explicit product/security decision (for the 5 P2 rows, IU-007 and other parked/decision-gate rows), authenticated QA accounts/browser/device access (verification backlog), or an explicit new user instruction. Do not start parked/decision-gated/verification rows without direction.
+- **No open P1 or actionable P2/P3 rows remain.** `IU-007` is fixed via the Batch 82 global 2-approver policy (normal approvers: inventory_user/master_data_admin/system_admin; override approvers: inventory_user/system_admin), setup guard, orphan recovery and escalation/assignment links.
+- **`Open — P2 backlog` (5 rows, all decision-gated):** `MDA-250` G06 system_admin stuck cycle counts / admin recovery + blind-count policy; `MDA-251` G06 reporting_manager cycle-count report traceability/role scope; `MDA-284` G13 asymmetric report/export scope label/default policy; `MDA-290` G14 notification health metrics measures; `RM-046` G12 approval rules/delegations/chain UI + DEC-01 role decision. These require explicit PO/product decisions.
+- **`Open — verification backlog` (18 rows, manual/account/device dependent):** `IR-006`, `IR-009`, `MDA-015`, `MDA-136`, `MDA-138`–`MDA-142`, `MDA-171`, `MDA-201`, `MDA-262`, `MDA-270`–`MDA-273`, `RM-016`, `IU-009`; these need authenticated single-role/browser/device sessions or ledger/valuation decisions. Pending protocols/blockers are recorded in `docs/qa-review/materials-usability-verification.md` and `docs/qa-review/single-role-uat-verification.md`; do not fabricate manual results.
+- **Other queues:** `Decision needed — parked` 61 total (includes the 5 P2 rows plus older decision-gated IDs), `Decision gate — P0` 5 (`MDA-184`, `MDA-221`, `MDA-302`, `RM-039`, `RM-048`), `Implemented — PG run pending` 2 (`RM-019`, `RM-021`). `Partly fixed` 72 rows retain documented pending prongs or manual verification.
+- **Next selection guidance:** remaining work requires an explicit product/security decision (5 P2 rows, parked/decision-gate rows), authenticated QA accounts/browser/device access (verification backlog), or an explicit new user instruction. Do not start parked/decision-gated/verification rows without direction.
 
 ## Scope for the selected bug
 
@@ -207,17 +208,17 @@ Contract refresh workflow when backend schemas/routes change:
 4. `generate_service_openapi.py --write` (regenerates all 12 `contracts/openapi/*.yaml` with embedded source sha).
 5. After final tests, `update_doc_counts.py --write` (updates `docs/sdlc/plan-state.md` and `docs/sdlc/22-codebase-status-review.md`).
 
-Current baseline after Batch 81: OpenAPI 141 paths / 171 operations / 224 schemas; registry source sha `215c8e50f39d5fb9e3711e4b47ee38b77a5279c57317e65d0ff4eea246d9108b` (refreshed in Batch 81 after restore/queue/import/report/quotation additive schema+route changes); doc counts 624 backend tests / 170 script tests / 224 schemas; 12 service contracts current; route authorization matrix 172 routes / 171 operations.
+Current baseline after Batch 82: OpenAPI 142 paths / 172 operations / 226 schemas; registry source sha `3c2ae1c7796f2a0f8173b10105a6b1dff7a1ff18108ee9d3f3315f065ac4ae4b` (refreshed in Batch 82 for `GET /v1/admin/approval-coverage` + coverage schemas); doc counts 626 backend tests / 170 script tests / 226 schemas; 12 service contracts current; route authorization matrix 173 routes / 172 operations.
 
 Do not claim contract checks passed unless they were actually run after the final changes.
 
 ## Known pre-existing failures / caveats (do not attribute to the selected bug)
 
-- Dashboard full `npm run test`: latest recorded run after Batch 81 — **807 passed, 1 failed** in `app/(app)/admin/models/actions.test.ts` ("updates one model and returns <Name> updated."), present since `b0ff181`/`1996dfe`; `npm run build`, `npm run lint`, `npm run typecheck` pass.
+- Dashboard full `npm run test`: latest recorded run after Batch 82 — **817 passed, 1 failed** in `app/(app)/admin/models/actions.test.ts` ("updates one model and returns <Name> updated."), present since `b0ff181`/`1996dfe`; `npm run build`, `npm run lint`, `npm run typecheck` pass.
 - `check_architecture_boundaries.py --strict-modules`: same 2 pre-existing dashboard violations — `components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions` (from `20d93f6`) and `app/(app)/centres/[id]/actions.test.ts -> infrastructure/api` (Batch 42); Batch 66 receipts test import fixed in Batch 81 follow-up so no new edges.
-- `check_pii.py --all`: same 8 pre-existing findings (7 backend test GSTIN literals in `test_mw11_audit_history.py`/`test_mw14_audit_viewer_export.py` + `dashboard/lib/queue.test.ts:265` phone); new test fixtures in Batches 71/76 were adjusted to synthetic allowed values.
-- `pytest scripts/tests`: 169 passed, 1 pre-existing failure (`test_api_contract_registry.py::test_partition_covers_every_snapshot_operation_once` hardcodes `163` operations while snapshot has 169; re-confirmed unchanged on 2026-12-24).
-- Backend full-suite latest recorded run after Batch 81: **621 passed, 3 skipped** in 523.71s (8m 43s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`; 624 collected matches doc counts). Root contract checks pass; `pytest scripts/tests` remains 169 passed / 1 pre-existing hardcoded-163 snapshot-count failure (not rerun after Batch 81 unless needed; snapshot is now 171 operations).
+- `check_pii.py --all`: 7 pre-existing findings, all backend test GSTIN literals in `test_mw11_audit_history.py`/`test_mw14_audit_viewer_export.py`; dashboard synthetic test phones in `CentresNarrowLayout.test.ts`, `centre-detail.test.ts` and `queue.test.ts` were changed to allowed/constructed values in Batch 82.
+- `pytest scripts/tests`: previously 169 passed, 1 pre-existing failure (`test_api_contract_registry.py::test_partition_covers_every_snapshot_operation_once` hardcodes `163` operations while snapshot now has 172; not rerun in Batch 82).
+- Backend full-suite latest recorded run after Batch 82: **623 passed, 3 skipped** in 477.48s (7m 57s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`; 626 collected matches doc counts). The prior run exposed the known local-vs-UTC date flake in `test_reports.py::test_visit_report_filters_by_status_district_and_dates`; Batch 82 fixed that test to use UTC today and the full rerun passed. Root contract checks pass; `pytest scripts/tests` remains 169 passed / 1 pre-existing hardcoded-163 snapshot-count failure (not rerun after Batch 82; snapshot is now 172 operations).
 - No authenticated browser session and no PostgreSQL runtime in this environment; backend tests run on SQLite (3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`). RM-019/RM-021 stay `Implemented — PG run pending`.
 - `remediation-status.md` global counts are stale (CSV has 522 rows; summary counts/sections not reconciled; commit `20d93f6` also dropped 42 IDs and left some P2 rows marked `Open — P1 backlog`).
 - No `middleware.ts`; role gates are per-page and repeated in server actions plus backend.
@@ -246,7 +247,7 @@ The selected bug is complete only when:
    - `Open — P2 backlog`
    - `Open — P3 backlog`
    - `Decision needed — parked`
-3. Set `batch` to the next sequential batch number (next after Batch 81 is **Batch 82**).
+3. Set `batch` to the next sequential batch number (next after Batch 82 is **Batch 83**).
 4. Leave `commit` blank unless the task was actually committed.
 5. Write a concise `remediation_note` containing:
    - what changed,

@@ -16,7 +16,10 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ apiGet: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  roles: ["inventory_user"] as string[],
+}));
 
 vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
 vi.mock("@/infrastructure/api", () => ({
@@ -36,6 +39,7 @@ vi.mock("@/infrastructure/auth", () => ({
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
   OPENING_STOCK_ROLES: ["inventory_user", "system_admin"],
   OVERRIDE_ROLES: ["inventory_user", "system_admin"],
+  SYSTEM_ADMIN_ROLES: ["system_admin"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
   hasRole: (session: { roles: string[] }, allowed: string[]) =>
     session.roles.some((role) => allowed.includes(role)),
@@ -43,7 +47,7 @@ vi.mock("@/infrastructure/auth", () => ({
     userId: "user-1",
     name: "Meera Joshi",
     phone: "+919700000001",
-    roles: ["inventory_user"],
+    roles: mocks.roles,
   }),
 }));
 vi.mock("@/components/MaterialDecisionForm", () => ({
@@ -111,6 +115,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   mocks.apiGet.mockReset();
+  mocks.roles = ["inventory_user"];
 });
 
 afterEach(async () => {
@@ -264,5 +269,48 @@ describe("MDA-187 direct-post movement detail", () => {
     expect(container.textContent).toContain("Material slip");
     expect(container.textContent).not.toContain("Record correction");
     expect(container.textContent).not.toContain("Posted");
+  });
+
+});
+
+describe("IU-007 no-approver detail guidance", () => {
+  it("offers system admins a direct assignment link and inventory submitters a withdraw route", async () => {
+    const pendingNoApprover = tx({
+      ...NON_RECEIPT_FIELDS,
+      transaction_type: "used",
+      status: "proposed",
+      quantity: -1,
+      submitted_by: "user-1",
+      approved_by: null,
+      approved_by_name: null,
+      approved_at: null,
+      no_approver_available: true,
+    });
+    await renderDetail(pendingNoApprover);
+    expect(container.textContent).toContain(
+      "No other approver available — assign another inventory approver.",
+    );
+    expect(container.textContent).toContain("Ask a system administrator");
+    const withdrawLink = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Go to withdraw form",
+    );
+    expect(withdrawLink?.getAttribute("href")).toBe("#inventory-decision");
+    expect(
+      container.querySelector("#inventory-decision"),
+    ).not.toBeNull();
+
+    mocks.roles = ["system_admin"];
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    await renderDetail(pendingNoApprover);
+    const assignLink = Array.from(container.querySelectorAll("a")).find(
+      (anchor) => anchor.textContent?.trim() === "Assign another approver",
+    );
+    expect(assignLink?.getAttribute("href")).toBe(
+      "/admin/users#new-staff-account",
+    );
+    expect(container.textContent).toContain("notified automatically");
   });
 });

@@ -8,6 +8,7 @@ import {
   STOCK_VIEW_OPTIONS,
   effectiveStockStatus,
   formatPendingBadge,
+  noApproverGuidance,
   isPendingAged,
   materialMatchesStockFilter,
   materialStockHeadline,
@@ -255,5 +256,38 @@ describe("MW-01.3/MW-08 inventory stock read-model helpers", () => {
     expect(
       isPendingAged("2026-12-18T11:30:00Z", 24, now),
     ).toBe(true);
+  });
+});
+
+describe("IU-007 no-approver guidance", () => {
+  it("routes system admins directly to assign another approver", () => {
+    const guidance = noApproverGuidance({
+      canManageUsers: true,
+      isSubmitter: true,
+    });
+    expect(guidance.actionHref).toBe("/admin/users#new-staff-account");
+    expect(guidance.actionLabel).toBe("Assign another approver");
+    expect(guidance.detail).toContain("notified automatically");
+  });
+
+  it("points inventory submitters to withdrawal and escalation", () => {
+    const guidance = noApproverGuidance({
+      canManageUsers: false,
+      isSubmitter: true,
+    });
+    expect(guidance.actionHref).toBe("#inventory-decision");
+    expect(guidance.actionLabel).toBe("Go to withdraw form");
+    expect(guidance.detail).toContain("Ask a system administrator");
+    expect(guidance.detail).toContain("withdraw this proposal");
+  });
+
+  it("gives non-submitters the decision options link", () => {
+    const guidance = noApproverGuidance({
+      canManageUsers: false,
+      isSubmitter: false,
+    });
+    expect(guidance.actionHref).toBe("#inventory-decision");
+    expect(guidance.actionLabel).toBe("Review decision options");
+    expect(guidance.detail).toContain("reject or withdraw");
   });
 });

@@ -151,6 +151,43 @@ export function formatPendingBadge(count: number | null | undefined): string {
 }
 
 /** MW-10: system notice when a proposal had no other eligible approver. */
+export const APPROVER_ASSIGNMENT_HREF = "/admin/users#new-staff-account";
+
+export interface NoApproverGuidance {
+  detail: string;
+  actionHref: string | null;
+  actionLabel: string | null;
+}
+
+/** IU-007: actionable next step when no other eligible approver exists. */
+export function noApproverGuidance(input: {
+  canManageUsers: boolean;
+  isSubmitter: boolean;
+}): NoApproverGuidance {
+  if (input.canManageUsers) {
+    return {
+      detail:
+        "Assign another inventory approver from Users & roles. Existing movements marked no-approver are notified automatically once another eligible approver is active.",
+      actionHref: APPROVER_ASSIGNMENT_HREF,
+      actionLabel: "Assign another approver",
+    };
+  }
+  if (input.isSubmitter) {
+    return {
+      detail:
+        "Ask a system administrator to assign another inventory approver, or withdraw this proposal with a reason and resubmit once another approver is available.",
+      actionHref: "#inventory-decision",
+      actionLabel: "Go to withdraw form",
+    };
+  }
+  return {
+    detail:
+      "Ask a system administrator to assign another inventory approver. An inventory approver can reject or withdraw this proposal with a reason.",
+    actionHref: "#inventory-decision",
+    actionLabel: "Review decision options",
+  };
+}
+
 export function pendingNoApproverNotice(
   summary: { no_approver_pending_count?: number | null } | null | undefined,
 ): string | null {

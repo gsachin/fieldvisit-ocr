@@ -12,6 +12,27 @@ from app.db.models import Role, Team, TeamMember, User, UserRole, UserStatus
 from app.db.models.enums import RoleCode
 
 
+# IU-007 / MW-10: inventory approval roles are global (no site/team scope in
+# the routing model), and self-approval is always forbidden. Keeping at least
+# two active normal approvers and two active override-authorised approvers
+# guarantees that every movement has an eligible second person.
+NORMAL_APPROVER_ROLE_CODES = frozenset(
+    {
+        RoleCode.INVENTORY_USER.value,
+        RoleCode.MASTER_DATA_ADMIN.value,
+        RoleCode.SYSTEM_ADMIN.value,
+    }
+)
+OVERRIDE_APPROVER_ROLE_CODES = frozenset(
+    {
+        RoleCode.INVENTORY_USER.value,
+        RoleCode.SYSTEM_ADMIN.value,
+    }
+)
+APPROVER_COVERAGE_MINIMUM = 2
+APPROVER_COVERAGE_ERROR = "APPROVER_COVERAGE_REQUIRED"
+
+
 def normalize_phone(value: str) -> str:
     """Normalise Indian and international numbers to a comparable E.164 form."""
 
@@ -48,6 +69,130 @@ def role_codes(db: Session, user_id: uuid.UUID) -> list[str]:
         .order_by(Role.code)
     ).all()
     return list(rows)
+
+
+def _active_approver_users(
+    db: Session, role_codes_wanted: frozenset[str]
+) -> list[User]:
+    return list(
+        db.scalars(
+            select(User)
+            .join(UserRole, UserRole.user_id == User.id)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(
+                User.status == UserStatus.ACTIVE,
+                Role.code.in_(tuple(role_codes_wanted)),
+            )
+            .distinct()
+            .order_by(User.name, User.id)
+        ).all()
+    )
+
+
+def approval_coverage(db: Session) -> dict[str, object]:
+    """IU-007: active global approver counts and notice readiness."""
+
+    normal = _active_approver_users(db, NORMAL_APPROVER_ROLE_CODES)
+    override = _active_approver_users(db, OVERRIDE_APPROVER_ROLE_CODES)
+    normal_count = len(normal)
+    override_count = len(override)
+    return {
+        "minimum_required": APPROVER_COVERAGE_MINIMUM,
+        "normal_approver_count": normal_count,
+        "override_approver_count": override_count,
+        "normal_covered": normal_count >= APPROVER_COVERAGE_MINIMUM,
+        "override_covered": override_count >= APPROVER_COVERAGE_MINIMUM,
+        "needs_attention": (
+            normal_count < APPROVER_COVERAGE_MINIMUM
+            or override_count < APPROVER_COVERAGE_MINIMUM
+        ),
+        "active_approvers": [
+            {
+                "id": user.id,
+                "name": user.name,
+                "roles": role_codes(db, user.id),
+            }
+            for user in normal
+        ],
+    }
+
+
+def _coverage_violations(db: Session, user: User, data: dict) -> list[str]:
+    """Return role groups where this update removes coverage below minimum."""
+
+    before_normal = {
+        row.id for row in _active_approver_users(db, NORMAL_APPROVER_ROLE_CODES)
+    }
+    before_override = {
+        row.id for row in _active_approver_users(db, OVERRIDE_APPROVER_ROLE_CODES)
+    }
+    if user.id not in before_normal and user.id not in before_override:
+        return []
+    current_roles = set(role_codes(db, user.id))
+    proposed_status = (
+        UserStatus(data["status"]) if "status" in data else user.status
+    )
+    proposed_roles = (
+        set(_clean_roles(data["roles"]))
+        if "roles" in data
+        else current_roles
+    )
+    active_after = proposed_status == UserStatus.ACTIVE
+    violations: list[str] = []
+    if user.id in before_normal:
+        after_normal = set(before_normal)
+        after_normal.discard(user.id)
+        if active_after and proposed_roles & NORMAL_APPROVER_ROLE_CODES:
+            after_normal.add(user.id)
+        if (
+            user.id not in after_normal
+            and len(after_normal) < APPROVER_COVERAGE_MINIMUM
+        ):
+            violations.append("normal")
+    if user.id in before_override:
+        after_override = set(before_override)
+        after_override.discard(user.id)
+        if active_after and proposed_roles & OVERRIDE_APPROVER_ROLE_CODES:
+            after_override.add(user.id)
+        if (
+            user.id not in after_override
+            and len(after_override) < APPROVER_COVERAGE_MINIMUM
+        ):
+            violations.append("override")
+    return violations
+
+
+def _enforce_approver_coverage(db: Session, user: User, data: dict) -> None:
+    violations = _coverage_violations(db, user, data)
+    if not violations:
+        return
+    if set(violations) == {"normal", "override"}:
+        detail = (
+            "At least two active inventory approvers and two active override "
+            "approvers are required so another person can approve every "
+            "movement. Assign another eligible approver before removing this "
+            "role or suspending this account."
+        )
+    elif violations == ["normal"]:
+        detail = (
+            "At least two active inventory approvers are required so another "
+            "person can approve every movement. Assign another eligible "
+            "approver before removing this role or suspending this account."
+        )
+    else:
+        detail = (
+            "At least two active override approvers (inventory user or system "
+            "admin) are required so negative-stock overrides can be approved "
+            "by another person. Assign another override approver before "
+            "removing this role or suspending this account."
+        )
+    field = "roles" if "roles" in data else "status"
+    raise conflict(
+        APPROVER_COVERAGE_ERROR,
+        detail,
+        allowed_actions=["assign_another_approver", "view_approval_coverage"],
+        fields=[{"field": field, "message": detail}],
+    )
 
 
 def team_user_ids_for_manager(db: Session, manager_id: uuid.UUID) -> set[uuid.UUID]:
@@ -547,6 +692,7 @@ def update_user_admin(
     if user.id == actor.id and ({"roles", "status"} & set(data)):
         raise forbidden("You cannot change your own roles or status.")
 
+    _enforce_approver_coverage(db, user, data)
     before = admin_user(db, user)
     if "name" in data:
         name = " ".join((data["name"] or "").split()).strip()

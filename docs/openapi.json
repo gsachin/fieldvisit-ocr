@@ -357,6 +357,52 @@
         "title": "ApprovalChainOut",
         "type": "object"
       },
+      "ApprovalCoverageOut": {
+        "description": "IU-007: global active-approver coverage for safe second-person approval.",
+        "properties": {
+          "active_approvers": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageApproverOut"
+            },
+            "title": "Active Approvers",
+            "type": "array"
+          },
+          "minimum_required": {
+            "default": 2,
+            "title": "Minimum Required",
+            "type": "integer"
+          },
+          "needs_attention": {
+            "title": "Needs Attention",
+            "type": "boolean"
+          },
+          "normal_approver_count": {
+            "title": "Normal Approver Count",
+            "type": "integer"
+          },
+          "normal_covered": {
+            "title": "Normal Covered",
+            "type": "boolean"
+          },
+          "override_approver_count": {
+            "title": "Override Approver Count",
+            "type": "integer"
+          },
+          "override_covered": {
+            "title": "Override Covered",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "normal_approver_count",
+          "override_approver_count",
+          "normal_covered",
+          "override_covered",
+          "needs_attention"
+        ],
+        "title": "ApprovalCoverageOut",
+        "type": "object"
+      },
       "ApprovalDecisionOut": {
         "properties": {
           "approver_role": {
@@ -3203,6 +3249,32 @@
           "code"
         ],
         "title": "ContactVerificationVerify",
+        "type": "object"
+      },
+      "CoverageApproverOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CoverageApproverOut",
         "type": "object"
       },
       "CustomerData": {
@@ -15862,6 +15934,28 @@
         "summary": "Resolve Address",
         "tags": [
           "addresses"
+        ]
+      }
+    },
+    "/v1/admin/approval-coverage": {
+      "get": {
+        "description": "IU-007: active normal/override approver coverage for setup readiness.",
+        "operationId": "approval_coverage_v1_admin_approval_coverage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalCoverageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Approval Coverage",
+        "tags": [
+          "iam"
         ]
       }
     },

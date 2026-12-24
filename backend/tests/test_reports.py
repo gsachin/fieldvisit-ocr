@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 
@@ -67,8 +67,11 @@ def test_visit_report_filters_by_status_district_and_dates(
     assert _visits(client, headers, status="completed")["items"] == []
     assert len(_visits(client, headers, district="pune")["items"]) == 1
     assert _visits(client, headers, district="Mumbai")["items"] == []
-    tomorrow = (date.today() + timedelta(days=1)).isoformat()
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    # Report date filters are UTC calendar days; use UTC today so the test
+    # stays deterministic when local time is already the next day (IST).
+    today_utc = datetime.now(timezone.utc).date()
+    tomorrow = (today_utc + timedelta(days=1)).isoformat()
+    yesterday = (today_utc - timedelta(days=1)).isoformat()
     assert _visits(client, headers, date_from=tomorrow)["items"] == []
     assert _visits(client, headers, date_to=yesterday)["items"] == []
 

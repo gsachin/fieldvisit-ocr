@@ -13,6 +13,7 @@ import {
   INVENTORY_ROLES,
   OPENING_STOCK_ROLES,
   OVERRIDE_ROLES,
+  SYSTEM_ADMIN_ROLES,
   TICKET_APPROVER_ROLES,
   hasRole,
   requireRole,
@@ -21,6 +22,7 @@ import {
   billingModeLabel,
   commercialReleaseInfo,
 } from "@/lib/commercial-release";
+import { noApproverGuidance } from "@/lib/inventory-stock";
 import { formatDateTime, formatInrFromPaise } from "@/lib/format";
 import { isLedgerCursor } from "@/lib/inventory-ledger";
 import {
@@ -64,6 +66,7 @@ export default async function MaterialTransactionPage({
   const session = await requireRole(INVENTORY_ROLES);
   const canRecordOpening = hasRole(session, OPENING_STOCK_ROLES);
   const canOverride = hasRole(session, OVERRIDE_ROLES);
+  const canManageApprovers = hasRole(session, SYSTEM_ADMIN_ROLES);
   const canOpenTicket = hasRole(session, TICKET_APPROVER_ROLES);
   const canOpenCommercial = hasRole(session, APPROVER_ROLES);
   const { id } = await params;
@@ -150,6 +153,12 @@ export default async function MaterialTransactionPage({
 
   const isProposed = item.status === "proposed";
   const isSubmitter = session.userId === item.submitted_by;
+  const noApproverHelp = item.no_approver_available
+    ? noApproverGuidance({
+        canManageUsers: canManageApprovers,
+        isSubmitter,
+      })
+    : null;
   const isWithdrawal = isSelfWithdrawal(item);
   const movementLabel = movementTypeLabel(item.transaction_type, item.quantity);
   const absQuantity = Math.abs(item.quantity);
@@ -252,12 +261,22 @@ export default async function MaterialTransactionPage({
         </div>
       ) : null}
 
-      {isProposed && item.no_approver_available ? (
+      {isProposed && item.no_approver_available && noApproverHelp ? (
         <div className="banner banner-warn" role="status">
           <strong>No other approver available — assign another inventory approver.</strong>{" "}
           The submitter was the only active eligible approver when this
-          movement was proposed. Another inventory approver (or system admin)
-          must be assigned before it can be decided.
+          movement was proposed. {noApproverHelp.detail}
+          {noApproverHelp.actionHref && noApproverHelp.actionLabel ? (
+            <>
+              {" "}
+              <Link
+                className="inline-link"
+                href={noApproverHelp.actionHref}
+              >
+                {noApproverHelp.actionLabel}
+              </Link>
+            </>
+          ) : null}
         </div>
       ) : null}
 
@@ -885,7 +904,7 @@ export default async function MaterialTransactionPage({
           </Panel>
 
           {!isDirectPost ? (
-            <Panel title="Inventory decision">
+            <Panel id="inventory-decision" title="Inventory decision">
               {isProposed ? (
                 <MaterialDecisionForm
                   transactionId={item.id}
