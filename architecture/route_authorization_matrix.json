@@ -1218,6 +1218,19 @@
     },
     {
       "method": "GET",
+      "path": "/v1/reports/options",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "master_data_admin",
+        "system_admin",
+        "inventory_user"
+      ],
+      "scope": "Dashboard report-view roles only; engineer options are scoped (admin/inventory all, reporting_manager self+team, others self); option lists capped at 500 each."
+    },
+    {
+      "method": "GET",
       "path": "/v1/reports/visits",
       "audience": "user",
       "auth": "require_actor",

@@ -314,6 +314,8 @@ export interface VisitReportRow {
 export interface VisitReportPage {
   items: VisitReportRow[];
   next_cursor: string | null;
+  total_count?: number;
+  status_counts?: Record<string, number>;
 }
 
 export interface MaterialReportRow {
@@ -335,9 +337,60 @@ export interface MaterialReportRow {
   approved_at: string | null;
 }
 
+export interface MaterialQuantityTotal {
+  unit: string;
+  transaction_type: string;
+  quantity: number;
+}
+
 export interface MaterialReportPage {
   items: MaterialReportRow[];
   next_cursor: string | null;
+  total_count?: number;
+  quantity_totals?: MaterialQuantityTotal[];
+}
+
+export interface ReportCentreOption {
+  id: string;
+  centre_code: string | null;
+  centre_name: string;
+  district: string | null;
+}
+
+export interface ReportEngineerOption {
+  id: string;
+  name: string;
+  employee_code: string | null;
+}
+
+export interface ReportMaterialOption {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  active: boolean;
+}
+
+export interface ReportModelOption {
+  id: string;
+  product_code: string;
+  name: string;
+  active: boolean;
+}
+
+export interface ReportServiceTypeOption {
+  id: string;
+  code: string;
+  label: string;
+  active: boolean;
+}
+
+export interface ReportFilterOptions {
+  centres: ReportCentreOption[];
+  engineers: ReportEngineerOption[];
+  materials: ReportMaterialOption[];
+  models: ReportModelOption[];
+  service_types: ReportServiceTypeOption[];
 }
 
 export interface Model {

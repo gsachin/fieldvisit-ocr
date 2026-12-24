@@ -1,59 +1,48 @@
 import Link from "next/link";
 
+import { ReportFilters } from "@/components/ReportFilters";
+import { StatusPill } from "@/components/StatusPill";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
-import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
-import { REPORT_VIEW_ROLES, requireRole } from "@/infrastructure/auth";
-import { formatDateTime } from "@/lib/format";
+import {
+  REPORT_VIEW_ROLES,
+  TICKET_APPROVER_ROLES,
+  hasRole,
+  requireRole,
+} from "@/infrastructure/auth";
+import {
+  formatDateTime,
+  statusLabel,
+  utcTimestampTitle,
+} from "@/lib/format";
+import {
+  REPORT_TAB_FIELDS,
+  canonicalDistrict,
+  filtersWithoutDates,
+  formatQuantity,
+  materialUnitSummary,
+  parseReportSearchParams,
+  reportActiveFilterChips,
+  reportApiQuery,
+  reportDatePresets,
+  reportExportHref,
+  reportHref,
+  reportPageSummary,
+  reportScopeStatement,
+  reportTabHref,
+  validateReportFilterOptions,
+  visitStatusSummary,
+} from "@/lib/reports";
 import { movementTypeLabel } from "@/lib/stock-movement";
 import type {
   MaterialReportPage,
-  MaterialReportRow,
+  ReportFilterOptions,
   VisitReportPage,
-  VisitReportRow,
 } from "@/domain/types";
 
-const VISIT_STATUSES = [
-  "draft",
-  "submitted",
-  "pending_approval",
-  "approved",
-  "in_progress",
-  "awaiting_information",
-  "completed",
-  "rejected",
-  "cancelled",
-];
-const TXN_TYPES = [
-  "used",
-  "damaged",
-  "returned",
-  "replaced",
-  "adjustment",
-  "opening",
-  "received",
-  "transfer_out",
-  "transfer_in",
-];
-const TXN_STATUSES = ["proposed", "approved", "rejected"];
-
-const VISIT_COLUMNS = "150px 120px 200px 140px 150px 190px 140px 110px";
-const MATERIAL_COLUMNS = "150px 190px 110px 80px 110px 190px 140px 140px";
-
 export const dynamic = "force-dynamic";
-
-function queryString(
-  params: Record<string, string | undefined>,
-  tab: string,
-  extra: Record<string, string | undefined> = {},
-): string {
-  const query = new URLSearchParams({ tab });
-  for (const [key, value] of Object.entries({ ...params, ...extra })) {
-    if (key !== "tab" && value) query.set(key, value);
-  }
-  return query.toString();
-}
 
 export default async function ReportsPage({
   searchParams,
@@ -62,37 +51,115 @@ export default async function ReportsPage({
 }) {
   const session = await requireRole(REPORT_VIEW_ROLES);
   const params = await searchParams;
-  const tab = params.tab === "materials" ? "materials" : "visits";
-  const filters = {
-    date_from: params.date_from,
-    date_to: params.date_to,
-    district: params.district,
-    status: params.status,
-    transaction_type: params.transaction_type,
-  };
-  const query = queryString({ ...filters, cursor: params.cursor }, tab);
+  const base = parseReportSearchParams(params.tab, params);
+  const tab = base.tab;
+  const canOpenTickets = hasRole(session, TICKET_APPROVER_ROLES);
 
-  let visits: VisitReportPage | null = null;
-  let materials: MaterialReportPage | null = null;
-  let error: string | null = null;
+  let options: ReportFilterOptions | null = null;
   try {
-    if (tab === "materials") {
-      materials = await apiGet<MaterialReportPage>(
-        `/v1/reports/materials?${query}`,
-        session.phone,
-      );
-    } else {
-      visits = await apiGet<VisitReportPage>(
-        `/v1/reports/visits?${query}`,
-        session.phone,
-      );
-    }
-  } catch (err) {
-    error = err instanceof Error ? err.message : "The report could not load.";
+    options = await apiGet<ReportFilterOptions>(
+      "/v1/reports/options",
+      session.phone,
+    );
+  } catch {
+    options = null;
   }
 
-  const count = visits?.items.length ?? materials?.items.length ?? 0;
+  const values: Record<string, string> = { ...base.values };
+  if (options && values.district) {
+    values.district = canonicalDistrict(values.district, options);
+  }
+  const errors: Record<string, string> = { ...base.errors };
+  if (options) {
+    const optionErrors = validateReportFilterOptions(tab, values, options);
+    for (const [key, message] of Object.entries(optionErrors)) {
+      if (!(key in errors)) errors[key] = message;
+    }
+  }
+  const dateRangeError = base.dateRangeError;
+  const hasErrors =
+    Object.keys(errors).length > 0 || Boolean(dateRangeError);
+
+  const validFilters: Record<string, string> = {};
+  if (!hasErrors) {
+    for (const key of REPORT_TAB_FIELDS[tab]) {
+      const value = values[key]?.trim();
+      if (value) validFilters[key] = value;
+    }
+  }
+
+  const activeChips = reportActiveFilterChips(tab, validFilters, options);
+  const presets = reportDatePresets(tab, validFilters);
+  const clearAllHref = reportHref(tab, {});
+  const exportHrefs = hasErrors
+    ? null
+    : {
+        csv: reportExportHref(tab, validFilters, "csv"),
+        json: reportExportHref(tab, validFilters, "json"),
+      };
+
+  let data: VisitReportPage | MaterialReportPage | null = null;
+  let loadError: string | null = null;
+  if (!hasErrors) {
+    try {
+      const query = reportApiQuery(tab, validFilters, {
+        cursor: base.currentCursor,
+      });
+      if (tab === "materials") {
+        data = await apiGet<MaterialReportPage>(
+          `/v1/reports/materials?${query}`,
+          session.phone,
+        );
+      } else {
+        data = await apiGet<VisitReportPage>(
+          `/v1/reports/visits?${query}`,
+          session.phone,
+        );
+      }
+    } catch {
+      loadError =
+        "The report could not load. Check your connection or clear filters and try again.";
+    }
+  }
+
+  const visits = tab === "visits" ? (data as VisitReportPage | null) : null;
+  const materials =
+    tab === "materials" ? (data as MaterialReportPage | null) : null;
+  const items = visits?.items ?? materials?.items ?? [];
   const nextCursor = visits?.next_cursor ?? materials?.next_cursor ?? null;
+  const rawTotal = visits?.total_count ?? materials?.total_count;
+  const totalCount = typeof rawTotal === "number" ? rawTotal : null;
+  const loaded = data !== null && !loadError && !hasErrors;
+  const page = base.page;
+  const trail = base.trail;
+  const pageSummary = loaded
+    ? reportPageSummary(page, items.length, totalCount)
+    : null;
+  const previousHref =
+    trail.length > 0
+      ? reportHref(tab, validFilters, { trail: trail.slice(0, -1) })
+      : null;
+  const nextHref =
+    loaded && nextCursor
+      ? reportHref(tab, validFilters, { trail: [...trail, nextCursor] })
+      : null;
+
+  const hasNonDateFilters = Object.keys(validFilters).some(
+    (key) => key !== "date_from" && key !== "date_to",
+  );
+  const hasDates = Boolean(validFilters.date_from || validFilters.date_to);
+  const widenDatesHref = reportHref(
+    tab,
+    filtersWithoutDates(tab, validFilters),
+  );
+  const retryHref = reportHref(tab, validFilters, { trail });
+
+  const visitTotals = visitStatusSummary(visits?.status_counts);
+  const unitTotals = materialUnitSummary(materials?.quantity_totals);
+
+  const filterKey = `${tab}:${JSON.stringify(values)}:${JSON.stringify(
+    errors,
+  )}:${dateRangeError ?? ""}:${trail.join(",")}:${options ? "1" : "0"}`;
 
   return (
     <>
@@ -100,231 +167,363 @@ export default async function ReportsPage({
         title="Reports"
         subtitle="Visits and material usage for the selected period. Date basis is the ticket/transaction creation date."
         meta={
-          <>
-            <span>{count}</span>
-            <span className="meta-label">rows</span>
-          </>
+          loaded ? (
+            <>
+              <span>{totalCount ?? items.length}</span>
+              <span className="meta-label">rows (all pages)</span>
+            </>
+          ) : undefined
         }
       />
 
-      <div className="queue-toolbar">
-        <div className="filters" aria-label="Report">
-          <Link
-            href={`/reports?${queryString(filters, "visits")}`}
-            aria-current={tab === "visits" ? "page" : undefined}
-          >
-            Visits
-          </Link>
-          <Link
-            href={`/reports?${queryString(filters, "materials")}`}
-            aria-current={tab === "materials" ? "page" : undefined}
-          >
-            Materials
+      <p className="report-scope-note" role="note">
+        {reportScopeStatement(session.roles)} Dates filter by UTC calendar day;
+        timestamps are shown in IST.
+      </p>
+
+      <nav className="filters report-tabs" aria-label="Report tabs">
+        <Link
+          href={reportTabHref("visits", values)}
+          aria-current={tab === "visits" ? "page" : undefined}
+        >
+          Visits
+        </Link>
+        <Link
+          href={reportTabHref("materials", values)}
+          aria-current={tab === "materials" ? "page" : undefined}
+        >
+          Materials
+        </Link>
+      </nav>
+
+      {hasErrors ? (
+        <div
+          id="report-validation-summary"
+          className="banner banner-error report-validation"
+          role="alert"
+        >
+          Some filters are not valid. Fix the highlighted fields or clear all
+          filters.{" "}
+          <Link className="inline-link" href={clearAllHref}>
+            Clear all filters
           </Link>
         </div>
-      </div>
+      ) : null}
 
-      <Panel title="Filters">
-        <form className="decision-form" action="/reports" method="get">
-          <input type="hidden" name="tab" value={tab} />
-          <div className="field">
-            <label htmlFor="date_from">From</label>
-            <input
-              id="date_from"
-              name="date_from"
-              type="date"
-              defaultValue={filters.date_from ?? ""}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="date_to">To</label>
-            <input
-              id="date_to"
-              name="date_to"
-              type="date"
-              defaultValue={filters.date_to ?? ""}
-            />
-          </div>
-          {tab === "visits" ? (
-            <>
-              <div className="field">
-                <label htmlFor="district">District</label>
-                <input
-                  id="district"
-                  name="district"
-                  maxLength={120}
-                  defaultValue={filters.district ?? ""}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="status">Status</label>
-                <select id="status" name="status" defaultValue={filters.status ?? ""}>
-                  <option value="">Any status</option>
-                  {VISIT_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {status.replaceAll("_", " ")}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="field">
-                <label htmlFor="transaction_type">Transaction</label>
-                <select
-                  id="transaction_type"
-                  name="transaction_type"
-                  defaultValue={filters.transaction_type ?? ""}
-                >
-                  <option value="">Any type</option>
-                  {TXN_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {movementTypeLabel(type, 1)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="status">Status</label>
-                <select id="status" name="status" defaultValue={filters.status ?? ""}>
-                  <option value="">Any status</option>
-                  {TXN_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {status}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
-          <div className="decision-actions">
-            <button type="submit" className="btn btn-primary">
-              Apply filters
-            </button>
-          </div>
-        </form>
+      <Panel title="Filters" className="report-filter-panel">
+        <ReportFilters
+          key={filterKey}
+          tab={tab}
+          initialValues={values}
+          options={options}
+          fieldErrors={errors}
+          dateRangeError={dateRangeError}
+          activeChips={activeChips}
+          presets={presets}
+          clearAllHref={clearAllHref}
+          exportHrefs={exportHrefs}
+        />
       </Panel>
 
-      <div className="decision-actions">
-        <Link
-          className="btn"
-          href={`/api/exports/${tab}?${queryString(filters, tab)}&format=csv`}
-        >
-          Download CSV
-        </Link>
-        <Link
-          className="btn"
-          href={`/api/exports/${tab}?${queryString(filters, tab)}&format=json`}
-        >
-          JSON preview
-        </Link>
-      </div>
-
-      {error ? (
+      {loadError ? (
         <div className="banner banner-error" role="alert">
-          {error}
-        </div>
-      ) : null}
-
-      {!error && count === 0 ? (
-        <div className="banner" role="status">
-          No rows match these filters.
-        </div>
-      ) : null}
-
-      {visits && visits.items.length > 0 ? (
-        <div className="table">
-          <div
-            className="table-head"
-            style={{ gridTemplateColumns: VISIT_COLUMNS }}
-          >
-            <span>Ticket</span>
-            <span>Status</span>
-            <span>Centre</span>
-            <span>Engineer</span>
-            <span>Service</span>
-            <span>Equipment</span>
-            <span>Created</span>
-            <span>Verification</span>
-          </div>
-          {visits.items.map((row: VisitReportRow) => (
-            <div
-              key={row.ticket_id}
-              className="table-row"
-              style={{ gridTemplateColumns: VISIT_COLUMNS }}
-            >
-              <span className="table-title">{row.ticket_code}</span>
-              <span>
-                <StatusPill status={row.status} />
-              </span>
-              <span>
-                {row.centre_name ?? "—"}
-                {row.district ? ` · ${row.district}` : ""}
-              </span>
-              <span>{row.engineer_name ?? "—"}</span>
-              <span>{row.service_type ?? "—"}</span>
-              <span>
-                {row.model_name ?? row.equipment_serial ?? "—"}
-                {row.equipment_serial && row.model_name
-                  ? ` · ${row.equipment_serial}`
-                  : ""}
-              </span>
-              <span>{formatDateTime(row.created_at)}</span>
-              <span>{row.verification.replaceAll("_", " ")}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {materials && materials.items.length > 0 ? (
-        <div className="table">
-          <div
-            className="table-head"
-            style={{ gridTemplateColumns: MATERIAL_COLUMNS }}
-          >
-            <span>Ticket</span>
-            <span>Material</span>
-            <span>Type</span>
-            <span>Qty</span>
-            <span>Status</span>
-            <span>Centre</span>
-            <span>Engineer</span>
-            <span>Created</span>
-          </div>
-          {materials.items.map((row: MaterialReportRow) => (
-            <div
-              key={row.transaction_id}
-              className="table-row"
-              style={{ gridTemplateColumns: MATERIAL_COLUMNS }}
-            >
-              <span className="table-title">{row.ticket_code ?? "—"}</span>
-              <span>
-                {row.material_name} · {row.material_code}
-              </span>
-              <span>{movementTypeLabel(row.transaction_type, row.quantity)}</span>
-              <span>
-                {row.quantity} {row.unit}
-              </span>
-              <span>
-                <StatusPill status={row.status} />
-              </span>
-              <span>{row.centre_name ?? "—"}</span>
-              <span>{row.engineer_name ?? "—"}</span>
-              <span>{formatDateTime(row.created_at)}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {nextCursor ? (
-        <div className="decision-actions">
-          <Link
-            className="btn"
-            href={`/reports?${queryString(filters, tab, { cursor: nextCursor })}`}
-          >
-            Next page
+          {loadError}{" "}
+          <Link className="inline-link" href={retryHref}>
+            Try again
+          </Link>{" "}
+          <Link className="inline-link" href={clearAllHref}>
+            Clear filters
           </Link>
+        </div>
+      ) : null}
+
+      {loaded && visits && (totalCount ?? items.length) > 0 ? (
+        <section className="report-summary" aria-label="Visit totals by status">
+          <div className="report-summary-head">
+            <h2 className="report-summary-title">Totals by status</h2>
+            <span className="muted">
+              {totalCount ?? items.length}{" "}
+              {(totalCount ?? items.length) === 1 ? "visit" : "visits"}{" "}
+              matching the filters and your scope
+            </span>
+          </div>
+          <div className="report-total-cards">
+            {visitTotals.map((item) => (
+              <div key={item.status} className="report-total-card">
+                <StatusPill status={item.status} label={item.label} />
+                <strong className="report-total-value">{item.count}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {loaded && materials && unitTotals.length > 0 ? (
+        <section
+          className="report-summary"
+          aria-label="Material quantity totals by unit"
+        >
+          <div className="report-summary-head">
+            <h2 className="report-summary-title">Quantity totals by unit</h2>
+            <span className="muted">
+              {totalCount ?? items.length}{" "}
+              {(totalCount ?? items.length) === 1
+                ? "transaction"
+                : "transactions"}{" "}
+              matching the filters; quantities are grouped by unit and never
+              added across units
+            </span>
+          </div>
+          <div className="report-total-cards">
+            {unitTotals.map((group) => (
+              <div key={group.unit} className="report-total-card">
+                <span className="report-total-unit">{group.unit}</span>
+                <strong className="report-total-value">
+                  {formatQuantity(group.total)} {group.unit}
+                </strong>
+                <ul className="report-total-breakdown">
+                  {group.rows.map((row) => (
+                    <li key={row.transactionType}>
+                      <span>{row.label}</span>
+                      <span>
+                        {formatQuantity(row.quantity)} {group.unit}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {loaded && items.length === 0 ? (
+        <div className="queue">
+          {totalCount !== null && totalCount > 0 ? (
+            <EmptyState
+              title="No rows on this page"
+              body="This page is beyond the current results. Return to the previous page or clear filters."
+              action={
+                previousHref ? (
+                  <Link className="btn" href={previousHref}>
+                    Previous page
+                  </Link>
+                ) : (
+                  <Link className="btn" href={clearAllHref}>
+                    Clear all filters
+                  </Link>
+                )
+              }
+            />
+          ) : hasNonDateFilters ? (
+            <EmptyState
+              title="No rows match these filters."
+              body="Try removing a filter or widening the date range."
+              action={
+                <div className="decision-actions">
+                  {hasDates ? (
+                    <Link className="btn" href={widenDatesHref}>
+                      Widen dates (all time)
+                    </Link>
+                  ) : null}
+                  <Link className="btn" href={clearAllHref}>
+                    Clear all filters
+                  </Link>
+                </div>
+              }
+            />
+          ) : hasDates ? (
+            <EmptyState
+              title="No report data in this period."
+              body="Nothing was recorded in the selected date range for your scope."
+              action={
+                <Link className="btn" href={clearAllHref}>
+                  Show all time
+                </Link>
+              }
+            />
+          ) : (
+            <EmptyState
+              title="No report data yet"
+              body={
+                tab === "materials"
+                  ? "Material transactions appear here once engineers record material usage."
+                  : "Visits appear here once tickets are created."
+              }
+            />
+          )}
+        </div>
+      ) : null}
+
+      {loaded && items.length > 0 && tab === "visits" && visits ? (
+        <div className="report-table-block">
+          <p className="field-hint report-table-hint">
+            Scroll sideways inside the table to see every column.
+          </p>
+          <div
+            className="report-table-wrap"
+            tabIndex={0}
+            role="region"
+            aria-label="Visits report table, horizontally scrollable"
+          >
+            <table className="report-table report-table-visits">
+              <caption className="sr-only">
+                Visit report rows matching the selected filters
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Ticket</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Centre</th>
+                  <th scope="col">Engineer</th>
+                  <th scope="col">Service</th>
+                  <th scope="col">Equipment</th>
+                  <th scope="col">Created</th>
+                  <th scope="col">Verification</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visits.items.map((row) => (
+                  <tr key={row.ticket_id}>
+                    <td data-label="Ticket" className="report-primary-cell">
+                      {canOpenTickets ? (
+                        <Link
+                          className="inline-link table-title"
+                          href={`/tickets/${row.ticket_id}`}
+                        >
+                          {row.ticket_code}
+                        </Link>
+                      ) : (
+                        <span className="table-title">{row.ticket_code}</span>
+                      )}
+                    </td>
+                    <td data-label="Status">
+                      <StatusPill status={row.status} />
+                    </td>
+                    <td data-label="Centre">
+                      {row.centre_name ?? "—"}
+                      {row.district ? ` · ${row.district}` : ""}
+                    </td>
+                    <td data-label="Engineer">{row.engineer_name ?? "—"}</td>
+                    <td data-label="Service">{row.service_type ?? "—"}</td>
+                    <td data-label="Equipment">
+                      {row.model_name ?? row.equipment_serial ?? "—"}
+                      {row.equipment_serial && row.model_name
+                        ? ` · ${row.equipment_serial}`
+                        : ""}
+                    </td>
+                    <td data-label="Created">
+                      <time
+                        dateTime={row.created_at}
+                        title={utcTimestampTitle(row.created_at)}
+                      >
+                        {formatDateTime(row.created_at)}
+                      </time>
+                    </td>
+                    <td data-label="Verification">
+                      {statusLabel(row.verification)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+
+      {loaded && items.length > 0 && tab === "materials" && materials ? (
+        <div className="report-table-block">
+          <p className="field-hint report-table-hint">
+            Scroll sideways inside the table to see every column.
+          </p>
+          <div
+            className="report-table-wrap"
+            tabIndex={0}
+            role="region"
+            aria-label="Materials report table, horizontally scrollable"
+          >
+            <table className="report-table report-table-materials">
+              <caption className="sr-only">
+                Material usage report rows matching the selected filters
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Ticket</th>
+                  <th scope="col">Material</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Qty</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Centre</th>
+                  <th scope="col">Recorded by</th>
+                  <th scope="col">Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {materials.items.map((row) => (
+                  <tr key={row.transaction_id}>
+                    <td data-label="Ticket" className="report-primary-cell">
+                      {row.ticket_code ? (
+                        canOpenTickets && row.ticket_id ? (
+                          <Link
+                            className="inline-link table-title"
+                            href={`/tickets/${row.ticket_id}`}
+                          >
+                            {row.ticket_code}
+                          </Link>
+                        ) : (
+                          <span className="table-title">{row.ticket_code}</span>
+                        )
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td data-label="Material">
+                      {row.material_name} · {row.material_code}
+                    </td>
+                    <td data-label="Type">
+                      {movementTypeLabel(row.transaction_type, row.quantity)}
+                    </td>
+                    <td data-label="Qty">
+                      {formatQuantity(row.quantity)} {row.unit}
+                    </td>
+                    <td data-label="Status">
+                      <StatusPill status={row.status} />
+                    </td>
+                    <td data-label="Centre">{row.centre_name ?? "—"}</td>
+                    <td data-label="Recorded by">
+                      {row.engineer_name ?? "—"}
+                    </td>
+                    <td data-label="Created">
+                      <time
+                        dateTime={row.created_at}
+                        title={utcTimestampTitle(row.created_at)}
+                      >
+                        {formatDateTime(row.created_at)}
+                      </time>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+
+      {loaded && (items.length > 0 || page > 1) ? (
+        <div className="ledger-pager report-pager">
+          <span className="muted">{pageSummary}</span>
+          <div className="decision-actions">
+            {previousHref ? (
+              <Link className="btn" href={previousHref}>
+                ← Previous page
+              </Link>
+            ) : null}
+            {nextHref ? (
+              <Link className="btn" href={nextHref}>
+                Next page →
+              </Link>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </>

@@ -34,6 +34,17 @@ def _filename(kind: str, date_from: date | None, date_to: date | None) -> str:
     return f"{kind}-{start}-{end}.csv"
 
 
+def _export_headers(row_count: int, truncated: bool) -> dict[str, str]:
+    """RM-084: expose cap/truncation metadata on both CSV and JSON exports."""
+    return {
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Export-Row-Count": str(row_count),
+        "X-Export-Row-Cap": str(reports.EXPORT_ROW_LIMIT),
+        "X-Export-Truncated": "true" if truncated else "false",
+    }
+
+
 @router.get("/visits", response_class=Response, responses=_EXPORT_RESPONSES)
 def export_visits(
     request: Request,
@@ -51,7 +62,7 @@ def export_visits(
     format: Literal["csv", "json"] = Query(default="csv"),
 ):
     actor, _roles, is_admin, is_approver, team_user_ids = report_scope(auth, db)
-    items, csv_text = reports.export_visits(
+    items, csv_text, truncated = reports.export_visits(
         db,
         date_from=date_from,
         date_to=date_to,
@@ -68,10 +79,7 @@ def export_visits(
         team_user_ids=team_user_ids,
         request_id=getattr(request.state, "request_id", None),
     )
-    secure_headers = {
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-    }
+    secure_headers = _export_headers(len(items), truncated)
     if format == "json":
         return JSONResponse(
             jsonable_encoder(
@@ -79,6 +87,7 @@ def export_visits(
                     "items": items,
                     "row_count": len(items),
                     "row_cap": reports.EXPORT_ROW_LIMIT,
+                    "truncated": truncated,
                 }
             ),
             headers=secure_headers,
@@ -109,7 +118,7 @@ def export_materials(
 ):
     actor, roles, is_admin, is_approver, team_user_ids = report_scope(auth, db)
     can_see_all = is_admin or RoleCode.INVENTORY_USER.value in roles
-    items, csv_text = reports.export_materials(
+    items, csv_text, truncated = reports.export_materials(
         db,
         date_from=date_from,
         date_to=date_to,
@@ -124,10 +133,7 @@ def export_materials(
         team_user_ids=team_user_ids,
         request_id=getattr(request.state, "request_id", None),
     )
-    secure_headers = {
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-    }
+    secure_headers = _export_headers(len(items), truncated)
     if format == "json":
         return JSONResponse(
             jsonable_encoder(
@@ -135,6 +141,7 @@ def export_materials(
                     "items": items,
                     "row_count": len(items),
                     "row_cap": reports.EXPORT_ROW_LIMIT,
+                    "truncated": truncated,
                 }
             ),
             headers=secure_headers,

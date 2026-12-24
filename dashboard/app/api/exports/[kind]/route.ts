@@ -58,13 +58,23 @@ export async function GET(
       `/v1/exports/${kind}?${query.toString()}`,
       session.phone,
     );
+    const headers: Record<string, string> = {
+      "Content-Type": upstream.headers.get("content-type") ?? "text/csv",
+      "Content-Disposition":
+        upstream.headers.get("content-disposition") ?? "attachment",
+    };
+    // RM-084: surface cap/truncation metadata to callers of CSV and JSON exports.
+    for (const name of [
+      "x-export-truncated",
+      "x-export-row-cap",
+      "x-export-row-count",
+    ]) {
+      const value = upstream.headers.get(name);
+      if (value) headers[name] = value;
+    }
     return new Response(upstream.body, {
       status: 200,
-      headers: privateFileHeaders({
-        "Content-Type": upstream.headers.get("content-type") ?? "text/csv",
-        "Content-Disposition":
-          upstream.headers.get("content-disposition") ?? "attachment",
-      }),
+      headers: privateFileHeaders(headers),
     });
   } catch (error) {
     if (error instanceof ApiError) {

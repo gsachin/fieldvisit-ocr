@@ -25,7 +25,7 @@ info:
   - Billing remains out of committed scope under ADR-014.
   x-anita-planned-surface:
   - /v1/catalogue/*
-  x-anita-source-sha256: 3c062f06c5be9abebc9056cc1a4a0352290b568c7989f016e776cd09a17bf41e
+  x-anita-source-sha256: 59bf46f090a6178a3f09af4323010c8e1052627710c95d17a735b48cc76e9938
 paths:
   /v1/exports/materials:
     get:
@@ -337,6 +337,20 @@ paths:
       summary: Material Report
       tags:
       - reports
+  /v1/reports/options:
+    get:
+      description: 'G13/RM-081: scoped centre/engineer/material/model/service options.'
+      operationId: report_filter_options_v1_reports_options_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportFilterOptions'
+          description: Successful Response
+      summary: Report Filter Options
+      tags:
+      - reports
   /v1/reports/visits:
     get:
       operationId: visit_report_v1_reports_visits_get
@@ -466,6 +480,23 @@ components:
           type: array
       title: HTTPValidationError
       type: object
+    MaterialQuantityTotal:
+      properties:
+        quantity:
+          title: Quantity
+          type: number
+        transaction_type:
+          title: Transaction Type
+          type: string
+        unit:
+          title: Unit
+          type: string
+      required:
+      - unit
+      - transaction_type
+      - quantity
+      title: MaterialQuantityTotal
+      type: object
     MaterialReportPage:
       properties:
         items:
@@ -478,6 +509,15 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        quantity_totals:
+          items:
+            $ref: '#/components/schemas/MaterialQuantityTotal'
+          title: Quantity Totals
+          type: array
+        total_count:
+          default: 0
+          title: Total Count
+          type: integer
       title: MaterialReportPage
       type: object
     MaterialReportRow:
@@ -562,6 +602,148 @@ components:
       - created_at
       title: MaterialReportRow
       type: object
+    ReportCentreOption:
+      properties:
+        centre_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Centre Code
+        centre_name:
+          title: Centre Name
+          type: string
+        district:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: District
+        id:
+          format: uuid
+          title: Id
+          type: string
+      required:
+      - id
+      - centre_name
+      title: ReportCentreOption
+      type: object
+    ReportEngineerOption:
+      properties:
+        employee_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Employee Code
+        id:
+          format: uuid
+          title: Id
+          type: string
+        name:
+          title: Name
+          type: string
+      required:
+      - id
+      - name
+      title: ReportEngineerOption
+      type: object
+    ReportFilterOptions:
+      properties:
+        centres:
+          items:
+            $ref: '#/components/schemas/ReportCentreOption'
+          title: Centres
+          type: array
+        engineers:
+          items:
+            $ref: '#/components/schemas/ReportEngineerOption'
+          title: Engineers
+          type: array
+        materials:
+          items:
+            $ref: '#/components/schemas/ReportMaterialOption'
+          title: Materials
+          type: array
+        models:
+          items:
+            $ref: '#/components/schemas/ReportModelOption'
+          title: Models
+          type: array
+        service_types:
+          items:
+            $ref: '#/components/schemas/ReportServiceTypeOption'
+          title: Service Types
+          type: array
+      title: ReportFilterOptions
+      type: object
+    ReportMaterialOption:
+      properties:
+        active:
+          default: true
+          title: Active
+          type: boolean
+        code:
+          title: Code
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        name:
+          title: Name
+          type: string
+        unit:
+          title: Unit
+          type: string
+      required:
+      - id
+      - code
+      - name
+      - unit
+      title: ReportMaterialOption
+      type: object
+    ReportModelOption:
+      properties:
+        active:
+          default: true
+          title: Active
+          type: boolean
+        id:
+          format: uuid
+          title: Id
+          type: string
+        name:
+          title: Name
+          type: string
+        product_code:
+          title: Product Code
+          type: string
+      required:
+      - id
+      - product_code
+      - name
+      title: ReportModelOption
+      type: object
+    ReportServiceTypeOption:
+      properties:
+        active:
+          default: true
+          title: Active
+          type: boolean
+        code:
+          title: Code
+          type: string
+        id:
+          format: uuid
+          title: Id
+          type: string
+        label:
+          title: Label
+          type: string
+      required:
+      - id
+      - code
+      - label
+      title: ReportServiceTypeOption
+      type: object
     ValidationError:
       properties:
         ctx:
@@ -600,6 +782,15 @@ components:
           - type: string
           - type: 'null'
           title: Next Cursor
+        status_counts:
+          additionalProperties:
+            type: integer
+          title: Status Counts
+          type: object
+        total_count:
+          default: 0
+          title: Total Count
+          type: integer
       title: VisitReportPage
       type: object
     VisitReportRow:

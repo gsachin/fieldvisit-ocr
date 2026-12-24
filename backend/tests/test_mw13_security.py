@@ -149,6 +149,7 @@ def test_user_routes_fail_closed_without_an_actor(client, approved_centre) -> No
         f"/v1/change-requests/{missing}",
         "/v1/reports/visits",
         "/v1/reports/materials",
+        "/v1/reports/options",
         "/v1/exports/visits",
         "/v1/exports/materials",
         "/v1/commercial/register",

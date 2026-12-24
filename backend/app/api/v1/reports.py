@@ -6,8 +6,12 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.api.deps import ClientAuth, require_actor
-from app.api_schemas.reports import MaterialReportPage, VisitReportPage
+from app.api.deps import ClientAuth, require_actor, require_roles
+from app.api_schemas.reports import (
+    MaterialReportPage,
+    ReportFilterOptions,
+    VisitReportPage,
+)
 from app.db.models.enums import RoleCode
 from app.db.session import get_db
 from app.services import identity, reports
@@ -18,6 +22,20 @@ _ADMIN_ROLES = {
     RoleCode.SYSTEM_ADMIN.value,
     RoleCode.MASTER_DATA_ADMIN.value,
 }
+
+# Mirrors dashboard REPORT_VIEW_ROLES. Used for the new filter-options route;
+# the existing report/export read routes remain actor-scoped pending the
+# RM-072/RM-077 policy decision (documented, regression-tested).
+REPORT_VIEW_ROLES = {
+    RoleCode.REPORTING_MANAGER.value,
+    RoleCode.MASTER_DATA_ADMIN.value,
+    RoleCode.SYSTEM_ADMIN.value,
+    RoleCode.INVENTORY_USER.value,
+}
+require_report_viewer = require_roles(
+    REPORT_VIEW_ROLES,
+    "This action requires a report-viewing role.",
+)
 
 
 def report_scope(auth: ClientAuth, db: Session):
@@ -55,7 +73,7 @@ def visit_report(
     cursor: str | None = Query(default=None),
 ):
     actor, _roles, is_admin, is_approver, team_user_ids = report_scope(auth, db)
-    items, next_cursor = reports.visit_report(
+    items, next_cursor, total_count, status_counts = reports.visit_report(
         db,
         date_from=date_from,
         date_to=date_to,
@@ -74,7 +92,12 @@ def visit_report(
         team_user_ids=team_user_ids,
         request_id=getattr(request.state, "request_id", None),
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "total_count": total_count,
+        "status_counts": status_counts,
+    }
 
 
 @router.get("/materials", response_model=MaterialReportPage)
@@ -94,7 +117,7 @@ def material_report(
 ):
     actor, roles, is_admin, is_approver, team_user_ids = report_scope(auth, db)
     can_see_all = is_admin or RoleCode.INVENTORY_USER.value in roles
-    items, next_cursor = reports.material_report(
+    items, next_cursor, total_count, quantity_totals = reports.material_report(
         db,
         date_from=date_from,
         date_to=date_to,
@@ -111,4 +134,26 @@ def material_report(
         team_user_ids=team_user_ids,
         request_id=getattr(request.state, "request_id", None),
     )
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "total_count": total_count,
+        "quantity_totals": quantity_totals,
+    }
+
+
+@router.get("/options", response_model=ReportFilterOptions)
+def report_filter_options(
+    auth: ClientAuth = Depends(require_report_viewer),
+    db: Session = Depends(get_db),
+):
+    """G13/RM-081: scoped centre/engineer/material/model/service options."""
+    actor, roles, is_admin, is_approver, team_user_ids = report_scope(auth, db)
+    return reports.filter_options(
+        db,
+        actor=actor,
+        roles=roles,
+        is_admin=is_admin,
+        is_approver=is_approver,
+        team_user_ids=team_user_ids,
+    )

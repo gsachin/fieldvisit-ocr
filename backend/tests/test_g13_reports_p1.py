@@ -1,0 +1,421 @@
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import select
+
+from app.db.models import Ticket, User
+from app.db.models.enums import ApprovalState, TicketStatus
+from app.services import reports
+from tests.conftest import ADMIN_PHONE, FIELD_PHONE
+from tests.step5_support import (
+    add_material,
+    create_material,
+    in_progress_ticket,
+    service_type,
+)
+
+MANAGER_PHONE = "+919800000011"
+INVENTORY_PHONE = "+919800000022"
+WEBSITE_PHONE = "+919800000099"
+
+
+def _user_id(client, headers, phone: str) -> str:
+    response = client.get("/v1/users", params={"limit": 200}, headers=headers)
+    assert response.status_code == 200, response.text
+    return next(user["id"] for user in response.json() if user["phone"] == phone)
+
+
+def _visit_report(client, headers, **params):
+    response = client.get("/v1/reports/visits", params=params, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _material_report(client, headers, **params):
+    response = client.get("/v1/reports/materials", params=params, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_reversed_dates_are_rejected_with_field_errors(
+    client, headers, approved_centre
+):
+    params = {"date_from": "2026-12-10", "date_to": "2026-12-01"}
+    for path in (
+        "/v1/reports/visits",
+        "/v1/reports/materials",
+        "/v1/exports/visits",
+        "/v1/exports/materials",
+    ):
+        response = client.get(path, params=params, headers=headers)
+        assert response.status_code == 422, (path, response.text)
+        body = response.json()
+        assert body["code"] == "VALIDATION_FAILED"
+        assert {field["field"] for field in body["fields"]} == {
+            "date_from",
+            "date_to",
+        }
+        assert all(
+            "on or before" in field["message"] for field in body["fields"]
+        )
+
+    same_day = {"date_from": "2026-12-10", "date_to": "2026-12-10"}
+    assert (
+        client.get("/v1/reports/visits", params=same_day, headers=headers).status_code
+        == 200
+    )
+    assert (
+        client.get("/v1/exports/visits", params=same_day, headers=headers).status_code
+        == 200
+    )
+
+
+def test_visit_report_totals_status_counts_and_scoping(
+    client, headers, approved_centre, mobile_headers
+):
+    first = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="g13-visit-1"
+    )
+    in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="g13-visit-2"
+    )
+    bd = service_type(client, headers, "business_development")
+    factory = client.app.state.session_factory
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.phone == ADMIN_PHONE))
+        assert admin is not None
+        db.add(
+            Ticket(
+                code="TKT-G13-FOREIGN",
+                centre_id=uuid.UUID(approved_centre["id"]),
+                visitor_user_id=admin.id,
+                service_type_id=uuid.UUID(bd["id"]),
+                status=TicketStatus.DRAFT,
+                approval_state=ApprovalState.NOT_REQUIRED,
+            )
+        )
+        db.commit()
+
+    first_page = _visit_report(client, headers, limit=1)
+    assert len(first_page["items"]) == 1
+    assert first_page["next_cursor"]
+    assert first_page["total_count"] == 3
+    assert first_page["status_counts"] == {"draft": 1, "in_progress": 2}
+
+    second_page = _visit_report(
+        client, headers, limit=1, cursor=first_page["next_cursor"]
+    )
+    assert second_page["total_count"] == 3
+    assert second_page["status_counts"] == {"draft": 1, "in_progress": 2}
+
+    only_completed = _visit_report(client, headers, status="completed")
+    assert only_completed["items"] == []
+    assert only_completed["total_count"] == 0
+    assert only_completed["status_counts"] == {}
+
+    only_in_progress = _visit_report(client, headers, status="in_progress")
+    assert only_in_progress["total_count"] == 2
+    assert only_in_progress["status_counts"] == {"in_progress": 2}
+
+    mobile = _visit_report(client, mobile_headers)
+    assert mobile["total_count"] == 2
+    assert mobile["status_counts"] == {"in_progress": 2}
+    assert {row["ticket_code"] for row in mobile["items"]} == {
+        row["ticket_code"] for row in _visit_report(client, headers)["items"]
+    } - {"TKT-G13-FOREIGN"}
+    assert first["visitor_user_id"]
+
+
+def test_material_report_totals_group_by_unit_and_never_sum_units(
+    client, headers, approved_centre, mobile_headers
+):
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="g13-mat"
+    )
+    pcs = create_material(
+        client,
+        headers,
+        code="G13-PCS",
+        name="G13 pcs part",
+        unit="pcs",
+        key="g13-mat-pcs",
+    )
+    box = create_material(
+        client,
+        headers,
+        code="G13-BOX",
+        name="G13 boxed part",
+        unit="box",
+        key="g13-mat-box",
+    )
+    for material_id, qty, key in (
+        (pcs["id"], 1, "g13-add-pcs"),
+        (box["id"], 2.5, "g13-add-box"),
+    ):
+        added = add_material(
+            client,
+            mobile_headers,
+            ticket["id"],
+            material_id,
+            quantity=qty,
+            key=key,
+        )
+        assert added.status_code == 201, added.text
+
+    body = _material_report(client, headers)
+    assert body["total_count"] == 2
+    totals = {
+        (row["unit"], row["transaction_type"]): row["quantity"]
+        for row in body["quantity_totals"]
+    }
+    assert totals == {("pcs", "used"): 1.0, ("box", "used"): 2.5}
+    assert all(row["unit"] for row in body["quantity_totals"])
+
+    page = _material_report(client, headers, limit=1)
+    assert len(page["items"]) == 1
+    assert page["next_cursor"]
+    assert page["total_count"] == 2
+    assert page["quantity_totals"] == body["quantity_totals"]
+
+    filtered = _material_report(
+        client, headers, material_id=pcs["id"], status="proposed"
+    )
+    assert filtered["total_count"] == 1
+    assert filtered["quantity_totals"] == [
+        {"unit": "pcs", "transaction_type": "used", "quantity": 1.0}
+    ]
+
+    mobile = _material_report(client, mobile_headers)
+    assert mobile["total_count"] == 2
+
+
+def test_report_filter_options_are_role_gated_and_scoped(
+    client,
+    headers,
+    approved_centre,
+    register_user,
+    grant_role,
+):
+    material = create_material(
+        client,
+        headers,
+        code="G13-OPT",
+        name="G13 option part",
+        unit="pcs",
+        key="g13-opt-material",
+    )
+
+    admin_options = client.get("/v1/reports/options", headers=headers)
+    assert admin_options.status_code == 200, admin_options.text
+    options = admin_options.json()
+    assert approved_centre["id"] in {row["id"] for row in options["centres"]}
+    assert material["id"] in {row["id"] for row in options["materials"]}
+    assert options["service_types"]
+    assert options["engineers"]
+
+    field_headers = {**headers, "X-Actor-Phone": FIELD_PHONE}
+    denied_field = client.get("/v1/reports/options", headers=field_headers)
+    assert denied_field.status_code == 403, denied_field.text
+
+    register_user(phone=WEBSITE_PHONE, name="Website Admin", key="g13-website")
+    grant_role(WEBSITE_PHONE, "website_admin")
+    denied_website = client.get(
+        "/v1/reports/options", headers={**headers, "X-Actor-Phone": WEBSITE_PHONE}
+    )
+    assert denied_website.status_code == 403, denied_website.text
+
+    register_user(phone=MANAGER_PHONE, name="Team Manager", key="g13-manager")
+    grant_role(MANAGER_PHONE, "reporting_manager")
+    manager_id = _user_id(client, headers, MANAGER_PHONE)
+    field_id = _user_id(client, headers, FIELD_PHONE)
+    admin_id = _user_id(client, headers, ADMIN_PHONE)
+    team = client.post(
+        "/v1/teams",
+        json={"name": "G13 Pune Team", "manager_user_id": manager_id},
+        headers={**headers, "Idempotency-Key": "g13-team"},
+    )
+    assert team.status_code == 201, team.text
+    assignment = client.patch(
+        f"/v1/users/{field_id}",
+        json={"team_id": team.json()["id"]},
+        headers=headers,
+    )
+    assert assignment.status_code == 200, assignment.text
+
+    manager_options = client.get(
+        "/v1/reports/options", headers={**headers, "X-Actor-Phone": MANAGER_PHONE}
+    )
+    assert manager_options.status_code == 200, manager_options.text
+    manager_engineer_ids = {
+        row["id"] for row in manager_options.json()["engineers"]
+    }
+    assert manager_id in manager_engineer_ids
+    assert field_id in manager_engineer_ids
+    assert admin_id not in manager_engineer_ids
+
+    register_user(phone=INVENTORY_PHONE, name="Inventory User", key="g13-inventory")
+    grant_role(INVENTORY_PHONE, "inventory_user")
+    inventory_options = client.get(
+        "/v1/reports/options",
+        headers={**headers, "X-Actor-Phone": INVENTORY_PHONE},
+    )
+    assert inventory_options.status_code == 200, inventory_options.text
+    assert admin_id in {row["id"] for row in inventory_options.json()["engineers"]}
+
+
+def test_report_endpoints_allow_all_dashboard_report_roles(
+    client, headers, approved_centre, register_user, grant_role
+):
+    register_user(phone=MANAGER_PHONE, name="Role Manager", key="g13-role-mgr")
+    grant_role(MANAGER_PHONE, "reporting_manager")
+    register_user(phone=INVENTORY_PHONE, name="Role Inventory", key="g13-role-inv")
+    grant_role(INVENTORY_PHONE, "inventory_user")
+
+    role_headers = [
+        headers,  # master_data_admin + system_admin
+        {**headers, "X-Actor-Phone": MANAGER_PHONE},
+        {**headers, "X-Actor-Phone": INVENTORY_PHONE},
+    ]
+    for role_header in role_headers:
+        for path in (
+            "/v1/reports/visits",
+            "/v1/reports/materials",
+            "/v1/exports/visits?format=json",
+            "/v1/exports/materials?format=json",
+            "/v1/reports/options",
+        ):
+            response = client.get(path, headers=role_header)
+            assert response.status_code == 200, (path, role_header, response.text)
+
+
+def test_exports_expose_cap_and_truncation_metadata(
+    client, headers, approved_centre, mobile_headers, monkeypatch
+):
+    in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="g13-cap-1"
+    )
+    in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="g13-cap-2"
+    )
+
+    monkeypatch.setattr(reports, "EXPORT_ROW_LIMIT", 1)
+    json_export = client.get(
+        "/v1/exports/visits", params={"format": "json"}, headers=headers
+    )
+    assert json_export.status_code == 200, json_export.text
+    body = json_export.json()
+    assert body["row_count"] == 1
+    assert body["row_cap"] == 1
+    assert body["truncated"] is True
+    assert json_export.headers["x-export-truncated"] == "true"
+    assert json_export.headers["x-export-row-cap"] == "1"
+    assert json_export.headers["x-export-row-count"] == "1"
+
+    csv_export = client.get("/v1/exports/visits", headers=headers)
+    assert csv_export.status_code == 200
+    assert csv_export.headers["x-export-truncated"] == "true"
+    assert csv_export.headers["x-export-row-cap"] == "1"
+    assert len(csv_export.text.strip().splitlines()) == 2
+
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="g13-cap-mat"
+    )
+    material = create_material(
+        client,
+        headers,
+        code="G13-CAP",
+        name="G13 cap part",
+        unit="pcs",
+        key="g13-cap-material",
+    )
+    added = add_material(
+        client, mobile_headers, ticket["id"], material["id"], key="g13-cap-add"
+    )
+    assert added.status_code == 201, added.text
+    mat_export = client.get(
+        "/v1/exports/materials", params={"format": "json"}, headers=headers
+    )
+    assert mat_export.status_code == 200, mat_export.text
+    assert mat_export.json()["truncated"] is False
+    assert mat_export.headers["x-export-truncated"] == "false"
+
+    monkeypatch.setattr(reports, "EXPORT_ROW_LIMIT", 10_000)
+    untruncated = client.get(
+        "/v1/exports/visits", params={"format": "json"}, headers=headers
+    )
+    assert untruncated.json()["truncated"] is False
+    assert untruncated.headers["x-export-truncated"] == "false"
+
+
+def test_export_filters_work_across_supported_fields(
+    client, headers, approved_centre, mobile_headers
+):
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="g13-filter"
+    )
+    visit = _visit_report(client, headers, status="in_progress")["items"][0]
+    bd = service_type(client, headers, "business_development")
+    visit_params = {
+        "status": "in_progress",
+        "district": "Pune",
+        "centre_id": approved_centre["id"],
+        "engineer_id": visit["engineer_id"],
+        "service_type_id": bd["id"],
+        "approval_state": visit["approval_state"],
+    }
+    matched = client.get(
+        "/v1/exports/visits",
+        params={**visit_params, "format": "json"},
+        headers=headers,
+    )
+    assert matched.status_code == 200, matched.text
+    assert ticket["code"] in {row["ticket_code"] for row in matched.json()["items"]}
+
+    unmatched = client.get(
+        "/v1/exports/visits",
+        params={**visit_params, "status": "completed", "format": "json"},
+        headers=headers,
+    )
+    assert unmatched.status_code == 200, unmatched.text
+    assert unmatched.json()["items"] == []
+
+    material = create_material(
+        client,
+        headers,
+        code="G13-FILTER",
+        name="G13 filter part",
+        unit="pcs",
+        key="g13-filter-material",
+    )
+    added = add_material(
+        client,
+        mobile_headers,
+        ticket["id"],
+        material["id"],
+        key="g13-filter-add",
+    )
+    assert added.status_code == 201, added.text
+    txn = _material_report(client, headers)["items"][0]
+    material_params = {
+        "centre_id": approved_centre["id"],
+        "engineer_id": txn["engineer_id"],
+        "material_id": material["id"],
+        "transaction_type": "used",
+        "status": "proposed",
+    }
+    mat_matched = client.get(
+        "/v1/exports/materials",
+        params={**material_params, "format": "json"},
+        headers=headers,
+    )
+    assert mat_matched.status_code == 200, mat_matched.text
+    assert len(mat_matched.json()["items"]) == 1
+
+    mat_unmatched = client.get(
+        "/v1/exports/materials",
+        params={**material_params, "transaction_type": "damaged", "format": "json"},
+        headers=headers,
+    )
+    assert mat_unmatched.status_code == 200, mat_unmatched.text
+    assert mat_unmatched.json()["items"] == []
