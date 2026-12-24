@@ -455,27 +455,27 @@ export default async function SupplierReceiptsPage({
                 }
               />
             ) : (
-              <div className="ledger receipt-picker">
-                <div className="ledger-head" aria-hidden="true">
-                  <span>Material</span>
-                  <span>Unit</span>
-                  <span>Default location</span>
-                  <span>Select</span>
+              <div className="ledger receipt-picker" role="table" aria-label="Active materials available for supplier receipts">
+                <div className="ledger-head" role="row">
+                  <span role="columnheader">Material</span>
+                  <span role="columnheader">Unit</span>
+                  <span role="columnheader">Default location</span>
+                  <span role="columnheader">Select</span>
                 </div>
                 {candidateList.map((material) => (
-                  <div className="ledger-row" key={material.id}>
-                    <span data-label="Material">
+                  <div className="ledger-row" role="row" key={material.id}>
+                    <span data-label="Material" role="cell">
                       <span className="queue-title">{material.name}</span>
                       <span className="queue-sub">
                         {material.code}
                         {material.serialised ? " · serialised" : ""}
                       </span>
                     </span>
-                    <span data-label="Unit">{material.unit}</span>
-                    <span data-label="Default location">
+                    <span data-label="Unit" role="cell">{material.unit}</span>
+                    <span data-label="Default location" role="cell">
                       {material.default_stock_location ?? "—"}
                     </span>
-                    <span data-label="Select">
+                    <span data-label="Select" role="cell">
                       <Link
                         className="btn"
                         href={materialHref(material.id)}
@@ -592,25 +592,25 @@ export default async function SupplierReceiptsPage({
             }
           />
         ) : (
-          <div className="ledger receipts-ledger">
-            <div className="ledger-head" aria-hidden="true">
-              <span>When</span>
-              <span>Supplier</span>
-              <span>Reference</span>
-              <span>Material</span>
-              <span>Qty</span>
-              <span>Location</span>
-              <span>Open</span>
+          <div className="ledger receipts-ledger" role="table" aria-label="Recorded supplier receipts">
+            <div className="ledger-head" role="row">
+              <span role="columnheader">When</span>
+              <span role="columnheader">Supplier</span>
+              <span role="columnheader">Reference</span>
+              <span role="columnheader">Material</span>
+              <span role="columnheader">Qty</span>
+              <span role="columnheader">Location</span>
+              <span role="columnheader">Open</span>
             </div>
             {receipts.map((receipt) => (
-              <div className="ledger-row" key={receipt.id}>
-                <span data-label="When">
+              <div className="ledger-row" role="row" key={receipt.id}>
+                <span data-label="When" role="cell">
                   {formatDateTime(receipt.created_at)}
                 </span>
-                <span data-label="Supplier">
+                <span data-label="Supplier" role="cell">
                   {receipt.supplier_name ?? "—"}
                 </span>
-                <span data-label="Reference">
+                <span data-label="Reference" role="cell">
                   {receipt.grn_reference
                     ? `GRN ${receipt.grn_reference}`
                     : `Invoice ${receipt.invoice_reference ?? "—"}`}
@@ -623,19 +623,19 @@ export default async function SupplierReceiptsPage({
                     <span className="queue-sub">Line {receipt.grn_line_no}</span>
                   ) : null}
                 </span>
-                <span data-label="Material">
+                <span data-label="Material" role="cell">
                   <span className="queue-title">
                     {receipt.material_name ?? receipt.material_code ?? "Material"}
                   </span>
                   <span className="queue-sub">{receipt.material_code ?? "—"}</span>
                 </span>
-                <span data-label="Qty" className="mono">
+                <span data-label="Qty" className="mono" role="cell">
                   {receipt.quantity} {receipt.unit}
                 </span>
-                <span data-label="Location">
+                <span data-label="Location" role="cell">
                   {receipt.stock_location ?? "Unassigned"}
                 </span>
-                <span data-label="Open">
+                <span data-label="Open" role="cell">
                   <Link
                     className="inline-link"
                     href={`/inventory/${receipt.id}`}

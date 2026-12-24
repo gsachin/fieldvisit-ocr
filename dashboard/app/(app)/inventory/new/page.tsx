@@ -161,6 +161,13 @@ export default async function NewStockMovementPage({
       ? "adjustment_increase"
       : requestedKind ?? (canPostOpening ? "opening" : "adjustment_increase");
 
+  const locationWarning =
+    requestedLocationId &&
+    !locationsError &&
+    !activeLocationIds.has(requestedLocationId)
+      ? "The requested stock location is inactive or unavailable. Choose an active location below."
+      : null;
+
   return (
     <>
       <PageHeader
@@ -197,6 +204,11 @@ export default async function NewStockMovementPage({
         <div className="banner banner-warn" role="status">
           {availabilityError} Submit the form to be re-checked against current
           stock.
+        </div>
+      ) : null}
+      {locationWarning ? (
+        <div className="banner banner-warn" role="status">
+          {locationWarning}
         </div>
       ) : null}
 
@@ -360,6 +372,7 @@ export default async function NewStockMovementPage({
               canViewCost={hasRole(session, COST_ROLES)}
               initialLocationId={initialLocationId}
               initialKind={initialKind}
+              locationWarning={locationWarning}
             />
           )}
         </>

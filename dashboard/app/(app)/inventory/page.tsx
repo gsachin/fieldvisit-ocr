@@ -18,6 +18,7 @@ import {
   relativeAge,
   statusLabel,
   stockStatusLabel,
+  utcTimestampTitle,
 } from "@/lib/format";
 import { parseCountSessionFilter } from "@/lib/cycle-counts";
 import {
@@ -1123,6 +1124,7 @@ export default async function InventoryPage({
               name="from"
               type="date"
               defaultValue={ledger.filters.from}
+              aria-describedby="ledger-date-hint"
             />
           </div>
           <div className="field">
@@ -1132,6 +1134,7 @@ export default async function InventoryPage({
               name="to"
               type="date"
               defaultValue={ledger.filters.to}
+              aria-describedby="ledger-date-hint"
             />
           </div>
           <div className="ledger-actions">
@@ -1155,6 +1158,10 @@ export default async function InventoryPage({
             ) : null}
           </div>
         </form>
+        <p className="field-hint" id="ledger-date-hint">
+          Date bounds are inclusive in UTC. Ledger timestamps display in IST;
+          hover or focus a timestamp to reveal the exact UTC instant.
+        </p>
 
         {ledgerRequestError ? (
           <div className="banner banner-error" role="alert">
@@ -1182,7 +1189,7 @@ export default async function InventoryPage({
           <>
             <div className="table movement-table">
               <div className="table-head" aria-hidden="true">
-                <span>When</span>
+                <span>When (IST)</span>
                 <span>Material</span>
                 <span>Movement</span>
                 <span>Ticket</span>
@@ -1195,7 +1202,11 @@ export default async function InventoryPage({
                   href={`/inventory/${item.id}`}
                   className="table-row"
                 >
-                  <span>{formatDateTime(item.created_at)}</span>
+                  <span>
+                    <time dateTime={item.created_at} title={utcTimestampTitle(item.created_at)}>
+                      {formatDateTime(item.created_at)}
+                    </time>
+                  </span>
                   <span>
                     <span className="table-title">
                       {item.material_name ?? item.material_code ?? "Material"}

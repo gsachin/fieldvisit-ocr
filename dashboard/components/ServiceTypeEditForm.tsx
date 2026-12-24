@@ -11,6 +11,7 @@ import {
 
 import { updateServiceTypeAction } from "@/app/(app)/admin/service-types/actions";
 import { ChecklistEditor } from "@/components/ChecklistEditor";
+import { CopyableCode } from "@/components/CopyableCode";
 import type { ServiceType } from "@/domain/types";
 import {
   INITIAL_SERVICE_TYPE_FORM_STATE,
@@ -164,28 +165,34 @@ export function ServiceTypeEditForm({
             {generalError}
           </div>
         ) : null}
+        <div className="callout">
+          <strong>Change impact</strong>
+          <p>
+            {(serviceType.ticket_count ?? 0)} ticket{(serviceType.ticket_count ?? 0) === 1 ? "" : "s"} currently use this service type. Existing tickets keep their service type.
+          </p>
+        </div>
         <div className="field">
-          <label htmlFor={`${prefix}-code`}>Code</label>
-          <input
-            id={`${prefix}-code`}
+          <span className="field-label">Code (cannot be changed)</span>
+          <CopyableCode
             value={serviceType.code}
-            disabled
-            aria-describedby={`${prefix}-code-help`}
+            label="service type code"
+            title={`${SERVICE_CODE_HELP} Cannot be changed.`}
           />
           <span className="field-hint" id={`${prefix}-code-help`}>
             {SERVICE_CODE_HELP}
           </span>
         </div>
         <div className="field">
-          <label htmlFor={`${prefix}-label`}>Label</label>
+          <label htmlFor={`${prefix}-label`}>Label <span aria-hidden="true">*</span></label>
           <input
             id={`${prefix}-label`}
             name="label"
             value={label}
             maxLength={120}
+            required
             disabled={pending}
             aria-invalid={Boolean(fieldError("label"))}
-            aria-describedby={`${prefix}-label-help`}
+            aria-describedby={`${prefix}-label-help${fieldError("label") ? ` ${prefix}-label-error` : ""}`}
             onChange={(event) => {
               setLabel(event.target.value);
               markEdited("label");
@@ -195,7 +202,7 @@ export function ServiceTypeEditForm({
             {SERVICE_LABEL_HELP}
           </span>
           {fieldError("label") ? (
-            <p className="field-error" role="alert">
+            <p className="field-error" id={`${prefix}-label-error`} role="alert">
               {fieldError("label")}
             </p>
           ) : null}
@@ -270,6 +277,9 @@ export function ServiceTypeEditForm({
         </h2>
         <div className="confirm-dialog-body">
           <p>{serviceTypeDeactivationWarning()}</p>
+          <p>
+            Existing ticket impact: {serviceType.ticket_count ?? 0} ticket{(serviceType.ticket_count ?? 0) === 1 ? "" : "s"} use this service type; existing tickets keep their service type.
+          </p>
         </div>
         <div className="decision-actions confirm-dialog-actions">
           <button

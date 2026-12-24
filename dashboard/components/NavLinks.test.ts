@@ -68,4 +68,25 @@ describe("NavLinks G10 equipment review badge", () => {
     });
     expect(container.querySelector('a[href="/equipment/review"]')).toBeNull();
   });
+
+  it("keeps a dense role menu in a labelled nav and renders bounded links", async () => {
+    await render({
+      roles: [
+        "system_admin",
+        "master_data_admin",
+        "inventory_user",
+        "reporting_manager",
+      ],
+      pendingCount: 3,
+      queuePendingCount: 5,
+      equipmentPendingCount: 2,
+      unreadCount: 4,
+    });
+
+    const nav = container.querySelector('nav[aria-label="Main"]');
+    expect(nav).not.toBeNull();
+    const links = nav?.querySelectorAll("a") ?? [];
+    expect(links.length).toBeGreaterThan(8);
+    expect(Array.from(links).every((link) => link.textContent?.trim())).toBe(true);
+  });
 });

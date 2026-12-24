@@ -16,10 +16,13 @@ class ImportErrorOut(BaseModel):
 
 class ImportPreviewRowOut(BaseModel):
     line: int
+    action: str | None = None
+    reference: str | None = None
+    changed_fields: list[str] = Field(default_factory=list)
     material_code: str
     material_name: str | None = None
-    location_code: str
-    quantity: float
+    location_code: str | None = None
+    quantity: float | None = None
     unit: str | None = None
     current_on_hand: float | None = None
     projected_on_hand: float | None = None

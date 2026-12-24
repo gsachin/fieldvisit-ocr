@@ -17,7 +17,8 @@ import type {
   StockLocation,
   StockLocationList,
 } from "@/domain/types";
-import { createLocationAction, toggleLocationAction } from "./actions";
+import { LocationCreateForm } from "@/components/LocationCreateForm";
+import { toggleLocationAction, updateLocationAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -101,44 +102,7 @@ export default async function InventoryLocationsPage({
         title="Add a location"
         aside={<span className="panel-aside">Engineer needs a user; van needs a store</span>}
       >
-        <form action={createLocationAction}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-              gap: "12px",
-              marginBottom: "12px",
-            }}
-          >
-            <div className="field">
-              <label htmlFor="location-code">Code</label>
-              <input id="location-code" name="code" required maxLength={60} />
-            </div>
-            <div className="field">
-              <label htmlFor="location-name">Name</label>
-              <input id="location-name" name="name" required maxLength={120} />
-            </div>
-            <div className="field">
-              <label htmlFor="location-kind">Kind</label>
-              <select id="location-kind" name="kind" defaultValue="stores">
-                <option value="stores">Stores</option>
-                <option value="van">Van</option>
-                <option value="engineer">Engineer</option>
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="location-user">Engineer user id (optional)</label>
-              <input id="location-user" name="userId" />
-            </div>
-            <div className="field">
-              <label htmlFor="location-warehouse">Warehouse location id (optional)</label>
-              <input id="location-warehouse" name="warehouseId" />
-            </div>
-          </div>
-          <button className="btn btn-primary" type="submit">
-            Create location
-          </button>
-        </form>
+        <LocationCreateForm locations={locations} />
       </Panel>
 
       <Panel
@@ -169,8 +133,78 @@ export default async function InventoryLocationsPage({
                 <span>{location.kind}</span>
                 <span>{location.user_id ? `User ${location.user_id}` : "—"}</span>
                 <span>{location.active ? "Active" : "Inactive"}</span>
-                <span>{location.warehouse_location_id ?? "—"}</span>
                 <span>
+                  {location.warehouse_location_id
+                    ? (() => {
+                        const warehouse = locations.find(
+                          (candidate) => candidate.id === location.warehouse_location_id,
+                        );
+                        return warehouse
+                          ? `${warehouse.code} · ${warehouse.name}`
+                          : location.warehouse_location_id;
+                      })()
+                    : "—"}
+                </span>
+                <span>
+                  <details>
+                    <summary className="btn">Edit</summary>
+                    <form action={updateLocationAction} className="location-edit-form">
+                      <input type="hidden" name="locationId" value={location.id} />
+                      <div className="field">
+                        <label htmlFor={`location-name-${location.id}`}>Name</label>
+                        <input
+                          id={`location-name-${location.id}`}
+                          name="name"
+                          defaultValue={location.name}
+                          required
+                          maxLength={120}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`location-kind-${location.id}`}>Kind</label>
+                        <select
+                          id={`location-kind-${location.id}`}
+                          name="kind"
+                          defaultValue={location.kind}
+                        >
+                          <option value="stores">Stores</option>
+                          <option value="van">Van</option>
+                          <option value="engineer">Engineer</option>
+                        </select>
+                      </div>
+                      {location.kind === "engineer" ? (
+                        <div className="field">
+                          <label htmlFor={`location-user-${location.id}`}>Engineer user ID</label>
+                          <input
+                            id={`location-user-${location.id}`}
+                            name="userId"
+                            defaultValue={location.user_id ?? ""}
+                            placeholder="Active user UUID"
+                          />
+                        </div>
+                      ) : null}
+                      {location.kind === "van" ? (
+                        <div className="field">
+                          <label htmlFor={`location-warehouse-${location.id}`}>Warehouse</label>
+                          <select
+                            id={`location-warehouse-${location.id}`}
+                            name="warehouseId"
+                            defaultValue={location.warehouse_location_id ?? ""}
+                          >
+                            <option value="">Choose an active stores location</option>
+                            {locations
+                              .filter((candidate) => candidate.active && candidate.kind === "stores")
+                              .map((store) => (
+                                <option key={store.id} value={store.id}>
+                                  {store.code} · {store.name}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      ) : null}
+                      <button className="btn btn-primary" type="submit">Save changes</button>
+                    </form>
+                  </details>
                   <form action={toggleLocationAction}>
                     <input type="hidden" name="locationId" value={location.id} />
                     <input

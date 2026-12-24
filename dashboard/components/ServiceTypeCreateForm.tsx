@@ -113,28 +113,26 @@ export function ServiceTypeCreateForm() {
       onSubmit={handleSubmit}
       noValidate
     >
-      {state.savedMessage ? (
-        <div
-          ref={savedRef}
-          className="banner banner-ok"
-          role="status"
-          tabIndex={-1}
-        >
-          {state.savedMessage}
-        </div>
-      ) : null}
       {generalError ? (
         <div className="banner banner-error" role="alert">
           {generalError}
         </div>
       ) : null}
+      {state.savedMessage ? (
+        <div ref={savedRef} className="banner banner-ok" role="status" tabIndex={-1}>
+          {state.savedMessage}
+        </div>
+      ) : null}
       <div className="field">
-        <label htmlFor="new-label">Label</label>
+        <label htmlFor="new-label">
+          Label <span aria-hidden="true">*</span>
+        </label>
         <input
           id="new-label"
           name="label"
           value={label}
           maxLength={120}
+          required
           disabled={pending}
           aria-invalid={Boolean(fieldError("label"))}
           aria-describedby="new-label-help"
@@ -158,12 +156,15 @@ export function ServiceTypeCreateForm() {
         ) : null}
       </div>
       <div className="field">
-        <label htmlFor="new-code">Code</label>
+        <label htmlFor="new-code">
+          Code <span aria-hidden="true">*</span>
+        </label>
         <input
           id="new-code"
           name="code"
           value={code}
           maxLength={40}
+          required
           disabled={pending}
           placeholder="e.g. calibration"
           aria-invalid={Boolean(fieldError("code") || codeProblem)}

@@ -4,6 +4,7 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -13,6 +14,7 @@ import {
   INITIAL_MODEL_FORM_STATE,
   MODEL_BRAND_HELP,
   MODEL_CODE_HELP,
+  MODEL_DESCRIPTION_MAX,
   MODEL_FAMILY_HELP,
   MODEL_PUBLISH_HELP,
   MODEL_STATUS_HELP,
@@ -36,6 +38,7 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
   const [published, setPublished] = useState(false);
   const [clientErrors, setClientErrors] = useState<ModelFieldErrors>({});
   const [cleared, setCleared] = useState<Record<string, boolean>>({});
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (!state.model) return;
@@ -83,6 +86,18 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
     if (Object.keys(errors).length > 0) {
       setCleared({});
       setClientErrors(errors);
+      requestAnimationFrame(() => {
+        const first = Object.keys(errors)[0] as ModelFieldKey;
+        const ids: Partial<Record<ModelFieldKey, string>> = {
+          product_code: "model-create-code",
+          name: "model-create-name",
+          brand: "model-create-brand",
+          family: "model-create-family",
+          public_description: "model-create-description",
+          website_published: "model-create-published",
+        };
+        formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`#${ids[first]}`)?.focus();
+      });
       return;
     }
     setCleared({});
@@ -101,7 +116,19 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
   }
 
   return (
-    <form className="decision-form model-admin-form" onSubmit={handleSubmit} noValidate>
+    <form
+      ref={formRef}
+      className="decision-form model-admin-form"
+      onSubmit={handleSubmit}
+      noValidate
+    >
+      {Object.keys(clientErrors).length > 0 ? (
+        <div className="banner banner-error validation-summary" role="alert">
+          Check{" "}
+          {Object.keys(clientErrors).length} field
+          {Object.keys(clientErrors).length === 1 ? "" : "s"} below before saving.
+        </div>
+      ) : null}
       {state.savedMessage ? (
         <div className="banner banner-ok" role="status">
           {state.savedMessage}
@@ -205,6 +232,7 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
           id="model-create-description"
           name="public_description"
           rows={3}
+          maxLength={MODEL_DESCRIPTION_MAX}
           value={description}
           disabled={pending}
           onChange={(event) => {
@@ -214,6 +242,9 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
         />
         <span className="field-hint">
           Shown on the website only when the model is published.
+        </span>
+        <span className="field-hint character-count">
+          {description.length}/{MODEL_DESCRIPTION_MAX} characters
         </span>
       </div>
       <div className="field">

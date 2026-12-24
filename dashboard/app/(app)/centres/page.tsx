@@ -12,26 +12,35 @@ export const dynamic = "force-dynamic";
 export default async function CentresPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; cursor?: string }>;
 }) {
   const session = await requireRole(CENTRE_ROLES);
-  const { q } = await searchParams;
+  const { q, cursor } = await searchParams;
   const query = (q ?? "").trim();
-  const suffix = query ? `&q=${encodeURIComponent(query)}` : "";
+  const cursorValue = typeof cursor === "string" ? cursor : "";
+  const params = new URLSearchParams();
+  params.set("limit", "100");
+  params.set("status", "active");
+  if (query) params.set("q", query);
+  if (cursorValue) params.set("cursor", cursorValue);
 
   let data: CentreList | null = null;
   let error: string | null = null;
   try {
-    data = await apiGet<CentreList>(
-      `/v1/centres?limit=100&status=active${suffix}`,
-      session.phone,
-    );
+    data = await apiGet<CentreList>(`/v1/centres?${params.toString()}`, session.phone);
   } catch (err) {
     error =
       err instanceof Error ? err.message : "The centre master could not load.";
   }
 
   const items = data?.items ?? [];
+  const nextHref = data?.next_cursor
+    ? `/centres?${new URLSearchParams({
+        ...(query ? { q: query } : {}),
+        cursor: data.next_cursor,
+      }).toString()}`
+    : null;
+  const newestHref = query ? `/centres?q=${encodeURIComponent(query)}` : "/centres";
 
   return (
     <>
@@ -41,7 +50,7 @@ export default async function CentresPage({
         meta={
           <>
             <span>{items.length}</span>
-            <span className="meta-label">active</span>
+            <span className="meta-label">shown</span>
           </>
         }
       />
@@ -57,6 +66,11 @@ export default async function CentresPage({
           <button className="btn" type="submit">
             Search
           </button>
+          {query || cursorValue ? (
+            <Link className="btn" href={newestHref}>
+              Clear
+            </Link>
+          ) : null}
         </form>
       </div>
 
@@ -110,6 +124,14 @@ export default async function CentresPage({
               </span>
             </Link>
           ))}
+        </div>
+      ) : null}
+
+      {nextHref ? (
+        <div className="table-foot">
+          <Link href={nextHref} className="btn btn-block">
+            More centres
+          </Link>
         </div>
       ) : null}
     </>

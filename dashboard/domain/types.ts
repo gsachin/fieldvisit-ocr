@@ -271,6 +271,7 @@ export interface ServiceType {
   active: boolean;
   requires_approval: boolean;
   checklist: string[];
+  ticket_count?: number;
 }
 
 export interface TeamRef {
@@ -662,10 +663,13 @@ export interface ImportError {
 
 export interface ImportPreviewRow {
   line: number;
+  action?: string | null;
+  reference?: string | null;
+  changed_fields?: string[];
   material_code: string;
   material_name: string | null;
-  location_code: string;
-  quantity: number;
+  location_code: string | null;
+  quantity: number | null;
   unit: string | null;
   current_on_hand: number | null;
   projected_on_hand: number | null;

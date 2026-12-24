@@ -342,3 +342,42 @@ describe("Inventory pending count filter (MDA-240)", () => {
     expect(pendingCall).not.toContain("count_session_id");
   });
 });
+
+describe("Inventory ledger timezone display regression test", () => {
+  it("declares UTC filter bounds and IST ledger timestamps with UTC titles", async () => {
+    await renderInventory({
+      data: {
+        ledger: {
+          items: [
+            {
+              id: "11111111-1111-4111-8111-111111111111",
+              created_at: "2026-12-01T21:19:00Z",
+              material_id: "22222222-2222-4222-8222-222222222222",
+              material_name: "Filter",
+              material_code: "MAT-001",
+              transaction_type: "received",
+              quantity: 5,
+              unit: "pcs",
+              status: "approved",
+              stock_location: "Central Store",
+              ticket_code: null,
+              submitted_by_name: null,
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+    });
+
+    expect(container.textContent).toContain("From (UTC)");
+    expect(container.textContent).toContain("To (UTC)");
+    expect(container.textContent).toContain("Date bounds are inclusive in UTC");
+    expect(container.textContent).toContain("When (IST)");
+
+    const timestamp = container.querySelector(
+      'time[datetime="2026-12-01T21:19:00Z"]',
+    );
+    expect(timestamp).not.toBeNull();
+    expect(timestamp?.getAttribute("title")).toContain("UTC:");
+  });
+});

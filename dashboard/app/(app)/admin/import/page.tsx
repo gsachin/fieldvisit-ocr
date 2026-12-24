@@ -367,6 +367,35 @@ function BatchView({ batch }: { batch: ImportBatch }) {
         </Panel>
       ) : null}
 
+      {!isOpening && batch.preview.length > 0 ? (
+        <Panel
+          title="Material import preview"
+          aside={<span className="panel-aside">{batch.preview.length} row{batch.preview.length === 1 ? "" : "s"} validated</span>}
+        >
+          <div className="table import-preview-table">
+            <div className="table-head" aria-hidden="true">
+              <span>Line</span>
+              <span>Action</span>
+              <span>Material</span>
+              <span>Reference</span>
+              <span>Changed fields</span>
+            </div>
+            {batch.preview.map((row) => (
+              <div className="table-row" key={`material-preview-${row.line}`}>
+                <span className="mono">{row.line}</span>
+                <span><StatusPill status={row.action ?? "skip"} /></span>
+                <span>
+                  <span className="table-title">{row.material_name ?? row.material_code}</span>
+                  <span className="queue-sub mono">{row.material_code}</span>
+                </span>
+                <span className="mono">{row.reference ?? "—"}</span>
+                <span>{row.changed_fields?.length ? row.changed_fields.join(", ") : row.action === "skip" ? "No changes" : "New material fields"}</span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
+
       {batch.status === "validated" && batch.error_count === 0 ? (
         <Panel title="Confirm import">
           <ImportConfirmForm

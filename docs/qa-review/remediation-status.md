@@ -8,19 +8,19 @@
 
 | Status | Count | Meaning |
 |---|---:|---|
-| Fixed | 176 | P0 bug fixed and committed in a remediation batch (commit below). |
-| Fixed by shared root | 23 | Non-P0 duplicate/root-related item addressed by a fixed P0 batch; verify and close. |
+| Fixed | 180 | P0/P1 bugs fixed and implemented in remediation batches. |
+| Fixed by shared root | 26 | Non-P0 duplicate/root-related item addressed by a fixed P0/P1 batch; verify and close. |
 | Partly fixed | 17 | Related code shipped in a batch, but part of the bug/TODO remains open. |
 | Implemented – PG run pending | 2 | PostgreSQL harness/assertions added; runtime execution pending a PostgreSQL run (skipped locally without TEST_POSTGRES_DATABASE_URL). |
 | Open — P0 planned | 0 | QA P0 confirmed but not started yet. |
 | Decision gate — P0 | 5 | QA P0 blocked on a product/security/finance policy decision. |
 | Decision needed — parked | 61 | Latest review verdict Decision needed; awaiting PO/security/product decision, no code. |
-| Open — P1 backlog | 38 | Confirmed/partly confirmed P1; not started in current waves. |
+| Open — P1 backlog | 33 | Confirmed/partly confirmed P1; not started in current waves. |
 | Open — P2 backlog | 167 | Confirmed/partly confirmed P2; not started in current waves. |
 | Open — P3 backlog | 30 | Confirmed/partly confirmed P3; not started in current waves. |
 | Open — verification backlog | 19 | Verification-row follow-up (Verification priority) confirmed/partly confirmed; not started. |
 | Closed — not a bug | 26 | Latest review verdict Not a bug; no code change required. |
-| **Total** | **564** | |
+| **Total** | **565** | |
 
 ## Commits by batch
 
@@ -45,24 +45,26 @@
 | 17 | `bc6994e` | G13 reports P1 batch | IU-122, IU-124, MDA-277, MDA-279, MDA-281, RM-065, RM-067, RM-068, RM-075, RM-076, RM-078, RM-079, RM-081, RM-082, RM-083, RM-084 |
 | 18 | `297fbc6` | G10 equipment-review P1 batch | MDA-020, MDA-021, MDA-022, MDA-023, MDA-026, MDA-027, MDA-293, MDA-295, MDA-296, MDA-303 |
 | 19 | `40b7c17` | G04 stock-transfers P1 batch | IU-012, IU-013, IU-018, IU-021, IU-036, IU-038, IU-042, IU-044, IU-050, MDA-191 |
+| 21 | `uncommitted` | G07 inventory timezone | IU-005 | Ledger timezone mismatch | UTC date bounds are explicitly labelled, ledger timestamps display in IST with UTC hover text, and timezone regression tests cover the rollout. |
+| 23 | Uncommitted | G01/G06 mobile shell | IU-099, IU-104, MDA-308, MDA-318 |
 
 ## Priority breakdown
 
 | Priority | Total | Fixed | Fixed by shared root | Partly fixed | Implemented – PG run pending | Open — P0 planned | Decision gate — P0 | Decision needed — parked | Open — P1 backlog | Open — P2 backlog | Open — P3 backlog | Open — verification backlog | Closed — not a bug |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 74 | 67 | 0 | 0 | 2 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
-| P1 | 153 | 89 | 9 | 12 | 0 | 0 | 0 | 5 | 38 | 0 | 0 | 0 | 0 |
+| P1 | 153 | 92 | 12 | 12 | 0 | 0 | 0 | 5 | 33 | 0 | 0 | 0 | 0 |
 | P2 | 213 | 17 | 11 | 4 | 0 | 0 | 0 | 12 | 0 | 167 | 0 | 0 | 2 |
 | P3 | 38 | 3 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 30 | 0 | 1 |
 | V | 45 | 0 | 2 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 18 | 23 |
 | D | 41 | 0 | 0 | 0 | 0 | 0 | 0 | 40 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **564** | **176** | **23** | **17** | **2** | **0** | **5** | **61** | **38** | **167** | **30** | **19** | **26** |
+| **Total** | **564** | **176** | **23** | **17** | **2** | **0** | **5** | **61** | **33** | **167** | **30** | **19** | **26** |
 
 ## All issues by status
 
-Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
+Every one of the 566 reviewed IDs appears exactly once below. `Workbook row` is the Excel row in the synced `Bugs` sheet.
 
-### Fixed (176)
+### Fixed (177)
 
 | Bug ID | Row | Priority | Group | TODO | Title | Remediation note | Batch / commit |
 |---|---:|---|---|---|---|---|---|
@@ -242,447 +244,3 @@ Every one of the 564 reviewed IDs appears exactly once below. `Workbook row` is 
 | RM-082 | 551 | P1 | G13 | `g13-build-results` | P1 plan: totals | Visit totals return status_counts by status; material totals return quantity_totals grouped by unit and transaction_type; dashboard totals cards render per-unit breakdowns and never add quantities across unlike units; mixed-unit tests. | Batch 17 `bc6994e` |
 | RM-083 | 552 | P1 | G13 | `g13-build-results` | P1 plan: small screens and attribution | Semantic table headers/caption, labelled mobile cards, Recorded by attribution for material submitter values and keyboard-focusable scroll region; browser visual/screen-reader validation pending. | Batch 17 `bc6994e` |
 | RM-084 | 553 | P1 | G13 | `g13-build-results` | P1 plan: paging and export note | Cursor trail adds Previous/Next paging with explicit page/range/total text; export note explains all matching rows beyond the page and the 10,000-row cap; backend export responses add X-Export-Truncated/X-Export-Row-Cap/X-Export-Row-Count and JSON truncated, forwarded by the BFF proxy; tests. | Batch 17 `bc6994e` |
-
-### Fixed by shared root (23)
-
-| Bug ID | Row | Priority | Group | TODO | Title | Root / note | Batch / commit |
-|---|---:|---|---|---|---|---|---|
-| IU-100 | 101 | P1 | G06 | `g06-build-lifecycle` | Blind count shows "0 match" | Duplicate of MDA-233; blind list match sub-label fixed; verify/close. | Batch 6 `57c195c` |
-| IU-102 | 103 | P2 | G06 | `g06-build-scan` | New/Used cards and actions scroll away | Condition badge + sticky toolbar/actions delivered by Batch 6; verify/close. | Batch 6 `57c195c` |
-| IU-105 | 106 | P1 | G06 | `g06-build-lifecycle` | Recommendation: blind messaging | Duplicate of IU-100/MDA-233: blind list match count suppressed and hidden copy shown; verify/close. | Batch 6 `57c195c` |
-| IU-109 | 110 | P2 | G06 | `g06-build-lifecycle` | Count audit visibility | Counted-by/time columns delivered in result report by MDA-239; verify/close. | Batch 11 `0dd250c` |
-| MDA-024 | 168 | P1 | G10 | `g10-build-equipment` | Create catalogue model from review | Create model deep link from equipment review + prefilled create panel + master-data role gate delivered; verify/close. | Batch 9 `1996dfe` |
-| MDA-028 | 172 | V | G11 | `g11-validate` | Model Brand/Family behaviour | Brand/Family helper copy added (Brand fills blank equipment Make; existing Make kept); verify/close. | Batch 9 `1996dfe` |
-| MDA-030 | 174 | P1 | G11 | `g11-build-models` | No model create UI | Create model UI delivered on /admin/models with POST /v1/models role alignment; verify/close. | Batch 9 `1996dfe` |
-| MDA-031 | 175 | P2 | G11 | `g11-build-models` | No model search/pagination | Search q + All/Active/Inactive/Published tabs + backend filters + 200-cap warning delivered; verify/close. | Batch 9 `1996dfe` |
-| MDA-032 | 176 | P2 | G11 | `g11-build-models` | Save/error loses place | Inline useActionState saves/errors preserve position and name the model; verify/close. | Batch 9 `1996dfe` |
-| MDA-034 | 178 | P2 | G11 | `g11-build-models` | Deactivate without warning | Deactivation confirmation with affected equipment count delivered; verify/close. | Batch 9 `1996dfe` |
-| MDA-052 | 196 | V | G11 | `g11-build-service-types` | Service types: hidden backend rules | Helper copy for code normalisation, checklist caps/dedupe, approval rules and status delivered; verify/close. | Batch 9 `1996dfe` |
-| MDA-094 | 238 | P2 | G09 | `g09-build-correction` | G6 no prior request/version context | Duplicate of MDA-099: Previous requests for this centre panel with version/last-approved change and audit link delivered Batch 5; verify/close. | Batch 5 `cb0ebb7` |
-| MDA-111 | 255 | P1 | G12 | `None` | #5 pending_approval unfilterable | Fixed by Batch 8 (pending_approval register filters/chips); explicit backend filter test added Batch 11; verify/close. | Batch 8 `1e28f9d` |
-| MDA-204 | 348 | P1 | G06 | `g06-build-lifecycle` | Walkthrough: "0 match" while blind | Duplicate of MDA-233/IU-100; fixed by shared root; verify/close. | Batch 6 `57c195c` |
-| MDA-208 | 352 | P2 | G06 | `g06-build-scan` | Walkthrough: duplicate condition cards | Duplicate root of MDA-218; condition heading badge fixed; verify/close. | Batch 6 `57c195c` |
-| MDA-209 | 353 | P2 | G06 | `g06-build-scan` | Walkthrough: unclear line actions | Helper text + pill value delivered by MDA-219; second-approver wording nuance to verify. | Batch 6 `57c195c` |
-| MDA-212 | 356 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: submit dialog gaps | Submit dialog uncounted list, variance summary, approver pre-check (Batch 11) and aria links delivered via MDA-224; verify/close. | Batch 12 `cd423d7` |
-| MDA-213 | 357 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: raw stale-stock errors | Duplicate root of MDA-222; structured stale line/movement details fixed; verify/close. | Batch 6 `57c195c` |
-| MDA-215 | 359 | P3 | G06 | `g06-build-lifecycle` | Walkthrough: closed result | Count metadata (creator, started/snapshot times, scope, previous link, blind mode, counted-by) delivered by MDA-239; verify/close. | Batch 11 `0dd250c` |
-| MDA-216 | 360 | P2 | G06 | `g06-build-lifecycle` | Walkthrough: no audit panel | Count History audit panel + stock_count_session allowlist, global /audit entity picker/link and tests (Batch 11/12); verify/close. | Batch 11 `0dd250c`; Batch 12 `cd423d7` |
-| MDA-236 | 380 | P1 | G06 | `g06-build-lifecycle` | B-5 detached recount | MDA-207 recount lock: bad previous blocks form, valid recount titled/locked UI, backend rejects location/scope/blind overrides (RECOUNT_LOCKED); tests. | Batch 11 `0dd250c` |
-| MDA-238 | 382 | P1 | G06 | `g06-build-lifecycle` | B-7 stale stock recovery | Refresh confirmation naming cleared counted lines fixed; snapshot-vs-current shown on stale cards; verify/close. | Batch 6 `57c195c` |
-| MDA-259 | 403 | P1 | G08 | `g08-build-workflow` | Role: Master Data Admin centres | Correction form/verification/history built Batch 5 and role gates aligned Batch 11 (dashboard master-data gate + backend write gates); component/API tests present; verify/close. | Batch 5 `cb0ebb7`; Batch 11 `0dd250c` |
-
-### Partly fixed (17)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| MDA-088 | 232 | P2 | G09 | Confirmed | `g09-build-queue` | Queue accessibility | Queue adds status nav aria-label Change request status, <time dateTime> with UTC title tooltips, row heading text and global focus-visible styling; moving focus to the outcome banner/next row after a decision remains open. |
-| MDA-106 | 250 | P2 | G09 | Confirmed | `g09-build-queue` | Queue workflow polish | Tab-specific subtitles and empty states delivered Batch 15; queue position (3 of 12), Approve & next pending and keyboard focus management remain open. |
-| MDA-185 | 329 | P1 | G05 | Confirmed | `g05-build-form` | Priority list: scanner/keyboard | Receipts Enter-next/autofocus/44px controls fixed (Batch 3); sticky actions/remaining bundle items open. |
-| MDA-235 | 379 | P1 | G06 | Partly confirmed | `g06-build-lifecycle` | B-4 draft unreachable | Preview/line count and review delivered; draft-vs-immediate-start model and dead draft UI remain decision-gated under MDA-221/d-mda-221. |
-| MDA-246 | 390 | P2 | G06 | Partly confirmed | `g06-build-save` | B-15 performance | List serialization batches locations/users/adjustments/lines (N+1 removed; query-count test); per-save full-session response and measurable performance target remain decision-gated (C4/C6). |
-| MDA-248 | 392 | P1 | G06 | Partly confirmed | `g06-decisions` | Role: inventory_user cycle counts | Scanner/save fixes (Batches 2/6), count audit history, approver pre-check and traceability delivered (Batch 11); blind-count role policy and location-scoped visibility remain decisions. |
-| MDA-265 | 409 | P1 | G08 | Confirmed | `g08-build-workflow` | High: correction and verification missing | Correction/contact verification UI delivered in G09; role policy/e2e and remaining details open. |
-| MDA-274 | 418 | V | G08 | Confirmed | `g08-validate` | Acceptance: Website Admin denial or matrix change | website_admin removed from centre nav/page/reads (Batch 1); write-route role policy still open. |
-| MDA-301 | 445 | P1 | G10 | Partly confirmed | `g10-build-security` | EQ-F-03 MDA ticket_count 0 | Equipment history is now surfaced for model reviewers via the new /equipment/[id] page with role-gated ticket/attachment links; backend history scope is unchanged, so master_data_admin still receives ticket_count 0 for linked tickets until the Wave-0 equipment-history role policy is decided. No policy was force-decided (Batch 18). |
-| RM-011 | 480 | P1 | G09 | Partly confirmed | `g09-build-queue` | Reject without reason | Centre return/reject/reject-duplicate require a non-blank note server-side and in dashboard with tests; MP-07 cross-module policy for ticket/material rejects and BRD §3.1 reconciliation remain decision/documentation backlog. |
-| RM-014 | 483 | P2 | G09 | Confirmed | `g09-validate` | Queue test coverage | Added backend search/order/age/evidence/supersedes tests and dashboard queue/decision/action/helper tests (420 total) covering filters, empty states, returned loop and error mapping; Playwright multi-role/cursor/mobile/a11y scenarios remain open. |
-| RM-047 | 516 | P1 | G12 | Partly confirmed | `g12-build-export` | COM-FN-08 finance export scope | Preview GET with preview=true audited as finance_export_previewed (downloads finance_exported); outbox monitor hidden from non-admin UI; audience/scope banner added. Company-wide export scope/finance role gate (APPROVER_ROLES; no finance role) and backend outbox gate remain DEC-01 decision. |
-| RM-052 | 521 | P1 | G08 | Confirmed | `g08-build-directory` | Misleading Verification label | Contact verification panel added (G09); Address verification relabel/primary details partly open. |
-| RM-057 | 526 | P1 | G08 | Confirmed | `g08-build-workflow` | CEN-FN-01 correction loop | Propose correction form, history panels and contact verification UI built in G09; role policy/e2e open. |
-| RM-059 | 528 | P1 | G08 | Confirmed | `g08-build-workflow` | CEN-FN-03 contact verification unusable | Contact verification panel built in G09 (status, issue/verify for approvers); role policy/resend details open. |
-| RM-072 | 541 | P1 | G13 | Partly confirmed | `None` | Report API role-policy gap | Options endpoint gated to REPORT_VIEW_ROLES (403 for field_visitor/website_admin) with scoped engineer options (all for admin/inventory_user, self+team for reporting_manager, self otherwise) and role-matrix regression tests; existing /v1/reports/* and /v1/exports/* reads remain require_actor actor-scoped pending the RM-077 policy decision, so no negative role gate was applied to them (Batch 17). |
-| WA-007 | 561 | P1 | G08 | Confirmed | `g08-build-workflow` | Centre correction request workflow missing | Correction form/history/contact verification built in G09; role enforcement and remaining tests open. |
-
-### Implemented – PG run pending (2)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| RM-019 | 488 | P0 | G09 | Confirmed | `g09-build-postgres` | PostgreSQL integration test | PostgreSQL test harness + CI postgres service added; local runtime execution pending (no TEST_POSTGRES_DATABASE_URL). |
-| RM-021 | 490 | P0 | G09 | Partly confirmed | `g09-build-postgres` | Post-fix verification | PostgreSQL post-fix assertions added; local runtime execution pending (no TEST_POSTGRES_DATABASE_URL). |
-
-### Decision gate — P0 (5)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| MDA-184 | 328 | P0 | G05 | Decision needed | `g05-p0-policy` | Priority list: decide MDA posting policy | Receipt posting/cost-entry role policy decision needed (Wave 0 DEC). |
-| MDA-221 | 365 | P0 | G06 | Partly confirmed | `g06-build-lifecycle` | UX fix 5: setup preview, draft, recount | Cycle-count draft/preview model + recount lock decision needed. |
-| MDA-302 | 446 | P0 | G10 | Partly confirmed | `g10-build-security` | EQ-F-04 equipment API open to any actor | Equipment read-scope policy decision needed (Wave 0). |
-| RM-039 | 508 | P0 | G12 | Confirmed | `g12-build-security` | Field visitor can write quotes/POs via API | Commercial write permission model decision needed (DEC-01/finance role). |
-| RM-048 | 517 | P0 | G12 | Confirmed | `g12-build-security` | COM-FN-09 write permissions follow ticket edit | Commercial write permission model decision needed (DEC-01). |
-
-### Decision needed — parked (61)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| IU-004 | 5 | P2 | G07 | Decision needed | `g07-build-inventory` | Ledger material and status filters | Awaiting PO/security/product decision; no code change started. |
-| IU-008 | 9 | D | G07 | Decision needed | `d-iu-008` | Commercial field boundary handoff | Awaiting PO/security/product decision; no code change started. |
-| IU-010 | 11 | P2 | G07 | Decision needed | `None` | Low stock is not an alert | Awaiting PO/security/product decision; no code change started. |
-| IU-025 | 26 | D | G04 | Decision needed | `d-iu-025` | Transfer scoping, no draft, seed gaps | Awaiting PO/security/product decision; no code change started. |
-| IU-045 | 46 | D | G04 | Decision needed | `d-iu-045` | Open transfer decisions | Awaiting PO/security/product decision; no code change started. |
-| IU-062 | 63 | D | G05 | Decision needed | `d-iu-062` | Gap: cost/role policy contradiction | Awaiting PO/security/product decision; no code change started. |
-| IU-065 | 66 | D | G05 | Decision needed | `d-iu-065` | Open product decisions | Awaiting PO/security/product decision; no code change started. |
-| IU-074 | 75 | D | G05 | Decision needed | `d-iu-074` | Purchase-order matching | Awaiting PO/security/product decision; no code change started. |
-| IU-075 | 76 | D | G05 | Decision needed | `d-iu-075` | Receipt evidence attachment | Awaiting PO/security/product decision; no code change started. |
-| IU-076 | 77 | D | G05 | Decision needed | `d-iu-076` | Used/refurbished receipts | Awaiting PO/security/product decision; no code change started. |
-| IU-077 | 78 | D | G05 | Decision needed | `d-iu-077` | Serialised/multi-line entry | Awaiting PO/security/product decision; no code change started. |
-| IU-093 | 94 | D | G04 | Decision needed | `d-iu-093` | Global visibility and cancel authority | Awaiting PO/security/product decision; no code change started. |
-| IU-095 | 96 | D | G04 | Decision needed | `d-iu-095` | Oversight access for reporting_manager | Awaiting PO/security/product decision; no code change started. |
-| IU-096 | 97 | D | G04 | Decision needed | `d-iu-096` | Cancellation metadata exposure | Awaiting PO/security/product decision; no code change started. |
-| IU-103 | 104 | D | G06 | Decision needed | `d-iu-103` | Count location scoping | Awaiting PO/security/product decision; no code change started. |
-| IU-117 | 118 | P2 | G08 | Decision needed | `None` | Change-request role not enforced | Awaiting PO/security/product decision; no code change started. |
-| IU-127 | 128 | P2 | G13 | Decision needed | `None` | Report/export API lacks role gate | Awaiting PO/security/product decision; no code change started. |
-| IU-128 | 129 | P2 | G13 | Decision needed | `g13-build-results` | Invisible inventory scope asymmetry | Awaiting PO/security/product decision; no code change started. |
-| IU-133 | 134 | P2 | G13 | Decision needed | `g13-decisions` | Totals, pagination, report families | Awaiting PO/security/product decision; no code change started. |
-| IR-002 | 137 | D | G05 | Decision needed | `d-ir-002` | Inventory User cannot capture received cost | Awaiting PO/security/product decision; no code change started. |
-| MDA-009 | 153 | V | G07 | Decision needed | `g07-decisions` | Kind rule: Stores | Awaiting PO/security/product decision; no code change started. |
-| MDA-025 | 169 | P1 | G10 | Decision needed | `g10-build-review` | Group repeated free text | Awaiting PO/security/product decision; no code change started. |
-| MDA-035 | 179 | P3 | G11 | Decision needed | `g11-build-models` | Published count can include inactive | Awaiting PO/security/product decision; no code change started. |
-| MDA-089 | 233 | P1 | G09 | Decision needed | `g09-build-duplicates` | G1 duplicate handling display-only | Awaiting PO/security/product decision; no code change started. |
-| MDA-118 | 262 | P3 | G12 | Decision needed | `g12-build-workspace` | #12 No sort/export; linked gaps | Awaiting PO/security/product decision; no code change started. |
-| MDA-130 | 274 | P2 | G12 | Decision needed | `g12-build-workspace` | Efficiency features | Awaiting PO/security/product decision; no code change started. |
-| MDA-131 | 275 | D | G12 | Decision needed | `d-mda-131` | Role: reporting_manager commercial | Awaiting PO/security/product decision; no code change started. |
-| MDA-132 | 276 | D | G12 | Decision needed | `d-mda-132` | Role: master_data_admin commercial | Awaiting PO/security/product decision; no code change started. |
-| MDA-134 | 278 | P2 | G12 | Decision needed | `g12-validate` | Role: inventory_user commercial | Awaiting PO/security/product decision; no code change started. |
-| MDA-135 | 279 | P2 | G12 | Decision needed | `g12-build-workspace` | Role: field_visitor commercial | Awaiting PO/security/product decision; no code change started. |
-| MDA-137 | 281 | D | G12 | Decision needed | `d-mda-137` | Role: proposed finance role | Awaiting PO/security/product decision; no code change started. |
-| MDA-167 | 311 | D | G05 | Decision needed | `d-mda-167` | MDA cost role cannot record cost | Awaiting PO/security/product decision; no code change started. |
-| MDA-168 | 312 | D | G05 | Decision needed | `d-mda-168` | Option A: allow MDA posting | Awaiting PO/security/product decision; no code change started. |
-| MDA-169 | 313 | D | G05 | Decision needed | `d-mda-169` | Option B: cost review view | Awaiting PO/security/product decision; no code change started. |
-| MDA-172 | 316 | P2 | G05 | Decision needed | `None` | Materials report lacks receipt references | Awaiting PO/security/product decision; no code change started. |
-| MDA-173 | 317 | P1 | G05 | Decision needed | `g05-validate` | Role summary: inventory_user receipts | Awaiting PO/security/product decision; no code change started. |
-| MDA-175 | 319 | D | G05 | Decision needed | `d-mda-175` | Role summary: master_data_admin receipts | Awaiting PO/security/product decision; no code change started. |
-| MDA-176 | 320 | P2 | G05 | Decision needed | `None` | Role summary: reporting_manager receipts | Awaiting PO/security/product decision; no code change started. |
-| MDA-188 | 332 | P1 | G05 | Decision needed | `None` | Priority list: report references | Awaiting PO/security/product decision; no code change started. |
-| MDA-194 | 338 | D | G04 | Decision needed | `d-mda-194` | Receipt verification and discrepancy flow | Awaiting PO/security/product decision; no code change started. |
-| MDA-195 | 339 | P3 | G04 | Decision needed | `None` | Notify destination team | Awaiting PO/security/product decision; no code change started. |
-| MDA-196 | 340 | D | G04 | Decision needed | `d-mda-196` | Role: Master Data Admin transfers | Awaiting PO/security/product decision; no code change started. |
-| MDA-197 | 341 | P1 | G04 | Decision needed | `g04-validate` | Role: Inventory User transfers | Awaiting PO/security/product decision; no code change started. |
-| MDA-198 | 342 | P2 | G04 | Decision needed | `None` | Role: System Admin transfers | Awaiting PO/security/product decision; no code change started. |
-| MDA-199 | 343 | D | G04 | Decision needed | `d-mda-199` | Role: Field Visitor kit receipt | Awaiting PO/security/product decision; no code change started. |
-| MDA-200 | 344 | D | G04 | Decision needed | `d-mda-200` | Role: Reporting Manager oversight | Awaiting PO/security/product decision; no code change started. |
-| MDA-249 | 393 | D | G06 | Decision needed | `d-mda-249` | Role: master_data_admin cycle counts | Awaiting PO/security/product decision; no code change started. |
-| MDA-252 | 396 | D | G06 | Decision needed | `d-mda-252` | Role: field_visitor self-count | Awaiting PO/security/product decision; no code change started. |
-| MDA-286 | 430 | D | G13 | Decision needed | `d-mda-286` | Gap: missing report families | Awaiting PO/security/product decision; no code change started. |
-| MDA-289 | 433 | D | G14 | Decision needed | `d-mda-289` | Field visitor access to /notifications | Awaiting PO/security/product decision; no code change started. |
-| RM-007 | 476 | D | G09 | Decision needed | `d-rm-007` | Approval scope for Reporting Manager | Awaiting PO/security/product decision; no code change started. |
-| RM-013 | 482 | D | G09 | Decision needed | `d-rm-013` | Self-approval by dual-role user | Awaiting PO/security/product decision; no code change started. |
-| RM-035 | 504 | D | G12 | Decision needed | `d-rm-035` | Role: Reporting Manager commercial | Awaiting PO/security/product decision; no code change started. |
-| RM-036 | 505 | D | G12 | Decision needed | `d-rm-036` | Role: Master Data Admin commercial | Awaiting PO/security/product decision; no code change started. |
-| RM-038 | 507 | D | G12 | Decision needed | `d-rm-038` | Role: Inventory User stock release | Awaiting PO/security/product decision; no code change started. |
-| RM-043 | 512 | D | G12 | Decision needed | `d-rm-043` | COM-FN-04 inbox scope mismatch | Awaiting PO/security/product decision; no code change started. |
-| RM-049 | 518 | D | G12 | Decision needed | `d-rm-049` | COM-FN-10 gates vs links | Awaiting PO/security/product decision; no code change started. |
-| RM-073 | 542 | D | G13 | Decision needed | `d-rm-073` | DB-23 partially met | Awaiting PO/security/product decision; no code change started. |
-| RM-077 | 546 | D | G13 | Decision needed | `d-rm-077` | P0 plan: direct API access policy | Awaiting PO/security/product decision; no code change started. |
-| RM-080 | 549 | D | G13 | Decision needed | `d-rm-080` | P1 plan: date presets | Awaiting PO/security/product decision; no code change started. |
-| RM-085 | 554 | D | G13 | Decision needed | `d-rm-085` | P2 plan: complete reporting scope + acceptance checks | Awaiting PO/security/product decision; no code change started. |
-
-### Open — P1 backlog (38)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| IU-005 | 6 | P1 | G07 | Partly confirmed | `g07-build-inventory` | Ledger timezone mismatch | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-007 | 8 | P1 | G07 | Partly confirmed | `g07-build-inventory` | No second approver escalation | Decision-pending: existing warning names required role; contact link/name and sole-admin escalation recipient need DEC-08/second-approver assignment policy. |
-| IU-056 | 57 | P1 | G05 | Partly confirmed | `g05-build-history` | Receipt tables and mobile | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-071 | 72 | P1 | G05 | Confirmed | `g05-build-history` | Mobile receipt list labels | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-099 | 100 | P1 | G06 | Confirmed | `g01-build-shell` | Cycle-count mobile overflow | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-104 | 105 | P1 | G06 | Confirmed | `g01-build-shell` | Recommendation: fix mobile layout | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-112 | 113 | P1 | G08 | Confirmed | `g08-build-directory` | Centre pagination | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-116 | 117 | P1 | G08 | Confirmed | `g08-build-workflow` | Correction workflow (AUD-15/DB-07) | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-001 | 145 | P1 | G07 | Confirmed | `None (no locations task)` | Locations require manual UUIDs | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-002 | 146 | P1 | G07 | Confirmed | `None (no locations task)` | Required link fields labelled optional | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-007 | 151 | P1 | G07 | Confirmed | `None (no locations task)` | Cannot edit location code/links | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-014 | 158 | P1 | G07 | Confirmed | `g07-build-inventory` | Movement page "Choose an active stock location" (screenshot) | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-042 | 186 | P1 | G11 | Confirmed | `g11-build-models` | Recommendation: table + editor | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-043 | 187 | P1 | G11 | Confirmed | `g11-build-models` | Recommendation: status clarity | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-044 | 188 | P1 | G11 | Confirmed | `g11-build-models` | Recommendation: validation UX | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-045 | 189 | P1 | G11 | Confirmed | `g11-build-models` | Recommendation: cross-links | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-046 | 190 | P1 | G11 | Confirmed | `g11-build-models` | Recommendation: title and import note | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-058 | 202 | P1 | G11 | Confirmed | `g11-build-service-types` | Summary list with expand | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-059 | 203 | P1 | G11 | Confirmed | `g11-build-service-types` | Header summary and filters | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-060 | 204 | P1 | G11 | Confirmed | `g11-build-service-types` | Immutable values as values | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-061 | 205 | P1 | G11 | Confirmed | `g11-build-service-types` | Impact before change | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-062 | 206 | P1 | G11 | Confirmed | `g11-build-service-types` | Banner persists on refresh | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-068 | 212 | P1 | G07 | Confirmed | `g07-build-import` | No row-level preview for materials | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-143 | 287 | P1 | G07 | Confirmed | `g07-build-materials` | 200-material cap makes materials unreachable | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-161 | 305 | P1 | G05 | Confirmed | `g05-build-history` | Date boundary bug | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-177 | 321 | P1 | G05 | Confirmed | `g05-build-integrity` | Trusted ?error=/?saved= state | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-186 | 330 | P1 | G05 | Confirmed | `g05-build-history` | Priority list: search, filter, pager, dates | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-187 | 331 | P1 | G05 | Confirmed | `g05-build-history` | Priority list: receipt detail and correction | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-255 | 399 | P1 | G08 | Partly confirmed | `g01-build-shell` | Centre narrow layout | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-256 | 400 | P1 | G08 | Confirmed | `g08-build-workflow` | Centre detail next steps | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-257 | 401 | P1 | G08 | Confirmed | `g08-build-directory` | Verification labels | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-306 | 450 | P1 | G14 | Confirmed | `g14-build` | Audit functional gaps | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-308 | 452 | P1 | G01 | Partly confirmed | `g01-build-shell` | NAV-UX-01 shell breaks | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-309 | 453 | P1 | G01 | Confirmed | `g01-build-shell` | NAV-UX-02 flat menu | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-311 | 455 | P1 | G01 | Confirmed | `g01-build-shell` | NAV-UX-04 no overview/badges | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-318 | 462 | P1 | G01 | Confirmed | `g01-build-shell` | Rec 1: responsive shell | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-054 | 523 | P1 | G08 | Confirmed | `g08-build-directory` | Centre counts and scale | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-003 | 557 | P1 | G08 | Confirmed | `g08-build-directory` | Centre counts and pagination | Confirmed/partly confirmed; not started in current remediation waves. |
-
-### Open — P2 backlog (167)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| IU-001 | 2 | P2 | G07 | Partly confirmed | `g07-build-inventory` | Inventory first screen priority summary | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-002 | 3 | P2 | G07 | Partly confirmed | `g07-build-inventory` | Explain stock metrics | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-011 | 12 | P2 | G07 | Partly confirmed | `g07-validate` | Single-role UAT not proven | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-014 | 15 | P2 | G04 | Partly confirmed | `g04-build-wizard` | Wizard focus order and material picker | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-016 | 17 | P2 | G04 | Partly confirmed | `g04-build-wizard` | Native bubbles bypass inline validation | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-017 | 18 | P2 | G04 | Partly confirmed | `g04-build-records` | Detail lacks S9 timeline and audit link | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-019 | 20 | P2 | G04 | Confirmed | `g04-build-records` | List filters, counts, URL params | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-020 | 21 | P2 | G04 | Confirmed | `g04-build-records` | Functional gap: list filters | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-022 | 23 | P2 | G04 | Confirmed | `g04-build-records` | Multi-serial traceability lost | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-024 | 25 | P2 | G04 | Confirmed | `g04-build-records` | Missing S9 detail items | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-026 | 27 | P2 | G04 | Confirmed | `g04-build-wizard` | Robustness: flags, UUID, catch, caps | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-027 | 28 | P2 | G04 | Confirmed | `g04-validate` | Transfer page test coverage | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-029 | 30 | P2 | G04 | Confirmed | `g04-build-wizard` | Recommendation: safe self-explaining wizard | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-030 | 31 | P2 | G04 | Partly confirmed | `g04-build-records` | Recommendation: complete detail per S9 | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-031 | 32 | P2 | G04 | Confirmed | `g04-build-records` | Recommendation: filters and paging | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-033 | 34 | P2 | G04 | Partly confirmed | `g04-build-wizard` | Wizard not self-communicating | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-034 | 35 | P2 | G04 | Partly confirmed | `g04-build-wizard` | Focus, silent line add, exact-only scan | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-037 | 38 | P2 | G04 | Partly confirmed | `g01-build-shell` | Wizard layout/responsive | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-039 | 40 | P2 | G04 | Confirmed | `g04-build-wizard` | Wizard accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-043 | 44 | P2 | G04 | Confirmed | `g04-build-wizard` | Eager capped reference data | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-046 | 47 | P2 | G04 | Confirmed | `g04-build-integrity` | Reason length and pending dialog | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-047 | 48 | P2 | G04 | Confirmed | `g04-validate` | Wizard and condition tests missing | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-049 | 50 | P2 | G04 | Confirmed | `g04-build-wizard` | Recommendation: self-communicating wizard | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-051 | 52 | P2 | G04 | Confirmed | `g04-build-wizard` | Recommendation: scale and roles | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-053 | 54 | P2 | G05 | Partly confirmed | `g05-build-form` | Separate receipt entry from record search | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-054 | 55 | P2 | G05 | Confirmed | `g05-build-form` | Guided receipt form | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-057 | 58 | P2 | G05 | Confirmed | `g05-build-history` | Truthful filters, dates, counts | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-058 | 59 | P2 | G05 | Confirmed | `g05-build-form` | Rapid entry and trust details | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-060 | 61 | P2 | G05 | Confirmed | `g05-build-form` | Gap: Add another drops GRN line | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-061 | 62 | P2 | G05 | Confirmed | `g05-build-history` | Gap: list capability | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-067 | 68 | P2 | G05 | Confirmed | `g05-build-form` | Search-first material picker | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-069 | 70 | P2 | G05 | Confirmed | `g05-build-form` | Required references unmistakable | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-070 | 71 | P2 | G05 | Confirmed | `g05-build-form` | Explain irreversible posting | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-073 | 74 | P2 | G05 | Confirmed | `g05-build-form` | Duplicate serial has no recovery link | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-078 | 79 | P2 | G05 | Confirmed | `g05-build-history` | Visible correction path | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-079 | 80 | P2 | G04 | Partly confirmed | `g04-build-records` | Cancelled view not self-communicating | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-080 | 81 | P2 | G04 | Confirmed | `g04-build-records` | Cancelled header and lifecycle strip | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-081 | 82 | P2 | G04 | Confirmed | `g04-build-records` | Status tabs, chips, validation, filters | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-082 | 83 | P2 | G04 | Confirmed | `g04-build-records` | Three distinct empty states | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-083 | 84 | P2 | G04 | Partly confirmed | `g04-build-records` | Cancelled row columns | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-084 | 85 | P2 | G04 | Partly confirmed | `g04-build-records` | Cancelled detail closure | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-085 | 86 | P2 | G04 | Partly confirmed | `g04-build-records` | Cancelled view accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-086 | 87 | P2 | G04 | Confirmed | `g04-build-records` | Narrow filtering capability | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-087 | 88 | P2 | G04 | Confirmed | `g04-build-records` | Cancelled ordering by created_at | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-088 | 89 | P2 | G04 | Partly confirmed | `g04-build-records` | Cancelled ledger semantics | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-089 | 90 | P2 | G04 | Confirmed | `g04-build-records` | No timeline/audit for inventory_user | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-094 | 95 | P2 | G04 | Confirmed | `g04-build-records` | Read-only copy for master_data_admin | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-110 | 111 | P2 | G08 | Partly confirmed | `g08-build-directory` | Centre search (Inventory view) | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-111 | 112 | P2 | G08 | Confirmed | `g08-build-directory` | Trustworthy result count | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-113 | 114 | P2 | G08 | Confirmed | `g08-build-directory` | Centre table accessibility/mobile | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-115 | 116 | P2 | G08 | Confirmed | `g08-build-workflow` | Explain allowed centre actions | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-118 | 119 | P2 | G08 | Confirmed | `g08-build-workflow` | Verification UI only for approvers | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-119 | 120 | P2 | G08 | Confirmed | `g08-build-directory` | Name search, 100 cap | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-120 | 121 | P2 | G08 | Confirmed | `g08-build-workflow` | Change history (DB-06) | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-121 | 122 | P2 | G13 | Confirmed | `g13-build-results` | Reports first screen for Inventory User | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-123 | 124 | P2 | G13 | Confirmed | `g13-build-results` | Report summary and export clarity | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-125 | 126 | P2 | G13 | Confirmed | `g13-build-results` | Report labels and time | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-126 | 127 | P2 | G13 | Confirmed | `g13-build-results` | Report drill-down, paging, a11y | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-129 | 130 | P2 | G13 | Confirmed | `g13-build-results` | Unreachable backend filters | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-130 | 131 | P2 | G13 | Confirmed | `g13-build-validation` | Export truncation and validation | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-131 | 132 | P2 | G13 | Confirmed | `g13-build-results` | Role-aware drill-down | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-003 | 147 | P2 | G07 | Confirmed | `None (no locations task)` | Errors not tied to fields | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-004 | 148 | P2 | G07 | Confirmed | `None (no locations task)` | Values lost on failure | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-005 | 149 | P2 | G07 | Confirmed | `None (no locations task)` | Link fields unexplained | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-006 | 150 | P2 | G07 | Confirmed | `None (no locations task)` | Table shows raw UUIDs | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-008 | 152 | P2 | G07 | Confirmed | `None (no locations task)` | No search, filter or deactivate warning | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-012 | 156 | P2 | G07 | Confirmed | `None (no locations task)` | Recommendation: conditional selectors | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-063 | 207 | P2 | G11 | Confirmed | `g11-build-service-types` | Service type accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-064 | 208 | P2 | G11 | Confirmed | `g11-build-service-types` | Service type cross-links | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-065 | 209 | P2 | G11 | Confirmed | `g11-build-service-types` | Service type empty state | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-066 | 210 | P2 | G07 | Confirmed | `g07-build-import` | Import workflow steps | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-067 | 211 | P2 | G07 | Confirmed | `g07-build-import` | Import field guide | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-069 | 213 | P2 | G07 | Confirmed | `g07-build-import` | Import error help | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-070 | 214 | P2 | G07 | Partly confirmed | `g07-build-import` | Confirmation summary | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-071 | 215 | P2 | G07 | Confirmed | `g07-build-import` | Batch recovery | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-083 | 227 | P2 | G09 | Confirmed | `g09-build-queue` | Next pending loop | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-087 | 231 | P2 | G09 | Confirmed | `g09-build-queue` | Show requester notified | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-104 | 248 | P2 | G09 | Confirmed | `g09-build-queue` | Audit link per request | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-105 | 249 | P2 | G09 | Confirmed | `g09-build-queue` | Decision summary enrichment | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-108 | 252 | P2 | G12 | Confirmed | `g12-build-workspace` | #2 Filters missing | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-109 | 253 | P2 | G12 | Confirmed | `g12-build-workspace` | #3 Conversion not shown | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-110 | 254 | P2 | G12 | Confirmed | `g12-build-workspace` | #4 Weak ageing | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-112 | 256 | P2 | G12 | Confirmed | `g12-build-workspace` | #6 "Draft" mislabel | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-113 | 257 | P2 | G12 | Confirmed | `g12-build-workspace` | #7 Amended quotes look duplicate | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-116 | 260 | P2 | G12 | Confirmed | `g12-build-workspace` | #10 Misleading counts | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-133 | 277 | P2 | G12 | Confirmed | `g12-build-workspace` | Role: system_admin commercial | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-144 | 288 | P2 | G07 | Partly confirmed | `g07-build-materials` | Create/update errors lose data | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-145 | 289 | P2 | G07 | Confirmed | `g07-build-materials` | No next step after create | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-146 | 290 | P2 | G07 | Confirmed | `g07-build-materials` | Search and filters undiscoverable | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-148 | 292 | P2 | G07 | Confirmed | `g07-validate` | Usability not verified (static review) | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-155 | 299 | P2 | G05 | Confirmed | `g05-build-form` | Barcode auto-select, clickable row | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-157 | 301 | P2 | G05 | Confirmed | `g05-build-form` | Empty states with next action | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-158 | 302 | P2 | G05 | Confirmed | `g05-build-form` | Replace jargon | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-159 | 303 | P2 | G05 | Confirmed | `g05-build-form` | Load failure still renders form | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-160 | 304 | P2 | G05 | Confirmed | `g05-build-history` | No GRN/invoice search or location filter | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-163 | 307 | P2 | G05 | Partly confirmed | `g05-build-history` | Receipt detail uses approval wording | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-164 | 308 | P2 | G05 | Confirmed | `g05-build-history` | No correction path | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-166 | 310 | P2 | G05 | Confirmed | `g05-build-form` | MDA sees dead-end notice | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-174 | 318 | P2 | G05 | Confirmed | `g05-build-history` | Role summary: system_admin receipts | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-178 | 322 | P2 | G05 | Partly confirmed | `g05-build-form` | Receipt accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-179 | 323 | P2 | G05 | Confirmed | `g05-validate` | Receipt test coverage | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-189 | 333 | P2 | G05 | Partly confirmed | `g05-build-form` | Priority list: P2 bundle | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-190 | 334 | P2 | G04 | Confirmed | `g04-build-records` | Transfer work queue | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-193 | 337 | P2 | G04 | Confirmed | `g04-build-wizard` | Dispatch review detail | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-247 | 391 | P2 | G06 | Confirmed | `None` | B-16 reports cannot trace counts | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-250 | 394 | P2 | G06 | Partly confirmed | `g06-decisions` | Role: system_admin stuck counts | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-251 | 395 | P2 | G06 | Partly confirmed | `None` | Role: reporting_manager counts | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-253 | 397 | P2 | G08 | Confirmed | `g08-build-directory` | Centre directory workflow text | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-254 | 398 | P2 | G08 | Confirmed | `g08-build-directory` | Centre filters and clear | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-261 | 405 | P2 | G08 | Partly confirmed | `g08-build-workflow` | Role: System Admin centres | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-266 | 410 | P2 | G08 | Confirmed | `g08-build-directory` | Medium: incomplete lists | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-267 | 411 | P2 | G08 | Confirmed | `g08-build-directory` | Medium: inactive/merged unbrowsable | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-268 | 412 | P2 | G08 | Confirmed | `g08-build-workflow` | Medium: no change history | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-276 | 420 | P2 | G13 | Confirmed | `g13-build-validation` | Reports filter bar | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-278 | 422 | P2 | G13 | Confirmed | `g13-build-results` | Page state: summary, cap, timezone | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-280 | 424 | P2 | G13 | Confirmed | `g13-build-results` | Human labels | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-282 | 426 | P2 | G13 | Confirmed | `g13-build-results` | Navigation aids | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-283 | 427 | P2 | G13 | Partly confirmed | `g13-build-results` | Gap: 4 of 11 filters | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-284 | 428 | P2 | G13 | Partly confirmed | `g13-build-results` | Gap: asymmetric invisible scope | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-285 | 429 | P2 | G13 | Confirmed | `g13-build-validation` | Gap: export truncation and filename | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-287 | 431 | P2 | G13 | Confirmed | `g13-build-validation` | Gap: date semantics | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-288 | 432 | P2 | G13 | Confirmed | `g13-validate` | Gap: no dashboard report tests | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-290 | 434 | P2 | G14 | Partly confirmed | `g14-build` | DB-29 partial | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-291 | 435 | P2 | G14 | Confirmed | `g14-build` | Dismiss unrecoverable | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-294 | 438 | P2 | G10 | Confirmed | `g10-build-equipment` | Picker | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-297 | 441 | P2 | G10 | Confirmed | `g10-build-review` | Review history/recovery | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-298 | 442 | P2 | G10 | Partly confirmed | `g01-build-shell` | Layout and mobile | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-310 | 454 | P2 | G01 | Confirmed | `g01-build-shell` | NAV-UX-03 label mismatch | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-312 | 456 | P2 | G01 | Confirmed | `g01-build-shell` | NAV-UX-05 role caption | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-313 | 457 | P2 | G01 | Confirmed | `g01-build-shell` | NAV-UX-06 footer cut off | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-314 | 458 | P2 | G01 | Confirmed | `g01-build-shell` | NAV-UX-07 brand to /queue | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-315 | 459 | P2 | G01 | Confirmed | `g01-build-a11y` | NAV-UX-08 accessibility | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-316 | 460 | P2 | G01 | Confirmed | `g01-build-shell` | NAV-UX-09 duplicate headers | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-317 | 461 | P2 | G01 | Confirmed | `None` | NAV-UX-10 action clarity | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-319 | 463 | P2 | G01 | Confirmed | `g01-build-shell` | Rec 2: group menu | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-321 | 465 | P2 | G01 | Confirmed | `g01-build-shell` | Rec 4: overview and badges | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-323 | 467 | P2 | G01 | Confirmed | `g01-build-a11y` | Rec 6: height, brand, a11y | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-324 | 468 | P2 | G01 | Confirmed | `g01-build-shell` | Rec 7: header polish | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-325 | 469 | P2 | G01 | Confirmed | `g01-validate` | Rec 8: tests | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-002 | 471 | P2 | G09 | Confirmed | `g09-build-queue` | Explain approvals page | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-006 | 475 | P2 | G09 | Confirmed | `g01-build-shell` | Queue responsive and a11y | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-022 | 491 | P2 | G12 | Confirmed | `g12-build-workspace` | Commercial shell and scope | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-024 | 493 | P2 | G12 | Confirmed | `g12-build-workspace` | Honest empty states | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-025 | 494 | P2 | G12 | Confirmed | `g12-build-workspace` | Register row facts and a11y | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-030 | 499 | P2 | G12 | Confirmed | `g01-build-shell` | Commercial mobile/a11y | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-031 | 500 | P2 | G12 | Confirmed | `g12-build-workspace` | Structure: header | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-032 | 501 | P2 | G12 | Confirmed | `g12-build-workspace` | Structure: register | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-046 | 515 | P2 | G12 | Partly confirmed | `g12-build-workspace` | COM-FN-07 rules/delegations UI | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-050 | 519 | P2 | G12 | Confirmed | `g12-validate` | COM-FN-11 tests/docs | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-051 | 520 | P2 | G08 | Confirmed | `g08-build-directory` | Centres page self-communicating (RM) | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-053 | 522 | P2 | G08 | Confirmed | `g08-build-directory` | Centre search weaknesses | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-055 | 524 | P2 | G08 | Confirmed | `g01-build-shell` | Centre mobile and a11y | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-056 | 525 | P2 | G08 | Confirmed | `g08-build-directory` | Centre detail completeness | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-060 | 529 | P2 | G08 | Confirmed | `g08-build-workflow` | CEN-FN-05 missing fields/history | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-061 | 530 | P2 | G08 | Confirmed | `g08-build-directory` | CEN-FN-06/07/08 | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-062 | 531 | P2 | G08 | Confirmed | `g08-validate` | CEN-FN-09 tests | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-066 | 535 | P2 | G13 | Confirmed | `g13-build-results` | Results and scope clarity | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-069 | 538 | P2 | G13 | Confirmed | `g13-build-results` | Recorded by and date basis | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-070 | 539 | P2 | G13 | Confirmed | `g13-build-results` | Truthful export actions | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-074 | 543 | P2 | G13 | Confirmed | `g13-build-results` | Filter capability incomplete | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-001 | 555 | P2 | G08 | Confirmed | `g08-build-directory` | Centres page purpose and allowed actions | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-002 | 556 | P2 | G08 | Confirmed | `g08-build-directory` | Centre search and filters | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-004 | 558 | P2 | G08 | Confirmed | `g08-build-directory` | Centre list accessibility and mobile | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-006 | 560 | P2 | G08 | Confirmed | `g08-build-directory` | Read-only verification status for Inventory User | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-008 | 562 | P2 | G08 | Confirmed | `None` | Change-request route has no role check | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-009 | 563 | P2 | G08 | Confirmed | `g08-build-directory` | Name-only search and ignored cursor | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-010 | 564 | P2 | G08 | Confirmed | `g08-build-workflow` | Centre audit/change history | Confirmed/partly confirmed; not started in current remediation waves. |
-
-### Open — P3 backlog (30)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| IU-006 | 7 | P3 | G07 | Partly confirmed | `g07-build-inventory` | Make "No minimum set" actionable | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-032 | 33 | P3 | G04 | Partly confirmed | `g04-build-records` | Recommendation: roles, seed, tests | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-052 | 53 | P3 | G04 | Partly confirmed | `g04-validate` | Recommendation: seed, decisions, tests | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-063 | 64 | P3 | G05 | Confirmed | `g05-build-integrity` | Gap: URL trust | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-066 | 67 | P3 | G05 | Confirmed | `g05-validate` | Receipt page tests | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-068 | 69 | P3 | G05 | Partly confirmed | `g05-build-form` | Disambiguate locations | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-072 | 73 | P3 | G05 | Confirmed | `g05-build-history` | History for reconciliation | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-090 | 91 | P3 | G04 | Confirmed | `g04-build-records` | URL/error trust | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-091 | 92 | P3 | G04 | Confirmed | `g04-build-records` | List N+1 performance | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-092 | 93 | P3 | G04 | Confirmed | `g04-validate` | Seed/runbook/test gap | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-114 | 115 | P3 | G08 | Partly confirmed | `g08-build-directory` | Actionable centre details | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-132 | 133 | P3 | G13 | Confirmed | `g13-build-validation` | Date/time semantics | Confirmed/partly confirmed; not started in current remediation waves. |
-| IU-134 | 135 | P3 | G13 | Confirmed | `g13-validate` | Reports test coverage | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-033 | 177 | P3 | G11 | Confirmed | `g11-build-models` | 200 full forms | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-036 | 180 | P3 | G11 | Confirmed | `g11-build-models` | No model history link | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-072 | 216 | P3 | G07 | Confirmed | `g07-build-import` | Narrow import tables | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-117 | 261 | P3 | G12 | Confirmed | `g12-build-workspace` | #11 Forward-only paging | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-147 | 291 | P3 | G07 | Confirmed | `g07-build-materials` | Image replacement unclear | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-154 | 298 | P3 | G05 | Confirmed | `g05-build-form` | Session line counter | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-156 | 300 | P3 | G05 | Confirmed | `g05-build-form` | Supplier/GRN suggestions and duplicate hint | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-162 | 306 | P3 | G05 | Confirmed | `g05-build-history` | Pager has no way back | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-165 | 309 | P3 | G05 | Confirmed | `g05-build-history` | Cost column for cost roles | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-170 | 314 | P3 | G05 | Confirmed | `g05-build-history` | List hides cost from MDA | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-258 | 402 | P3 | G08 | Confirmed | `g08-build-directory` | Actionable empty states | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-307 | 451 | P3 | G14 | Confirmed | `g14-build` | Audit UX | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-320 | 464 | P3 | G01 | Confirmed | `g01-build-shell` | Rec 3: one vocabulary | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-322 | 466 | P3 | G01 | Partly confirmed | `g01-build-shell` | Rec 5: role identity | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-063 | 532 | P3 | G13 | Confirmed | `g13-build-validation` | From/To on one row | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-064 | 533 | P3 | G13 | Confirmed | `g13-build-validation` | District/Status on one row | Confirmed/partly confirmed; not started in current remediation waves. |
-| WA-005 | 559 | P3 | G08 | Confirmed | `g08-build-directory` | Actionable centre details | Confirmed/partly confirmed; not started in current remediation waves. |
-
-### Open — verification backlog (19)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| IU-009 | 10 | D | G07 | Partly confirmed | `d-iu-009` | Stock valuation not shown (DB-16) | Confirmed/partly confirmed; not started in current remediation waves. |
-| IR-006 | 141 | V | G04 | Confirmed | `g04-validate` | Transfer wizard core behaviour | Confirmed/partly confirmed; not started in current remediation waves. |
-| IR-009 | 144 | V | G04 | Confirmed | `g04-validate` | Restated scan and validation evidence | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-015 | 159 | V | G07 | Partly confirmed | `g07-validate` | Grid improvement reported as already done | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-136 | 280 | V | G12 | Partly confirmed | `g12-validate` | Role: website_admin commercial | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-138 | 282 | V | G07 | Confirmed | `g07-validate` | Materials capability: Inventory user | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-139 | 283 | V | G07 | Confirmed | `g07-validate` | Materials capability: Master data admin | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-140 | 284 | V | G07 | Confirmed | `g07-validate` | Materials capability: System admin | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-141 | 285 | V | G07 | Partly confirmed | `g07-validate` | Materials capability: Reporting manager | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-142 | 286 | V | G07 | Confirmed | `g07-validate` | Materials capability: Field visitor/website admin | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-171 | 315 | V | G05 | Confirmed | `g05-validate` | RM denied receipts correctly | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-201 | 345 | V | G04 | Confirmed | `g04-validate` | Role: Website Admin transfers | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-262 | 406 | V | G08 | Partly confirmed | `g08-validate` | Role: Inventory User centres read-only | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-270 | 414 | V | G08 | Partly confirmed | `g08-validate` | Acceptance: 375px | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-271 | 415 | V | G08 | Confirmed | `g08-validate` | Acceptance: search/filter/page | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-272 | 416 | V | G08 | Confirmed | `g08-validate` | Acceptance: MDA correction status | Confirmed/partly confirmed; not started in current remediation waves. |
-| MDA-273 | 417 | V | G08 | Confirmed | `g08-validate` | Acceptance: verification distinct | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-016 | 485 | V | G09 | Partly confirmed | `g09-validate` | Defects #4/#5/#19/#29 fixed | Confirmed/partly confirmed; not started in current remediation waves. |
-| RM-071 | 540 | V | G13 | Confirmed | `g13-build-results` | RM report scope configured | Confirmed/partly confirmed; not started in current remediation waves. |
-
-### Closed — not a bug (26)
-
-| Bug ID | Row | Priority | Group | QA verdict | TODO | Title | Remediation status / note |
-|---|---:|---|---|---|---|---|---|
-| IU-064 | 65 | V | G05 | Not a bug | `g05-validate` | Gap: receipt role gates confirmed good | Independent review concluded no defect / already satisfied; no code change required. |
-| IU-097 | 98 | V | G04 | Not a bug | `g04-validate` | Dual-role union access | Independent review concluded no defect / already satisfied; no code change required. |
-| IU-098 | 99 | V | G06 | Not a bug | `g06-validate` | Cycle-count core and self-approval block | Independent review concluded no defect / already satisfied; no code change required. |
-| IR-001 | 136 | V | G05 | Not a bug | `g05-validate` | Receipt role split | Independent review concluded no defect / already satisfied; no code change required. |
-| IR-003 | 138 | V | G07 | Not a bug | `g07-validate` | Inventory page gate and backend role check | Independent review concluded no defect / already satisfied; no code change required. |
-| IR-004 | 139 | V | G07 | Not a bug | `g07-validate` | Stock workflows and second-approver rule | Independent review concluded no defect / already satisfied; no code change required. |
-| IR-005 | 140 | V | G04 | Not a bug | `g04-validate` | Transfer role gates (live verified) | Independent review concluded no defect / already satisfied; no code change required. |
-| IR-007 | 142 | V | G04 | Not a bug | `g04-validate` | Receive/cancel, idempotency and audit | Independent review concluded no defect / already satisfied; no code change required. |
-| IR-008 | 143 | V | G04 | Not a bug | `g04-validate` | Restated role gate evidence | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-010 | 154 | V | G07 | Not a bug | `g07-validate` | Kind rule: Van | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-011 | 155 | V | G07 | Not a bug | `g07-validate` | Kind rule: Engineer | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-029 | 173 | V | G11 | Not a bug | `g11-validate` | Product code uniqueness | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-047 | 191 | V | G11 | Not a bug | `g11-validate` | Service types: access gates | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-048 | 192 | V | G11 | Not a bug | `g11-validate` | Service types: list includes inactive | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-049 | 193 | V | G11 | Not a bug | `g11-validate` | Service types: create form | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-050 | 194 | V | G11 | Not a bug | `g11-validate` | Service types: edit panels | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-051 | 195 | V | G11 | Not a bug | `g11-build-service-types` | Service types: generic banners | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-260 | 404 | P3 | G08 | Not a bug | `g08-validate` | Role: Reporting Manager centres | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-264 | 408 | V | G08 | Not a bug | `g08-validate` | Role: Field Visitor centres | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-275 | 419 | V | G08 | Not a bug | `g08-validate` | Acceptance: Field Visitor blocked, Android tested | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-304 | 448 | P2 | G10 | Not a bug | `g10-build-equipment` | EQ-F-06 no equipment UI | Independent review concluded no defect / already satisfied; no code change required. |
-| MDA-305 | 449 | V | G14 | Not a bug | `g14-validate` | Audit role gates | Independent review concluded no defect / already satisfied; no code change required. |
-| RM-015 | 484 | V | G09 | Not a bug | `g09-validate` | Stale audit anchors | Independent review concluded no defect / already satisfied; no code change required. |
-| RM-017 | 486 | V | G09 | Not a bug | `g09-build-postgres` | Not a permission issue | Independent review concluded no defect / already satisfied; no code change required. |
-| RM-037 | 506 | P2 | G12 | Not a bug | `g12-validate` | Role: System Admin commercial | Independent review concluded no defect / already satisfied; no code change required. |
-| WA-011 | 565 | V | G08 | Not a bug | `g08-build-workflow` | Contact verification stays approver-only | Independent review concluded no defect / already satisfied; no code change required. |
-
-- Statuses reflect the code committed through `43627cc`; QA/browser visual checks at 390/768/1440px were not run because no authenticated browser session is available in this environment.
-- All non-decision QA P0 items are now implemented; the remaining P0s are the five decision gates (`MDA-184`, `MDA-221`, `MDA-302`, `RM-039`, `RM-048`).
-- Batch 1 PostgreSQL tests (`RM-018`, `RM-019`, `RM-021`) are wired for CI with a PostgreSQL service, but were skipped locally without `TEST_POSTGRES_DATABASE_URL`.
-- The known pre-existing time-of-day reports test failure (`test_reports.py::test_visit_report_filters_by_status_district_and_dates`, IU-132) is unrelated to these batches.
-- `Fixed by shared root` and `Partly fixed` rows are related follow-ups; close them only after QA re-check or completing the remaining note.

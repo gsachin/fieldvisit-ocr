@@ -46,6 +46,7 @@ export function ModelEditForm({ model }: { model: Model }) {
   const [clientErrors, setClientErrors] = useState<ModelFieldErrors>({});
   const [cleared, setCleared] = useState<Record<string, boolean>>({});
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const prefix = `model-${model.id}`;
 
   useEffect(() => {
@@ -118,6 +119,15 @@ export function ModelEditForm({ model }: { model: Model }) {
     if (Object.keys(errors).length > 0) {
       setCleared({});
       setClientErrors(errors);
+      requestAnimationFrame(() => {
+        const first = Object.keys(errors)[0] as ModelFieldKey;
+        const ids: Partial<Record<ModelFieldKey, string>> = {
+          name: `${prefix}-name`, brand: `${prefix}-brand`, family: `${prefix}-family`,
+          public_description: `${prefix}-description`, active: `${prefix}-active`,
+          website_published: `${prefix}-published`,
+        };
+        formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`#${ids[first]}`)?.focus();
+      });
       return;
     }
     setCleared({});
@@ -132,11 +142,17 @@ export function ModelEditForm({ model }: { model: Model }) {
   return (
     <>
       <form
+        ref={formRef}
         id={prefix}
         className="decision-form model-admin-form"
         onSubmit={handleSubmit}
         noValidate
       >
+        {Object.keys(clientErrors).length > 0 ? (
+          <div className="banner banner-error validation-summary" role="alert">
+            Check {Object.keys(clientErrors).length} field{Object.keys(clientErrors).length === 1 ? "" : "s"} below before saving.
+          </div>
+        ) : null}
         {state.savedMessage && !dirty ? (
           <div className="banner banner-ok" role="status">
             {state.savedMessage}

@@ -334,6 +334,8 @@ describe("ServiceTypeEditForm G11", () => {
       "Inactive hides this service type from the field app's visit-purpose picker",
     );
     expect(formA.textContent).toContain("An active approval rule may still require approval");
+    expect(formA.textContent).toContain("Change impact");
+    expect(formA.querySelector('[aria-describedby*="label-help"]')).not.toBeNull();
 
     await setValue(input("service-type-st-b-label"), "Installation revised");
     expect(formB.textContent).toContain("Unsaved changes");

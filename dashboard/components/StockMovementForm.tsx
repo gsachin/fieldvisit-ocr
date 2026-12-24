@@ -88,6 +88,7 @@ export function StockMovementForm({
   canViewCost,
   initialLocationId,
   initialKind,
+  locationWarning,
 }: {
   material: MaterialMaster;
   locations: StockLocation[];
@@ -97,6 +98,7 @@ export function StockMovementForm({
   canViewCost: boolean;
   initialLocationId: string;
   initialKind: MovementKind;
+  locationWarning?: string | null;
 }) {
   const router = useRouter();
   const startingKind: MovementKind =
@@ -370,6 +372,11 @@ export function StockMovementForm({
                     </Link>
                   </span>
                 )}
+                {locationWarning ? (
+                  <span className="banner banner-warn" role="status">
+                    {locationWarning}
+                  </span>
+                ) : null}
               </div>
 
               <div style={gridStyle}>

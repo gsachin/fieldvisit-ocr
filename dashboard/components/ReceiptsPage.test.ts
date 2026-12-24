@@ -212,6 +212,19 @@ describe("G05 receipts page", () => {
       "Location",
       "Open",
     ]);
+    expect(ledger?.getAttribute("role")).toBe("table");
+    expect(ledger?.getAttribute("aria-label")).toBe("Recorded supplier receipts");
+    expect(
+      ledger?.querySelectorAll('[role="columnheader"]').length,
+    ).toBe(7);
+    expect(
+      ledger?.querySelectorAll('[role="row"]').length,
+    ).toBeGreaterThanOrEqual(2);
+
+    const pickerHeaders = Array.from(
+      picker?.querySelectorAll('[role="columnheader"]') ?? [],
+    ).map((header) => header.textContent?.trim());
+    expect(pickerHeaders).toEqual(["Material", "Unit", "Default location", "Select"]);
   });
 
   it("carries draft header params through the picker material links", async () => {

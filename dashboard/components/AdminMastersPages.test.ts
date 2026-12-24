@@ -131,8 +131,10 @@ async function renderModels(params: Record<string, string> = {}) {
   });
 }
 
-async function renderServiceTypes() {
-  const element = (await ServiceTypesPage()) as ReactElement;
+async function renderServiceTypes(params: Record<string, string> = {}) {
+  const element = (await ServiceTypesPage({
+    searchParams: Promise.resolve(params),
+  })) as ReactElement;
   await act(async () => {
     root.render(element);
   });
@@ -140,7 +142,7 @@ async function renderServiceTypes() {
 
 describe("Admin Models page G11", () => {
   it("drives search and tabs from the URL and builds matching API queries", async () => {
-    await renderModels({ q: "Anita", tab: "active" });
+    await renderModels({ q: "Anita", tab: "active", edit: "m1" });
     expect(mocks.apiGet).toHaveBeenCalledWith(
       "/v1/models?limit=200&q=Anita&active=true",
       "+919812345678",
@@ -165,6 +167,9 @@ describe("Admin Models page G11", () => {
     expect(container.querySelector("#model-m1")).not.toBeNull();
     expect(container.textContent).toContain("Used by 3 equipment records");
     expect(mocks.editModelProps[0].model).toMatchObject({ id: "m1" });
+    expect(container.querySelector(".model-admin-table")).not.toBeNull();
+    expect(container.querySelector('a[href="/equipment/review"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/audit?entity=model&entity_id=m1"]')).not.toBeNull();
   });
 
   it("supports published tab queries, deep-link prefill and truncation/empty notices", async () => {
@@ -226,7 +231,6 @@ describe("Admin ServiceTypes page G11", () => {
       "+919812345678",
     );
     expect(container.textContent).toContain("1");
-    expect(container.textContent).toContain("active of 2");
     expect(mocks.serviceCreateCount).toBe(1);
     expect(container.querySelector("#create-service-type")).not.toBeNull();
     expect(container.querySelector("#service-type-st-1")).not.toBeNull();
@@ -241,5 +245,38 @@ describe("Admin ServiceTypes page G11", () => {
     await renderServiceTypes();
     expect(container.textContent).toContain("service types down");
     expect(container.textContent).not.toContain("No service types yet");
+  });
+
+  it("renders compact summaries with metadata", async () => {
+    await renderServiceTypes();
+    expect(container.querySelectorAll(".service-type-summary").length).toBe(2);
+    expect(container.textContent).toContain("Calibration");
+    expect(container.textContent).toContain("Approval required");
+    expect(container.textContent).toContain("1 checklist item");
+  });
+
+  it("filters compact summaries by search, status and approval policy", async () => {
+    await renderServiceTypes({ q: "calibration", status: "active", approval: "required" });
+    expect(container.querySelectorAll(".service-type-summary").length).toBe(1);
+    expect(container.textContent).toContain("Calibration");
+    expect(container.textContent).not.toContain("Installation");
+
+    await renderServiceTypes({ status: "inactive", approval: "not-required" });
+    expect(container.querySelectorAll(".service-type-summary").length).toBe(1);
+    expect(container.textContent).toContain("Installation");
+  });
+
+  it("renders history and reports links for each service type", async () => {
+    await renderServiceTypes();
+    expect(container.querySelector('a[href="/audit?entity=service_type&entity_id=st-1"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/reports"]')).not.toBeNull();
+  });
+
+  it("provides next actions for filtered and empty service-type lists", async () => {
+    await renderServiceTypes({ q: "missing", status: "inactive" });
+    expect(container.textContent).toContain("No service types match the filters");
+    expect(container.querySelector('a[href="/admin/service-types"]')).not.toBeNull();
+
+    await renderServiceTypes();
   });
 });

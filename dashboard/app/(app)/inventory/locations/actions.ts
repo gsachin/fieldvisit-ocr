@@ -66,3 +66,35 @@ export async function toggleLocationAction(formData: FormData) {
   revalidatePath("/inventory/locations");
   redirect("/inventory/locations?updated=1");
 }
+
+export async function updateLocationAction(formData: FormData) {
+  const session = await requireRole(INVENTORY_ROLES);
+  const locationId = String(formData.get("locationId") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const kind = String(formData.get("kind") ?? "").trim();
+  const userId = String(formData.get("userId") ?? "").trim();
+  const warehouseId = String(formData.get("warehouseId") ?? "").trim();
+
+  if (!locationId || !name || !kind) {
+    redirect("/inventory/locations?error=Location%20name%20and%20kind%20are%20required.");
+  }
+
+  const body: Record<string, unknown> = { name, kind };
+  if (kind === "engineer") body.user_id = userId || null;
+  if (kind === "van") body.warehouse_location_id = warehouseId || null;
+
+  try {
+    await apiPatch<StockLocation>(
+      `/v1/stock-locations/${locationId}`,
+      body,
+      session.phone,
+      crypto.randomUUID(),
+    );
+  } catch (error) {
+    const message = messageFor(error, "The location could not be updated.");
+    redirect(`/inventory/locations?error=${encodeURIComponent(message)}`);
+  }
+
+  revalidatePath("/inventory/locations");
+  redirect("/inventory/locations?updated=1");
+}

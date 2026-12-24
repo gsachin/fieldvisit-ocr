@@ -223,6 +223,12 @@ describe("ModelCreateForm G11", () => {
     await setValue(input("model-create-code"), "NEW");
     expect(container.textContent).not.toContain("already exists");
   });
+
+  it("shows a validation summary before saving", async () => {
+    await renderCreate();
+    await submitForm();
+    expect(container.textContent).toContain("Check 2 fields below before saving.");
+  });
 });
 
 describe("ModelEditForm G11", () => {
