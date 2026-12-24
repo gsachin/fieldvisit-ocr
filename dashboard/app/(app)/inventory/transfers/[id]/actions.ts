@@ -31,16 +31,21 @@ export async function receiveTransferAction(formData: FormData): Promise<void> {
       crypto.randomUUID(),
     );
   } catch (error) {
-    const message =
-      error instanceof ApiError
-        ? transferErrorMapping({
-            code: error.code,
-            message: error.message,
-            fields: error.fields,
-          }).message
-        : "The transfer could not be received.";
+    if (error instanceof ApiError) {
+      const mapping = transferErrorMapping({
+        code: error.code,
+        message: error.message,
+        fields: error.fields,
+        allowedActions: error.allowedActions,
+      });
+      const params = new URLSearchParams({ error: mapping.message });
+      for (const action of mapping.allowedActions) params.append("action", action);
+      redirect(`/inventory/transfers/${transferId}?${params.toString()}`);
+    }
     redirect(
-      `/inventory/transfers/${transferId}?error=${encodeURIComponent(message)}`,
+      `/inventory/transfers/${transferId}?error=${encodeURIComponent(
+        "The transfer could not be received.",
+      )}`,
     );
   }
   revalidatePath("/inventory");
@@ -85,11 +90,13 @@ export async function cancelTransferAction(
         code: error.code,
         message: error.message,
         fields: error.fields,
+        allowedActions: error.allowedActions,
       });
       return {
         ...INITIAL_TRANSFER_CANCEL_STATE,
         error: mapping.message,
         code: mapping.code,
+        allowedActions: mapping.allowedActions,
       };
     }
     return {

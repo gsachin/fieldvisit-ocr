@@ -1,7 +1,7 @@
 // MW-19 / DEC-01: pure validation, serial parsing and error mapping for the
 // S9 stock transfer wizard/detail.
 
-import type { Availability } from "../domain/types";
+import type { Availability, MaterialMaster } from "../domain/types";
 import { parseStockQuantity } from "./stock-movement";
 
 export const TRANSFER_REASON_MIN = 10;
@@ -135,112 +135,163 @@ export function cancelReasonValidation(raw: string): string | null {
 export interface TransferErrorMapping {
   message: string;
   code: string;
+  /** Backend fields mapped to wizard inline error keys. */
+  fieldErrors: Record<string, string>;
+  /** Backend recovery hints (allowed_actions) or code defaults. */
+  allowedActions: string[];
+}
+
+const DEFAULT_ERROR_ACTIONS: Record<string, string[]> = {
+  TRANSFER_SOURCE_INSUFFICIENT: [
+    "reduce_quantity",
+    "record_opening_stock",
+    "adjust_stock",
+  ],
+  LOCATION_INACTIVE: ["activate_location", "choose_another_location"],
+  SERIAL_NOT_AT_SOURCE: ["scan_another_serial", "view_location_stock"],
+  SERIAL_IN_TRANSIT: ["view_transfers", "use_another_serial"],
+  TRANSFER_ALREADY_RECEIVED: ["view_transfer"],
+  TRANSFER_ALREADY_CANCELLED: ["view_transfer"],
+  TRANSFER_NOT_DISPATCHED: ["view_transfer"],
+};
+
+/** Map FastAPI field paths (`lines[0].part_serials`) to wizard keys. */
+export function normalizeTransferBackendField(field: string): string {
+  const cleaned = field.trim();
+  const direct: Record<string, string> = {
+    source_location_id: "source_location_id",
+    sourceLocationId: "source_location_id",
+    destination_location_id: "destination_location_id",
+    destinationLocationId: "destination_location_id",
+    reason: "reason",
+    lines: "lines",
+  };
+  if (direct[cleaned]) return direct[cleaned];
+  const match = cleaned.match(
+    /^lines(?:\[(\d+)\]|\.(\d+))\.(material_id|quantity|condition|part_serials|serials)$/,
+  );
+  if (match) {
+    const index = match[1] ?? match[2];
+    const fieldName =
+      match[3] === "part_serials" ? "serials" : match[3];
+    return `lines.${index}.${fieldName}`;
+  }
+  return cleaned;
+}
+
+export function transferBackendFieldErrors(
+  fields?: { field: string; message: string }[] | null,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const field of fields ?? []) {
+    const key = normalizeTransferBackendField(field.field ?? "");
+    const message = (field.message ?? "").trim();
+    if (!key || !message || errors[key]) continue;
+    errors[key] = message.replace(/^Value error,\s*/i, "");
+  }
+  return errors;
 }
 
 export function transferErrorMapping({
   code,
   message,
   fields,
+  allowedActions,
 }: {
   code: string | null | undefined;
   message?: string | null;
   fields?: { field: string; message: string }[];
+  allowedActions?: string[] | null;
 }): TransferErrorMapping {
   const normalized = code ?? "UNKNOWN";
+  const fieldErrors = transferBackendFieldErrors(fields);
+  const hints =
+    allowedActions && allowedActions.length > 0
+      ? [...allowedActions]
+      : DEFAULT_ERROR_ACTIONS[normalized] ?? [];
+  let mapped: string;
   switch (normalized) {
     case "TRANSFER_SOURCE_INSUFFICIENT":
-      return {
-        message:
-          message ??
-          "Not enough available stock at the source location. Reduce the transfer quantity or record opening stock.",
-        code: normalized,
-      };
+      mapped =
+        message ??
+        "Not enough available stock at the source location. Reduce the transfer quantity or record opening stock.";
+      break;
     case "SERIAL_NOT_AT_SOURCE":
-      return {
-        message:
-          message ??
-          "A serial number is not available at the source location. Check the serials and source stock.",
-        code: normalized,
-      };
+      mapped =
+        message ??
+        "A serial number is not available at the source location. Check the serials and source stock.";
+      break;
     case "SERIAL_IN_TRANSIT":
-      return {
-        message:
-          message ?? "A serial number is already in transit on another transfer.",
-        code: normalized,
-      };
+      mapped =
+        message ?? "A serial number is already in transit on another transfer.";
+      break;
     case "TRANSFER_ALREADY_RECEIVED":
-      return {
-        message:
-          message ?? "This transfer has already been received and cannot be changed.",
-        code: normalized,
-      };
+      mapped =
+        message ?? "This transfer has already been received and cannot be changed.";
+      break;
     case "TRANSFER_ALREADY_CANCELLED":
-      return {
-        message: message ?? "This transfer was already cancelled.",
-        code: normalized,
-      };
+      mapped = message ?? "This transfer was already cancelled.";
+      break;
     case "TRANSFER_NOT_DISPATCHED":
-      return {
-        message: message ?? "This transfer is not in a dispatched state.",
-        code: normalized,
-      };
+      mapped = message ?? "This transfer is not in a dispatched state.";
+      break;
     case "LOCATION_INACTIVE":
-      return {
-        message:
-          message ??
-          "A selected stock location is inactive. Choose an active location.",
-        code: normalized,
-      };
+      mapped =
+        message ??
+        "A selected stock location is inactive. Choose an active location.";
+      break;
     case "VALIDATION_FAILED": {
-      const detail = fields?.[0]?.message ?? message ?? "Check the transfer fields.";
-      return {
-        message: detail.replace(/^Value error,\s*/i, ""),
-        code: normalized,
-      };
+      const detail =
+        fields?.[0]?.message ?? message ?? "Check the transfer fields.";
+      mapped = detail.replace(/^Value error,\s*/i, "");
+      break;
     }
     case "FORBIDDEN":
-      return {
-        message:
-          message ??
-          "Your role cannot dispatch, receive or cancel stock transfers. Ask an inventory user or system admin.",
-        code: normalized,
-      };
+      mapped =
+        message ??
+        "Your role cannot dispatch, receive or cancel stock transfers. Ask an inventory user or system admin.";
+      break;
     case "SESSION_INVALID":
     case "ACTOR_REQUIRED":
     case "UNAUTHORIZED":
-      return {
-        message:
-          "Your session has expired or could not be verified. Sign in again to continue.",
-        code: normalized,
-      };
+      mapped =
+        "Your session has expired or could not be verified. Sign in again to continue.";
+      break;
     default:
-      return {
-        message: message ?? "The stock transfer could not be saved.",
-        code: normalized,
-      };
+      mapped = message ?? "The stock transfer could not be saved.";
   }
+  return {
+    message: mapped,
+    code: normalized,
+    fieldErrors,
+    allowedActions: hints,
+  };
 }
 
 export interface TransferActionState {
   error: string | null;
   code: string | null;
   errors: Record<string, string>;
+  allowedActions: string[];
 }
 
 export const INITIAL_TRANSFER_ACTION_STATE: TransferActionState = {
   error: null,
   code: null,
   errors: {},
+  allowedActions: [],
 };
 
 export interface TransferCancelActionState {
   error: string | null;
   code: string | null;
+  allowedActions: string[];
 }
 
 export const INITIAL_TRANSFER_CANCEL_STATE: TransferCancelActionState = {
   error: null,
   code: null,
+  allowedActions: [],
 };
 
 // --- G04 transfer preview and mixed-unit totals (IU-015/IU-023/IU-028/ ------
@@ -467,4 +518,191 @@ export function resolveTransferMaterialShortfalls(input: {
     }
   }
   return result;
+}
+
+
+// --- G04 P1 state/error/lookup/picker helpers ------------------------------
+
+/** Shift line-indexed errors after one line row is removed. */
+export function remapTransferLineErrors(
+  errors: Record<string, string>,
+  removedIndex: number,
+): Record<string, string> {
+  const next: Record<string, string> = {};
+  for (const [key, message] of Object.entries(errors)) {
+    if (key === "lines") {
+      next[key] = message;
+      continue;
+    }
+    const match = key.match(/^lines\.(\d+)(\.(.*))?$/);
+    if (!match) {
+      next[key] = message;
+      continue;
+    }
+    const index = Number(match[1]);
+    if (index === removedIndex) continue;
+    const shifted = index > removedIndex ? index - 1 : index;
+    next[`lines.${shifted}${match[2] ?? ""}`] = message;
+  }
+  return next;
+}
+
+export function normalizeTransferBarcode(raw: string): string {
+  return raw.replace(/[\s-]+/g, "").trim().toUpperCase();
+}
+
+/**
+ * Return the obvious exact material for a scan/search: exact code, barcode or
+ * part number match, or the only result returned by the server search.
+ */
+export function exactTransferMaterialMatch(
+  materials: MaterialMaster[],
+  rawQuery: string,
+): MaterialMaster | null {
+  const query = rawQuery.trim();
+  if (!query) return null;
+  const lower = query.toLowerCase();
+  const canonical = normalizeTransferBarcode(query);
+  const exact = materials.filter(
+    (material) =>
+      material.code.trim().toLowerCase() === lower ||
+      (material.barcode !== null &&
+        material.barcode !== undefined &&
+        normalizeTransferBarcode(material.barcode) === canonical) ||
+      (material.part_number !== null &&
+        material.part_number !== undefined &&
+        material.part_number.trim().toLowerCase() === lower),
+  );
+  if (exact.length === 1) return exact[0];
+  if (materials.length === 1) return materials[0];
+  return null;
+}
+
+export function transferFieldLabel(key: string): string {
+  const labels: Record<string, string> = {
+    source_location_id: "Source location",
+    destination_location_id: "Destination location",
+    reason: "Reason",
+    lines: "Lines",
+  };
+  if (labels[key]) return labels[key];
+  const match = key.match(/^lines\.(\d+)\.(.*)$/);
+  if (match) {
+    const fieldLabels: Record<string, string> = {
+      material_id: "material",
+      quantity: "quantity",
+      condition: "condition",
+      serials: "serials",
+    };
+    return `Line ${Number(match[1]) + 1} ${fieldLabels[match[2]] ?? match[2]}`;
+  }
+  return key.replaceAll("_", " ");
+}
+
+export interface TransferResolutionContext {
+  transferId?: string | null;
+  sourceId?: string | null;
+  firstMaterialId?: string | null;
+  firstLineIndex?: number | null;
+  firstSerialisedIndex?: number | null;
+}
+
+export interface TransferResolutionItem {
+  action: string;
+  label: string;
+  href: string | null;
+  focusId: string | null;
+}
+
+const TRANSFER_ACTION_LABELS: Record<string, string> = {
+  reduce_quantity: "Reduce the transfer quantity",
+  record_opening_stock: "Record opening stock",
+  adjust_stock: "Propose a stock adjustment",
+  activate_location: "Manage / activate stock locations",
+  choose_another_location: "Choose another location",
+  view_location_stock: "View stock at locations",
+  scan_another_serial: "Scan another serial",
+  use_another_serial: "Use another serial",
+  view_transfers: "View transfers",
+  view_transfer: "View transfer",
+  cancel_transfer: "Cancel this transfer",
+  create_adjustment: "Create a stock adjustment",
+};
+
+function movementHref(
+  kind: "opening" | "adjustment_increase",
+  context: TransferResolutionContext,
+): string {
+  const params = new URLSearchParams({ kind });
+  if (context.firstMaterialId) {
+    params.set("material_id", context.firstMaterialId);
+  }
+  if (context.sourceId) params.set("location_id", context.sourceId);
+  return `/inventory/new?${params.toString()}`;
+}
+
+/** Map backend `allowed_actions` to working links or focus actions. */
+export function transferResolutionActions(
+  actions: string[] | null | undefined,
+  context: TransferResolutionContext = {},
+): TransferResolutionItem[] {
+  const seen = new Set<string>();
+  const items: TransferResolutionItem[] = [];
+  for (const action of actions ?? []) {
+    if (!action || seen.has(action)) continue;
+    seen.add(action);
+    const label =
+      TRANSFER_ACTION_LABELS[action] ??
+      action.replaceAll("_", " ").replace(/^./, (char) => char.toUpperCase());
+    let href: string | null = null;
+    let focusId: string | null = null;
+    switch (action) {
+      case "record_opening_stock":
+        href = movementHref("opening", context);
+        break;
+      case "adjust_stock":
+      case "create_adjustment":
+        href = movementHref("adjustment_increase", context);
+        break;
+      case "activate_location":
+      case "view_location_stock":
+        href = "/inventory/locations";
+        break;
+      case "view_transfers":
+        href = "/inventory/transfers";
+        break;
+      case "view_transfer":
+        href = context.transferId
+          ? `/inventory/transfers/${encodeURIComponent(context.transferId)}`
+          : "/inventory/transfers";
+        break;
+      case "cancel_transfer":
+        href = context.transferId
+          ? `/inventory/transfers/${encodeURIComponent(context.transferId)}#transfer-cancel`
+          : "/inventory/transfers";
+        break;
+      case "reduce_quantity":
+        focusId =
+          context.firstLineIndex !== null &&
+          context.firstLineIndex !== undefined
+            ? `transfer-line-${context.firstLineIndex}-qty`
+            : "transfer-material-search";
+        break;
+      case "choose_another_location":
+        focusId = "transfer-source";
+        break;
+      case "scan_another_serial":
+      case "use_another_serial":
+        focusId =
+          context.firstSerialisedIndex !== null &&
+          context.firstSerialisedIndex !== undefined
+            ? `transfer-line-${context.firstSerialisedIndex}-serials`
+            : "transfer-material-search";
+        break;
+      default:
+        focusId = "transfer-material-search";
+    }
+    items.push({ action, label, href, focusId });
+  }
+  return items;
 }

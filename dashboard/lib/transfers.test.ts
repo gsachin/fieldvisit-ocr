@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 
+import type { MaterialMaster } from "../domain/types";
 import {
   cancelReasonValidation,
+  exactTransferMaterialMatch,
   formatTransferQuantity,
   formatUnitQuantities,
   groupQuantitiesByUnit,
+  normalizeTransferBackendField,
   parseSerialInput,
+  remapTransferLineErrors,
   resolveTransferLinePreview,
   resolveTransferMaterialShortfalls,
+  transferBackendFieldErrors,
   transferErrorMapping,
+  transferFieldLabel,
+  transferResolutionActions,
   validateTransferDraft,
   type TransferAvailabilityRow,
 } from "./transfers";
@@ -339,5 +346,181 @@ describe("G04 mixed-unit quantity summaries (IU-028)", () => {
     expect(formatUnitQuantities([])).toBe("—");
     expect(formatTransferQuantity(5)).toBe("5");
     expect(formatTransferQuantity(2.125)).toBe("2.125");
+  });
+});
+
+
+describe("G04 transfer P1 helpers", () => {
+  const material = (
+    id: string,
+    code: string,
+    overrides: Partial<MaterialMaster> = {},
+  ): MaterialMaster =>
+    ({
+      id,
+      code,
+      name: `Material ${id}`,
+      unit: "pcs",
+      active: true,
+      barcode: null,
+      part_number: null,
+      ...overrides,
+    }) as MaterialMaster;
+
+  it("normalises backend validation fields and maps allowed_actions", () => {
+    expect(normalizeTransferBackendField("lines[0].part_serials")).toBe(
+      "lines.0.serials",
+    );
+    expect(normalizeTransferBackendField("lines.2.quantity")).toBe(
+      "lines.2.quantity",
+    );
+    expect(normalizeTransferBackendField("destination_location_id")).toBe(
+      "destination_location_id",
+    );
+    expect(
+      transferBackendFieldErrors([
+        { field: "lines[0].quantity", message: "Value error, Reduce this line." },
+        { field: "lines[0].quantity", message: "Duplicate ignored." },
+        { field: "lines[1].part_serials", message: "Provide serials." },
+        { field: "reason", message: "Add more detail." },
+      ]),
+    ).toEqual({
+      "lines.0.quantity": "Reduce this line.",
+      "lines.1.serials": "Provide serials.",
+      reason: "Add more detail.",
+    });
+
+    const mapped = transferErrorMapping({
+      code: "TRANSFER_SOURCE_INSUFFICIENT",
+      message: "Only 1 pcs available.",
+      fields: [{ field: "lines[0].quantity", message: "Reduce this line." }],
+      allowedActions: ["reduce_quantity", "record_opening_stock"],
+    });
+    expect(mapped.message).toBe("Only 1 pcs available.");
+    expect(mapped.fieldErrors).toEqual({
+      "lines.0.quantity": "Reduce this line.",
+    });
+    expect(mapped.allowedActions).toEqual([
+      "reduce_quantity",
+      "record_opening_stock",
+    ]);
+    expect(
+      transferErrorMapping({ code: "TRANSFER_SOURCE_INSUFFICIENT" })
+        .allowedActions,
+    ).toEqual(["reduce_quantity", "record_opening_stock", "adjust_stock"]);
+    expect(transferErrorMapping({ code: "LOCATION_INACTIVE" }).allowedActions).toEqual([
+      "activate_location",
+      "choose_another_location",
+    ]);
+  });
+
+  it("remaps line-indexed errors when a line is removed", () => {
+    const errors = {
+      "lines.0.quantity": "Line one error.",
+      "lines.1.serials": "Line two serials.",
+      "lines.2.material_id": "Line three material.",
+      reason: "Reason error.",
+      lines: "Lines error.",
+      unrelated: "Keep me.",
+    };
+    expect(remapTransferLineErrors(errors, 1)).toEqual({
+      "lines.0.quantity": "Line one error.",
+      "lines.1.material_id": "Line three material.",
+      reason: "Reason error.",
+      lines: "Lines error.",
+      unrelated: "Keep me.",
+    });
+    expect(remapTransferLineErrors(errors, 0)).toEqual({
+      "lines.0.serials": "Line two serials.",
+      "lines.1.material_id": "Line three material.",
+      reason: "Reason error.",
+      lines: "Lines error.",
+      unrelated: "Keep me.",
+    });
+    expect(transferFieldLabel("lines.2.serials")).toBe("Line 3 serials");
+    expect(transferFieldLabel("source_location_id")).toBe("Source location");
+  });
+
+  it("finds exact code, barcode, part-number or single-result material matches", () => {
+    const items = [
+      material("a", "FIL-01", { barcode: "8901234567890", part_number: "PN-1" }),
+      material("b", "BOX-02"),
+    ];
+    expect(exactTransferMaterialMatch(items, "fil-01")?.id).toBe("a");
+    expect(exactTransferMaterialMatch(items, "890-1234 567890")?.id).toBe("a");
+    expect(exactTransferMaterialMatch(items, "pn-1")?.id).toBe("a");
+    expect(exactTransferMaterialMatch([items[1]], "anything")?.id).toBe("b");
+    expect(exactTransferMaterialMatch(items, "l-0")).toBeNull();
+  });
+
+  it("maps backend allowed_actions to working links and focus actions", () => {
+    const context = {
+      transferId: "tr-1",
+      sourceId: "loc-src",
+      firstMaterialId: "mat-a",
+      firstLineIndex: 0,
+      firstSerialisedIndex: 2,
+    };
+    const resolved = transferResolutionActions(
+      [
+        "reduce_quantity",
+        "record_opening_stock",
+        "adjust_stock",
+        "activate_location",
+        "choose_another_location",
+        "view_location_stock",
+        "scan_another_serial",
+        "view_transfers",
+        "view_transfer",
+        "cancel_transfer",
+        "create_adjustment",
+        "reduce_quantity",
+      ],
+      context,
+    );
+    const byAction = Object.fromEntries(
+      resolved.map((item) => [item.action, item]),
+    );
+    expect(resolved).toHaveLength(11);
+    expect(byAction.reduce_quantity.focusId).toBe("transfer-line-0-qty");
+    expect(byAction.record_opening_stock.href).toBe(
+      "/inventory/new?kind=opening&material_id=mat-a&location_id=loc-src",
+    );
+    expect(byAction.adjust_stock.href).toBe(
+      "/inventory/new?kind=adjustment_increase&material_id=mat-a&location_id=loc-src",
+    );
+    expect(byAction.activate_location.href).toBe("/inventory/locations");
+    expect(byAction.choose_another_location.focusId).toBe("transfer-source");
+    expect(byAction.view_location_stock.href).toBe("/inventory/locations");
+    expect(byAction.scan_another_serial.focusId).toBe(
+      "transfer-line-2-serials",
+    );
+    expect(byAction.view_transfers.href).toBe("/inventory/transfers");
+    expect(byAction.view_transfer.href).toBe("/inventory/transfers/tr-1");
+    expect(byAction.cancel_transfer.href).toBe(
+      "/inventory/transfers/tr-1#transfer-cancel",
+    );
+    expect(byAction.create_adjustment.href).toContain(
+      "/inventory/new?kind=adjustment_increase",
+    );
+
+    const noContext = Object.fromEntries(
+      transferResolutionActions([
+        "reduce_quantity",
+        "record_opening_stock",
+        "scan_another_serial",
+        "view_transfer",
+        "custom_action",
+      ]).map((item) => [item.action, item]),
+    );
+    expect(noContext.reduce_quantity.focusId).toBe("transfer-material-search");
+    expect(noContext.record_opening_stock.href).toBe(
+      "/inventory/new?kind=opening",
+    );
+    expect(noContext.scan_another_serial.focusId).toBe(
+      "transfer-material-search",
+    );
+    expect(noContext.view_transfer.href).toBe("/inventory/transfers");
+    expect(noContext.custom_action.label).toBe("Custom action");
   });
 });

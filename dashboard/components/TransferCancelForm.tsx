@@ -1,9 +1,16 @@
 "use client";
 
-import { useActionState, useRef, useState, type FormEvent } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useFormStatus } from "react-dom";
 
 import { cancelTransferAction } from "@/app/(app)/inventory/transfers/[id]/actions";
+import { TransferResolutionLinks } from "@/components/TransferResolutionLinks";
 import {
   INITIAL_TRANSFER_CANCEL_STATE,
   TRANSFER_CANCEL_REASON_MAX,
@@ -26,9 +33,15 @@ export function TransferCancelForm({ transferId }: { transferId: string }) {
   );
   const [reason, setReason] = useState("");
   const [clientError, setClientError] = useState<string | null>(null);
+  const [serverDismissed, setServerDismissed] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const confirmedRef = useRef(false);
-  const error = clientError ?? state.error;
+  const error = clientError ?? (serverDismissed ? null : state.error);
+  const allowedActions = serverDismissed ? [] : state.allowedActions;
+
+  useEffect(() => {
+    setServerDismissed(false);
+  }, [state]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const validation = cancelReasonValidation(reason);
@@ -39,6 +52,7 @@ export function TransferCancelForm({ transferId }: { transferId: string }) {
       return;
     }
     setClientError(null);
+    setServerDismissed(true);
     if (!confirmedRef.current) {
       event.preventDefault();
       dialogRef.current?.showModal();
@@ -56,6 +70,12 @@ export function TransferCancelForm({ transferId }: { transferId: string }) {
           {error}
         </div>
       ) : null}
+      {allowedActions.length > 0 ? (
+        <TransferResolutionLinks
+          actions={allowedActions}
+          context={{ transferId }}
+        />
+      ) : null}
       <div className="field">
         <label htmlFor="transfer-cancel-reason">
           Cancellation reason (required)
@@ -69,6 +89,7 @@ export function TransferCancelForm({ transferId }: { transferId: string }) {
           onChange={(event) => {
             setReason(event.target.value);
             setClientError(null);
+            setServerDismissed(true);
           }}
           aria-invalid={Boolean(error)}
         />

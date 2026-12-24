@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * G04 stock transfer wizard: condition-aware selected-location preview,
- * typed shortfall and disabled dispatch (IU-015/IU-023/IU-035/IU-041/
- * MDA-192), missing-row 0 handling and per-unit dispatch summary (IU-028).
+ * G04 stock transfer wizard P1: complete server-searchable material picker,
+ * inline validation without native bubbles, stable line-index error remapping,
+ * scan/error state clearing, pending-aware confirm dialog, server field/
+ * allowed_actions mapping, error summary and mixed-unit preview/summary.
  */
 
 import { act, createElement } from "react";
@@ -11,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const actionMocks = vi.hoisted(() => ({
   dispatchTransferAction: vi.fn(),
+  searchTransferMaterialsAction: vi.fn(),
+  loadTransferMaterialAvailabilityAction: vi.fn(),
 }));
 
 vi.mock("@/app/(app)/inventory/transfers/new/actions", () => actionMocks);
@@ -24,6 +27,17 @@ import { TransferWizard } from "./TransferWizard";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
+
+if (typeof HTMLDialogElement !== "undefined") {
+  HTMLDialogElement.prototype.showModal = function showModal(
+    this: HTMLDialogElement,
+  ) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+}
 
 const locations = [
   {
@@ -51,6 +65,7 @@ function material(
   code: string,
   name: string,
   unit: string,
+  extra: Partial<MaterialMaster> = {},
 ): MaterialMaster {
   return {
     id,
@@ -75,12 +90,29 @@ function material(
     minimum_level: null,
     serialised: false,
     has_image: false,
+    ...extra,
   };
 }
 
-const materials = [
-  material("mat-a", "FIL-01", "CT Filter", "pcs"),
-  material("mat-b", "BOX-02", "Kit box", "box"),
+const matA = material("mat-a", "FIL-01", "CT Filter", "pcs");
+const matB = material("mat-b", "BOX-02", "Kit box", "box");
+const matZ = material("mat-z", "PART-Z-200", "Remote Sensor", "pcs", {
+  part_number: "PN-999",
+  barcode: "8901234567890",
+});
+// Server catalogue includes materials far beyond any initial page.
+const serverMaterials = [
+  ...Array.from({ length: 200 }, (_, index) =>
+    material(
+      `hidden-${index}`,
+      `HID-${String(index).padStart(3, "0")}`,
+      `Archived picker item ${index}`,
+      "pcs",
+    ),
+  ),
+  matA,
+  matB,
+  matZ,
 ];
 
 function availabilityRow(
@@ -119,38 +151,90 @@ function availabilityRow(
   } as Availability;
 }
 
-const availability = [
-  availabilityRow("mat-a", "loc-src", "LOC-SRC", "pcs", {
-    onHand: 52,
-    available: 52,
-    newQuantity: 50,
-    usedCollected: 2,
-  }),
-  availabilityRow("mat-a", "loc-dst", "LOC-DST", "pcs", {
-    onHand: 3,
-    available: 3,
-    newQuantity: 3,
-  }),
-  availabilityRow("mat-b", "loc-src", "LOC-SRC", "box", {
-    onHand: 4,
-    available: 4,
-    newQuantity: 4,
-  }),
-  availabilityRow("mat-b", "loc-dst", "LOC-DST", "box", {
-    onHand: 1,
-    available: 1,
-    newQuantity: 1,
-  }),
-];
+const availabilityByMaterial: Record<string, Availability[]> = {
+  "mat-a": [
+    availabilityRow("mat-a", "loc-src", "LOC-SRC", "pcs", {
+      onHand: 52,
+      available: 52,
+      newQuantity: 50,
+      usedCollected: 2,
+    }),
+    availabilityRow("mat-a", "loc-dst", "LOC-DST", "pcs", {
+      onHand: 3,
+      available: 3,
+      newQuantity: 3,
+    }),
+  ],
+  "mat-b": [
+    availabilityRow("mat-b", "loc-src", "LOC-SRC", "box", {
+      onHand: 4,
+      available: 4,
+      newQuantity: 4,
+    }),
+    availabilityRow("mat-b", "loc-dst", "LOC-DST", "box", {
+      onHand: 1,
+      available: 1,
+      newQuantity: 1,
+    }),
+  ],
+  "mat-z": [
+    availabilityRow("mat-z", "loc-src", "LOC-SRC", "pcs", {
+      onHand: 10,
+      available: 10,
+      newQuantity: 10,
+    }),
+    availabilityRow("mat-z", "loc-dst", "LOC-DST", "pcs", {
+      onHand: 0,
+      available: 0,
+      newQuantity: 0,
+    }),
+  ],
+};
 
 let container: HTMLDivElement;
 let root: Root;
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
 
 beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   actionMocks.dispatchTransferAction.mockReset();
+  actionMocks.searchTransferMaterialsAction.mockReset();
+  actionMocks.loadTransferMaterialAvailabilityAction.mockReset();
+  actionMocks.dispatchTransferAction.mockResolvedValue({
+    error: null,
+    code: null,
+    errors: {},
+    allowedActions: [],
+  });
+  actionMocks.searchTransferMaterialsAction.mockImplementation(
+    async (rawQuery: string) => {
+      const query = rawQuery.trim().toLowerCase();
+      const items = serverMaterials.filter(
+        (item) =>
+          item.code.toLowerCase().includes(query) ||
+          item.name.toLowerCase().includes(query) ||
+          (item.part_number ?? "").toLowerCase().includes(query) ||
+          (item.barcode ?? "").toLowerCase().includes(query),
+      );
+      return { items, error: null, code: null };
+    },
+  );
+  actionMocks.loadTransferMaterialAvailabilityAction.mockImplementation(
+    async (materialId: string) => ({
+      items: availabilityByMaterial[materialId] ?? [],
+      error: null,
+      code: null,
+    }),
+  );
 });
 
 afterEach(async () => {
@@ -160,15 +244,11 @@ afterEach(async () => {
   container.remove();
 });
 
-async function render(
-  availabilityRows: Availability[] = availability,
-) {
+async function render() {
   await act(async () => {
     root.render(
       createElement(TransferWizard, {
         locations,
-        materials,
-        availability: availabilityRows,
         previewAsOf: "24 Dec 2026, 11:00",
       }),
     );
@@ -189,36 +269,80 @@ function buttonByText(label: string): HTMLButtonElement {
   return found as HTMLButtonElement;
 }
 
+function maybeButtonByText(label: string): HTMLButtonElement | undefined {
+  return Array.from(container.querySelectorAll("button")).find(
+    (button) => button.textContent?.trim() === label,
+  ) as HTMLButtonElement | undefined;
+}
+
+async function flush() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
 async function choose(selector: string, value: string) {
   const select = element<HTMLSelectElement>(selector);
+  const setter = Object.getOwnPropertyDescriptor(
+    window.HTMLSelectElement.prototype,
+    "value",
+  )?.set;
   await act(async () => {
-    select.value = value;
+    setter?.call(select, value);
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
 
 async function type(selector: string, value: string) {
-  const input = element<HTMLInputElement>(selector);
-  const setter = Object.getOwnPropertyDescriptor(
-    window.HTMLInputElement.prototype,
-    "value",
-  )?.set;
+  const input = element<HTMLInputElement | HTMLTextAreaElement>(selector);
+  const prototype =
+    input.tagName === "TEXTAREA"
+      ? window.HTMLTextAreaElement.prototype
+      : window.HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
   await act(async () => {
     setter?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
+async function pressEnter(selector: string) {
+  const input = element<HTMLInputElement>(selector);
+  await act(async () => {
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+  });
+  await flush();
+}
+
 async function click(label: string) {
+  await act(async () => {
+    buttonByText(label).click();
+  });
+  await flush();
+}
+
+async function clickNoFlush(label: string) {
   await act(async () => {
     buttonByText(label).click();
   });
 }
 
-async function setupLocationsAndLine() {
+async function setupLocations() {
   await choose("#transfer-source", "loc-src");
   await choose("#transfer-destination", "loc-dst");
-  await click("Add line");
+}
+
+async function addByScan(query: string) {
+  await type("#transfer-material-search", query);
+  await pressEnter("#transfer-material-search");
+}
+
+async function setupLocationsAndLine(query = "FIL-01") {
+  await setupLocations();
+  await addByScan(query);
 }
 
 describe("G04 transfer wizard preview and blocking", () => {
@@ -275,9 +399,13 @@ describe("G04 transfer wizard preview and blocking", () => {
   });
 
   it("still renders the preview when both availability rows are missing", async () => {
-    await render([]);
+    actionMocks.loadTransferMaterialAvailabilityAction.mockResolvedValueOnce({
+      items: [],
+      error: null,
+      code: null,
+    });
+    await render();
     await setupLocationsAndLine();
-
     expect(container.textContent).toContain(
       "Source LOC-SRC: no stock record — on hand 0 pcs, new stock 0 pcs, total available 0 pcs.",
     );
@@ -292,29 +420,307 @@ describe("G04 transfer wizard preview and blocking", () => {
 
   it("summarises each line and totals per unit in the dispatch summary", async () => {
     await render();
-    await setupLocationsAndLine();
+    await setupLocationsAndLine("FIL-01");
     await type("#transfer-line-0-qty", "2");
-    const scan = element<HTMLInputElement>(
-      'input[aria-label="Scan barcode or material code to add a transfer line"]',
-    );
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    )?.set;
-    await act(async () => {
-      setter?.call(scan, "BOX-02");
-      scan.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => {
-      scan.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-      );
-    });
+    await addByScan("BOX-02");
 
     const summary = container.textContent ?? "";
     expect(summary).toContain("FIL-01 · CT Filter · 2 pcs · new");
     expect(summary).toContain("BOX-02 · Kit box · 1 box · new");
     expect(summary).toContain("Totals by unit: 1 box · 2 pcs");
     expect(buttonByText("Dispatch transfer").disabled).toBe(false);
+  });
+});
+
+describe("G04 transfer material picker (MDA-191)", () => {
+  it("finds and adds a material beyond the first 200 results through server search", async () => {
+    await render();
+    await setupLocations();
+    await type("#transfer-material-search", "PN-999");
+    await pressEnter("#transfer-material-search");
+
+    expect(actionMocks.searchTransferMaterialsAction).toHaveBeenCalledWith(
+      "PN-999",
+    );
+    expect(actionMocks.loadTransferMaterialAvailabilityAction).toHaveBeenCalledWith(
+      "mat-z",
+    );
+    expect(container.textContent).toContain("PART-Z-200");
+    expect(container.textContent).toContain("Source LOC-SRC: new stock 10 pcs");
+    expect(buttonByText("Dispatch transfer").disabled).toBe(false);
+  });
+
+  it("shows search results for ambiguous queries and adds only after choosing one", async () => {
+    await render();
+    await setupLocations();
+    await type("#transfer-material-search", "FIL");
+    await click("Search materials");
+    expect(actionMocks.searchTransferMaterialsAction).toHaveBeenCalledWith(
+      "FIL",
+    );
+    expect(actionMocks.loadTransferMaterialAvailabilityAction).not.toHaveBeenCalled();
+    const results = container.querySelectorAll('[aria-label="Material search results"] li');
+    expect(results.length).toBeGreaterThanOrEqual(1);
+    const resultButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(".transfer-material-result"),
+    ).find((button) => button.textContent?.includes("FIL-01"));
+    expect(resultButton).toBeTruthy();
+    await act(async () => {
+      resultButton?.click();
+    });
+    await flush();
+    expect(container.textContent).toContain("FIL-01 · CT Filter");
+    expect(actionMocks.loadTransferMaterialAvailabilityAction).toHaveBeenCalledWith(
+      "mat-a",
+    );
+  });
+
+  it("does not silently add the first material via an Add line button", async () => {
+    await render();
+    expect(maybeButtonByText("Add line")).toBeUndefined();
+    expect(container.querySelector(".transfer-line-card")).toBeNull();
+    expect(container.textContent).toContain(
+      "No lines yet. Scan a barcode or search for a material",
+    );
+  });
+
+  it("clears a failed-scan warning after a successful add and supports retry after availability failure", async () => {
+    actionMocks.loadTransferMaterialAvailabilityAction
+      .mockResolvedValueOnce({
+        items: [],
+        error: "Stock availability is temporarily unavailable.",
+        code: "UNKNOWN",
+      })
+      .mockResolvedValueOnce({
+        items: availabilityByMaterial["mat-a"],
+        error: null,
+        code: null,
+      });
+    await render();
+    await setupLocations();
+    await type("#transfer-material-search", "NO-SUCH");
+    await pressEnter("#transfer-material-search");
+    expect(container.textContent).toContain('No active material matches "NO-SUCH"');
+    expect(container.textContent).toContain("No lines yet");
+
+    await addByScan("FIL-01");
+    const textAfterAdd = container.textContent ?? "";
+    expect(textAfterAdd).not.toContain('No active material matches "NO-SUCH"');
+    expect(textAfterAdd).toContain(
+      "Stock availability is temporarily unavailable.",
+    );
+    expect(buttonByText("Dispatch transfer").disabled).toBe(true);
+
+    await click("Retry stock lookup");
+    expect(container.textContent).toContain(
+      "Source LOC-SRC: new stock 50 pcs, total available 52 pcs.",
+    );
+    expect(buttonByText("Dispatch transfer").disabled).toBe(false);
+  });
+});
+
+describe("G04 transfer wizard validation, state and errors", () => {
+  it("uses noValidate and renders inline validation without native attributes", async () => {
+    await render();
+    const form = element<HTMLFormElement>("form.transfer-wizard-form");
+    expect(form.noValidate).toBe(true);
+    expect(element<HTMLSelectElement>("#transfer-source").required).toBe(false);
+    expect(element<HTMLSelectElement>("#transfer-destination").required).toBe(false);
+    expect(
+      element<HTMLTextAreaElement>("#transfer-reason").hasAttribute("minlength"),
+    ).toBe(false);
+
+    await click("Dispatch transfer");
+    const summary = element<HTMLElement>(".transfer-error-summary");
+    expect(summary.textContent).toContain("Choose an active source location.");
+    expect(summary.textContent).toContain(
+      "Choose an active destination location.",
+    );
+    expect(summary.textContent).toContain(
+      "Reason must be at least 10 characters.",
+    );
+    expect(container.querySelector("dialog.confirm-dialog")?.hasAttribute("open")).toBe(
+      false,
+    );
+  });
+
+  it("remaps line-indexed errors when a line is removed and keeps the remaining error attached", async () => {
+    await render();
+    await setupLocations();
+    await addByScan("FIL-01");
+    await addByScan("BOX-02");
+    await type("#transfer-line-0-qty", "0");
+    await type("#transfer-line-1-qty", "abc");
+    await click("Dispatch transfer");
+    const summaryText = () =>
+      container.querySelector(".transfer-error-summary")?.textContent ?? "";
+    expect(summaryText()).toContain("Line 1 quantity");
+    expect(summaryText()).toContain("Line 2 quantity");
+    expect(summaryText()).toContain("greater than 0");
+    expect(summaryText()).toContain("valid quantity");
+
+    const removeButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    ).filter((button) => button.textContent?.trim() === "Remove line");
+    await act(async () => {
+      removeButtons[0]?.click();
+    });
+    expect(summaryText()).not.toContain("Line 2 quantity");
+    expect(summaryText()).toContain("Line 1 quantity");
+    expect(summaryText()).toContain("valid quantity");
+    expect(container.querySelector("#transfer-line-0-qty-error")?.textContent).toContain(
+      "valid quantity",
+    );
+  });
+
+  it("focuses the field for a clicked error summary item", async () => {
+    await render();
+    await click("Dispatch transfer");
+    const summaryButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>(".transfer-error-summary button"),
+    ).find((button) => button.textContent?.includes("Source location"));
+    await act(async () => {
+      summaryButton?.click();
+    });
+    expect(document.activeElement).toBe(
+      container.querySelector("#transfer-source"),
+    );
+  });
+
+  it("keeps the confirm dialog open and disables controls while pending, double click sends one request and idempotency key is stable", async () => {
+    const first = deferred<{
+      error: string;
+      code: string;
+      errors: Record<string, string>;
+      allowedActions: string[];
+    }>();
+    actionMocks.dispatchTransferAction.mockImplementationOnce(
+      () => first.promise,
+    );
+    await render();
+    await setupLocationsAndLine();
+    await type("#transfer-reason", "Replenish van stock for the week");
+    await clickNoFlush("Dispatch transfer");
+    const dialog = element<HTMLDialogElement>("dialog.confirm-dialog");
+    expect(dialog.hasAttribute("open")).toBe(true);
+    const confirm = buttonByText("Confirm dispatch");
+    expect(confirm.disabled).toBe(false);
+
+    await act(async () => {
+      confirm.click();
+      confirm.click();
+    });
+    expect(actionMocks.dispatchTransferAction).toHaveBeenCalledTimes(1);
+    expect(dialog.hasAttribute("open")).toBe(true);
+    const pendingConfirm = buttonByText("Dispatching…");
+    expect(pendingConfirm.disabled).toBe(true);
+    expect(buttonByText("Cancel").disabled).toBe(true);
+    const firstData = actionMocks.dispatchTransferAction.mock.calls[0][1] as FormData;
+    expect(firstData.get("sourceId")).toBe("loc-src");
+    expect(firstData.get("destinationId")).toBe("loc-dst");
+    expect(firstData.get("reason")).toBe("Replenish van stock for the week");
+    const firstKey = firstData.get("idempotencyKey");
+    expect(typeof firstKey).toBe("string");
+    expect(JSON.parse(String(firstData.get("linesJson")))).toEqual([
+      {
+        materialId: "mat-a",
+        quantity: "1",
+        condition: "new",
+        serials: "",
+        materialSerialised: false,
+      },
+    ]);
+
+    await act(async () => {
+      first.resolve({
+        error: "Only 1 pcs of FIL-01 is available at LOC-SRC.",
+        code: "TRANSFER_SOURCE_INSUFFICIENT",
+        errors: {},
+        allowedActions: [],
+      });
+    });
+    await flush();
+    expect(dialog.hasAttribute("open")).toBe(false);
+    expect(container.textContent).toContain(
+      "Only 1 pcs of FIL-01 is available at LOC-SRC.",
+    );
+
+    // Retrying reuses the same idempotency key.
+    actionMocks.dispatchTransferAction.mockResolvedValueOnce({
+      error: null,
+      code: null,
+      errors: {},
+      allowedActions: [],
+    });
+    await clickNoFlush("Dispatch transfer");
+    await act(async () => {
+      buttonByText("Confirm dispatch").click();
+    });
+    const retryData = actionMocks.dispatchTransferAction.mock.calls[1][1] as FormData;
+    expect(retryData.get("idempotencyKey")).toBe(firstKey);
+  });
+
+  it("maps server field errors and allowed_actions to inline errors, resolution links and clears them on edit", async () => {
+    actionMocks.dispatchTransferAction.mockResolvedValueOnce({
+      error: "Only 0 pcs of FIL-01 is available at LOC-SRC.",
+      code: "TRANSFER_SOURCE_INSUFFICIENT",
+      errors: {
+        "lines.0.quantity": "Enter a different quantity.",
+        reason: "Server checked reason.",
+      },
+      allowedActions: [
+        "reduce_quantity",
+        "record_opening_stock",
+        "adjust_stock",
+        "activate_location",
+      ],
+    });
+    await render();
+    await setupLocationsAndLine();
+    await type("#transfer-reason", "Replenish van stock for the week");
+    await clickNoFlush("Dispatch transfer");
+    await act(async () => {
+      buttonByText("Confirm dispatch").click();
+    });
+    await flush();
+
+    const summary = element<HTMLElement>(".transfer-error-summary");
+    expect(summary.textContent).toContain("Enter a different quantity.");
+    expect(summary.textContent).toContain("Server checked reason.");
+    expect(container.textContent).toContain(
+      "Only 0 pcs of FIL-01 is available at LOC-SRC.",
+    );
+    const fixes = element<HTMLElement>('[aria-label="Suggested fixes"]');
+    const reduce = Array.from(fixes.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "Reduce the transfer quantity",
+    );
+    expect(reduce).toBeTruthy();
+    expect(
+      fixes.querySelector(
+        'a[href="/inventory/new?kind=opening&material_id=mat-a&location_id=loc-src"]',
+      )?.textContent,
+    ).toContain("Record opening stock");
+    expect(
+      fixes.querySelector(
+        'a[href="/inventory/new?kind=adjustment_increase&material_id=mat-a&location_id=loc-src"]',
+      )?.textContent,
+    ).toContain("Propose a stock adjustment");
+    expect(
+      fixes.querySelector('a[href="/inventory/locations"]')?.textContent,
+    ).toContain("Manage / activate stock locations");
+
+    await act(async () => {
+      reduce?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(document.activeElement).toBe(
+      container.querySelector("#transfer-line-0-qty"),
+    );
+
+    await type("#transfer-line-0-qty", "2");
+    expect(container.querySelector(".transfer-error-summary")).toBeNull();
+    expect(container.textContent).not.toContain(
+      "Only 0 pcs of FIL-01 is available at LOC-SRC.",
+    );
+    expect(container.querySelector('[aria-label="Suggested fixes"]')).toBeNull();
   });
 });

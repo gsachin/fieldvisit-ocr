@@ -11,11 +11,7 @@ import {
   requireRole,
 } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
-import type {
-  AvailabilityList,
-  MaterialMasterList,
-  StockLocationList,
-} from "@/domain/types";
+import type { StockLocationList } from "@/domain/types";
 
 export const dynamic = "force-dynamic";
 
@@ -24,31 +20,19 @@ export default async function NewTransferPage() {
   const canTransfer = hasRole(session, TRANSFER_ROLES);
 
   let locationsError: string | null = null;
-  let materialsError: string | null = null;
   let locations: StockLocationList["items"] = [];
-  let materials: MaterialMasterList["items"] = [];
-  let availability: AvailabilityList["items"] = [];
   try {
-    const [locationRes, materialRes, availabilityRes] = await Promise.all([
-      apiGet<StockLocationList>("/v1/stock-locations", session.phone),
-      apiGet<MaterialMasterList>("/v1/materials?limit=200", session.phone),
-      apiGet<AvailabilityList>(
-        "/v1/inventory/availability?limit=500&include_inactive=false",
-        session.phone,
-      ),
-    ]);
+    const locationRes = await apiGet<StockLocationList>(
+      "/v1/stock-locations",
+      session.phone,
+    );
     locations = locationRes.items.filter((location) => location.active);
-    materials = materialRes.items;
-    availability = availabilityRes.items;
-  } catch (err) {
+  } catch {
     locationsError =
-      err instanceof Error ? err.message : "Transfer reference data could not load.";
+      "Stock locations could not load. Check your connection and try again.";
   }
   if (locations.length === 0 && !locationsError) {
     locationsError = "No active stock locations are available.";
-  }
-  if (materials.length === 0 && !materialsError) {
-    materialsError = "No active materials are available.";
   }
   return (
     <>
@@ -72,11 +56,6 @@ export default async function NewTransferPage() {
           {locationsError}
         </div>
       ) : null}
-      {materialsError ? (
-        <div className="banner banner-warn" role="status">
-          {materialsError}
-        </div>
-      ) : null}
 
       {!canTransfer ? (
         <div className="callout callout-warn" role="status">
@@ -93,8 +72,6 @@ export default async function NewTransferPage() {
         >
           <TransferWizard
             locations={locations}
-            materials={materials}
-            availability={availability}
             previewAsOf={formatDateTime(new Date().toISOString())}
           />
         </Panel>

@@ -149,6 +149,10 @@ describe("G04 transfer pages", () => {
 
     const ledger = container.querySelector(".transfers-ledger");
     expect(ledger).not.toBeNull();
+    expect(ledger?.querySelectorAll(".ledger-head > span")).toHaveLength(7);
+    for (const row of Array.from(ledger?.querySelectorAll(".ledger-row") ?? [])) {
+      expect(row.querySelectorAll(":scope > span")).toHaveLength(7);
+    }
     const labels = Array.from(
       ledger?.querySelectorAll(".ledger-row > span") ?? [],
     ).map((span) => span.getAttribute("data-label"));
@@ -186,7 +190,9 @@ describe("G04 transfer pages", () => {
 
     const ledger = container.querySelector(".transfer-lines-ledger");
     expect(ledger).not.toBeNull();
+    expect(ledger?.querySelectorAll(".ledger-head > span")).toHaveLength(6);
     const firstRow = ledger?.querySelector(".ledger-row");
+    expect(firstRow?.children).toHaveLength(6);
     const labels = Array.from(firstRow?.children ?? []).map((span) =>
       span.getAttribute("data-label"),
     );
@@ -198,5 +204,63 @@ describe("G04 transfer pages", () => {
       "In transit",
       "Ledger",
     ]);
+  });
+
+  it("labels the cancelled compensating ledger row as Return to source and shows allowed action links on detail errors", async () => {
+    const cancelled = {
+      ...transfer,
+      status: "cancelled",
+      cancelled_by: "u1",
+      cancelled_by_name: "Dispatcher",
+      cancelled_at: "2026-12-01T09:30:00Z",
+      cancel_reason: "Van did not depart.",
+      lines: transfer.lines.map((line) => ({
+        ...line,
+        in_transit_quantity: 0,
+        out_transaction_id: "txn-out-1",
+        in_transaction_id: "txn-return-1",
+      })),
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/inventory/transfers/tr-1") return cancelled;
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await TransferDetailPage({
+      params: Promise.resolve({ id: "tr-1" }),
+      searchParams: Promise.resolve({
+        error: "The destination location is inactive.",
+        action: ["activate_location", "view_transfer"],
+      }),
+    })) as ReactElement;
+    await renderElement(element);
+
+    const ledger = container.querySelector(".transfer-lines-ledger");
+    const ledgerLinks = Array.from(
+      ledger?.querySelectorAll('a[href^="/inventory/"]') ?? [],
+    ).map((link) => ({
+      text: link.textContent?.trim(),
+      href: link.getAttribute("href"),
+    }));
+    expect(ledgerLinks[0]).toEqual({ text: "Out", href: "/inventory/txn-out-1" });
+    expect(
+      ledgerLinks.some(
+        (link, index) => index > 0 && link.text === "Return to source",
+      ),
+    ).toBe(true);
+    expect(ledgerLinks.some((link) => link.text === "In")).toBe(false);
+    expect(
+      ledgerLinks.find((link) => link.text === "Return to source")?.href,
+    ).toBe("/inventory/txn-return-1");
+
+    expect(container.textContent).toContain(
+      "The destination location is inactive.",
+    );
+    const fixes = container.querySelector('[aria-label="Suggested fixes"]');
+    expect(
+      fixes?.querySelector('a[href="/inventory/locations"]')?.textContent,
+    ).toContain("Manage / activate stock locations");
+    expect(
+      fixes?.querySelector('a[href="/inventory/transfers/tr-1"]')?.textContent,
+    ).toContain("View transfer");
   });
 });

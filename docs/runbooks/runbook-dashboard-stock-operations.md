@@ -210,7 +210,8 @@ for a clean second run.
      **Transfer cancelled. Stock and serials were returned to the source location.**
      and status **Cancelled**; **Cancellation reason** callout shows your reason.
   6. Confirm **Inventory → Stock on hand** shows source on-hand restored and destination unchanged;
-     **Lines** shows only the **Out** ledger link (no **In**).
+     **Lines** shows the **Out** ledger link and an unambiguous **Return to source** compensating
+     ledger link (no generic **In** label on a cancelled transfer).
   7. Open **Transfers** and filter **Status** to `Cancelled`, click **Filter**; confirm the
      cancelled transfer is listed. Clear the filter.
 - **Expected result:** Cancellation requires a reason and confirmation; dispatched stock is

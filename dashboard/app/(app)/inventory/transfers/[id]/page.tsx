@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ConfirmActionForm } from "@/components/ConfirmActionForm";
 import { TransferCancelForm } from "@/components/TransferCancelForm";
+import { TransferResolutionLinks } from "@/components/TransferResolutionLinks";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
@@ -28,6 +29,7 @@ export default async function TransferDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{
     error?: string;
+    action?: string | string[];
     dispatched?: string;
     received?: string;
     cancelled?: string;
@@ -36,7 +38,12 @@ export default async function TransferDetailPage({
   const session = await requireRole(INVENTORY_ROLES);
   const canTransfer = hasRole(session, TRANSFER_ROLES);
   const { id } = await params;
-  const { error, dispatched, received, cancelled } = await searchParams;
+  const { error, action, dispatched, received, cancelled } = await searchParams;
+  const errorActions = Array.isArray(action)
+    ? action
+    : action
+      ? [action]
+      : [];
 
   let transfer: StockTransfer | null = null;
   let loadError: string | null = null;
@@ -121,6 +128,23 @@ export default async function TransferDetailPage({
         <div className="banner banner-error" role="alert">
           {error}
         </div>
+      ) : null}
+      {errorActions.length > 0 ? (
+        <TransferResolutionLinks
+          actions={errorActions}
+          context={{
+            transferId: transfer.id,
+            sourceId: transfer.source_location_id,
+            firstMaterialId: transfer.lines[0]?.material_id ?? null,
+            firstLineIndex: transfer.lines.length > 0 ? 0 : null,
+            firstSerialisedIndex: (() => {
+              const index = transfer.lines.findIndex((line) =>
+                Boolean(line.part_serials.length),
+              );
+              return index >= 0 ? index : null;
+            })(),
+          }}
+        />
       ) : null}
 
       <div className="case-grid">
@@ -258,7 +282,9 @@ export default async function TransferDetailPage({
                         className="inline-link"
                         href={`/inventory/${line.in_transaction_id}`}
                       >
-                        In
+                        {transfer.status === "cancelled"
+                          ? "Return to source"
+                          : "In"}
                       </Link>
                     ) : null}
                     {!line.out_transaction_id && !line.in_transaction_id
@@ -317,6 +343,7 @@ export default async function TransferDetailPage({
               </Panel>
 
               <Panel
+                id="transfer-cancel"
                 title="Cancel transfer"
                 aside={<span className="panel-aside">Before receipt</span>}
               >
