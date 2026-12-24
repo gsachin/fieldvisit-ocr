@@ -2072,3 +2072,14 @@ IU-030 ("Recommendation: complete detail per S9", workbook row 31, P2) was re-tr
 - **Remaining (decision-gated):** receipt reason capture — no field/schema/service input exists (`receive_stock_transfer` takes no reason; `StockTransferOut` exposes actor/time/cancel reason only). Recorded as `d-iu-030` in `loop-state/decisions-needed.md`; no policy invented.
 - **Tracker:** IU-030 row 31 remains `Partly fixed`, batch `Batch 102`, commit blank preserved; Batch 65 note retained and Batch 102 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-030 changed.
 - **Next:** frozen ledger task 16, IU-031 (Batch 103).
+
+## Batch 103 - G04 transfers list filters and paging verification (IU-031)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 042530c).**
+
+IU-031 ("Recommendation: filters and paging", workbook row 32, P2) was re-traced as a shared-root recommendation with IU-019/IU-020. Batch 62 behavior remains live: dashboard list forwards status/source_location_id/destination_location_id/material_id via URL parsing/build helpers (`dashboard/lib/transfers-list.ts`), rejects invalid status/UUID/cursor with visible issues and a recovery link, uses trusted `transferListLoadError` copy (no raw `?error=`), preserves all filters in Next links and renders filtered empty states/Clear all (`dashboard/app/(app)/inventory/transfers/page.tsx:39-82,113-127,205-225`). Backend `GET /v1/inventory/transfers` (`backend/app/api/v1/inventory.py:533-557`, `services/inventory.py:3823-3885`) applies status/source/destination/material filters and validation, returning items + next_cursor only.
+
+- **Validation this session:** dashboard `npx vitest run lib/transfers-list.test.ts components/TransfersPages.test.ts` -> **2 files, 18 passed**; backend `pytest tests/test_mw19_stock_transfers.py::test_list_filters_source_destination_material_validation_and_roles -q` -> **1 passed**. Not run: authenticated browser visual/keyboard UAT, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** date filtering semantics, transfer-code search, total counts, Previous/First cursor history, page-size control and actor filter (if desired) await shared `d-iu-019`; no policy invented.
+- **Tracker:** IU-031 row 32 remains `Partly fixed`, batch `Batch 103`, commit blank preserved; Batch 62 note retained and Batch 103 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-031 changed.
+- **Next:** frozen ledger task 17, IU-049 (Batch 104).
