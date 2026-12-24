@@ -483,3 +483,52 @@ describe("G05 receipt duplicate/serial recovery links", () => {
     expect(existing?.getAttribute("href")).toBe("/inventory/receipt-77");
   });
 });
+
+
+describe("G05 guided receipt form sections (IU-054)", () => {
+  it("groups fields under Material & location, Quantity, Supplier & document reference and Optional sections with the reference rule beside the pair", async () => {
+    await render({ canViewCost: true });
+    const sections = Array.from(
+      container.querySelectorAll("fieldset.receipt-form-section"),
+    );
+    expect(
+      sections.map((section) =>
+        section.querySelector("legend")?.textContent?.trim(),
+      ),
+    ).toEqual([
+      "Material & location",
+      "Quantity",
+      "Supplier & document reference",
+      "Optional",
+    ]);
+    const sectionOf = (id: string) =>
+      input(id).closest("fieldset")?.querySelector("legend")?.textContent?.trim();
+    expect(sectionOf("receipt-location")).toBe("Material & location");
+    expect(sectionOf("receipt-quantity")).toBe("Quantity");
+    expect(sectionOf("receipt-supplier")).toBe(
+      "Supplier & document reference",
+    );
+    expect(sectionOf("receipt-grn")).toBe("Supplier & document reference");
+    expect(sectionOf("receipt-invoice")).toBe(
+      "Supplier & document reference",
+    );
+    expect(sectionOf("receipt-invoice-date")).toBe("Optional");
+    expect(sectionOf("receipt-line-no")).toBe("Optional");
+    expect(sectionOf("receipt-cost")).toBe("Optional");
+    expect(sectionOf("receipt-note")).toBe("Optional");
+
+    const refHint = container.querySelector("#receipt-ref-hint");
+    expect(refHint?.textContent).toContain(
+      "Enter a GRN or invoice reference — at least one is required.",
+    );
+    expect(refHint?.closest("fieldset")).toBe(
+      input("receipt-grn").closest("fieldset"),
+    );
+    expect(input("receipt-grn").getAttribute("aria-describedby")).toContain(
+      "receipt-ref-hint",
+    );
+    expect(input("receipt-invoice").getAttribute("aria-describedby")).toContain(
+      "receipt-ref-hint",
+    );
+  });
+});

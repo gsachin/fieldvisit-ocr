@@ -355,6 +355,8 @@ export function SupplierReceiptForm({
       </div>
 
       <div className="receipt-form-grid">
+        <fieldset className="field-group receipt-form-section">
+          <legend>Material &amp; location</legend>
         <div className="field">
           <label htmlFor="receipt-location">Stock location (required)</label>
           <select
@@ -387,6 +389,36 @@ export function SupplierReceiptForm({
           />
         </div>
 
+        {material.serialised ? (
+          <div className="field">
+            <label htmlFor="receipt-serial">Part serial</label>
+            <input
+              id="receipt-serial"
+              name="partSerial"
+              required
+              maxLength={120}
+              value={partSerial}
+              onChange={(event) => {
+                setPartSerial(event.target.value);
+                setErrors((prev) => ({ ...prev, part_serial: undefined }));
+              }}
+              aria-invalid={Boolean(effectiveErrors.part_serial)}
+              aria-describedby={
+                effectiveErrors.part_serial ? "receipt-serial-error" : undefined
+              }
+            />
+            <FieldError
+              id="receipt-serial-error"
+              message={effectiveErrors.part_serial}
+            />
+          </div>
+        ) : null}
+
+        </fieldset>
+
+        <fieldset className="field-group receipt-form-section">
+          <legend>Quantity</legend>
+
         <div className="field">
           <label htmlFor="receipt-quantity">
             Quantity received (required, {material.unit})
@@ -411,6 +443,11 @@ export function SupplierReceiptForm({
             message={effectiveErrors.quantity}
           />
         </div>
+
+        </fieldset>
+
+        <fieldset className="field-group receipt-form-section">
+          <legend>Supplier &amp; document reference</legend>
 
         <div className="field">
           <label htmlFor="receipt-supplier">Supplier name (required)</label>
@@ -489,6 +526,11 @@ export function SupplierReceiptForm({
           Enter a GRN or invoice reference — at least one is required.
         </p>
 
+        </fieldset>
+
+        <fieldset className="field-group receipt-form-section">
+          <legend>Optional</legend>
+
         <div className="field">
           <label htmlFor="receipt-invoice-date">Invoice date (optional)</label>
           <input
@@ -539,30 +581,7 @@ export function SupplierReceiptForm({
           </span>
         </div>
 
-        {material.serialised ? (
-          <div className="field">
-            <label htmlFor="receipt-serial">Part serial</label>
-            <input
-              id="receipt-serial"
-              name="partSerial"
-              required
-              maxLength={120}
-              value={partSerial}
-              onChange={(event) => {
-                setPartSerial(event.target.value);
-                setErrors((prev) => ({ ...prev, part_serial: undefined }));
-              }}
-              aria-invalid={Boolean(effectiveErrors.part_serial)}
-              aria-describedby={
-                effectiveErrors.part_serial ? "receipt-serial-error" : undefined
-              }
-            />
-            <FieldError
-              id="receipt-serial-error"
-              message={effectiveErrors.part_serial}
-            />
-          </div>
-        ) : null}
+
 
         {canViewCost ? (
           <div className="field">
@@ -599,14 +618,6 @@ export function SupplierReceiptForm({
         ) : (
           <input type="hidden" name="costPrice" value="" />
         )}
-      </div>
-
-      {!canViewCost ? (
-        <p className="field-hint">
-          Received cost is hidden for your role; valuation uses the material
-          standard cost unless an authorised cost role enters a receipt cost.
-        </p>
-      ) : null}
 
       <div className="field">
         <label htmlFor="receipt-note">Note (optional)</label>
@@ -627,6 +638,16 @@ export function SupplierReceiptForm({
         />
         <FieldError id="receipt-note-error" message={effectiveErrors.reason} />
       </div>
+
+        </fieldset>
+      </div>
+
+      {!canViewCost ? (
+        <p className="field-hint">
+          Received cost is hidden for your role; valuation uses the material
+          standard cost unless an authorised cost role enters a receipt cost.
+        </p>
+      ) : null}
 
       <div className="callout" role="status">
         <strong>Stock impact preview</strong>

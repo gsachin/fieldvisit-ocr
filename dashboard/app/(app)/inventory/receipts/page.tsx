@@ -438,12 +438,17 @@ export default async function SupplierReceiptsPage({
     !q && (catalog.length > 50 || Boolean(catalogNextCursor));
   const catalogTruncated = Boolean(catalogNextCursor);
   const searchTruncated = Boolean(q && searchNextCursor);
+  const pageSubtitle = canRecord
+    ? "Record stock received from a supplier against a GRN or invoice. Posts to stock immediately — no approval or sales order needed."
+    : canViewCost
+      ? "Review recorded supplier receipts and cost/valuation fields. Only an inventory user or system admin can post a new receipt."
+      : "Review recorded supplier receipts. Only an inventory user or system admin can post a new receipt.";
 
   return (
     <>
       <PageHeader
         title="Supplier receipts"
-        subtitle="Record stock received from a supplier against a GRN or invoice. Posts to stock immediately — no approval or sales order needed."
+        subtitle={pageSubtitle}
         meta={
           <>
             <Link className="inline-link" href="/inventory">
@@ -505,6 +510,14 @@ export default async function SupplierReceiptsPage({
             Manage stock locations
           </Link>
         </div>
+      ) : null}
+
+      {canRecord ? (
+        <ol className="receipt-steps" aria-label="Receipt steps">
+          <li>1. Find material</li>
+          <li>2. Supplier + GRN/invoice</li>
+          <li>3. Check impact &amp; save</li>
+        </ol>
       ) : null}
 
       {canRecord ? (

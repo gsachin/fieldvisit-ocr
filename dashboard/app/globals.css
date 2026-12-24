@@ -2398,6 +2398,37 @@ a.stock-summary-card:hover,
   grid-column: 1 / -1;
 }
 
+.receipt-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt-steps li {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.receipt-form-section {
+  margin: 0 0 14px;
+  gap: 8px;
+}
+
+.receipt-form-section legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+  padding: 0;
+}
+
 /* MDA-155: make the whole receipt picker row a single accessible link target. */
 .receipt-picker .ledger-row {
   position: relative;

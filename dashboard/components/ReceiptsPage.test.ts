@@ -430,3 +430,44 @@ describe("G05 receipt picker search-first and barcode resolution", () => {
     expect(picker?.querySelector("a.receipt-row-link")).not.toBeNull();
   });
 });
+
+
+describe("G05 guided receipts flow and read-only subtitle (IU-054)", () => {
+  it("shows the three-step strip for receipt roles and tailors the subtitle for read-only roles", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/stock-locations") return { items: locations };
+      if (path === "/v1/materials?limit=200") {
+        return { items: catalogPage1, next_cursor: null };
+      }
+      if (path.startsWith("/v1/inventory/availability")) {
+        return { items: [], view: null, next_cursor: null };
+      }
+      if (path.startsWith("/v1/inventory/receipts")) {
+        return { items: [], next_cursor: null, total_count: 0 };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    mocks.session.roles = ["reporting_manager"];
+    await renderPage({});
+    expect(container.textContent).toContain("Read-only receipts list");
+    expect(container.textContent).toContain(
+      "Review recorded supplier receipts. Only an inventory user or system admin can post a new receipt.",
+    );
+    expect(container.textContent).not.toContain("Record stock received from a supplier");
+    expect(container.querySelector(".receipt-steps")).toBeNull();
+
+    mocks.session.roles = ["inventory_user"];
+    await renderPage({});
+    expect(container.textContent).toContain(
+      "Record stock received from a supplier against a GRN or invoice.",
+    );
+    const steps = Array.from(
+      container.querySelectorAll(".receipt-steps li"),
+    ).map((item) => item.textContent?.trim());
+    expect(steps).toEqual([
+      "1. Find material",
+      "2. Supplier + GRN/invoice",
+      "3. Check impact & save",
+    ]);
+  });
+});
