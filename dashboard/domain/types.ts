@@ -1488,6 +1488,10 @@ export interface StockCountSession {
   closed_by: string | null;
   closed_by_name: string | null;
   closed_at: string | null;
+  admin_closed_by: string | null;
+  admin_closed_by_name: string | null;
+  admin_closed_at: string | null;
+  admin_close_reason: string | null;
   cancelled_by: string | null;
   cancelled_by_name: string | null;
   cancelled_at: string | null;

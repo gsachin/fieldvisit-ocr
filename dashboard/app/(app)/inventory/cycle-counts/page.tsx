@@ -135,8 +135,9 @@ export default async function CycleCountsPage({
           <li>
             <strong>Blind count</strong> — hides expected quantities and
             variances from the counter until submit. <em>Visible expected</em>{" "}
-            shows expected stock and live variances during counting. Count rows
-            labelled <strong>blind</strong> hide expected stock; rows labelled{" "}
+            shows expected stock and live variances during counting; only a
+            system administrator can turn blind count off. Count rows labelled{" "}
+            <strong>blind</strong> hide expected stock; rows labelled{" "}
             <strong>visible expected</strong> show it to the counter.
           </li>
           <li>

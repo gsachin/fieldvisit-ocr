@@ -253,6 +253,7 @@ def test_blind_count_lifecycle_autosave_resume_and_zero_variance_close(
 ) -> None:
     users = _users(client, register_user)
     inv1 = users["inv1"][0]
+    sys = users["sys"][0]
     location = _location(client, inv1, "MW20-BLIND-LOC", key="mw20-blind")
     material_a = _material(
         client, inv1, "MW20-A", location_id=location["id"], key="mw20-a"
@@ -407,9 +408,10 @@ def test_blind_count_lifecycle_autosave_resume_and_zero_variance_close(
     assert cancel_closed.status_code == 409
 
     # Blind off: expected/variance visible while counting, audited blind=false.
+    # MDA-250: only a system administrator may turn blind count off.
     open_session = _create_count(
         client,
-        inv1,
+        sys,
         {
             "location_id": location["id"],
             "scope": {"type": "materials", "material_ids": [material_a["id"]]},
@@ -418,7 +420,7 @@ def test_blind_count_lifecycle_autosave_resume_and_zero_variance_close(
         },
     )
     assert open_session.status_code == 201, open_session.text
-    open_started = _start(client, inv1, open_session.json()["id"])
+    open_started = _start(client, sys, open_session.json()["id"])
     assert open_started.status_code == 200, open_started.text
     open_body = open_started.json()
     assert open_body["blind_count"] is False
@@ -1273,6 +1275,7 @@ def test_count_preview_scope_and_recount_lock(client, register_user) -> None:
     a session, with the same recount lock as creation."""
     users = _users(client, register_user)
     inv1 = users["inv1"][0]
+    sys = users["sys"][0]
     website = users["website"][0]
     location = _location(client, inv1, "MW20-PREV-LOC", key="mw20-prev")
     other_location = _location(client, inv1, "MW20-PREV-OTHER", key="mw20-prev-other")
@@ -1360,7 +1363,7 @@ def test_count_preview_scope_and_recount_lock(client, register_user) -> None:
 
     previous = _create_count(
         client,
-        inv1,
+        sys,
         {
             "location_id": location["id"],
             "scope": {"type": "category", "category": "CatA"},
@@ -1553,6 +1556,7 @@ def test_count_list_batches_queries_across_sessions(
 
     users = _users(client, register_user)
     inv1 = users["inv1"][0]
+    sys = users["sys"][0]
     inv1_id = uuid.UUID(users["inv1"][1])
     location = _location(client, inv1, "MW20-BATCH-LOC", key="mw20-batch")
     material = _material(
@@ -1563,7 +1567,7 @@ def test_count_list_batches_queries_across_sessions(
     )
     started = _create_count(
         client,
-        inv1,
+        sys,
         {"location_id": location["id"], "start": True, "blind_count": False},
     )
     assert started.status_code == 201, started.text

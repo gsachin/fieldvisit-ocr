@@ -5,11 +5,17 @@ import { redirect } from "next/navigation";
 
 import type { StockCountPreview, StockCountSession } from "@/domain/types";
 import { ApiError, apiGet, apiPatch, apiPost } from "@/infrastructure/api";
-import { INVENTORY_ROLES, requireRole } from "@/infrastructure/auth";
+import {
+  INVENTORY_ROLES,
+  SYSTEM_ADMIN_ROLES,
+  requireRole,
+} from "@/infrastructure/auth";
 import {
   INITIAL_CYCLE_COUNT_CREATE_STATE,
+  canDisableBlindCount,
   countErrorMapping,
   parseCountRefreshPreview,
+  validateAdminCloseReason,
   validateCancelReason,
   type CountRefreshPreviewResult,
   type CountSetupPreviewResult,
@@ -79,7 +85,15 @@ export async function createCountAction(
     .getAll("material_ids")
     .map((value) => String(value).trim())
     .filter(Boolean);
-  const blindCount = formData.get("blind_count") === "on";
+  const blindRequested = formData.get("blind_count") === "on";
+  if (!previousId && !canDisableBlindCount(session.roles) && !blindRequested) {
+    return {
+      ...INITIAL_CYCLE_COUNT_CREATE_STATE,
+      error:
+        "Only a system administrator can turn off blind count. Keep blind count on or ask a system administrator to create a non-blind count.",
+      code: "BLIND_COUNT_FORBIDDEN",
+    };
+  }
   const note = text(formData, "note");
   // MDA-207: a linked recount sends only the previous session id, note and
   // start flag; the backend locks location, scope and blind setting to the
@@ -96,7 +110,7 @@ export async function createCountAction(
       category: scopeType === "category" ? category : null,
       material_ids: scopeType === "materials" ? materialIds : [],
     };
-    payload.blind_count = blindCount;
+    payload.blind_count = blindRequested;
     if (locationId) payload.location_id = locationId;
   }
   const idempotencyKey =
@@ -376,6 +390,51 @@ export async function previewRefreshCountAction(
       code: "UNKNOWN",
       details: [],
     };
+  }
+}
+
+/** G06/MDA-250: system-admin audited close for a stuck submitted count. */
+export async function adminCloseCountAction(
+  countId: string,
+  reason: string,
+): Promise<CycleCountActionResult> {
+  const session = await requireRole(SYSTEM_ADMIN_ROLES);
+  const reasonError = validateAdminCloseReason(reason);
+  if (!countId) {
+    return {
+      session: null,
+      error: "The count session was not specified.",
+      code: "VALIDATION_FAILED",
+      stale: false,
+      details: [],
+    };
+  }
+  if (reasonError) {
+    return {
+      session: null,
+      error: reasonError,
+      code: "VALIDATION_FAILED",
+      stale: false,
+      details: [],
+    };
+  }
+  try {
+    const updated = await apiPost<StockCountSession>(
+      `/v1/inventory/counts/${countId}/admin-close`,
+      { reason: reason.trim() },
+      session.phone,
+      crypto.randomUUID(),
+    );
+    revalidateCountPaths(countId);
+    return {
+      session: updated,
+      error: null,
+      code: null,
+      stale: false,
+      details: [],
+    };
+  } catch (error) {
+    return failure(error, "The count could not be closed by an administrator.");
   }
 }
 

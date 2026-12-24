@@ -48,6 +48,7 @@ from app.api_schemas.inventory import (
     ProjectionRepairOut,
     ProjectionRepairRequest,
     ProjectionStatusOut,
+    StockCountAdminClose,
     StockCountCancel,
     StockCountCreate,
     StockCountLineUpdate,
@@ -1473,6 +1474,56 @@ def submit_inventory_count(
     return inventory_service.serialize_count_session(
         db, session, actor_id=auth.user.id
     )
+
+
+@router.post(
+    "/inventory/counts/{count_id}/admin-close",
+    response_model=StockCountSessionOut,
+)
+def admin_close_inventory_count(
+    count_id: uuid.UUID,
+    payload: StockCountAdminClose,
+    request: Request,
+    auth: ClientAuth = Depends(require_system_admin),
+    db: Session = Depends(get_db),
+):
+    """G06/MDA-250: system-admin recovery for a stuck submitted count."""
+
+    assert auth.user is not None
+    settings = request.app.state.settings
+    key = idempotency.idempotency_key(request)
+    body = payload.model_dump(mode="json")
+    replay = idempotency.get_replay(
+        db,
+        "inventory.count.admin_close",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+    session = inventory_service.admin_close_count_session(
+        db,
+        count_id,
+        payload,
+        actor=auth.user,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_count_session(
+        db, session, actor_id=auth.user.id
+    )
+    idempotency.save_result(
+        db,
+        "inventory.count.admin_close",
+        key,
+        body,
+        200,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
 
 
 @router.post(

@@ -27,11 +27,13 @@ export function CycleCountCreateForm({
   materials,
   previous = null,
   materialsError = null,
+  canDisableBlind = false,
 }: {
   locations: StockLocation[];
   materials: MaterialMaster[];
   previous?: StockCountSession | null;
   materialsError?: string | null;
+  canDisableBlind?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
     createCountAction,
@@ -242,6 +244,11 @@ export function CycleCountCreateForm({
   }
   if (scopeType === "materials" && selectedIds.length === 0) {
     disabledReasons.push("Select at least one material.");
+  }
+  if (!canDisableBlind && !blindCount) {
+    disabledReasons.push(
+      "Only a system administrator can run a recount of a non-blind count. Start a blind count or ask a system administrator.",
+    );
   }
   if (previewPending) {
     disabledReasons.push("Checking the setup review…");
@@ -555,13 +562,16 @@ export function CycleCountCreateForm({
       </div>
 
       <div className="field field-check">
+        {!locked && !canDisableBlind ? (
+          <input type="hidden" name="blind_count" value="on" />
+        ) : null}
         <input
           id="count-blind"
-          name="blind_count"
+          name={!locked && canDisableBlind ? "blind_count" : undefined}
           type="checkbox"
           checked={blindCount}
           onChange={(event) => setBlindCount(event.target.checked)}
-          disabled={locked}
+          disabled={locked || !canDisableBlind}
         />
         <label htmlFor="count-blind">
           Hide system stock from the counter (blind count) — expected quantities
@@ -570,8 +580,15 @@ export function CycleCountCreateForm({
         <span className="field-hint">
           {locked
             ? "Locked to the previous count's blind setting."
-            : "Recommended. Unchecking shows expected stock and live variances during counting; the setting is recorded in the audit trail."}
+            : !canDisableBlind
+              ? "Blind count is required for your role. Only a system administrator can turn off blind count."
+              : "Recommended. Unchecking shows expected stock and live variances during counting; only system administrators can turn blind count off, and the setting is recorded in the audit trail."}
         </span>
+        {!canDisableBlind && !blindCount ? (
+          <span className="field-error" role="alert">
+            Only a system administrator can run a recount of a non-blind count.
+          </span>
+        ) : null}
       </div>
 
       <section className="count-review" aria-labelledby="count-review-title">

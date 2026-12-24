@@ -860,6 +860,22 @@ class StockCountCancel(BaseModel):
         return trimmed
 
 
+class StockCountAdminClose(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=10, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_trimmed(cls, value: str) -> str:
+        trimmed = (value or "").strip()
+        if len(trimmed) < 10 or len(trimmed) > 500:
+            raise ValueError(
+                "Add an administrative close reason (10–500 characters)."
+            )
+        return trimmed
+
+
 class StockCountScopeOut(BaseModel):
     type: str
     category: str | None = None
@@ -912,6 +928,11 @@ class StockCountSessionOut(BaseModel):
     closed_by: UUID | None = None
     closed_by_name: str | None = None
     closed_at: datetime | None = None
+    # MDA-250: administrative recovery traceability for stuck submitted counts.
+    admin_closed_by: UUID | None = None
+    admin_closed_by_name: str | None = None
+    admin_closed_at: datetime | None = None
+    admin_close_reason: str | None = None
     cancelled_by: UUID | None = None
     cancelled_by_name: str | None = None
     cancelled_at: datetime | None = None

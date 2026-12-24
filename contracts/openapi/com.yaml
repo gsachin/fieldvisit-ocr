@@ -25,7 +25,7 @@ info:
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
   x-anita-planned-surface: []
-  x-anita-source-sha256: 3c2ae1c7796f2a0f8173b10105a6b1dff7a1ff18108ee9d3f3315f065ac4ae4b
+  x-anita-source-sha256: fd4b4f95e7f394ab5420fae88034cee88448cf601c9e90df72f92e471cb6abb2
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:

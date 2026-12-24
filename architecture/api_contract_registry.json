@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "3c2ae1c7796f2a0f8173b10105a6b1dff7a1ff18108ee9d3f3315f065ac4ae4b",
+    "sha256": "fd4b4f95e7f394ab5420fae88034cee88448cf601c9e90df72f92e471cb6abb2",
     "openapi": "3.1.0",
-    "operation_count": 172,
-    "path_count": 142,
+    "operation_count": 173,
+    "path_count": 143,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -450,7 +450,8 @@
         "GET /v1/inventory/counts/{count_id}",
         "GET /v1/inventory/counts",
         "POST /v1/inventory/counts",
-        "POST /v1/inventory/counts/preview"
+        "POST /v1/inventory/counts/preview",
+        "POST /v1/inventory/counts/{count_id}/admin-close"
       ],
       "planned_surface": [
         "/v1/materials/by-barcode/{code}",

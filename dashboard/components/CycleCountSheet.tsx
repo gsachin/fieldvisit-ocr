@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import {
+  adminCloseCountAction,
   cancelCountAction,
   previewRefreshCountAction,
   refreshCountAction,
@@ -20,6 +21,7 @@ import {
   clearedCountedLines,
   conditionBadgeClass,
   conditionLabel,
+  countCanAdminClose,
   countCanCancel,
   countCanRecount,
   countCanSubmit,
@@ -40,6 +42,7 @@ import {
   lineStatusLabel,
   parseCountedInput,
   refreshConfirmLabel,
+  validateAdminCloseReason,
   validateCancelReason,
   type CountErrorMapping,
   type CountLineSaveState,
@@ -99,9 +102,19 @@ function CountTimeline({ session }: { session: StockCountSession }) {
   }
   if (session.closed_at) {
     events.push({
-      label: "Closed",
-      detail: session.closed_by_name ?? "—",
+      label: session.admin_closed_at ? "Closed by administrator" : "Closed",
+      detail:
+        (session.admin_closed_at
+          ? session.admin_closed_by_name
+          : session.closed_by_name) ?? "—",
       at: session.closed_at,
+    });
+  }
+  if (session.admin_closed_at && session.admin_close_reason) {
+    events.push({
+      label: "Administrative close note",
+      detail: session.admin_close_reason,
+      at: session.admin_closed_at,
     });
   }
   if (session.cancelled_at) {
@@ -138,7 +151,13 @@ function CountTimeline({ session }: { session: StockCountSession }) {
   );
 }
 
-export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
+export function CycleCountSheet({
+  initial,
+  canAdminClose = false,
+}: {
+  initial: StockCountSession;
+  canAdminClose?: boolean;
+}) {
   const [session, setSession] = useState<StockCountSession>(initial);
   const [lineValues, setLineValues] = useState<Record<string, string>>(() =>
     valuesFromSession(initial),
@@ -153,8 +172,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const [error, setError] = useState<CountErrorMapping | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [adminCloseReason, setAdminCloseReason] = useState("");
+  const [adminCloseError, setAdminCloseError] = useState<string | null>(null);
   const [submitPending, setSubmitPending] = useState(false);
   const [cancelPending, setCancelPending] = useState(false);
+  const [adminClosePending, setAdminClosePending] = useState(false);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [recountLineIds, setRecountLineIds] = useState<string[]>([]);
   const [highlightedLineId, setHighlightedLineId] = useState<string | null>(
@@ -172,6 +194,7 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const lineInputRefs = useRef<Map<string, HTMLInputElement | null>>(new Map());
   const submitDialogRef = useRef<HTMLDialogElement>(null);
   const cancelDialogRef = useRef<HTMLDialogElement>(null);
+  const adminCloseDialogRef = useRef<HTMLDialogElement>(null);
   const refreshDialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const suppressBlurSaveRef = useRef<Set<string>>(new Set());
@@ -199,6 +222,8 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
   const liveVarianceCount = countVisibleVarianceCount(session);
   const canSubmit = countCanSubmit(session);
   const canCancel = countCanCancel(session);
+  const canAdminCloseNow =
+    canAdminClose && countCanAdminClose(session);
   const hasUnsavedLines = countHasUnsavedLines(
     session,
     lineValues,
@@ -849,6 +874,40 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
     setCancelReason("");
     setCancelError(null);
     cancelDialogRef.current?.close();
+  }
+
+  async function handleAdminClose() {
+    const validation = validateAdminCloseReason(adminCloseReason);
+    if (validation) {
+      setAdminCloseError(validation);
+      return;
+    }
+    setAdminClosePending(true);
+    setAdminCloseError(null);
+    const result = await adminCloseCountAction(
+      sessionRef.current.id,
+      adminCloseReason,
+    );
+    setAdminClosePending(false);
+    if (result.error || !result.session) {
+      setAdminCloseError(
+        result.error ?? "The count could not be closed by an administrator.",
+      );
+      return;
+    }
+    adminCloseDialogRef.current?.close();
+    applySession(result.session);
+    setAdminCloseReason("");
+    setNotice(
+      "Count closed administratively — remaining proposed adjustments were rejected; stock was not changed.",
+    );
+    headingRef.current?.focus();
+  }
+
+  function closeAdminCloseDialog() {
+    setAdminCloseReason("");
+    setAdminCloseError(null);
+    adminCloseDialogRef.current?.close();
   }
 
   const refreshCleared = refreshPreview
@@ -1505,6 +1564,13 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 </Link>
               </p>
             ) : null}
+            {session.status === "submitted" ? (
+              <p className="field-hint">
+                {canAdminCloseNow
+                  ? "Stuck because the submitter is the only approver or no approver is available? Use Admin close count below to reject the remaining proposals with an audit note and close the count without changing stock."
+                  : "If the submitter is the only approver or no approver is available, ask a system administrator to assign another inventory approver or administratively close the count with an audit note."}
+              </p>
+            ) : null}
             {session.status === "closed" ? (
               <p>
                 {zeroVarianceClose
@@ -1521,6 +1587,11 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                 {session.rejected_adjustment_count} rejected. Rejected
                 adjustments left stock unchanged and are recorded in this
                 report.
+                {session.admin_close_reason
+                  ? ` Administratively closed by ${
+                      session.admin_closed_by_name ?? "a system administrator"
+                    }: ${session.admin_close_reason}`
+                  : ""}
               </p>
             ) : null}
             {session.status === "cancelled" ? (
@@ -1623,6 +1694,16 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
                   : "—"}
               </dd>
             </div>
+            {session.admin_closed_at ? (
+              <div>
+                <dt>Administrative close</dt>
+                <dd>
+                  {formatDateTime(session.admin_closed_at)} ·{" "}
+                  {session.admin_closed_by_name ?? "—"} ·{" "}
+                  {session.admin_close_reason ?? "—"}
+                </dd>
+              </div>
+            ) : null}
             {session.note ? (
               <div>
                 <dt>Note</dt>
@@ -1741,6 +1822,19 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
               >
                 Start recount
               </Link>
+            ) : null}
+            {canAdminCloseNow ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setAdminCloseError(null);
+                  setAdminCloseReason("");
+                  adminCloseDialogRef.current?.showModal();
+                }}
+              >
+                Admin close count
+              </button>
             ) : null}
             <Link
               className="btn"
@@ -2004,6 +2098,91 @@ export function CycleCountSheet({ initial }: { initial: StockCountSession }) {
             disabled={cancelPending}
           >
             {cancelPending ? "Cancelling…" : "Cancel count"}
+          </button>
+        </div>
+      </dialog>
+
+      <dialog
+        ref={adminCloseDialogRef}
+        className="confirm-dialog count-dialog"
+        aria-labelledby="count-admin-close-title"
+        onClose={() => {
+          setAdminCloseReason("");
+          setAdminCloseError(null);
+        }}
+      >
+        <h2 id="count-admin-close-title" className="confirm-dialog-title">
+          Administratively close {session.code}
+        </h2>
+        <div className="confirm-dialog-body">
+          <p>
+            This closes the submitted count and rejects the{" "}
+            <strong>
+              {session.pending_adjustment_count} remaining proposed adjustment
+              {session.pending_adjustment_count === 1 ? "" : "s"}
+            </strong>
+            . Stock is not changed by this closure; proposed reservations are
+            released. Any adjustments already approved by another inventory
+            user stay posted. The count is recorded as{" "}
+            <strong>closed with rejections</strong>.
+          </p>
+          <p>
+            Your reason is required (10–500 characters), recorded in the audit
+            trail and included in the rejection notice to the submitter.
+          </p>
+          <div className="field">
+            <label htmlFor="count-admin-close-reason">
+              Administrative close reason (required)
+            </label>
+            <textarea
+              id="count-admin-close-reason"
+              rows={3}
+              minLength={10}
+              maxLength={500}
+              value={adminCloseReason}
+              onChange={(event) => {
+                setAdminCloseReason(event.target.value);
+                setAdminCloseError(null);
+              }}
+              disabled={adminClosePending}
+              aria-invalid={Boolean(adminCloseError)}
+              aria-describedby={
+                adminCloseError ? "count-admin-close-error" : undefined
+              }
+            />
+            <span className="field-hint">
+              Explain why the count cannot be completed, for example that the
+              submitter is the only active inventory approver.
+            </span>
+          </div>
+          {adminCloseError ? (
+            <div
+              id="count-admin-close-error"
+              className="banner banner-error"
+              role="alert"
+            >
+              {adminCloseError}
+            </div>
+          ) : null}
+        </div>
+        <div className="decision-actions confirm-dialog-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={closeAdminCloseDialog}
+            disabled={adminClosePending}
+          >
+            Keep count open
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() => void handleAdminClose()}
+            disabled={adminClosePending}
+          >
+            {adminClosePending
+              ? "Closing…"
+              : "Close count with audit note"}
           </button>
         </div>
       </dialog>

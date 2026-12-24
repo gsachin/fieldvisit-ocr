@@ -11687,6 +11687,22 @@
         "title": "ServiceTypeUpdate",
         "type": "object"
       },
+      "StockCountAdminClose": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "StockCountAdminClose",
+        "type": "object"
+      },
       "StockCountCancel": {
         "additionalProperties": false,
         "properties": {
@@ -12221,6 +12237,52 @@
             "default": 0,
             "title": "Adjustment Count",
             "type": "integer"
+          },
+          "admin_close_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Close Reason"
+          },
+          "admin_closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Closed At"
+          },
+          "admin_closed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Closed By"
+          },
+          "admin_closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Closed By Name"
           },
           "approved_adjustment_count": {
             "default": 0,
@@ -20009,6 +20071,60 @@
           }
         },
         "summary": "Get Inventory Count",
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/v1/inventory/counts/{count_id}/admin-close": {
+      "post": {
+        "description": "G06/MDA-250: system-admin recovery for a stuck submitted count.",
+        "operationId": "admin_close_inventory_count_v1_inventory_counts__count_id__admin_close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "count_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Count Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockCountAdminClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockCountSessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Close Inventory Count",
         "tags": [
           "inventory"
         ]

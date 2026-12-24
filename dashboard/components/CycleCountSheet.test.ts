@@ -10,6 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const actionMocks = vi.hoisted(() => ({
+  adminCloseCountAction: vi.fn(),
   cancelCountAction: vi.fn(),
   previewRefreshCountAction: vi.fn(),
   refreshCountAction: vi.fn(),
@@ -153,6 +154,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
+  actionMocks.adminCloseCountAction.mockReset();
   actionMocks.cancelCountAction.mockReset();
   actionMocks.previewRefreshCountAction.mockReset();
   actionMocks.refreshCountAction.mockReset();
@@ -168,9 +170,23 @@ afterEach(async () => {
   container.remove();
 });
 
-async function render(session: StockCountSession) {
+async function render(
+  session: StockCountSession,
+  props: { canAdminClose?: boolean } = {},
+) {
   await act(async () => {
-    root.render(createElement(CycleCountSheet, { initial: session }));
+    root.render(createElement(CycleCountSheet, { initial: session, ...props }));
+  });
+}
+
+async function typeTextarea(element: HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(
+    window.HTMLTextAreaElement.prototype,
+    "value",
+  )?.set;
+  await act(async () => {
+    setter?.call(element, value);
+    element.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
@@ -1089,5 +1105,113 @@ describe("cycle count scan layout and accessibility (IU-107/MDA-228/MDA-229)", (
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(textarea.getAttribute("aria-describedby")).toBeNull();
+  });
+});
+
+
+describe("cycle count admin recovery (MDA-250)", () => {
+  it("hides admin close from non-admins and shows recovery guidance", async () => {
+    const session = makeSession([makeLine("a", "FIL-A", 4)], {
+      status: "submitted",
+      pending_adjustment_count: 1,
+      submitted_at: "2026-12-01T11:00:00Z",
+      submitted_by_name: "Inventory User",
+    });
+    await render(session);
+    expect(container.textContent).toContain("ask a system administrator");
+    expect(
+      Array.from(container.querySelectorAll("button")).some(
+        (button) => button.textContent?.trim() === "Admin close count",
+      ),
+    ).toBe(false);
+  });
+
+  it("validates the audit note, calls the admin close action and renders the recovery outcome", async () => {
+    const submitted = makeSession([makeLine("a", "FIL-A", 4)], {
+      status: "submitted",
+      pending_adjustment_count: 1,
+      submitted_at: "2026-12-01T11:00:00Z",
+      submitted_by_name: "Inventory User",
+    });
+    const closed = makeSession([makeLine("a", "FIL-A", 4)], {
+      status: "closed_with_rejections",
+      pending_adjustment_count: 0,
+      rejected_adjustment_count: 1,
+      submitted_at: "2026-12-01T11:00:00Z",
+      submitted_by_name: "Inventory User",
+      closed_at: "2026-12-02T09:00:00Z",
+      closed_by_name: "System Admin",
+      admin_closed_at: "2026-12-02T09:00:00Z",
+      admin_closed_by_name: "System Admin",
+      admin_close_reason: "Submitter is the only active approver",
+    });
+    actionMocks.adminCloseCountAction.mockResolvedValueOnce(ok(closed));
+    await render(submitted, { canAdminClose: true });
+
+    await act(async () => {
+      buttonByText("Admin close count").click();
+    });
+    const dialog = dialogByLabelledBy("count-admin-close-title");
+    expect(dialog.textContent).toContain("remaining proposed adjustment");
+    const textarea = dialog.querySelector(
+      "#count-admin-close-reason",
+    ) as HTMLTextAreaElement;
+
+    await act(async () => {
+      buttonIn(dialog, "Close count with audit note").click();
+    });
+    expect(dialog.textContent).toContain("at least 10 characters");
+    expect(actionMocks.adminCloseCountAction).not.toHaveBeenCalled();
+
+    await typeTextarea(textarea, "Submitter is the only active approver");
+    await act(async () => {
+      buttonIn(dialog, "Close count with audit note").click();
+    });
+    expect(actionMocks.adminCloseCountAction).toHaveBeenCalledWith(
+      "count-1",
+      "Submitter is the only active approver",
+    );
+    expect(container.textContent).toContain("closed administratively");
+    expect(container.textContent).toContain(
+      "Administratively closed by System Admin: Submitter is the only active approver",
+    );
+    expect(container.textContent).toContain("Administrative close note");
+    expect(
+      Array.from(container.querySelectorAll("button")).some(
+        (button) => button.textContent?.trim() === "Admin close count",
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps the dialog open and shows the mapped error when admin close fails", async () => {
+    const submitted = makeSession([makeLine("a", "FIL-A", 4)], {
+      status: "submitted",
+      pending_adjustment_count: 1,
+      submitted_at: "2026-12-01T11:00:00Z",
+      submitted_by_name: "Inventory User",
+    });
+    actionMocks.adminCloseCountAction.mockResolvedValueOnce({
+      session: null,
+      error:
+        "Only a submitted count awaiting approval can be closed by an administrator. Reload to see its current status.",
+      code: "COUNT_NOT_SUBMITTED",
+      stale: false,
+      details: [],
+    });
+    await render(submitted, { canAdminClose: true });
+    await act(async () => {
+      buttonByText("Admin close count").click();
+    });
+    const dialog = dialogByLabelledBy("count-admin-close-title");
+    const textarea = dialog.querySelector(
+      "#count-admin-close-reason",
+    ) as HTMLTextAreaElement;
+    await typeTextarea(textarea, "Submitter is the only active approver");
+    await act(async () => {
+      buttonIn(dialog, "Close count with audit note").click();
+    });
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.textContent).toContain("Only a submitted count");
+    expect(container.textContent).not.toContain("closed administratively");
   });
 });

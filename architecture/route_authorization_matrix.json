@@ -563,7 +563,7 @@
         "master_data_admin",
         "system_admin"
       ],
-      "scope": "MW-20/DEC-01 create draft or started cycle count session for INVENTORY_ROLES resolved actor; Idempotency-Key required (MDA-243 replay/conflict); one active location; scope all/category/materials (inactive excluded; materials validated active); blind_count default true; optional previous_count_id recount link; start=true snapshots expected per material/condition and writes inventory_count.started audit."
+      "scope": "MW-20/DEC-01 create draft or started cycle count session for INVENTORY_ROLES resolved actor; Idempotency-Key required (MDA-243 replay/conflict); one active location; scope all/category/materials (inactive excluded; materials validated active); blind_count default true; blind_count false allowed only for resolved system_admin (MDA-250/MDA-248: other inventory roles 403 BLIND_COUNT_FORBIDDEN, linked non-blind recount likewise); optional previous_count_id recount link; start=true snapshots expected per material/condition and writes inventory_count.started audit."
     },
     {
       "method": "POST",
@@ -1681,6 +1681,16 @@
       "auth": "legacy_pilot_token",
       "roles": [],
       "scope": "Legacy pilot bearer token; LEGACY_ROUTES_ENABLED=false in production."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/inventory/counts/{count_id}/admin-close",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "system_admin"
+      ],
+      "scope": "G06/MDA-250 system-admin administrative close for a submitted count stuck without a second approver; Idempotency-Key required; reason 10–500 chars; rejects remaining PROPOSED linked adjustments with the audit note (proposed reservations released, stock unchanged; already-approved adjustments stay posted); status closed_with_rejections; records admin_closed_by/at/admin_close_reason and inventory_count.admin_closed audit; non-submitted 409 COUNT_NOT_SUBMITTED."
     }
   ],
   "sign_off": {

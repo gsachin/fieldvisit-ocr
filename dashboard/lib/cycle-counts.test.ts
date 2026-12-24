@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildCountsHref,
+  canDisableBlindCount,
   clearedCountedLines,
   conditionBadgeClass,
+  countCanAdminClose,
   countCanCancel,
   countCanRecount,
   countCanSubmit,
@@ -33,6 +35,7 @@ import {
   parseCountRefreshPreview,
   parseCountedInput,
   refreshConfirmLabel,
+  validateAdminCloseReason,
   validateCancelReason,
   WEDGE_SCAN_MAX_KEY_GAP_MS,
   WEDGE_SCAN_MIN_CHARS,
@@ -496,5 +499,51 @@ describe("G06 scanner, condition and blind-list helpers", () => {
     expect(countMovementLabel("custom")).toBe("custom");
     expect(parseCountRefreshPreview(null)).toBeNull();
     expect(parseCountRefreshPreview({ stale_lines: "bad" })).toBeNull();
+  });
+});
+
+
+describe("G06/MDA-250 admin recovery and blind-count policy helpers", () => {
+  it("limits blind-off to system_admin and admin close to submitted counts", () => {
+    expect(canDisableBlindCount(["inventory_user"])).toBe(false);
+    expect(canDisableBlindCount(["master_data_admin"])).toBe(false);
+    expect(canDisableBlindCount(["system_admin"])).toBe(true);
+    expect(canDisableBlindCount(["inventory_user", "system_admin"])).toBe(true);
+    expect(canDisableBlindCount([])).toBe(false);
+
+    expect(countCanAdminClose({ status: "submitted" })).toBe(true);
+    expect(countCanAdminClose({ status: "in_progress" })).toBe(false);
+    expect(countCanAdminClose({ status: "closed_with_rejections" })).toBe(false);
+    expect(countCanAdminClose({ status: "cancelled" })).toBe(false);
+  });
+
+  it("validates the administrative close audit note", () => {
+    expect(validateAdminCloseReason("short")).toContain("at least 10");
+    expect(validateAdminCloseReason("          ")).toContain("at least 10");
+    expect(validateAdminCloseReason("1234567890")).toBeNull();
+    expect(validateAdminCloseReason("x".repeat(500))).toBeNull();
+    expect(validateAdminCloseReason("x".repeat(501))).toContain("500");
+  });
+
+  it("maps the new policy and recovery error codes", () => {
+    expect(
+      countErrorMapping({
+        code: "BLIND_COUNT_FORBIDDEN",
+        message: "raw",
+        fields: [{ field: "blind_count", message: "raw detail" }],
+      }).message,
+    ).toContain("Only a system administrator");
+    expect(
+      countErrorMapping({
+        code: "COUNT_NOT_SUBMITTED",
+        message: "raw",
+      }).message,
+    ).toContain("Only a submitted count");
+    expect(
+      countErrorMapping({
+        code: "COUNT_NO_PENDING_ADJUSTMENTS",
+        message: "raw",
+      }).message,
+    ).toContain("no pending adjustments");
   });
 });

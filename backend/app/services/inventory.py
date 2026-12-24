@@ -27,6 +27,7 @@ from app.api_schemas.inventory import (
     MaterialTxnCreate,
     MaterialUpdate,
     OpeningStockCreate,
+    StockCountAdminClose,
     StockCountCancel,
     StockCountCreate,
     StockCountLineUpdate,
@@ -137,6 +138,9 @@ INVENTORY_ROLE_CODES = frozenset(
         RoleCode.SYSTEM_ADMIN.value,
     }
 )
+# G06/MDA-250/MDA-248: turning blind count off is a system-admin policy
+# decision. Every other inventory role must count blind.
+BLIND_COUNT_OFF_ROLE_CODES = frozenset({RoleCode.SYSTEM_ADMIN.value})
 
 # MW-10 / DEC-08: organisation business-hour arithmetic for approval SLAs.
 _BUSINESS_DAY_NAMES = {
@@ -5503,6 +5507,7 @@ def decide_transaction(
     override_reason: str | None = None,
     expected_projected: float | None = None,
     request_id: str | None = None,
+    commit: bool = True,
 ) -> InventoryTransaction:
     # Defect #20: lock the transaction row so concurrent decisions serialize;
     # the second caller re-reads PROPOSED only after the first commits.
@@ -5823,8 +5828,11 @@ def decide_transaction(
     _sync_count_session_after_decision(
         db, row, reviewer=reviewer, request_id=request_id
     )
-    db.commit()
-    db.refresh(row)
+    if commit:
+        db.commit()
+        db.refresh(row)
+    else:
+        db.flush()
     return row
 
 
@@ -7489,6 +7497,11 @@ def _audit_summary(
             )
         if action == "inventory_count.closed":
             return f"Cycle count {code} closed"
+        if action == "inventory_count.admin_closed":
+            reason = payload.get("reason")
+            return f"Cycle count {code} administratively closed" + (
+                f": {reason}" if reason else ""
+            )
         if action == "inventory_count.cancelled":
             reason = payload.get("reason")
             return f"Cycle count {code} cancelled" + (f": {reason}" if reason else "")
@@ -8322,6 +8335,7 @@ def serialize_count_session(
             session.created_by,
             session.submitted_by,
             session.closed_by,
+            session.admin_closed_by,
             session.cancelled_by,
             *(line.last_counted_by for line in lines),
         )
@@ -8536,6 +8550,14 @@ def serialize_count_session(
             if session.closed_at is not None
             else None
         ),
+        "admin_closed_by": session.admin_closed_by,
+        "admin_closed_by_name": _name(session.admin_closed_by),
+        "admin_closed_at": (
+            _hold_aware(session.admin_closed_at)
+            if session.admin_closed_at is not None
+            else None
+        ),
+        "admin_close_reason": session.admin_close_reason,
         "cancelled_by": session.cancelled_by,
         "cancelled_by_name": _name(session.cancelled_by),
         "cancelled_at": (
@@ -8691,6 +8713,25 @@ def create_count_session(
     request_id: str | None = None,
 ) -> StockCountSession:
     previous, location, scope, blind_count = _resolve_count_setup(db, payload)
+    if not blind_count and not (
+        pricing_visibility(db, actor).roles & BLIND_COUNT_OFF_ROLE_CODES
+    ):
+        raise AppError(
+            403,
+            "BLIND_COUNT_FORBIDDEN",
+            "Only a system administrator can turn off blind count. Keep blind "
+            "count on or ask a system administrator to create a non-blind count.",
+            title="Blind count required",
+            fields=[
+                {
+                    "field": "blind_count",
+                    "message": (
+                        "Only a system administrator can turn off blind count."
+                    ),
+                }
+            ],
+            allowed_actions=["use_blind_count", "ask_administrator"],
+        )
     session = StockCountSession(
         code=_count_code(),
         location_id=location.id,
@@ -9377,6 +9418,120 @@ def cancel_count_session(
     return session
 
 
+def admin_close_count_session(
+    db: Session,
+    count_id: uuid.UUID,
+    payload: StockCountAdminClose,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> StockCountSession:
+    """G06/MDA-250: audited administrator recovery for a stuck submitted count.
+
+    This is a non-approval recovery: every still-proposed variance adjustment
+    is rejected with the mandatory audit note (four-eyes approval remains
+    required for any stock change), the proposed reservations are released,
+    and the session moves to ``closed_with_rejections``. Already-approved
+    adjustments stay posted and immutable; the recovery reason is preserved on
+    the session and in the audit trail.
+    """
+
+    session = _load_count_session(db, count_id, for_update=True)
+    if session.status != "submitted":
+        raise conflict(
+            "COUNT_NOT_SUBMITTED",
+            (
+                f"Count {session.code} is {session.status}; only a submitted "
+                "count awaiting approval can be closed by an administrator."
+            ),
+            allowed_actions=["view_count"],
+        )
+    reason = (payload.reason or "").strip()
+    if len(reason) < 10 or len(reason) > 500:
+        raise validation_error(
+            "Add an administrative close reason (10–500 characters).",
+            fields=[
+                {
+                    "field": "reason",
+                    "message": (
+                        "Add a reason of 10–500 characters for closing this "
+                        "count."
+                    ),
+                }
+            ],
+        )
+    pending = list(
+        db.scalars(
+            select(InventoryTransaction)
+            .where(
+                InventoryTransaction.count_session_id == session.id,
+                InventoryTransaction.status == InventoryTxnStatus.PROPOSED,
+            )
+            .order_by(
+                InventoryTransaction.created_at.asc(),
+                InventoryTransaction.id.asc(),
+            )
+        ).all()
+    )
+    if not pending:
+        raise conflict(
+            "COUNT_NO_PENDING_ADJUSTMENTS",
+            (
+                f"Count {session.code} has no pending adjustments to close. "
+                "Reload the count to see its current status."
+            ),
+            allowed_actions=["view_count", "refresh_count"],
+        )
+    now = datetime.now(timezone.utc)
+    rejected_ids: list[str] = []
+    for row in pending:
+        decide_transaction(
+            db,
+            row,
+            decision="reject",
+            comment=reason,
+            reviewer=actor,
+            request_id=request_id,
+            commit=False,
+        )
+        rejected_ids.append(str(row.id))
+    # _sync_count_session_after_decision closes the session after the last
+    # pending row is rejected. Keep a defensive fallback if that hook did not
+    # run (for example a malformed historical session).
+    if session.status == "submitted":
+        session.status = "closed_with_rejections"
+        session.closed_by = actor.id
+        session.closed_at = now
+    session.admin_closed_by = actor.id
+    session.admin_closed_at = now
+    session.admin_close_reason = reason
+    audit.record(
+        db,
+        entity="stock_count_session",
+        entity_id=session.id,
+        action="inventory_count.admin_closed",
+        actor_user_id=actor.id,
+        before={
+            "code": session.code,
+            "status": "submitted",
+            "pending_adjustment_count": len(pending),
+        },
+        after={
+            "code": session.code,
+            "status": session.status,
+            "reason": reason,
+            "rejected_adjustment_ids": rejected_ids,
+            "rejected_count": len(rejected_ids),
+            "stock_changed": False,
+            "admin_closed_at": now.isoformat(),
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(session)
+    return session
+
+
 def get_count_session(
     db: Session, count_id: uuid.UUID
 ) -> StockCountSession:
@@ -9479,6 +9634,7 @@ def list_count_sessions(
             session.created_by,
             session.submitted_by,
             session.closed_by,
+            session.admin_closed_by,
             session.cancelled_by,
         )
         if value is not None

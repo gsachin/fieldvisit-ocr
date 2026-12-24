@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => {
     apiGet: vi.fn(),
     apiPatch: vi.fn(),
     apiPost: vi.fn(),
+    authState: { roles: ["inventory_user"] as string[] },
   };
 });
 
@@ -35,11 +36,12 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/infrastructure/auth", () => ({
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
+  SYSTEM_ADMIN_ROLES: ["system_admin"],
   requireRole: async () => ({
     userId: "user-1",
     name: "Inventory User",
     phone: "+919700000001",
-    roles: ["inventory_user"],
+    roles: mocks.authState.roles,
   }),
 }));
 vi.mock("@/infrastructure/api", () => ({
@@ -50,6 +52,7 @@ vi.mock("@/infrastructure/api", () => ({
 }));
 
 import {
+  adminCloseCountAction,
   createCountAction,
   previewCountSetupAction,
   previewRefreshCountAction,
@@ -79,6 +82,7 @@ const stalePayload = {
 };
 
 beforeEach(() => {
+  mocks.authState.roles = ["inventory_user"];
   mocks.apiGet.mockReset();
   mocks.apiPatch.mockReset();
   mocks.apiPost.mockReset();
@@ -144,6 +148,7 @@ describe("cycle-count create action recount lock (MDA-207)", () => {
     const form = new FormData();
     form.set("location_id", "loc-1");
     form.set("scope_type", "all");
+    form.set("blind_count", "on");
     form.set("note", "");
     form.set("idempotencyKey", "form-key-fresh");
     await createCountAction(INITIAL_CYCLE_COUNT_CREATE_STATE, form);
@@ -151,11 +156,36 @@ describe("cycle-count create action recount lock (MDA-207)", () => {
     expect(payload).toEqual({
       location_id: "loc-1",
       scope: { type: "all", category: null, material_ids: [] },
-      blind_count: false,
+      blind_count: true,
       note: null,
       start: true,
     });
     expect(key).toBe("form-key-fresh");
+  });
+
+  it("blocks a non-admin fresh count with blind count off (MDA-250)", async () => {
+    const form = new FormData();
+    form.set("location_id", "loc-1");
+    form.set("scope_type", "all");
+    const result = await createCountAction(
+      INITIAL_CYCLE_COUNT_CREATE_STATE,
+      form,
+    );
+    expect(result.code).toBe("BLIND_COUNT_FORBIDDEN");
+    expect(result.error).toContain("Only a system administrator");
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+  });
+
+  it("allows a system admin to start a non-blind fresh count", async () => {
+    mocks.authState.roles = ["system_admin"];
+    mocks.apiPost.mockResolvedValueOnce({ id: "count-new", code: "CNT-NEW" });
+    const form = new FormData();
+    form.set("location_id", "loc-1");
+    form.set("scope_type", "all");
+    form.set("idempotencyKey", "form-key-admin-open");
+    await createCountAction(INITIAL_CYCLE_COUNT_CREATE_STATE, form);
+    const [, payload] = mocks.apiPost.mock.calls[0];
+    expect(payload).toMatchObject({ blind_count: false });
   });
 
   it("generates an idempotency key when the form has none and rejects oversized keys", async () => {
@@ -163,6 +193,7 @@ describe("cycle-count create action recount lock (MDA-207)", () => {
     const form = new FormData();
     form.set("location_id", "loc-1");
     form.set("scope_type", "all");
+    form.set("blind_count", "on");
     await createCountAction(INITIAL_CYCLE_COUNT_CREATE_STATE, form);
     const [, , , generated] = mocks.apiPost.mock.calls[0];
     expect(typeof generated).toBe("string");
@@ -173,6 +204,7 @@ describe("cycle-count create action recount lock (MDA-207)", () => {
     const tooLong = new FormData();
     tooLong.set("location_id", "loc-1");
     tooLong.set("scope_type", "all");
+    tooLong.set("blind_count", "on");
     tooLong.set("idempotencyKey", "k".repeat(129));
     const rejected = await createCountAction(
       INITIAL_CYCLE_COUNT_CREATE_STATE,
@@ -253,5 +285,50 @@ describe("cycle-count setup preview action (MDA-206/MDA-226/IU-106)", () => {
     expect(result.preview).toBeNull();
     expect(result.code).toBe("VALIDATION_FAILED");
     expect(result.error).toContain("Choose active materials.");
+  });
+});
+
+describe("cycle-count admin recovery action (MDA-250)", () => {
+  it("requires a 10–500 character administrative close reason locally", async () => {
+    const result = await adminCloseCountAction("count-1", "too short");
+    expect(result.error).toContain("at least 10 characters");
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+  });
+
+  it("posts the audit note with an idempotency key and revalidates", async () => {
+    const { revalidatePath } = await import("next/cache");
+    mocks.authState.roles = ["system_admin"];
+    mocks.apiPost.mockResolvedValueOnce({
+      id: "count-1",
+      status: "closed_with_rejections",
+      admin_close_reason: "No second approver available for this count",
+    });
+    const result = await adminCloseCountAction(
+      "count-1",
+      "  No second approver available for this count  ",
+    );
+    expect(result.error).toBeNull();
+    const [path, payload, phone, key] = mocks.apiPost.mock.calls[0];
+    expect(path).toBe("/v1/inventory/counts/count-1/admin-close");
+    expect(payload).toEqual({
+      reason: "No second approver available for this count",
+    });
+    expect(phone).toBe("+919700000001");
+    expect(typeof key).toBe("string");
+    expect(String(key).length).toBeGreaterThan(10);
+    expect(revalidatePath).toHaveBeenCalledWith("/inventory/cycle-counts/count-1");
+  });
+
+  it("maps COUNT_NOT_SUBMITTED to a clear reload message", async () => {
+    mocks.authState.roles = ["system_admin"];
+    mocks.apiPost.mockRejectedValueOnce(
+      new mocks.MockApiError("Not submitted", "COUNT_NOT_SUBMITTED"),
+    );
+    const result = await adminCloseCountAction(
+      "count-1",
+      "No second approver available for this count",
+    );
+    expect(result.code).toBe("COUNT_NOT_SUBMITTED");
+    expect(result.error).toContain("Only a submitted count");
   });
 });

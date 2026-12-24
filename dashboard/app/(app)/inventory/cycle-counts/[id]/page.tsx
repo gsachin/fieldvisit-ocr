@@ -92,7 +92,10 @@ export default async function CycleCountDetailPage({
           </>
         }
       />
-      <CycleCountSheet initial={count} />
+      <CycleCountSheet
+        initial={count}
+        canAdminClose={session.roles.includes("system_admin")}
+      />
 
       <Panel
         title="History"

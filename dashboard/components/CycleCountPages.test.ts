@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
+  authRoles: ["inventory_user"] as string[],
 }));
 
 const actionMocks = vi.hoisted(() => ({
@@ -29,11 +30,12 @@ vi.mock("@/infrastructure/api", () => ({
 
 vi.mock("@/infrastructure/auth", () => ({
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
+  SYSTEM_ADMIN_ROLES: ["system_admin"],
   requireRole: async () => ({
     userId: "user-1",
     name: "Inventory User",
     phone: "+919700000001",
-    roles: ["inventory_user"],
+    roles: mocks.authRoles,
   }),
 }));
 
@@ -103,6 +105,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   mocks.apiGet.mockReset();
+  mocks.authRoles = ["inventory_user"];
   actionMocks.createCountAction.mockReset();
   actionMocks.previewCountSetupAction.mockReset();
   actionMocks.previewCountSetupAction.mockResolvedValue({
@@ -624,5 +627,89 @@ describe("cycle count list lifecycle states (MDA-202/MDA-203/MDA-205/MDA-223/MDA
     expect(container.textContent).toContain("Locations unavailable.");
     expect(container.textContent).toContain("Retry");
     expect(container.querySelectorAll("tbody tr")).toHaveLength(4);
+  });
+});
+
+
+describe("blind-count role policy UI (MDA-250)", () => {
+  function mockSetupApi() {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/stock-locations")) {
+        return { items: [locationRow()] };
+      }
+      if (path.startsWith("/v1/materials")) {
+        return { items: [materialRow(1)] };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+  }
+
+  it("locks blind count on for non-admin roles and includes a hidden on value", async () => {
+    mockSetupApi();
+    await renderNewCount();
+    const blind = container.querySelector("#count-blind") as HTMLInputElement;
+    expect(blind.disabled).toBe(true);
+    expect(blind.checked).toBe(true);
+    const hidden = container.querySelector(
+      'input[type="hidden"][name="blind_count"]',
+    ) as HTMLInputElement;
+    expect(hidden).not.toBeNull();
+    expect(hidden.value).toBe("on");
+    expect(container.textContent).toContain(
+      "Blind count is required for your role. Only a system administrator can turn off blind count.",
+    );
+  });
+
+  it("lets a system admin uncheck blind count", async () => {
+    mocks.authRoles = ["system_admin"];
+    mockSetupApi();
+    await renderNewCount();
+    const blind = container.querySelector("#count-blind") as HTMLInputElement;
+    expect(blind.disabled).toBe(false);
+    expect(blind.checked).toBe(true);
+    expect(
+      container.querySelector(
+        'input[type="hidden"][name="blind_count"]',
+      ),
+    ).toBeNull();
+    expect(container.textContent).toContain(
+      "only system administrators can turn blind count off",
+    );
+  });
+
+  it("blocks a non-admin recount of a non-blind count with a policy reason", async () => {
+    const previous = {
+      id: "prev-open",
+      code: "CNT-OPEN",
+      status: "closed",
+      location_id: "loc-1",
+      location_code: "LOC-1",
+      location_name: "Central store",
+      scope: { type: "all", category: null, material_ids: [] },
+      blind_count: false,
+      lines: [],
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/stock-locations") return { items: [locationRow()] };
+      if (path.startsWith("/v1/materials")) {
+        return { items: [materialRow(1)] };
+      }
+      if (path === "/v1/inventory/counts/prev-open") return previous;
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await NewCycleCountPage({
+      searchParams: Promise.resolve({ previous: "prev-open" }),
+    })) as ReactElement;
+    await act(async () => {
+      root.render(element);
+    });
+    await flushAsync();
+    expect(container.textContent).toContain(
+      "Only a system administrator can run a recount of a non-blind count.",
+    );
+    const start = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "Start recount",
+    ) as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
   });
 });

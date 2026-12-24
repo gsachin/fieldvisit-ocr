@@ -101,6 +101,30 @@ export function countCanCancel(
   return session.status === "draft" || session.status === "in_progress";
 }
 
+// G06/MDA-250: only a system administrator may close a submitted count stuck
+// without an eligible second approver.
+export function countCanAdminClose(
+  session: Pick<StockCountSession, "status">,
+): boolean {
+  return session.status === "submitted";
+}
+
+// G06/MDA-250/MDA-248: turning blind count off is restricted to system admin.
+export function canDisableBlindCount(roles: string[]): boolean {
+  return roles.includes("system_admin");
+}
+
+export function validateAdminCloseReason(raw: string): string | null {
+  const value = raw.trim();
+  if (value.length < 10) {
+    return "Add an administrative close reason of at least 10 characters.";
+  }
+  if (value.length > 500) {
+    return "Administrative close reason must be 500 characters or fewer.";
+  }
+  return null;
+}
+
 export function countCanRecount(
   session: Pick<StockCountSession, "status">,
 ): boolean {
@@ -498,6 +522,30 @@ export function countErrorMapping(input: {
         code: input.code,
         stale: false,
         message: "This count has already been started or is no longer a draft.",
+        details,
+      };
+    case "COUNT_NOT_SUBMITTED":
+      return {
+        code: input.code,
+        stale: false,
+        message:
+          "Only a submitted count awaiting approval can be closed by an administrator. Reload to see its current status.",
+        details,
+      };
+    case "COUNT_NO_PENDING_ADJUSTMENTS":
+      return {
+        code: input.code,
+        stale: false,
+        message:
+          "This count has no pending adjustments to close. Reload the count to see its latest status.",
+        details,
+      };
+    case "BLIND_COUNT_FORBIDDEN":
+      return {
+        code: input.code,
+        stale: false,
+        message:
+          "Only a system administrator can turn off blind count. Keep blind count on or ask a system administrator to create a non-blind count.",
         details,
       };
     case "COUNT_NOT_CANCELLABLE":

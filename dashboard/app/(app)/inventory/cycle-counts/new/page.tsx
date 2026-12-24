@@ -21,6 +21,7 @@ export default async function NewCycleCountPage({
   searchParams: Promise<{ previous?: string }>;
 }) {
   const session = await requireRole(INVENTORY_ROLES);
+  const canDisableBlind = session.roles.includes("system_admin");
   const params = await searchParams;
   const previousId = (params.previous ?? "").trim();
 
@@ -205,6 +206,7 @@ export default async function NewCycleCountPage({
           materials={materials}
           previous={previous}
           materialsError={materialsError}
+          canDisableBlind={canDisableBlind}
         />
       </Panel>
     </>
