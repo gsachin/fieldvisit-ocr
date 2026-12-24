@@ -592,3 +592,47 @@ describe("Reports page G13", () => {
     expect(nextUrl.searchParams.get("status")).toBe("completed");
   });
 });
+
+
+describe("reports material scope documentation (MDA-251)", () => {
+  it("documents inventory-wide exclusions for reporting managers and not for inventory users", async () => {
+    mocks.session.roles = ["reporting_manager"];
+    await renderPage({ tab: "materials" });
+    expect(text()).toContain(
+      "material transactions you or your team recorded",
+    );
+    expect(text()).toContain(
+      "inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded",
+    );
+    expect(text()).toContain("use an inventory role to view them");
+    // Cycle count trace cells remain plain text for RM (no count page link).
+    expect(container.querySelector('a[href^="/inventory/cycle-counts/"]')).toBeNull();
+
+    mocks.session.roles = ["inventory_user"];
+    await renderPage({ tab: "materials" });
+    expect(text()).toContain("all material transactions");
+    expect(text()).not.toContain("inventory-wide supplier receipts");
+  });
+
+  it("explains the exclusion in the reporting-manager materials empty state", async () => {
+    mocks.session.roles = ["reporting_manager"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/reports/options") return options;
+      if (path.startsWith("/v1/reports/materials?")) {
+        return {
+          items: [],
+          next_cursor: null,
+          total_count: 0,
+          quantity_totals: [],
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "materials" });
+    expect(text()).toContain("No report data yet");
+    expect(text()).toContain(
+      "Inventory-wide supplier receipts, stock transfers and cycle-count adjustments recorded by other inventory users are excluded",
+    );
+    expect(text()).toContain("use an inventory role to view them");
+  });
+});

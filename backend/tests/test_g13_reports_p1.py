@@ -14,7 +14,12 @@ from app.db.models import (
     Ticket,
     User,
 )
-from app.db.models.enums import ApprovalState, TicketStatus
+from app.db.models.enums import (
+    ApprovalState,
+    InventoryTxnStatus,
+    InventoryTxnType,
+    TicketStatus,
+)
 from app.services import reports
 from tests.conftest import ADMIN_PHONE, FIELD_PHONE
 from tests.step5_support import (
@@ -26,6 +31,7 @@ from tests.step5_support import (
 
 MANAGER_PHONE = "+919800000011"
 INVENTORY_PHONE = "+919800000022"
+TEAM_PHONE = "+919800000033"
 WEBSITE_PHONE = "+919800000099"
 
 
@@ -646,3 +652,187 @@ def test_report_date_filters_use_utc_calendar_day_boundaries(
     assert {
         row["ticket_code"] for row in exported.json()["items"]
     } == {first_ticket["code"]}
+
+
+def test_mda251_reporting_manager_material_scope_documents_inventory_only_count_rows(
+    client, headers, approved_centre, register_user, grant_role
+):
+    """MDA-251: adopted option B keeps RM scope own+team and documents exclusions.
+
+    Reporting managers see material transactions submitted by themselves or
+    their team (including cycle-count trace fields for in-scope rows). Count
+    adjustments and other inventory-wide movements submitted by inventory users
+    outside the team are excluded from the report and exports; admin and
+    inventory roles see all rows.
+    """
+    register_user(phone=MANAGER_PHONE, name="MDA251 Manager", key="mda251-mgr")
+    grant_role(MANAGER_PHONE, "reporting_manager")
+    register_user(
+        phone=INVENTORY_PHONE,
+        name="MDA251 Inventory",
+        key="mda251-inv",
+    )
+    grant_role(INVENTORY_PHONE, "inventory_user")
+    register_user(phone=TEAM_PHONE, name="MDA251 Team Member", key="mda251-team")
+    manager_id = _user_id(client, headers, MANAGER_PHONE)
+    inventory_id = _user_id(client, headers, INVENTORY_PHONE)
+    team_member_id = _user_id(client, headers, TEAM_PHONE)
+
+    team = client.post(
+        "/v1/teams",
+        json={"name": "MDA251 North Team", "manager_user_id": manager_id},
+        headers={**headers, "Idempotency-Key": "mda251-team-create"},
+    )
+    assert team.status_code == 201, team.text
+    assigned = client.patch(
+        f"/v1/users/{team_member_id}",
+        json={"team_id": team.json()["id"]},
+        headers=headers,
+    )
+    assert assigned.status_code == 200, assigned.text
+
+    material = create_material(
+        client,
+        headers,
+        code="MDA251-MAT",
+        name="MDA-251 scope part",
+        unit="pcs",
+        key="mda251-material",
+    )
+    manager_headers = {**headers, "X-Actor-Phone": MANAGER_PHONE}
+    inventory_headers = {**headers, "X-Actor-Phone": INVENTORY_PHONE}
+
+    factory = client.app.state.session_factory
+    with factory() as db:
+        suffix = uuid.uuid4().hex[:8]
+        location = StockLocation(
+            code=f"MDA251-LOC-{suffix}",
+            name="MDA-251 scope location",
+            kind="stores",
+            active=True,
+        )
+        db.add(location)
+        db.flush()
+        team_count = StockCountSession(
+            code=f"CC-MDA251-TEAM-{suffix}",
+            location_id=location.id,
+            scope_type="all",
+            blind_count=True,
+            status="submitted",
+            created_by=uuid.UUID(manager_id),
+        )
+        inventory_count = StockCountSession(
+            code=f"CC-MDA251-INV-{suffix}",
+            location_id=location.id,
+            scope_type="all",
+            blind_count=True,
+            status="submitted",
+            created_by=uuid.UUID(inventory_id),
+        )
+        db.add_all([team_count, inventory_count])
+        db.flush()
+
+        manager_row = InventoryTransaction(
+            material_id=uuid.UUID(material["id"]),
+            transaction_type=InventoryTxnType.ADJUSTMENT,
+            condition="new",
+            quantity=1,
+            unit="pcs",
+            reason="Manager stock adjustment",
+            status=InventoryTxnStatus.PROPOSED,
+            submitted_by=uuid.UUID(manager_id),
+        )
+        team_row = InventoryTransaction(
+            material_id=uuid.UUID(material["id"]),
+            transaction_type=InventoryTxnType.ADJUSTMENT,
+            condition="new",
+            quantity=2,
+            unit="pcs",
+            reason=f"Cycle count {team_count.code} variance",
+            status=InventoryTxnStatus.PROPOSED,
+            submitted_by=uuid.UUID(team_member_id),
+            count_session_id=team_count.id,
+        )
+        inventory_row = InventoryTransaction(
+            material_id=uuid.UUID(material["id"]),
+            transaction_type=InventoryTxnType.ADJUSTMENT,
+            condition="new",
+            quantity=3,
+            unit="pcs",
+            reason=f"Cycle count {inventory_count.code} variance",
+            status=InventoryTxnStatus.PROPOSED,
+            submitted_by=uuid.UUID(inventory_id),
+            count_session_id=inventory_count.id,
+        )
+        db.add_all([manager_row, team_row, inventory_row])
+        db.flush()
+        manager_tx_id = manager_row.id
+        team_tx_id = team_row.id
+        inventory_tx_id = inventory_row.id
+        team_count_id = team_count.id
+        team_count_code = team_count.code
+        inventory_count_id = inventory_count.id
+        inventory_count_code = inventory_count.code
+        db.commit()
+
+    # RM report: own + team rows with count trace fields; inventory-wide excluded.
+    report = _material_report(client, manager_headers, limit=100)
+    manager_rows = {item["transaction_id"]: item for item in report["items"]}
+    assert set(manager_rows) == {str(manager_tx_id), str(team_tx_id)}
+    assert str(inventory_tx_id) not in manager_rows
+    assert manager_rows[str(team_tx_id)]["reason"] == (
+        f"Cycle count {team_count_code} variance"
+    )
+    assert manager_rows[str(team_tx_id)]["count_session_id"] == str(team_count_id)
+    assert manager_rows[str(team_tx_id)]["count_code"] == team_count_code
+
+    # RM exports use the same scope and include count trace columns on in-scope rows.
+    manager_csv = client.get(
+        "/v1/exports/materials",
+        params={"format": "csv"},
+        headers=manager_headers,
+    )
+    assert manager_csv.status_code == 200, manager_csv.text
+    csv_rows = list(csv.DictReader(io.StringIO(manager_csv.text)))
+    assert len(csv_rows) == 2
+    assert {
+        "Manager stock adjustment",
+        f"Cycle count {team_count_code} variance",
+    } == {row["reason"] for row in csv_rows}
+    assert team_count_code in {row["count_code"] for row in csv_rows}
+    assert inventory_count_code not in manager_csv.text
+    assert "count_code" in manager_csv.text.splitlines()[0].split(",")
+
+    manager_json = client.get(
+        "/v1/exports/materials",
+        params={"format": "json"},
+        headers=manager_headers,
+    )
+    assert manager_json.status_code == 200, manager_json.text
+    exported = manager_json.json()["items"]
+    assert set(exported[0]) >= {"reason", "count_session_id", "count_code"}
+    assert {step["count_session_id"] for step in exported} == {
+        None,
+        str(team_count_id),
+    }
+    assert inventory_count_code not in manager_json.text
+
+    # Reporting managers cannot open cycle-count pages or API routes directly;
+    # viewing the excluded inventory-wide count rows requires an inventory role.
+    assert (
+        client.get("/v1/inventory/counts", headers=manager_headers).status_code
+        == 403
+    )
+
+    # Inventory and admin roles see all rows, including the non-team count row.
+    for all_headers in (inventory_headers, headers):
+        all_report = _material_report(client, all_headers, limit=100)
+        ids = {item["transaction_id"] for item in all_report["items"]}
+        assert {str(manager_tx_id), str(team_tx_id), str(inventory_tx_id)} <= ids
+        inventory_item = next(
+            item
+            for item in all_report["items"]
+            if item["transaction_id"] == str(inventory_tx_id)
+        )
+        assert inventory_item["count_session_id"] == str(inventory_count_id)
+        assert inventory_item["count_code"] == inventory_count_code

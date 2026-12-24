@@ -414,7 +414,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows, reporting_manager team, others own; private, no-store, nosniff."
+      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows; reporting_manager own+team-submitted rows only (G06/MDA-251 policy: inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded; use an inventory role to view them); others own only; CSV/JSON mirror report rows with reason/count_session_id/count_code; private, no-store, nosniff."
     },
     {
       "method": "GET",
@@ -1241,7 +1241,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows, reporting_manager team, others own."
+      "scope": "report_scope: system_admin/master_data_admin/inventory_user all rows; reporting_manager own+team-submitted rows only (G06/MDA-251 policy: inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded; use an inventory role to view them); others own only. Trace fields reason/count_session_id/count_code added in MDA-247."
     },
     {
       "method": "GET",

@@ -1747,3 +1747,32 @@ Verification:
 - Contracts: OpenAPI strict (143/173/227, 0 breaking), registry (166 implemented + 3 platform + 4 legacy = 173), contract parity, route authorization matrix (174 routes/173 ops), service OpenAPI current, doc counts current (629 backend / 170 script / 227 schemas).
 - Boundaries/PII: same 2 pre-existing dashboard architecture violations; PII scan unchanged at 7 pre-existing backend GSTIN literals.
 - Full backend suite: **626 passed, 3 skipped** in 519.44s (8m 39s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`; 629 collected matches doc counts).
+
+## Batch 84 - G06 reporting_manager cycle-count visibility and report scope documentation (MDA-251)
+
+**Status: fixed in the working tree (uncommitted); MDA-284 remains open for the separate reports default-tab/scope-label decisions.**
+
+Adopted policy (user-directed continuation; **option B** grounded in the existing actor-scoped report model and least privilege):
+
+- **Keep reporting-manager material scope unchanged** (`report_scope`: own + team-submitted transactions; `system_admin`/`master_data_admin`/`inventory_user` see all). Inventory-wide supplier receipts, stock transfers and cycle-count variance adjustments submitted by other inventory users are excluded for reporting managers.
+- **Document the exclusion explicitly** in API OpenAPI route descriptions, `architecture/route_authorization_matrix.json` scope text, the Reports page scope note and Materials empty-state help; inventory roles are required to view the excluded inventory-wide rows. Reporting managers remain denied cycle-count pages/API (`403`).
+- MDA-247's trace fields (`reason`, `count_session_id`, `count_code`) remain present for RM rows that are in scope and in CSV/JSON exports; RMs see count codes as plain text because they cannot open count detail.
+
+| Claim | Resolution |
+|---|---|
+| C1 (RM has no cycle-count access) | Kept unchanged and re-asserted in the new scope test (`GET /v1/inventory/counts` as RM -> 403). |
+| C2 (count trace fields missing) | Already delivered in Batch 78/MDA-247; regression-covered for a team-submitted RM row in API, CSV and JSON exports. |
+| C3/C4 (RM scope hides inventory-user count rows; decision needed) | Decided option B: no scope widening; exclusion documented in API descriptions, route matrix, Reports UI and tracker/progress/handoff. |
+| C5/C6 (missing task/tests) | Task closed as Batch 84; new backend scope test covers RM own/team inclusion, non-team inventory exclusion, admin/inventory all-row visibility, trace fields and CSV/JSON parity; dashboard tests cover scope copy and empty-state help. |
+
+Files:
+- Backend: `app/api/v1/reports.py` and `app/api/v1/exports.py` (documented Materials scope policy on material report/export routes); `tests/test_g13_reports_p1.py` (new `test_mda251_reporting_manager_material_scope_documents_inventory_only_count_rows`; 10 tests in file).
+- Dashboard: `lib/reports.ts` (`reportScopeStatement` explicit RM inventory-wide exclusion note); `app/(app)/reports/page.tsx` (materials empty-state help for non-inventory roles); `lib/reports.test.ts` (+ scope copy assertions, 12); `components/ReportsPage.test.ts` (+2, 12).
+- Contracts: OpenAPI descriptions refreshed (counts unchanged **143 paths / 173 operations / 227 schemas**; new source sha `3e628b02d8590a427fdf917b798c20c8efb1a9587c29165411125cf71f37134a`); registry source sha updated; route matrix scope text clarified for `GET /v1/reports/materials` and `GET /v1/exports/materials` (174 routes / 173 operations); 12 service contracts regenerated; doc counts **630 backend / 170 script / 227 schemas**.
+
+Verification:
+- Backend targeted: `test_g13_reports_p1.py` + `test_reports.py` + `test_exports.py` - **21 passed**.
+- Dashboard targeted: `lib/reports.test.ts` (12) + `components/ReportsPage.test.ts` (12) - **24 passed**.
+- Full dashboard: **833 passed, 1 pre-existing failure** (`app/(app)/admin/models/actions.test.ts` only); typecheck, lint and production build pass.
+- Contracts: OpenAPI strict (143/173/227, 0 breaking), registry (166 implemented + 3 platform + 4 legacy = 173), contract parity, route authorization matrix, service OpenAPI current, doc counts current (630 backend / 170 script / 227 schemas).
+- Full backend suite: **627 passed, 3 skipped** in 498.30s (8m 18s, SQLite; 3 PostgreSQL tests skipped without `TEST_POSTGRES_DATABASE_URL`; 630 collected matches doc counts).

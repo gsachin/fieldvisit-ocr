@@ -18772,6 +18772,7 @@
     },
     "/v1/exports/materials": {
       "get": {
+        "description": "Materials export using the same actor scope as the Materials report.\n\nG06/MDA-251 scope policy: ``reporting_manager`` exports only material\ntransactions submitted by self or team members; inventory-wide supplier\nreceipts, transfers and cycle-count adjustments submitted by other\ninventory users are excluded. Admin/inventory roles export all rows.",
         "operationId": "export_materials_v1_exports_materials_get",
         "parameters": [
           {
@@ -23826,6 +23827,7 @@
     },
     "/v1/reports/materials": {
       "get": {
+        "description": "Materials report with actor-scoped visibility.\n\nG06/MDA-251 scope policy: ``system_admin``, ``master_data_admin`` and\n``inventory_user`` see all material transactions. ``reporting_manager``\nsees transactions submitted by self or team members; inventory-wide\nsupplier receipts, transfers and cycle-count variance adjustments submitted\nby other inventory users are excluded (view them with an inventory role).",
         "operationId": "material_report_v1_reports_materials_get",
         "parameters": [
           {

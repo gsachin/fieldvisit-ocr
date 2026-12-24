@@ -115,6 +115,15 @@ def material_report(
     limit: int = Query(default=100, ge=1, le=500),
     cursor: str | None = Query(default=None),
 ):
+    """Materials report with actor-scoped visibility.
+
+    G06/MDA-251 scope policy: ``system_admin``, ``master_data_admin`` and
+    ``inventory_user`` see all material transactions. ``reporting_manager``
+    sees transactions submitted by self or team members; inventory-wide
+    supplier receipts, transfers and cycle-count variance adjustments submitted
+    by other inventory users are excluded (view them with an inventory role).
+    """
+
     actor, roles, is_admin, is_approver, team_user_ids = report_scope(auth, db)
     can_see_all = is_admin or RoleCode.INVENTORY_USER.value in roles
     items, next_cursor, total_count, quantity_totals = reports.material_report(

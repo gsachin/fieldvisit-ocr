@@ -349,7 +349,9 @@ export default async function ReportsPage({
               title="No report data yet"
               body={
                 tab === "materials"
-                  ? "Material transactions appear here once engineers record material usage."
+                  ? canOpenCycleCounts
+                    ? "Material transactions appear here once engineers record material usage."
+                    : "No material transactions recorded by you or your team appear here. Inventory-wide supplier receipts, stock transfers and cycle-count adjustments recorded by other inventory users are excluded; use an inventory role to view them."
                   : "Visits appear here once tickets are created."
               }
             />

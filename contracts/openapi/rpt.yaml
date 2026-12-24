@@ -25,10 +25,20 @@ info:
   - Billing remains out of committed scope under ADR-014.
   x-anita-planned-surface:
   - /v1/catalogue/*
-  x-anita-source-sha256: fd4b4f95e7f394ab5420fae88034cee88448cf601c9e90df72f92e471cb6abb2
+  x-anita-source-sha256: 3e628b02d8590a427fdf917b798c20c8efb1a9587c29165411125cf71f37134a
 paths:
   /v1/exports/materials:
     get:
+      description: 'Materials export using the same actor scope as the Materials report.
+
+
+        G06/MDA-251 scope policy: ``reporting_manager`` exports only material
+
+        transactions submitted by self or team members; inventory-wide supplier
+
+        receipts, transfers and cycle-count adjustments submitted by other
+
+        inventory users are excluded. Admin/inventory roles export all rows.'
       operationId: export_materials_v1_exports_materials_get
       parameters:
       - in: query
@@ -239,6 +249,18 @@ paths:
       - reports
   /v1/reports/materials:
     get:
+      description: 'Materials report with actor-scoped visibility.
+
+
+        G06/MDA-251 scope policy: ``system_admin``, ``master_data_admin`` and
+
+        ``inventory_user`` see all material transactions. ``reporting_manager``
+
+        sees transactions submitted by self or team members; inventory-wide
+
+        supplier receipts, transfers and cycle-count variance adjustments submitted
+
+        by other inventory users are excluded (view them with an inventory role).'
       operationId: material_report_v1_reports_materials_get
       parameters:
       - in: query

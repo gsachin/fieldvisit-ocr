@@ -265,6 +265,19 @@ describe("G13 report summaries and paging", () => {
     expect(reportScopeStatement(["reporting_manager"])).toContain(
       "visits you recorded, manage, or that your team recorded",
     );
+    // MDA-251 option B: document inventory-wide exclusions for reporting managers.
+    expect(reportScopeStatement(["reporting_manager"])).toContain(
+      "inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded",
+    );
+    expect(reportScopeStatement(["reporting_manager"])).toContain(
+      "use an inventory role to view them",
+    );
+    expect(reportScopeStatement(["inventory_user"])).not.toContain(
+      "inventory-wide supplier receipts",
+    );
+    expect(reportScopeStatement(["system_admin"])).not.toContain(
+      "inventory-wide supplier receipts",
+    );
   });
 
   it("labels page ranges and totals accurately", () => {

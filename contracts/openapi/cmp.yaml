@@ -33,7 +33,7 @@ info:
   x-anita-planned-surface:
   - /v1/tickets/{ticket_id}/close
   - customer-held delivery
-  x-anita-source-sha256: fd4b4f95e7f394ab5420fae88034cee88448cf601c9e90df72f92e471cb6abb2
+  x-anita-source-sha256: 3e628b02d8590a427fdf917b798c20c8efb1a9587c29165411125cf71f37134a
 paths:
   /v1/tickets/{ticket_id}/complete:
     post:

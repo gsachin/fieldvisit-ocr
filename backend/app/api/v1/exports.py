@@ -127,6 +127,14 @@ def export_materials(
     status: str | None = Query(default=None, max_length=20),
     format: Literal["csv", "json"] = Query(default="csv"),
 ):
+    """Materials export using the same actor scope as the Materials report.
+
+    G06/MDA-251 scope policy: ``reporting_manager`` exports only material
+    transactions submitted by self or team members; inventory-wide supplier
+    receipts, transfers and cycle-count adjustments submitted by other
+    inventory users are excluded. Admin/inventory roles export all rows.
+    """
+
     actor, roles, is_admin, is_approver, team_user_ids = report_scope(auth, db)
     can_see_all = is_admin or RoleCode.INVENTORY_USER.value in roles
     items, csv_text, truncated = reports.export_materials(

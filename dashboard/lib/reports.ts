@@ -630,7 +630,7 @@ export function reportScopeStatement(roles: string[]): string {
     isAdmin || isInventory
       ? "all material transactions"
       : isManager
-        ? "material transactions you or your team recorded"
+        ? "material transactions you or your team recorded (inventory-wide supplier receipts, stock transfers and cycle-count adjustments submitted by other inventory users are excluded; use an inventory role to view them)"
         : "material transactions you recorded";
   return `Scope: ${visits}; ${materials}.`;
 }
