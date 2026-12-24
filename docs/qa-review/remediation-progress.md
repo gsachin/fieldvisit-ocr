@@ -2083,3 +2083,14 @@ IU-031 ("Recommendation: filters and paging", workbook row 32, P2) was re-traced
 - **Remaining (decision-gated):** date filtering semantics, transfer-code search, total counts, Previous/First cursor history, page-size control and actor filter (if desired) await shared `d-iu-019`; no policy invented.
 - **Tracker:** IU-031 row 32 remains `Partly fixed`, batch `Batch 103`, commit blank preserved; Batch 62 note retained and Batch 103 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-031 changed.
 - **Next:** frozen ledger task 17, IU-049 (Batch 104).
+
+## Batch 104 - G04 self-communicating transfer wizard verification (IU-049)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 0ce3ac3).**
+
+IU-049 ("Recommendation: self-communicating wizard", workbook row 50, P2) was re-traced as the P2 recommendation umbrella. All buildable items are live: outer panel titled `Transfer details` (`dashboard/app/(app)/inventory/transfers/new/page.tsx:78-86`); 3-step indicator/required markers and dispatch irreversibility/in-transit/receive-cancel/post-receipt copy (`TransferWizard.tsx:505,553-557,798-901,1044-1098,1234-1235`); Source-first focus/order; searchable material picker beyond 200 and Batch 101 searchable location pickers showing kind/owner/warehouse (`TransferWizard.tsx:48-115,586-671`); `noValidate` inline validation/aria-describedby/error summary; stale error/scan state fixes; compact line cards/small Remove/scoped CSS; pending-aware dispatch dialog; sticky tablet actions.
+
+- **Validation this session:** dashboard `npx vitest run components/TransferWizard.test.ts components/TransferNewPage.test.ts` -> **2 files, 25 passed**; same-session full dashboard run at HEAD (task 14 milestone) -> **848 passed, 1 failed** (pre-existing `app/(app)/admin/models/actions.test.ts` only); typecheck/lint/build pass. Not run: authenticated 390/768/1440px browser keyboard/visual validation (jsdom/AT and browser absent), PostgreSQL runtime, Android device.
+- **Remaining:** browser-only keyboard/visual verification; no product decision pending.
+- **Tracker:** IU-049 row 50 remains `Partly fixed`, batch `Batch 104`, commit blank preserved; Batch 65 note retained and Batch 104 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-049 changed.
+- **Next:** frozen ledger task 18, IU-051 (Batch 105).
