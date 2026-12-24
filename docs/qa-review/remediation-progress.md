@@ -1989,3 +1989,15 @@ RM-072 ("Report API role-policy gap", workbook row 541, P1) was re-traced and th
 - **Validation this session:** backend `pytest tests/test_reports.py tests/test_exports.py tests/test_mw13_security.py::test_user_routes_fail_closed_without_an_actor -q` -> **12 passed**. Not run: browser/Playwright, PostgreSQL, Android device.
 - **Tracker:** RM-072 row 541 -> status `Decision needed - parked`, batch `Batch 95`, existing commit `bc6994e` preserved, Batch 17 note retained and Batch 95 decision appended. CSV re-read: 522 rows, 11 columns, CRLF, only RM-072 changed.
 - **Next:** frozen ledger task 9, IU-001 (Batch 96).
+
+
+## Batch 96 - G07 inventory priority summary verification (IU-001)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 8a15c31).**
+
+IU-001 ("Inventory first screen priority summary", workbook row 2, P2) was re-traced. Batch 54's compact two-card `inventory-priority-summary` is live at `dashboard/app/(app)/inventory/page.tsx:446-486` ahead of the pending (`:492`) and stock-on-hand (`:682`) panels, using `/v1/inventory/pending-summary` (`pending_count` + oldest age, with truthful fallbacks) and `/v1/inventory/stock-summary` (`low_stock = out_of_stock + below_minimum`), linking to `stock_status=low` with active `aria-current`. Primary `Record stock movement` CTA and six secondary links remain (`:355-378`). Corrected stale doc claim: live `NAV_LINKS` now includes Stock locations and Stock holds (`dashboard/domain/access.ts:173-182`, added in `5401e43`), so global sidebar omits them is no longer true.
+
+- **Validation this session:** dashboard `npx vitest run components/InventoryLandingPage.test.ts` -> **19 passed** (covers IU-001 priority summary block). Not run: authenticated browser/Playwright at 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining:** no-minimum-set priority card and exact replenishment definition are PO decisions (`d-iu-001`); above-fold browser verification unavailable.
+- **Tracker:** IU-001 row 2 remains `Partly fixed`, batch `Batch 96`, commit blank preserved; Batch 54 note retained and Batch 96 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-001 changed.
+- **Next:** frozen ledger task 10, IU-002 (Batch 97).

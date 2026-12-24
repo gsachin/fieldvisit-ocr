@@ -109,3 +109,16 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
   5. **Post-decision delivery/verification:** implement role/scope server-side + BFF/page gates, update dashboard scope banner (`RM-034`), add backend API tests for role/scope gates and audit actions, update component tests, refresh OpenAPI/docs and `docs/sdlc/28` if gate/roles change; authenticated browser/Playwright and PostgreSQL verification where required.
 - **Recommendation:** do not force-decide `DEC-01`/scope. Preserve current Batch 16 behaviour and parked state until Product + Security (with Finance input) records decisions 1–4 with decider/date in this entry or a linked `DEC-01` record; then implement enforcement, banner/tests in a follow-up batch. If PO accepts current company-wide `APPROVER_ROLES` access, still explicitly decide the backend outbox gate and document accepted risk/controls (window gating, confirmation, distinct preview/export audit) before closing RM-047; do not add tests freezing undecided role/scope policy.
 - **Evidence:** `docs/qa-review/loop-state/task-6-RM-047.md`; review verdict APPROVE on parking at `ses_d55dec018ffeMO5osI6IcvVpR9`; backend targeted 9 passed / dashboard 3 files 72 passed this session; no browser/Playwright/PostgreSQL runtime.
+
+
+## d-iu-001 / IU-001 - Inventory priority summary: no-minimum card and replenishment definition
+
+- **Status:** OPEN - IU-001 remains `Partly fixed` after Batch 96 verification. Existing Batch 54 two-card summary (Pending approvals + Below minimum) is live and passes 19 targeted tests.
+- **Priority:** P2, G07 `g07-build-inventory`; required outcome "Priority summary should be visible above the fold and self-explanatory."
+- **Owner:** PO/UX (with inventory); record decider and date.
+- **Questions to decide:**
+  1. Should a `No minimum set` count appear in the compact `/inventory` priority summary, or stay only in the detailed Stock on hand cards? Approved S4 names only Pending approvals and Below minimum.
+  2. Confirm the replenishment / Below minimum metric definition: current live value is `low_stock = out_of_stock + below_minimum` from `/v1/inventory/stock-summary`, linking to `?stock_status=low`. Define whether no-minimum rows must be excluded/explained further (MW-08/DEC-03 related).
+  3. Confirm priority order and maximum card count if more cards are added.
+- **Recommendation:** keep the current two cards (matches approved S4) and close the no-minimum question by recording that no-minimum counts stay in detailed stock summary only; schedule authenticated browser above-fold verification at 390/768/1440px separately.
+- **Evidence:** `docs/qa-review/loop-state/task-9-IU-001.md`; dashboard targeted 19 passed; no code change.
