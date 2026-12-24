@@ -2094,3 +2094,14 @@ IU-049 ("Recommendation: self-communicating wizard", workbook row 50, P2) was re
 - **Remaining:** browser-only keyboard/visual verification; no product decision pending.
 - **Tracker:** IU-049 row 50 remains `Partly fixed`, batch `Batch 104`, commit blank preserved; Batch 65 note retained and Batch 104 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-049 changed.
 - **Next:** frozen ledger task 18, IU-051 (Batch 105).
+
+## Batch 105 - G04 transfer wizard scale and roles verification (IU-051)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 97e8af1).**
+
+IU-051 ("Recommendation: scale and roles", workbook row 52, P2) was re-traced. Batch 65/MDA-191 scale/role work is live: server-searchable material picker beyond 200 (`TransferWizard.tsx:360` search action, tests numeric 104 over 200), per-material on-demand availability and preview as-of (`TransferWizard.tsx:132-263,782-940`), restricted roles skip all reference-data fetches and render restricted state first (`new/page.tsx:20-45,66-75`), distinct error/no-location states with Locations link (`new/page.tsx:58-77`). URL prefill (`new/page.tsx` has no searchParams) and `Transfer stock` shortcuts from material/location pages are not implemented; their placement/validation/parameter names are design decisions.
+
+- **Validation this session:** dashboard `npx vitest run components/TransferWizard.test.ts components/TransferNewPage.test.ts` -> **2 files, 25 passed** (includes >200 server search and restricted-role fetch-skip); same-session full dashboard 848 passed / 1 pre-existing failure. Not run: authenticated browser/e2e keyboard checks, QA >200/failure-injection browser dataset, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** URL prefill parameter names/validation and shortcut placement/roles/wording recorded in `d-iu-051`; no policy invented.
+- **Tracker:** IU-051 row 52 remains `Partly fixed`, batch `Batch 105`, commit blank preserved; Batch 65 note retained and Batch 105 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-051 changed.
+- **Next:** frozen ledger task 19, IU-053 (Batch 106).
