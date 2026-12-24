@@ -11,6 +11,17 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Suggestion:** retain the current gate unless Product/Security approves a narrower matrix. Do not infer this decision from MDA-267's implementation status or broaden any read scope without an explicit decision.
 - **Evidence/context:** `MDA-267` tracker row is Fixed for delivery of the status filter (Batch 70); `RM-061` remains Partly fixed with role-policy/browser caveats; `docs/qa-review/open-items.md` G08 decision notes require reconciliation. RM-054's filtered-total code itself does not change authorization.
 
+## d-rm-077 / RM-077 / IU-127 / RM-072 — Direct report/export API role policy
+
+- **Status:** OPEN — shared G13 decision. RM-072 is the current frozen-loop task; IU-127/RM-077 are related tracker identities. No code change is made pending policy.
+- **Owner:** Product + Security (and mobile/API consumer owner if any).
+- **Current behavior:** dashboard reports page and export proxy require `REPORT_VIEW_ROLES`; backend `/v1/reports/{visits,materials}` and `/v1/exports/{visits,materials}` require a resolved active actor and apply own/team/admin data scoping, but do not reject actor roles outside `REPORT_VIEW_ROLES`. Existing tests exercise `field_visitor` own-scoped visits/export. No Android source call to these endpoints was found by repository search; external clients remain unknown.
+- **Question:** Which roles may call these backend endpoints directly, distinct from dashboard visibility? Decide `field_visitor` and `website_admin` explicitly; decide whether any role has a direct API-only exception. Keep actor/team/admin scoping in all choices.
+- **Options:** (A) require backend `REPORT_VIEW_ROLES` on all report/export reads (field_visitor and website_admin receive 403); (B) retain actor-scoped direct API access for named roles, document endpoint/role/data-field scope and audit behavior; (C) define a distinct least-privilege API role set, e.g. dashboard report roles plus explicitly approved field-app roles.
+- **Data considerations:** visit reports include ticket/centre/engineer IDs and names, district, service/model/equipment serial, status, timestamps and verification; material reports include transaction/ticket/material/centre/engineer data, quantities, status, reason and count references. Current report schemas do not expose GSTIN or user phone fields. Admin roles currently have broader scopes by implementation; policy approval must be explicit.
+- **Recommendation:** do not change gates until Product/Security decide. Prefer C only if a real API/mobile consumer is confirmed; otherwise A is the least-privilege default. Regardless, preserve `require_actor` fail-closed behavior and actor/team/admin scoping; do not add service-global scope.
+- **Verification after decision:** role matrix tests on each of the four endpoints; positive scope tests for allowed roles; 403 tests for denied roles; external/mobile consumer check; OpenAPI/route-matrix update if route gates change. Existing test failure in policy acceptance is distinct from current own-scope tests passing.
+
 
 ## d-mda-221 / MDA-235 — Cycle-count setup model (draft-then-start vs immediate-start)
 
