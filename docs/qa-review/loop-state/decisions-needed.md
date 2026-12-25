@@ -451,3 +451,13 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current clickable row link + chevron (truthful; accessible name includes title/facts); (B) add sr-only/aria-label `Review request for <centre>` on row link (low risk); (C) add visible Review CTA column/button with responsive layout after design; (D) broader queue row redesign.
 - **Recommendation:** choose B or C per design; if visible CTA, avoid nested links and verify 390/768/1440 keyboard; no undo workflow unless product approves (terminal decisions confirmed).
 - **Evidence:** `docs/qa-review/loop-state/task-54-MDA-317.md`; targeted QueuePages/DecisionForm 20 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-325 — Authenticated Playwright shell/role/viewport suite prerequisites
+
+- **Status:** OPEN / blocked on environment - MDA-325 remains `Partly fixed` after Batch 144. Component shell coverage (Sidebar/AppLayout/NavLinks/access) passes 46 targeted tests; Playwright remains login-a11y only.
+- **Owner:** QA lead with G01 shell engineering; record owner/date when suite added.
+- **Needs:** authenticated storageState/fixtures/accounts for all 6 roles, safe data, Playwright projects for 390/768/1024/1440 viewports; coordinate `d-mda-179`/`d-mda-288` E2E prerequisites and `d-mda-311` grouped nav decision.
+- **Scope to add:** per-role landing/link set/aria-current active state, overflow scrollWidth at 390/1024, Sign out/footer visibility at 768 height, brand home destination, skip link/focus ring contrast, badge accessible names, loading/error boundaries.
+- **Options:** (A) add authenticated Playwright shell suite/real-browser checks when environment/accounts available (recommended); (B) revise test fixture/viewport strategy; (C) treat jsdom shell tests as sufficient (rejected - C1/C2 explicitly require Playwright/responsive verification).
+- **Recommendation:** keep Partly fixed; add suite and update access tests for grouped labels when nav grouping decided. No tests weakened/skipped.
+- **Evidence:** `docs/qa-review/loop-state/task-57-MDA-325.md`; targeted shell tests 4 files 46 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.

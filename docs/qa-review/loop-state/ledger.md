@@ -77,7 +77,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 54 | MDA-317 | 461 | NAV-UX-10 action clarity | PARTLY | 141 | none | 1 |
 | 55 | MDA-321 | 465 | Rec 4: overview and badges | PARTLY | 142 | none | 1 |
 | 56 | MDA-324 | 468 | Rec 7: header polish | PARTLY | 143 | none | 1 |
-| 57 | MDA-325 | 469 | Rec 8: tests | pending | 144 | | 0 |
+| 57 | MDA-325 | 469 | Rec 8: tests | PARTLY | 144 | none | 1 |
 | 58 | RM-006 | 475 | Queue responsive and a11y | pending | 145 | | 0 |
 | 59 | RM-014 | 483 | Queue test coverage | pending | 146 | | 0 |
 | 60 | RM-022 | 491 | Commercial shell and scope | pending | 147 | | 0 |

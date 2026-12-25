@@ -2531,3 +2531,14 @@ MDA-324 ("Rec 7: header polish", workbook row 468, P2) was re-traced. Per-page m
 - **Remaining (decision-gated):** `d-mda-316` shared InventoryTabs/sub-nav/header consolidation; browser/e2e verification. No duplicate decision entry.
 - **Tracker:** MDA-324 row 468 remains `Partly fixed`, batch `Batch 143`, commit blank preserved; Batch 73 note retained and Batch 143 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-324 changed.
 - **Next:** frozen ledger task 57, MDA-325 (Batch 144).
+
+## Batch 144 - G01 shell/role/viewport tests verification (MDA-325)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 869c2bc).**
+
+MDA-325 ("Rec 8: tests", workbook row 469, P2) was re-traced. Component/unit coverage from Batch 73+ is live: `Sidebar.test.ts` (2), `AppLayout.test.ts` (1), `NavLinks.test.ts` (10), `domain/access.test.ts` (33) -> **4 files, 46 passed**, covering role captions, shell badges, visible links per role, active nav prefix, role homes and skip/brand elements. Remaining: authenticated Playwright suite for per-role landing/nav/active state and 390/768/1024/1440 overflow/footer/focus-ring/badge names is blocked (only login-a11y spec; no authenticated sessions/fixtures/browser stack); grouped/canonical nav label tests await `d-mda-311`/MDA-309/310 decisions.
+
+- **Validation this session:** dashboard `npx vitest run components/Sidebar.test.ts components/AppLayout.test.ts components/NavLinks.test.ts domain/access.test.ts` -> **4 files, 46 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated Playwright shell suite, real browser 390/768/1024/1440 overflow/footer/focus checks, PostgreSQL runtime, Android device.
+- **Remaining (blocked on accounts/fixtures/browser):** `d-mda-325` Playwright/role/viewport suite prerequisites; no manual/browser result fabricated.
+- **Tracker:** MDA-325 row 469 remains `Partly fixed`, batch `Batch 144`, commit blank preserved; Batch 73 note retained and Batch 144 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-325 changed.
+- **Next:** frozen ledger task 58, RM-006 (Batch 145).
