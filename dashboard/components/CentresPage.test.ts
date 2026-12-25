@@ -324,10 +324,22 @@ describe("approved centres cursor paging", () => {
       "You can propose corrections",
     );
 
+    mocks.roles = ["inventory_user"];
+    await renderPage({});
+    expect(container.textContent).toContain(
+      "Read-only centre directory for your role.",
+    );
+    expect(
+      container.querySelector('a[href="/queue?status=pending"]'),
+    ).toBeNull();
+
     mocks.roles = ["master_data_admin"];
     await renderPage({});
     expect(container.textContent).toContain(
       "You can open a centre and propose corrections",
     );
+    expect(
+      container.querySelector('a[href="/queue?status=pending"]'),
+    ).not.toBeNull();
   });
 });

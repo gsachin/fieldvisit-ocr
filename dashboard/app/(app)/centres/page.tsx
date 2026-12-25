@@ -161,9 +161,13 @@ export default async function CentresPage({
             To change an approved record, open the centre and use Propose
             correction (master data admins or system admins). Corrections go to
             the{" "}
-            <Link className="inline-link" href="/queue?status=pending">
-              Centre approvals queue
-            </Link>{" "}
+            {canReviewRequests ? (
+              <Link className="inline-link" href="/queue?status=pending">
+                Centre approvals queue
+              </Link>
+            ) : (
+              "Centre approvals queue"
+            )}{" "}
             where reporting managers, master data admins or system admins can
             approve, return or reject.
           </li>
