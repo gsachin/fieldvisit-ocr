@@ -2245,3 +2245,14 @@ IU-126 ("Report drill-down, paging, a11y", workbook row 127, P2) was re-traced. 
 - **Remaining (decision-gated):** `d-iu-126` — sort options/backend ordering, page-size selector/summary math, explicit First link, How reports work help content/placement, tab ARIA/result aria-live policy, sidebar effective dashboard role display for dual roles; no policy invented.
 - **Tracker:** IU-126 row 127 remains `Partly fixed`, batch `Batch 117`, commit `35f111f`, Batch 68 note retained and Batch 117 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-126 changed.
 - **Next:** frozen ledger task 31, IU-129 (Batch 118).
+
+## Batch 118 - G13 report filter reachability verification (IU-129)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD f017e7b).**
+
+IU-129 ("Unreachable backend filters", workbook row 130, P2) was re-traced. Batch 68 + later G13 work remains live: `REPORT_TAB_FIELDS` exposes every backend-supported filter per tab (visits 9: date_from, date_to, district, centre_id, engineer_id, model_id, service_type_id, status, approval_state; materials 7: date_from, date_to, centre_id, engineer_id, material_id, transaction_type, status) via `ReportFilters` pickers/datalists and selects; district is now a centre-list select with canonicalisation and explicit validation (no longer free text); screen API query and export links share the same validated filter set with allow-list parity tests. Remaining: district contains-match vs exact list and Materials district/location backend filters (`MDA-283`); URL `limit` still ignored with fixed page size 100 (shared `d-iu-126`); picker server-side search absent (options endpoint returns complete lists).
+
+- **Validation this session:** dashboard `npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts` -> **3 files, 39 passed**; backend `pytest tests/test_g13_reports_p1.py tests/test_reports.py tests/test_mda284_report_scope_metadata.py -q` -> **17 passed**; same-session full dashboard **852 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser 390/768/1440px filter/picker/export verification, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-iu-129` / open `MDA-283` (district semantics, Materials district/location filters, picker scale/search) and `d-iu-126` (URL limit/page-size); no policy invented.
+- **Tracker:** IU-129 row 130 remains `Partly fixed`, batch `Batch 118`, commit blank preserved; Batch 68 note retained and Batch 118 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-129 changed.
+- **Next:** frozen ledger task 32, IU-131 (Batch 119).

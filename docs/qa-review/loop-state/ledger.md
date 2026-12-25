@@ -51,7 +51,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 28 | IU-086 | 87 | Narrow filtering capability | PARTLY | 115 | none | 1 |
 | 29 | IU-121 | 122 | Reports first screen for Inventory User | PARTLY | 116 | none | 1 |
 | 30 | IU-126 | 127 | Report drill-down, paging, a11y | PARTLY | 117 | 35f111f | 1 |
-| 31 | IU-129 | 130 | Unreachable backend filters | pending | 118 | | 0 |
+| 31 | IU-129 | 130 | Unreachable backend filters | PARTLY | 118 | none | 1 |
 | 32 | IU-131 | 132 | Role-aware drill-down | pending | 119 | | 0 |
 | 33 | MDA-012 | 156 | Recommendation: conditional selectors | pending | 120 | | 0 |
 | 34 | MDA-088 | 232 | Queue accessibility | pending | 121 | | 0 |
