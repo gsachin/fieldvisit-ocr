@@ -338,3 +338,16 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current filters/lifecycle navigation and all-status default (truth-safe); (B) implement chosen Needs-receiving view/default, overdue threshold/badge/aria and role prominence with API/component tests; (C) broader transfer queue redesign.
 - **Recommendation:** choose A until threshold/view/role semantics are decided; if B, define timezone/business calendar and location scoping first, then implement/test and verify in authenticated browser. Coordinate counts/sort decisions `d-iu-019`/`d-iu-081`.
 - **Evidence:** `docs/qa-review/loop-state/task-41-MDA-190.md`; targeted dashboard 3 files 34 passed; backend list filter test 1 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-246 — Cycle-count line-save response shape and measurable B-15 performance target
+
+- **Status:** OPEN - MDA-246 remains `Partly fixed` after Batch 129. List serialization N+1 fixed with batched prefetch and query-count test (`test_count_list_batches_queries_across_sessions`, 6 sessions ≤8 statements passed). Line PATCH still returns full session; no payload/latency target or scale measurement.
+- **Owner:** PO/Architecture with G06 cycle-count/inventory engineering; record decider and date.
+- **Questions to decide:**
+  1. Performance target: define measurable limits (e.g., max lines per count/all-scope count, max line-PATCH response KB, latency budget p95, list page query cap/page size) and measurement environment/method.
+  2. Response shape: keep full session on line PATCH (simple optimistic UI) or return only changed line + updated session counters/revision/version and adapt `CycleCountSheet` state reconciliation/stale-version handling? Define conflict/error behavior and API/OpenAPI/schema impact.
+  3. If full session retained: decide whether client performance optimization/benchmark tests are required and what payload is accepted at target scale.
+  4. Measurement dataset/perf environment ownership to satisfy `Payload measured`.
+- **Options:** (A) keep current full-session response and list batching, document accepted payload until target defined; (B) implement partial line response + counters/version with reconciliation/tests after decision; (C) retain full response but add explicit target/benchmark tests once environment available.
+- **Recommendation:** pick target and response shape explicitly before changing PATCH contract or client state; add payload/latency/query-count tests and measure in representative >200-material count environment. No threshold guessed.
+- **Evidence:** `docs/qa-review/loop-state/task-42-MDA-246.md`; query-count test 1 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.

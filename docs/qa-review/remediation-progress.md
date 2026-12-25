@@ -2366,3 +2366,14 @@ MDA-190 ("Transfer work queue", workbook row 334, P2) was re-traced. Batch 62/65
 - **Remaining (decision-gated):** `d-mda-190` — Needs-receiving view/default/keying roles, dispatched default prominence, overdue threshold/calculation/timezone/badge/aria; no policy invented.
 - **Tracker:** MDA-190 row 334 remains `Partly fixed`, batch `Batch 128`, commit blank preserved; Batch 74 note retained and Batch 128 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-190 changed.
 - **Next:** frozen ledger task 42, MDA-246 (Batch 129).
+
+## Batch 129 - G06 B-15 cycle-count performance verification (MDA-246)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 50a0954).**
+
+MDA-246 ("B-15 performance", workbook row 390, P2) was re-traced. List serialization N+1 remediation remains live: `serialize_count_session` uses `prefetch` batching and `list_count_sessions` supplies batched locations/users/lines/adjustments; `test_count_list_batches_queries_across_sessions` passed (6 sessions, ≤8 SQL statements, line/count values asserted). Line PATCH `update_inventory_count_line` still returns the full `serialize_count_session(... include_lines=True default)`, and dashboard `saveCountLineAction`/`CycleCountSheet` still apply the full session on each save. No measurable performance target/threshold, partial-response contract, payload/latency benchmark or >200-material scale measurement exists; those remain decision/blocked.
+
+- **Validation this session:** backend `pytest tests/test_mw20_cycle_counts.py::test_count_list_batches_queries_across_sessions -q` -> **1 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: scale payload/latency benchmark/measurement, authenticated browser/e2e, PostgreSQL runtime, Android device.
+- **Remaining (decision/blocked):** `d-mda-246` measurable target/threshold and line-save response shape; scale measurement blocked on representative large dataset/perf environment.
+- **Tracker:** MDA-246 row 390 remains `Partly fixed`, batch `Batch 129`, commit blank preserved; prior note retained and Batch 129 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-246 changed.
+- **Next:** frozen ledger task 43, MDA-261 (Batch 130).

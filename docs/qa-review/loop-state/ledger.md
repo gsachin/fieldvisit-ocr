@@ -62,7 +62,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 39 | MDA-179 | 323 | Receipt test coverage | PARTLY | 126 | none | 1 |
 | 40 | MDA-189 | 333 | Priority list: P2 bundle | PARTLY | 127 | none | 1 |
 | 41 | MDA-190 | 334 | Transfer work queue | PARTLY | 128 | none | 1 |
-| 42 | MDA-246 | 390 | B-15 performance | pending | 129 | | 0 |
+| 42 | MDA-246 | 390 | B-15 performance | PARTLY | 129 | none | 1 |
 | 43 | MDA-261 | 405 | Role: System Admin centres | pending | 130 | | 0 |
 | 44 | MDA-278 | 422 | Page state: summary, cap, timezone | pending | 131 | | 0 |
 | 45 | MDA-282 | 426 | Navigation aids | pending | 132 | | 0 |
