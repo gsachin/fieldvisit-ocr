@@ -2553,3 +2553,14 @@ RM-006 ("Queue responsive and a11y", workbook row 475, P2) was re-traced. Live: 
 - **Remaining (decision/environment):** `d-rm-006` semantic queue row pattern and browser width/focus verification.
 - **Tracker:** RM-006 row 475 remains `Partly fixed`, batch `Batch 145`, commit blank preserved; Batch 73 note retained and Batch 145 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-006 changed.
 - **Next:** frozen ledger task 59, RM-014 (Batch 146).
+
+## Batch 146 - G09 queue test coverage verification (RM-014)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD f2a7687).**
+
+RM-014 ("Queue test coverage", workbook row 483, P2) was re-traced. Dashboard queue component/action coverage: `QueuePages.test.ts` (14), `DecisionForm.test.ts` (6), `queue/[id]/actions.test.ts` (5) -> **3 files, 25 passed**, covering filters/tabs/counts/paging trail/returnTo/decided banners/duplicates/readiness/decision confirmations/errors/note preservation; backend queue/proposal/search/order/duplicates/evidence tests pass in full suite. Remaining: authenticated Playwright scenarios (multi-role, status tabs, cursor >100/request 101, duplicates actions, error recovery, mobile 390 overflow/768/1440 keyboard + axe) blocked on missing auth accounts/fixtures/seeded data/browser stack; e2e still login-a11y only.
+
+- **Validation this session:** dashboard `npx vitest run components/QueuePages.test.ts components/DecisionForm.test.ts "app/(app)/queue/[id]/actions.test.ts"` -> **3 files, 25 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated Playwright queue scenarios/mobile/a11y, PostgreSQL runtime, Android device.
+- **Remaining (blocked on accounts/fixtures/browser):** `d-rm-014` Playwright queue scenario prerequisites linked to `d-mda-325`/`d-mda-179`; no scenario result fabricated.
+- **Tracker:** RM-014 row 483 remains `Partly fixed`, batch `Batch 146`, commit `57d7ac9` preserved; Batch 15 note retained and Batch 146 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-014 changed.
+- **Next:** frozen ledger task 60, RM-022 (Batch 147).

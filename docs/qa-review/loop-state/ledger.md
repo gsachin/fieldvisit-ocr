@@ -79,7 +79,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 56 | MDA-324 | 468 | Rec 7: header polish | PARTLY | 143 | none | 1 |
 | 57 | MDA-325 | 469 | Rec 8: tests | PARTLY | 144 | none | 1 |
 | 58 | RM-006 | 475 | Queue responsive and a11y | PARTLY | 145 | none | 1 |
-| 59 | RM-014 | 483 | Queue test coverage | pending | 146 | | 0 |
+| 59 | RM-014 | 483 | Queue test coverage | PARTLY | 146 | 57d7ac9 | 1 |
 | 60 | RM-022 | 491 | Commercial shell and scope | pending | 147 | | 0 |
 | 61 | RM-024 | 493 | Honest empty states | pending | 148 | | 0 |
 | 62 | RM-025 | 494 | Register row facts and a11y | pending | 149 | | 0 |

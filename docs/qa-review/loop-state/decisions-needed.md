@@ -469,3 +469,13 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Question:** Which semantic pattern should queue rows use: `role="table"`/column headers/row headers with responsive card CSS, `ul/li` list with labelled Link/aria-label summarizing kind/centre/district/requester/age/status, or keep current clickable rows with visible labels? Define mobile 390/768/1440 layout and keyboard/screen-reader expectations; measure scrollWidth/auth browser.
 - **Options:** (A) keep current rows/labels pending decision; (B) implement table semantics with responsive cards; (C) implement `<ul>` list semantics + aria-label/sr-only labels/CTA. Recommend B or C after design; verify browser widths.
 - **Evidence:** `docs/qa-review/loop-state/task-58-RM-006.md`; targeted queue tests 20 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-014 — Authenticated Playwright queue scenario prerequisites
+
+- **Status:** OPEN / blocked on environment - RM-014 remains `Partly fixed` after Batch 146. Component/action queue tests and backend queue suites pass; authenticated Playwright queue scenarios missing (e2e only login-a11y).
+- **Owner:** QA lead with G09 queue engineering; record owner/date when suite added; coordinate `d-mda-325`/`d-mda-179`/`d-mda-288`.
+- **Needs:** authenticated role fixtures/accounts (reporting_manager/master_data_admin/system_admin/non-approver), seeded >100 change requests and duplicates fixture, safe data/browser stack.
+- **Scope to add:** per-role access/denial, tabs/decided copy, cursor >100/request 101 reachable, duplicates panel/actions, decision errors (over-length note/missing fields/stale/blank reject policy), mobile 390 overflow/order/768/1440 keyboard + axe.
+- **Options:** (A) add authenticated Playwright queue suite when env/accounts/data available (recommended); (B) revise fixture strategy; (C) treat jsdom/backend tests as sufficient (rejected - C3/C4 require UI-level Playwright/mobile/a11y scenarios).
+- **Recommendation:** keep Partly fixed; add suite/fixtures; no scenarios fabricated.
+- **Evidence:** `docs/qa-review/loop-state/task-59-RM-014.md`; targeted queue 3 files 25 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
