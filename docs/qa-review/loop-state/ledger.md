@@ -53,7 +53,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 30 | IU-126 | 127 | Report drill-down, paging, a11y | PARTLY | 117 | 35f111f | 1 |
 | 31 | IU-129 | 130 | Unreachable backend filters | PARTLY | 118 | none | 1 |
 | 32 | IU-131 | 132 | Role-aware drill-down | PARTLY | 119 | 35f111f | 1 |
-| 33 | MDA-012 | 156 | Recommendation: conditional selectors | pending | 120 | | 0 |
+| 33 | MDA-012 | 156 | Recommendation: conditional selectors | PARTLY | 120 | none | 1 |
 | 34 | MDA-088 | 232 | Queue accessibility | pending | 121 | | 0 |
 | 35 | MDA-106 | 250 | Queue workflow polish | pending | 122 | | 0 |
 | 36 | MDA-133 | 277 | Role: system_admin commercial | pending | 123 | | 0 |

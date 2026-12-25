@@ -2267,3 +2267,14 @@ IU-131 ("Role-aware drill-down", workbook row 132, P2) was re-traced against the
 - **Remaining:** authenticated browser/e2e click-through verification only; open `d-iu-126` covers unrelated reports sort/page-size/ARIA/sidebar items. No new decision entry.
 - **Tracker:** IU-131 row 132 remains `Partly fixed`, batch `Batch 119`, commit `35f111f`, Batch 68 note retained and Batch 119 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-131 changed.
 - **Next:** frozen ledger task 33, MDA-012 (Batch 120).
+
+## Batch 120 - G07 locations conditional selectors umbrella verification (MDA-012)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 1ceb854).**
+
+MDA-012 ("Recommendation: conditional selectors", workbook row 156, P2, umbrella of MDA-001–MDA-008) was re-traced. Live delivery covers all constituent fixes: create/edit forms render kind-dependent selectors (Stores shows hint `Stores need no user or warehouse link.`; Van requires active Stores select by code/name; Engineer requires active engineer select by name/employee code fed from `/v1/reports/options` from MDA-001 Batch 88); inline field errors with aria-invalid/aria-describedby/role=alert and focus; entered values preserved after errors; table shows joined user/warehouse names/codes via `locationLinkDisplay`; create/edit flows with immutable code and kind-change link clearing; search/filter and deactivation warning/confirmation with backend LOCATION_HAS_STOCK/TRANSIT guards. The only open policy is Stores parent-store hierarchy clarification tracked as parked `MDA-009`.
+
+- **Validation this session:** dashboard `npx vitest run components/LocationCreateForm.test.ts components/LocationEditForm.test.ts components/LocationsPage.test.ts lib/location-form.test.ts "app/(app)/inventory/locations/actions.test.ts"` -> **5 files, 44 passed**; backend `pytest tests/test_inventory_locations.py tests/test_location_links.py tests/test_g07_location_field_errors.py -q` -> **9 passed**; same-session full dashboard **852 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser 390/768/1440px verification, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `MDA-009` / `d-mda-012` — Stores parent-store hierarchy policy and copy; no policy invented.
+- **Tracker:** MDA-012 row 156 remains `Partly fixed`, batch `Batch 120`, commit blank preserved; Batch 49 note retained and Batch 120 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-012 changed.
+- **Next:** frozen ledger task 34, MDA-088 (Batch 121).
