@@ -2443,3 +2443,14 @@ MDA-290 ("DB-29 partial", workbook row 434, P2) was re-traced. Batch 86 delivery
 - **Remaining (decision-gated):** `d-mda-290` approval-ageing/integration-health definitions/thresholds; no metrics invented.
 - **Tracker:** MDA-290 row 434 remains `Partly fixed`, batch `Batch 135`, commit blank preserved; Batch 86 note retained and Batch 135 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-290 changed.
 - **Next:** frozen ledger task 49, MDA-294 (Batch 136).
+
+## Batch 136 - G10 equipment review model picker verification (MDA-294)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 7361744).**
+
+MDA-294 ("Picker", workbook row 438, P2) was re-traced. Batch 74+ delivery remains live: `ModelReviewForm` renders searchable brand-grouped combobox with name/product_code/brand, keyboard selection, single-match preselect, Show all brands toggle, inline validation/errors and catalogue-unavailable fallback; admin `/admin/models` has ModelCreateForm and review page deep-links `/admin/models?name=...&...#create-model` with prefilled reviewed name. Tests pass: ModelReviewForm 11, EquipmentReviewPage 9, review actions 6 -> **3 files, 26 passed**. Remaining: `GET /v1/models` still returns bare list with q/limit≤200 and no cursor/total; review page fetches one limit=200 page so >200 active models cannot all be selected; integrated create-model-and-return-to-link flow absent (manual step remains). Both recorded in `d-mda-294`.
+
+- **Validation this session:** dashboard `npx vitest run components/ModelReviewForm.test.ts components/EquipmentReviewPage.test.ts "app/(app)/equipment/review/actions.test.ts"` -> **3 files, 26 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px keyboard, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-294` server-side model search/cursor/total contract and integrated create-and-link workflow/roles; no policy invented.
+- **Tracker:** MDA-294 row 438 remains `Partly fixed`, batch `Batch 136`, commit blank preserved; Batch 74 note retained and Batch 136 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-294 changed.
+- **Next:** frozen ledger task 50, MDA-297 (Batch 137).
