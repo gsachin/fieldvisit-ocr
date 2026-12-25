@@ -551,3 +551,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current fields + audit link (truth-safe current); (B) add additive actor metadata backend/UI with tests/OpenAPI refresh; (C) broader record metadata redesign.
 - **Recommendation:** choose B only if operators need created/updated-by at glance; keep PAN masking invariant; add centre not-found if UX requires; verify browser.
 - **Evidence:** `docs/qa-review/loop-state/task-70-RM-056.md`; code commit `322e5dd`; targeted centre suites 3 files 25 passed; full dashboard 856 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-060 (shared with d-rm-056) — CentreOut actor/source fields and dedicated centre history endpoint
+
+- **Status:** OPEN - RM-060 remains `Partly fixed` after Batch 158. CentreOut exposes updated_at/approved_at/version/gstin/pan_masked/post_office_name; dashboard renders them (Batch 157); change-request history and audit/version link live. Missing approved_by/created_at/source_submission_id and dedicated `/centres/{id}/history` endpoint.
+- **Owner:** PO/Backend with G08 centres lead; record decider/date; coordinate `d-rm-056`.
+- **Questions:** (1) Add additive approved_by (id/name policy), created_at, source_submission_id to CentreOut/serializer with role/masking rules, OpenAPI/registry/doc-count refresh, type/UI/tests? (2) Is a dedicated centre history endpoint required, or do existing audit link/entity view + change-request history satisfy history needs? Define event payload/permissions if added.
+- **Options:** (A) keep current fields + audit link/history panel; (B) add additive fields and/or history endpoint after contract/visibility decision with tests; (C) broader record metadata/history redesign.
+- **Recommendation:** choose B only with confirmed actor/source visibility policy and audit scope; verify browser; avoid exposing submission internals/raw PAN.
+- **Evidence:** `docs/qa-review/loop-state/task-71-RM-060.md`; Batch 157 centre suites 3 files 25 passed; full dashboard 856 passed/1 pre-existing; full backend 632 passed/3 skipped.

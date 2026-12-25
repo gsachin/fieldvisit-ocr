@@ -91,6 +91,6 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 68 | RM-053 | 522 | Centre search weaknesses | PARTLY | 155 | none | 1 |
 | 69 | RM-055 | 524 | Centre mobile and a11y | PARTLY | 156 | none | 1 |
 | 70 | RM-056 | 525 | Centre detail completeness | PARTLY | 157 | 322e5dd | 1 |
-| 71 | RM-060 | 529 | CEN-FN-05 missing fields/history | pending | 158 | | 0 |
+| 71 | RM-060 | 529 | CEN-FN-05 missing fields/history | PARTLY | 158 | none | 1 |
 | 72 | RM-061 | 530 | CEN-FN-06/07/08 | pending | 159 | | 0 |
 | 73 | RM-062 | 531 | CEN-FN-09 tests | pending | 160 | | 0 |
