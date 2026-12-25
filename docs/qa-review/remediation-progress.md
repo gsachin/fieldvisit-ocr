@@ -2355,3 +2355,14 @@ MDA-189 ("Priority list: P2 bundle", workbook row 333, P2) is an umbrella; indiv
 - **Remaining (decision-gated):** `d-mda-189` suggestions/pre-hint, `d-mda-174` cost/export, `MDA-172` reports refs; no policy invented.
 - **Tracker:** MDA-189 row 333 remains `Partly fixed`, batch `Batch 127`, commit blank preserved; Batch 66 note retained and Batch 127 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-189 changed.
 - **Next:** frozen ledger task 41, MDA-190 (Batch 128).
+
+## Batch 128 - G04 transfer work queue verification (MDA-190)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 28e3f03).**
+
+MDA-190 ("Transfer work queue", workbook row 334, P2) was re-traced. Batch 62/65/74 delivery remains live: `/inventory/transfers` exposes source, destination, material and status filters with URL validation/chips/Clear all and cursor paging preserving filters; lifecycle nav links Dispatched/Received/Cancelled with active `aria-current="step"`; status-specific headings/subtitles explain dispatched in-transit flow. Remaining absent features are design decisions: dedicated `Needs receiving` view or receiving-role default, and an overdue dispatch indicator/threshold (no overdue calculation/badge; threshold/business-hours/timezone undefined). Destination tasks are findable via destination + Dispatched / in transit filters.
+
+- **Validation this session:** `npx vitest run components/TransfersPages.test.ts lib/transfers-list.test.ts lib/transfers.test.ts` -> **3 files, 34 passed**; backend list filter test passed same session; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-190` — Needs-receiving view/default/keying roles, dispatched default prominence, overdue threshold/calculation/timezone/badge/aria; no policy invented.
+- **Tracker:** MDA-190 row 334 remains `Partly fixed`, batch `Batch 128`, commit blank preserved; Batch 74 note retained and Batch 128 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-190 changed.
+- **Next:** frozen ledger task 42, MDA-246 (Batch 129).

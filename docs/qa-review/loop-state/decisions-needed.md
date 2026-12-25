@@ -325,3 +325,16 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current post-409 banner/link and no suggestions (truth-safe); (B) add scoped suggestion source + pre-save lookup API/component with privacy/latency decisions and tests; (C) broader receipt autocomplete redesign.
 - **Recommendation:** keep A unless data-entry volume justifies suggestions; if B, define source/scope/privacy and backend lookup contract first, add tests and verify browser. Resolve cost/export via `d-mda-174` and reports refs via `MDA-172`.
 - **Evidence:** `docs/qa-review/loop-state/task-40-MDA-189.md`; targeted receipt suites 11 files 70 passed; backend 11 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-190 — Transfer Needs-receiving work view, dispatched prominence and overdue threshold
+
+- **Status:** OPEN - MDA-190 remains `Partly fixed` after Batch 128. Source/destination/material/status quick filters, URL state/chips/preserved paging and lifecycle Dispatched/Received/Cancelled links are live and tested; Needs-receiving view/default and overdue indicator are undecided.
+- **Owner:** PO/UX with G04 transfers/inventory operations; record decider and date.
+- **Questions to decide:**
+  1. Overdue threshold: define when a dispatched transfer is overdue (e.g. >24h/48h after dispatched_at), whether business hours/weekends/holidays are excluded and timezone basis (UTC vs IST); whether computed client-side from dispatched_at or returned as API field; overdue badge/indicator text/icon/aria and sort priority.
+  2. Needs-receiving view: dedicated tab/view vs default destination filter for receiving roles (which roles: inventory_user/system_admin; how destination is chosen—user's location? multi-select?); whether destination teams need assigned-location scoping (separate visibility decision IU-103 etc).
+  3. Dispatched prominence: keep All statuses default vs role-based dispatched default/pinned work-queue section; confirm effect on header counts/chips/paging and existing links.
+  4. Tests: component/e2e coverage for overdue/needs-receiving/default behaviors once defined.
+- **Options:** (A) keep current filters/lifecycle navigation and all-status default (truth-safe); (B) implement chosen Needs-receiving view/default, overdue threshold/badge/aria and role prominence with API/component tests; (C) broader transfer queue redesign.
+- **Recommendation:** choose A until threshold/view/role semantics are decided; if B, define timezone/business calendar and location scoping first, then implement/test and verify in authenticated browser. Coordinate counts/sort decisions `d-iu-019`/`d-iu-081`.
+- **Evidence:** `docs/qa-review/loop-state/task-41-MDA-190.md`; targeted dashboard 3 files 34 passed; backend list filter test 1 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.

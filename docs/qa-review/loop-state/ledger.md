@@ -61,7 +61,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 38 | MDA-174 | 318 | Role summary: system_admin receipts | PARTLY | 125 | none | 1 |
 | 39 | MDA-179 | 323 | Receipt test coverage | PARTLY | 126 | none | 1 |
 | 40 | MDA-189 | 333 | Priority list: P2 bundle | PARTLY | 127 | none | 1 |
-| 41 | MDA-190 | 334 | Transfer work queue | pending | 128 | | 0 |
+| 41 | MDA-190 | 334 | Transfer work queue | PARTLY | 128 | none | 1 |
 | 42 | MDA-246 | 390 | B-15 performance | pending | 129 | | 0 |
 | 43 | MDA-261 | 405 | Role: System Admin centres | pending | 130 | | 0 |
 | 44 | MDA-278 | 422 | Page state: summary, cap, timezone | pending | 131 | | 0 |
