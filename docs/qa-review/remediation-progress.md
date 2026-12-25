@@ -2421,3 +2421,14 @@ MDA-283 ("Gap: 4 of 11 filters", workbook row 427, P2) was re-traced. All curren
 - **Remaining (decision-gated):** `d-iu-129 / MDA-283` district contains vs exact list and materials district/location filters; no policy invented.
 - **Tracker:** MDA-283 row 427 remains `Partly fixed`, batch `Batch 133`, commit blank preserved; Batch 68 note retained and Batch 133 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-283 changed.
 - **Next:** frozen ledger task 47, MDA-288 (Batch 134).
+
+## Batch 134 - G13 dashboard reports test coverage verification (MDA-288)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD f4f3961).**
+
+MDA-288 ("Gap: no dashboard report tests", workbook row 432, P2) was re-traced. Backend report/export coverage exists and passes in the full suite; dashboard jsdom/proxy coverage now includes `ReportsPage.test.ts` (19), `ReportFilters.test.ts` (6), `lib/reports.test.ts` (14) and `app/api/exports/[kind]/route.test.ts` (3) -> **4 files, 42 passed**, covering tabs/filter validation/chips/presets/paging/totals/scope/drill-downs/export-only columns/reversed dates/export proxy headers. Remaining: authenticated Playwright reports suite (tabs, filters, errors, export downloads, role fixtures, responsive 390/768/1440px keyboard/scrollWidth) — e2e remains login-a11y only; blocked on missing authenticated accounts/fixtures/browser stack.
+
+- **Validation this session:** dashboard `npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts "app/api/exports/[kind]/route.test.ts"` -> **4 files, 42 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated Playwright reports suite, real browser downloads/widths 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (blocked on accounts/fixtures/browser):** Playwright/responsive/download validation recorded in `d-mda-288` linked to `d-mda-179`; no manual/browser result fabricated.
+- **Tracker:** MDA-288 row 432 remains `Partly fixed`, batch `Batch 134`, commit blank preserved; Batch 68 note retained and Batch 134 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-288 changed.
+- **Next:** frozen ledger task 48, MDA-290 (Batch 135).

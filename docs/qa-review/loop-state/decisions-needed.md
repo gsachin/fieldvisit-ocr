@@ -378,3 +378,13 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current scope note/captions/export-only note and previous/next paging (truth-safe); (B) add chosen orientation line and/or screen columns and page-size/sort after decisions with component tests; (C) broader reports navigation redesign.
 - **Recommendation:** keep A until wording/layout and sort/page-size contract decided; any new controls need component tests and browser keyboard verification. Coordinate with `d-iu-126`, `d-mda-278`.
 - **Evidence:** `docs/qa-review/loop-state/task-45-MDA-282.md`; code commit `15fb1ef`; targeted dashboard 3 files 39 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-288 — Authenticated Playwright reports/download/width validation prerequisites
+
+- **Status:** OPEN / blocked on environment - MDA-288 remains `Partly fixed` after Batch 134. Backend report/export suites and dashboard jsdom/proxy report tests (42 targeted) pass.
+- **Owner:** QA lead with G13 reports engineering; record owner/date when specs/sessions run.
+- **Needs:** authenticated role fixtures/accounts for `reporting_manager`, `master_data_admin`, `system_admin`, `inventory_user` (and denied roles), seeded/safe report data (visits/materials/exports with >100 rows/truncation cases if feasible), authenticated Playwright fixture stack/browser; no-seed policy constraints confirmed for implementation test fixtures.
+- **Scope to add:** reports tabs/filter carry/validation, reversed dates, empty vs error states, export CSV/JSON download content/headers/Content-Disposition, role scope labels/ticket links/default tab, 390/768/1440px keyboard traversal and scrollWidth overflow assertions.
+- **Options:** (A) add authenticated Playwright reports suite + real-browser checks once fixtures/accounts/browser available (recommended); (B) revise E2E fixture strategy; (C) treat jsdom/proxy/backend tests as sufficient (rejected - C4 explicitly requires Playwright/responsive validation).
+- **Recommendation:** keep Partly fixed; coordinate fixture/auth setup with `d-mda-179` and G13 validation; no tests skipped/weakened.
+- **Evidence:** `docs/qa-review/loop-state/task-47-MDA-288.md`; targeted dashboard 4 files 42 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
