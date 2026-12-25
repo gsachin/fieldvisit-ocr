@@ -28,6 +28,10 @@ vi.mock("@/infrastructure/auth", () => ({
     "system_admin",
     "reporting_manager",
   ],
+  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  MASTER_DATA_ROLES: ["master_data_admin", "system_admin"],
+  hasRole: (session: { roles: string[] }, allowed: string[]) =>
+    session.roles.some((role) => allowed.includes(role)),
   requireRole: async () => ({
     userId: "user-1",
     name: "Master Admin",

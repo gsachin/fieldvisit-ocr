@@ -4,7 +4,10 @@ import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ apiGet: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  apiGet: vi.fn(),
+  roles: ["master_data_admin"],
+}));
 
 vi.mock("@/infrastructure/api", () => ({
   apiGet: (...args: unknown[]) => mocks.apiGet(...args),
@@ -12,11 +15,15 @@ vi.mock("@/infrastructure/api", () => ({
 
 vi.mock("@/infrastructure/auth", () => ({
   CENTRE_ROLES: ["inventory_user", "master_data_admin", "system_admin", "reporting_manager"],
+  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  MASTER_DATA_ROLES: ["master_data_admin", "system_admin"],
+  hasRole: (session: { roles: string[] }, allowed: string[]) =>
+    session.roles.some((role) => allowed.includes(role)),
   requireRole: async () => ({
     userId: "user-1",
     name: "Centre Admin",
     phone: "+919700000001",
-    roles: ["master_data_admin"],
+    roles: mocks.roles,
   }),
 }));
 
@@ -32,6 +39,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   mocks.apiGet.mockReset();
+  mocks.roles = ["master_data_admin"];
 });
 
 afterEach(async () => {
@@ -295,5 +303,31 @@ describe("approved centres cursor paging", () => {
       "+919700000001",
     );
     expect(container.textContent).toContain("Centre directory");
+  });
+
+  it("explains role scope, how centre records and versions work, and links to centre approvals", async () => {
+    mocks.apiGet.mockResolvedValue({ items: [], next_cursor: null });
+    mocks.roles = ["reporting_manager"];
+    await renderPage({});
+    expect(container.textContent).toContain(
+      "Read-only centre directory for your role",
+    );
+    expect(container.textContent).toContain("How centre records work");
+    expect(container.textContent).toContain("v1, v2");
+    expect(container.textContent).toContain(
+      "Approved column shows when the current version was approved (IST)",
+    );
+    expect(
+      container.querySelector('a[href="/queue?status=pending"]')?.textContent,
+    ).toContain("Centre approvals queue");
+    expect(container.textContent).not.toContain(
+      "You can propose corrections",
+    );
+
+    mocks.roles = ["master_data_admin"];
+    await renderPage({});
+    expect(container.textContent).toContain(
+      "You can open a centre and propose corrections",
+    );
   });
 });

@@ -3,7 +3,13 @@ import Link from "next/link";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiGet } from "@/infrastructure/api";
-import { CENTRE_ROLES, requireRole } from "@/infrastructure/auth";
+import {
+  APPROVER_ROLES,
+  CENTRE_ROLES,
+  MASTER_DATA_ROLES,
+  hasRole,
+  requireRole,
+} from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
 import type { CentreList } from "@/domain/types";
 import {
@@ -36,6 +42,8 @@ export default async function CentresPage({
   }>;
 }) {
   const session = await requireRole(CENTRE_ROLES);
+  const canProposeCorrections = hasRole(session, MASTER_DATA_ROLES);
+  const canReviewRequests = hasRole(session, APPROVER_ROLES);
   const {
     q,
     district: districtParam,
@@ -124,6 +132,43 @@ export default async function CentresPage({
           </>
         }
       />
+
+      <p className="report-scope-note" role="note">
+        <strong>
+          {canProposeCorrections
+            ? "You can open a centre and propose corrections."
+            : "Read-only centre directory for your role."}
+        </strong>{" "}
+        {canReviewRequests
+          ? "Review change requests in the Centre approvals queue."
+          : canProposeCorrections
+            ? "Approved changes are recorded in the Centre approvals queue."
+            : "Open a centre to review its address, contact verification and approved record."}
+      </p>
+      <details className="inline-help centre-help">
+        <summary>How centre records work</summary>
+        <ul>
+          <li>
+            Approved centre records come from field proposals or approved
+            correction requests. Each approved correction updates the record
+            and increments its version number (v1, v2, …).
+          </li>
+          <li>
+            The Approved column shows when the current version was approved
+            (IST); Updated shows the latest change.
+          </li>
+          <li>
+            To change an approved record, open the centre and use Propose
+            correction (master data admins or system admins). Corrections go to
+            the{" "}
+            <Link className="inline-link" href="/queue?status=pending">
+              Centre approvals queue
+            </Link>{" "}
+            where reporting managers, master data admins or system admins can
+            approve, return or reject.
+          </li>
+        </ul>
+      </details>
 
       <div className="queue-toolbar">
         <form
