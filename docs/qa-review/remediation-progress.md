@@ -2377,3 +2377,14 @@ MDA-246 ("B-15 performance", workbook row 390, P2) was re-traced. List serializa
 - **Remaining (decision/blocked):** `d-mda-246` measurable target/threshold and line-save response shape; scale measurement blocked on representative large dataset/perf environment.
 - **Tracker:** MDA-246 row 390 remains `Partly fixed`, batch `Batch 129`, commit blank preserved; prior note retained and Batch 129 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-246 changed.
 - **Next:** frozen ledger task 43, MDA-261 (Batch 130).
+
+## Batch 130 - G08 system_admin centres workflow verification (MDA-261)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 923e8f3).**
+
+MDA-261 ("Role: System Admin centres", workbook row 405, P2) was re-traced. Batch 70 + later G08 delivery remains live: `/centres/[id]` renders `CentreCorrectionForm` when `hasRole(session, MASTER_DATA_ROLES)` and `ContactVerificationPanel` with approver actions for `APPROVER_ROLES` (both include system_admin), pending change request diffs, change request history/filter/paging, correction banner linking approvals queue, and audit/version link for `AUDIT_ROLES`; system_admin also has `/centres`, `/queue` decisions and `/audit` access. Read-only roles see status/explanation without forms/actions. Remaining: broader admin oversight scope beyond normal approver/master_data rights is undecided; browser/e2e unavailable.
+
+- **Validation this session:** dashboard `npx vitest run components/CentreDetail.test.ts components/CentresPage.test.ts components/CentresNarrowLayout.test.ts lib/centre-correction.test.ts lib/centre-detail.test.ts lib/centre-requests.test.ts lib/centres-list.test.ts` -> **7 files, 43 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-261` admin oversight scope (self-approval override/reassign/force-close/audit scope or document none extra); browser/e2e verification.
+- **Tracker:** MDA-261 row 405 remains `Partly fixed`, batch `Batch 130`, commit blank preserved; Batch 70 note retained and Batch 130 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-261 changed.
+- **Next:** frozen ledger task 44, MDA-278 (Batch 131).
