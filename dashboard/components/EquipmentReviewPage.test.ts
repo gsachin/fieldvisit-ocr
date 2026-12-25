@@ -458,6 +458,7 @@ describe("EquipmentReviewPage G10", () => {
     root = createRoot(container);
     await renderPage({ tab: "pending" });
     expect(text()).toContain("The queue is clear");
+    expect(container.querySelector(".panel-title")).toBeNull();
   });
 
   it("ignores spoofed URL success params and renders/focuses only a signed outcome token", async () => {

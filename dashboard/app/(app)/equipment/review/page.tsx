@@ -260,7 +260,7 @@ export default async function EquipmentReviewPage({
       ) : null}
 
       {loaded && items.length === 0 ? (
-        <Panel title="Nothing to review">
+        <Panel>
           <EmptyState
             title={emptyTitle}
             body={emptyBody}
