@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import {
+  CENTRE_ROLES,
   INVENTORY_ROLES,
   REPORT_VIEW_ROLES,
   TICKET_APPROVER_ROLES,
@@ -57,7 +58,8 @@ export default async function ReportsPage({
   const base = parseReportSearchParams(params.tab, params);
   const tab = base.tab;
   const canOpenTickets = hasRole(session, TICKET_APPROVER_ROLES);
-  const canOpenCycleCounts = hasRole(session, INVENTORY_ROLES);
+  const canOpenInventory = hasRole(session, INVENTORY_ROLES);
+  const canOpenCentres = hasRole(session, CENTRE_ROLES);
   const inventoryOnlyViewer = isInventoryOnlyReportViewer(session.roles);
 
   let options: ReportFilterOptions | null = null;
@@ -406,7 +408,7 @@ export default async function ReportsPage({
               }
               body={
                 tab === "materials"
-                  ? canOpenCycleCounts
+                  ? canOpenInventory
                     ? "Material transactions appear here once engineers record material usage."
                     : "No material transactions recorded by you or your team appear here. Inventory-wide supplier receipts, stock transfers and cycle-count adjustments recorded by other inventory users are excluded; use an inventory role to view them."
                   : inventoryOnlyVisits
@@ -471,7 +473,16 @@ export default async function ReportsPage({
                       <StatusPill status={row.status} />
                     </td>
                     <td data-label="Centre">
-                      {row.centre_name ?? "—"}
+                      {canOpenCentres && row.centre_id && row.centre_name ? (
+                        <Link
+                          className="inline-link"
+                          href={`/centres/${row.centre_id}`}
+                        >
+                          {row.centre_name}
+                        </Link>
+                      ) : (
+                        (row.centre_name ?? "—")
+                      )}
                       {row.district ? ` · ${row.district}` : ""}
                     </td>
                     <td data-label="Engineer">{row.engineer_name ?? "—"}</td>
@@ -535,16 +546,38 @@ export default async function ReportsPage({
                   <tr key={row.transaction_id}>
                     <td data-label="Ticket" className="report-primary-cell">
                       {row.ticket_code ? (
-                        canOpenTickets && row.ticket_id ? (
-                          <Link
-                            className="inline-link table-title"
-                            href={`/tickets/${row.ticket_id}`}
-                          >
-                            {row.ticket_code}
-                          </Link>
-                        ) : (
-                          <span className="table-title">{row.ticket_code}</span>
-                        )
+                        <>
+                          {canOpenTickets && row.ticket_id ? (
+                            <Link
+                              className="inline-link table-title"
+                              href={`/tickets/${row.ticket_id}`}
+                            >
+                              {row.ticket_code}
+                            </Link>
+                          ) : (
+                            <span className="table-title">
+                              {row.ticket_code}
+                            </span>
+                          )}
+                          {canOpenInventory ? (
+                            <Link
+                              className="queue-sub inline-link"
+                              href={`/inventory/${row.transaction_id}`}
+                            >
+                              View transaction
+                            </Link>
+                          ) : null}
+                        </>
+                      ) : canOpenInventory ? (
+                        <Link
+                          className="inline-link"
+                          href={`/inventory/${row.transaction_id}`}
+                        >
+                          {movementTypeLabel(
+                            row.transaction_type,
+                            row.quantity,
+                          )}
+                        </Link>
                       ) : (
                         <span className="muted">
                           {movementTypeLabel(
@@ -555,7 +588,18 @@ export default async function ReportsPage({
                       )}
                     </td>
                     <td data-label="Material">
-                      {row.material_name} · {row.material_code}
+                      {canOpenInventory ? (
+                        <Link
+                          className="inline-link"
+                          href={`/inventory/materials/${row.material_id}`}
+                        >
+                          {row.material_name} · {row.material_code}
+                        </Link>
+                      ) : (
+                        <>
+                          {row.material_name} · {row.material_code}
+                        </>
+                      )}
                     </td>
                     <td data-label="Type">
                       {movementTypeLabel(row.transaction_type, row.quantity)}
@@ -568,7 +612,7 @@ export default async function ReportsPage({
                     </td>
                     <td data-label="Cycle count">
                       {row.count_session_id ? (
-                        canOpenCycleCounts ? (
+                        canOpenInventory ? (
                           <Link
                             className="inline-link mono"
                             href={`/inventory/cycle-counts/${row.count_session_id}`}
@@ -589,7 +633,18 @@ export default async function ReportsPage({
                       )}
                     </td>
                     <td data-label="Reason">{row.reason ?? "—"}</td>
-                    <td data-label="Centre">{row.centre_name ?? "—"}</td>
+                    <td data-label="Centre">
+                      {canOpenCentres && row.centre_id && row.centre_name ? (
+                        <Link
+                          className="inline-link"
+                          href={`/centres/${row.centre_id}`}
+                        >
+                          {row.centre_name}
+                        </Link>
+                      ) : (
+                        (row.centre_name ?? "—")
+                      )}
+                    </td>
                     <td data-label="Recorded by">
                       {row.engineer_name ?? "—"}
                     </td>

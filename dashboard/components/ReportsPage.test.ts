@@ -39,6 +39,12 @@ vi.mock("@/infrastructure/auth", () => ({
   ],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
+  CENTRE_ROLES: [
+    "reporting_manager",
+    "master_data_admin",
+    "system_admin",
+    "inventory_user",
+  ],
   hasRole: (
     session: { roles: string[] },
     allowed: string[],
@@ -293,6 +299,11 @@ describe("Reports page G13", () => {
         `a[href="/tickets/${TICKET_ID}"]`,
       )?.textContent,
     ).toBe("TKT-100");
+    expect(
+      container.querySelector<HTMLAnchorElement>(
+        `a[href="/centres/${CENTRE_ID}"]`,
+      )?.textContent,
+    ).toBe("Shree Diagnostics");
     const createdCell = container.querySelector<HTMLElement>(
       'td[data-label="Created"]',
     );
@@ -421,6 +432,15 @@ describe("Reports page G13", () => {
     expect(
       container.querySelector('td[data-label="Material"]')?.textContent,
     ).toContain("CT filter · FILTER-01");
+    expect(container.querySelectorAll('a[href^="/inventory/"]')).toHaveLength(
+      0,
+    );
+    expect(
+      container.querySelector<HTMLAnchorElement>(
+        `a[href="/centres/${CENTRE_ID}"]`,
+      )?.textContent,
+    ).toBe("Shree Diagnostics");
+    expect(container.querySelectorAll('a[href^="/no-access"]')).toHaveLength(0);
     const ticketCells = Array.from(
       container.querySelectorAll('td[data-label="Ticket"]'),
     );
@@ -431,6 +451,91 @@ describe("Reports page G13", () => {
     );
     expect(labels).toContain("Recorded by");
     expect(labels).not.toContain("Engineer");
+  });
+
+  it("renders role-aware material, transaction and centre drill-downs for inventory_user without ticket dead-ends", async () => {
+    mocks.session.roles = ["inventory_user"];
+    await renderPage({ tab: "materials" });
+    expect(container.querySelector('a[href^="/tickets/"]')).toBeNull();
+    expect(
+      container.querySelector<HTMLAnchorElement>(
+        `a[href="/centres/${CENTRE_ID}"]`,
+      )?.textContent,
+    ).toBe("Shree Diagnostics");
+    const materialLinks = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(
+        'a[href^="/inventory/materials/"]',
+      ),
+    );
+    expect(materialLinks).toHaveLength(2);
+    expect(
+      materialLinks.every(
+        (link) => link.getAttribute("href") === `/inventory/materials/${MATERIAL_ID}`,
+      ),
+    ).toBe(true);
+    expect(materialLinks[0]?.textContent).toBe("CT filter · FILTER-01");
+    expect(
+      container.querySelector<HTMLAnchorElement>(
+        `a[href="/inventory/${materialRows[0].transaction_id}"]`,
+      )?.textContent,
+    ).toBe("View transaction");
+    expect(
+      container.querySelector<HTMLAnchorElement>(
+        `a[href="/inventory/${materialRows[1].transaction_id}"]`,
+      )?.textContent,
+    ).toBe("Supplier receipt");
+    expect(container.querySelectorAll('a[href^="/no-access"]')).toHaveLength(0);
+
+    await renderPage({ tab: "visits" });
+    expect(container.querySelector('a[href^="/tickets/"]')).toBeNull();
+    expect(
+      container.querySelector<HTMLAnchorElement>(
+        `a[href="/centres/${CENTRE_ID}"]`,
+      )?.textContent,
+    ).toBe("Shree Diagnostics");
+    expect(container.querySelector('td[data-label="Ticket"]')?.textContent).toContain(
+      "TKT-100",
+    );
+    expect(container.querySelectorAll('a[href^="/no-access"]')).toHaveLength(0);
+  });
+
+  it("links inventory drill-downs for master_data_admin and all links for system_admin while keeping unauthorized tickets plain", async () => {
+    mocks.session.roles = ["master_data_admin"];
+    await renderPage({ tab: "materials" });
+    expect(container.querySelector('a[href^="/tickets/"]')).toBeNull();
+    expect(
+      container.querySelector(`a[href="/centres/${CENTRE_ID}"]`),
+    ).not.toBeNull();
+    expect(
+      container.querySelector(`a[href="/inventory/materials/${MATERIAL_ID}"]`),
+    ).not.toBeNull();
+    expect(
+      container.querySelector(
+        `a[href="/inventory/${materialRows[0].transaction_id}"]`,
+      ),
+    ).not.toBeNull();
+    expect(container.querySelector('td[data-label="Ticket"]')?.textContent).toContain(
+      "TKT-200",
+    );
+    expect(container.querySelectorAll('a[href^="/no-access"]')).toHaveLength(0);
+
+    mocks.session.roles = ["system_admin"];
+    await renderPage({ tab: "materials" });
+    expect(
+      container.querySelector(`a[href="/tickets/${TICKET_ID}"]`),
+    ).not.toBeNull();
+    expect(
+      container.querySelector(`a[href="/inventory/materials/${MATERIAL_ID}"]`),
+    ).not.toBeNull();
+    expect(
+      container.querySelector(
+        `a[href="/inventory/${materialRows[0].transaction_id}"]`,
+      ),
+    ).not.toBeNull();
+    expect(
+      container.querySelector(`a[href="/centres/${CENTRE_ID}"]`),
+    ).not.toBeNull();
+    expect(container.querySelectorAll('a[href^="/no-access"]')).toHaveLength(0);
   });
 
   it("shows cycle-count trace code and reason, linking only for inventory roles (MDA-247)", async () => {
