@@ -2696,3 +2696,14 @@ RM-060 ("CEN-FN-05 missing fields/history", workbook row 529, P2) was re-traced.
 - **Remaining (decision-gated):** `d-rm-060`/`d-rm-056` actor/source fields and dedicated history endpoint; browser/e2e verification.
 - **Tracker:** RM-060 row 529 remains `Partly fixed`, batch `Batch 158`, commit blank preserved; Batch 70 note retained and Batch 158 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-060 changed.
 - **Next:** frozen ledger task 72, RM-061 (Batch 159).
+
+## Batch 159 - G08 CEN-FN-06/07/08 centre filter/history verification (RM-061)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 3349c28).**
+
+RM-061 ("CEN-FN-06/07/08", workbook row 530, P2) was re-traced. Batch 70+ delivery remains live: centres directory status filter active/inactive/merged/all with backend status support/counts, IST formatting via explicit Asia/Kolkata `formatDateTime`, role-aware scope note (Batch 154), and centre detail pending request diff/change-request history/audit link. Remaining: role-specific inactive/merged visibility policy in existing `d-rm-054` (Product/Security) and authenticated browser/E2E verification via `d-mda-325`/`d-mda-179`; no duplicate decision.
+
+- **Validation this session:** same-session targeted centre suites -> **3 files, 25 passed** / **4 files, 30 passed**; same-session full dashboard **856 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision/environment):** existing `d-rm-054` inactive/merged visibility policy and `d-mda-325` browser/E2E verification.
+- **Tracker:** RM-061 row 530 remains `Partly fixed`, batch `Batch 159`, commit blank preserved; Batch 70 note retained and Batch 159 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-061 changed.
+- **Next:** frozen ledger task 73, RM-062 (Batch 160).
