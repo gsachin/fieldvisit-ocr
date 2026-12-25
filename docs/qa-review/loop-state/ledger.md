@@ -65,7 +65,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 42 | MDA-246 | 390 | B-15 performance | PARTLY | 129 | none | 1 |
 | 43 | MDA-261 | 405 | Role: System Admin centres | PARTLY | 130 | none | 1 |
 | 44 | MDA-278 | 422 | Page state: summary, cap, timezone | PARTLY | 131 | none | 1 |
-| 45 | MDA-282 | 426 | Navigation aids | pending | 132 | | 0 |
+| 45 | MDA-282 | 426 | Navigation aids | PARTLY | 132 | 15fb1ef | 1 |
 | 46 | MDA-283 | 427 | Gap: 4 of 11 filters | pending | 133 | | 0 |
 | 47 | MDA-288 | 432 | Gap: no dashboard report tests | pending | 134 | | 0 |
 | 48 | MDA-290 | 434 | DB-29 partial | pending | 135 | | 0 |

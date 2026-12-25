@@ -2399,3 +2399,14 @@ MDA-278 ("Page state: summary, cap, timezone", workbook row 422, P2) was re-trac
 - **Remaining (decision-gated):** `d-mda-278` combined summary format/header meta and cap-hit warning UX; linked `d-iu-057`/`d-iu-129` timezone wording; no policy invented.
 - **Tracker:** MDA-278 row 422 remains `Partly fixed`, batch `Batch 131`, commit blank preserved; Batch 68 note retained and Batch 131 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-278 changed.
 - **Next:** frozen ledger task 45, MDA-282 (Batch 132).
+
+## Batch 132 - G13 reports navigation/totals and export-only note (MDA-282)
+
+**Outcome: PARTLY; code commit 15fb1ef (`fix(qa): MDA-282 document report export-only columns (batch 132)`).**
+
+MDA-282 ("Navigation aids", workbook row 426, P2) was re-traced. Previous/Next cursor-trail paging with page summary, per-tab totals strips (`Totals by status`, `Quantity totals by unit`), scope labels/statement, date-basis/UTC/IST labels and table captions are live. This batch fixed the export-column transparency gap: the export hint now states `Export includes additional columns not shown on screen: Approval state, Completed at.` for Visits and `Export includes an additional column not shown on screen: Approved at.` for Materials, matching `VISIT_CSV_COLUMNS`/`MATERIAL_CSV_COLUMNS`. Test-first assertions were added for both tabs. Remaining: page-size selector/sort (`d-iu-126`), explicit one-line per-tab orientation wording/placement, optional screen columns, browser/e2e.
+
+- **Validation this session:** test-first `ReportsPage.test.ts` failed 2 before implementation; after fix `npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts` -> **3 files, 39 passed**; full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); `npm run typecheck`, `npm run lint`, `npm run build` pass; backend unchanged (full backend baseline **632 passed, 3 skipped**). Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-282` (orientation line, optional screen columns) linked to `d-iu-126` (page-size/sort) and `d-mda-278` (combined summary/cap warning); no policy invented.
+- **Tracker:** MDA-282 row 426 remains `Partly fixed`, batch `Batch 132`, commit `15fb1ef`, Batch 68 note retained and Batch 132 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-282 changed.
+- **Next:** frozen ledger task 46, MDA-283 (Batch 133).
