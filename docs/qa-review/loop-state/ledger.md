@@ -85,7 +85,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 62 | RM-025 | 494 | Register row facts and a11y | PARTLY | 149 | none | 1 |
 | 63 | RM-030 | 499 | Commercial mobile/a11y | PARTLY | 150 | none | 1 |
 | 64 | RM-031 | 500 | Structure: header | PARTLY | 151 | none | 1 |
-| 65 | RM-046 | 515 | COM-FN-07 rules/delegations UI | pending | 152 | | 0 |
+| 65 | RM-046 | 515 | COM-FN-07 rules/delegations UI | DECISION | 152 | none | 1 |
 | 66 | RM-050 | 519 | COM-FN-11 tests/docs | pending | 153 | | 0 |
 | 67 | RM-051 | 520 | Centres page self-communicating (RM) | pending | 154 | | 0 |
 | 68 | RM-053 | 522 | Centre search weaknesses | pending | 155 | | 0 |

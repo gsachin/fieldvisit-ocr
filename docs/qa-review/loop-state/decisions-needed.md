@@ -515,3 +515,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep role=alert banners without forced focus, current form markup, link-based downloads (truth-safe); (B) implement focused error banners and fieldset/legend after markup review with tests; (C) broader commercial a11y redesign.
 - **Recommendation:** implement B for error focus/fieldset if AT testing confirms need, preserving accessible names/pending states; verify with authenticated browser/screen reader.
 - **Evidence:** `docs/qa-review/loop-state/task-63-RM-030.md`; targeted commercial a11y suites 4 files 19 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-046 (shared with d-rm-047/DEC-01 and d-mda-133) — Approval rules/delegations/chain role decision before UI
+
+- **Status:** OPEN — RM-046 parked `Decision needed — parked` after Batch 152. Backend approval rules/delegations/chain APIs exist and pass tests; rule admin gate `require_approval_admin = MASTER_DATA_ROLES` conflicts with BRD v1.0 matrix (Quote rules Configuration = Finance; Master data config = model/centre only); no dashboard rules/delegations admin UI.
+- **Owner:** PO/Security with G12 commercial lead; record decider/date; coordinate `d-rm-047`/DEC-01 and `d-mda-133`.
+- **Question:** Decide roles that may view/manage approval rules and delegations, view approval chains, and whether to add finance/commercial role(s) to RoleCode/seed/matrix (Option A vs B in `d-rm-047`). Define backend gate changes, audit, UI pages/navigation, role tests and whether RM can view rules/chains; then implement UI and tests (RM-046 acceptance `Role decision then UI`).
+- **Options:** (A) keep `MASTER_DATA_ROLES` gate and document exception to BRD Finance matrix (not recommended without security acceptance); (B) add finance/commercial role or explicit role allow-list matching BRD and build rules/delegations/chain views; (C) broader commercial role model redesign.
+- **Recommendation:** resolve DEC-01 role model first; do not build rules/delegations UI against undecided gate; then implement API/UI/tests and verify browser.
+- **Evidence:** `docs/qa-review/loop-state/task-65-RM-046.md`; backend commercial/approval tests and dashboard commercial suites passing; no code change.

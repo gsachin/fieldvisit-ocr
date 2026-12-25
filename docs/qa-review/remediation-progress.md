@@ -2619,3 +2619,14 @@ RM-031 ("Structure: header", workbook row 500, P2) was re-traced. Shared `Commer
 - **Remaining (decision-gated):** existing `d-rm-022` covers RM-031 consolidated header/scope/updated/Refresh; browser/e2e verification.
 - **Tracker:** RM-031 row 500 remains `Partly fixed`, batch `Batch 151`, commit blank preserved; Batch 69 note retained and Batch 151 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-031 changed.
 - **Next:** frozen ledger task 65, RM-046 (Batch 152).
+
+## Batch 152 - G12 RM-046 rules/delegations UI decision park
+
+**Outcome: DECISION; parked as `Decision needed — parked`, no code change (HEAD 98c3170).**
+
+RM-046 ("COM-FN-07 rules/delegations UI", workbook row 515, P2) was re-traced. Backend CRUD for approval rules/delegations/chains and approval inbox decisions exists and passes tests; dashboard has no rules/delegations admin UI and approvals cards show current step only. The action is gated on DEC-01/role policy: current `require_approval_admin = MASTER_DATA_ROLES` conflicts with BRD v1.0 Finance Quote rules Configuration, and no finance role exists; building UI now would freeze undecided role/security semantics. Parked with cross-reference `d-rm-046` linking existing `d-rm-047`/DEC-01 and `d-mda-133`; no policy endorsed.
+
+- **Validation this session:** no code change; same-session backend commercial/approval suites and dashboard commercial suites passed (full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped). Not run: rules/delegations UI tests (no UI), browser/e2e, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-rm-046` role decision before UI; coordinate `d-rm-047`/`d-mda-133`.
+- **Tracker:** RM-046 row 515 status changed `Open — P2 backlog` -> `Decision needed — parked`, batch `Batch 152`, commit blank preserved; prior note retained and Batch 152 decision note appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-046 changed.
+- **Next:** frozen ledger task 66, RM-050 (Batch 153).
