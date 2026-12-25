@@ -2663,3 +2663,14 @@ RM-053 ("Centre search weaknesses", workbook row 522, P2) was re-traced. Batch 7
 - **Remaining (decision-gated):** `d-rm-053` broader q scope; browser/e2e verification.
 - **Tracker:** RM-053 row 522 remains `Partly fixed`, batch `Batch 155`, commit blank preserved; Batch 70 note retained and Batch 155 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-053 changed.
 - **Next:** frozen ledger task 69, RM-055 (Batch 156).
+
+## Batch 156 - G08 centre mobile/a11y verification (RM-055)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD eca06f5).**
+
+RM-055 ("Centre mobile and a11y", workbook row 524, P2) was re-traced. Live: centres semantic table with column headers/data-label cells, narrow-layout responsive CSS/tests (`CentresNarrowLayout` 2), and shared mobile `.nav` flex-wrap CSS; centres page role/disclosure fix from Batch 154 also tested. Remaining authenticated 390/768/1440px scrollWidth/axe/keyboard verification is blocked on accounts/browser/AT (`d-mda-325`/`d-mda-179`); no new decision.
+
+- **Validation this session:** same-session targeted centres tests -> **2 files, 12 passed** and **2 files, 9 passed**; same-session full dashboard **856 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); full backend **632 passed, 3 skipped**. Not run: authenticated browser 390/768/1440px scrollWidth/axe/keyboard, PostgreSQL runtime, Android device.
+- **Remaining (blocked on accounts/browser/AT):** shared `d-mda-325`/`d-mda-179` viewport/a11y verification.
+- **Tracker:** RM-055 row 524 remains `Partly fixed`, batch `Batch 156`, commit blank preserved; Batch 70 note retained and Batch 156 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-055 changed.
+- **Next:** frozen ledger task 70, RM-056 (Batch 157).

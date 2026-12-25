@@ -89,7 +89,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 66 | RM-050 | 519 | COM-FN-11 tests/docs | PARTLY | 153 | none | 1 |
 | 67 | RM-051 | 520 | Centres page self-communicating (RM) | PARTLY | 154 | 139743a | 1 |
 | 68 | RM-053 | 522 | Centre search weaknesses | PARTLY | 155 | none | 1 |
-| 69 | RM-055 | 524 | Centre mobile and a11y | pending | 156 | | 0 |
+| 69 | RM-055 | 524 | Centre mobile and a11y | PARTLY | 156 | none | 1 |
 | 70 | RM-056 | 525 | Centre detail completeness | pending | 157 | | 0 |
 | 71 | RM-060 | 529 | CEN-FN-05 missing fields/history | pending | 158 | | 0 |
 | 72 | RM-061 | 530 | CEN-FN-06/07/08 | pending | 159 | | 0 |
