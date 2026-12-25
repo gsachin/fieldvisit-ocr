@@ -488,3 +488,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current nav/count/pager/scope-panel behavior and document accepted scope wording (truth-safe); (B) implement chosen extra header facts/role-scope text/Refresh/sidebar badge with component tests; (C) broader commercial shell redesign.
 - **Recommendation:** decide wording/placement before adding copy; avoid duplicating scope definitions between finance export and register; verify 390/768/1440 with authenticated browser.
 - **Evidence:** `docs/qa-review/loop-state/task-60-RM-022.md`; targeted commercial shell suites 4 files 25 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-024 — Commercial role-scope empty state and approval-rules copy/link
+
+- **Status:** OPEN - RM-024 remains `Partly fixed` after Batch 148. Register filtered no-results/Clear filters vs truthful read-only no-quotations copy and approvals chain explanation are live/tested; third role-scope-specific empty state and approval-rules mention/link undecided.
+- **Owner:** PO/UX with G12 commercial lead; record decider/date; coordinate `d-rm-022` (scope wording), `d-mda-133`/MDA-118/`d-rm-047` (rules UI/role policy).
+- **Questions:** (1) Should register show a third empty-state explanation distinguishing no records in your role scope vs no records at all, and if so how determined (scope metadata/counts?) and exact wording per role? (2) Should approval inbox empty copy state steps depend on configured approval rules and link to rules/delegations once UI exists (currently no rules UI)? (3) Confirm origin/read-only copy wording for commercial/field workflow.
+- **Options:** (A) keep current filtered/no-record copy and chain explanation (truth-safe); (B) add role-scope empty state and rules mention/link after scope/rules decisions with tests; (C) broader commercial empty-state rewrite.
+- **Recommendation:** coordinate scope wording with `d-rm-022` and rules UI decision MDA-118; avoid dead links; verify browser when available.
+- **Evidence:** `docs/qa-review/loop-state/task-61-RM-024.md`; targeted commercial suites 4 files 25 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.

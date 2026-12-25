@@ -81,7 +81,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 58 | RM-006 | 475 | Queue responsive and a11y | PARTLY | 145 | none | 1 |
 | 59 | RM-014 | 483 | Queue test coverage | PARTLY | 146 | 57d7ac9 | 1 |
 | 60 | RM-022 | 491 | Commercial shell and scope | PARTLY | 147 | none | 1 |
-| 61 | RM-024 | 493 | Honest empty states | pending | 148 | | 0 |
+| 61 | RM-024 | 493 | Honest empty states | PARTLY | 148 | none | 1 |
 | 62 | RM-025 | 494 | Register row facts and a11y | pending | 149 | | 0 |
 | 63 | RM-030 | 499 | Commercial mobile/a11y | pending | 150 | | 0 |
 | 64 | RM-031 | 500 | Structure: header | pending | 151 | | 0 |
