@@ -2509,3 +2509,14 @@ MDA-317 ("NAV-UX-10 action clarity", workbook row 461, P2) was re-traced. Live: 
 - **Remaining (decision-gated):** `d-mda-317` explicit row CTA/aria-label design; browser/e2e verification.
 - **Tracker:** MDA-317 row 461 remains `Partly fixed`, batch `Batch 141`, commit blank preserved; Batch 73 note retained and Batch 141 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-317 changed.
 - **Next:** frozen ledger task 55, MDA-321 (Batch 142).
+
+## Batch 142 - G01 overview/badges/queue landing verification (MDA-321)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD fc18a32).**
+
+MDA-321 ("Rec 4: overview and badges", workbook row 465, P2) was re-traced. Live: explicit `ROLE_HOME`/`ROLE_HOME_PRIORITY` map and permitted home routing plus brand home link (`domain/access.ts`); layout best-effort parallel badge fetches for inventory pending, queue pending approvals, equipment review pending and unread notifications rendered with accessible labels (`layout.tsx`, `NavLinks.tsx`); queue pending oldest-first default with Oldest/Newest selector, kind filter, search (centre/request/requester), chips/counts, per-row relative age + >48h cue + UTC tooltip; DecisionForm confirmations/outcome copy live. Remaining product decision already covered by parking `d-mda-311`: dedicated per-role overview/landing page vs ROLE_HOME map acceptance and optional header oldest-age summary (current header shows count + `pending approvals` label; per-row age cue is present). No duplicate decision entry created.
+
+- **Validation this session:** dashboard `npx vitest run components/NavLinks.test.ts domain/access.test.ts components/QueuePages.test.ts` -> **3 files, 57 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px keyboard/visual checks, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** existing `d-mda-311` covers MDA-321 overview/header-age policy; browser/e2e verification.
+- **Tracker:** MDA-321 row 465 remains `Partly fixed`, batch `Batch 142`, commit blank preserved; Batch 73 note retained and Batch 142 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-321 changed.
+- **Next:** frozen ledger task 56, MDA-324 (Batch 143).
