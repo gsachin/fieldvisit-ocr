@@ -2586,3 +2586,14 @@ RM-024 ("Honest empty states", workbook row 493, P2) was re-traced. Batch 69 del
 - **Remaining (decision-gated):** `d-rm-024` role-scope empty state/rules mention/link; browser/e2e verification.
 - **Tracker:** RM-024 row 493 remains `Partly fixed`, batch `Batch 148`, commit blank preserved; Batch 69 note retained and Batch 148 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-024 changed.
 - **Next:** frozen ledger task 62, RM-025 (Batch 149).
+
+## Batch 149 - G12 register row facts/a11y verification (RM-025)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 7f4ad6a).**
+
+RM-025 ("Register row facts and a11y", workbook row 494, P2) was re-traced. Batch 69+ delivery remains live: register rows show identifiers/unnumbered-pending labels, version badge, PDF/status pills, issued/created age, validity/expiry, CRM ID, PO number/status/value, mismatch direction wording, labelled conversion/PO statuses; ARIA `role=table`/row/columnheader/cell semantics; distinct StatusPill tones for issued/accepted/expired. Remaining: engineer name absent because backend register item payload/schema/dashboard type expose `engineer_id` only (quotation detail returns engineer_name); authenticated browser layout/width checks unavailable. Recorded in `d-rm-025`.
+
+- **Validation this session:** same-session targeted `npx vitest run components/CommercialRegisterPage.test.ts components/CommercialApprovalInboxPage.test.ts components/CommercialFinanceExportPage.test.ts lib/commercial-register.test.ts` -> **4 files, 25 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/E2E 390/768/861-1080/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision/API):** `d-rm-025` additive engineer_name contract/UI decision; browser layout verification.
+- **Tracker:** RM-025 row 494 remains `Partly fixed`, batch `Batch 149`, commit blank preserved; Batch 69 note retained and Batch 149 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-025 changed.
+- **Next:** frozen ledger task 63, RM-030 (Batch 150).

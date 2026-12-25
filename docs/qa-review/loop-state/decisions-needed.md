@@ -497,3 +497,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current filtered/no-record copy and chain explanation (truth-safe); (B) add role-scope empty state and rules mention/link after scope/rules decisions with tests; (C) broader commercial empty-state rewrite.
 - **Recommendation:** coordinate scope wording with `d-rm-022` and rules UI decision MDA-118; avoid dead links; verify browser when available.
 - **Evidence:** `docs/qa-review/loop-state/task-61-RM-024.md`; targeted commercial suites 4 files 25 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-025 — Commercial register engineer_name additive payload and browser layout verification
+
+- **Status:** OPEN - RM-025 remains `Partly fixed` after Batch 149. Register row facts/status labels/pill tones/ARIA table semantics verified/tested. Engineer name absent because register item payload/type exposes engineer_id only; browser widths not verified.
+- **Owner:** PO/Backend/API with G12 commercial lead; record decider/date.
+- **Question:** Approve additive `engineer_name` on `GET /v1/commercial/register` items (resolved via batched user lookup like quotation detail), dashboard type + row rendering/tests, OpenAPI/registry/route-matrix/doc-count refresh? Or document that engineer appears only on quotation detail/PDF?
+- **Options:** (A) keep register showing engineer_id internally/not displayed, engineer name on detail only (current); (B) add additive engineer_name backend+UI with tests/OpenAPI refresh; (C) broader register row redesign.
+- **Recommendation:** choose B if ops need engineer at register glance; scope contract refresh accordingly; verify 390/768/861-1080/1440 layouts in authenticated browser.
+- **Evidence:** `docs/qa-review/loop-state/task-62-RM-025.md`; targeted commercial suites 4 files 25 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
