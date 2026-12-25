@@ -519,7 +519,10 @@ export function ReportFilters({
           <code>X-Export-Scope-Label</code> headers; the JSON download also
           includes <code>row_count</code>, <code>row_cap</code>,{" "}
           <code>truncated</code> and <code>scope</code>. When truncated, narrow
-          the filters.
+          the filters.{" "}
+          {tab === "visits"
+            ? "Export includes additional columns not shown on screen: Approval state, Completed at."
+            : "Export includes an additional column not shown on screen: Approved at."}
         </p>
       </div>
     </div>

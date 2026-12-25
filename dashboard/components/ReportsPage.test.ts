@@ -275,6 +275,9 @@ describe("Reports page G13", () => {
     expect(pageText).toContain("X-Export-Truncated");
     expect(pageText).toContain("Export all rows matching filters (max 10,000)");
     expect(pageText).toContain("narrow the filters");
+    expect(pageText).toContain(
+      "Export includes additional columns not shown on screen: Approval state, Completed at.",
+    );
 
     const table = container.querySelector<HTMLTableElement>("table.report-table");
     expect(table).not.toBeNull();
@@ -424,6 +427,9 @@ describe("Reports page G13", () => {
     expect(pageText).not.toContain("3.5");
     expect(pageText).toContain(
       "quantities are grouped by unit and never added across units",
+    );
+    expect(pageText).toContain(
+      "Export includes an additional column not shown on screen: Approved at.",
     );
     const ticketLinks = Array.from(
       container.querySelectorAll<HTMLAnchorElement>('a[href^="/tickets/"]'),
