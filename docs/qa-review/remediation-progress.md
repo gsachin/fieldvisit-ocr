@@ -2608,3 +2608,14 @@ RM-030 ("Commercial mobile/a11y", workbook row 499, P2) was re-traced. Live: res
 - **Remaining (decision/environment):** `d-rm-030` error-banner focus/fieldset/AT/viewport verification.
 - **Tracker:** RM-030 row 499 remains `Partly fixed`, batch `Batch 150`, commit blank preserved; Batch 69 note retained and Batch 150 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-030 changed.
 - **Next:** frozen ledger task 64, RM-031 (Batch 151).
+
+## Batch 151 - G12 commercial header structure verification (RM-031)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD d6ff097).**
+
+RM-031 ("Structure: header", workbook row 500, P2) was re-traced. Shared `CommercialNav` tabs/active state/inbox count, register read-only pill/quotations-in-scope/filter-aware pager range, approvals actionable count, and finance export rows/date range/Audience scope panel are live; component suites pass. Remaining consolidated `CommercialHeader` with per-route role-scope line, `Showing x–y of z`, Updated IST and Refresh across all routes is the existing `d-rm-022` decision (no duplicate entry); browser/E2E unavailable.
+
+- **Validation this session:** same-session targeted commercial suites -> **4 files, 19 passed** / **4 files, 25 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** existing `d-rm-022` covers RM-031 consolidated header/scope/updated/Refresh; browser/e2e verification.
+- **Tracker:** RM-031 row 500 remains `Partly fixed`, batch `Batch 151`, commit blank preserved; Batch 69 note retained and Batch 151 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-031 changed.
+- **Next:** frozen ledger task 65, RM-046 (Batch 152).
