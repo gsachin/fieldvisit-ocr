@@ -2410,3 +2410,14 @@ MDA-282 ("Navigation aids", workbook row 426, P2) was re-traced. Previous/Next c
 - **Remaining (decision-gated):** `d-mda-282` (orientation line, optional screen columns) linked to `d-iu-126` (page-size/sort) and `d-mda-278` (combined summary/cap warning); no policy invented.
 - **Tracker:** MDA-282 row 426 remains `Partly fixed`, batch `Batch 132`, commit `15fb1ef`, Batch 68 note retained and Batch 132 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-282 changed.
 - **Next:** frozen ledger task 46, MDA-283 (Batch 133).
+
+## Batch 133 - G13 report filters reachability decision verification (MDA-283)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 0b44619).**
+
+MDA-283 ("Gap: 4 of 11 filters", workbook row 427, P2) was re-traced. All currently backend-supported tab filters are exposed (visits 9: dates, district, centre, engineer, model, service type, status, approval_state; materials 7: dates, centre, engineer, material, transaction_type, status) via picker inputs/datalists/selects with validation, chips and screen/export parity. District is a controlled centre-list select with canonical validation rather than unqualified free text; backend visits district match remains exact casefold equality. Remaining product decisions: district contains-match vs exact list/autocomplete and Materials district/location filters (backend materials has no district/location params) are captured in existing `d-iu-129 / MDA-283` entry (Batch 118); no duplicate decision entry.
+
+- **Validation this session:** same-session targeted dashboard `npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts` -> **3 files, 39 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-iu-129 / MDA-283` district contains vs exact list and materials district/location filters; no policy invented.
+- **Tracker:** MDA-283 row 427 remains `Partly fixed`, batch `Batch 133`, commit blank preserved; Batch 68 note retained and Batch 133 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-283 changed.
+- **Next:** frozen ledger task 47, MDA-288 (Batch 134).
