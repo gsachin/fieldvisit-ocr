@@ -293,3 +293,16 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) execute protocol as documented once accounts/devices supplied; (B) revise budgets/scripts/product criteria before execution; (C) automated checks only (rejected for closing MDA-148 because C1-C3 require recorded manual/usability results).
 - **Recommendation:** schedule QA usability sessions with the documented protocol and prerequisites; keep Partly fixed until results are recorded. No manual result is fabricated here.
 - **Evidence:** `docs/qa-review/loop-state/task-37-MDA-148.md`; `docs/qa-review/materials-usability-verification.md` (Batch 124 re-verification); targeted dashboard 8 files 150 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-174 — Receipt cost column/export, void/override policy, bulk receipt import and receipt reporting refs
+
+- **Status:** OPEN - MDA-174 remains `Partly fixed` after Batch 125. system_admin RECEIPT_ROLES/COST_ROLES posting+cost entry/detail and shared receipt usability/accessibility fixes are live and tested. Remaining product/feature scopes are undecided.
+- **Owner:** PO/Security with G05 receipts/inventory lead; coordinate parked `MDA-172`, `d-iu-057` (receipt timezone boundary), `d-iu-058/d-iu-060` (GRN line policy).
+- **Questions to decide:**
+  1. Cost column and CSV export: should the receipts list show received cost/valuation for COST_ROLES (system_admin/master_data_admin?), and should receipts have a CSV/JSON export with cost/valuation columns? Define visible fields, masking, headers/audit/truncation, export proxy allow-list and screen/export parity. Confirm reports material rows' receipt references/cost policy with parked `MDA-172`.
+  2. Void/override/correction: receipts are immutable direct-posted approved transactions; correction today is an adjustment movement by a different approver. Decide whether to add a receipt reversal/void workflow (reason, audit, stock effect, separation of duties/self-approval, whether system_admin can override) or document adjustment-only policy as final.
+  3. Bulk receipt import: import datasets currently `materials` and `opening_stock` only. Decide whether bulk receipt import is needed; if yes define template columns (supplier/GRN/invoice/line/material/location/qty/serials/cost/date), validation/duplicate/idempotency semantics, error reporting, permissions and limits.
+  4. Timezone day policy: confirm UTC calendar-day boundaries with IST display for receipt date filters (`d-iu-057`).
+- **Options:** (A) keep current capabilities (cost on entry/detail for COST_ROLES, adjustment-only correction, no receipt export/import) and document limitations; (B) implement selected cost/export/void/import items after contract/policy decisions with API/component tests; (C) broader receipts console redesign.
+- **Recommendation:** decide each scope explicitly; any cost/export/reversal/import change needs field-level role/masking, audit and stock-integrity review plus tests. Keep current immutable receipt behaviour until policy decided.
+- **Evidence:** `docs/qa-review/loop-state/task-38-MDA-174.md`; targeted dashboard 11 files 70 passed; backend receipt tests 11 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.

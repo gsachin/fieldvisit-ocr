@@ -2322,3 +2322,14 @@ MDA-148 ("Usability not verified (static review)", workbook row 292, P2) was re-
 - **Remaining (blocked on QA accounts/data/devices):** manual protocol execution recorded in `d-mda-148`; automated coverage PASS.
 - **Tracker:** MDA-148 row 292 remains `Partly fixed`, batch `Batch 124`, commit blank preserved; Batch 53 note retained and Batch 124 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-148 changed.
 - **Next:** frozen ledger task 38, MDA-174 (Batch 125).
+
+## Batch 125 - G05 system_admin receipts role summary verification (MDA-174)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD fc4920b).**
+
+MDA-174 ("Role summary: system_admin receipts", workbook row 318, P2) was re-traced. system_admin capability is live: RECEIPT_ROLES + COST_ROLES allow posting receipts with received cost, cost is shown on detail/entry (list intentionally has no cost column), and non-cost roles cannot submit cost. Shared receipt defects are fixed across Batches 3/30/31/40/66/67/68/72/106/107: dedicated grids/labels, >200 material lookup, preview location, draft preservation, keyboard/44px targets, supplier/GRN/invoice/material-code search, date validation/labels, forward paging/total, jargon/trusted errors/empty states, correction prefill, form sections/steps. Remaining are product/feature decisions: receipts cost column/CSV export/cost in reports, void/override correction policy (receipts immutable; adjustment only), bulk receipt import (datasets materials/opening_stock only), reports receipt refs (parked MDA-172), timezone boundary confirmation (`d-iu-057`).
+
+- **Validation this session:** dashboard receipt suites `npx vitest run` 11 files -> **11 files, 70 passed**; backend `pytest tests/test_mw18_supplier_receipts.py tests/test_g05_receipts_list_filters.py tests/test_g05_receipts_date_boundary.py -q` -> **11 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, scanner/keyboard, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-174` with parked `MDA-172` (reports receipt refs) and `d-iu-057` (timezone confirmation) — cost/export, void/override, bulk import; no policy invented.
+- **Tracker:** MDA-174 row 318 remains `Partly fixed`, batch `Batch 125`, commit blank preserved; Batch 74 note retained and Batch 125 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-174 changed.
+- **Next:** frozen ledger task 39, MDA-179 (Batch 126).
