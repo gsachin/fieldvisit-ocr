@@ -49,7 +49,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 26 | IU-082 | 83 | Three distinct empty states | PARTLY | 113 | none | 1 |
 | 27 | IU-085 | 86 | Cancelled view accessibility | PARTLY | 114 | none | 1 |
 | 28 | IU-086 | 87 | Narrow filtering capability | PARTLY | 115 | none | 1 |
-| 29 | IU-121 | 122 | Reports first screen for Inventory User | pending | 116 | | 0 |
+| 29 | IU-121 | 122 | Reports first screen for Inventory User | PARTLY | 116 | none | 1 |
 | 30 | IU-126 | 127 | Report drill-down, paging, a11y | pending | 117 | | 0 |
 | 31 | IU-129 | 130 | Unreachable backend filters | pending | 118 | | 0 |
 | 32 | IU-131 | 132 | Role-aware drill-down | pending | 119 | | 0 |

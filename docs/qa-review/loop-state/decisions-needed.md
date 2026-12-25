@@ -212,3 +212,16 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) document current state (aria-live aside announces count; no forced focus) until accessibility design decision (current truth-safe state); (B) implement submit-only focus to results heading/summary with client helper + component tests and browser/AT verification; (C) focus on initial filtered loads (rejected - disruptive for deep links/refresh without design).
 - **Recommendation:** keep aria-live announcements now; if forced focus is required, choose B with explicit submit-only semantics, a keyboard-focusable results heading (`tabIndex=-1`), no focus steal on direct deep links, and verify with authenticated NVDA/VoiceOver at 390/768/1440px. Resolve counts via `d-iu-019`.
 - **Evidence:** `docs/qa-review/loop-state/task-27-IU-085.md`; targeted `TransfersPages.test.ts` 13 passed; full dashboard 850 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-iu-121 / MDA-284 — Inventory User Reports default tab and switch count
+
+- **Status:** OPEN - IU-121 remains `Partly fixed` after Batch 116; default-tab and Open Materials (N rows) count/button remain product/UX decisions under open `MDA-284`. Delivered/tested: per-tab scope labels (`Visits scope: ...` / `Materials scope: ...`), role-aware scope note and inventory-only empty explanation with `View material transactions` switch preserving valid filters.
+- **Owner:** PO/UX with G13 reports lead; record decider and date.
+- **Questions to decide:**
+  1. `/reports` without `tab`: should pure `inventory_user` default to Materials (role-based), remember the last selected tab (cookie/localStorage/ui preference), or keep Visits default with the current explanation/switch? Define behavior for dual roles (e.g., inventory_user + reporting_manager) and export/direct links.
+  2. If remembered tab is chosen, define persistence scope/expiry/privacy and fallback when invalid.
+  3. Switch/empty action wording: keep `View material transactions` or use `Open Materials (N rows)`; if a count is shown, decide what N represents (all material rows? same date range? same non-tab filters?), whether an extra API request on visits empty is acceptable, and unavailable/loading behavior.
+  4. Confirm workbook labels (`All stock movements` vs `Your own visits only`) vs live API-derived labels (`All material transactions` / `Your records`) and whether to align wording.
+- **Options:** (A) keep current Visits default + explanation/switch wording, no extra request (current truth-safe state); (B) implement role-based Materials default or remembered tab per decision plus switch copy/count semantics; (C) broader reports first-screen redesign.
+- **Recommendation:** choose A unless product explicitly wants a changed default; if B, implement default-tab/remembered behavior and switch label/count with component tests, and verify pure inventory_user + dual roles in authenticated browser at 390/768/1440px. Do not guess persistence/storage or extra-fetch policy.
+- **Evidence:** `docs/qa-review/loop-state/task-29-IU-121.md`; targeted dashboard 2 files 31 passed; backend report scope tests 7 passed; full dashboard 850 passed/1 pre-existing; full backend 632 passed/3 skipped.

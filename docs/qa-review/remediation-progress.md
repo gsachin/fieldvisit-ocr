@@ -2223,3 +2223,14 @@ IU-086 ("Narrow filtering capability", workbook row 87, P2, shared root with IU-
 - **Remaining (decision-gated):** shared `d-iu-019` + cross-ref `d-iu-081` — date/code/reason/actor filters, sort, total/per-status counts, Previous/First/page-size controls; no new decision entry and no policy invented.
 - **Tracker:** IU-086 row 87 remains `Partly fixed`, batch `Batch 115`, commit blank preserved; Batch 62 note retained and Batch 115 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-086 changed.
 - **Next:** frozen ledger task 29, IU-121 (Batch 116).
+
+## Batch 116 - G13 inventory_user reports first screen verification (IU-121)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD d2ac3c4).**
+
+IU-121 ("Reports first screen for Inventory User", workbook row 122, P2) was re-traced. Batch 68 + MDA-284 delivery remains live: `/reports` shows per-tab effective scope labels from API metadata/role fallback (`Visits scope: Your records.` / `Materials scope: All material transactions.`), a role-aware scope note, and inventory-only empty states with explanation (`Inventory User visits reports show only tickets you recorded yourself...`) and a `View material transactions` switch preserving valid filters (`reports/page.tsx:133-136,173-175,191-198,327-426`). No-record, date-only and filtered empty states are distinct. The tab still defaults to Visits unless `tab=materials`; default-to-Materials/remembered-last-tab and the `Open Materials (N rows)` count/button wording remain under the open `MDA-284` product decision.
+
+- **Validation this session:** dashboard `npx vitest run components/ReportsPage.test.ts lib/reports.test.ts` -> **2 files, 31 passed**; backend `pytest tests/test_reports.py tests/test_mda284_report_scope_metadata.py -q` -> **7 passed**; same-session full dashboard **850 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated role e2e/browser 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-iu-121` / open `MDA-284` — inventory_user default tab or remembered last tab, dual-role behavior, switch copy and optional N-row count/extra-fetch semantics; no policy invented.
+- **Tracker:** IU-121 row 122 remains `Partly fixed`, batch `Batch 116`, commit blank preserved; Batch 68 note retained and Batch 116 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-121 changed.
+- **Next:** frozen ledger task 30, IU-126 (Batch 117).
