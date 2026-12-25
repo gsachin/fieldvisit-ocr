@@ -442,3 +442,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current header links pending shell nav grouping (truth-safe); (B) consolidate into concise actions + shared inventory tabs/secondary nav after design; (C) broader nav reorg per MDA-309/MDA-310.
 - **Recommendation:** align with planned nav grouping decisions rather than ad-hoc removal; implement after design with component/visual checks.
 - **Evidence:** `docs/qa-review/loop-state/task-53-MDA-316.md`; code commit `b788d81`; metadata test 2 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-317 — Queue explicit row Review/Open CTA design
+
+- **Status:** OPEN - MDA-317 remains `Partly fixed` after Batch 141. Queue filters/search/order/counts and DecisionForm confirmation/outcome explanations are live/tested; row affordance remains an implicit clickable link with decorative chevron.
+- **Owner:** UX with G09 queue lead; record decider/date; coordinate `d-mda-106` (combined pending action) and `d-mda-088` (focus).
+- **Question:** Should each queue row render a visible `Review`/`Open` action label/button column (layout/mobile changes, nested interactive elements avoidance), an sr-only/aria-label enhancement on the existing row link, or keep the chevron/title convention? Define mobile 390px and keyboard presentation.
+- **Options:** (A) keep current clickable row link + chevron (truthful; accessible name includes title/facts); (B) add sr-only/aria-label `Review request for <centre>` on row link (low risk); (C) add visible Review CTA column/button with responsive layout after design; (D) broader queue row redesign.
+- **Recommendation:** choose B or C per design; if visible CTA, avoid nested links and verify 390/768/1440 keyboard; no undo workflow unless product approves (terminal decisions confirmed).
+- **Evidence:** `docs/qa-review/loop-state/task-54-MDA-317.md`; targeted QueuePages/DecisionForm 20 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.

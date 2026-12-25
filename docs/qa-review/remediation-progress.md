@@ -2498,3 +2498,14 @@ MDA-316 ("NAV-UX-09 duplicate headers", workbook row 460, P2) was re-traced. All
 - **Remaining (decision-gated):** `d-mda-316` inventory header action/tab consolidation and visual verification; no layout policy invented.
 - **Tracker:** MDA-316 row 460 remains `Partly fixed`, batch `Batch 140`, commit `b788d81`, Batch 73 note retained and Batch 140 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-316 changed.
 - **Next:** frozen ledger task 54, MDA-317 (Batch 141).
+
+## Batch 141 - G01 NAV-UX-10 queue action clarity verification (MDA-317)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 8b527b9).**
+
+MDA-317 ("NAV-UX-10 action clarity", workbook row 461, P2) was re-traced. Live: queue filters/search (kind, centre/request/requester), oldest/newest order, active chips, result counts/status tab counts; row facts/loop chips; DecisionForm per-action consequence copy and confirmation dialog before approve/return/reject/link/reject-duplicate, validation/note preservation/idempotency and outcome banner. Remaining: rows remain implicit clickable Link rows ending with aria-hidden chevron (no visible Review/Open label) — design decision `d-mda-317`; authenticated browser/e2e keyboard decision flow not run. No undo (terminal decisions; confirmation copy states finality).
+
+- **Validation this session:** dashboard `npx vitest run components/QueuePages.test.ts components/DecisionForm.test.ts` -> **2 files, 20 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px keyboard decision flow, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-317` explicit row CTA/aria-label design; browser/e2e verification.
+- **Tracker:** MDA-317 row 461 remains `Partly fixed`, batch `Batch 141`, commit blank preserved; Batch 73 note retained and Batch 141 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-317 changed.
+- **Next:** frozen ledger task 55, MDA-321 (Batch 142).
