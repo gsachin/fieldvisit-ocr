@@ -262,3 +262,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) prohibit parent-store links and keep current hint (less schema change); (B) allow single-level parent store with validation/UI selector/tests; (C) allow hierarchy with cycle checks/migration/tests.
 - **Recommendation:** product decision required; do not infer hierarchy from the hint. Keep current no-link UI until decided; any option chosen should update `LOCATION_LINK_HELP.stores`, tests and docs.
 - **Evidence:** `docs/qa-review/loop-state/task-33-MDA-012.md`; tracker MDA-009 `Decision needed — parked`; open-items G07; targeted dashboard 5 files 44 passed; backend 9 passed; full dashboard 852 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-106 — Combined "Approve & next pending" action vs current Next pending request flow
+
+- **Status:** OPEN - MDA-106 remains `Partly fixed` after Batch 122. Live: queue position/total, status-specific empty states/subtitles, focused outcome/error banners, and `Next pending request` link on pending detail (MDA-083 Batch 77).
+- **Owner:** PO/UX with G09 queue/approval leads; record decider and date.
+- **Question:** Is a literal single-click `Approve & next pending` submit action required, or is the current flow acceptable (decide Approve/Return/Reject -> focused outcome banner with Back to pending/Open request, plus `Next pending request` skip link on detail page preserving returnTo)? If a combined action is wanted, define whether it applies only to approve (and only when readiness not blocked), how reviewer note/duplicate acknowledgement are handled, how next pending is selected after commit (oldest-first, filters/status context, wrap or last-item behavior), returnTo/error recovery when no next exists, and API/component tests.
+- **Options:** (A) keep current decide-then-outcome + Next pending request link/skip (truth-safe); (B) implement literal Approve & next pending with defined semantics/tests; (C) broader queue keyboard shortcuts/batch mode.
+- **Recommendation:** keep A unless reviewers explicitly need one-click batch approval; if B, implement with explicit semantics and authenticated keyboard check at 390/768/1440px. Manual keyboard/e2e verification is unavailable in this environment regardless.
+- **Evidence:** `docs/qa-review/loop-state/task-35-MDA-106.md`; targeted QueuePages/DecisionForm 20 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.

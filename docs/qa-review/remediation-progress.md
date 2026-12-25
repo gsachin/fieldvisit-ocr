@@ -2289,3 +2289,14 @@ MDA-088 ("Queue accessibility", workbook row 232, P2) was re-traced. Batch 15 de
 - **Remaining:** authenticated keyboard/manual browser and e2e verification only; no product decision pending for MDA-088 (banner focus satisfies "banner or next row").
 - **Tracker:** MDA-088 row 232 remains `Partly fixed`, batch `Batch 121`, commit `060f00d`, Batch 15 note retained and Batch 121 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-088 changed.
 - **Next:** frozen ledger task 35, MDA-106 (Batch 122).
+
+## Batch 122 - G09 queue workflow polish verification (MDA-106)
+
+**Outcome: PARTLY; verification-only, no new code (HEAD 67d7900).**
+
+MDA-106 ("Queue workflow polish", workbook row 250, P2) was re-traced. Later fixes beyond Batch 15 are live: pending detail shows queue position/total (`Queue 3 of 12` / `3 of 12 pending`) plus `Next pending request` link preserving returnTo and last-item guidance (MDA-083 Batch 77); queue list has status-specific subtitles and empty copy/CTA for pending/approved/returned/rejected (Batch 15); outcome/error banners and DecisionForm error banner now receive focus (Batch 121 commit `060f00d`); QueuePages/DecisionForm component tests cover state, paging and focus. Literal combined `Approve & next pending` submit action is not present; current flow uses decide -> outcome banner / Next pending request skip link, pending product decision `d-mda-106`.
+
+- **Validation this session:** `npx vitest run components/QueuePages.test.ts components/DecisionForm.test.ts` -> **2 files, 20 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**; typecheck/lint/build passed for Batch 121 code. Not run: manual keyboard-only review at 390/768/1440px, Playwright e2e queue flow, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-106` combined Approve & next pending semantics vs current Next pending request flow; plus manual keyboard/e2e verification (environment limitation).
+- **Tracker:** MDA-106 row 250 remains `Partly fixed`, batch `Batch 122`, commit `57d7ac9` preserved; Batch 15 note retained and Batch 122 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-106 changed.
+- **Next:** frozen ledger task 36, MDA-133 (Batch 123).
