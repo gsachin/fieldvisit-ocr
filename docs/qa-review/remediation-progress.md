@@ -2201,3 +2201,14 @@ IU-082 ("Three distinct empty states", workbook row 83, P2) was re-traced. Batch
 - **Remaining (decision-gated):** shared `d-iu-019` + cross-ref `d-iu-082` — unfiltered/per-status existence counts for three-way empty-state distinction; confirm exact workbook copy vs current role-aware copy and Show all transfers action; no policy invented.
 - **Tracker:** IU-082 row 83 remains `Partly fixed`, batch `Batch 113`, commit blank preserved; Batch 65 note retained and Batch 113 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-082 changed.
 - **Next:** frozen ledger task 27, IU-085 (Batch 114).
+
+## Batch 114 - G04 transfer accessibility verification (IU-085)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 6b68efd).**
+
+IU-085 ("Cancelled view accessibility", workbook row 86, P2) was re-traced. Batch 65 delivery remains live: transfers list panel aside has `aria-live="polite"` (`page.tsx:224-229`), status select keyed by `key={filters.status}` (`page.tsx:238-241`), filter/lifecycle controls have 44px min-height (`globals.css:2532-2551`), EmptyState supports `role="status"` (`EmptyState.tsx:15`; filtered empty test asserts it), StatusPill maps cancelled to neutral `.pill-cancelled` tone with `↩` icon (`StatusPill.tsx`, `globals.css`) and lifecycle links expose `aria-current="step"`. The one concrete remaining item is post-filter focus management to the results heading/summary: the server-rendered GET form has no focus call/ref/tabIndex. Live total/per-status summary detail also depends on shared `d-iu-019`.
+
+- **Validation this session:** `npx vitest run components/TransfersPages.test.ts` -> **1 file, 13 passed** (incl. aria-live count, role=status empty, pill-cancelled class + icon, keyed select); same-session full dashboard **850 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated keyboard/screen-reader (NVDA/VoiceOver) verification at 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** post-filter focus management semantics/mechanics recorded in `d-iu-085`; total/per-status live summary shared `d-iu-019`; no focus-stealing implementation invented.
+- **Tracker:** IU-085 row 86 remains `Partly fixed`, batch `Batch 114`, commit blank preserved; Batch 65 note retained and Batch 114 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-085 changed.
+- **Next:** frozen ledger task 28, IU-086 (Batch 115).
