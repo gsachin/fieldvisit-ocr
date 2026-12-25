@@ -542,3 +542,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep name-only q + dedicated District/PIN filters (truthful current state); (B) broaden q fields after decision with normalized/escaped search and tests; (C) broader centre search redesign.
 - **Recommendation:** keep A unless users expect code/phone search; if B implement backend escaped predicates/tests and update search hint/copy, verify browser.
 - **Evidence:** `docs/qa-review/loop-state/task-68-RM-053.md`; dashboard centres tests 2 files 12 passed; backend literal wildcard test 1 passed; full dashboard 856 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-056 — CentreOut actor metadata and centre-specific not-found/error refinement
+
+- **Status:** OPEN - RM-056 remains `Partly fixed` after Batch 157. Centre detail displays header code/district/PIN, GSTIN/masked PAN (raw PAN never shown), post office name, version/approved/updated IST, coordinates, change-request history and audit link. Created/updated actor metadata and centre-specific not-found/error refinement remain.
+- **Owner:** PO/Backend with G08 centres lead; record decider/date.
+- **Questions/actions:** (1) Decide whether to add additive created_by/updated_by actor fields (plus timestamps if absent in UI) to CentreOut/CentreOut schema with batched user name resolution, role visibility, OpenAPI/registry/doc-count refresh and dashboard types/tests, or keep actor trail on `/audit`; (2) decide centre-specific not-found/error copy/component vs app-shell loading/error boundaries already delivered Batch 140; (3) authenticated browser verification.
+- **Options:** (A) keep current fields + audit link (truth-safe current); (B) add additive actor metadata backend/UI with tests/OpenAPI refresh; (C) broader record metadata redesign.
+- **Recommendation:** choose B only if operators need created/updated-by at glance; keep PAN masking invariant; add centre not-found if UX requires; verify browser.
+- **Evidence:** `docs/qa-review/loop-state/task-70-RM-056.md`; code commit `322e5dd`; targeted centre suites 3 files 25 passed; full dashboard 856 passed/1 pre-existing; full backend 632 passed/3 skipped.

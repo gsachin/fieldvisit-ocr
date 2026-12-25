@@ -2674,3 +2674,14 @@ RM-055 ("Centre mobile and a11y", workbook row 524, P2) was re-traced. Live: cen
 - **Remaining (blocked on accounts/browser/AT):** shared `d-mda-325`/`d-mda-179` viewport/a11y verification.
 - **Tracker:** RM-055 row 524 remains `Partly fixed`, batch `Batch 156`, commit blank preserved; Batch 70 note retained and Batch 156 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-055 changed.
 - **Next:** frozen ledger task 70, RM-056 (Batch 157).
+
+## Batch 157 - G08 centre detail completeness (RM-056)
+
+**Outcome: PARTLY; code commit 322e5dd (`fix(qa): RM-056 centre detail tax identity, post office and header facts (batch 157)`).**
+
+RM-056 ("Centre detail completeness", workbook row 525, P2) was re-traced. Backend CentreOut already exposed gstin/pan_masked/post_office_name/approved_at/updated_at and masked PAN; dashboard detail page/type omitted them. This batch adds header subtitle facts (`code · line1 · district · PIN`), a Tax identity panel showing GSTIN and masked PAN only with raw-PAN-never-displayed note, and Address post office name field; `Centre` type updated; `CentreDetail.test.ts` fixture/assertions updated. Remaining: created/updated actor metadata absent from CentreOut (backend/schema decision `d-rm-056`), centre-specific not-found/error refinement, authenticated browser checks.
+
+- **Validation this session:** targeted `npx vitest run components/CentreDetail.test.ts components/CentresPage.test.ts components/CentresNarrowLayout.test.ts` -> **3 files, 25 passed**; `npm run typecheck`, `npm run lint` pass; full dashboard **856 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); `npm run build` pass; backend unchanged (full backend baseline **632 passed, 3 skipped**). Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-rm-056` actor metadata/not-found refinement; browser/e2e verification.
+- **Tracker:** RM-056 row 525 remains `Partly fixed`, batch `Batch 157`, commit `322e5dd`, Batch 70 note retained and Batch 157 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-056 changed.
+- **Next:** frozen ledger task 71, RM-060 (Batch 158).
