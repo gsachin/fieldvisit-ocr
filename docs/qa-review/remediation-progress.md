@@ -2630,3 +2630,14 @@ RM-046 ("COM-FN-07 rules/delegations UI", workbook row 515, P2) was re-traced. B
 - **Remaining (decision-gated):** `d-rm-046` role decision before UI; coordinate `d-rm-047`/`d-mda-133`.
 - **Tracker:** RM-046 row 515 status changed `Open — P2 backlog` -> `Decision needed — parked`, batch `Batch 152`, commit blank preserved; prior note retained and Batch 152 decision note appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-046 changed.
 - **Next:** frozen ledger task 66, RM-050 (Batch 153).
+
+## Batch 153 - G12 commercial tests/docs verification (RM-050)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 37c1845).**
+
+RM-050 ("COM-FN-11 tests/docs", workbook row 519, P2) was re-traced. Dashboard commercial coverage is live: 11 files, 61 tests passed (`CommercialRegisterPage`, `CommercialDetailPage`, `CommercialFinanceExportPage`, `CommercialApprovalInboxPage`, `CommercialWorkspaceForms`, `ApprovalDecisionForm`, commercial register/actions/release/finance-export/audit libs). Backend commercial/approval suites 10 passed; `formatDateTime` explicit Asia/Kolkata IST formatting verified (format tests). Remaining: targeted backend edge scenarios (multi-step rejection orphan steps, pending_approval register filter, quote expiry refresh, team write scope) need confirmation/addition, stale AUD-01 register global-scope audit text needs rectification note, and authenticated Playwright commercial mobile/a11y suite is blocked on auth fixtures/accounts. Recorded in `d-rm-050`.
+
+- **Validation this session:** dashboard commercial suites -> **11 files, 61 passed**; backend `pytest tests/test_approval_inbox.py tests/test_g12_commercial.py tests/test_g12_commercial_p1.py -q` -> **10 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated Playwright commercial mobile/a11y specs, PostgreSQL runtime, Android device.
+- **Remaining (decision/owner):** `d-rm-050` backend edge matrix tests/AUD-01 doc note/Playwright prerequisites linked `d-mda-325`/`d-iu-057`; no result fabricated.
+- **Tracker:** RM-050 row 519 remains `Partly fixed`, batch `Batch 153`, commit blank preserved; Batch 69 note retained and Batch 153 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-050 changed.
+- **Next:** frozen ledger task 67, RM-051 (Batch 154).

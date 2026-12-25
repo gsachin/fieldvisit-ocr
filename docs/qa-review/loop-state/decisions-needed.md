@@ -524,3 +524,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep `MASTER_DATA_ROLES` gate and document exception to BRD Finance matrix (not recommended without security acceptance); (B) add finance/commercial role or explicit role allow-list matching BRD and build rules/delegations/chain views; (C) broader commercial role model redesign.
 - **Recommendation:** resolve DEC-01 role model first; do not build rules/delegations UI against undecided gate; then implement API/UI/tests and verify browser.
 - **Evidence:** `docs/qa-review/loop-state/task-65-RM-046.md`; backend commercial/approval tests and dashboard commercial suites passing; no code change.
+
+## d-rm-050 — Commercial backend edge-matrix tests, AUD-01 note and Playwright prerequisites
+
+- **Status:** OPEN - RM-050 remains `Partly fixed` after Batch 153. Dashboard commercial tests (11 files/61) and backend commercial suites (10) pass; formatDateTime explicit IST. Remaining backend edge scenarios, stale audit note, authenticated Playwright commercial suite.
+- **Owner:** Backend/QA commercial + docs owner; record owner/date; coordinate `d-mda-325`/`d-mda-179` and `d-iu-057`.
+- **Questions/actions:** (1) Confirm/add backend tests for multi-step rejection orphan steps, pending_approval register status filter, quote expiry refresh in register list, and team write scope (`ensure_can_update`); (2) add rectification note/update for stale AUD-01 text claiming commercial register global scope (current register uses require_actor + actor scope) without rewriting historical audit snapshot; (3) coordinate authenticated commercial Playwright/mobile/a11y suite and viewport checks.
+- **Options:** (A) add tests/note/suite in follow-up once owners confirm scenarios (recommended); (B) treat current suites sufficient (rejected for listed edge scenarios/browser evidence); (C) broader commercial validation redesign.
+- **Recommendation:** implement missing targeted backend tests and audit addendum, then add authenticated Playwright suite; keep Partly fixed until done.
+- **Evidence:** `docs/qa-review/loop-state/task-66-RM-050.md`; dashboard commercial suites 11 files 61 passed; backend commercial tests 10 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
