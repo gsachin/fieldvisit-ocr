@@ -2333,3 +2333,14 @@ MDA-174 ("Role summary: system_admin receipts", workbook row 318, P2) was re-tra
 - **Remaining (decision-gated):** `d-mda-174` with parked `MDA-172` (reports receipt refs) and `d-iu-057` (timezone confirmation) — cost/export, void/override, bulk import; no policy invented.
 - **Tracker:** MDA-174 row 318 remains `Partly fixed`, batch `Batch 125`, commit blank preserved; Batch 74 note retained and Batch 125 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-174 changed.
 - **Next:** frozen ledger task 39, MDA-179 (Batch 126).
+
+## Batch 126 - G05 receipt test coverage verification (MDA-179)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD ac1558a).**
+
+MDA-179 ("Receipt test coverage", workbook row 323, P2) was re-traced. Backend MW-18 coverage is strong and passing: posting/ledger/balance/list, cost snapshot/valuation/masking and inventory_user null-cost, validation/role gates including MDA/field/RM denied posting, duplicates/idempotency/serials, migration 0033 (`test_mw18_supplier_receipts.py`, 5 tests) plus list/date-boundary suites (11 targeted passed). Dashboard receipt jsdom/helper/action coverage from Batch 66+ is live and passing: `ReceiptsPage` (layout/roles/empty/read-only/load failure), `SupplierReceiptForm` (preview/draft/keyboard/add-another/sections/steps/errors/accessibility), receipt date/search-pager/trusted-query/session-count/query-state/lib/actions -> **11 files, 70 passed**. Remaining validation is authenticated Playwright/e2e with role fixtures and manual 390/768/1440 keyboard/scanner evidence, blocked by missing authenticated accounts/session/seeded receipt data/browser/scanner; e2e remains login-a11y only.
+
+- **Validation this session:** receipt dashboard suites -> **11 files, 70 passed**; backend receipt suites -> **11 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated Playwright/e2e role fixtures, real browser 390/768/1440px keyboard/scanner, PostgreSQL runtime, Android device.
+- **Remaining (blocked on accounts/data/browser):** authenticated E2E role fixtures and manual keyboard evidence recorded in `d-mda-179`; no manual result fabricated.
+- **Tracker:** MDA-179 row 323 remains `Partly fixed`, batch `Batch 126`, commit blank preserved; Batch 66 note retained and Batch 126 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-179 changed.
+- **Next:** frozen ledger task 40, MDA-189 (Batch 127).

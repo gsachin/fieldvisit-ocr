@@ -306,3 +306,13 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current capabilities (cost on entry/detail for COST_ROLES, adjustment-only correction, no receipt export/import) and document limitations; (B) implement selected cost/export/void/import items after contract/policy decisions with API/component tests; (C) broader receipts console redesign.
 - **Recommendation:** decide each scope explicitly; any cost/export/reversal/import change needs field-level role/masking, audit and stock-integrity review plus tests. Keep current immutable receipt behaviour until policy decided.
 - **Evidence:** `docs/qa-review/loop-state/task-38-MDA-174.md`; targeted dashboard 11 files 70 passed; backend receipt tests 11 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-179 — Authenticated Playwright/e2e receipt role fixtures and manual keyboard evidence prerequisites
+
+- **Status:** OPEN / blocked on environment - MDA-179 remains `Partly fixed` after Batch 126. Backend MW-18 coverage (11 targeted tests) and dashboard receipt jsdom/helper/action suites (11 files, 70 passed) are recorded and passing.
+- **Owner:** QA lead with G05 receipts/inventory engineering; record owner/date when specs/sessions run.
+- **Needs:** authenticated role fixtures/sessions (`inventory_user`, `master_data_admin`, `system_admin`, `reporting_manager`), sanitized seeded receipt/GRN dataset, browser/Playwright authenticated fixture stack (currently e2e only login-a11y), scanner/keyboard setup and manual 390/768/1440px evidence.
+- **Scope to add when available:** Playwright e2e for receipts table/picker grids, role rendering/banners/cost fields (inventory_user cost hidden, system_admin cost visible), keyboard/scanner Enter-next/Ctrl+Enter flow, duplicate/load-failure/query-state spoofing, empty states, pager/date filters; manual keyboard/scanner results recorded without fabrication.
+- **Options:** (A) add authenticated E2E role fixtures and manual evidence once accounts/data/browser available (recommended); (B) revise test stack/coverage targets; (C) treat jsdom/backend coverage as sufficient to close (rejected - C3 explicitly requires component/e2e validation and manual keyboard evidence).
+- **Recommendation:** keep Partly fixed; add E2E specs and record manual evidence when environment/accounts exist. No test skipped/weakened.
+- **Evidence:** `docs/qa-review/loop-state/task-39-MDA-179.md`; dashboard receipt suites 11 files 70 passed; backend receipt tests 11 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
