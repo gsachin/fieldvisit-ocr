@@ -2707,3 +2707,14 @@ RM-061 ("CEN-FN-06/07/08", workbook row 530, P2) was re-traced. Batch 70+ delive
 - **Remaining (decision/environment):** existing `d-rm-054` inactive/merged visibility policy and `d-mda-325` browser/E2E verification.
 - **Tracker:** RM-061 row 530 remains `Partly fixed`, batch `Batch 159`, commit blank preserved; Batch 70 note retained and Batch 159 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-061 changed.
 - **Next:** frozen ledger task 73, RM-062 (Batch 160).
+
+## Batch 160 - G08 CEN-FN-09 centre tests verification (RM-062)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 61551fe).**
+
+RM-062 ("CEN-FN-09 tests", workbook row 531, P2) was re-traced. Dashboard centre suites now cover 7 files/44 tests (`CentresPage` 7, `CentreDetail` 16, `CentresNarrowLayout` 2, centre-correction/detail/requests/list libs 19) and backend centre suites (`test_g08_centre_counts_sort`, `test_centres`, `test_centre_roles`, `test_centre_contact_verification`) passed 22 targeted; full baselines remain 856 passed/1 pre-existing dashboard and 632 passed/3 skipped backend. Remaining: authenticated Playwright centres journeys/keyboard/axe/width checks blocked on missing auth fixtures/accounts/browser stack (shared `d-mda-325`/`d-mda-179`); no new decision.
+
+- **Validation this session:** dashboard centre suites -> **7 files, 44 passed**; backend centre suites -> **22 passed**; same-session full dashboard **856 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated Playwright centres journeys/keyboard/axe/width, PostgreSQL runtime, Android device.
+- **Remaining (blocked on accounts/fixtures/browser):** shared `d-mda-325`/`d-mda-179` Playwright/axe/width verification.
+- **Tracker:** RM-062 row 531 remains `Partly fixed`, batch `Batch 160`, commit blank preserved; Batch 70 note retained and Batch 160 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-062 changed.
+- **Loop:** frozen worklist 74/74 tasks now have terminal outcomes recorded in ledger (indices 0-73).
