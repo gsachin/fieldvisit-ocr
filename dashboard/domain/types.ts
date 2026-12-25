@@ -163,6 +163,8 @@ export interface Centre {
   phones: string[];
   services: string[];
   working_hours: string | null;
+  gstin?: string | null;
+  pan_masked?: string | null;
   status: string;
   version: number;
   latitude: number | null;

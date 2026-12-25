@@ -77,6 +77,8 @@ const centre = {
   phones: ["+919876543210"],
   services: ["CT scan", "X-ray"],
   working_hours: "9 AM to 8 PM",
+  gstin: "27ABCDE1234F1Z5",
+  pan_masked: "ABCDE****F",
   status: "active",
   version: 2,
   latitude: 18.5,
@@ -259,6 +261,15 @@ describe("G09 centre detail page", () => {
     expect(container.textContent).toContain("Code pending");
     expect(input("contact-verify-phone").value).toBe("+919876543210");
     expect(container.textContent).toContain("v2");
+    expect(container.textContent).toContain(
+      "SHREE-01 · 12 MG Road · Pune · PIN 411001",
+    );
+    expect(container.textContent).toContain("Tax identity");
+    expect(container.textContent).toContain("GSTIN");
+    expect(container.textContent).toContain("27ABCDE1234F1Z5");
+    expect(container.textContent).toContain("PAN");
+    expect(container.textContent).toContain("ABCDE****F");
+    expect(container.textContent).toContain("Post office name");
     expect(container.textContent).toContain("Last approved");
     expect(container.textContent).toContain("Approved rename.");
     const auditLink = Array.from(container.querySelectorAll("a")).find(

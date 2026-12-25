@@ -135,6 +135,15 @@ export default async function CentrePage({
     : null;
   const coordinates = centreCoordinates(centre);
   const directionsHref = mapDirectionsHref(coordinates);
+  const headerSubtitle =
+    [
+      centre.centre_code,
+      centre.address.line1,
+      centre.address.district,
+      centre.address.pin ? `PIN ${centre.address.pin}` : null,
+    ]
+      .filter((part): part is string => Boolean(part && String(part).trim()))
+      .join(" · ") || "—";
 
   return (
     <>
@@ -146,7 +155,7 @@ export default async function CentrePage({
 
       <PageHeader
         title={centre.centre_name}
-        subtitle={centre.address.line1}
+        subtitle={headerSubtitle}
         meta={
           <div className="header-pills">
             <StatusPill status={centre.status} />
@@ -251,6 +260,12 @@ export default async function CentrePage({
                 <dt>Post office</dt>
                 <dd>{formatValue(centre.address.post_office)}</dd>
               </div>
+              {centre.address.post_office_name ? (
+                <div>
+                  <dt>Post office name</dt>
+                  <dd>{formatValue(centre.address.post_office_name)}</dd>
+                </div>
+              ) : null}
               <div>
                 <dt>Address verification</dt>
                 <dd>
@@ -345,6 +360,22 @@ export default async function CentrePage({
                 <dd className="mono">{formatValue(centre.centre_code)}</dd>
               </div>
             </dl>
+          </Panel>
+
+          <Panel title="Tax identity">
+            <dl className="kv">
+              <div>
+                <dt>GSTIN</dt>
+                <dd className="mono">{formatValue(centre.gstin)}</dd>
+              </div>
+              <div>
+                <dt>PAN</dt>
+                <dd className="mono">{formatValue(centre.pan_masked)}</dd>
+              </div>
+            </dl>
+            <p className="field-hint">
+              PAN is shown masked only; the raw PAN is never displayed.
+            </p>
           </Panel>
 
           <Panel title="Contact verification">
