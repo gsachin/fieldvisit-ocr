@@ -57,7 +57,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 34 | MDA-088 | 232 | Queue accessibility | PARTLY | 121 | 060f00d | 1 |
 | 35 | MDA-106 | 250 | Queue workflow polish | PARTLY | 122 | 57d7ac9 | 1 |
 | 36 | MDA-133 | 277 | Role: system_admin commercial | PARTLY | 123 | none | 1 |
-| 37 | MDA-148 | 292 | Usability not verified (static review) | pending | 124 | | 0 |
+| 37 | MDA-148 | 292 | Usability not verified (static review) | PARTLY | 124 | none | 1 |
 | 38 | MDA-174 | 318 | Role summary: system_admin receipts | pending | 125 | | 0 |
 | 39 | MDA-179 | 323 | Receipt test coverage | pending | 126 | | 0 |
 | 40 | MDA-189 | 333 | Priority list: P2 bundle | pending | 127 | | 0 |

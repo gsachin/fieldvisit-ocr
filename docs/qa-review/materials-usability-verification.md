@@ -61,3 +61,14 @@ Derived from the Materials workflow spec §2.4 and §8. Do not mark any row pass
 2. Run each pending matrix row at 390/768/1440px (and tablet/Android where listed), recording observer, date, task time, interactions, errors, confidence/SUS and evidence paths.
 3. Run axe on each Materials screen and the keyboard/screen-reader passes; file defects for failures and link their IDs.
 4. Update this record from **Pending** only with real recorded evidence, then update `docs/qa-review/remediation-status.csv` for MDA-148 from `Partly fixed` to `Fixed`.
+
+## 3. Re-verification - Batch 124 (2026-12-25)
+
+Automated persona/accessibility regression evidence re-run on branch `manual-qa-fix` (HEAD after Batch 123 docs; no production code change):
+
+- `npx vitest run components/MaterialForm.test.ts components/MaterialsPages.test.ts domain/access.test.ts components/NavLinks.test.ts infrastructure/dashboard-guards.test.ts` -> **5 files, 124 passed**.
+- `npx vitest run "app/(app)/inventory/materials/actions.test.ts" lib/material-form.test.ts lib/materials-list.test.ts` -> **3 files, 26 passed**.
+- Combined targeted persona/accessibility coverage: **8 files, 150 passed**.
+- Full dashboard at same session: **853 passed, 1 failed** (pre-existing unrelated `app/(app)/admin/models/actions.test.ts` only).
+
+Manual usability, scanner, screen-reader, axe-on-authenticated-pages, Android field and real-browser 390/768/1440px rows in section 2 remain **Pending** - no authenticated QA accounts/safe data, browser session, scanner/AT or Android device were supplied. No manual result is claimed. Outcome remains `Partly fixed` (MDA-148 Batch 124).

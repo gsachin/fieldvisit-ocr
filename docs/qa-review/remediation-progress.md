@@ -2311,3 +2311,14 @@ MDA-133 ("Role: system_admin commercial", workbook row 277, P2) was re-traced. L
 - **Remaining (decision-gated):** `d-mda-133` / parked `MDA-118` / `d-rm-047` — approval rules/delegations admin UI role/scope, direct finance-export audit visibility vs generic `/audit`, finance role (DEC-01); no policy invented.
 - **Tracker:** MDA-133 row 277 remains `Partly fixed`, batch `Batch 123`, commit blank preserved; Batch 69 note retained and Batch 123 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-133 changed.
 - **Next:** frozen ledger task 37, MDA-148 (Batch 124).
+
+## Batch 124 - G07 Materials usability verification re-run (MDA-148)
+
+**Outcome: PARTLY; verification-only, no production code change (HEAD 75134e8).**
+
+MDA-148 ("Usability not verified (static review)", workbook row 292, P2) was re-traced. Automated persona/accessibility regression coverage from Batch 53 remains live and passed: inventory_user read-only sale/GST pricing with cost hidden and locked commercial fields, master_data_admin commercial pricing create/update payloads, forged commercial fields stripped for inventory_user, field_visitor/website_admin Materials nav/route exclusion, role=alert/status announcements and opening-stock/adjust-stock role differences. `docs/qa-review/materials-usability-verification.md` records automated evidence and the pending manual protocol (personas/devices/task budgets/pass thresholds); Batch 124 re-verification results were appended. Manual usability rows (authenticated browser 390/768/1440px, axe on authenticated screens, keyboard-only, screen reader, scanner, Android field) remain Pending/blocked: no QA accounts/safe data/browser/scanner/AT/Android device supplied; no results fabricated.
+
+- **Validation this session:** dashboard `npx vitest run components/MaterialForm.test.ts components/MaterialsPages.test.ts domain/access.test.ts components/NavLinks.test.ts infrastructure/dashboard-guards.test.ts` -> **5 files, 124 passed**; `npx vitest run "app/(app)/inventory/materials/actions.test.ts" lib/material-form.test.ts lib/materials-list.test.ts` -> **3 files, 26 passed**; combined **8 files, 150 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: manual persona usability sessions, real browser 390/768/1440px, axe authenticated pages, screen reader, scanner, Android field app, PostgreSQL runtime.
+- **Remaining (blocked on QA accounts/data/devices):** manual protocol execution recorded in `d-mda-148`; automated coverage PASS.
+- **Tracker:** MDA-148 row 292 remains `Partly fixed`, batch `Batch 124`, commit blank preserved; Batch 53 note retained and Batch 124 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-148 changed.
+- **Next:** frozen ledger task 38, MDA-174 (Batch 125).
