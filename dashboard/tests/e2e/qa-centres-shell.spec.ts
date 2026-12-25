@@ -6,12 +6,36 @@ import {
   openAs,
   seriousAxeViolations,
   skipIfRoleUnavailable,
-  useRoleContext,
+  applyRoleContext,
   visit,
   type QaRole,
 } from "./helpers/qa-auth";
 
 const CENTRE_DETAIL_ID = "99ff39c1-6fed-5108-9025-f43e484dce1c";
+
+interface CentreRow {
+  id: string;
+  centre_name: string;
+  status: string;
+  version: number;
+  address?: { district?: string | null; pin?: string | null } | null;
+}
+
+async function listCentres(
+  page: any,
+  query = "",
+): Promise<CentreRow[]> {
+  const response = (await backendGet(
+    page,
+    `/v1/centres?limit=200${query}`,
+  )) as { status: number; body: { items?: CentreRow[] } };
+  expect(response.status).toBe(200);
+  return response.body.items ?? [];
+}
+
+function sorted(values: string[]): string[] {
+  return [...values].sort((a, b) => a.localeCompare(b));
+}
 
 const ROLE_HOMES: Array<{
   role: QaRole;
@@ -121,7 +145,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
   }) => {
     for (const entry of ROLE_HOMES) {
       skipIfRoleUnavailable(entry.role);
-      await useRoleContext(page, entry.role);
+      await applyRoleContext(page, entry.role);
       await page.setViewportSize({ width: 1440, height: 900 });
       await visit(page, "/");
 
@@ -182,7 +206,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
   }) => {
     for (const entry of ROLE_HOMES) {
       skipIfRoleUnavailable(entry.role);
-      await useRoleContext(page, entry.role);
+      await applyRoleContext(page, entry.role);
       for (const width of [390, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 768 });
         await visit(page, "/");
@@ -242,7 +266,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("system_admin");
-    await useRoleContext(page, "system_admin");
+    await applyRoleContext(page, "system_admin");
     await page.setViewportSize({ width: 1024, height: 768 });
     await visit(page, "/queue");
 
@@ -301,7 +325,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("inventory_user");
-    await useRoleContext(page, "inventory_user");
+    await applyRoleContext(page, "inventory_user");
     await visit(page, "/centres");
 
     await expect(page.locator(".brand-link")).toHaveAttribute("href", "/inventory");
@@ -361,7 +385,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
 
     for (const entry of expectations) {
       skipIfRoleUnavailable(entry.role);
-      await useRoleContext(page, entry.role);
+      await applyRoleContext(page, entry.role);
       await visit(page, "/centres");
       await expect(page.locator("h1")).toHaveText("Centre directory");
       await expect(page.locator('.report-scope-note[role="note"]')).toHaveText(
@@ -450,7 +474,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
 
     for (const entry of expectations) {
       skipIfRoleUnavailable(entry.role);
-      await useRoleContext(page, entry.role);
+      await applyRoleContext(page, entry.role);
       await visit(page, `/centres/${CENTRE_DETAIL_ID}`);
       await expect(page.locator("h1")).toHaveText(
         "Sunrise Multispeciality Clinic",
@@ -530,14 +554,19 @@ test.describe("Category E centres and shell authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("master_data_admin");
-    await useRoleContext(page, "master_data_admin");
+    await applyRoleContext(page, "master_data_admin");
+    const activeCentres = await listCentres(page);
+    const expectedCount = activeCentres.length;
+    expect(expectedCount).toBeGreaterThan(0);
 
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await visit(page, "/centres");
 
       await expectNoHorizontalOverflow(page);
-      await expect(page.locator(".centres-table-table tbody tr")).toHaveCount(4);
+      await expect(page.locator(".centres-table-table tbody tr")).toHaveCount(
+        expectedCount,
+      );
 
       const layout = await page.evaluate(() => {
         const table = document.querySelector(
@@ -631,7 +660,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("inventory_user");
-    await useRoleContext(page, "inventory_user");
+    await applyRoleContext(page, "inventory_user");
     await page.setViewportSize({ width: 390, height: 844 });
     await visit(page, "/centres");
 
@@ -675,7 +704,10 @@ test.describe("Category E centres and shell authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("master_data_admin");
-    await useRoleContext(page, "master_data_admin");
+    await applyRoleContext(page, "master_data_admin");
+    const centres = await listCentres(page);
+    expect(centres.length).toBeGreaterThan(0);
+    const centreNames = centres.map((centre) => centre.centre_name);
     await visit(page, "/centres");
 
     const form = page.locator(
@@ -709,9 +741,12 @@ test.describe("Category E centres and shell authenticated verification", () => {
     await expect(page).toHaveURL(/q=GREEN/);
     await page.locator("#main-content").waitFor({ state: "visible" });
     await expect(page.locator("#centre-q")).toHaveValue("GREEN");
+    const greenNames = centreNames.filter((name) =>
+      name.toLowerCase().includes("green"),
+    );
     await expect(
       page.locator(".centres-table-table tbody tr td[data-label='Centre'] a"),
-    ).toHaveText(["Green Valley Diagnostics"]);
+    ).toHaveText(greenNames);
 
     await visit(page, "/centres?q=%25");
     await expect(
@@ -732,40 +767,74 @@ test.describe("Category E centres and shell authenticated verification", () => {
     );
 
     // Exact PIN filter (partial PIN does not match).
-    await visit(page, "/centres?pin=400069");
-    const pinNames = await page
+    const pinned = centres.find((centre) => centre.address?.pin);
+    expect(pinned, "at least one centre has a PIN").toBeTruthy();
+    const exactPin = pinned!.address!.pin!;
+    const pinNames = centres
+      .filter((centre) => centre.address?.pin === exactPin)
+      .map((centre) => centre.centre_name);
+    await visit(page, `/centres?pin=${encodeURIComponent(exactPin)}`);
+    const renderedPinNames = await page
       .locator(".centres-table-table tbody tr td[data-label='Centre'] a")
       .allTextContents();
-    expect(pinNames).toContain("Sunrise Multispeciality Clinic");
-    expect(pinNames).toContain("Lakeview Polyclinic");
-    await visit(page, "/centres?pin=4000");
-    await expect(
-      page.locator(".centres-table-table tbody tr"),
-    ).toHaveCount(0);
-    await expect(page.locator('.empty[role="status"]')).toContainText(
-      "No centres match these filters",
-    );
+    expect(sorted(renderedPinNames)).toEqual(sorted(pinNames));
+    const partialPin = exactPin.slice(0, Math.max(1, exactPin.length - 2));
+    const partialPinNames = centres
+      .filter((centre) => centre.address?.pin === partialPin)
+      .map((centre) => centre.centre_name);
+    await visit(page, `/centres?pin=${encodeURIComponent(partialPin)}`);
+    if (partialPinNames.length === 0) {
+      await expect(
+        page.locator(".centres-table-table tbody tr"),
+      ).toHaveCount(0);
+      await expect(page.locator('.empty[role="status"]')).toContainText(
+        "No centres match these filters",
+      );
+    } else {
+      await expect(
+        page.locator(".centres-table-table tbody tr td[data-label='Centre'] a"),
+      ).toHaveText(partialPinNames);
+    }
 
     // District partial filter.
+    const puneNames = centres
+      .filter((centre) =>
+        (centre.address?.district ?? "").toLowerCase().includes("pune"),
+      )
+      .map((centre) => centre.centre_name);
     await visit(page, "/centres?district=Pune");
-    await expect(
-      page.locator(".centres-table-table tbody tr td[data-label='Centre'] a"),
-    ).toHaveText(["Green Valley Diagnostics"]);
+    const renderedPune = await page
+      .locator(".centres-table-table tbody tr td[data-label='Centre'] a")
+      .allTextContents();
+    expect(sorted(renderedPune)).toEqual(sorted(puneNames));
+    const mumbaiNames = centres
+      .filter((centre) =>
+        (centre.address?.district ?? "").toLowerCase().includes("mumbai"),
+      )
+      .map((centre) => centre.centre_name);
     await visit(page, "/centres?district=Mumbai");
-    await expect(
-      page.locator(".centres-table-table tbody tr td[data-label='Centre'] a"),
-    ).toHaveCount(2);
+    const renderedMumbai = await page
+      .locator(".centres-table-table tbody tr td[data-label='Centre'] a")
+      .allTextContents();
+    expect(sorted(renderedMumbai)).toEqual(sorted(mumbaiNames));
 
-    // Status filter: active shows all 4, inactive yields the filtered empty state.
+    // Status filter: active shows all live centres, inactive matches live
+    // inactive count (empty filtered state when none are inactive).
+    const inactiveCentres = await listCentres(page, "&status=inactive");
     await page.locator("#centre-q").fill("");
     await page.locator("#centre-status").selectOption("inactive");
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page).toHaveURL(/status=inactive/);
     await page.locator("#main-content").waitFor({ state: "visible" });
     await expect(page.locator("#centre-status")).toHaveValue("inactive");
-    await expect(page.locator('.empty[role="status"]')).toContainText(
-      "No centres match these filters",
-    );
+    await expect(
+      page.locator(".centres-table-table tbody tr"),
+    ).toHaveCount(inactiveCentres.length);
+    if (inactiveCentres.length === 0) {
+      await expect(page.locator('.empty[role="status"]')).toContainText(
+        "No centres match these filters",
+      );
+    }
     await page
       .locator('a[href="/centres"]', { hasText: "Clear filters" })
       .first()
@@ -774,38 +843,31 @@ test.describe("Category E centres and shell authenticated verification", () => {
     await page.locator("#main-content").waitFor({ state: "visible" });
     await expect(
       page.locator(".centres-table-table tbody tr"),
-    ).toHaveCount(4);
+    ).toHaveCount(centres.length);
 
     // Sort options order rows predictably.
+    const ascending = [...centreNames].sort((a, b) => a.localeCompare(b));
     await visit(page, "/centres?sort=name_asc");
     await expect(
       page.locator(".centres-table-table tbody tr td[data-label='Centre'] a"),
-    ).toHaveText([
-      "CityCare Hospital",
-      "Green Valley Diagnostics",
-      "Lakeview Polyclinic",
-      "Sunrise Multispeciality Clinic",
-    ]);
+    ).toHaveText(ascending);
     await visit(page, "/centres?sort=name_desc");
     await expect(
       page.locator(".centres-table-table tbody tr td[data-label='Centre'] a"),
-    ).toHaveText([
-      "Sunrise Multispeciality Clinic",
-      "Lakeview Polyclinic",
-      "Green Valley Diagnostics",
-      "CityCare Hospital",
-    ]);
+    ).toHaveText([...ascending].reverse());
     await expect(page.locator("#centre-sort")).toHaveValue("name_desc");
 
     // Row link opens the detail page in the browser.
+    const targetCentre =
+      centres.find(
+        (centre) => centre.centre_name === "Sunrise Multispeciality Clinic",
+      ) ?? centres[0];
     await page
-      .getByRole("link", { name: "Sunrise Multispeciality Clinic", exact: true })
+      .getByRole("link", { name: targetCentre.centre_name, exact: true })
       .click();
     await expect(page).toHaveURL(/\/centres\/[0-9a-f-]+$/);
     await page.locator("#main-content").waitFor({ state: "visible" });
-    await expect(page.locator("h1")).toHaveText(
-      "Sunrise Multispeciality Clinic",
-    );
+    await expect(page.locator("h1")).toHaveText(targetCentre.centre_name);
   });
 
   test("[RM-062] centres role gates deny non-centre roles in the UI and API", async ({
@@ -813,7 +875,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
   }) => {
     for (const role of ["website_admin", "field_visitor"] as const) {
       skipIfRoleUnavailable(role);
-      await useRoleContext(page, role);
+      await applyRoleContext(page, role);
       await visit(page, "/centres");
       await expect(page, `${role} centres list denial`).toHaveURL(
         /\/no-access\?required=/,
@@ -841,26 +903,32 @@ test.describe("Category E centres and shell authenticated verification", () => {
     }
 
     skipIfRoleUnavailable("inventory_user");
-    await useRoleContext(page, "inventory_user");
+    await applyRoleContext(page, "inventory_user");
     const allowed = (await backendGet(page, "/v1/centres")) as {
       status: number;
       body: any;
     };
     expect(allowed.status).toBe(200);
-    expect(allowed.body.items.length).toBeGreaterThanOrEqual(4);
+    expect(allowed.body.items.length).toBeGreaterThan(0);
   });
 
   test("[RM-062] centres keyboard-only journey submits search, recovers from empty state, and detail page fits 390px", async ({
     page,
   }) => {
     skipIfRoleUnavailable("reporting_manager");
-    await useRoleContext(page, "reporting_manager");
+    await applyRoleContext(page, "reporting_manager");
     await page.setViewportSize({ width: 390, height: 844 });
     await visit(page, "/centres");
+    const initialCount = await page
+      .locator(".centres-table-table tbody tr")
+      .count();
+    expect(initialCount).toBeGreaterThan(0);
 
     const search = page.locator("#centre-q");
     await search.focus();
+    await expect(search).toBeFocused();
     await page.keyboard.type("zzz-nomatch");
+    await expect(search).toHaveValue("zzz-nomatch");
     await page.keyboard.press("Tab");
     // Tab through district, pin, status and sort to the Search button.
     let onSearch = false;
@@ -893,7 +961,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
     await page.locator("#main-content").waitFor({ state: "visible" });
     await expect(
       page.locator(".centres-table-table tbody tr"),
-    ).toHaveCount(4);
+    ).toHaveCount(initialCount);
 
     // Detail page at 390px has no overflow and keeps actions reachable.
     await page

@@ -406,8 +406,11 @@ textarea {
 
 .header-pills {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
+  max-width: 100%;
 }
 
 .crumb {
@@ -636,6 +639,34 @@ textarea {
   font-size: 18px;
   line-height: 1;
   text-align: right;
+}
+
+/* MDA-325/MDA-088: stack queue rows as cards on narrow screens so a single
+   long centre/requester value cannot force horizontal page overflow. */
+@media (max-width: 1200px) {
+  .queue .queue-head {
+    display: none;
+  }
+
+  .queue .queue-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 12px 14px;
+  }
+
+  .queue .queue-row .queue-title,
+  .queue .queue-row .queue-person {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .queue .queue-row .queue-sub {
+    overflow-wrap: anywhere;
+  }
+
+  .queue .queue-row .queue-chev {
+    display: none;
+  }
 }
 
 .ticket-code {
@@ -1799,6 +1830,10 @@ textarea {
     align-items: flex-start;
     text-align: left;
     white-space: normal;
+  }
+
+  .header-pills {
+    justify-content: flex-start;
   }
 
   .search {

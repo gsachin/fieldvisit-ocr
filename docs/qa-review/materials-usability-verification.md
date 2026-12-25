@@ -72,3 +72,15 @@ Automated persona/accessibility regression evidence re-run on branch `manual-qa-
 - Full dashboard at same session: **853 passed, 1 failed** (pre-existing unrelated `app/(app)/admin/models/actions.test.ts` only).
 
 Manual usability, scanner, screen-reader, axe-on-authenticated-pages, Android field and real-browser 390/768/1440px rows in section 2 remain **Pending** - no authenticated QA accounts/safe data, browser session, scanner/AT or Android device were supplied. No manual result is claimed. Outcome remains `Partly fixed` (MDA-148 Batch 124).
+
+
+## 4. Re-verification - Batch 161 (2026-12-25)
+
+Authenticated Playwright E2E was added/verified in `dashboard/tests/e2e/qa-inventory.spec.ts` against the rebuilt local Docker dev stack; **40/40 E2E tests passed** (`npm run test:e2e`, Chromium, ~2.7m), plus `npm run typecheck` and `npm run lint` pass. Real-browser evidence relevant to MDA-148:
+
+- `inventory_user` sees sale price/GST read-only with no cost/valuation; `master_data_admin` sees cost/valuation and can edit commercial pricing.
+- `field_visitor` and `website_admin` have no Inventory/Materials nav links and are denied routes; role matrix checked across all 6 roles.
+- Materials list/detail/edit fit 390/768/1440px with no horizontal overflow and zero serious axe violations.
+- Receipts role rendering/keyboard (system_admin cost field + Enter focus progression), transfer wizard sticky layout and inventory stock metric definitions were also browser-checked in the same run.
+
+Section 2 manual rows remain **Pending** - no manual task-based usability session, scanner hardware, screen reader, Android field device or PostgreSQL runtime was run, and no manual result is claimed. Tracked status remains `Partly fixed` (MDA-148 Batch 161).

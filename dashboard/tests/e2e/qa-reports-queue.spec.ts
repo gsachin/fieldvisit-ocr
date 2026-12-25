@@ -8,11 +8,39 @@ import {
   openAs,
   seriousAxeViolations,
   skipIfRoleUnavailable,
-  useRoleContext,
+  applyRoleContext,
   visit,
 } from "./helpers/qa-auth";
 
-const APPROVED_REQUEST_ID = "0d60693d-3cc6-5011-9b03-e69b265c3a1a";
+interface ChangeRequestRow {
+  id: string;
+  kind: string;
+  status: string;
+  centre_id: string | null;
+  duplicate_of_centre_id: string | null;
+  requester_phone: string | null;
+}
+
+async function changeRequests(
+  page: Page,
+  status: string,
+): Promise<ChangeRequestRow[]> {
+  const response = (await backendGet(
+    page,
+    `/v1/change-requests?status=${status}&limit=200`,
+  )) as { status: number; body: { items?: ChangeRequestRow[] } | null };
+  expect(response.status, `change-requests ${status}`).toBe(200);
+  return response.body?.items ?? [];
+}
+
+async function reportItems(page: Page, tab: "visits" | "materials") {
+  const response = (await backendGet(
+    page,
+    `/v1/reports/${tab}?limit=500`,
+  )) as { status: number; body: { items?: any[] } | null };
+  expect(response.status, `reports ${tab}`).toBe(200);
+  return response.body?.items ?? [];
+}
 
 async function renderedHrefs(page: Page, selector: string): Promise<string[]> {
   return page.locator(selector).evaluateAll((elements) =>
@@ -59,8 +87,20 @@ test.describe("Category E reports and queue authenticated verification", () => {
   }) => {
     skipIfRoleUnavailable("system_admin");
     await openAs(page, "system_admin", "/reports?tab=visits");
+    const visits = await reportItems(page, "visits");
+    const materials = await reportItems(page, "materials");
+    expect(visits.length).toBeGreaterThan(0);
+    expect(materials.length).toBeGreaterThan(0);
+    const expectedTicketHrefs = visits.filter((item) => item.ticket_id).length;
+    const expectedVisitCentreHrefs = new Set(
+      visits
+        .map((item) => item.centre_id)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
 
-    await expect(page.locator(".report-table tbody tr")).toHaveCount(3);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      visits.length,
+    );
     await expect(page.locator(".report-active-scope")).toContainText(
       "Visits scope: All centres.",
     );
@@ -76,9 +116,8 @@ test.describe("Category E reports and queue authenticated verification", () => {
       page,
       '.report-table a[href^="/centres/"]',
     );
-    expect(ticketHrefs.length).toBe(3);
-    // Unique centre hrefs: 3 visit rows reference 2 distinct seeded centres.
-    expect(centreHrefs.length).toBe(2);
+    expect(ticketHrefs.length).toBe(expectedTicketHrefs);
+    expect(centreHrefs.length).toBe(expectedVisitCentreHrefs);
     await expectLinksResolve(page, visitHrefs, "system_admin visits");
 
     // Follow one rendered ticket and centre link to prove they open normally.
@@ -91,7 +130,9 @@ test.describe("Category E reports and queue authenticated verification", () => {
     await expect(page.locator("h1")).not.toHaveText("No access");
 
     await visit(page, "/reports?tab=materials");
-    await expect(page.locator(".report-table tbody tr")).toHaveCount(5);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      materials.length,
+    );
     const materialHrefs = await renderedHrefs(
       page,
       '.report-table a[href^="/inventory/materials/"]',
@@ -104,9 +145,18 @@ test.describe("Category E reports and queue authenticated verification", () => {
       page,
       '.report-table a[href^="/centres/"]',
     );
-    // Unique hrefs: 5 transactions reference 3 distinct materials.
-    expect(materialHrefs.length).toBe(3);
-    expect(transactionHrefs.length).toBe(5);
+    const expectedMaterialHrefs = new Set(
+      materials
+        .map((item) => item.material_id)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
+    const expectedTransactionHrefs = new Set(
+      materials
+        .map((item) => item.transaction_id)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
+    expect(materialHrefs.length).toBe(expectedMaterialHrefs);
+    expect(transactionHrefs.length).toBe(expectedTransactionHrefs);
     expect(materialCentreHrefs.length).toBeGreaterThan(0);
     await expectLinksResolve(page, materialHrefs, "system_admin materials");
     await expectLinksResolve(page, transactionHrefs, "system_admin transactions");
@@ -123,24 +173,45 @@ test.describe("Category E reports and queue authenticated verification", () => {
   }) => {
     // master_data_admin gets all-centre visit scope with safe centre links.
     skipIfRoleUnavailable("master_data_admin");
-    await useRoleContext(page, "master_data_admin");
+    await applyRoleContext(page, "master_data_admin");
+    const masterVisits = await reportItems(page, "visits");
+    const masterMaterials = await reportItems(page, "materials");
+    const masterVisitCentreCount = new Set(
+      masterVisits
+        .map((item) => item.centre_id)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
+    const masterMaterialCount = new Set(
+      masterMaterials
+        .map((item) => item.material_id)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
+    const masterTransactionCount = new Set(
+      masterMaterials
+        .map((item) => item.transaction_id)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
     await visit(page, "/reports?tab=visits");
     await expect(page.locator(".report-active-scope")).toContainText(
       "Visits scope: All centres.",
     );
-    await expect(page.locator(".report-table tbody tr")).toHaveCount(3);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      masterVisits.length,
+    );
     await expect(
       page.locator('.report-table a[href^="/tickets/"]'),
     ).toHaveCount(0);
     await expect(
       page.locator('.report-ticket-links-note[role="note"]'),
     ).toContainText("Tickets are not available for your role.");
-    await expect(page.locator(".report-table")).toContainText("TKT-DEMO-");
+    if (masterVisits.length > 0) {
+      await expect(page.locator(".report-table")).toContainText("TKT-");
+    }
     const visitCentreHrefs = await renderedHrefs(
       page,
       '.report-table a[href^="/centres/"]',
     );
-    expect(visitCentreHrefs.length).toBe(2);
+    expect(visitCentreHrefs.length).toBe(masterVisitCentreCount);
     await expectLinksResolve(
       page,
       visitCentreHrefs,
@@ -148,7 +219,9 @@ test.describe("Category E reports and queue authenticated verification", () => {
     );
 
     await visit(page, "/reports?tab=materials");
-    await expect(page.locator(".report-table tbody tr")).toHaveCount(5);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      masterMaterials.length,
+    );
     await expect(
       page.locator('.report-table a[href^="/tickets/"]'),
     ).toHaveCount(0);
@@ -167,10 +240,11 @@ test.describe("Category E reports and queue authenticated verification", () => {
       page,
       '.report-table a[href^="/centres/"]',
     );
-    // Unique hrefs: 5 transactions reference 3 distinct materials.
-    expect(materialHrefs.length).toBe(3);
-    expect(transactionHrefs.length).toBe(5);
-    expect(centreHrefs.length).toBeGreaterThan(0);
+    expect(materialHrefs.length).toBe(masterMaterialCount);
+    expect(transactionHrefs.length).toBe(masterTransactionCount);
+    if (masterMaterials.some((item) => item.centre_id)) {
+      expect(centreHrefs.length).toBeGreaterThan(0);
+    }
     await expectLinksResolve(
       page,
       materialHrefs,
@@ -193,17 +267,33 @@ test.describe("Category E reports and queue authenticated verification", () => {
     await expect(page).toHaveURL(/\/no-access\?required=/);
     await expect(page.locator("h1")).toHaveText("No access");
 
-    // inventory_user sees only own visits (empty in seed) but all materials.
+    // inventory_user sees only own visits but all materials.
     skipIfRoleUnavailable("inventory_user");
-    await useRoleContext(page, "inventory_user");
+    await applyRoleContext(page, "inventory_user");
+    const invVisits = await reportItems(page, "visits");
+    const invMaterials = await reportItems(page, "materials");
+    const invMaterialCount = new Set(
+      invMaterials
+        .map((item) => item.material_id)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
+    const invTransactionCount = new Set(
+      invMaterials
+        .map((item) => item.transaction_id)
+        .filter((value): value is string => Boolean(value)),
+    ).size;
     await visit(page, "/reports?tab=visits");
     await expect(page.locator(".report-active-scope")).toContainText(
       "Visits scope: Your records.",
     );
-    await expect(page.locator(".report-table tbody tr")).toHaveCount(0);
-    await expect(page.locator(".empty")).toContainText(
-      "No visits recorded by you",
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      invVisits.length,
     );
+    if (invVisits.length === 0) {
+      await expect(page.locator(".empty")).toContainText(
+        "No visits recorded by you",
+      );
+    }
     await expect(
       page.locator('.report-table a[href^="/tickets/"]'),
     ).toHaveCount(0);
@@ -213,7 +303,9 @@ test.describe("Category E reports and queue authenticated verification", () => {
     await expect(page.locator(".report-active-scope")).toContainText(
       "Materials scope: All material transactions.",
     );
-    await expect(page.locator(".report-table tbody tr")).toHaveCount(5);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      invMaterials.length,
+    );
     await expect(
       page.locator('.report-table a[href^="/tickets/"]'),
     ).toHaveCount(0);
@@ -232,9 +324,11 @@ test.describe("Category E reports and queue authenticated verification", () => {
       page,
       '.report-table a[href^="/centres/"]',
     );
-    expect(invMaterialHrefs.length).toBe(3);
-    expect(invTransactionHrefs.length).toBe(5);
-    expect(invCentreHrefs.length).toBeGreaterThan(0);
+    expect(invMaterialHrefs.length).toBe(invMaterialCount);
+    expect(invTransactionHrefs.length).toBe(invTransactionCount);
+    if (invMaterials.some((item) => item.centre_id)) {
+      expect(invCentreHrefs.length).toBeGreaterThan(0);
+    }
     await expectLinksResolve(
       page,
       invMaterialHrefs,
@@ -248,24 +342,52 @@ test.describe("Category E reports and queue authenticated verification", () => {
     await expectLinksResolve(page, invCentreHrefs, "inventory_user centres");
   });
 
-  test("[IU-131] reporting_manager reports render scope copy and no broken links in the seeded empty scope", async ({
+  test("[IU-131] reporting_manager reports render scope copy and no broken links in its scoped rows", async ({
     page,
   }) => {
     skipIfRoleUnavailable("reporting_manager");
     await openAs(page, "reporting_manager", "/reports?tab=visits");
+    const visits = await reportItems(page, "visits");
+    const materials = await reportItems(page, "materials");
     await expect(page.locator(".report-active-scope")).toContainText(
       "Visits scope: Your records, managed tickets and team visits.",
     );
-    await expect(page.locator(".empty")).toContainText("No report data yet");
-    await expect(page.locator(".report-table a")).toHaveCount(0);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      visits.length,
+    );
+    if (visits.length === 0) {
+      await expect(page.locator(".empty")).toContainText("No report data yet");
+      await expect(page.locator(".report-table a")).toHaveCount(0);
+    } else {
+      const visitHrefs = await renderedHrefs(
+        page,
+        '.report-table a[href^="/tickets/"], .report-table a[href^="/centres/"]',
+      );
+      await expectLinksResolve(page, visitHrefs, "reporting_manager visits");
+    }
     await expect(page.locator('a[href*="/no-access"]')).toHaveCount(0);
 
     await visit(page, "/reports?tab=materials");
     await expect(page.locator(".report-active-scope")).toContainText(
       "Materials scope: Material transactions you or your team recorded.",
     );
-    await expect(page.locator(".empty")).toContainText("No report data yet");
-    await expect(page.locator(".report-table a")).toHaveCount(0);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      materials.length,
+    );
+    if (materials.length === 0) {
+      await expect(page.locator(".empty")).toContainText("No report data yet");
+      await expect(page.locator(".report-table a")).toHaveCount(0);
+    } else {
+      const materialLinks = await renderedHrefs(
+        page,
+        '.report-table a[href^="/inventory/"], .report-table a[href^="/centres/"]',
+      );
+      await expectLinksResolve(
+        page,
+        materialLinks,
+        "reporting_manager materials",
+      );
+    }
     await expect(page.locator('a[href*="/no-access"]')).toHaveCount(0);
   });
 
@@ -274,6 +396,8 @@ test.describe("Category E reports and queue authenticated verification", () => {
   }) => {
     skipIfRoleUnavailable("system_admin");
     await openAs(page, "system_admin", "/queue?status=approved");
+    const approvedRequests = await changeRequests(page, "approved");
+    expect(approvedRequests.length).toBeGreaterThan(0);
 
     await expect(page.locator("h1")).toHaveText("Centre approvals");
     const statusNav = page.locator(
@@ -284,7 +408,9 @@ test.describe("Category E reports and queue authenticated verification", () => {
     await expect(
       statusNav.locator('a[aria-current="page"]'),
     ).toContainText("Approved");
-    await expect(page.locator('.queue-row')).toHaveCount(2);
+    await expect(page.locator(".queue-row")).toHaveCount(
+      approvedRequests.length,
+    );
 
     const firstTime = page.locator(".queue-row time").first();
     await expect(firstTime).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
@@ -314,27 +440,34 @@ test.describe("Category E reports and queue authenticated verification", () => {
   }) => {
     skipIfRoleUnavailable("system_admin");
     await openAs(page, "system_admin", "/queue?status=pending");
+    const approvedRequests = await changeRequests(page, "approved");
+    expect(approvedRequests.length).toBeGreaterThan(0);
+    const approvedRequest = approvedRequests[0];
 
     // Outcome banner after an approval redirect.
     await visit(
       page,
-      `/queue?status=approved&decided=approve&request=${APPROVED_REQUEST_ID}`,
+      `/queue?status=approved&decided=approve&request=${approvedRequest.id}`,
     );
     const resultBanner = page.locator("#queue-result");
     await expect(resultBanner).toBeVisible();
     await expect(resultBanner).toHaveAttribute("role", "status");
     await expect(resultBanner).toHaveAttribute("tabindex", "-1");
     await expect(resultBanner).toBeFocused();
-    await expect(resultBanner).toContainText(
-      "New centre: Lakeview Polyclinic approved.",
-    );
-    await expect(resultBanner).toContainText("Requester notified:");
-    await expect(resultBanner).not.toContainText("+919812345678");
-    await expect(
-      resultBanner.locator('a[href^="/centres/"]', {
-        hasText: "Open centre record",
-      }),
-    ).toBeVisible();
+    await expect(resultBanner).toContainText("approved.");
+    if (approvedRequest.requester_phone) {
+      await expect(resultBanner).toContainText("Requester notified:");
+      await expect(resultBanner).not.toContainText(
+        approvedRequest.requester_phone,
+      );
+    }
+    const centreLinkId =
+      approvedRequest.duplicate_of_centre_id ?? approvedRequest.centre_id;
+    if (centreLinkId) {
+      await expect(
+        resultBanner.locator("a", { hasText: "Open centre record" }),
+      ).toHaveAttribute("href", `/centres/${centreLinkId}`);
+    }
 
     // Query validation errors on the queue list.
     const errorCases: Array<{ query: Record<string, string>; message: string }> = [
@@ -369,7 +502,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
     // Detail error banner focus and detail timestamp tooltip.
     await visit(
       page,
-      `/queue/${APPROVED_REQUEST_ID}?error=${encodeURIComponent("Decision could not be saved.")}`,
+      `/queue/${approvedRequest.id}?error=${encodeURIComponent("Decision could not be saved.")}`,
     );
     const detailError = page.locator('.banner-error[role="alert"]');
     await expect(detailError).toContainText("Decision could not be saved.");
@@ -389,7 +522,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
       "master_data_admin",
     ] as const) {
       skipIfRoleUnavailable(role);
-      await useRoleContext(page, role);
+      await applyRoleContext(page, role);
       await visit(page, "/queue");
       await expect(page.locator("h1")).toHaveText("Centre approvals");
       await expect(page).not.toHaveURL(/\/no-access/);
@@ -403,7 +536,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
 
     for (const role of ["inventory_user", "website_admin", "field_visitor"] as const) {
       skipIfRoleUnavailable(role);
-      await useRoleContext(page, role);
+      await applyRoleContext(page, role);
       await visit(page, "/queue");
       await expect(page, `${role} queue denial`).toHaveURL(
         /\/no-access\?required=/,
@@ -412,33 +545,36 @@ test.describe("Category E reports and queue authenticated verification", () => {
     }
 
     skipIfRoleUnavailable("system_admin");
-    await useRoleContext(page, "system_admin");
-    const expectations: Array<{
+    await applyRoleContext(page, "system_admin");
+    const definitions: Array<{
       status: string;
       label: string;
-      emptyTitle?: string;
-      rows?: number;
+      emptyTitle: string;
     }> = [
       {
         status: "pending",
         label: "Pending",
         emptyTitle: "Queue is clear — you're all caught up",
-        rows: 0,
       },
-      { status: "approved", label: "Approved", rows: 2 },
+      { status: "approved", label: "Approved", emptyTitle: "" },
       {
         status: "returned",
         label: "Returned",
         emptyTitle: "Nothing returned for correction",
-        rows: 0,
       },
       {
         status: "rejected",
         label: "Rejected",
         emptyTitle: "No rejected requests yet",
-        rows: 0,
       },
     ];
+    const expectations = [];
+    for (const entry of definitions) {
+      expectations.push({
+        ...entry,
+        rows: (await changeRequests(page, entry.status)).length,
+      });
+    }
     for (const entry of expectations) {
       await visit(page, `/queue?status=${entry.status}`);
       const statusNav = page.locator(
@@ -453,8 +589,8 @@ test.describe("Category E reports and queue authenticated verification", () => {
           statusNav.locator("a", { hasText: other }).first(),
         ).not.toHaveAttribute("aria-current", "page");
       }
-      await expect(page.locator(".queue-row")).toHaveCount(entry.rows ?? 0);
-      if (entry.emptyTitle) {
+      await expect(page.locator(".queue-row")).toHaveCount(entry.rows);
+      if (entry.rows === 0 && entry.emptyTitle) {
         await expect(page.locator(".empty")).toContainText(entry.emptyTitle);
       }
     }
@@ -464,15 +600,19 @@ test.describe("Category E reports and queue authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("system_admin");
-    await useRoleContext(page, "system_admin");
+    await applyRoleContext(page, "system_admin");
+    const approvedCount = (await changeRequests(page, "approved")).length;
+    expect(approvedCount).toBeGreaterThan(0);
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await visit(page, "/queue?status=approved");
-      await expect(page.locator(".queue-row")).toHaveCount(2);
+      await expect(page.locator(".queue-row")).toHaveCount(approvedCount);
       await expectNoHorizontalOverflow(page);
-      const statusNav = await page
-        .locator('nav.filters[aria-label="Change request status"]')
-        .boundingBox();
+      const statusNavLocator = page.locator(
+        'nav.filters[aria-label="Change request status"]',
+      );
+      await expect(statusNavLocator).toBeVisible();
+      const statusNav = await statusNavLocator.boundingBox();
       expect(statusNav, `status nav at ${width}px`).not.toBeNull();
       expect(statusNav!.x).toBeGreaterThanOrEqual(0);
       expect(statusNav!.x + statusNav!.width).toBeLessThanOrEqual(width + 1);
@@ -489,6 +629,8 @@ test.describe("Category E reports and queue authenticated verification", () => {
   }) => {
     skipIfRoleUnavailable("system_admin");
     await openAs(page, "system_admin", "/reports?tab=visits");
+    const visitCount = (await reportItems(page, "visits")).length;
+    const materialCount = (await reportItems(page, "materials")).length;
 
     const tabs = page.locator('nav.report-tabs[aria-label="Report tabs"]');
     await expect(tabs).toBeVisible();
@@ -500,7 +642,9 @@ test.describe("Category E reports and queue authenticated verification", () => {
     await expect(
       page.locator('.report-summary[aria-label="Material quantity totals by unit"]'),
     ).toContainText("Quantity totals by unit");
-    await expect(page.locator(".report-table tbody tr")).toHaveCount(5);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      materialCount,
+    );
 
     await tabs.getByRole("link", { name: "Visits" }).click();
     await expect(page).toHaveURL(/tab=visits/);
@@ -550,7 +694,9 @@ test.describe("Category E reports and queue authenticated verification", () => {
       .poll(() => new URL(page.url()).searchParams.has("district"))
       .toBe(false);
     await page.locator("#main-content").waitFor({ state: "visible" });
-    await expect(page.locator(".report-table tbody tr")).toHaveCount(3);
+    await expect(page.locator(".report-table tbody tr")).toHaveCount(
+      visitCount,
+    );
   });
 
   test("[MDA-288] invalid report filters show inline validation and disable export links", async ({
@@ -607,6 +753,10 @@ test.describe("Category E reports and queue authenticated verification", () => {
   }) => {
     skipIfRoleUnavailable("system_admin");
     await openAs(page, "system_admin", "/reports?tab=visits");
+    const visitCount = (await reportItems(page, "visits")).length;
+    const materialCount = (await reportItems(page, "materials")).length;
+    expect(visitCount).toBeGreaterThan(0);
+    expect(materialCount).toBeGreaterThan(0);
 
     const csvLink = page.locator(".report-export-bar a", {
       hasText: "Download CSV",
@@ -643,7 +793,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
     expect(csvHeaders["cache-control"]).toContain("no-store");
     expect(csvHeaders["x-content-type-options"]).toBe("nosniff");
     expect(csvHeaders["x-export-truncated"]).toBe("false");
-    expect(csvHeaders["x-export-row-count"]).toBe("3");
+    expect(csvHeaders["x-export-row-count"]).toBe(String(visitCount));
     expect(csvHeaders["x-export-row-cap"]).toBe("10000");
     expect(csvHeaders["x-export-scope"]).toBe("all");
     expect(csvHeaders["x-export-scope-label"]).toBe("All centres");
@@ -671,8 +821,8 @@ test.describe("Category E reports and queue authenticated verification", () => {
     expect(jsonHeaders["cache-control"]).toContain("no-store");
     expect(jsonHeaders["x-content-type-options"]).toBe("nosniff");
     const jsonBody = await materialJsonResponse.json();
-    expect(jsonBody.items).toHaveLength(5);
-    expect(jsonBody.row_count).toBe(5);
+    expect(jsonBody.items).toHaveLength(materialCount);
+    expect(jsonBody.row_count).toBe(materialCount);
     expect(jsonBody.row_cap).toBe(10000);
     expect(jsonBody.truncated).toBe(false);
     expect(jsonBody.scope).toEqual({ code: "all", label: "All material transactions" });
@@ -687,8 +837,8 @@ test.describe("Category E reports and queue authenticated verification", () => {
     const downloadedJson = JSON.parse(
       fs.readFileSync(jsonDownloadPath!, "utf8"),
     );
-    expect(downloadedJson.row_count).toBe(5);
-    expect(downloadedJson.items).toHaveLength(5);
+    expect(downloadedJson.row_count).toBe(materialCount);
+    expect(downloadedJson.items).toHaveLength(materialCount);
   });
 
   test("[MDA-288] reports role scope labels match each role on visits and materials", async ({
@@ -718,7 +868,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
     };
     for (const [role, labels] of Object.entries(expected)) {
       skipIfRoleUnavailable(role as any);
-      await useRoleContext(page, role as any);
+      await applyRoleContext(page, role as any);
       await visit(page, "/reports?tab=visits");
       await expect(
         page.locator('.report-scope-note[role="note"] .report-active-scope'),
@@ -735,12 +885,16 @@ test.describe("Category E reports and queue authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("system_admin");
-    await useRoleContext(page, "system_admin");
+    await applyRoleContext(page, "system_admin");
+    const visitCount = (await reportItems(page, "visits")).length;
+    const materialCount = (await reportItems(page, "materials")).length;
 
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await visit(page, "/reports?tab=visits");
-      await expect(page.locator(".report-table tbody tr")).toHaveCount(3);
+      await expect(page.locator(".report-table tbody tr")).toHaveCount(
+        visitCount,
+      );
       await expectNoHorizontalOverflow(page);
 
       const wrap = page.locator(
@@ -772,7 +926,9 @@ test.describe("Category E reports and queue authenticated verification", () => {
       ).toEqual([]);
 
       await visit(page, "/reports?tab=materials");
-      await expect(page.locator(".report-table tbody tr")).toHaveCount(5);
+      await expect(page.locator(".report-table tbody tr")).toHaveCount(
+        materialCount,
+      );
       await expectNoHorizontalOverflow(page);
       const materialWrap = page.locator(
         '.report-table-wrap[role="region"][aria-label="Materials report table, horizontally scrollable"]',

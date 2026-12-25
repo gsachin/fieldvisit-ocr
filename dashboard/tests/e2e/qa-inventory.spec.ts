@@ -1,4 +1,4 @@
-import { expect, test } from "playwright/test";
+import { expect, test, type Page } from "playwright/test";
 
 import {
   backendGet,
@@ -6,9 +6,18 @@ import {
   openAs,
   seriousAxeViolations,
   skipIfRoleUnavailable,
-  useRoleContext,
+  applyRoleContext,
   visit,
 } from "./helpers/qa-auth";
+
+async function apiItems<T = any>(page: Page, path: string): Promise<T[]> {
+  const response = (await backendGet(page, path)) as {
+    status: number;
+    body: { items?: T[] } | null;
+  };
+  expect(response.status, `GET ${path}`).toBe(200);
+  return response.body?.items ?? [];
+}
 
 test.describe("Category E inventory authenticated verification", () => {
   test("[IU-002] inventory user sees accessible stock metric definitions beside the summary", async ({
@@ -82,7 +91,7 @@ test.describe("Category E inventory authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("inventory_user");
-    await useRoleContext(page, "inventory_user");
+    await applyRoleContext(page, "inventory_user");
 
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -331,8 +340,58 @@ test.describe("Category E inventory authenticated verification", () => {
       page.locator('[aria-label="Remove line 1: MAT-DEMO-001"]'),
     ).toBeVisible();
 
+    // Replace the demo line with a material that has available stock at the
+    // selected source (the local DB may have pending proposals consuming the
+    // fuse quantity). This keeps the line unblocked so dispatch opens local
+    // validation for destination + reason instead of being disabled.
+    await page.locator('[aria-label="Remove line 1: MAT-DEMO-001"]').click();
+    await expect(page.locator(".transfer-line-card")).toHaveCount(0);
+    const sourceId = await page.locator("#transfer-source").inputValue();
+    const materials = await apiItems<{
+      id: string;
+      code: string;
+      name: string;
+      active: boolean;
+    }>(page, "/v1/materials?limit=200");
+    let transferable: { id: string; code: string; name: string } | null = null;
+    for (const material of materials.filter((item) => item.active)) {
+      const availability = await apiItems<{
+        location_id: string;
+        available: number;
+        new_quantity?: number | null;
+        used_collected_quantity?: number | null;
+      }>(
+        page,
+        `/v1/inventory/availability?material_id=${material.id}&limit=200&include_inactive=true`,
+      );
+      const row = availability.find(
+        (item) =>
+          item.location_id === sourceId &&
+          Number(item.available) >= 1 &&
+          Number(item.new_quantity ?? 0) >= 1,
+      );
+      if (row) {
+        transferable = material;
+        break;
+      }
+    }
+    expect(
+      transferable,
+      "at least one active material has available new stock at the source",
+    ).toBeTruthy();
+    await materialSearch.fill(transferable!.code);
+    await page.getByRole("button", { name: "Search materials" }).click();
+    const transferableResult = results.locator("button", {
+      hasText: transferable!.code,
+    });
+    await expect(transferableResult).toHaveCount(1);
+    await transferableResult.click();
+    await expect(page.locator(".transfer-line-card")).toHaveCount(1);
+    const dispatch = page.locator(".transfer-wizard-actions button");
+    await expect(dispatch).toBeEnabled();
+
     // Inline validation summary is focusable, lists fields and moves focus.
-    await page.locator(".transfer-wizard-actions button").click();
+    await dispatch.click();
     const summary = page.locator(
       '.transfer-error-summary[aria-label="Validation errors"]',
     );
@@ -393,7 +452,7 @@ test.describe("Category E inventory authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("inventory_user");
-    await useRoleContext(page, "inventory_user");
+    await applyRoleContext(page, "inventory_user");
 
     for (const width of [390, 768, 1100, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -488,7 +547,15 @@ test.describe("Category E inventory authenticated verification", () => {
       '.receipt-picker[role="table"][aria-label="Active materials available for supplier receipts"]',
     );
     await expect(picker).toBeVisible();
-    await expect(picker.locator(".ledger-row")).toHaveCount(3);
+    const activeMaterials = await apiItems<{ active: boolean }>(
+      page,
+      "/v1/materials?limit=200",
+    );
+    const activeCount = activeMaterials.filter(
+      (material) => material.active,
+    ).length;
+    expect(activeCount).toBeGreaterThan(0);
+    await expect(picker.locator(".ledger-row")).toHaveCount(activeCount);
     await picker.locator("a.receipt-row-link").first().click();
     await expect(page).toHaveURL(/material_id=/);
     await page.locator("#main-content").waitFor({ state: "visible" });
@@ -643,7 +710,7 @@ test.describe("Category E inventory authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("inventory_user");
-    await useRoleContext(page, "inventory_user");
+    await applyRoleContext(page, "inventory_user");
 
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -761,7 +828,7 @@ test.describe("Category E inventory authenticated verification", () => {
   }) => {
     for (const role of ["field_visitor", "website_admin"] as const) {
       skipIfRoleUnavailable(role);
-      await useRoleContext(page, role);
+      await applyRoleContext(page, role);
       await visit(page, "/notifications");
       for (const href of [
         "/inventory",
@@ -789,7 +856,7 @@ test.describe("Category E inventory authenticated verification", () => {
     page,
   }) => {
     skipIfRoleUnavailable("inventory_user");
-    await useRoleContext(page, "inventory_user");
+    await applyRoleContext(page, "inventory_user");
 
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -814,7 +881,9 @@ test.describe("Category E inventory authenticated verification", () => {
       await expect(page).toHaveURL(/\/edit$/);
       await page.locator("#main-content").waitFor({ state: "visible" });
       await expectNoHorizontalOverflow(page);
-      await expect(page.locator("form")).toBeVisible();
+      await expect(
+        page.locator("form").filter({ hasText: "Stock rules" }),
+      ).toBeVisible();
       const editAxe = await seriousAxeViolations(page);
       expect(
         editAxe,

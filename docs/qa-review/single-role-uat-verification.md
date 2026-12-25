@@ -68,3 +68,13 @@ Record observer, date, environment/stack, exact login role arrays, URL/status re
 1. No authorized accounts with exactly `inventory_user` and exactly `field_visitor` were supplied; `docs/qa-review/open-items.md` records this dependency and the seeded dual-role account observation.
 2. Running `deploy/local/DEV_SETUP.md` setup/seed was not approved (it migrates/seeds databases and creates users); passwords must not be sent in chat.
 3. No authenticated browser session/QA browser environment is available for direct-URL navigation evidence.
+
+
+## 5. Re-verification - Batch 161 (2026-12-25)
+
+Authenticated Playwright E2E was added/verified in `dashboard/tests/e2e/qa-inventory.spec.ts` against the rebuilt local Docker dev stack; **40/40 E2E tests passed** (`npm run test:e2e`, Chromium, ~2.7m), plus `npm run typecheck` and `npm run lint` pass. Real-browser evidence relevant to IU-011:
+
+- Pure `field_visitor` account confirmed by sidebar role caption "Field visitor" (not dual-role): `/notifications` opens; `/inventory`, nested inventory routes, `/centres`, `/reports`, `/queue`, `/tickets` redirect to `/no-access?required=`.
+- Field-visitor backend session: `GET /v1/materials` returns `price_visible=false`, `cost_visible=false`, `unit_price_minor=null`, `gst_rate_bp=null`; `/v1/stock-locations` and `/v1/inventory/availability` return 200; `/v1/inventory/transactions`, `/stock-summary`, `/balances`, `/holds`, `/pending-summary`, `/receipts`, `/transfers`, `/counts` return 403 `FORBIDDEN`.
+
+Section 3 still applies for the `inventory_user`-only account: the live local inventory_user session is not proven to be exactly `["inventory_user"]` (dual-role seeded account; exact-role account resync requires explicit approval). Therefore live single-role `inventory_user` direct-URL/API UAT remains **Pending** and no manual UAT result is claimed. Tracked status remains `Partly fixed` (IU-011 Batch 161).

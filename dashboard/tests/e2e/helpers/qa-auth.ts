@@ -158,6 +158,29 @@ export function skipIfRoleUnavailable(role: QaRole): void {
   if (reason) test.skip(true, reason);
 }
 
+const rscStabilized = new WeakSet<Page>();
+
+/**
+ * Work around Chromium 156/Playwright stalling on streamed gzip
+ * text/x-component responses from the Docker-mapped Next.js server. Routing
+ * the RSC request through the test runner yields the same payload with a
+ * complete body so same-pathname query navigations (/reports?tab=...,
+ * /queue?status=...) commit normally.
+ */
+export async function stabilizeRscNavigation(page: Page): Promise<void> {
+  if (rscStabilized.has(page)) return;
+  rscStabilized.add(page);
+  await page.context().route("**/*_rsc=*", async (route) => {
+    try {
+      const response = await route.fetch();
+      const body = await response.body();
+      await route.fulfill({ response, body });
+    } catch {
+      await route.continue().catch(() => undefined);
+    }
+  });
+}
+
 /**
  * Navigate within an already-authenticated page, wait for the app shell and
  * for React to hydrate the main region. Without the hydration wait, keyboard
@@ -165,21 +188,56 @@ export function skipIfRoleUnavailable(role: QaRole): void {
  * DOM nodes, causing false failures in keyboard-driven checks.
  */
 export async function visit(page: Page, route: string): Promise<void> {
-  await page.goto(route, { waitUntil: "domcontentloaded" });
-  await page.locator("#main-content").waitFor({ state: "visible" });
-  await page.waitForFunction(() => {
-    const main = document.querySelector("#main-content");
-    if (!main) return false;
-    return Object.keys(main).some(
-      (key) => key.startsWith("__reactFiber$") || key.startsWith("__reactProps$"),
-    );
-  });
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      }),
-  );
+  await stabilizeRscNavigation(page);
+  let navigated = false;
+  let lastNavigationError: unknown = null;
+  for (let attempt = 0; attempt < 3 && !navigated; attempt += 1) {
+    try {
+      await page.goto(route, {
+        waitUntil: "domcontentloaded",
+        timeout: 15000,
+      });
+      navigated = true;
+    } catch (error) {
+      lastNavigationError = error;
+      await page.waitForTimeout(200);
+    }
+  }
+  if (!navigated) throw lastNavigationError;
+  // Let pending scripts/chunks finish before checking hydration; the
+  // Docker-mapped stack can still be streaming chunks right after
+  // domcontentloaded under parallel workers.
+  await page
+    .waitForLoadState("load", { timeout: 5000 })
+    .catch(() => undefined);
+  await page
+    .waitForLoadState("networkidle", { timeout: 5000 })
+    .catch(() => undefined);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      await page.locator("#main-content").waitFor({ state: "visible" });
+      await page.waitForFunction(() => {
+        const main = document.querySelector("#main-content");
+        if (!main) return false;
+        return Object.keys(main).some(
+          (key) =>
+            key.startsWith("__reactFiber$") || key.startsWith("__reactProps$"),
+        );
+      });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          }),
+      );
+      return;
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await page
+        .waitForLoadState("domcontentloaded", { timeout: 5000 })
+        .catch(() => undefined);
+    }
+  }
 }
 
 interface StoredCookie {
@@ -193,7 +251,7 @@ interface StoredCookie {
   sameSite: "Strict" | "Lax" | "None";
 }
 
-export async function useRoleContext(page: Page, role: QaRole): Promise<void> {
+export async function applyRoleContext(page: Page, role: QaRole): Promise<void> {
   const statePath = authStatePath(role);
   const state = JSON.parse(fs.readFileSync(statePath, "utf8")) as {
     cookies: StoredCookie[];
@@ -206,7 +264,7 @@ export async function openAs(
   role: QaRole,
   route: string,
 ): Promise<void> {
-  await useRoleContext(page, role);
+  await applyRoleContext(page, role);
   await visit(page, route);
 }
 
