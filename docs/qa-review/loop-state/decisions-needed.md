@@ -479,3 +479,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) add authenticated Playwright queue suite when env/accounts/data available (recommended); (B) revise fixture strategy; (C) treat jsdom/backend tests as sufficient (rejected - C3/C4 require UI-level Playwright/mobile/a11y scenarios).
 - **Recommendation:** keep Partly fixed; add suite/fixtures; no scenarios fabricated.
 - **Evidence:** `docs/qa-review/loop-state/task-59-RM-014.md`; targeted queue 3 files 25 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-022 — Commercial header facts, register role-scope copy and sidebar badge options
+
+- **Status:** OPEN - RM-022 remains `Partly fixed` after Batch 147. Shared CommercialNav tabs/active/inbox count, filter-aware pager/chips/PO-status, KPI summary and finance Audience/scope panel are live/tested. Remaining optional polish undecided.
+- **Owner:** PO/UX with G12 commercial lead; record decider/date.
+- **Questions:** (1) Header meta: add labelled facts (total/range, active filter summary, role scope, updated IST timestamp, Refresh control) or accept current read-only pill + quotations-in-scope + pager/chips/KPI cards? Define per-role scope wording for reporting_manager (own + managed + team), master_data_admin (own tickets in scope), system_admin (all centres); (2) optional Commercial sidebar pending badge vs existing Approval inbox tab count; (3) refresh timestamp source/behavior if added; (4) any other shell polish.
+- **Options:** (A) keep current nav/count/pager/scope-panel behavior and document accepted scope wording (truth-safe); (B) implement chosen extra header facts/role-scope text/Refresh/sidebar badge with component tests; (C) broader commercial shell redesign.
+- **Recommendation:** decide wording/placement before adding copy; avoid duplicating scope definitions between finance export and register; verify 390/768/1440 with authenticated browser.
+- **Evidence:** `docs/qa-review/loop-state/task-60-RM-022.md`; targeted commercial shell suites 4 files 25 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
