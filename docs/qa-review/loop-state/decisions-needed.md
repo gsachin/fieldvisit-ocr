@@ -316,3 +316,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) add authenticated E2E role fixtures and manual evidence once accounts/data/browser available (recommended); (B) revise test stack/coverage targets; (C) treat jsdom/backend coverage as sufficient to close (rejected - C3 explicitly requires component/e2e validation and manual keyboard evidence).
 - **Recommendation:** keep Partly fixed; add E2E specs and record manual evidence when environment/accounts exist. No test skipped/weakened.
 - **Evidence:** `docs/qa-review/loop-state/task-39-MDA-179.md`; dashboard receipt suites 11 files 70 passed; backend receipt tests 11 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-189 — Receipt supplier/GRN suggestions and pre-save duplicate hint
+
+- **Status:** OPEN - MDA-189 remains `Partly fixed` after Batch 127. Delivered bundle items (aria/table/server-error focus, plain copy, empty-state CTAs, trusted `?saved=/?error=` validation, validation/filters/pager/serial recovery/correction) verified. Remaining feature decisions: cost column/total/CSV export (`d-mda-174`), reports receipt refs (`MDA-172`), and supplier/GRN suggestions + pre-save duplicate hint (this entry).
+- **Owner:** PO/UX with G05 receipts/inventory engineering; record decider and date.
+- **Questions:** Should supplier and GRN/invoice inputs show suggestions (datalist/autocomplete) sourced from what (recent receipts? distinct suppliers/GRNs in scope, location restrictions, role/PII limits)? Should a pre-save duplicate check run before submit (requires read endpoint/lookup contract, latency/debounce, which key fields supplier+GRN/invoice+serial+line, behavior when duplicate found vs warn/block)? Or keep post-409 duplicate banner with existing receipt link and document no pre-hint?
+- **Options:** (A) keep current post-409 banner/link and no suggestions (truth-safe); (B) add scoped suggestion source + pre-save lookup API/component with privacy/latency decisions and tests; (C) broader receipt autocomplete redesign.
+- **Recommendation:** keep A unless data-entry volume justifies suggestions; if B, define source/scope/privacy and backend lookup contract first, add tests and verify browser. Resolve cost/export via `d-mda-174` and reports refs via `MDA-172`.
+- **Evidence:** `docs/qa-review/loop-state/task-40-MDA-189.md`; targeted receipt suites 11 files 70 passed; backend 11 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.

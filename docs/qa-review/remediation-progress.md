@@ -2344,3 +2344,14 @@ MDA-179 ("Receipt test coverage", workbook row 323, P2) was re-traced. Backend M
 - **Remaining (blocked on accounts/data/browser):** authenticated E2E role fixtures and manual keyboard evidence recorded in `d-mda-179`; no manual result fabricated.
 - **Tracker:** MDA-179 row 323 remains `Partly fixed`, batch `Batch 126`, commit blank preserved; Batch 66 note retained and Batch 126 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-179 changed.
 - **Next:** frozen ledger task 40, MDA-189 (Batch 127).
+
+## Batch 127 - G05 receipts P2 bundle verification (MDA-189)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 6b05cb9).**
+
+MDA-189 ("Priority list: P2 bundle", workbook row 333, P2) is an umbrella; individual delivered items verified live: aria/describedby/hint/table semantics/server-error focus (MDA-178), plain-language microcopy (MDA-158), empty-state CTAs/links (MDA-157), trusted `?saved=/?error=` query-state validation ignoring spoofed/non-received/unapproved/other-actor/malformed IDs (MDA-177; ReceiptsTrustedQueryState tests), plus validation/filters/pager/serial recovery/correction from prior batches. Remaining decision-gated features: cost column/page total for COST_ROLES and receipts CSV export (`d-mda-174`), receipt references/cost in reports (`MDA-172` parked), supplier/GRN suggestions and pre-save duplicate hint (new `d-mda-189`); post-409 duplicate banner with existing receipt link remains live. Umbrella kept open per individual IDs as review recommended.
+
+- **Validation this session:** same-session receipt dashboard suites -> **11 files, 70 passed**; backend receipt suites -> **11 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, keyboard/scanner, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-189` suggestions/pre-hint, `d-mda-174` cost/export, `MDA-172` reports refs; no policy invented.
+- **Tracker:** MDA-189 row 333 remains `Partly fixed`, batch `Batch 127`, commit blank preserved; Batch 66 note retained and Batch 127 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-189 changed.
+- **Next:** frozen ledger task 41, MDA-190 (Batch 128).
