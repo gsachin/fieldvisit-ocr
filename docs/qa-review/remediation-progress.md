@@ -2476,3 +2476,14 @@ MDA-298 ("Layout and mobile", workbook row 442, P2) was re-traced. Review page C
 - **Remaining (decision/environment):** `d-mda-298` generic `.decision-form` grid across shared forms and browser measurements; no layout policy invented.
 - **Tracker:** MDA-298 row 442 remains `Partly fixed`, batch `Batch 138`, commit `2c8b772`, Batch 74 note retained and Batch 138 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-298 changed.
 - **Next:** frozen ledger task 52, MDA-312 (Batch 139).
+
+## Batch 139 - G01 NAV-UX-05 role caption verification (MDA-312)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 0f55423).**
+
+MDA-312 ("NAV-UX-05 role caption", workbook row 456, P2) was re-traced. Batch 73 delivery remains live: `ROLE_LABELS` maps all six roles to human names (Master data admin, Inventory user, Website admin, Reporting manager, System admin, Field visitor) and Sidebar renders captions with multi-role separation; `Sidebar.test.ts` (2) + `domain/access.test.ts` (33) pass = **35 passed**. Remaining: inherited `field_visitor` on seeded privileged accounts still appears first in captions (`Field visitor · Inventory user`); whether to hide/suppress inherited base role, show all vs effective/primary role, or alter seed/auth role assignment is a product/security policy decision recorded in `d-mda-312` linked to NTF-01/MDA-322 and `d-iu-126`.
+
+- **Validation this session:** dashboard `npx vitest run components/Sidebar.test.ts domain/access.test.ts` -> **2 files, 35 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px caption verification, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-312` role caption identity/seed policy; no policy invented.
+- **Tracker:** MDA-312 row 456 remains `Partly fixed`, batch `Batch 139`, commit blank preserved; Batch 73 note retained and Batch 139 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-312 changed.
+- **Next:** frozen ledger task 53, MDA-316 (Batch 140).

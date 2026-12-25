@@ -424,3 +424,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current per-card styles and stacked decision forms, verify via browser when available; (B) add generic `.decision-form` responsive grid after design review with visual/keyboard tests; (C) broader shell/form layout redesign.
 - **Recommendation:** don't apply global grid without design review of all affected forms; keep duplicate-heading fix and verify mobile widths with authenticated browser when available.
 - **Evidence:** `docs/qa-review/loop-state/task-51-MDA-298.md`; code commit `2c8b772`; targeted review suites 4 files 30 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-312 — Role caption identity policy for inherited field_visitor and multi-role accounts
+
+- **Status:** OPEN - MDA-312 remains `Partly fixed` after Batch 139. Human ROLE_LABELS (Master data admin, Inventory user, Website admin, Reporting manager, System admin, Field visitor) and Sidebar caption tests are live; inherited field_visitor/effective-role caption policy undecided.
+- **Owner:** Product/Security with G01 shell lead; record decider/date; coordinate NTF-01/MDA-322 (inbox/role identity) and `d-iu-126` sidebar effective role.
+- **Questions:** Should seeded privileged accounts keep inheriting field_visitor? Should captions show all roles, hide inherited field_visitor when operational roles exist, or show a primary/effective role? Define ordering, wording/tooltip, pure-field_visitor behavior, whether seed/CLI/auth role creation changes, and tests. Coordinate NTF-01 inbox policy conflict.
+- **Options:** (A) keep current human labels listing all session roles (truthful current state); (B) suppress inherited field_visitor in caption only; (C) stop assigning implicit field_visitor to privileged accounts / change seeding+session policy; (D) primary/effective-role caption model.
+- **Recommendation:** decide with security/NTF-01; if display-only suppression chosen, keep underlying roles/permissions unchanged and test; if seed/auth behavior changes, audit all role gates and seed scripts. Verify visual caption at 390/1440 when browser available.
+- **Evidence:** `docs/qa-review/loop-state/task-52-MDA-312.md`; targeted Sidebar/access 2 files 35 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
