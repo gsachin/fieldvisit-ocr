@@ -2597,3 +2597,14 @@ RM-025 ("Register row facts and a11y", workbook row 494, P2) was re-traced. Batc
 - **Remaining (decision/API):** `d-rm-025` additive engineer_name contract/UI decision; browser layout verification.
 - **Tracker:** RM-025 row 494 remains `Partly fixed`, batch `Batch 149`, commit blank preserved; Batch 69 note retained and Batch 149 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-025 changed.
 - **Next:** frozen ledger task 63, RM-030 (Batch 150).
+
+## Batch 150 - G12 commercial mobile/a11y verification (RM-030)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 8a1c674).**
+
+RM-030 ("Commercial mobile/a11y", workbook row 499, P2) was re-traced. Live: restored commercial CSS and shared shell mobile `.nav` wrap CSS; register semantic ARIA table/rows/columnheaders/filters/chips; ApprovalDecisionForm `useActionState` pending/disabled buttons/`Recording decision…`/confirmation dialog/reason focus on error; finance export scope and confirm controls. Tests pass: ApprovalDecisionForm 3, CommercialRegisterPage 9, CommercialApprovalInboxPage 3, CommercialFinanceExportPage 4 = **4 files, 19 passed**. Remaining: focus-to-error-banner on commercial pages, fieldset/legend grouping for approval actions, authenticated 390/768/1024/1440 keyboard/AT/overflow verification (`d-rm-030`).
+
+- **Validation this session:** dashboard `npx vitest run components/CommercialRegisterPage.test.ts components/CommercialApprovalInboxPage.test.ts components/CommercialFinanceExportPage.test.ts components/ApprovalDecisionForm.test.ts` -> **4 files, 19 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser 390/768/1024/1440 keyboard/screen-reader/overflow, Playwright commercial specs, PostgreSQL runtime, Android device.
+- **Remaining (decision/environment):** `d-rm-030` error-banner focus/fieldset/AT/viewport verification.
+- **Tracker:** RM-030 row 499 remains `Partly fixed`, batch `Batch 150`, commit blank preserved; Batch 69 note retained and Batch 150 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-030 changed.
+- **Next:** frozen ledger task 64, RM-031 (Batch 151).

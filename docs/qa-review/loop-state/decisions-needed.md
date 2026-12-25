@@ -506,3 +506,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep register showing engineer_id internally/not displayed, engineer name on detail only (current); (B) add additive engineer_name backend+UI with tests/OpenAPI refresh; (C) broader register row redesign.
 - **Recommendation:** choose B if ops need engineer at register glance; scope contract refresh accordingly; verify 390/768/861-1080/1440 layouts in authenticated browser.
 - **Evidence:** `docs/qa-review/loop-state/task-62-RM-025.md`; targeted commercial suites 4 files 25 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-030 — Commercial error-banner focus, decision fieldsets and viewport/AT verification
+
+- **Status:** OPEN - RM-030 remains `Partly fixed` after Batch 150. Commercial CSS/shell wrap, semantic register rows/filters, ApprovalDecisionForm pending/disabled/Recording decision/dialog/reason focus verified/tested. Error-banner focus, fieldset/legend grouping, browser/AT viewport checks remain.
+- **Owner:** UX/Accessibility with G12 commercial lead; record decider/date; coordinate `d-mda-325`/`d-mda-179` E2E prerequisites.
+- **Questions:** (1) Should register/approvals/finance error banners receive focus on mount (including initial load vs redirect/error) via a focused banner pattern; (2) Should approval decision actions wrap in fieldset/legend (`Approve step`/`Reject step` or decision group) with helper text; (3) Do download/filter controls need pending states; (4) own/manage authenticated 390/768/1024/1440 keyboard/AT/overflow verification.
+- **Options:** (A) keep role=alert banners without forced focus, current form markup, link-based downloads (truth-safe); (B) implement focused error banners and fieldset/legend after markup review with tests; (C) broader commercial a11y redesign.
+- **Recommendation:** implement B for error focus/fieldset if AT testing confirms need, preserving accessible names/pending states; verify with authenticated browser/screen reader.
+- **Evidence:** `docs/qa-review/loop-state/task-63-RM-030.md`; targeted commercial a11y suites 4 files 19 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
