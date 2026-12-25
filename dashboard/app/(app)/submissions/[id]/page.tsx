@@ -37,6 +37,8 @@ const ADDRESS_FIELDS: [keyof AddressValues & string, string][] = [
   ["post_office_name", "Post office name"],
 ];
 
+export const metadata = { title: "Submission detail" };
+
 export const dynamic = "force-dynamic";
 
 async function loadSection<T>(

@@ -6,6 +6,8 @@ import type { TeamAdmin, UserAdmin } from "@/domain/types";
 
 import { createTeamAction, updateTeamAction } from "./actions";
 
+export const metadata = { title: "Teams" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TeamsPage({

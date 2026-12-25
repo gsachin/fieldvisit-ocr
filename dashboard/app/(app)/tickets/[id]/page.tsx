@@ -61,6 +61,8 @@ function eventStatus(event: TicketEvent): string {
   return "";
 }
 
+export const metadata = { title: "Ticket detail" };
+
 export const dynamic = "force-dynamic";
 
 async function loadSection<T>(

@@ -46,6 +46,8 @@ import type {
   VisitReportPage,
 } from "@/domain/types";
 
+export const metadata = { title: "Reports" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ReportsPage({

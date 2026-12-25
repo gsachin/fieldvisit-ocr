@@ -12,6 +12,8 @@ import { countStatusLabel } from "@/lib/cycle-counts";
 import { isLedgerCursor } from "@/lib/inventory-ledger";
 import type { AuditEventList, StockCountSession } from "@/domain/types";
 
+export const metadata = { title: "Cycle count" };
+
 export const dynamic = "force-dynamic";
 
 export default async function CycleCountDetailPage({

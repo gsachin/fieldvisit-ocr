@@ -30,6 +30,8 @@ import type { AuditEventList, StockTransfer } from "@/domain/types";
 
 import { receiveTransferAction } from "./actions";
 
+export const metadata = { title: "Transfer detail" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TransferDetailPage({

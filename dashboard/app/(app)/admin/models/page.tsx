@@ -18,6 +18,8 @@ import {
 } from "@/lib/model-admin";
 import type { Model } from "@/domain/types";
 
+export const metadata = { title: "Catalogue models" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ModelsPage({

@@ -13,6 +13,8 @@ import {
 import { formatDateTime } from "@/lib/format";
 import type { StockLocationList } from "@/domain/types";
 
+export const metadata = { title: "New transfer" };
+
 export const dynamic = "force-dynamic";
 
 export default async function NewTransferPage() {

@@ -46,6 +46,8 @@ import type {
   Submission,
 } from "@/domain/types";
 
+export const metadata = { title: "Change request" };
+
 export const dynamic = "force-dynamic";
 
 async function loadSection<T>(

@@ -24,6 +24,8 @@ import type {
   Quotation,
 } from "@/domain/types";
 
+export const metadata = { title: "Commercial approvals" };
+
 export const dynamic = "force-dynamic";
 
 const DECIDED: Record<string, string> = {

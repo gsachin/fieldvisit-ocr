@@ -47,6 +47,8 @@ import type {
   MaterialTransaction,
 } from "@/domain/types";
 
+export const metadata = { title: "Movement detail" };
+
 export const dynamic = "force-dynamic";
 
 export default async function MaterialTransactionPage({

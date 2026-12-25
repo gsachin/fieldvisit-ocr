@@ -69,6 +69,8 @@ function rejectionMessage(
   return result.reason instanceof Error ? result.reason.message : fallback;
 }
 
+export const metadata = { title: "Inventory" };
+
 export const dynamic = "force-dynamic";
 
 export default async function InventoryPage({

@@ -13,6 +13,8 @@ import type {
   StockLocationList,
 } from "@/domain/types";
 
+export const metadata = { title: "New cycle count" };
+
 export const dynamic = "force-dynamic";
 
 export default async function NewCycleCountPage({

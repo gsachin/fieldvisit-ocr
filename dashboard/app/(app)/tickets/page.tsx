@@ -26,6 +26,8 @@ const DECIDED: Record<string, string> = {
   return: "returned for correction",
 };
 
+export const metadata = { title: "Tickets" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TicketsPage({

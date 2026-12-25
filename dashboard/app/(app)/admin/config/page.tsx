@@ -5,6 +5,8 @@ import { apiGet } from "@/infrastructure/api";
 import { SYSTEM_ADMIN_ROLES, requireRole } from "@/infrastructure/auth";
 import type { AdminConfig, AvailabilityList } from "@/domain/types";
 
+export const metadata = { title: "Admin config" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ConfigPage() {

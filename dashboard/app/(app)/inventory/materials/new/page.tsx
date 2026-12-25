@@ -15,6 +15,8 @@ import type { StockLocation, StockLocationList } from "@/domain/types";
 
 import { createMaterialAction } from "../actions";
 
+export const metadata = { title: "New material" };
+
 export const dynamic = "force-dynamic";
 
 export default async function NewMaterialPage() {

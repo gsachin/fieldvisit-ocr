@@ -35,6 +35,8 @@ import {
 } from "@/lib/queue";
 import type { ChangeRequest, ChangeRequestList } from "@/domain/types";
 
+export const metadata = { title: "Centre approvals" };
+
 export const dynamic = "force-dynamic";
 
 function snippet(value: string | null | undefined, max = 90): string {

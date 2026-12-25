@@ -32,6 +32,8 @@ import type {
   StockTransferList,
 } from "@/domain/types";
 
+export const metadata = { title: "Stock transfers" };
+
 export const dynamic = "force-dynamic";
 
 export default async function TransfersPage({

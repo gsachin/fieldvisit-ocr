@@ -30,6 +30,8 @@ const ROLE_OPTIONS: { code: string; label: string }[] = [
 
 const STATUSES = ["active", "suspended", "pending_verification"];
 
+export const metadata = { title: "Users" };
+
 export const dynamic = "force-dynamic";
 
 export default async function UsersPage({

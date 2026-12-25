@@ -49,6 +49,8 @@ import {
   toggleMaterialActiveAction,
 } from "../actions";
 
+export const metadata = { title: "Material detail" };
+
 export const dynamic = "force-dynamic";
 
 export default async function MaterialDetailPage({

@@ -34,6 +34,8 @@ import type {
   Quotation,
 } from "@/domain/types";
 
+export const metadata = { title: "Quotation detail" };
+
 export const dynamic = "force-dynamic";
 
 function formatQuantity(value: number | string | null | undefined): string {

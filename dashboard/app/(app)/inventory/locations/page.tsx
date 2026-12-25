@@ -38,6 +38,8 @@ import { LocationCreateForm } from "@/components/LocationCreateForm";
 import { LocationEditForm } from "@/components/LocationEditForm";
 import { toggleLocationAction, updateLocationAction } from "./actions";
 
+export const metadata = { title: "Stock locations" };
+
 export const dynamic = "force-dynamic";
 
 export default async function InventoryLocationsPage({

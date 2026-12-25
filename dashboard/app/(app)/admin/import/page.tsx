@@ -33,6 +33,8 @@ import type {
 
 import { confirmImportAction, dryRunImportAction } from "./actions";
 
+export const metadata = { title: "Bulk import" };
+
 export const dynamic = "force-dynamic";
 
 export default async function AdminImportPage({

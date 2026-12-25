@@ -35,6 +35,8 @@ import {
 import { verifyReviewFeedback, type ReviewFeedback } from "@/lib/review-feedback";
 import type { EquipmentList, Model } from "@/domain/types";
 
+export const metadata = { title: "Equipment review" };
+
 export const dynamic = "force-dynamic";
 
 export default async function EquipmentReviewPage({

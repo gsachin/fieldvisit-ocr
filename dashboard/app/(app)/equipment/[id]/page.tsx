@@ -23,6 +23,8 @@ import {
 } from "@/lib/model-review";
 import type { EquipmentHistory } from "@/domain/types";
 
+export const metadata = { title: "Equipment history" };
+
 export const dynamic = "force-dynamic";
 
 export default async function EquipmentHistoryPage({

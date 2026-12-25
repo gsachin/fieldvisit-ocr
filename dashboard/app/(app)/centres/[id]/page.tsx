@@ -42,6 +42,8 @@ import type {
   ChangeRequestList,
 } from "@/domain/types";
 
+export const metadata = { title: "Centre detail" };
+
 export const dynamic = "force-dynamic";
 
 export default async function CentrePage({

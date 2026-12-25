@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { homeRouteForRoles, roleLabel } from "@/domain/access";
 import { requireSession } from "@/infrastructure/auth";
 
+export const metadata = { title: "No access" };
+
 export default async function NoAccessPage({
   searchParams,
 }: {

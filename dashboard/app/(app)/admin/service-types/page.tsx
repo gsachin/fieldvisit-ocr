@@ -10,6 +10,8 @@ import { apiGet } from "@/infrastructure/api";
 import { MASTER_DATA_ROLES, requireRole } from "@/infrastructure/auth";
 import type { ServiceType } from "@/domain/types";
 
+export const metadata = { title: "Service types" };
+
 export const dynamic = "force-dynamic";
 
 export default async function ServiceTypesPage({

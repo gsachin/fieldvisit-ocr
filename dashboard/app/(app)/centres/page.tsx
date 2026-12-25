@@ -18,6 +18,8 @@ import {
   parseCentreText,
 } from "@/lib/centres-list";
 
+export const metadata = { title: "Centres" };
+
 export const dynamic = "force-dynamic";
 
 export default async function CentresPage({

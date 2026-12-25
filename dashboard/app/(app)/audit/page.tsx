@@ -23,6 +23,8 @@ import {
 } from "@/lib/audit";
 import type { AuditEventList } from "@/domain/types";
 
+export const metadata = { title: "Audit trail" };
+
 export const dynamic = "force-dynamic";
 
 export default async function AuditPage({

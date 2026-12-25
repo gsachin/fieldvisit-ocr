@@ -37,6 +37,8 @@ async function loadInboxCount(phone: string): Promise<number | null> {
   }
 }
 
+export const metadata = { title: "Finance export" };
+
 export const dynamic = "force-dynamic";
 
 /**

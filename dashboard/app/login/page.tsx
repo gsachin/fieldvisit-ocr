@@ -5,6 +5,8 @@ import { isOidcConfigured } from "@/infrastructure/oidc";
 
 import { loginAction, oidcLoginAction } from "./actions";
 
+export const metadata = { title: "Sign in" };
+
 export default async function LoginPage({
   searchParams,
 }: {

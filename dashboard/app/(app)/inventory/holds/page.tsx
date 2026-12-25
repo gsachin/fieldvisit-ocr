@@ -18,6 +18,8 @@ import type {
 
 import { createHoldAction, releaseHoldAction } from "./actions";
 
+export const metadata = { title: "Stock holds" };
+
 export const dynamic = "force-dynamic";
 
 export default async function InventoryHoldsPage({

@@ -28,6 +28,8 @@ import type {
   StockLocationList,
 } from "@/domain/types";
 
+export const metadata = { title: "Record stock movement" };
+
 export const dynamic = "force-dynamic";
 
 export default async function NewStockMovementPage({

@@ -32,6 +32,8 @@ import { isMaterialId } from "@/lib/materials-list";
 
 import { updateMaterialAction } from "../../actions";
 
+export const metadata = { title: "Edit material" };
+
 export const dynamic = "force-dynamic";
 
 export default async function EditMaterialPage({

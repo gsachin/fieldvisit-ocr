@@ -40,6 +40,8 @@ import type {
   StockLocationList,
 } from "@/domain/types";
 
+export const metadata = { title: "Supplier receipts" };
+
 export const dynamic = "force-dynamic";
 
 const UUID_PATTERN =

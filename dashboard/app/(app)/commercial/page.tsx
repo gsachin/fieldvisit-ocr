@@ -48,6 +48,8 @@ async function loadInboxCount(phone: string): Promise<number | null> {
   }
 }
 
+export const metadata = { title: "Commercial register" };
+
 export const dynamic = "force-dynamic";
 
 export default async function CommercialRegisterPage({
