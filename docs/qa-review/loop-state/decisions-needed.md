@@ -225,3 +225,18 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current Visits default + explanation/switch wording, no extra request (current truth-safe state); (B) implement role-based Materials default or remembered tab per decision plus switch copy/count semantics; (C) broader reports first-screen redesign.
 - **Recommendation:** choose A unless product explicitly wants a changed default; if B, implement default-tab/remembered behavior and switch label/count with component tests, and verify pure inventory_user + dual roles in authenticated browser at 390/768/1440px. Do not guess persistence/storage or extra-fetch policy.
 - **Evidence:** `docs/qa-review/loop-state/task-29-IU-121.md`; targeted dashboard 2 files 31 passed; backend report scope tests 7 passed; full dashboard 850 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-iu-126 — Reports sort, page-size, help, tab ARIA/aria-live and sidebar effective role
+
+- **Status:** OPEN - IU-126 remains `Partly fixed` after Batch 117. Role-aware drill-down links are now live (centre links for CENTRE_ROLES; material/transaction links for INVENTORY_ROLES; ticket links for TICKET_APPROVER_ROLES; plain text otherwise; no `/no-access` targets), plus existing semantic tables/caption, totals, Previous/Next cursor trail and mobile labels.
+- **Owner:** PO/UX + Dashboard/Backend leads (sidebar effective role shared with G01 shell/nav decisions); record decider and date.
+- **Questions to decide:**
+  1. Sort options: backend reports order fixed `created_at desc, id desc` with no sort param; decide whether sortable columns (e.g., Created/Status) are in scope, allowed values/default/cursor-reset semantics and API contract.
+  2. Page-size control: backend accepts `limit` 1-500; current dashboard fixes `REPORT_PAGE_SIZE = 100` and page-summary math. Decide options/default and whether changing size resets cursor trail; or explicitly keep fixed 100.
+  3. Explicit `First` link: current Previous steps back through cursor trail to first page; decide whether a direct First action or page tokens are required.
+  4. `How reports work` help disclosure: decide content, placement and role/scope wording (avoid duplicating scope note/table hints).
+  5. Tabs/ARIA: tabs are navigation links with `aria-current="page"` (full page navigation); decide whether full tablist/tab ARIA and keyboard model are required, and whether a result `aria-live` region is needed given server reloads.
+  6. Sidebar role chip: currently lists all `session.roles` labels joined (`Field visitor · Inventory` for dual roles); decide effective dashboard role/primary-role hierarchy, dual-role display wording and whether to keep showing all roles.
+- **Options:** (A) keep current navigation-link/role-chip/summary behaviour and document accepted limits (current truth-safe state); (B) implement selected items after decisions with backend sort contract/API tests where needed, page-size controls/summary tests, help disclosure tests, ARIA/focus updates and sidebar role-label tests; (C) broader reports/shell redesign.
+- **Recommendation:** keep Batch 117 links and existing paging; decide each item explicitly before changing API/ordering or sidebar identity display. Verify authenticated 390/768/1440px keyboard/screen-reader checks when browser tooling is available.
+- **Evidence:** `docs/qa-review/loop-state/task-30-IU-126.md`; code commit `35f111f`; targeted dashboard 2 files 33 passed; full dashboard 852 passed/1 pre-existing; backend report scope tests 7 passed; full backend 632 passed/3 skipped.
