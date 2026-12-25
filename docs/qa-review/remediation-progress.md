@@ -2465,3 +2465,14 @@ MDA-297 ("Review history/recovery", workbook row 441, P2) was re-traced. Batch 7
 - **Remaining (decision-gated):** `d-mda-297` reopen/correction permissions/reason/history architecture; no policy invented.
 - **Tracker:** MDA-297 row 441 remains `Partly fixed`, batch `Batch 137`, commit blank preserved; Batch 74 note retained and Batch 137 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-297 changed.
 - **Next:** frozen ledger task 51, MDA-298 (Batch 138).
+
+## Batch 138 - G10 equipment review layout/mobile empty-heading cleanup (MDA-298)
+
+**Outcome: PARTLY; code commit 2c8b772 (`fix(qa): MDA-298 remove duplicate review empty heading (batch 138)`).**
+
+MDA-298 ("Layout and mobile", workbook row 442, P2) was re-traced. Review page CSS now includes restored equipment-review controls/tabs/toolbar/workspace/44px targets, search field flex sizing (1 1 320px, max 520px), card decision-form spacing and mobile `.nav` flex-wrap rules; this batch fixed the duplicate empty-state headings by removing Panel `title="Nothing to review"` so the EmptyState title (`The queue is clear`/`No pending equipment matches`/`No approved equipment yet`) is the single heading. Remaining: generic `.decision-form` responsive multi-column grid across shared forms is a design decision (`d-mda-298`), and real authenticated 390/768/1440px scrollWidth/keyboard measurements remain blocked on browser environment.
+
+- **Validation this session:** test-first `EquipmentReviewPage.test.ts` failed 1 before heading cleanup; after fix targeted `npx vitest run components/EquipmentReviewPage.test.ts components/ModelReviewForm.test.ts "app/(app)/equipment/review/actions.test.ts" components/EquipmentHistoryPage.test.ts` -> **4 files, 30 passed**; full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); `npm run typecheck`, `npm run lint`, `npm run build` pass; backend unchanged (full backend baseline **632 passed, 3 skipped**). Not run: authenticated browser 390/768/1440px scrollWidth/keyboard/visual checks, PostgreSQL runtime, Android device.
+- **Remaining (decision/environment):** `d-mda-298` generic `.decision-form` grid across shared forms and browser measurements; no layout policy invented.
+- **Tracker:** MDA-298 row 442 remains `Partly fixed`, batch `Batch 138`, commit `2c8b772`, Batch 74 note retained and Batch 138 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-298 changed.
+- **Next:** frozen ledger task 52, MDA-312 (Batch 139).

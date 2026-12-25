@@ -415,3 +415,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep decisions final (pending-only guard from MDA-299) and document correction outside system (current truth-safe state); (B) add reopen/correct workflow with reason/audit/history table after decision + tests; (C) broader review history redesign.
 - **Recommendation:** keep finality unless operations requires correction path; if B define immutable history model and permissions/reason first; no guard weakening without audit.
 - **Evidence:** `docs/qa-review/loop-state/task-50-MDA-297.md`; targeted review/history 4 files 30 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-298 — Generic decision-form responsive grid and authenticated viewport verification
+
+- **Status:** OPEN / partly environment - MDA-298 remains `Partly fixed` after Batch 138. Duplicate empty-state heading removed (`2c8b772`); review search/tab/toolbar styles, mobile `.nav` wrap and equipment-review card decision-form styles verified statically.
+- **Owner:** UX/design with G01 shell/G10 review leads; record decider/date.
+- **Questions:** (1) Should shared `.decision-form` (used by TicketDecisionForm, MaterialDecisionForm, ModelReviewForm, DecisionForm, TransferWizard) get a generic responsive grid (2-3 columns desktop, stacked mobile) or stay stacked? Define breakpoints, field spans, error/banner placement and visual review across forms. (2) Real-viewport verification ownership: measure authenticated 390/768/1440px scrollWidth/keyboard traversal for review page and shell nav; file defects if overflow remains.
+- **Options:** (A) keep current per-card styles and stacked decision forms, verify via browser when available; (B) add generic `.decision-form` responsive grid after design review with visual/keyboard tests; (C) broader shell/form layout redesign.
+- **Recommendation:** don't apply global grid without design review of all affected forms; keep duplicate-heading fix and verify mobile widths with authenticated browser when available.
+- **Evidence:** `docs/qa-review/loop-state/task-51-MDA-298.md`; code commit `2c8b772`; targeted review suites 4 files 30 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
