@@ -388,3 +388,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) add authenticated Playwright reports suite + real-browser checks once fixtures/accounts/browser available (recommended); (B) revise E2E fixture strategy; (C) treat jsdom/proxy/backend tests as sufficient (rejected - C4 explicitly requires Playwright/responsive validation).
 - **Recommendation:** keep Partly fixed; coordinate fixture/auth setup with `d-mda-179` and G13 validation; no tests skipped/weakened.
 - **Evidence:** `docs/qa-review/loop-state/task-47-MDA-288.md`; targeted dashboard 4 files 42 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-290 — DB-29 approval-ageing and integration-health metric definitions
+
+- **Status:** OPEN - MDA-290 remains `Partly fixed` after Batch 135. Outbox delivery health summary (total/pending/sent/failed, oldest pending age vs 60s NTF freshness SLO, breach flag, generated_at, refresh, scope note) and retry/filter flow verified/tested. Approval ageing and broader integration-health indicators undefined.
+- **Owner:** PO/Ops with G14 notifications/integration lead; record decider/date.
+- **Questions:** (1) Approval ageing: which pending items (material transactions, centre change requests, cycle-count adjustments, commercial approvals?) and which timestamp/source, age buckets, thresholds, role scope and UI placement? (2) Integration health: which indicators (outbox last errors/channels, failed imports, external provider status, retry success trend), thresholds/SLOs, refresh cadence, data sources and PII constraints? (3) Should metrics be outbox-unfiltered (current) or respond to filters; polling vs manual refresh?
+- **Options:** (A) keep delivered outbox health summary and leave DB-29 partial pending definitions (truth-safe); (B) implement defined approval-ageing and integration-health metrics/panels after decision with backend aggregate/UI/component tests; (C) broader ops health dashboard.
+- **Recommendation:** define measures/thresholds/sources explicitly before adding panels or API fields; keep summary aggregate/PII-free. Verify browser/PostgreSQL when available.
+- **Evidence:** `docs/qa-review/loop-state/task-48-MDA-290.md`; backend 10 passed; dashboard 12 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.

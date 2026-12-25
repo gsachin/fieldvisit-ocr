@@ -2432,3 +2432,14 @@ MDA-288 ("Gap: no dashboard report tests", workbook row 432, P2) was re-traced. 
 - **Remaining (blocked on accounts/fixtures/browser):** Playwright/responsive/download validation recorded in `d-mda-288` linked to `d-mda-179`; no manual/browser result fabricated.
 - **Tracker:** MDA-288 row 432 remains `Partly fixed`, batch `Batch 134`, commit blank preserved; Batch 68 note retained and Batch 134 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-288 changed.
 - **Next:** frozen ledger task 48, MDA-290 (Batch 135).
+
+## Batch 135 - G14 DB-29 outbox health metrics verification (MDA-290)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 2812ec3).**
+
+MDA-290 ("DB-29 partial", workbook row 434, P2) was re-traced. Batch 86 delivery remains live: system_admin outbox list/retry with filters, masking/scoping and audited idempotent retry plus outbox-wide health summary (total/pending/sent/failed, oldest pending timestamp/age vs existing 60s NTF freshness SLO, breach flag, generated_at, manual Refresh link, scope note; unfiltered, no PII/payload). Tests pass: backend `test_mda290_outbox_health_metrics.py` (2) + `test_mw16_notification_inbox.py` (8) = **10 passed**; dashboard `NotificationsPage.test.ts` (4) + `lib/notifications.test.ts` (8) = **12 passed**. Remaining DB-29 metrics — approval ageing definitions/source and broader integration-health indicators/thresholds — are product/ops decisions recorded in `d-mda-290`.
+
+- **Validation this session:** backend 10 passed; dashboard 2 files 12 passed; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-290` approval-ageing/integration-health definitions/thresholds; no metrics invented.
+- **Tracker:** MDA-290 row 434 remains `Partly fixed`, batch `Batch 135`, commit blank preserved; Batch 86 note retained and Batch 135 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-290 changed.
+- **Next:** frozen ledger task 49, MDA-294 (Batch 136).

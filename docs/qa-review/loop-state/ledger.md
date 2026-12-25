@@ -68,7 +68,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 45 | MDA-282 | 426 | Navigation aids | PARTLY | 132 | 15fb1ef | 1 |
 | 46 | MDA-283 | 427 | Gap: 4 of 11 filters | PARTLY | 133 | none | 1 |
 | 47 | MDA-288 | 432 | Gap: no dashboard report tests | PARTLY | 134 | none | 1 |
-| 48 | MDA-290 | 434 | DB-29 partial | pending | 135 | | 0 |
+| 48 | MDA-290 | 434 | DB-29 partial | PARTLY | 135 | none | 1 |
 | 49 | MDA-294 | 438 | Picker | pending | 136 | | 0 |
 | 50 | MDA-297 | 441 | Review history/recovery | pending | 137 | | 0 |
 | 51 | MDA-298 | 442 | Layout and mobile | pending | 138 | | 0 |
