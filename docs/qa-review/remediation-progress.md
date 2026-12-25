@@ -2212,3 +2212,14 @@ IU-085 ("Cancelled view accessibility", workbook row 86, P2) was re-traced. Batc
 - **Remaining (decision-gated):** post-filter focus management semantics/mechanics recorded in `d-iu-085`; total/per-status live summary shared `d-iu-019`; no focus-stealing implementation invented.
 - **Tracker:** IU-085 row 86 remains `Partly fixed`, batch `Batch 114`, commit blank preserved; Batch 65 note retained and Batch 114 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-085 changed.
 - **Next:** frozen ledger task 28, IU-086 (Batch 115).
+
+## Batch 115 - G04 transfer filtering capability verification (IU-086)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 9378396).**
+
+IU-086 ("Narrow filtering capability", workbook row 87, P2, shared root with IU-019/IU-020/IU-081) was re-traced. Batch 62 delivery remains live: dashboard parses/validates URL params and forwards backend-supported `source_location_id`, `destination_location_id` and `material_id` alongside `status` (`transfers/page.tsx:54-62`, `transfers-list.ts:89-210`), preserves filters on Next page, validates malformed status/UUIDs/cursors with inline alerts/recovery, and Clear all. Backend route/service accepts and applies those filters with forward keyset cursor (`api/v1/inventory.py:532-553`, `services/inventory.py:3823-3890`) and `StockTransferList` returns `items` + `next_cursor` only. Per-filter API tests cover each supported filter, combinations, filtered page 2, invalid status/UUID/cursor and forbidden role.
+
+- **Validation this session:** backend `pytest tests/test_mw19_stock_transfers.py::test_list_filters_source_destination_material_validation_and_roles -q` -> **1 passed**; dashboard `npx vitest run components/TransfersPages.test.ts lib/transfers-list.test.ts` -> **2 files, 18 passed**; same-session full dashboard **850 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/keyboard UAT, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** shared `d-iu-019` + cross-ref `d-iu-081` — date/code/reason/actor filters, sort, total/per-status counts, Previous/First/page-size controls; no new decision entry and no policy invented.
+- **Tracker:** IU-086 row 87 remains `Partly fixed`, batch `Batch 115`, commit blank preserved; Batch 62 note retained and Batch 115 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-086 changed.
+- **Next:** frozen ledger task 29, IU-121 (Batch 116).
