@@ -77,7 +77,7 @@ const centre = {
   phones: ["+919876543210"],
   services: ["CT scan", "X-ray"],
   working_hours: "9 AM to 8 PM",
-  gstin: "27ABCDE1234F1Z5",
+  gstin: "GSTIN-NOT-SET",
   pan_masked: "ABCDE****F",
   status: "active",
   version: 2,
@@ -266,7 +266,7 @@ describe("G09 centre detail page", () => {
     );
     expect(container.textContent).toContain("Tax identity");
     expect(container.textContent).toContain("GSTIN");
-    expect(container.textContent).toContain("27ABCDE1234F1Z5");
+    expect(container.textContent).toContain("GSTIN-NOT-SET");
     expect(container.textContent).toContain("PAN");
     expect(container.textContent).toContain("ABCDE****F");
     expect(container.textContent).toContain("Post office name");
