@@ -2300,3 +2300,14 @@ MDA-106 ("Queue workflow polish", workbook row 250, P2) was re-traced. Later fix
 - **Remaining (decision-gated):** `d-mda-106` combined Approve & next pending semantics vs current Next pending request flow; plus manual keyboard/e2e verification (environment limitation).
 - **Tracker:** MDA-106 row 250 remains `Partly fixed`, batch `Batch 122`, commit `57d7ac9` preserved; Batch 15 note retained and Batch 122 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-106 changed.
 - **Next:** frozen ledger task 36, MDA-133 (Batch 123).
+
+## Batch 123 - G12 system_admin commercial workspace verification (MDA-133)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 38ac683).**
+
+MDA-133 ("Role: system_admin commercial", workbook row 277, P2) was re-traced. Live later delivery covers system_admin global register scope and working detail links, full register filters/active chips/KPI summary (MDA-108/109/121), quotation detail workspace with approval chains, delivery history, PO capture/edit/approve and releases/reverse (MDA-107/119 + workspace forms), approval inbox, finance export preview/download/outbox, and backend self-approval guards for quotation/PO creator. Remaining: approval rules/delegations admin UI (backend routes exist, no dashboard callers) and direct finance-export audit visibility on commercial pages — generic `/audit` maps `commercial_finance_export` to `/commercial/finance-export`; both tied to parked MDA-118/DEC-01/d-rm-047 role/scope policy.
+
+- **Validation this session:** dashboard `npx vitest run components/CommercialRegisterPage.test.ts components/CommercialDetailPage.test.ts components/CommercialFinanceExportPage.test.ts components/CommercialApprovalInboxPage.test.ts lib/commercial-register.test.ts lib/commercial-actions.test.ts lib/commercial-release.test.ts lib/finance-export.test.ts lib/audit.test.ts` -> **9 files, 53 passed**; backend `pytest tests/test_approval_inbox.py tests/test_g12_commercial.py tests/test_g12_commercial_p1.py -q` -> **10 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-133` / parked `MDA-118` / `d-rm-047` — approval rules/delegations admin UI role/scope, direct finance-export audit visibility vs generic `/audit`, finance role (DEC-01); no policy invented.
+- **Tracker:** MDA-133 row 277 remains `Partly fixed`, batch `Batch 123`, commit blank preserved; Batch 69 note retained and Batch 123 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-133 changed.
+- **Next:** frozen ledger task 37, MDA-148 (Batch 124).

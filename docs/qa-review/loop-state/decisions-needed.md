@@ -271,3 +271,15 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current decide-then-outcome + Next pending request link/skip (truth-safe); (B) implement literal Approve & next pending with defined semantics/tests; (C) broader queue keyboard shortcuts/batch mode.
 - **Recommendation:** keep A unless reviewers explicitly need one-click batch approval; if B, implement with explicit semantics and authenticated keyboard check at 390/768/1440px. Manual keyboard/e2e verification is unavailable in this environment regardless.
 - **Evidence:** `docs/qa-review/loop-state/task-35-MDA-106.md`; targeted QueuePages/DecisionForm 20 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-133 / MDA-118 (coordinated with d-rm-047 / DEC-01) - Commercial approval rules/delegations admin UI and finance-export audit visibility
+
+- **Status:** OPEN - MDA-133 remains `Partly fixed` after Batch 123. Live: system_admin global register scope/full filters/KPIs, quotation detail workspace with approval chains/delivery/PO/release panels, self-approval backend guards; generic `/audit` records `commercial_finance_export` and maps it to `/commercial/finance-export`.
+- **Owner:** PO/Security with G12 commercial lead; record decider and date; coordinate parked `MDA-118`, `RM-046`, `d-rm-047` (DEC-01 role model).
+- **Questions to decide:**
+  1. Build approval rules admin UI (list/create/edit/activate rules) and delegations admin UI (create/list/revoke) inside `/commercial`? Which roles manage them (system_admin only vs master_data_admin vs new commercial admin/finance role), validation/audit fields, and copy/tests? Backend GET/POST/PATCH `/v1/commercial/approval-rules` and POST/GET `/v1/commercial/approval-delegations` exist.
+  2. Add direct finance-export audit visibility on commercial pages (link/filtered `/audit?entity=commercial_finance_export` view/summary) or accept generic `/audit` mapping as sufficient? Define which roles may view export history and window/actor filters (ties to DEC-01/finance role).
+  3. Confirm whether any quote creation/PO creation entry point is required in the dashboard or existing detail workspace lifecycle/PO capture is sufficient (MDA-107/119 scope).
+- **Options:** (A) keep current workspace + generic `/audit` link mapping, document rules/delegations admin as API-only until role model decided; (B) implement selected admin/audit UI after DEC-01/role decision with API/component tests and browser verification; (C) broader commercial console redesign.
+- **Recommendation:** resolve DEC-01/scope in `MDA-118`/`d-rm-047` first; then implement chosen admin/audit surfaces and verify with authenticated browser. Do not create rules/delegations edit UI or change finance export gates before policy decision.
+- **Evidence:** `docs/qa-review/loop-state/task-36-MDA-133.md`; targeted dashboard 9 files 53 passed; backend approval/commercial tests 10 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
