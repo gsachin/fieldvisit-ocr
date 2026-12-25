@@ -27,6 +27,7 @@ dashboard/.next/
 dashboard/node_modules/
 dashboard/playwright-report/
 dashboard/test-results/
+dashboard/.e2e-auth/
 dashboard/coverage/
 dashboard/tsconfig.tsbuildinfo
 

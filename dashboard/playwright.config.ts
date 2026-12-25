@@ -2,6 +2,7 @@ import { defineConfig, devices } from "playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -9,6 +10,14 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:3000",
     trace: "on-first-retry",
+    // Playwright's default headless launch uses chromium-headless-shell, where
+    // Next.js client-side same-pathname query navigations can stall. Launch the
+    // bundled full Chromium binary in new-headless mode instead (playwright
+    // treats it as headed unless --headless=new is passed explicitly).
+    headless: false,
+    launchOptions: {
+      args: ["--headless=new"],
+    },
   },
   webServer: {
     command: "npm run dev",
