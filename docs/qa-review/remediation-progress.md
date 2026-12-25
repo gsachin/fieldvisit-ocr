@@ -2278,3 +2278,14 @@ MDA-012 ("Recommendation: conditional selectors", workbook row 156, P2, umbrella
 - **Remaining (decision-gated):** `MDA-009` / `d-mda-012` — Stores parent-store hierarchy policy and copy; no policy invented.
 - **Tracker:** MDA-012 row 156 remains `Partly fixed`, batch `Batch 120`, commit blank preserved; Batch 49 note retained and Batch 120 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-012 changed.
 - **Next:** frozen ledger task 34, MDA-088 (Batch 121).
+
+## Batch 121 - G09 queue accessibility focus management (MDA-088)
+
+**Outcome: PARTLY; code commit 060f00d (`fix(qa): MDA-088 focus queue outcome and error banners (batch 121)`).**
+
+MDA-088 ("Queue accessibility", workbook row 232, P2) was re-traced. Batch 15 delivery remained live: `<nav className="filters" aria-label="Change request status">` with `aria-current="page"`, `<time>` elements with UTC title tooltips on queue list/detail, row links covered by global `:focus-visible`, and role=status/alert banners. The open C4 gap — focus not moved to banner after decision/error — is now fixed: new client component `QueueFocusBanner` focuses its banner on mount with `tabIndex={-1}` and is used for list result (`#queue-result`), list `params.error`, list load/filter error, and detail error banners; `DecisionForm` adds an error ref and focuses the inline action-error banner when a server action error arrives. Claim C5 component tests are expanded (`QueuePages.test.ts` 14, `DecisionForm.test.ts` 6).
+
+- **Validation this session:** test-first `npx vitest run components/QueuePages.test.ts components/DecisionForm.test.ts` failed **3** (focus/tabindex assertions); after fix **2 files, 20 passed**; full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts` only); `npm run typecheck`, `npm run lint`, `npm run build` pass; backend unchanged (same-session full backend **632 passed, 3 skipped**). Not run: authenticated keyboard/manual browser 390/768/1440px, Playwright e2e queue flow, PostgreSQL runtime, Android device.
+- **Remaining:** authenticated keyboard/manual browser and e2e verification only; no product decision pending for MDA-088 (banner focus satisfies "banner or next row").
+- **Tracker:** MDA-088 row 232 remains `Partly fixed`, batch `Batch 121`, commit `060f00d`, Batch 15 note retained and Batch 121 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-088 changed.
+- **Next:** frozen ledger task 35, MDA-106 (Batch 122).
