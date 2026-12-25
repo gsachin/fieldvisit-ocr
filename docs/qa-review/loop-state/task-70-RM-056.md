@@ -76,6 +76,7 @@ Centre detail lacked visible header code/district/PIN and tax identity/post-offi
 ## Step 8: Commit the code
 
 - Code commit `322e5dd`: `fix(qa): RM-056 centre detail tax identity, post office and header facts (batch 157)` — 3 files (`centres/[id]/page.tsx`, `domain/types.ts`, `CentreDetail.test.ts`).
+- Follow-up test fix `94e3abd`: replaced the GSTIN-like fixture literal with placeholder `GSTIN-NOT-SET` after `check_pii.py` flagged it; PII scan returned to the 7 pre-existing backend test findings; `CentreDetail.test.ts` 16 passed.
 
 ## Step 9. Record, verify, commit
 

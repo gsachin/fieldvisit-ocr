@@ -2718,3 +2718,7 @@ RM-062 ("CEN-FN-09 tests", workbook row 531, P2) was re-traced. Dashboard centre
 - **Remaining (blocked on accounts/fixtures/browser):** shared `d-mda-325`/`d-mda-179` Playwright/axe/width verification.
 - **Tracker:** RM-062 row 531 remains `Partly fixed`, batch `Batch 160`, commit blank preserved; Batch 70 note retained and Batch 160 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-062 changed.
 - **Loop:** frozen worklist 74/74 tasks now have terminal outcomes recorded in ledger (indices 0-73).
+
+## Batch 157 follow-up - RM-056 PII scan fixture correction
+
+Replaced GSTIN-like fixture literal in `dashboard/components/CentreDetail.test.ts` with placeholder `GSTIN-NOT-SET` (`94e3abd`); `check_pii.py --all` returns to 7 pre-existing backend test findings; CentreDetail tests 16 passed; tracker/ledger RM-056 commit updated to `94e3abd`.
