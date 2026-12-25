@@ -44,7 +44,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 21 | IU-057 | 58 | Truthful filters, dates, counts | PARTLY | 108 | none | 1 |
 | 22 | IU-060 | 61 | Gap: Add another drops GRN line | PARTLY | 109 | none | 1 |
 | 23 | IU-061 | 62 | Gap: list capability | PARTLY | 110 | none | 1 |
-| 24 | IU-079 | 80 | Cancelled view not self-communicating | pending | 111 | | 0 |
+| 24 | IU-079 | 80 | Cancelled view not self-communicating | PARTLY | 111 | none | 1 |
 | 25 | IU-081 | 82 | Status tabs, chips, validation, filters | pending | 112 | | 0 |
 | 26 | IU-082 | 83 | Three distinct empty states | pending | 113 | | 0 |
 | 27 | IU-085 | 86 | Cancelled view accessibility | pending | 114 | | 0 |

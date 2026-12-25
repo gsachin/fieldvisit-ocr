@@ -2168,3 +2168,14 @@ IU-061 ("Gap: list capability", workbook row 62, P2) was re-traced. Delivered ca
 - **Remaining (design-gated):** shared `d-iu-057` and cross-reference `d-iu-061` (page-size control/reset, history-aware material filter, timezone confirmation); no policy invented.
 - **Tracker:** IU-061 row 62 remains `Partly fixed`, batch `Batch 110`, commit blank preserved; Batch 67 note retained and Batch 110 verification appended. CSV re-read: 522 rows, 11 columns, CRLF, only IU-061 changed.
 - **Next:** frozen ledger task 24, IU-079 (Batch 111).
+
+## Batch 111 - G04 cancelled transfers view verification (IU-079)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD ea306cf).**
+
+IU-079 ("Cancelled view not self-communicating", workbook row 80, P2) was re-traced. Batch 65/82 delivery remains live: `/inventory/transfers?status=cancelled` has filter-aware heading/subtitle and a cancelled lifecycle strip (IU-080), cancel reason/actor/time in rows, role=status EmptyState with Clear filters/New transfer actions and distinct filtered vs no-record copy (IU-082), 7-cell rows/grid and mobile data-labels (Batch 4/65), per-unit totals and per-serial ledger links (Batch 4/61). The page still shows only the current-page `N shown` count; no total/result counts because the backend transfer list returns items + next_cursor only (shared `d-iu-019` count contract).
+
+- **Validation this session:** `npx vitest run components/TransfersPages.test.ts lib/transfers-list.test.ts lib/transfers.test.ts` -> **3 files, 34 passed**; same-session full backend **632 passed, 3 skipped**; full dashboard **850 passed, 1 pre-existing failure** (`admin/models/actions.test.ts`); script suite 169 passed/1 pre-existing failure. Contract checks pass (OpenAPI 143 paths / 173 operations / 229 schemas, source sha `44de022b95d3540eab7bd87048f1f168bffb8a9402cdcbfe6d49fc15d14de602`). Not run: authenticated browser/keyboard 390/768/1440px verification with populated cancelled transfers, PostgreSQL runtime, Android device.
+- **Remaining (decision/design-gated):** total/result counts for cancelled vs all transfers await shared `d-iu-019` backend list total/per-status count contract and display semantics; no policy invented.
+- **Tracker:** IU-079 row 80 remains `Partly fixed`, batch `Batch 111`, commit blank preserved; Batch 65 note retained and Batch 111 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-079 changed.
+- **Next:** frozen ledger task 25, IU-081 (Batch 112).
