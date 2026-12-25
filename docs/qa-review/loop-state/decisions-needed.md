@@ -179,3 +179,18 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 
 - **Status:** OPEN — IU-061 remains `Partly fixed` after Batch 110 verification; the same remaining UX/contract choices are captured in `d-iu-057` above (page-size options/reset, removable chips, history-aware server-searched material filter including inactive/referenced materials, timezone confirmation).
 - **Evidence:** `docs/qa-review/loop-state/task-23-IU-061.md`; backend `test_g05_receipts_list_filters.py` 4 passed; receipt suites 8 files 60 passed.
+
+## d-iu-081 (shared with d-iu-019) — Transfer status tabs, active-filter chips, result summary and sort/page-size
+
+- **Status:** OPEN - IU-081 remains `Partly fixed` after Batch 112. The counts/tabs/summary/sort items are the same list-contract decision family as `d-iu-019` (IU-019/IU-020/IU-031/IU-086); this entry records the IU-081 presentation specifics without duplicating the shared decision.
+- **Owner:** PO/UX with Backend/inventory; record decider and date in `d-iu-019` or this entry.
+- **Delivered/verified (Batch 62 + Batch 112):** inline validation alert for unknown status/malformed UUID/cursor with recovery link; source/destination/material filters forwarded and preserved on Next page; Clear all; filtered empty state; lifecycle links Dispatched/Received/Cancelled with active `aria-current="step"`; cancelled list aside fixed to state `most recently cancelled first` matching backend `cancelled_at desc` ordering (other status views stay `newest first` matching `created_at desc`).
+- **Questions to decide (fold into `d-iu-019`):**
+  1. Status tabs: should an `All` tab be added alongside the lifecycle links, and should tabs show per-status counts (`All (N) · Dispatched (N) · Received (N) · Cancelled (N)`) with `aria-current="page"` instead of `step`? Depends on `StockTransferList` total/per-status count contract and count query cost.
+  2. Result summary: decide total matching filters (server total_count) vs per-page-only copy; confirm wording for cancelled (`most recently cancelled first`) vs other statuses (`newest first`), and whether filter combination changes ordering.
+  3. Removable active-filter chips (`Status: Cancelled ×`, source/destination/material chips, Clear all placement) and mobile layout/wording.
+  4. Sort/page-size controls: whether sort override or page-size selector is in scope; if so define allowed values, defaults, URL params and cursor-reset behavior.
+  5. Backend support for date/code/actor filters referenced by C4 remains under `d-iu-019` question 1.
+- **Options:** (A) accept current lifecycle links + selects + Clear all + per-page count and keep counts/chips/sort undecided (current truth-safe state); (B) implement tabs/counts/chips/summary/sort after `d-iu-019` contract is agreed (recommended if PO wants the fuller acceptance wording); (C) client-side counts from current page (rejected - untruthful across cursor pages).
+- **Recommendation:** resolve via `d-iu-019`; if counts are added, return `total_count` and per-status counts in the list response with accepted query cost, then implement tabs/chips/summary/sort and component tests. Do not fake totals client-side. Authenticated 390/768/1440px browser/keyboard verification remains unavailable regardless.
+- **Evidence:** `docs/qa-review/loop-state/task-25-IU-081.md`; code commit `2e2e8b8`; targeted dashboard 3 files 34 passed; backend `test_list_filters_source_destination_material_validation_and_roles` 1 passed; full dashboard 850 passed/1 pre-existing; full backend 632 passed/3 skipped.

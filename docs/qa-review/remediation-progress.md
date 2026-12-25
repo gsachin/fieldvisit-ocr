@@ -2179,3 +2179,14 @@ IU-079 ("Cancelled view not self-communicating", workbook row 80, P2) was re-tra
 - **Remaining (decision/design-gated):** total/result counts for cancelled vs all transfers await shared `d-iu-019` backend list total/per-status count contract and display semantics; no policy invented.
 - **Tracker:** IU-079 row 80 remains `Partly fixed`, batch `Batch 111`, commit blank preserved; Batch 65 note retained and Batch 111 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-079 changed.
 - **Next:** frozen ledger task 25, IU-081 (Batch 112).
+
+## Batch 112 - G04 transfer list status/ordering copy fix and verification (IU-081)
+
+**Outcome: PARTLY; code commit 2e2e8b8 (`fix(qa): IU-081 show cancelled transfer ordering label (batch 112)`).**
+
+IU-081 ("Status tabs, chips, validation, filters", workbook row 82, P2, shared root with IU-019/IU-020) was re-traced. Batch 62 delivery remains live: unknown status/malformed UUID/cursor produce an inline validation alert with recovery link, source/destination/material filters are forwarded and preserved on Next page, Clear all and filtered empty state are shown, and the lifecycle nav renders Dispatched/Received/Cancelled links with active `aria-current="step"`. This batch fixed a truthfulness gap on the cancelled view: backend `list_transfers` (IU-087) orders cancelled results by `cancelled_at desc, id desc` while other statuses use `created_at desc, id desc`; the panel aside previously said `newest first` for cancelled too. It now states `most recently cancelled first` for cancelled and keeps `newest first` otherwise. Test-first: `TransfersPages.test.ts` updated the cancelled expectation and added a dispatched `newest first` assertion (failed before implementation, passed after).
+
+- **Validation this session:** `npx vitest run components/TransfersPages.test.ts lib/transfers-list.test.ts lib/transfers.test.ts` -> **3 files, 34 passed**; backend `pytest tests/test_mw19_stock_transfers.py::test_list_filters_source_destination_material_validation_and_roles -q` -> **1 passed**; full dashboard **850 passed, 1 failed** (pre-existing `admin/models/actions.test.ts` only); same-session full backend **632 passed, 3 skipped**; `npm run typecheck`, `npm run lint`, `npm run build` pass. Not run: authenticated browser/keyboard 390/768/1440px verification, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** status tabs with All + per-status counts and `aria-current="page"`, removable active-filter chips, result total summary, sort/page-size and date/code/actor filters — shared `d-iu-019`, cross-reference `d-iu-081`; no policy invented.
+- **Tracker:** IU-081 row 82 remains `Partly fixed`, batch `Batch 112`, commit `2e2e8b8`, Batch 62 note retained and Batch 112 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-081 changed.
+- **Next:** frozen ledger task 26, IU-082 (Batch 113).
