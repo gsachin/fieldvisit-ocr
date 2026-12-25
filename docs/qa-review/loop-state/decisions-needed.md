@@ -406,3 +406,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current combobox/limit behavior and prefilled deep link, document limits (current truth-safe state); (B) implement chosen server search/cursor contract and/or integrated create-and-link workflow after decision with API/component tests; (C) broader model picker/admin workflow redesign.
 - **Recommendation:** decide API compatibility/ordering and workflow/role ownership before implementation; avoid breaking current callers; add tests including >200 models/search/create-and-link when decisions made.
 - **Evidence:** `docs/qa-review/loop-state/task-49-MDA-294.md`; targeted review suites 3 files 26 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-297 — Equipment review reopen/change-decision workflow and history architecture
+
+- **Status:** OPEN - MDA-297 remains `Partly fixed` after Batch 137. Pending/Approved/Rejected/All review tabs with counts/reviewer/note/dates/model details, equipment service/audit history page and pending-only review guard are live/tested. Reopen/correction workflow undecided.
+- **Owner:** PO/Architecture with G10 equipment review lead; record decider/date; coordinate AUD-16/DB-09 history page and MDA-299 pending guard.
+- **Questions:** Should an approved/rejected model review be reopenable or correctable? If yes: which roles (MODEL_REVIEW_ROLES?), mandatory reason, whether reviewed decision history uses immutable rows (migration) or current-row update + audit event, allowed state transitions, concurrency/idempotency, effect on linked model/equipment notes and existing audit `equipment.model_reviewed`; UI (button/dialog/inline errors) and tests. If no: document finality/exception process and close.
+- **Options:** (A) keep decisions final (pending-only guard from MDA-299) and document correction outside system (current truth-safe state); (B) add reopen/correct workflow with reason/audit/history table after decision + tests; (C) broader review history redesign.
+- **Recommendation:** keep finality unless operations requires correction path; if B define immutable history model and permissions/reason first; no guard weakening without audit.
+- **Evidence:** `docs/qa-review/loop-state/task-50-MDA-297.md`; targeted review/history 4 files 30 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.

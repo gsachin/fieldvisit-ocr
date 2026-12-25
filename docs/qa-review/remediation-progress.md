@@ -2454,3 +2454,14 @@ MDA-294 ("Picker", workbook row 438, P2) was re-traced. Batch 74+ delivery remai
 - **Remaining (decision-gated):** `d-mda-294` server-side model search/cursor/total contract and integrated create-and-link workflow/roles; no policy invented.
 - **Tracker:** MDA-294 row 438 remains `Partly fixed`, batch `Batch 136`, commit blank preserved; Batch 74 note retained and Batch 136 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-294 changed.
 - **Next:** frozen ledger task 50, MDA-297 (Batch 137).
+
+## Batch 137 - G10 equipment review history/recovery verification (MDA-297)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 3eecddc).**
+
+MDA-297 ("Review history/recovery", workbook row 441, P2) was re-traced. Batch 74+ delivery remains live: `/equipment/review` has Pending/Approved/Rejected/All status tabs with counts, search/order/cursor paging, reviewed item details (reviewer name, review note, reviewed/rejected time, linked model) and history link; `/equipment/[id]` renders service/audit history; backend list filters by model_review_state, resolves reviewer name, records audit and enforces pending-only review guard (MDA-299). Tests pass: EquipmentReviewPage 9, ModelReviewForm 11, review actions 6, EquipmentHistoryPage 4 -> **4 files, 30 passed**. Remaining: explicit reopen/change-decision workflow with mandatory reason and history-table/audit architecture is undecided (`d-mda-297`).
+
+- **Validation this session:** dashboard `npx vitest run components/EquipmentReviewPage.test.ts components/ModelReviewForm.test.ts "app/(app)/equipment/review/actions.test.ts" components/EquipmentHistoryPage.test.ts` -> **4 files, 30 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-297` reopen/correction permissions/reason/history architecture; no policy invented.
+- **Tracker:** MDA-297 row 441 remains `Partly fixed`, batch `Batch 137`, commit blank preserved; Batch 74 note retained and Batch 137 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-297 changed.
+- **Next:** frozen ledger task 51, MDA-298 (Batch 138).
