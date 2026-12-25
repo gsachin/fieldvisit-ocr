@@ -2652,3 +2652,14 @@ RM-051 ("Centres page self-communicating (RM)", workbook row 520, P2) was re-tra
 - **Remaining:** authenticated screen-reader/E2E visual verification only; no product decision pending for RM-051 copy.
 - **Tracker:** RM-051 row 520 remains `Partly fixed`, batch `Batch 154`, commit `139743a`, Batch 70 note retained and Batch 154 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-051 changed.
 - **Next:** frozen ledger task 68, RM-053 (Batch 155).
+
+## Batch 155 - G08 centre search weaknesses verification (RM-053)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD d7e6d9e).**
+
+RM-053 ("Centre search weaknesses", workbook row 522, P2) was re-traced. Batch 70 delivery remains live: centre directory exposes visible District/PIN/status/sort filters + Centre name search + Clear filters; backend q/district escape LIKE wildcards via autoescape with trim/casefold and max_length=200 validation; long-query input/length handled. Tests pass: dashboard CentresPage 7 + centres-list 5 = **2 files, 12 passed**; backend wildcard literal test **1 passed**. Remaining: broadening q to centre code/district/phone(s) is scope decision `d-rm-053`; browser/e2e unavailable.
+
+- **Validation this session:** dashboard `npx vitest run components/CentresPage.test.ts lib/centres-list.test.ts` -> **2 files, 12 passed**; backend `pytest tests/test_g08_centre_counts_sort.py::test_centre_search_treats_like_wildcards_literally -q` -> **1 passed**; same-session full dashboard **856 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px search/filter checks, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-rm-053` broader q scope; browser/e2e verification.
+- **Tracker:** RM-053 row 522 remains `Partly fixed`, batch `Batch 155`, commit blank preserved; Batch 70 note retained and Batch 155 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-053 changed.
+- **Next:** frozen ledger task 69, RM-055 (Batch 156).

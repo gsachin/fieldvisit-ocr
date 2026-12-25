@@ -533,3 +533,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) add tests/note/suite in follow-up once owners confirm scenarios (recommended); (B) treat current suites sufficient (rejected for listed edge scenarios/browser evidence); (C) broader commercial validation redesign.
 - **Recommendation:** implement missing targeted backend tests and audit addendum, then add authenticated Playwright suite; keep Partly fixed until done.
 - **Evidence:** `docs/qa-review/loop-state/task-66-RM-050.md`; dashboard commercial suites 11 files 61 passed; backend commercial tests 10 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-053 — Broaden centre directory q beyond centre name
+
+- **Status:** OPEN - RM-053 remains `Partly fixed` after Batch 155. Wildcard escaping, maxLength/validation, District/PIN/status/sort filters and Clear control are live/tested; q remains name-only.
+- **Owner:** PO/UX with G08 centre directory lead; record decider/date.
+- **Question:** Should directory `q` also match centre code, district, PIN and phone number(s)? Define field semantics/normalization (phone digits/format, code case), escaping/index/performance, result ordering, UI hint copy and API/component tests, or confirm name-only q + separate District/PIN filters as final.
+- **Options:** (A) keep name-only q + dedicated District/PIN filters (truthful current state); (B) broaden q fields after decision with normalized/escaped search and tests; (C) broader centre search redesign.
+- **Recommendation:** keep A unless users expect code/phone search; if B implement backend escaped predicates/tests and update search hint/copy, verify browser.
+- **Evidence:** `docs/qa-review/loop-state/task-68-RM-053.md`; dashboard centres tests 2 files 12 passed; backend literal wildcard test 1 passed; full dashboard 856 passed/1 pre-existing; full backend 632 passed/3 skipped.
