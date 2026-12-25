@@ -2520,3 +2520,14 @@ MDA-321 ("Rec 4: overview and badges", workbook row 465, P2) was re-traced. Live
 - **Remaining (decision-gated):** existing `d-mda-311` covers MDA-321 overview/header-age policy; browser/e2e verification.
 - **Tracker:** MDA-321 row 465 remains `Partly fixed`, batch `Batch 142`, commit blank preserved; Batch 73 note retained and Batch 142 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-321 changed.
 - **Next:** frozen ledger task 56, MDA-324 (Batch 143).
+
+## Batch 143 - G01 header polish metadata/boundaries verification (MDA-324)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD a78b38e).**
+
+MDA-324 ("Rec 7: header polish", workbook row 468, P2) was re-traced. Per-page metadata titles for all 41 page routes and app/(app) loading.tsx/error.tsx boundaries were delivered in Batch 140 (`b788d81`) and continue to pass `page-metadata.test.ts` (2); `/audit` hydration risk addressed by MDA-306 Batch 35 explicit `timeZone: "Asia/Kolkata"` in `formatDateTime` (`lib/format.test.ts` 5 passed; runtime browser reproduction not done). Remaining: shared InventoryTabs/sub-nav across `/inventory/*` pages and inventory header link consolidation remains under existing `d-mda-316` header/nav design decision; browser visual/keyboard checks unavailable.
+
+- **Validation this session:** dashboard `npx vitest run infrastructure/page-metadata.test.ts lib/format.test.ts` -> **2 files, 7 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser 390/768/1440px visual/keyboard and audit hydration runtime checks, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-316` shared InventoryTabs/sub-nav/header consolidation; browser/e2e verification. No duplicate decision entry.
+- **Tracker:** MDA-324 row 468 remains `Partly fixed`, batch `Batch 143`, commit blank preserved; Batch 73 note retained and Batch 143 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-324 changed.
+- **Next:** frozen ledger task 57, MDA-325 (Batch 144).
