@@ -461,3 +461,11 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) add authenticated Playwright shell suite/real-browser checks when environment/accounts available (recommended); (B) revise test fixture/viewport strategy; (C) treat jsdom shell tests as sufficient (rejected - C1/C2 explicitly require Playwright/responsive verification).
 - **Recommendation:** keep Partly fixed; add suite and update access tests for grouped labels when nav grouping decided. No tests weakened/skipped.
 - **Evidence:** `docs/qa-review/loop-state/task-57-MDA-325.md`; targeted shell tests 4 files 46 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-rm-006 — Queue semantic row/table pattern and authenticated viewport verification
+
+- **Status:** OPEN / partly environment - RM-006 remains `Partly fixed` after Batch 145. Oldest-first/order/kind/search, `<time dateTime>`/UTC titles/age cue and mobile `.nav` wrap CSS are live; rows still use `aria-hidden` queue-head and Link+spans without semantic table/list labels.
+- **Owner:** UX/Accessibility with G09 queue lead; record decider/date; coordinate `d-mda-317` row CTA and `d-mda-311` shell.
+- **Question:** Which semantic pattern should queue rows use: `role="table"`/column headers/row headers with responsive card CSS, `ul/li` list with labelled Link/aria-label summarizing kind/centre/district/requester/age/status, or keep current clickable rows with visible labels? Define mobile 390/768/1440 layout and keyboard/screen-reader expectations; measure scrollWidth/auth browser.
+- **Options:** (A) keep current rows/labels pending decision; (B) implement table semantics with responsive cards; (C) implement `<ul>` list semantics + aria-label/sr-only labels/CTA. Recommend B or C after design; verify browser widths.
+- **Evidence:** `docs/qa-review/loop-state/task-58-RM-006.md`; targeted queue tests 20 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.

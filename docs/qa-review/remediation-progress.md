@@ -2542,3 +2542,14 @@ MDA-325 ("Rec 8: tests", workbook row 469, P2) was re-traced. Component/unit cov
 - **Remaining (blocked on accounts/fixtures/browser):** `d-mda-325` Playwright/role/viewport suite prerequisites; no manual/browser result fabricated.
 - **Tracker:** MDA-325 row 469 remains `Partly fixed`, batch `Batch 144`, commit blank preserved; Batch 73 note retained and Batch 144 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-325 changed.
 - **Next:** frozen ledger task 58, RM-006 (Batch 145).
+
+## Batch 145 - G09 queue responsive/accessibility verification (RM-006)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 1522d72).**
+
+RM-006 ("Queue responsive and a11y", workbook row 475, P2) was re-traced. Live: queue pending oldest-first default + Oldest/Newest order toggle, kind filter/search/chips/counts; row times use `<time dateTime>` with UTC title tooltip, relative age and >48h cue (decided rows show full date); mobile `.nav` wraps inside sidebar strip with min/max-width containment (MDA-255/shell fixes). Remaining: queue rows still render `.queue-head aria-hidden` + Link rows with spans lacking semantic table/list labels; authenticated browser 390/768/1440 scrollWidth/keyboard measurement unavailable. Recorded in `d-rm-006` linked to `d-mda-317`/`d-mda-311`.
+
+- **Validation this session:** same-session targeted `npx vitest run components/QueuePages.test.ts components/DecisionForm.test.ts` -> **2 files, 20 passed**; same-session full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser 390/768/1440 scrollWidth/keyboard checks, PostgreSQL runtime, Android device.
+- **Remaining (decision/environment):** `d-rm-006` semantic queue row pattern and browser width/focus verification.
+- **Tracker:** RM-006 row 475 remains `Partly fixed`, batch `Batch 145`, commit blank preserved; Batch 73 note retained and Batch 145 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-006 changed.
+- **Next:** frozen ledger task 59, RM-014 (Batch 146).
