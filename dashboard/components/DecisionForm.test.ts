@@ -125,6 +125,11 @@ describe("G09 DecisionForm safety", () => {
     expect(firstKey.length).toBeGreaterThan(8);
     expect(textarea().value).toBe("Fix the PIN and retry.");
     expect(container.textContent).toContain("Network down. Try again.");
+    const errorBanner = container.querySelector(
+      ".decision-form .banner-error",
+    );
+    expect(errorBanner?.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(errorBanner);
 
     await click("Reject");
     await click("Confirm rejection");

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { AttachmentGrid } from "@/components/AttachmentGrid";
 import { DecisionForm } from "@/components/DecisionForm";
+import { QueueFocusBanner } from "@/components/QueueFocusBanner";
 import { DiffTable } from "@/components/DiffTable";
 import { MatchList } from "@/components/MatchList";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -379,9 +380,9 @@ export default async function RequestPage({
       />
 
       {error ? (
-        <div className="banner banner-error" role="alert">
+        <QueueFocusBanner role="alert" tone="error">
           {error}
-        </div>
+        </QueueFocusBanner>
       ) : null}
       {sectionWarnings.length > 0 ? (
         <div className="banner banner-warn" role="status">

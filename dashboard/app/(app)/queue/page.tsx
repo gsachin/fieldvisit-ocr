@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { KindBadge } from "@/components/KindBadge";
+import { QueueFocusBanner } from "@/components/QueueFocusBanner";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
@@ -169,7 +170,7 @@ export default async function QueuePage({
       />
 
       {decided ? (
-        <div id="queue-result" className="banner banner-ok" role="status">
+        <QueueFocusBanner id="queue-result" role="status" tone="ok">
           {decidedRequest ? (
             <>
               <strong>{requestCentreHeading(decidedRequest)}</strong>{" "}
@@ -214,12 +215,12 @@ export default async function QueuePage({
           <Link className="inline-link" href="/queue?status=pending">
             Back to pending{pendingSuffix}
           </Link>
-        </div>
+        </QueueFocusBanner>
       ) : null}
       {params.error ? (
-        <div className="banner banner-error" role="alert">
+        <QueueFocusBanner role="alert" tone="error">
           {params.error}
-        </div>
+        </QueueFocusBanner>
       ) : null}
 
       <p className="report-scope-note" role="note">
@@ -358,7 +359,7 @@ export default async function QueuePage({
       ) : null}
 
       {error ? (
-        <div className="banner banner-error" role="alert">
+        <QueueFocusBanner role="alert" tone="error">
           {error}{" "}
           <Link
             className="inline-link"
@@ -366,7 +367,7 @@ export default async function QueuePage({
           >
             Reset filters
           </Link>
-        </div>
+        </QueueFocusBanner>
       ) : null}
 
       {!error && items.length === 0 ? (

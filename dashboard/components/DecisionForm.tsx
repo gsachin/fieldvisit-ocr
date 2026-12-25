@@ -130,6 +130,7 @@ export function DecisionForm({
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const dialogRef = useRef<HTMLDialogElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   const hasDuplicateWarning =
     duplicateCandidates.length > 0 || Boolean(flaggedDuplicateId);
@@ -176,6 +177,7 @@ export function DecisionForm({
     const dialog = dialogRef.current;
     if (dialog?.open) dialog.close();
     setPendingConfirm(null);
+    errorRef.current?.focus();
   }, [state.error]);
 
   function requestConfirm(decision: ConfirmDecision) {
@@ -225,7 +227,12 @@ export function DecisionForm({
       />
 
       {state.error ? (
-        <div className="banner banner-error" role="alert">
+        <div
+          ref={errorRef}
+          className="banner banner-error"
+          role="alert"
+          tabIndex={-1}
+        >
           <span>{state.error}</span>
           {state.requestId ? (
             <span className="field-hint queue-error-ref">

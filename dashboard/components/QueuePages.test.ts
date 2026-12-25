@@ -324,6 +324,8 @@ describe("G09 queue list page", () => {
     await renderElement(element);
     const banner = container.querySelector("#queue-result");
     expect(banner).not.toBeNull();
+    expect(banner?.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(banner);
     expect(container.textContent).toContain("How decisions work");
     expect(container.textContent).toContain(
       "Centre proposals and updates are reviewed here.",
@@ -338,6 +340,18 @@ describe("G09 queue list page", () => {
     expect(
       links.some((link) => link.getAttribute("href") === "/centres/centre-1"),
     ).toBe(true);
+  });
+
+  it("focuses the queue error banner with a programmatic tab stop", async () => {
+    mocks.apiGet.mockRejectedValue(new Error("Queue unavailable"));
+    const element = (await QueuePage({
+      searchParams: Promise.resolve({}),
+    })) as ReactElement;
+    await renderElement(element);
+    const banner = container.querySelector('.banner-error[role="alert"]');
+    expect(banner).not.toBeNull();
+    expect(banner?.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(banner);
   });
 });
 
