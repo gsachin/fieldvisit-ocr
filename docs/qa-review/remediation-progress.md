@@ -2256,3 +2256,14 @@ IU-129 ("Unreachable backend filters", workbook row 130, P2) was re-traced. Batc
 - **Remaining (decision-gated):** `d-iu-129` / open `MDA-283` (district semantics, Materials district/location filters, picker scale/search) and `d-iu-126` (URL limit/page-size); no policy invented.
 - **Tracker:** IU-129 row 130 remains `Partly fixed`, batch `Batch 118`, commit blank preserved; Batch 68 note retained and Batch 118 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-129 changed.
 - **Next:** frozen ledger task 32, IU-131 (Batch 119).
+
+## Batch 119 - G13 role-aware report drill-down verification (IU-131)
+
+**Outcome: PARTLY; verification of Batch 117 code `35f111f`, no new code (HEAD 074001e).**
+
+IU-131 ("Role-aware drill-down", workbook row 132, P2) was re-traced against the live Batch 117 implementation. Report rows now render: centre links `/centres/{centre_id}` on visits and materials only when `canOpenCentres` (`CENTRE_ROLES`, matching `centres/[id]/page.tsx` gate); material `/inventory/materials/{material_id}` and transaction `/inventory/{transaction_id}` (`View transaction` on ticket rows, movement label on ticket-less rows) plus cycle-count trace links only when `canOpenInventory` (`INVENTORY_ROLES`, matching destination gates); ticket links only for `TICKET_APPROVER_ROLES` (inventory_user and master_data_admin see plain ticket codes). Unauthorized roles receive plain text. Component tests across reporting_manager, inventory_user, master_data_admin and system_admin assert expected link sets and zero `/no-access` links.
+
+- **Validation this session:** `npx vitest run components/ReportsPage.test.ts` -> **1 file, 19 passed**; same-session full dashboard **852 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**; typecheck/lint/build passed for Batch 117 code. Not run: authenticated browser/e2e link-resolution walkthrough at 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining:** authenticated browser/e2e click-through verification only; open `d-iu-126` covers unrelated reports sort/page-size/ARIA/sidebar items. No new decision entry.
+- **Tracker:** IU-131 row 132 remains `Partly fixed`, batch `Batch 119`, commit `35f111f`, Batch 68 note retained and Batch 119 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-131 changed.
+- **Next:** frozen ledger task 33, MDA-012 (Batch 120).
