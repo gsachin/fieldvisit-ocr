@@ -46,7 +46,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 23 | IU-061 | 62 | Gap: list capability | PARTLY | 110 | none | 1 |
 | 24 | IU-079 | 80 | Cancelled view not self-communicating | PARTLY | 111 | none | 1 |
 | 25 | IU-081 | 82 | Status tabs, chips, validation, filters | PARTLY | 112 | 2e2e8b8 | 1 |
-| 26 | IU-082 | 83 | Three distinct empty states | pending | 113 | | 0 |
+| 26 | IU-082 | 83 | Three distinct empty states | PARTLY | 113 | none | 1 |
 | 27 | IU-085 | 86 | Cancelled view accessibility | pending | 114 | | 0 |
 | 28 | IU-086 | 87 | Narrow filtering capability | pending | 115 | | 0 |
 | 29 | IU-121 | 122 | Reports first screen for Inventory User | pending | 116 | | 0 |

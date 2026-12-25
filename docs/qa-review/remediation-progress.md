@@ -2190,3 +2190,14 @@ IU-081 ("Status tabs, chips, validation, filters", workbook row 82, P2, shared r
 - **Remaining (decision-gated):** status tabs with All + per-status counts and `aria-current="page"`, removable active-filter chips, result total summary, sort/page-size and date/code/actor filters — shared `d-iu-019`, cross-reference `d-iu-081`; no policy invented.
 - **Tracker:** IU-081 row 82 remains `Partly fixed`, batch `Batch 112`, commit `2e2e8b8`, Batch 62 note retained and Batch 112 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-081 changed.
 - **Next:** frozen ledger task 26, IU-082 (Batch 113).
+
+## Batch 113 - G04 transfer empty states verification (IU-082)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD b72a2a6).**
+
+IU-082 ("Three distinct empty states", workbook row 83, P2) was re-traced. Batch 65 delivery remains live: `EmptyState` (`dashboard/components/ui/EmptyState.tsx:3-21`) accepts optional `action` and `role="status"`; `/inventory/transfers` (`page.tsx:327-359`) renders distinct filtered vs no-record empty states with `role=status`, filtered copy "No transfers match these filters" plus Clear filters/New transfer actions and unfiltered copy "No stock transfers yet" with role-aware body and New transfer gated by `canTransfer`. The third workbook distinction — transfers exist but none cancelled/filter matches — still needs unfiltered/per-status backend counts because `StockTransferList` returns only `items` + `next_cursor`.
+
+- **Validation this session:** `npx vitest run components/TransfersPages.test.ts` -> **1 file, 13 passed** (asserts filtered/unfiltered empty copy, role=status, Clear filters/New transfer links); same-session full dashboard **850 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/keyboard 390/768/1440px verification, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** shared `d-iu-019` + cross-ref `d-iu-082` — unfiltered/per-status existence counts for three-way empty-state distinction; confirm exact workbook copy vs current role-aware copy and Show all transfers action; no policy invented.
+- **Tracker:** IU-082 row 83 remains `Partly fixed`, batch `Batch 113`, commit blank preserved; Batch 65 note retained and Batch 113 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only IU-082 changed.
+- **Next:** frozen ledger task 27, IU-085 (Batch 114).
