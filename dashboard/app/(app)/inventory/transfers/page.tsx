@@ -223,7 +223,10 @@ export default async function TransfersPage({
         aside={
           <span className="panel-aside" aria-live="polite">
             {transfers.length} shown
-            {filters.status ? ` · ${filters.status}` : ""} · newest first
+            {filters.status ? ` · ${filters.status}` : ""} ·{" "}
+            {filters.status === "cancelled"
+              ? "most recently cancelled first"
+              : "newest first"}
           </span>
         }
       >

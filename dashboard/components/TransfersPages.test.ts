@@ -457,7 +457,7 @@ describe("G04 transfer pages", () => {
     expect(container.textContent).toContain("Reason: Van did not depart.");
     expect(
       container.querySelector(".panel-aside[aria-live='polite']")?.textContent,
-    ).toContain("1 shown · cancelled · newest first");
+    ).toContain("1 shown · cancelled · most recently cancelled first");
 
     mocks.session.roles = ["inventory_user"];
     mocks.apiGet.mockImplementation(async (path: string) => {
@@ -652,6 +652,9 @@ describe("G04 transfer pages", () => {
     expect(container.textContent).toContain("VAN-1 · Van 1 (inactive)");
     expect(container.textContent).toContain("FIL-01 · CT Filter");
     expect(container.textContent).toContain("BOX-02 · Kit box (inactive)");
+    expect(
+      container.querySelector(".panel-aside[aria-live='polite']")?.textContent,
+    ).toContain("1 shown · dispatched · newest first");
 
     const clearAll = Array.from(container.querySelectorAll("a")).find(
       (link) => link.textContent?.trim() === "Clear all",
