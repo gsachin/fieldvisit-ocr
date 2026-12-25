@@ -2388,3 +2388,14 @@ MDA-261 ("Role: System Admin centres", workbook row 405, P2) was re-traced. Batc
 - **Remaining (decision-gated):** `d-mda-261` admin oversight scope (self-approval override/reassign/force-close/audit scope or document none extra); browser/e2e verification.
 - **Tracker:** MDA-261 row 405 remains `Partly fixed`, batch `Batch 130`, commit blank preserved; Batch 70 note retained and Batch 130 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-261 changed.
 - **Next:** frozen ledger task 44, MDA-278 (Batch 131).
+
+## Batch 131 - G13 reports page state verification (MDA-278)
+
+**Outcome: PARTLY; verification-only, no code change (HEAD 759b31e).**
+
+MDA-278 ("Page state: summary, cap, timezone", workbook row 422, P2) was re-traced. Live: header meta shows rows(all pages), pager shows `Page X of Y · showing A–B of Z rows`, totals cards summarize status/unit totals, scope labels/statement come from API scope metadata or role fallback (MDA-284), subtitle states creation-date basis, scope note states UTC calendar-day filter boundaries and IST timestamp display, created times use `<time>` with UTC title tooltips, IST date presets tested, export note states `Export all rows matching filters (max 10,000)` and `X-Export-Truncated` header behavior. Remaining are presentation/UX decisions: exact combined summary/header format and cap-hit warning UX when an export actually truncates (static download links cannot inspect headers), plus timezone wording confirmation via `d-iu-057`/`d-iu-129`.
+
+- **Validation this session:** same-session targeted dashboard `npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts` -> **3 files, 39 passed**; same-session full dashboard **853 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); same-session full backend **632 passed, 3 skipped**. Not run: authenticated browser/e2e 390/768/1440px, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-278` combined summary format/header meta and cap-hit warning UX; linked `d-iu-057`/`d-iu-129` timezone wording; no policy invented.
+- **Tracker:** MDA-278 row 422 remains `Partly fixed`, batch `Batch 131`, commit blank preserved; Batch 68 note retained and Batch 131 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-278 changed.
+- **Next:** frozen ledger task 45, MDA-282 (Batch 132).
