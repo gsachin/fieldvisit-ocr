@@ -2641,3 +2641,14 @@ RM-050 ("COM-FN-11 tests/docs", workbook row 519, P2) was re-traced. Dashboard c
 - **Remaining (decision/owner):** `d-rm-050` backend edge matrix tests/AUD-01 doc note/Playwright prerequisites linked `d-mda-325`/`d-iu-057`; no result fabricated.
 - **Tracker:** RM-050 row 519 remains `Partly fixed`, batch `Batch 153`, commit blank preserved; Batch 69 note retained and Batch 153 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-050 changed.
 - **Next:** frozen ledger task 67, RM-051 (Batch 154).
+
+## Batch 154 - G08 centre directory role scope and record help (RM-051)
+
+**Outcome: PARTLY; code commits 11d9837 + 139743a (`fix(qa): RM-051 centres role scope and record help (batch 154)` and role-gated queue link follow-up).**
+
+RM-051 ("Centres page self-communicating (RM)", workbook row 520, P2) was re-traced. Centre directory now renders a role-aware scope note (propose-corrections note for master_data_admin/system_admin; review note for approver roles; read-only directory note for inventory_user/other read-only) and a `How centre records work` disclosure defining record origin, v1/v2 version increments, Approved/Updated IST meanings and correction workflow. The Centre approvals queue link (`/queue?status=pending`) is rendered only for reviewer roles; read-only inventory_user sees plain text avoiding `/no-access` dead links. Test-first `CentresPage.test.ts` role/disclosure test and mocks updated; `CentresNarrowLayout.test.ts` auth mock updated.
+
+- **Validation this session:** test-first failed 1 before implementation; after fix targeted `npx vitest run components/CentresPage.test.ts components/CentreDetail.test.ts components/CentresNarrowLayout.test.ts lib/centres-list.test.ts` -> **4 files, 30 passed** (follow-up role-gate run CentresPage/NarrowLayout 2 files 9 passed); full dashboard **856 passed, 1 failed** (pre-existing `admin/models/actions.test.ts`); `npm run typecheck`, `npm run lint`, `npm run build` pass; backend unchanged (full backend baseline **632 passed, 3 skipped**). Not run: authenticated screen-reader/E2E visual pass 390/768/1440, PostgreSQL runtime, Android device.
+- **Remaining:** authenticated screen-reader/E2E visual verification only; no product decision pending for RM-051 copy.
+- **Tracker:** RM-051 row 520 remains `Partly fixed`, batch `Batch 154`, commit `139743a`, Batch 70 note retained and Batch 154 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only RM-051 changed.
+- **Next:** frozen ledger task 68, RM-053 (Batch 155).
