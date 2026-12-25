@@ -433,3 +433,12 @@ Open product/ops/security decisions discovered during the 74-task loop. Do not g
 - **Options:** (A) keep current human labels listing all session roles (truthful current state); (B) suppress inherited field_visitor in caption only; (C) stop assigning implicit field_visitor to privileged accounts / change seeding+session policy; (D) primary/effective-role caption model.
 - **Recommendation:** decide with security/NTF-01; if display-only suppression chosen, keep underlying roles/permissions unchanged and test; if seed/auth behavior changes, audit all role gates and seed scripts. Verify visual caption at 390/1440 when browser available.
 - **Evidence:** `docs/qa-review/loop-state/task-52-MDA-312.md`; targeted Sidebar/access 2 files 35 passed; full dashboard 853 passed/1 pre-existing; full backend 632 passed/3 skipped.
+
+## d-mda-316 — Inventory page header action/tab consolidation
+
+- **Status:** OPEN - MDA-316 remains `Partly fixed` after Batch 140. Unique per-page titles (41 routes) and app-shell loading/error boundaries delivered/tested (`b788d81`); `/inventory` PageHeader still stacks Materials/Receipts/Transfers/Cycle counts/Locations/Holds/Projection health links + Record stock movement button, duplicating nav links.
+- **Owner:** UX with G01 shell lead; record decider/date; coordinate MDA-309/MDA-310 nav grouping and `d-iu-126`/`d-mda-312` shell items.
+- **Question:** Decide inventory header layout: which links remain in header (primary Record stock movement button, pending anchor?), which move into grouped nav/shared inventory sub-tabs/overflow menu, role visibility for Projection health/system_admin, responsive stacking/mobile behavior and visual header-height check at 390/768/1440.
+- **Options:** (A) keep current header links pending shell nav grouping (truth-safe); (B) consolidate into concise actions + shared inventory tabs/secondary nav after design; (C) broader nav reorg per MDA-309/MDA-310.
+- **Recommendation:** align with planned nav grouping decisions rather than ad-hoc removal; implement after design with component/visual checks.
+- **Evidence:** `docs/qa-review/loop-state/task-53-MDA-316.md`; code commit `b788d81`; metadata test 2 passed; full dashboard 855 passed/1 pre-existing; full backend 632 passed/3 skipped.

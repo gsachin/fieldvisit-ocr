@@ -2487,3 +2487,14 @@ MDA-312 ("NAV-UX-05 role caption", workbook row 456, P2) was re-traced. Batch 73
 - **Remaining (decision-gated):** `d-mda-312` role caption identity/seed policy; no policy invented.
 - **Tracker:** MDA-312 row 456 remains `Partly fixed`, batch `Batch 139`, commit blank preserved; Batch 73 note retained and Batch 139 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-312 changed.
 - **Next:** frozen ledger task 53, MDA-316 (Batch 140).
+
+## Batch 140 - G01 unique page titles and route boundaries (MDA-316)
+
+**Outcome: PARTLY; code commit b788d81 (`fix(qa): MDA-316 unique page titles and route boundaries (batch 140)`).**
+
+MDA-316 ("NAV-UX-09 duplicate headers", workbook row 460, P2) was re-traced. All 41 dashboard page routes now export unique `metadata` titles consumed by the root `%s · Anita Operations` template, and `app/(app)/loading.tsx` (polite status banner) plus `app/(app)/error.tsx` (generic alert with Try again reset) provide shell loading/error boundaries. New `infrastructure/page-metadata.test.ts` (2 tests) scans every page for unique metadata and asserts boundary files; it failed before implementation and passes now. Remaining: `/inventory` PageHeader still duplicates nav links in its meta column (Materials/Receipts/Transfers/Cycle counts/Locations/Holds/Projection health + action), requiring header/tab design aligned with MDA-309/310; authenticated browser header-height/title/loading/error visual checks unavailable.
+
+- **Validation this session:** metadata test failed 2 pre-fix -> **2 passed** after; full dashboard **855 passed, 1 failed** (pre-existing `admin/models/actions.test.ts` only); `npm run typecheck`, `npm run lint`, `npm run build` pass; backend unchanged (full backend baseline **632 passed, 3 skipped**). Not run: authenticated browser 390/768/1440px header height/title/loading/error visual checks, PostgreSQL runtime, Android device.
+- **Remaining (decision-gated):** `d-mda-316` inventory header action/tab consolidation and visual verification; no layout policy invented.
+- **Tracker:** MDA-316 row 460 remains `Partly fixed`, batch `Batch 140`, commit `b788d81`, Batch 73 note retained and Batch 140 verification appended. CSV re-read: 522 data rows, 11 columns, CRLF, only MDA-316 changed.
+- **Next:** frozen ledger task 54, MDA-317 (Batch 141).

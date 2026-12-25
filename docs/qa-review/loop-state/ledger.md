@@ -73,7 +73,7 @@ Branch: `manual-qa-fix`. Batches 85â€“86 committed in `d8b8d0d` before loop
 | 50 | MDA-297 | 441 | Review history/recovery | PARTLY | 137 | none | 1 |
 | 51 | MDA-298 | 442 | Layout and mobile | PARTLY | 138 | 2c8b772 | 1 |
 | 52 | MDA-312 | 456 | NAV-UX-05 role caption | PARTLY | 139 | none | 1 |
-| 53 | MDA-316 | 460 | NAV-UX-09 duplicate headers | pending | 140 | | 0 |
+| 53 | MDA-316 | 460 | NAV-UX-09 duplicate headers | PARTLY | 140 | b788d81 | 1 |
 | 54 | MDA-317 | 461 | NAV-UX-10 action clarity | pending | 141 | | 0 |
 | 55 | MDA-321 | 465 | Rec 4: overview and badges | pending | 142 | | 0 |
 | 56 | MDA-324 | 468 | Rec 7: header polish | pending | 143 | | 0 |
