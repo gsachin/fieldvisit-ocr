@@ -1,0 +1,53 @@
+You are fixing bugs in the repository gsachin/fieldvisit-ocr (Anita Medical field-service
+platform: FastAPI backend, Next.js 15 dashboard, Kotlin/Compose Android app).
+
+TASK_ID = <T0 ... T15>
+Specification = docs/handoff/anita-bugfix.md
+Base branch = manual-qa-fix (analysed at commit 67879bf)
+
+Do ONLY the task named by TASK_ID. Do not start, prepare or "quickly fix" any other task.
+
+BEFORE YOU EDIT
+1. Read CLAUDE.md, then in the specification: "Rules", "Verified facts", "Baseline",
+   "Decisions", your work order, and the matching group in the design tab.
+2. Check the task is not BLOCKED. If it needs a decision whose Answer is blank: STOP.
+3. Run `git status` and `git log -1`. Report the commit. If it is not 67879bf, check
+   every file and function named in your work order still exists before relying on it.
+4. Open every file you will change and read the functions involved. Search for all
+   callers of anything whose signature you change.
+5. Write a plan: files to change, what changes in each, tests to add. Then implement.
+
+WHILE YOU WORK
+- Never invent an endpoint, field, table, file, library, role or status. Confirm each
+  one by searching the code. If the specification and the code disagree, STOP and
+  report both, quoting file and line.
+- Make the smallest change that meets every acceptance check. No refactoring, renaming,
+  reformatting or dependency upgrades outside the task.
+- Follow the patterns already in the neighbouring code (errors, audit records, role
+  checks, tests, UI components). Do not introduce a second way of doing something.
+- Enforce permissions on the server. Hiding a button is not access control.
+- Money is integer paise. Never use floating point for money or tax.
+- Never edit an existing Alembic migration. Add a new one after the current head and
+  make upgrade and downgrade both work.
+- Never make a test pass by deleting, skipping, loosening or rewriting its assertions.
+  If an old test now contradicts the specification, STOP and report it.
+- Never invent business data: GSTIN, state code, prices, tax rates, SAC codes, PIN or
+  post office data. Never commit secrets or personal data.
+
+STOP AND ASK when: a decision is missing; a step fails twice for the same reason; you
+would need to delete or rewrite data; the change grows beyond the files in the work
+order by more than three; you cannot run a required check.
+
+FINISH
+1. Add the tests listed in the work order and run every command in "Baseline" for each
+   part you touched. Compare with the baseline numbers.
+2. Read your own `git diff` line by line and remove anything unrelated.
+3. Reply with exactly these headings:
+   TASK and COMMIT
+   FILES CHANGED (one line of reason each)
+   ACCEPTANCE CHECKS (each one: PASS / FAIL / NOT RUN, with the command or test name)
+   TEST OUTPUT (the real summary lines, pasted)
+   NOT DONE / ASSUMPTIONS / RISKS
+   QUESTIONS
+Write NOT RUN when you did not run something. An honest partial result is acceptable;
+a claimed result you did not observe is not.

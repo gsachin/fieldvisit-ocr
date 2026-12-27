@@ -1,0 +1,7 @@
+#,URL,User Name,Priority,Issue,Accepted,Remark
+1,Centre Capture ,Local Admin,1,There is no option to view the centre data after submission to for approval,The user should able to view the submitted information,this is applied for all the screes/functions
+2,Centre Capture ,Local Admin,1,Once the Reporting manager returns the submitted Centre info the user is not able to edit submitted Centre for approval,Once the Reporting manager returned the submitted Centre info the user should able the edit/update the  returned Centre information for update/edit and resubmit the Centre info,
+3,New quotation,Feilf visitor,1,The user not able to Add services,The system should provide a searchable combo box where the user can select the Services form Service Master table and save,
+4,New quotation,Feilf visitor,1,"The user not able to issue quotation. The system is generating error that ""the seller GST state is not configured for environment""",The user should able to issue quotation after filling the GST,
+5,Configuration,Local Admin,1,there is missing GST state configuration ,Include the GST sate mane,
+,Block,Local Admin,1,"The issuing Quotation in system, User not able to submitted the Quotation.",,
