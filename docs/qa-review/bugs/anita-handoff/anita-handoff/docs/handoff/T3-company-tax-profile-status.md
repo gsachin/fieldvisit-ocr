@@ -7,6 +7,7 @@
 - **Base:** `manual-qa-fix` at `cbc15f0`
 - **T3 implementation commit:** `6d9c28c` — `fix(commercial): editable company tax profile and seller GST state (T3)`
 - **Reference document commit:** added on `fix/t3` after the implementation commit.
+- **Completion plan:** `T3-completion-plan.md` — detailed plan for 100% T3 closure, verification, cleanup dependencies and operational handoff.
 - **Merge state:** not merged into `manual-qa-fix`.
 
 Related task branches already completed before T3:
