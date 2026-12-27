@@ -13,8 +13,9 @@
 
 - **Users** — create/update staff accounts, roles, status, team membership (system admin only).
 - **Teams** — create/update teams and assign the manager whose approvals/scope apply to members.
-- **Configuration** — read-only environment settings, mandatory centre fields, notification
-  template registry, balance projection health panel (system admin only).
+- **Configuration** — read-only environment settings, the editable **Company tax profile**
+  (system admin only), mandatory centre fields, notification template registry, balance
+  projection health panel (system admin only).
 - **Models** — edit catalogue model names/descriptions/publication; product code is immutable
   (no create-model UI in the dashboard).
 - **Service types** — create/edit visit purposes, checklist and whether manager approval is needed.
@@ -51,6 +52,13 @@
   run, use the next number or reset demo data.
 - For CSV imports, prepare files in a plain text editor or spreadsheet; save as UTF-8 CSV.
   Headers must match the downloaded template exactly.
+- **Company tax profile** (G1 / AND-05) is a single-row setting edited under
+  **Administration → Configuration → Company tax profile**. Seller GST state resolves in this
+  order: saved profile state → environment `COMPANY_STATE_CODE` → state derived from
+  `COMPANY_GSTIN` → error. Saving a valid profile recalculates existing **draft** quotations
+  (issued/accepted quotations keep their stored totals) and writes an audit entry
+  `company_tax_profile.updated`. Use synthetic values for regression runs; never paste real
+  company GST details into a shared or dev environment.
 
 ### Navigation
 
@@ -115,25 +123,43 @@
 - **Evidence:** Team created; updated member count.
 - **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
 
-### RT-DASH-ADM-03 — Configuration page is read-only and shows config + projection health (P1)
+### RT-DASH-ADM-03 — Configuration: read-only environment settings, projection health and editable Company tax profile (P1)
 
 - **Role:** `system_admin` (Local Admin)
 - **Steps:**
   1. Click **Configuration** in the sidebar. Confirm title **Configuration** and subtitle
      **Environment-backed settings that require a deployment to change.**
-  2. Confirm the banner **Read-only: mandatory fields and notification templates come from the
-     deployment environment and the reviewed template registry. Runtime editing is not enabled in
-     this release.**
+  2. Confirm the banner **Mandatory fields and notification templates are read-only and come from
+     the deployment environment and the reviewed template registry. The company tax profile below
+     is editable by system administrators.**
   3. Confirm the **Balance projection health** panel is present with **Run check** and status
      (**Not checked** / **In sync**). Do not repair unless drift is present.
-  4. Confirm **Mandatory centre fields** lists fields (for example `centre_name`, `phones`,
-     `address.line1`, `address.pin`, `address.district`).
-  5. Confirm **Notification templates** shows the count of reviewed template keys and lists them.
-  6. Confirm there are no input fields or save buttons to change configuration.
-  7. Sign in as `master_data_admin` and open `/admin/config` directly; expect **No access**.
-- **Expected result:** Configuration renders read-only; projection health panel works for system
-  admin only; non-admins are denied.
-- **Evidence:** Configuration page; denial for master_data_admin.
+  4. Confirm the **Company tax profile** panel shows **Legal name**, **GSTIN**, **GST state**
+     (required selector listing state code and name), **Address** and the **Save tax profile**
+     button. When no profile has been saved, the fields start blank.
+  5. Validation: clear **GST state** and click **Save tax profile**; confirm the inline error
+     **Choose the company GST state.** and no success banner. Select a state (for example
+     `27 - Maharashtra`), enter a synthetic GSTIN whose first two digits belong to another state,
+     and confirm the inline error **GSTIN state code must match the selected GST state.** with no
+     save. Enter a short GSTIN and confirm **Enter a valid 15-character GSTIN.**
+  6. Enter a synthetic legal name, a synthetic GSTIN whose first two digits match the selected
+     state, a state and an address; click **Save tax profile**. Confirm the green banner
+     **Company tax profile saved.** Reload the page: the saved values are still shown.
+  7. Confirm **Mandatory centre fields** lists fields (for example `centre_name`, `phones`,
+     `address.line1`, `address.pin`, `address.district`) and **Notification templates** shows the
+     count of reviewed template keys and lists them, with no inputs or save buttons in those
+     panels.
+  8. As `master_data_admin` (or another non-admin role) open `/admin/config` directly; expect
+     **No access**. The backend also refuses `GET`/`PUT /v1/admin/tax-profile` with
+     `403 FORBIDDEN` for non-admins.
+- **Expected result:** Configuration renders the read-only environment panels plus the editable
+  Company tax profile for system admin only; validation errors appear inline; a valid save
+  persists and shows the success banner; non-admins are denied. Saving a valid profile writes an
+  audit entry `company_tax_profile.updated` (entity `company_tax_profile`) and recalculates
+  existing draft quotations whose place of supply can now be resolved (CGST+SGST for same-state,
+  IGST for other-state).
+- **Evidence:** Saved profile banner and reloaded values; inline mismatch error; denial for
+  master_data_admin.
 - **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
 
 ### RT-DASH-ADM-04 — Models: edit catalogue name/description/publication (P1)
@@ -327,7 +353,23 @@
   Do not report inability to log in as a dashboard-created user as a regression defect.
 - There is **no create-model** form on **Models**; only edit existing models and publish flag.
 - There is **no approval-rule or delegation management UI**; those are backend/API configuration.
-- **Configuration** is read-only by design (T14 option B); environment changes require redeploy.
+- **Configuration** environment settings are read-only by design (T14 option B); environment
+  changes require redeploy. The **Company tax profile** panel is the only runtime-editable
+  configuration (system admin only).
+- **Company tax profile** (G1 / AND-05):
+  - Seller GST state resolution order: saved profile state → environment `COMPANY_STATE_CODE` →
+    state derived from `COMPANY_GSTIN` → existing `COMMERCIAL_SELLER_NOT_CONFIGURED` error
+    (**The office has not set the company GST state. Ask your administrator.**).
+  - Saving a valid profile recalculates **draft** quotations only; issued and accepted quotations
+    keep their stored totals. A draft created without a seller state shows the notice **GST not
+    calculated — the company GST state has not been set yet.**
+  - There is no delete endpoint for the profile: to fall back to environment values, an operator
+    must remove the `company_tax_profile` row in the database (take a backup first).
+  - The Playwright spec `dashboard/tests/e2e/qa-company-tax-profile.spec.ts` expects a clean
+    local dev database with no `company_tax_profile` row and empty `COMPANY_STATE_CODE` /
+    `COMPANY_GSTIN` in `deploy/local/.env`.
+  - For real finance values in a target environment, follow
+    `docs/qa-review/bugs/anita-handoff/anita-handoff/docs/handoff/T3-company-tax-profile-UAT-checklist.md`.
 - Model review only lists equipment whose `model_review_state` is `pending`; equipment linked to a
   catalogue model on save does not appear.
 - Bulk import:

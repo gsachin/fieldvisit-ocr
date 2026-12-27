@@ -260,6 +260,16 @@ The dashboard only shows the **commercial register**, **approval inbox** and **f
 
 - **Tax calculation is server-side only.** The Android form does not show live totals before
   saving; totals appear on the quotation/PO detail after save. Do not expect pre-save totals.
+- **Company GST state (G1 / AND-05).** Issuing a quotation fails when the office has not set the
+  company GST state. The app shows the backend message exactly:
+  **The office has not set the company GST state. Ask your administrator.** The quotation stays
+  **Draft**. Ask an administrator to set the company tax profile in the dashboard
+  (Administration → Configuration → Company tax profile, see `runbook-dashboard-admin.md`) or to
+  configure `COMPANY_STATE_CODE` / `COMPANY_GSTIN` for the deployment. After the profile is saved,
+  reopen the quotation: existing draft totals are recalculated (same-state shows **CGST + SGST**,
+  other-state shows **IGST**) and **Issue quotation** succeeds. A draft created with no seller
+  state shows ₹0.00 tax until it is recalculated. The Android app has no hardcoded copy of this
+  error; it displays the backend `detail`.
 - **Material prices may be masked** for roles that cannot view pricing (including
   `field_visitor` in some configurations): the rate field is left blank and must be entered
   manually. The server still validates.

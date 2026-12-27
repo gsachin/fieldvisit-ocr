@@ -47,6 +47,32 @@ and approval cases.
   test environment has no approval rules configured, RT-DASH-COM-03 can be `BLOCKED`; ask the
   test lead. Never create approval rules through SQL.
 
+### Company GST state and quotation tax (G1 / AND-05)
+
+- **Where to set it:** `system_admin` sets the single-row company tax profile under
+  **Administration → Configuration → Company tax profile** (legal name, GSTIN, required GST state,
+  address). See `runbook-dashboard-admin.md` RT-DASH-ADM-03.
+- **Environment fallback:** when no profile row is saved, the backend uses
+  `COMPANY_STATE_CODE`; if that is empty, it derives the state from the first two digits of
+  `COMPANY_GSTIN`. Precedence is: saved profile → `COMPANY_STATE_CODE` → `COMPANY_GSTIN` →
+  error. In `deploy/local/docker-compose.dev.yml` both variables pass through with empty
+  defaults; never commit real values. Helm exposes the same two variables through the backend
+  ConfigMap.
+- **Error:** when neither the profile nor the environment provides a seller state, issuing a
+  quotation fails with **The office has not set the company GST state. Ask your administrator.**
+  A draft created without a seller state keeps taxable-only totals and its detail page shows
+  **GST not calculated — the company GST state has not been set yet.**
+- **How to clear it:** a system admin saves a valid company tax profile (state required; GSTIN
+  optional, but if present its first two digits must match the state). Saving the profile
+  recalculates existing **draft** quotations immediately: same-state drafts show CGST and SGST,
+  other-state drafts show IGST. Issued and accepted quotations keep their stored totals. If a
+  profile row exists, the environment values are ignored until the row is removed (no delete
+  endpoint; an operator must remove it with a backup first).
+- **Migration rollback:** migration `0048_company_tax_profile.py` revises `0047`. On a disposable
+  or backed-up target, `alembic downgrade 0047` drops `company_tax_profile` (profile data is
+  lost); `alembic upgrade head` re-creates the empty table. Draft quotations keep their stored
+  totals until recalculated.
+
 ---
 
 ## 3. Test cases
@@ -224,13 +250,50 @@ and approval cases.
 - **Evidence:** One denial per role; master_data_admin register.
 - **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
 
+### RT-DASH-COM-10 — Quotation detail: “GST not calculated” notice, profile recalculation and issue (P0)
+
+- **Role:** `system_admin` (Local Admin) for configuration; any role allowed on the commercial
+  register for viewing the quotation.
+- **Precondition:** A fresh local/dev environment with no saved `company_tax_profile` row and
+  empty `COMPANY_STATE_CODE` / `COMPANY_GSTIN`. Create at least one draft quotation without a
+  seller state (for example from Android on an approved/in-progress ticket) and note its ID.
+  Use synthetic GSTIN/state values only.
+- **Steps:**
+  1. Open `/commercial/quotations/<id>` (from the commercial register row). Confirm status
+     **Draft** and the notice **GST not calculated — the company GST state has not been set yet.**
+  2. In **Quotation actions** click **Issue quotation**. Confirm a red error banner with
+     **The office has not set the company GST state. Ask your administrator.** and the quotation
+     stays **Draft**.
+  3. Sign in as `system_admin`, open **Administration → Configuration → Company tax profile**,
+     enter a synthetic profile with a GST state matching the customer's state (intra-state) and
+     click **Save tax profile**. Confirm **Company tax profile saved.**
+  4. Reload the quotation detail. Confirm the notice is gone, CGST and SGST are shown with the
+     correct tax on the taxable value, and **Total (INR)** includes the tax.
+  5. Repeat with a second draft whose place of supply is a different state (inter-state): confirm
+     the notice is gone and IGST is shown (CGST/SGST are `₹0.00`).
+  6. Click **Issue quotation** on the intra-state draft. Confirm you return to
+     `/commercial/quotations/<id>?done=issued` with green banner
+     **Quotation issued and number assigned.**, status pill **Issued** and a quotation number.
+  7. Reload both drafts via `GET /v1/quotations/<id>` (or the register): confirm `status` is
+     `draft`/`issued` as expected and stored tax fields are unchanged for already-issued rows.
+- **Expected result:** Drafts without a seller state show “GST not calculated” and cannot be
+  issued; saving a valid profile recalculates draft totals (CGST+SGST or IGST); web issue then
+  succeeds and assigns a number. Non-admin users cannot save the profile (see
+  `runbook-dashboard-admin.md` RT-DASH-ADM-03).
+- **Evidence:** Notice before/after; inline issue error; recalculated totals; issued header.
+- **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
+
 ---
 
 ## 4. Known limitations / do not report
 
 - There is **no dashboard UI** to create/edit quotations or POs, generate/send quote PDFs, record
   acceptance, capture parts releases or manage approval rules/delegations. Those live in the
-  Android app or backend APIs.
+  Android app or backend APIs. The quotation detail page
+  (`/commercial/quotations/<id>`, linked from the register) is read/action-only: it shows totals,
+  the “GST not calculated” notice when applicable, and the **Issue quotation** action.
+- Quotation tax uses the resolved seller GST state (company tax profile first, then environment
+  fallback, see §2). Changing the profile does not alter issued/accepted quotations.
 - `master_data_admin` is allowed on the commercial register/finance export, but commercial
   register rows link to `/tickets/<id>`, which is restricted to `reporting_manager` and
   `system_admin`. If master_data_admin clicks a row they will see **No access** — record `NOTED`,
