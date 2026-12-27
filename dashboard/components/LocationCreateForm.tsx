@@ -9,7 +9,6 @@ import {
   type FormEvent,
 } from "react";
 
-import { createLocationAction } from "@/app/(app)/inventory/locations/actions";
 import type { ReportEngineerOption, StockLocation } from "@/domain/types";
 import {
   EMPTY_LOCATION_FORM_VALUES,
@@ -37,14 +36,19 @@ function focusLocationField(key: VisibleFieldKey) {
 export function LocationCreateForm({
   locations,
   engineers,
+  action,
 }: {
   locations: StockLocation[];
   engineers: ReportEngineerOption[];
+  action: (
+    previousState: LocationFormState,
+    formData: FormData,
+  ) => Promise<LocationFormState>;
 }) {
   const [state, formAction, pending] = useActionState<
     LocationFormState,
     FormData
-  >(createLocationAction, INITIAL_LOCATION_FORM_STATE);
+  >(action, INITIAL_LOCATION_FORM_STATE);
   const [values, setValues] = useState<LocationFormValues>(() => ({
     ...EMPTY_LOCATION_FORM_VALUES,
   }));

@@ -36,7 +36,11 @@ import type {
 } from "@/domain/types";
 import { LocationCreateForm } from "@/components/LocationCreateForm";
 import { LocationEditForm } from "@/components/LocationEditForm";
-import { toggleLocationAction, updateLocationAction } from "./actions";
+import {
+  createLocationAction,
+  toggleLocationAction,
+  updateLocationAction,
+} from "./actions";
 
 export const metadata = { title: "Stock locations" };
 
@@ -197,7 +201,11 @@ export default async function InventoryLocationsPage({
         title="Add a location"
         aside={<span className="panel-aside">Engineer needs a user; van needs a store</span>}
       >
-        <LocationCreateForm locations={locations} engineers={engineers} />
+        <LocationCreateForm
+          locations={locations}
+          engineers={engineers}
+          action={createLocationAction}
+        />
       </Panel>
 
       <Panel

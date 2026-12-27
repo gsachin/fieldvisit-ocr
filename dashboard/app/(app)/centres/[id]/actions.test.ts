@@ -7,20 +7,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  apiPost: vi.fn(),
-  requireRole: vi.fn(),
-}));
-
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
-vi.mock("@/infrastructure/auth", () => ({
-  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
-  MASTER_DATA_ROLES: ["master_data_admin", "system_admin"],
-  requireRole: (...args: unknown[]) => mocks.requireRole(...args),
-}));
-vi.mock("@/infrastructure/api", () => ({
-  ApiError: class ApiError extends Error {
+const mocks = vi.hoisted(() => {
+  class ApiError extends Error {
     status: number;
     code: string;
     fields: { field: string; message: string }[];
@@ -36,7 +24,23 @@ vi.mock("@/infrastructure/api", () => ({
       this.code = code;
       this.fields = fields;
     }
-  },
+  }
+  return {
+    ApiError,
+    apiPost: vi.fn(),
+    requireRole: vi.fn(),
+  };
+});
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("@/infrastructure/auth", () => ({
+  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  MASTER_DATA_ROLES: ["master_data_admin", "system_admin"],
+  requireRole: (...args: unknown[]) => mocks.requireRole(...args),
+}));
+vi.mock("@/infrastructure/api", () => ({
+  ApiError: mocks.ApiError,
   apiPost: (...args: unknown[]) => mocks.apiPost(...args),
 }));
 
@@ -48,7 +52,6 @@ import {
   proposeCorrectionAction,
   verifyContactVerificationAction,
 } from "@/app/(app)/centres/[id]/actions";
-import { ApiError } from "@/infrastructure/api";
 import {
   INITIAL_CONTACT_VERIFICATION_STATE,
   INITIAL_CORRECTION_STATE,
@@ -151,7 +154,7 @@ describe("centre correction and verification server actions", () => {
 
   it("maps backend correction field errors onto the form", async () => {
     mocks.apiPost.mockRejectedValue(
-      new ApiError("Validation failed.", 422, "VALIDATION_FAILED", [
+      new mocks.ApiError("Validation failed.", 422, "VALIDATION_FAILED", [
         { field: "changes.centre_name", message: "Centre name is required." },
         { field: "address.pin", message: "PIN is required." },
       ]),
@@ -202,7 +205,7 @@ describe("centre correction and verification server actions", () => {
 
   it("maps contact verification API errors to safe messages", async () => {
     mocks.apiPost.mockRejectedValueOnce(
-      new ApiError("Too many verification requests; retry in 60 seconds.", 429, "RATE_LIMITED"),
+      new mocks.ApiError("Too many verification requests; retry in 60 seconds.", 429, "RATE_LIMITED"),
     );
     const limited = await issueContactVerificationAction(
       INITIAL_CONTACT_VERIFICATION_STATE,
@@ -214,7 +217,7 @@ describe("centre correction and verification server actions", () => {
     expect(limited.code).toBe("RATE_LIMITED");
 
     mocks.apiPost.mockRejectedValueOnce(
-      new ApiError("Forbidden", 403, "FORBIDDEN"),
+      new mocks.ApiError("Forbidden", 403, "FORBIDDEN"),
     );
     const forbidden = await issueContactVerificationAction(
       INITIAL_CONTACT_VERIFICATION_STATE,
