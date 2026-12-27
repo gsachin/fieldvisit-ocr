@@ -16,6 +16,9 @@ backend:
   replicaCount: 2
   port: 8010
   secretName: anita-backend-secrets
+  # Seller tax identity for quotation GST; a person sets these per environment.
+  companyStateCode: ""
+  companyGstin: ""
   env: {}
   storage:
     backend: local

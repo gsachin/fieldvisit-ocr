@@ -20,6 +20,8 @@ data:
   {{- end }}
   AUTO_CREATE_TABLES: "false"
   PYTHONDONTWRITEBYTECODE: "1"
+  COMPANY_STATE_CODE: {{ .Values.backend.companyStateCode | quote }}
+  COMPANY_GSTIN: {{ .Values.backend.companyGstin | quote }}
   {{- range $key, $value := .Values.backend.env }}
   {{ $key }}: {{ $value | quote }}
   {{- end }}
