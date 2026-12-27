@@ -10,7 +10,7 @@
 - **Completion plan:** `T3-completion-plan.md` — detailed plan for 100% T3 closure, verification, cleanup dependencies and operational handoff.
 - **Merge state:** not merged into `manual-qa-fix`.
 - **Integrated verification branch:** `integrate/t3` (from `manual-qa-fix` `cbc15f0`; merges `fix/t3` in `e8a122f`, `fix/t1` in `031fe3e`; E2E spec `4636a45`). Verification evidence is in §7.
-- **T3 completion status:** **NOT CLOSED** — see §7 for what remains (merge approval, Helm render, person UAT with real values, separate cleanup gates).
+- **T3 completion status:** **NOT CLOSED** — see §7 for what remains (merge approval, person UAT with real values, separate cleanup gates).
 
 Related task branches already completed before T3:
 
@@ -146,8 +146,8 @@ are recorded in §7.
   full suite 41 passed / 1 pre-existing data-dependent failure).
 - **Android Gradle build/tests for T3** — now PASS (Gradle build/tests and emulator issue flows
   verified; no Android source change was needed).
-- **Docker/Helm deployment smoke checks** — compose pass-through PASS; Helm `helm template`
-  NOT RUN (Helm CLI not installed).
+- **Docker/Helm deployment smoke checks** — compose pass-through PASS; Helm `helm template` and
+  `helm lint` PASS (Helm v4.3.3 run from a temporary folder outside the repo).
 - **Migration `0048` against PostgreSQL** — now PASS on a disposable PostgreSQL 16 container.
 - **Known baseline dashboard test failures (not caused by T3):**
   - `components/EquipmentReviewPage.test.ts` — stale class expectation
@@ -180,7 +180,7 @@ are recorded in §7.
   - `031fe3e` — merge `fix/t1` into `integrate/t3`
   - `4636a45` — Playwright E2E spec `dashboard/tests/e2e/qa-company-tax-profile.spec.ts`
   - Documentation update commit (runbooks, UAT checklist, this status section): hash recorded in the handoff report (`git log -1 integrate/t3`).
-- Environment observed: Windows 11; backend venv Python 3.14.7 (spec baseline table noted Python 3.12), Node v24.19.0 (baseline table noted Node 22); Docker Compose local dev stack healthy (`anita-dev-backend-1` on `127.0.0.1:18010`, `anita-dev-dashboard-1` on `127.0.0.1:3000`, `anita-dev-postgres-1` on `127.0.0.1:55432`, Alembic revision `0048`); Android SDK with running emulator `emulator-5554` (`Medium_Phone_API_37.0`, debug app `com.anitamedical.fieldvisit.debug` built from this branch); Playwright 1.64.1 with installed Chromium; Helm CLI **not installed**.
+- Environment observed: Windows 11; backend venv Python 3.14.7 (spec baseline table noted Python 3.12), Node v24.19.0 (baseline table noted Node 22); Docker Compose local dev stack healthy (`anita-dev-backend-1` on `127.0.0.1:18010`, `anita-dev-dashboard-1` on `127.0.0.1:3000`, `anita-dev-postgres-1` on `127.0.0.1:55432`, Alembic revision `0048`); Android SDK with running emulator `emulator-5554` (`Medium_Phone_API_37.0`, debug app `com.anitamedical.fieldvisit.debug` built from this branch); Playwright 1.64.1 with installed Chromium; Helm v4.3.3 downloaded from `get.helm.sh` (SHA-256 checksum verified) into a temporary folder outside the repo for the render check.
 - Local dev fixture resets used: deleted the synthetic `company_tax_profile` row before the no-seller-state cases (the Playwright spec requires an empty profile row and empty `COMPANY_STATE_CODE`/`COMPANY_GSTIN` in `deploy/local/.env`; container env confirmed empty). Only synthetic values were used; no real GSTIN, legal name or address was entered or committed.
 
 ### Check results
@@ -201,7 +201,7 @@ are recorded in §7.
 | Architecture boundaries strict-modules | FAIL (pre-existing, unchanged) | `backend/.venv/Scripts/python scripts/check_architecture_boundaries.py --strict-modules` | Backend 0 new violations; Android 0 new violations; Dashboard 2 new violations: `app/(app)/centres/[id]/actions.test.ts -> infrastructure/api`, `components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions` (CLEAN-02) |
 | PII scan | FAIL (pre-existing, unchanged) | `backend/.venv/Scripts/python scripts/check_pii.py --all` | 7 findings, same lines: `test_mw11_audit_history.py` 433, 484 and `test_mw14_audit_viewer_export.py` 140, 218, 425, 553, 643 (CLEAN-01) |
 | Compose GST pass-through | PASS | `cd deploy/local; docker compose --env-file .env -f docker-compose.dev.yml config` (unset, then `COMPANY_STATE_CODE=27 COMPANY_GSTIN=TESTONLYGSTIN01`) | unset: `COMPANY_GSTIN: ""`, `COMPANY_STATE_CODE: ""`; shell-set values pass through; exit 0 both runs |
-| Helm render (`helm template`) | NOT RUN | `helm template deploy/helm/anita-platform` | Helm CLI missing (`helm: command not found`). Static inspection only: `values.yaml` has `companyStateCode: ""`, `companyGstin: ""`; `backend-configmap.yaml` injects both into the ConfigMap |
+| Helm render (`helm template`) | PASS | Temporary Helm v4.3.3 binary (temp folder, not in repo); `helm template anita-platform deploy/helm/anita-platform` with defaults and with `--set-string backend.companyStateCode=27 --set-string backend.companyGstin=TESTONLYGSTIN01`; `helm lint deploy/helm/anita-platform` | Both renders exit 0 with no warnings. Defaults: ConfigMap `anita-platform-backend-config` has `COMPANY_STATE_CODE: ""` and `COMPANY_GSTIN: ""`; overrides render `COMPANY_STATE_CODE: "27"` and `COMPANY_GSTIN: "TESTONLYGSTIN01"`. Both the backend Deployment and the migration Job consume the ConfigMap via `envFrom.configMapRef`. `helm lint`: 1 chart linted, 0 failed |
 | PostgreSQL migration `0048` | PASS | Disposable `postgres:16-alpine` on port 55439; `alembic upgrade 0047` → `0048` → `downgrade 0047` → `upgrade head` | Single head `0048` revises `0047`; table absent at 0047; after 0048 columns `id uuid NOT NULL`, `legal_name varchar(200)`, `gstin varchar(15)`, `state_code char(2) NOT NULL`, `address text`, `updated_by uuid`, `updated_at timestamptz NOT NULL`, PK and FK `updated_by -> users.id ON DELETE SET NULL`; synthetic row inserted (count 1); downgrade dropped table; re-upgrade created empty table (count 0). Disposable container removed |
 | Playwright targeted (T3 spec) | PASS | `cd dashboard; npm run test:e2e -- tests/e2e/qa-company-tax-profile.spec.ts` | 2 passed (re-run 15.6s after type fix; first run 23.3s) covering non-admin refusal (page + API 403 `FORBIDDEN`), inline GSTIN/state mismatch, “GST not calculated” notice, exact seller-state issue error, profile save/reload, draft recalculation and web issue with CGST+SGST / IGST |
 | Playwright full suite | 41 passed, 1 failed (pre-existing, data-dependent) | `cd dashboard; npm run test:e2e` | 42 tests; failure `qa-centres-shell.spec.ts:183` expects every `.nav-badge` to be `N pending …` but the dev DB had `2 unread notifications` on the notifications badge. No nav/notification files changed by T1/T3; matches the prior baseline failure |
@@ -215,12 +215,12 @@ are recorded in §7.
 |---|---|---|
 | T3-G01 Playwright/E2E | CLOSED | Spec `4636a45`; targeted 2 passed; full suite 41 passed / 1 pre-existing data-dependent failure |
 | T3-G02 Android build/tests + issue flows | CLOSED | Gradle build/tests pass; emulator flows verified (exact error, CGST+SGST, IGST); no Android source change needed |
-| T3-G03 Compose/Helm with T1 | NOT CLOSED | Compose pass-through PASS; Helm `helm template` NOT RUN because Helm CLI is missing (static inspection only) |
+| T3-G03 Compose/Helm with T1 | CLOSED | Compose pass-through PASS; Helm `helm template` defaults/overrides PASS and `helm lint` passes (Helm v4.3.3) |
 | T3-G04 PostgreSQL migration | CLOSED | Disposable PostgreSQL 16 upgrade/downgrade/re-upgrade verified |
 | T3-G05 All-checks-green release gate | NOT CLOSED | CLEAN-01 (7 PII findings), CLEAN-02 (2 boundary violations), CLEAN-03 (2 dashboard test failures) remain unchanged and are outside T3 |
 | T3-G06 Merge | NOT CLOSED | `integrate/t3` ready; awaiting `APPROVE MERGE` before merging into `manual-qa-fix` |
 | T3-G07 Operational setup / real UAT | NOT CLOSED | Runbooks + UAT checklist ready; a person with real finance values must configure the target environment and confirm the UAT checklist |
-| T3-G08 Status closure | IN PROGRESS | This section records the verification evidence; final COMPLETE wording waits on merge, Helm, UAT and cleanup gates |
+| T3-G08 Status closure | IN PROGRESS | This section records the verification evidence; final COMPLETE wording waits on merge, UAT and cleanup gates |
 
 ### Status
 
@@ -231,8 +231,6 @@ Remaining work split:
 - **Agent can do (after `APPROVE MERGE`):** merge `integrate/t3` into `manual-qa-fix`, rerun the
   Phase 2a checks on the merged commit, and add the merge hash to this status document.
 - **Needs a person / environment:**
-  - run `helm template` (default values and overrides) in an environment with Helm installed, or
-    install Helm and rerun (Helm CLI was missing here);
   - supply real company legal name, GSTIN, GST state and address for the target environment and
     complete `T3-company-tax-profile-UAT-checklist.md`;
   - run the separate cleanup workstreams CLEAN-01, CLEAN-02, CLEAN-03 for a fully green release
