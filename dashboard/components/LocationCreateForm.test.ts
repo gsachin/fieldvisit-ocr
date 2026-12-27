@@ -12,8 +12,6 @@ const actionMocks = vi.hoisted(() => ({
   createLocationAction: vi.fn(),
 }));
 
-vi.mock("@/app/(app)/inventory/locations/actions", () => actionMocks);
-
 import { LOCATION_LINK_HELP } from "@/lib/location-form";
 import { LocationCreateForm } from "./LocationCreateForm";
 
@@ -66,6 +64,7 @@ async function renderForm() {
       createElement(LocationCreateForm, {
         locations: LOCATIONS,
         engineers: ENGINEERS,
+        action: actionMocks.createLocationAction,
       }),
     );
   });
