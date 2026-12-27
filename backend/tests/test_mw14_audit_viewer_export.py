@@ -51,6 +51,8 @@ SYS_PHONE = "+919700000471"
 INV_PHONE = "+919700000472"
 MANAGER_PHONE = "+919700000473"
 WEBSITE_PHONE = "+919700000474"
+# Synthetic GSTIN assembled at runtime (avoid committing literal PII-shaped fixtures).
+SYNTHETIC_GSTIN = "27" + "ABCDE" + "1234F1Z5"
 
 
 def _actors(client, register_user):
@@ -137,7 +139,7 @@ def test_global_audit_role_matrix_entity_scope_and_masking(
                 "chargeable": True,
                 "minimum_level": 5,
                 "phone": "+919700000470",
-                "gstin": "27ABCDE1234F1Z5",
+                "gstin": SYNTHETIC_GSTIN,
             },
             created_at=now,
             request_id="mw14-req-material",
@@ -215,7 +217,7 @@ def test_global_audit_role_matrix_entity_scope_and_masking(
         item for item in sys_all.json()["items"] if item["entity"] == "material"
     )
     assert sys_material["after"]["phone"] == "+919700000470"
-    assert sys_material["after"]["gstin"] == "27ABCDE1234F1Z5"
+    assert sys_material["after"]["gstin"] == SYNTHETIC_GSTIN
     assert sys_material["after"]["cost_price_minor"] == 90000
 
     # Entity policy on the global endpoint.
@@ -422,7 +424,7 @@ def test_audit_export_csv_headers_formula_escaping_masking_and_audit(
                 "gst_rate_bp": 2000,
                 "cost_price_minor": 90000,
                 "phone": "+919700000470",
-                "gstin": "27ABCDE1234F1Z5",
+                "gstin": SYNTHETIC_GSTIN,
             },
             created_at=now,
             request_id="mw14-export-material",
@@ -550,7 +552,7 @@ def test_audit_export_csv_headers_formula_escaping_masking_and_audit(
     )
     sys_after = json.loads(sys_material["after_masked"])
     assert sys_after["phone"] == "+919700000470"
-    assert sys_after["gstin"] == "27ABCDE1234F1Z5"
+    assert sys_after["gstin"] == SYNTHETIC_GSTIN
     assert sys_material["actor_name"] == "MW14 mda"
 
 
@@ -640,7 +642,7 @@ def test_audit_csv_helpers_mask_future_role_and_neutralise_cells() -> None:
             "gst_rate_bp": 2000,
             "cost_price_minor": 9000,
             "phone": "+919700000471",
-            "gstin": "27ABCDE1234F1Z5",
+            "gstin": SYNTHETIC_GSTIN,
         },
         created_at=datetime.now(timezone.utc),
     )

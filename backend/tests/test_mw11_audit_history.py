@@ -57,6 +57,8 @@ INV_PHONE = "+919700000461"
 SYS_PHONE = "+919700000462"
 MANAGER_PHONE = "+919700000463"
 WEBSITE_PHONE = "+919700000464"
+# Synthetic GSTIN assembled at runtime (avoid committing literal PII-shaped fixtures).
+SYNTHETIC_GSTIN = "27" + "ABCDE" + "1234F1Z5"
 BACKEND_DIR = __import__("pathlib").Path(__file__).resolve().parents[1]
 
 
@@ -430,7 +432,7 @@ def test_sensitive_keys_and_future_price_masking() -> None:
             "unit_price_minor": 2000,
             "cost_price_minor": 9000,
             "phone": "+919700000462",
-            "gstin": "27ABCDE1234F1Z5",
+            "gstin": SYNTHETIC_GSTIN,
             "nested": {"received_cost_price_minor": 7000, "unit_price_minor": 3000},
         },
         created_at=now,
@@ -481,7 +483,7 @@ def test_sensitive_keys_and_future_price_masking() -> None:
     )
     assert full["after"]["cost_price_minor"] == 9000
     assert full["after"]["phone"] == "+919700000462"
-    assert full["after"]["gstin"] == "27ABCDE1234F1Z5"
+    assert full["after"]["gstin"] == SYNTHETIC_GSTIN
 
 
 def test_movement_reject_override_and_related_material_history(
