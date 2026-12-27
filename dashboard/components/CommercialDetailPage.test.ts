@@ -623,4 +623,44 @@ describe("CommercialQuotationDetailPage G12", () => {
     ).toBe("Q-2026-0001");
     expect(container.textContent).toContain("(v1)");
   });
+
+  it("shows GST not calculated on a draft with no seller state", async () => {
+    await renderPage();
+    expect(container.textContent).not.toContain("GST not calculated");
+
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return {
+          ...quotation,
+          status: "draft",
+          number: null,
+          subtotal_paise: 100000,
+          discount_paise: 0,
+          taxable_paise: 100000,
+          cgst_paise: 0,
+          sgst_paise: 0,
+          igst_paise: 0,
+          tax_paise: 0,
+          total_paise: 100000,
+          place_of_supply_state_code: null,
+        };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("GST not calculated");
+  });
 });

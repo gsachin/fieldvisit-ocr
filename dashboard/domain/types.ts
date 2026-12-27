@@ -333,6 +333,17 @@ export interface AdminConfig {
   source: string;
 }
 
+/** G1 / AND-05: single-row company tax profile editable by system admins. */
+export interface CompanyTaxProfile {
+  id: string | null;
+  legal_name: string | null;
+  gstin: string | null;
+  state_code: string | null;
+  address: string | null;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
 export interface VisitReportRow {
   ticket_id: string;
   ticket_code: string;

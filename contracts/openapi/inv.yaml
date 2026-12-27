@@ -27,7 +27,7 @@ info:
   - /v1/availability
   - /v1/inventory/variance
   - signed adjustments
-  x-anita-source-sha256: 44de022b95d3540eab7bd87048f1f168bffb8a9402cdcbfe6d49fc15d14de602
+  x-anita-source-sha256: 33d9c5129428ac9b77991cd3176fb69d7b28f65cc5316608fb3899e1c932a4d4
 paths:
   /v1/imports:
     get:

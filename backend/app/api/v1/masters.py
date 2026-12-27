@@ -17,7 +17,11 @@ from app.api.deps import (
 )
 from app.db.models.enums import RoleCode
 from app.services import identity
-from app.api_schemas.admin_config import AdminConfigOut
+from app.api_schemas.admin_config import (
+    AdminConfigOut,
+    TaxProfileOut,
+    TaxProfileUpdate,
+)
 from app.api_schemas.masters import (
     EquipmentCreate,
     EquipmentHistoryOut,
@@ -33,6 +37,7 @@ from app.api_schemas.masters import (
 )
 from app.integrations.notifications.templates import MESSAGE_TEMPLATES
 from app.db.session import get_db
+from app.services import commercial as commercial_service
 from app.services import history as history_service
 from app.services import masters as master_service
 
@@ -325,3 +330,32 @@ def get_admin_config(
         "runtime_editable": False,
         "source": "environment",
     }
+
+
+@router.get("/admin/tax-profile", response_model=TaxProfileOut)
+def get_admin_tax_profile(
+    _auth: ClientAuth = Depends(require_system_admin),
+    db: Session = Depends(get_db),
+):
+    """Read the company tax profile (empty shape until first saved)."""
+    return commercial_service.serialize_company_tax_profile(
+        commercial_service.get_company_tax_profile(db)
+    )
+
+
+@router.put("/admin/tax-profile", response_model=TaxProfileOut)
+def put_admin_tax_profile(
+    payload: TaxProfileUpdate,
+    request: Request,
+    auth: ClientAuth = Depends(require_system_admin),
+    db: Session = Depends(get_db),
+):
+    """Save the single-row company tax profile and audit the change."""
+    assert auth.user is not None
+    row = commercial_service.upsert_company_tax_profile(
+        db,
+        payload,
+        actor=auth.user,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return commercial_service.serialize_company_tax_profile(row)

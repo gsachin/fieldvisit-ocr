@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "44de022b95d3540eab7bd87048f1f168bffb8a9402cdcbfe6d49fc15d14de602",
+    "sha256": "33d9c5129428ac9b77991cd3176fb69d7b28f65cc5316608fb3899e1c932a4d4",
     "openapi": "3.1.0",
-    "operation_count": 173,
-    "path_count": 143,
+    "operation_count": 175,
+    "path_count": 144,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -318,7 +318,9 @@
         "GET /v1/service-types",
         "POST /v1/service-types",
         "PATCH /v1/service-types/{service_type_id}",
-        "GET /v1/admin/config"
+        "GET /v1/admin/config",
+        "GET /v1/admin/tax-profile",
+        "PUT /v1/admin/tax-profile"
       ],
       "planned_surface": [
         "/v1/imports",

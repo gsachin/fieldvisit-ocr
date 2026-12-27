@@ -506,6 +506,14 @@
     ],
     "baseline": [
       [
+        "app/(app)/admin/config/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/config/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
         "app/(app)/admin/config/page.tsx",
         "infrastructure/api"
       ],
@@ -1028,6 +1036,10 @@
       [
         "components/ContactVerificationPanel.tsx",
         "app/(app)/centres/[id]/actions"
+      ],
+      [
+        "components/CompanyTaxProfileForm.tsx",
+        "app/(app)/admin/config/actions"
       ],
       [
         "components/CycleCountCreateForm.tsx",
