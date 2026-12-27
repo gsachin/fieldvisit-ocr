@@ -8,9 +8,9 @@
 - **T3 implementation commit:** `6d9c28c` — `fix(commercial): editable company tax profile and seller GST state (T3)`
 - **Reference document commit:** added on `fix/t3` after the implementation commit.
 - **Completion plan:** `T3-completion-plan.md` — detailed plan for 100% T3 closure, verification, cleanup dependencies and operational handoff.
-- **Merge state:** not merged into `manual-qa-fix`.
+- **Merge state:** merged into `manual-qa-fix` on 2026-12-27 as merge commit `0f07b70c4486451a61040e490edce4a950a041de` (tree identical to `integrate/t3` `da87f71`); local only, not pushed.
 - **Integrated verification branch:** `integrate/t3` (from `manual-qa-fix` `cbc15f0`; merges `fix/t3` in `e8a122f`, `fix/t1` in `031fe3e`; E2E spec `4636a45`). Verification evidence is in §7.
-- **T3 completion status:** **NOT CLOSED** — see §7 for what remains (merge approval, person UAT with real values, separate cleanup gates).
+- **T3 completion status:** **NOT CLOSED** — see §7 for what remains (person UAT with real values, separate cleanup gates).
 
 Related task branches already completed before T3:
 
@@ -179,7 +179,9 @@ are recorded in §7.
   - `e8a122f` — merge `fix/t3` into `integrate/t3`
   - `031fe3e` — merge `fix/t1` into `integrate/t3`
   - `4636a45` — Playwright E2E spec `dashboard/tests/e2e/qa-company-tax-profile.spec.ts`
-  - Documentation update commit (runbooks, UAT checklist, this status section): hash recorded in the handoff report (`git log -1 integrate/t3`).
+  - `2d86f76` — runbooks, UAT checklist and verification evidence
+  - `da87f71` — Helm template render verification evidence
+  - `0f07b70c4486451a61040e490edce4a950a041de` — merge `integrate/t3` into `manual-qa-fix` (tree identical to `integrate/t3` `da87f71`; not pushed)
 - Environment observed: Windows 11; backend venv Python 3.14.7 (spec baseline table noted Python 3.12), Node v24.19.0 (baseline table noted Node 22); Docker Compose local dev stack healthy (`anita-dev-backend-1` on `127.0.0.1:18010`, `anita-dev-dashboard-1` on `127.0.0.1:3000`, `anita-dev-postgres-1` on `127.0.0.1:55432`, Alembic revision `0048`); Android SDK with running emulator `emulator-5554` (`Medium_Phone_API_37.0`, debug app `com.anitamedical.fieldvisit.debug` built from this branch); Playwright 1.64.1 with installed Chromium; Helm v4.3.3 downloaded from `get.helm.sh` (SHA-256 checksum verified) into a temporary folder outside the repo for the render check.
 - Local dev fixture resets used: deleted the synthetic `company_tax_profile` row before the no-seller-state cases (the Playwright spec requires an empty profile row and empty `COMPANY_STATE_CODE`/`COMPANY_GSTIN` in `deploy/local/.env`; container env confirmed empty). Only synthetic values were used; no real GSTIN, legal name or address was entered or committed.
 
@@ -209,6 +211,33 @@ are recorded in §7.
 | Android emulator issue flows | PASS | `adb install -r app-debug.apk` on `emulator-5554`; logged in as `field_visitor`; draft quotations created via API on Field Visitor Dev's ticket | No seller state: tapping **Issue quotation** showed exactly **The office has not set the company GST state. Ask your administrator.** and the quotation stayed Draft. After saving a synthetic profile (state `27`): intra-state draft (customer GSTIN state 27) showed **CGST + SGST ₹18.00**, IGST ₹0.00, issued as `QTN-2026-0023` (backend `status: issued`, `cgst_paise: 900`, `sgst_paise: 900`, `total_paise: 11800`); inter-state draft (state 29) showed **IGST ₹18.00**, CGST+SGST ₹0.00, issued as `QTN-2026-0022` (backend `status: issued`, `igst_paise: 1800`, `total_paise: 11800`). No Android source change was required; grep found no hardcoded seller-state error string in Android sources (backend problem `detail` is shown) |
 | Runbooks and UAT checklist | DONE | Documentation update commit | Updated `docs/runbooks/runbook-dashboard-admin.md`, `runbook-dashboard-commercial.md`, `commercial.md`, `runbook-android-commercial.md`; added `T3-company-tax-profile-UAT-checklist.md` |
 
+### Post-merge verification (`manual-qa-fix` at `0f07b70`, 2026-12-27)
+
+Phase 2a checks were rerun on the merge commit `0f07b70c4486451a61040e490edce4a950a041de`
+(tree identical to `integrate/t3` `da87f71`; `git rev-parse HEAD^{tree} integrate/t3^{tree}`
+both `8ada87f6de27942269eeb4806e0a69ca90ddb0a6`).
+
+| Check | Result | Command | Evidence |
+|---|---|---|---|
+| Backend full suite | PASS | `cd backend; .venv/Scripts/python -m pytest tests -q --tb=short` | `638 passed, 3 skipped, 9 warnings in 693.14s`, exit 0 |
+| Dashboard typecheck | PASS | `cd dashboard; npm run typecheck` | exit 0 |
+| Dashboard lint | PASS | `cd dashboard; npm run lint` | exit 0 |
+| Dashboard unit tests | 868 passed, 2 failed (same known pre-existing) | `cd dashboard; npm run test` | `Test Files 2 failed | 112 passed (114)`, `Tests 2 failed | 868 passed (870)`; `EquipmentReviewPage.test.ts`, `admin/models/actions.test.ts` |
+| OpenAPI contract strict | PASS | `backend/.venv/Scripts/python scripts/check_openapi_contract.py --strict` | 144 paths, 175 operations, 231 schemas; 0 breaking/additive changes, 0 warnings |
+| API contract registry | PASS | `backend/.venv/Scripts/python scripts/check_api_contract_registry.py` | 12 services (12 frozen), 168 implemented, 3 platform, 4 legacy, 175 total |
+| Route authorization matrix | PASS | `backend/.venv/Scripts/python scripts/check_route_authorization_matrix.py` | 176 routes classified; no service-context auth bypass patterns |
+| Table ownership | PASS | `backend/.venv/Scripts/python scripts/check_table_ownership.py` | 51 tables, 51 owned, 0 unowned |
+| Contract parity | PASS | `backend/.venv/Scripts/python scripts/check_contract_parity.py` | Contract parity OK |
+| Generated service OpenAPI | PASS | `backend/.venv/Scripts/python scripts/generate_service_openapi.py --check` | 12 files current |
+| Doc counts | PASS | `backend/.venv/Scripts/python scripts/update_doc_counts.py --check` | documentation counts match the tree |
+| Architecture boundaries strict-modules | FAIL (pre-existing, unchanged) | `backend/.venv/Scripts/python scripts/check_architecture_boundaries.py --strict-modules` | Same 2 dashboard violations: `app/(app)/centres/[id]/actions.test.ts -> infrastructure/api`, `components/LocationCreateForm.tsx -> app/(app)/inventory/locations/actions`; Backend/Android 0 new |
+| PII scan | FAIL (pre-existing, unchanged) | `backend/.venv/Scripts/python scripts/check_pii.py --all` | Same 7 findings in `test_mw11_audit_history.py` (433, 484) and `test_mw14_audit_viewer_export.py` (140, 218, 425, 553, 643) |
+
+Playwright and Android were not rerun after the merge because the merged tree is byte-identical
+to `integrate/t3` `da87f71`, where targeted Playwright (2 passed), full Playwright (41 passed,
+1 pre-existing data-dependent failure) and Android (Gradle 70 tests pass; emulator intra/inter
+issue and exact error verified) were run.
+
 ### Gap status after verification
 
 | Gap | Status | Note |
@@ -218,9 +247,9 @@ are recorded in §7.
 | T3-G03 Compose/Helm with T1 | CLOSED | Compose pass-through PASS; Helm `helm template` defaults/overrides PASS and `helm lint` passes (Helm v4.3.3) |
 | T3-G04 PostgreSQL migration | CLOSED | Disposable PostgreSQL 16 upgrade/downgrade/re-upgrade verified |
 | T3-G05 All-checks-green release gate | NOT CLOSED | CLEAN-01 (7 PII findings), CLEAN-02 (2 boundary violations), CLEAN-03 (2 dashboard test failures) remain unchanged and are outside T3 |
-| T3-G06 Merge | NOT CLOSED | `integrate/t3` ready; awaiting `APPROVE MERGE` before merging into `manual-qa-fix` |
+| T3-G06 Merge | CLOSED | Merge commit `0f07b70` on `manual-qa-fix` contains T1 + T3 (`integrate/t3`); `fix/t2` (T2) remains a separate branch/commit outside T3 |
 | T3-G07 Operational setup / real UAT | NOT CLOSED | Runbooks + UAT checklist ready; a person with real finance values must configure the target environment and confirm the UAT checklist |
-| T3-G08 Status closure | IN PROGRESS | This section records the verification evidence; final COMPLETE wording waits on merge, UAT and cleanup gates |
+| T3-G08 Status closure | IN PROGRESS | This section records the verification evidence and merge hash; final COMPLETE wording waits on person UAT and cleanup gates |
 
 ### Status
 
@@ -228,8 +257,9 @@ are recorded in §7.
 
 Remaining work split:
 
-- **Agent can do (after `APPROVE MERGE`):** merge `integrate/t3` into `manual-qa-fix`, rerun the
-  Phase 2a checks on the merged commit, and add the merge hash to this status document.
+- **Agent can do:** none pending for T3 code — merge `0f07b70` is recorded, Phase 2a checks were
+  rerun on the merged commit, and the merge hash is recorded in this document. The merge is
+  local only; push was not performed.
 - **Needs a person / environment:**
   - supply real company legal name, GSTIN, GST state and address for the target environment and
     complete `T3-company-tax-profile-UAT-checklist.md`;
