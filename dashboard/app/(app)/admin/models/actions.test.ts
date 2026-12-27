@@ -142,7 +142,7 @@ describe("G11 model admin actions", () => {
       family: "CT",
       active: false,
       public_description: "Updated",
-      website_published: true,
+      website_published: false,
       equipment_usage_count: 1,
     });
     const result = await updateModelAction(
@@ -154,7 +154,6 @@ describe("G11 model admin actions", () => {
         family: "CT",
         public_description: "Updated",
         active: "false",
-        website_published: "on",
       }),
     );
     expect(mocks.apiPatch).toHaveBeenCalledWith(
@@ -165,12 +164,28 @@ describe("G11 model admin actions", () => {
         family: "CT",
         public_description: "Updated",
         active: false,
-        website_published: true,
+        website_published: false,
       },
       "+919812345678",
     );
     expect(result.savedMessage).toBe("Anita CT 64 Prime updated.");
     expect(result.model?.active).toBe(false);
+  });
+
+  it("rejects publishing an inactive model before calling the API", async () => {
+    const result = await updateModelAction(
+      INITIAL_MODEL_FORM_STATE,
+      form({
+        modelId: "model-1",
+        name: "Anita CT 64 Prime",
+        active: "false",
+        website_published: "on",
+      }),
+    );
+    expect(result.fieldErrors.website_published).toBe(
+      "An inactive model cannot be published to the website. Unpublish it or keep it active.",
+    );
+    expect(mocks.apiPatch).not.toHaveBeenCalled();
   });
 
   it("returns a state error when the model id is missing", async () => {

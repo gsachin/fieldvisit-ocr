@@ -54,6 +54,7 @@ const NEXT_CURSOR = Buffer.from(
   "2026-11-30T10:00:00+00:00|22222222-2222-4222-8222-222222222222",
 ).toString("base64url");
 const ORIGINAL_JWT = process.env.JWT_SECRET;
+const HOUR_MS = 60 * 60 * 1000;
 
 const equipmentWithPhoto = {
   id: "eq-1",
@@ -77,7 +78,8 @@ const equipmentWithPhoto = {
   model_reviewed_at: null,
   created_by: "user-9",
   created_by_name: "Field Engineer",
-  created_at: "2026-12-01T10:15:00Z",
+  // Relative to the test clock so the >48h staleness cue stays deterministic.
+  created_at: new Date(Date.now() - 72 * HOUR_MS).toISOString(),
 };
 
 const equipmentWithoutPhoto = {
@@ -97,7 +99,8 @@ const equipmentWithoutPhoto = {
   nameplate_attachment_id: null,
   created_by: null,
   created_by_name: null,
-  created_at: "2026-12-23T09:00:00Z",
+  // Fresh pending item (<48h) regardless of when the suite runs.
+  created_at: new Date(Date.now() - 2 * HOUR_MS).toISOString(),
 };
 
 const approvedEquipment = {
