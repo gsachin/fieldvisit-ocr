@@ -8,9 +8,9 @@
 - **T3 implementation commit:** `6d9c28c` — `fix(commercial): editable company tax profile and seller GST state (T3)`
 - **Reference document commit:** added on `fix/t3` after the implementation commit.
 - **Completion plan:** `T3-completion-plan.md` — detailed plan for 100% T3 closure, verification, cleanup dependencies and operational handoff.
-- **Merge state:** merged into `manual-qa-fix` on 2026-12-27 as merge commit `0f07b70c4486451a61040e490edce4a950a041de` (tree identical to `integrate/t3` `da87f71`); local only, not pushed.
+- **Merge state:** merged into `manual-qa-fix` on 2026-12-27 as merge commit `0f07b70c4486451a61040e490edce4a950a041de` (tree identical to `integrate/t3` `da87f71`), followed on 2026-12-28 by the cleanup merges `9dbfa70` (CLEAN-01), `7151439` (CLEAN-02), `cdf9605` (CLEAN-03) and `e49731e` (E2E nav badge); local only, not pushed.
 - **Integrated verification branch:** `integrate/t3` (from `manual-qa-fix` `cbc15f0`; merges `fix/t3` in `e8a122f`, `fix/t1` in `031fe3e`; E2E spec `4636a45`). Verification evidence is in §7.
-- **T3 completion status:** **NOT CLOSED** — see §7 for what remains (person UAT with real values, separate cleanup gates).
+- **T3 completion status:** **NOT CLOSED** — all agent-verifiable gates are complete and green on `manual-qa-fix`; only person UAT with real finance values remains (see §7 and §8).
 
 Related task branches already completed before T3:
 
@@ -246,10 +246,10 @@ issue and exact error verified) were run.
 | T3-G02 Android build/tests + issue flows | CLOSED | Gradle build/tests pass; emulator flows verified (exact error, CGST+SGST, IGST); no Android source change needed |
 | T3-G03 Compose/Helm with T1 | CLOSED | Compose pass-through PASS; Helm `helm template` defaults/overrides PASS and `helm lint` passes (Helm v4.3.3) |
 | T3-G04 PostgreSQL migration | CLOSED | Disposable PostgreSQL 16 upgrade/downgrade/re-upgrade verified |
-| T3-G05 All-checks-green release gate | NOT CLOSED | CLEAN-01 (7 PII findings), CLEAN-02 (2 boundary violations), CLEAN-03 (2 dashboard test failures) remain unchanged and are outside T3 |
+| T3-G05 All-checks-green release gate | CLOSED | CLEAN-01/02/03 and the E2E nav-badge cleanup merged; final checks green on `manual-qa-fix` `e49731e` (§8) |
 | T3-G06 Merge | CLOSED | Merge commit `0f07b70` on `manual-qa-fix` contains T1 + T3 (`integrate/t3`); `fix/t2` (T2) remains a separate branch/commit outside T3 |
 | T3-G07 Operational setup / real UAT | NOT CLOSED | Runbooks + UAT checklist ready; a person with real finance values must configure the target environment and confirm the UAT checklist |
-| T3-G08 Status closure | IN PROGRESS | This section records the verification evidence and merge hash; final COMPLETE wording waits on person UAT and cleanup gates |
+| T3-G08 Status closure | IN PROGRESS | Agent-side evidence complete (§7–§8); final COMPLETE wording waits only on person UAT |
 
 ### Status
 
@@ -257,13 +257,63 @@ issue and exact error verified) were run.
 
 Remaining work split:
 
-- **Agent can do:** none pending for T3 code — merge `0f07b70` is recorded, Phase 2a checks were
-  rerun on the merged commit, and the merge hash is recorded in this document. The merge is
-  local only; push was not performed.
+- **Agent can do:** none — merge `0f07b70` and cleanup merges `9dbfa70`, `7151439`, `cdf9605`,
+  `e49731e` are recorded, and the final verification on `manual-qa-fix` `e49731e` is green (§8).
+  Merges are local only; push was not performed.
 - **Needs a person / environment:**
   - supply real company legal name, GSTIN, GST state and address for the target environment and
-    complete `T3-company-tax-profile-UAT-checklist.md`;
-  - run the separate cleanup workstreams CLEAN-01, CLEAN-02, CLEAN-03 for a fully green release
-    gate if required before release.
+    complete `T3-company-tax-profile-UAT-checklist.md`; confirm the result so the status can be
+    changed to COMPLETE/CLOSED.
 - **Out of scope:** BACKLOG-01 (optional tax-profile audit-history UI, pagination/search) — not
   required for T3 closure.
+
+## 8. Cleanup closure and final integrated verification (`manual-qa-fix`, 2026-12-28)
+
+### Cleanup workstreams merged
+
+| Workstream | Branch commit | Merge commit | Summary |
+|---|---|---|---|
+| CLEAN-01 | `e7a97e91a0fb2a22256e3218cf84f1667dcb8902` (`fix/cleanup-pii`) | `9dbfa70b952a35c74a16a64c9ed7ac7ea32bd64c` | Replaced the seven literal GSTIN-shaped audit test fixtures with runtime-assembled `SYNTHETIC_GSTIN` constants in `test_mw11_audit_history.py` and `test_mw14_audit_viewer_export.py`; scanner unchanged; affected tests 11 passed; full backend 638 passed / 3 skipped; PII scan passes with 0 findings |
+| CLEAN-02 | `e5b1136861ea8119c55cf013297bdc5260e1ccc1` (`fix/cleanup-dashboard-boundaries`) | `715143934afec35f823a23b0374b523ac17d6103` | Centres action test defines its mocked `ApiError` in `vi.hoisted` (no `@/infrastructure/api` import from `app/`); `LocationCreateForm` receives its server action as an `action` prop from the inventory locations page (same pattern as `LocationEditForm`/`ConfirmActionForm`); architecture boundary check PASS with 0 new violations (159 baseline exceptions unchanged) |
+| CLEAN-03 | `cb09e4a17f83717f98f1898f28c46205dc6c199c` (`fix/cleanup-dashboard-baseline-tests`) | `cdf96059dd652cfceecb72e5e1540ab62ac0689e` | `EquipmentReviewPage.test.ts` fixtures use `created_at` relative to now so the >48h staleness cue is deterministic; model admin update test uses a valid inactive+unpublished payload and adds a lock-in test for the inactive-publication rejection; full dashboard unit suite 114 files / 871 tests pass |
+| E2E nav badge | `4eac07b7981acf870605220708368cb0a0e08364` (`fix/cleanup-e2e-nav-badge`) | `e49731e54436df38d60b4c385fb49c6cf02e926b` | `qa-centres-shell.spec.ts` badge check accepts the notifications badge's structured `N unread notification(s)` accessible label in addition to the pending-count labels |
+
+No tests were deleted, skipped or weakened; no assertions were removed. The PII scanner, boundary
+rules and baseline exception counts were not modified.
+
+### Final verification on `manual-qa-fix` at `e49731e` (2026-12-28)
+
+The local Docker dev stack was rebuilt from `manual-qa-fix` (`anita-dev-backend-1`,
+`anita-dev-dashboard-1` healthy; Alembic revision `0048`), and the local dev
+`company_tax_profile` row was reset before the Playwright run (no GST env values set).
+
+| Check | Result | Command | Evidence |
+|---|---|---|---|
+| Backend full suite | PASS | `cd backend; .venv/Scripts/python -m pytest tests -q --tb=short` | `638 passed, 3 skipped, 9 warnings in 1059.93s`, exit 0 |
+| Dashboard typecheck | PASS | `cd dashboard; npm run typecheck` | exit 0 |
+| Dashboard lint | PASS | `cd dashboard; npm run lint` | exit 0 |
+| Dashboard unit tests | PASS | `cd dashboard; npm run test` | `Test Files 114 passed (114)`, `Tests 871 passed (871)` |
+| Dashboard production build | PASS | `cd dashboard; npm run build` | exit 0; Next.js build completed |
+| OpenAPI contract strict | PASS | `backend/.venv/Scripts/python scripts/check_openapi_contract.py --strict` | 144 paths, 175 operations, 231 schemas; 0 breaking/additive changes, 0 warnings |
+| API contract registry | PASS | `backend/.venv/Scripts/python scripts/check_api_contract_registry.py` | 12 services (12 frozen), 168 implemented, 3 platform, 4 legacy, 175 total |
+| Route authorization matrix | PASS | `backend/.venv/Scripts/python scripts/check_route_authorization_matrix.py` | 176 routes classified; no service-context auth bypass patterns |
+| Table ownership | PASS | `backend/.venv/Scripts/python scripts/check_table_ownership.py` | Table ownership check PASSED |
+| Contract parity | PASS | `backend/.venv/Scripts/python scripts/check_contract_parity.py` | Contract parity OK |
+| Generated service OpenAPI | PASS | `backend/.venv/Scripts/python scripts/generate_service_openapi.py --check` | 12 files current |
+| Doc counts | PASS | `backend/.venv/Scripts/python scripts/update_doc_counts.py --check` | documentation counts match the tree |
+| Architecture boundaries strict-modules | PASS | `backend/.venv/Scripts/python scripts/check_architecture_boundaries.py --strict-modules` | Backend 126 modules, 0 new violations, 25 baseline; Android 69 Kotlin files, 21 Gradle modules, 0 new violations; Dashboard 310 TypeScript files, 0 new violations, 159 baseline |
+| PII scan | PASS | `backend/.venv/Scripts/python scripts/check_pii.py --all` | 1632 candidate files, 0 findings |
+| Playwright full suite | PASS | `cd dashboard; npm run test:e2e` | `42 passed (3.5m)`, exit 0 — includes the T3 tax-profile spec and the nav-badge check with unread notifications present. A preceding full run hit a one-off timing failure in RM-062 keyboard-only centres journey; it passed standalone (3.9s) and the immediate full rerun was 42/42 |
+| Compose / Helm / Android | unchanged | previously verified in §7 | Cleanup commits touch tests and the location page only; Helm/compose and the Android tree are unchanged from the verified `integrate/t3` state |
+
+### Status
+
+**T3: NOT CLOSED.**
+
+- **Agent-side work:** complete — all T3 gaps except person UAT are closed and the final
+  verification on `manual-qa-fix` `e49731e` is green. Nothing further is pending from the agent.
+- **Person-only remaining step:** supply the real company legal name, GSTIN, GST state and
+  address in the target environment and complete
+  `T3-company-tax-profile-UAT-checklist.md`; after confirmation the status becomes
+  COMPLETE/CLOSED.
+- **Out of scope:** BACKLOG-01.

@@ -10,6 +10,7 @@
 - **Work order:** `anita-bugfix.md` — T3 and group G1
 - **Plan date:** 27 December 2026
 - **Goal:** close every open T3 item with reproducible evidence, integrate T1 + T3 without losing the “after T1” dependency, leave no required verification or operational setup unowned, and track pre-existing repository debt as separate cleanup workstreams so the final release gate can be fully green.
+- **Execution notes (2026-12-28):** agent-side verification, cleanup workstreams (CLEAN-01/02/03 and the E2E nav-badge cleanup) and the final green gate on `manual-qa-fix` are recorded in `T3-company-tax-profile-status.md` §7–§8. T3 remains NOT CLOSED pending person UAT with real finance values.
 
 This plan does not add or invent production GST data. Real GSTIN and state code values must be supplied by the business/finance owner in each environment. Test fixtures must be synthetic and must not be committed as literal PII-shaped values where the PII guardrail rejects them.
 
