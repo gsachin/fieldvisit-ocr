@@ -46,6 +46,8 @@ services:
       GEOCODER_PROVIDER: "null"
       AV_REQUIRED: "false"
       LOG_LEVEL: INFO
+      COMPANY_STATE_CODE: ${COMPANY_STATE_CODE:-}
+      COMPANY_GSTIN: ${COMPANY_GSTIN:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     command:

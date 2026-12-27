@@ -31,6 +31,15 @@ The backend entrypoint runs `python -m app.cli init-db` before uvicorn:
 - seeds roles and service types;
 - creates the `SEED_ADMIN_*` dashboard account if it does not exist.
 
+## Company GST settings
+
+Quotation issue needs the seller GST state. A person must set
+`COMPANY_STATE_CODE` (two-digit GST state code) or `COMPANY_GSTIN` in
+`deploy/local/.env` before the backend starts. Both are passed through with
+empty defaults, so the stack starts without them but quotation issue fails
+until they are set. Keep real values only in the local `.env`, never in
+tracked files.
+
 Logs:
 
 ```bash
