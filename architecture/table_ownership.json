@@ -147,6 +147,15 @@
       "notes": "Centre CRM ID master; status, merge and contract fields; one verified primary contact (R-03)."
     },
     {
+      "table": "company_tax_profile",
+      "service": "COM",
+      "steward": "Finance / Backend",
+      "classification": "Confidential",
+      "retention": "8 years",
+      "write_path": "COM",
+      "notes": "Single-row company GST identity and state for seller tax treatment; system-admin editable and audited."
+    },
+    {
       "table": "commercial_delivery_events",
       "service": "COM",
       "steward": "Finance / Backend",

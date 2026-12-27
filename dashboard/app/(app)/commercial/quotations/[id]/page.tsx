@@ -672,6 +672,12 @@ export default async function CommercialQuotationDetailPage({
       </Panel>
 
       <Panel title="GST split and totals">
+        {quotation.status === "draft" &&
+        quotation.place_of_supply_state_code === null ? (
+          <p className="banner" role="status">
+            GST not calculated — the company GST state has not been set yet.
+          </p>
+        ) : null}
         <dl className="kv two-col commercial-totals">
           <div>
             <dt>Subtotal</dt>

@@ -1,9 +1,11 @@
 """Import every model so SQLAlchemy metadata and Alembic autogenerate see them."""
 
 from app.db.models.commercial import (
+    COMPANY_TAX_PROFILE_ID,
     CommercialDeliveryEvent,
     CommercialOutboxEvent,
     CommercialRelease,
+    CompanyTaxProfile,
     PartsRelease,
     PurchaseOrder,
     PurchaseOrderLine,
@@ -101,6 +103,8 @@ __all__ = [
     "CommercialDeliveryEvent",
     "CommercialOutboxEvent",
     "CommercialRelease",
+    "CompanyTaxProfile",
+    "COMPANY_TAX_PROFILE_ID",
     "PartsRelease",
     "PurchaseOrder",
     "PurchaseOrderLine",

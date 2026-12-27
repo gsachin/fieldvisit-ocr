@@ -24,7 +24,7 @@ const ERROR_MESSAGES: Record<string, string> = {
     "The place of supply cannot be determined from the GSTIN or centre state.",
   HSN_REQUIRED: "Every taxable line needs an HSN/SAC before issuing.",
   COMMERCIAL_SELLER_NOT_CONFIGURED:
-    "The seller GST state is not configured for this environment.",
+    "The office has not set the company GST state. Ask your administrator.",
   PDF_NOT_READY: "The quotation PDF is not ready. Generate it first.",
   PDF_FAILED: "PDF generation failed. Check storage configuration and retry.",
   DELIVERY_PROVIDER_PENDING:

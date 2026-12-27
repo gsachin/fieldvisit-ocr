@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: 44de022b95d3540eab7bd87048f1f168bffb8a9402cdcbfe6d49fc15d14de602
+  x-anita-source-sha256: 33d9c5129428ac9b77991cd3176fb69d7b28f65cc5316608fb3899e1c932a4d4
 paths:
   /v1/address/resolve:
     post:
@@ -66,6 +66,45 @@ paths:
                 $ref: '#/components/schemas/AdminConfigOut'
           description: Successful Response
       summary: Get Admin Config
+      tags:
+      - masters
+  /v1/admin/tax-profile:
+    get:
+      description: Read the company tax profile (empty shape until first saved).
+      operationId: get_admin_tax_profile_v1_admin_tax_profile_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxProfileOut'
+          description: Successful Response
+      summary: Get Admin Tax Profile
+      tags:
+      - masters
+    put:
+      description: Save the single-row company tax profile and audit the change.
+      operationId: put_admin_tax_profile_v1_admin_tax_profile_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaxProfileUpdate'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxProfileOut'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Put Admin Tax Profile
       tags:
       - masters
   /v1/centres:
@@ -2430,6 +2469,84 @@ components:
       - status
       - received_at
       title: SubmissionSummaryOut
+      type: object
+    TaxProfileOut:
+      properties:
+        address:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Address
+        gstin:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Gstin
+        id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Id
+        legal_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Legal Name
+        state_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: State Code
+        updated_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Updated At
+        updated_by:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Updated By
+      title: TaxProfileOut
+      type: object
+    TaxProfileUpdate:
+      additionalProperties: false
+      description: 'Editable company tax profile (G1 / AND-05).
+
+
+        Field validation (GST state code, GSTIN format and GSTIN/state match)
+
+        happens in the commercial service so errors use the standard problem
+
+        field shape.'
+      properties:
+        address:
+          anyOf:
+          - maxLength: 500
+            type: string
+          - type: 'null'
+          title: Address
+        gstin:
+          anyOf:
+          - maxLength: 32
+            type: string
+          - type: 'null'
+          title: Gstin
+        legal_name:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Legal Name
+        state_code:
+          default: ''
+          maxLength: 8
+          title: State Code
+          type: string
+      title: TaxProfileUpdate
       type: object
     UpdateRequestCreate:
       additionalProperties: false

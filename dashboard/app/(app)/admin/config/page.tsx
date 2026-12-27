@@ -1,9 +1,14 @@
+import { CompanyTaxProfileForm } from "@/components/CompanyTaxProfileForm";
 import { ProjectionHealthPanel } from "@/components/ProjectionHealthPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import { SYSTEM_ADMIN_ROLES, requireRole } from "@/infrastructure/auth";
-import type { AdminConfig, AvailabilityList } from "@/domain/types";
+import type {
+  AdminConfig,
+  AvailabilityList,
+  CompanyTaxProfile,
+} from "@/domain/types";
 
 export const metadata = { title: "Admin config" };
 
@@ -19,6 +24,21 @@ export default async function ConfigPage() {
   } catch (err) {
     error =
       err instanceof Error ? err.message : "The configuration could not load.";
+  }
+
+  // G1 / AND-05: the company tax profile is the only runtime-editable config.
+  let taxProfile: CompanyTaxProfile | null = null;
+  let taxProfileError: string | null = null;
+  try {
+    taxProfile = await apiGet<CompanyTaxProfile>(
+      "/v1/admin/tax-profile",
+      session.phone,
+    );
+  } catch (err) {
+    taxProfileError =
+      err instanceof Error
+        ? err.message
+        : "The company tax profile could not load.";
   }
 
   // MW-15: read-only status metadata from availability; no automatic drift
@@ -54,10 +74,25 @@ export default async function ConfigPage() {
       ) : null}
 
       <div className="banner" role="status">
-        Read-only: mandatory fields and notification templates come from the
-        deployment environment and the reviewed template registry. Runtime
-        editing is not enabled in this release.
+        Mandatory fields and notification templates are read-only and come from
+        the deployment environment and the reviewed template registry. The
+        company tax profile below is editable by system administrators.
       </div>
+
+      <Panel title="Company tax profile">
+        <p className="field-hint">
+          Used to determine the seller GST state and seller identity on
+          quotations. When no profile is saved, the deployment environment is
+          used.
+        </p>
+        {taxProfileError ? (
+          <div className="banner banner-error" role="alert">
+            {taxProfileError}
+          </div>
+        ) : (
+          <CompanyTaxProfileForm profile={taxProfile} />
+        )}
+      </Panel>
 
       <ProjectionHealthPanel initial={projectionMeta} />
 
