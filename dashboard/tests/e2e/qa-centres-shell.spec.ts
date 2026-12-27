@@ -175,12 +175,16 @@ test.describe("Category E centres and shell authenticated verification", () => {
       );
       await expect(brand).toHaveAttribute("href", entry.home);
 
-      // Seed has zero pending requests; any badge that does render must carry
-      // an accessible name (the "N pending ..." label format is unit-tested).
+      // A badge may be a pending-work count or the unread-notifications count;
+      // any badge that does render must carry its matching accessible name
+      // format (the pending and unread label formats are unit-tested).
       const badgeCount = await page.locator(".nav-badge").count();
       for (let index = 0; index < badgeCount; index += 1) {
         const badge = page.locator(".nav-badge").nth(index);
-        await expect(badge).toHaveAttribute("aria-label", /\d+ pending /);
+        await expect(badge).toHaveAttribute(
+          "aria-label",
+          /^\d+ (?:pending (?:centre approvals|equipment reviews|inventory movements)|unread notifications?)$/,
+        );
       }
 
       const groups = page.locator("section.nav-group");
