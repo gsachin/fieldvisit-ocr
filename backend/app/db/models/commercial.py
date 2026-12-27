@@ -5,6 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    CHAR,
     CheckConstraint,
     Date,
     DateTime,
@@ -20,6 +21,33 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, JSONType, TimestampMixin, utcnow
+
+# Singleton row primary key for the company tax profile.
+COMPANY_TAX_PROFILE_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
+
+
+class CompanyTaxProfile(Base):
+    """Single-row company GST identity used for quotation tax and PDFs.
+
+    The profile overrides the environment-backed company tax settings. Only
+    one row is kept; the service always reads/updates the singleton key.
+    """
+
+    __tablename__ = "company_tax_profile"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=COMPANY_TAX_PROFILE_ID
+    )
+    legal_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    gstin: Mapped[str | None] = mapped_column(String(15), nullable=True)
+    state_code: Mapped[str] = mapped_column(CHAR(2), nullable=False)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
 
 
 class CommercialRelease(Base):

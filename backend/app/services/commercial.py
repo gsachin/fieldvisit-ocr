@@ -29,9 +29,11 @@ from app.db.models import (
     ApprovalRule,
     Attachment,
     Centre,
+    COMPANY_TAX_PROFILE_ID,
     CommercialDeliveryEvent,
     CommercialOutboxEvent,
     CommercialRelease,
+    CompanyTaxProfile,
     InventoryTransaction,
     Material,
     PartsRelease,
@@ -47,8 +49,10 @@ from app.db.models import (
 from app.db.models.enums import InventoryTxnStatus, InventoryTxnType, RoleCode
 from app.finance.amount_words import amount_in_words_paise
 from app.finance.gst import (
+    VALID_STATE_CODES,
     calculate_quotation_tax,
     gstin_state_code,
+    is_valid_gstin,
     is_valid_pan,
     line_amounts,
     mask_pan,
@@ -157,9 +161,162 @@ def _financial_year_start(moment: datetime) -> int:
     return moment.year if moment.month >= 4 else moment.year - 1
 
 
-def _seller_state_code(settings) -> str | None:
+def get_company_tax_profile(db: Session) -> CompanyTaxProfile | None:
+    return db.scalar(select(CompanyTaxProfile).limit(1))
+
+
+def _empty_tax_profile() -> dict[str, Any]:
+    return {
+        "id": None,
+        "legal_name": None,
+        "gstin": None,
+        "state_code": None,
+        "address": None,
+        "updated_by": None,
+        "updated_at": None,
+    }
+
+
+def serialize_company_tax_profile(row: CompanyTaxProfile | None) -> dict[str, Any]:
+    if row is None:
+        return _empty_tax_profile()
+    return {
+        "id": row.id,
+        "legal_name": row.legal_name,
+        "gstin": row.gstin,
+        "state_code": row.state_code,
+        "address": row.address,
+        "updated_by": row.updated_by,
+        "updated_at": row.updated_at,
+    }
+
+
+def _validate_tax_profile(payload: Any) -> dict[str, Any]:
+    errors: list[dict[str, str]] = []
+    state_code = (payload.state_code or "").strip()
+    if len(state_code) == 1 and state_code.isdigit():
+        state_code = state_code.zfill(2)
+    if not state_code:
+        errors.append({"field": "state_code", "message": "Choose the company GST state."})
+    elif state_code not in VALID_STATE_CODES:
+        errors.append({"field": "state_code", "message": "Choose a valid GST state code."})
+
+    legal_name = (payload.legal_name or "").strip() or None
+    if legal_name is not None and len(legal_name) > 200:
+        errors.append(
+            {"field": "legal_name", "message": "Legal name must be 200 characters or fewer."}
+        )
+
+    gstin = normalize_gstin(payload.gstin)
+    if gstin is not None and not is_valid_gstin(gstin):
+        errors.append({"field": "gstin", "message": "Enter a valid 15-character GSTIN."})
+    elif gstin is not None and state_code in VALID_STATE_CODES and gstin[:2] != state_code:
+        errors.append(
+            {
+                "field": "gstin",
+                "message": "GSTIN state code must match the selected GST state.",
+            }
+        )
+
+    address = (payload.address or "").strip() or None
+    if address is not None and len(address) > 500:
+        errors.append({"field": "address", "message": "Address must be 500 characters or fewer."})
+
+    if errors:
+        raise validation_error("Some tax profile fields are invalid.", fields=errors)
+
+    return {
+        "legal_name": legal_name,
+        "gstin": gstin,
+        "state_code": state_code,
+        "address": address,
+    }
+
+
+def upsert_company_tax_profile(
+    db: Session,
+    payload: Any,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> CompanyTaxProfile:
+    values = _validate_tax_profile(payload)
+    row = get_company_tax_profile(db)
+    before = serialize_company_tax_profile(row)
+    if row is None:
+        row = CompanyTaxProfile(id=COMPANY_TAX_PROFILE_ID, **values)
+        db.add(row)
+    else:
+        for field, value in values.items():
+            setattr(row, field, value)
+    row.updated_by = actor.id
+    row.updated_at = _now()
+    db.flush()
+    _recalculate_draft_quotations(db)
+    audit.record(
+        db,
+        entity="company_tax_profile",
+        entity_id=row.id,
+        action="company_tax_profile.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after=serialize_company_tax_profile(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def _recalculate_draft_quotations(db: Session) -> None:
+    """Recompute GST on existing drafts after the company GST state changes."""
+    seller_code = _seller_state_code(db, None)
+    if not seller_code:
+        return
+    drafts = db.scalars(select(Quotation).where(Quotation.status == "draft")).all()
+    for quotation in drafts:
+        centre = db.get(Centre, quotation.centre_id)
+        pos_code = gstin_state_code(quotation.customer_gstin) or _centre_state_code(centre)
+        if not pos_code or not quotation.lines:
+            continue
+        line_inputs = [
+            QuotationLineIn(
+                kind=line.kind,
+                material_id=line.material_id,
+                description=line.description,
+                hsn_sac=line.hsn_sac,
+                quantity=line.quantity,
+                unit=line.unit,
+                rate_paise=line.rate_paise,
+                discount_paise=line.discount_paise,
+                gst_rate_bp=line.gst_rate_bp,
+            )
+            for line in quotation.lines
+        ]
+        result = _try_calculate(
+            line_inputs,
+            seller_state_code=seller_code,
+            place_of_supply_state_code=pos_code,
+        )
+        if result is None:
+            continue
+        _apply_totals(quotation, line_inputs, result)
+        quotation.place_of_supply_state_code = pos_code
+        for line, computed in zip(quotation.lines, result["lines"]):
+            line.line_total_paise = computed["taxable_paise"]
+            line.tax_paise = computed["tax_paise"]
+    db.flush()
+
+
+def _seller_state_code(db: Session | None, settings) -> str | None:
+    if db is not None:
+        profile = get_company_tax_profile(db)
+        if profile is not None:
+            code = (profile.state_code or "").strip().zfill(2)
+            if code in VALID_STATE_CODES:
+                return code
     code = (getattr(settings, "company_state_code", None) or "").strip()
-    if code and code.zfill(2) in {f"{i:02d}" for i in range(1, 39)}:
+    if code and code.zfill(2) in VALID_STATE_CODES:
         return code.zfill(2)
     return gstin_state_code(getattr(settings, "company_gstin", None))
 
@@ -453,7 +610,7 @@ def create_quotation(
     customer_gstin = normalize_gstin(payload.customer_gstin) or (
         centre.gstin if centre else None
     )
-    seller_code = _seller_state_code(settings)
+    seller_code = _seller_state_code(db, settings)
     pos_code = gstin_state_code(customer_gstin) or _centre_state_code(centre)
     result = _try_calculate(
         payload.lines,
@@ -526,7 +683,7 @@ def update_quotation(
         quotation.terms = (payload.terms or "").strip() or None
     if payload.lines is not None:
         _validate_lines(db, payload.lines)
-        seller_code = _seller_state_code(settings)
+        seller_code = _seller_state_code(db, settings)
         pos_code = gstin_state_code(quotation.customer_gstin) or _centre_state_code(centre)
         result = _try_calculate(
             payload.lines,
@@ -1194,11 +1351,11 @@ def issue_quotation(
             allowed_actions=["amend_quotation"],
         )
     centre = db.get(Centre, quotation.centre_id)
-    seller_code = _seller_state_code(settings)
+    seller_code = _seller_state_code(db, settings)
     if seller_code is None:
         raise conflict(
             "COMMERCIAL_SELLER_NOT_CONFIGURED",
-            "The seller GST state is not configured for this environment.",
+            "The office has not set the company GST state. Ask your administrator.",
             allowed_actions=["contact_service_desk"],
         )
     gstin = quotation.customer_gstin
@@ -1448,7 +1605,7 @@ def amend_quotation(
             allowed_actions=["view_quotation"],
         )
     centre = db.get(Centre, source.centre_id)
-    seller_code = _seller_state_code(settings)
+    seller_code = _seller_state_code(db, settings)
     pos_code = source.place_of_supply_state_code or _centre_state_code(centre)
     line_inputs = [
         QuotationLineIn(
@@ -2265,13 +2422,28 @@ def _build_pdf_data(db: Session, quotation: Quotation, settings) -> dict[str, An
         )
         if tail:
             address_lines.append(tail)
-    seller_code = _seller_state_code(settings)
+    seller_code = _seller_state_code(db, settings)
+    profile = get_company_tax_profile(db)
+    seller_legal_name = (
+        (profile.legal_name if profile is not None else None)
+        or getattr(settings, "company_legal_name", "")
+        or "Anita Medical Systems"
+    )
+    seller_gstin = (
+        (profile.gstin if profile is not None else None)
+        or getattr(settings, "company_gstin", None)
+    )
+    seller_address = (
+        (profile.address if profile is not None else None)
+        or getattr(settings, "company_address", "")
+        or None
+    )
     pos_name = state_name_for_code(quotation.place_of_supply_state_code)
     return {
         "seller": {
-            "legal_name": getattr(settings, "company_legal_name", "") or "Anita Medical Systems",
-            "gstin": getattr(settings, "company_gstin", None),
-            "address": getattr(settings, "company_address", "") or None,
+            "legal_name": seller_legal_name,
+            "gstin": seller_gstin,
+            "address": seller_address,
             "state_code": seller_code,
         },
         "buyer": {
