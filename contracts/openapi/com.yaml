@@ -25,7 +25,7 @@ info:
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
   x-anita-planned-surface: []
-  x-anita-source-sha256: 52a9a9d4202afb23c0ae0a01cd08e743c2455eb6a948274717e60e4b170f9c06
+  x-anita-source-sha256: b56ee436afeddd6274166c0e1de9ed7fafc78bb1143577bd4b5f3c64202968c5
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:
@@ -2598,6 +2598,12 @@ components:
         status:
           title: Status
           type: string
+        stock_posted_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Stock Posted At
         ticket_id:
           format: uuid
           title: Ticket Id
@@ -3590,6 +3596,14 @@ components:
           minimum: 1.0
           title: Line No
           type: integer
+        part_serials:
+          anyOf:
+          - items:
+              type: string
+            maxItems: 1000
+            type: array
+          - type: 'null'
+          title: Part Serials
         quantity:
           anyOf:
           - exclusiveMinimum: 0.0

@@ -586,6 +586,8 @@ export interface MaterialTransaction {
   material_chargeable?: boolean;
   ticket_billing_mode?: string | null;
   release_required?: boolean;
+  // T15: consumption row whose stock was already deducted by the release issue.
+  stock_prepaid?: boolean;
   // MW-18: supplier receipt / GRN fields (received rows only).
   supplier_name?: string | null;
   grn_reference?: string | null;
@@ -1044,6 +1046,8 @@ export interface PartsRelease {
   reversal_reason: string | null;
   released_by: string;
   released_at: string;
+  // T15: set when the release posted its stock-out ledger movement.
+  stock_posted_at?: string | null;
 }
 
 export interface PartsReleaseList {

@@ -1268,7 +1268,7 @@
         "inventory_user",
         "system_admin"
       ],
-      "scope": "T14/Q6 (D7 \"inventory_user releases\"): parts release gate inventory_user or system_admin; accepted quotation plus approved purchase order or recorded exception; net quoted quantity and on-hand checks."
+      "scope": "T14/Q6 (D7 \"inventory_user releases\"): parts release gate inventory_user or system_admin; accepted quotation plus approved purchase order or recorded exception; quote-cap and new-condition availability checks under material locks; T15 posts one approved issued stock-out ledger row and balance update in the same transaction, idempotent by Idempotency-Key; blocked rows persist without stock movement."
     },
     {
       "method": "POST",
@@ -1279,7 +1279,7 @@
         "inventory_user",
         "system_admin"
       ],
-      "scope": "T14/Q6: release reversal gate inventory_user or system_admin; reverses an approved release and restores the released quantity."
+      "scope": "T14/Q6: release reversal gate inventory_user or system_admin; reverses an approved release; T15 refuses while linked movements are pending (RELEASE_HAS_PENDING_MOVEMENTS), restores unconsumed/unreturned issued stock once via issue_reversed, keeps consumed quantity against the quotation cap, and leaves legacy pre-T15 releases without stock restore; idempotent by Idempotency-Key."
     },
     {
       "method": "GET",

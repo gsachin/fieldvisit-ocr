@@ -386,6 +386,12 @@ class PartsRelease(TimestampMixin, Base):
     released_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
+    # T15: set in the same transaction as the ``issued`` ledger movement that
+    # deducts stock once for this release. NULL marks pre-T15 (legacy) releases
+    # and blocked/reversal rows, which keep the old consumption-at-approval path.
+    stock_posted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class CommercialOutboxEvent(Base):

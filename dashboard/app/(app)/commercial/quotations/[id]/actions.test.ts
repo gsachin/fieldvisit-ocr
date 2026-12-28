@@ -42,6 +42,7 @@ vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/infrastructure/auth", () => ({
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
+  PARTS_RELEASE_ROLES: ["inventory_user", "system_admin"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
   requireRole: (...args: unknown[]) => mocks.requireRole(...args),
 }));

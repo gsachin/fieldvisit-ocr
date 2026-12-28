@@ -91,8 +91,8 @@ function ReverseReleaseForm({
         {pending ? "Reversing…" : "Reverse release"}
       </button>
       <p className="field-hint">
-        Creates a compensating reversed record; it does not edit inventory
-        stock movements.
+        Creates a compensating reversed record and restores unconsumed issued
+        stock. Decide pending material movements first.
       </p>
     </div>
   );
@@ -180,7 +180,8 @@ export function ReleasePanel({
     <div className="release-panel">
       {!canRelease ? (
         <p className="field-hint">
-          Parts release and reversal require a ticket-approver role.
+          Parts release and reversal require an inventory user or system-admin
+          role.
         </p>
       ) : null}
       {canRelease && quotationStatus !== "accepted" ? (
@@ -295,7 +296,7 @@ export function ReleasePanel({
         </div>
       ) : null}
 
-      {releases.length > 0 ? (
+      {canRelease && releases.length > 0 ? (
         <div className="release-reverse-list">
           <h3 className="approval-chain-title">Reverse an approved release</h3>
           {releases.map((release) => (

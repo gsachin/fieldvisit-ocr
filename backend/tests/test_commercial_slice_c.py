@@ -444,12 +444,43 @@ def test_release_blocked_record_reversal_and_txn_linkage(
     assert released.status_code == 201, released.text
     release_id = released.json()["items"][0]["id"]
 
+    # T15: release 2 deducted stock (10 -> 8) in the release transaction.
+    availability = client.get(
+        "/v1/inventory/availability",
+        params={"material_id": material["id"]},
+        headers=_admin_headers(headers),
+    )
+    assert availability.status_code == 200, availability.text
+    assert availability.json()["items"][0]["on_hand"] == 8
+
     txn = add_material(
         client, mobile_headers, ticket["id"], material["id"], quantity=1,
         key="rel-c-txn",
     )
     assert txn.status_code == 201, txn.text
     assert txn.json()["parts_release_id"] == release_id
+    assert txn.json()["stock_prepaid"] is True
+
+    # A proposed consumption blocks reversal and moves no stock.
+    blocked_reverse = client.post(
+        f"/v1/releases/{release_id}/reverse",
+        json={"reason": "Customer cancelled the part."},
+        headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-reverse-blocked"},
+    )
+    assert blocked_reverse.status_code == 409, blocked_reverse.text
+    assert blocked_reverse.json()["code"] == "RELEASE_HAS_PENDING_MOVEMENTS"
+
+    # Withdraw the proposal, then reversal restores the unconsumed quantity 2.
+    rejected = client.post(
+        f"/v1/inventory/transactions/{txn.json()['id']}/decision",
+        json={
+            "decision": "reject",
+            "comment": "Engineer withdrew the usage entry.",
+            "reviewer_phone": ADMIN_PHONE,
+        },
+        headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-txn-reject"},
+    )
+    assert rejected.status_code == 200, rejected.text
 
     reversed_resp = client.post(
         f"/v1/releases/{release_id}/reverse",
@@ -459,6 +490,14 @@ def test_release_blocked_record_reversal_and_txn_linkage(
     assert reversed_resp.status_code == 200, reversed_resp.text
     assert reversed_resp.json()["status"] == "reversed"
     assert reversed_resp.json()["reversal_of_id"] == release_id
+    assert reversed_resp.json()["stock_posted_at"] is None
+    availability = client.get(
+        "/v1/inventory/availability",
+        params={"material_id": material["id"]},
+        headers=_admin_headers(headers),
+    )
+    assert availability.status_code == 200, availability.text
+    assert availability.json()["items"][0]["on_hand"] == 10
 
     # Net released quantity is back to zero: the guard blocks again.
     blocked_again = add_material(
@@ -476,7 +515,7 @@ def test_release_blocked_record_reversal_and_txn_linkage(
     assert reversed_again.status_code == 409, reversed_again.text
     assert reversed_again.json()["code"] == "RELEASE_ALREADY_REVERSED"
 
-    # The reversed quantity can be re-released.
+    # The reversed quantity can be re-released and deducts stock once again.
     rereleased = client.post(
         "/v1/releases",
         json={
@@ -487,6 +526,13 @@ def test_release_blocked_record_reversal_and_txn_linkage(
         headers={**_admin_headers(headers), "Idempotency-Key": "rel-c-rerelease"},
     )
     assert rereleased.status_code == 201, rereleased.text
+    availability = client.get(
+        "/v1/inventory/availability",
+        params={"material_id": material["id"]},
+        headers=_admin_headers(headers),
+    )
+    assert availability.status_code == 200, availability.text
+    assert availability.json()["items"][0]["on_hand"] == 8
 
 
 def test_commercial_outbox_recorded_and_gated_dispatch(

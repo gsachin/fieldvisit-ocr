@@ -81,10 +81,12 @@ export function signedTransactionQuantity(
     case "used":
     case "damaged":
     case "replaced":
+    case "issued":
       return -Math.abs(quantity);
     case "returned":
     case "opening":
     case "received":
+    case "issue_reversed":
       return Math.abs(quantity);
     default:
       // adjustment rows already store their signed quantity.
@@ -104,6 +106,8 @@ export function movementTypeLabel(
   if (transactionType === "received") return "Supplier receipt";
   if (transactionType === "transfer_out") return "Transfer out";
   if (transactionType === "transfer_in") return "Transfer in";
+  if (transactionType === "issued") return "Parts issue";
+  if (transactionType === "issue_reversed") return "Issue reversal";
   if (transactionType === "returned") return "Field return";
   return statusLabel(transactionType);
 }
@@ -112,7 +116,12 @@ export function movementTypeLabel(
 
 /** Movements posted immediately without an approval decision. */
 export function isDirectPostMovement(transactionType: string): boolean {
-  return transactionType === "received" || transactionType === "opening";
+  return (
+    transactionType === "received" ||
+    transactionType === "opening" ||
+    transactionType === "issued" ||
+    transactionType === "issue_reversed"
+  );
 }
 
 /** Direct-posted approved rows read "Posted"; other rows keep statusLabel. */

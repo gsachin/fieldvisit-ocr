@@ -32,6 +32,7 @@ vi.mock("@/infrastructure/auth", () => ({
   APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
   COMMERCIAL_ROLES: ["reporting_manager", "system_admin", "accounts"],
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
+  PARTS_RELEASE_ROLES: ["inventory_user", "system_admin"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
   hasRole: (session: { roles: string[] }, allowed: string[]) =>
     session.roles.some((role) => allowed.includes(role)),
@@ -277,6 +278,7 @@ async function renderPage(
 
 describe("CommercialQuotationDetailPage G12", () => {
   it("shows lines, GST split, totals, PDF, PO, approvals, deliveries and releases", async () => {
+    mocks.session.roles = ["system_admin"];
     await renderPage();
     expect(mocks.apiGet).toHaveBeenCalledWith(
       "/v1/quotations/quote-1",
@@ -349,6 +351,15 @@ describe("CommercialQuotationDetailPage G12", () => {
     expect(
       container.querySelector('a[href="/centres/centre-1"]')?.textContent,
     ).toBe("Shree Diagnostics");
+  });
+
+  it("shows the parts-release role hint and hides release forms for reporting managers", async () => {
+    await renderPage();
+    expect(container.textContent).toContain(
+      "Parts release and reversal require an inventory user or system-admin role.",
+    );
+    expect(container.textContent).not.toContain("Record parts release");
+    expect(container.textContent).not.toContain("Reverse release");
   });
 
   it("hides ticket link and mutation workspace for master_data_admin reviewers", async () => {

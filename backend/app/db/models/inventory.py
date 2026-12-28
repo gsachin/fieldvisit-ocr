@@ -357,6 +357,35 @@ class InventoryTransaction(TimestampMixin, Base):
                 "AND status <> 'rejected'"
             ),
         ),
+        # T15: one non-serialised issue deduction per parts release, and one
+        # serialised issue row per (release, serial).
+        Index(
+            "ux_inventory_issued_release_nonserial",
+            "parts_release_id",
+            unique=True,
+            sqlite_where=text(
+                "transaction_type = 'issued' AND parts_release_id IS NOT NULL "
+                "AND part_serial IS NULL"
+            ),
+            postgresql_where=text(
+                "transaction_type = 'issued' AND parts_release_id IS NOT NULL "
+                "AND part_serial IS NULL"
+            ),
+        ),
+        Index(
+            "ux_inventory_issued_release_serial",
+            "parts_release_id",
+            "part_serial",
+            unique=True,
+            sqlite_where=text(
+                "transaction_type = 'issued' AND parts_release_id IS NOT NULL "
+                "AND part_serial IS NOT NULL"
+            ),
+            postgresql_where=text(
+                "transaction_type = 'issued' AND parts_release_id IS NOT NULL "
+                "AND part_serial IS NOT NULL"
+            ),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -425,6 +454,12 @@ class InventoryTransaction(TimestampMixin, Base):
         Boolean, default=False, server_default="0", nullable=False
     )
     no_approver_available: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0", nullable=False
+    )
+    # T15: true on used/replaced consumption rows whose stock was already
+    # deducted by the linked release's ``issued`` movement. The raw quantity
+    # still counts against the release; stock maths treats the row as zero.
+    stock_prepaid: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="0", nullable=False
     )
     # R-04: the FK is authoritative; the legacy string is a fallback only.

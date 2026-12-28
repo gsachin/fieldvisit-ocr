@@ -14,6 +14,7 @@ import {
   ACCOUNTS_ROLES,
   COMMERCIAL_ROLES,
   INVENTORY_ROLES,
+  PARTS_RELEASE_ROLES,
   TICKET_APPROVER_ROLES,
   hasRole,
   requireRole,
@@ -255,6 +256,7 @@ export default async function CommercialQuotationDetailPage({
   const canOpenTicket = hasRole(session, TICKET_APPROVER_ROLES);
   const canManage = canOpenTicket;
   const canVerifyStock = hasRole(session, INVENTORY_ROLES);
+  const canRelease = hasRole(session, PARTS_RELEASE_ROLES);
   const canDecideAsAccounts = hasRole(session, ACCOUNTS_ROLES);
 
   let quotation: Quotation | null = null;
@@ -1346,7 +1348,7 @@ export default async function CommercialQuotationDetailPage({
             approvedPoId={approvedPo?.id ?? null}
             approvedPoNumber={approvedPo?.po_number ?? null}
             releases={reversibleReleases}
-            canRelease={canManage}
+            canRelease={canRelease}
           />
         ) : null}
       </Panel>
