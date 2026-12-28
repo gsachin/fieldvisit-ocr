@@ -73,6 +73,9 @@ interface FieldApi {
         @Query("requester_phone") requesterPhone: String?,
     ): ChangeRequestList
 
+    @GET("v1/change-requests/{id}")
+    suspend fun changeRequest(@Path("id") requestId: String): ProposalOut
+
     @GET("v1/centres")
     suspend fun centres(
         @Query("q") query: String?,

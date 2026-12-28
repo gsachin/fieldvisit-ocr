@@ -137,6 +137,9 @@ class FieldRepository(
         return api.myRequests(limit = 50, requesterPhone = phone).items
     }
 
+    suspend fun myRequest(requestId: String): ProposalOut =
+        api.changeRequest(requestId)
+
     suspend fun searchCentres(query: String): List<CentreOut> =
         api.centres(query = query.trim().ifBlank { null }).items
 

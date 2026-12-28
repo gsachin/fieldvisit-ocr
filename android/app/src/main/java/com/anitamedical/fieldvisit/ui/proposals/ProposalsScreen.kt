@@ -1,5 +1,6 @@
 package com.anitamedical.fieldvisit.ui.proposals
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,18 +29,13 @@ import com.anitamedical.fieldvisit.ui.components.AnitaCard
 import com.anitamedical.fieldvisit.ui.components.AnitaTopBar
 import com.anitamedical.fieldvisit.ui.components.EmptyState
 import com.anitamedical.fieldvisit.ui.components.StatusPill
-import com.anitamedical.fieldvisit.ui.components.Tone
 import com.anitamedical.fieldvisit.ui.components.WarningBanner
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun ProposalsScreen(
     onBack: () -> Unit,
     onNewCapture: () -> Unit,
+    onOpenProposal: (String) -> Unit,
     viewModel: ProposalsViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -119,7 +115,7 @@ fun ProposalsScreen(
                         }
                     }
                     items(state.items, key = { it.id }) { proposal ->
-                        ProposalCard(proposal)
+                        ProposalCard(proposal, onClick = { onOpenProposal(proposal.id) })
                     }
                 }
             }
@@ -128,21 +124,21 @@ fun ProposalsScreen(
 }
 
 @Composable
-private fun ProposalCard(proposal: ProposalOut) {
-    AnitaCard {
+private fun ProposalCard(proposal: ProposalOut, onClick: () -> Unit) {
+    AnitaCard(modifier = Modifier.clickable { onClick() }) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (proposal.kind == "create") "New centre" else "Update",
+                text = proposalKindLabel(proposal.kind),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             StatusPill(
-                proposal.status.replaceFirstChar { it.uppercase() },
-                toneFor(proposal.status),
+                proposalStatusLabel(proposal.status),
+                proposalTone(proposal.status),
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -164,23 +160,4 @@ private fun ProposalCard(proposal: ProposalOut) {
             )
         }
     }
-}
-
-private fun toneFor(status: String): Tone = when (status) {
-    "approved" -> Tone.Success
-    "rejected" -> Tone.Danger
-    "returned" -> Tone.Neutral
-    else -> Tone.Warning
-}
-
-private fun formatDate(value: String): String {
-    if (value.isBlank()) return ""
-    val instant = runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
-        ?: runCatching {
-            LocalDateTime.parse(value).toInstant(ZoneOffset.UTC)
-        }.getOrNull()
-        ?: return value
-    return instant
-        .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a"))
 }

@@ -37,6 +37,7 @@ import com.anitamedical.fieldvisit.ui.equipment.EquipmentDraftViewModel
 import com.anitamedical.fieldvisit.ui.home.FieldHomeScreen
 import com.anitamedical.fieldvisit.ui.inventory.MaterialScreen
 import com.anitamedical.fieldvisit.ui.inventory.MaterialViewModel
+import com.anitamedical.fieldvisit.ui.proposals.ProposalDetailScreen
 import com.anitamedical.fieldvisit.ui.proposals.ProposalsScreen
 import com.anitamedical.fieldvisit.ui.report.ServiceReportScreen
 import com.anitamedical.fieldvisit.ui.report.ServiceReportViewModel
@@ -186,6 +187,16 @@ private fun FieldNavHost(
             ProposalsScreen(
                 onBack = { navController.popBackStack() },
                 onNewCapture = { navController.navigate("capture") },
+                onOpenProposal = { proposalId ->
+                    navController.navigate("proposal/$proposalId")
+                },
+            )
+        }
+        composable("proposal/{proposalId}") { backStackEntry ->
+            val proposalId = backStackEntry.arguments?.getString("proposalId").orEmpty()
+            ProposalDetailScreen(
+                requestId = proposalId,
+                onBack = { navController.popBackStack() },
             )
         }
         composable("service-centres") {

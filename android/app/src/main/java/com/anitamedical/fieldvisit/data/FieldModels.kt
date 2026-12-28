@@ -54,6 +54,8 @@ data class CentreAddress(
     val pin: String? = null,
     @SerialName("post_office") val postOffice: String? = null,
     @SerialName("post_office_name") val postOfficeName: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )
 
 @Serializable
@@ -208,6 +210,11 @@ data class ProposalCentreValues(
     val services: List<String> = emptyList(),
     @SerialName("working_hours") val workingHours: String? = null,
     @SerialName("centre_code") val centreCode: String? = null,
+    val gstin: String? = null,
+    @SerialName("pan_masked") val panMasked: String? = null,
+    @SerialName("pan_present") val panPresent: Boolean = false,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )
 
 @Serializable
@@ -216,6 +223,45 @@ data class ProposalValues(
     val address: CentreAddress? = null,
     val changes: ProposalCentreValues? = null,
     val location: ProposalLocation? = null,
+    @SerialName("centre_version") val centreVersion: Int? = null,
+)
+
+@Serializable
+data class ProposalReadinessCheck(
+    val key: String = "",
+    val label: String = "",
+    val status: String = "",
+    val detail: String? = null,
+)
+
+@Serializable
+data class ProposalReadinessDuplicate(
+    @SerialName("centre_id") val centreId: String = "",
+    @SerialName("centre_name") val centreName: String = "",
+    @SerialName("centre_code") val centreCode: String? = null,
+    val score: Double? = null,
+    val reasons: List<String> = emptyList(),
+)
+
+@Serializable
+data class ProposalReadiness(
+    val ready: Boolean = false,
+    val blockers: List<String> = emptyList(),
+    val checks: List<ProposalReadinessCheck> = emptyList(),
+    val duplicates: List<ProposalReadinessDuplicate> = emptyList(),
+    @SerialName("duplicate_candidate_id") val duplicateCandidateId: String? = null,
+    @SerialName("current_centre_version") val currentCentreVersion: Int? = null,
+    @SerialName("expected_centre_version") val expectedCentreVersion: Int? = null,
+)
+
+@Serializable
+data class ProposalSubmissionSummary(
+    val id: String = "",
+    @SerialName("message_id") val messageId: String = "",
+    val kind: String = "",
+    val status: String = "",
+    @SerialName("received_at") val receivedAt: String = "",
+    @SerialName("attachment_count") val attachmentCount: Int = 0,
 )
 
 @Serializable
@@ -227,11 +273,26 @@ data class ProposalOut(
     @SerialName("previous_values") val previousValues: ProposalValues? = null,
     @SerialName("proposed_values") val proposedValues: ProposalValues? = null,
     val reason: String? = null,
+    @SerialName("requester_user_id") val requesterUserId: String? = null,
     @SerialName("requester_name") val requesterName: String? = null,
     @SerialName("requester_phone") val requesterPhone: String? = null,
+    @SerialName("submission_id") val submissionId: String? = null,
+    @SerialName("reviewer_user_id") val reviewerUserId: String? = null,
+    @SerialName("reviewer_name") val reviewerName: String? = null,
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("decision_comment") val decisionComment: String? = null,
     @SerialName("decided_at") val decidedAt: String? = null,
+    @SerialName("duplicate_candidate_id") val duplicateCandidateId: String? = null,
+    @SerialName("duplicate_of_centre_id") val duplicateOfCentreId: String? = null,
+    val readiness: ProposalReadiness? = null,
+    @SerialName("age_hours") val ageHours: Double? = null,
+    @SerialName("evidence_count") val evidenceCount: Int = 0,
+    @SerialName("submission_summary") val submissionSummary: ProposalSubmissionSummary? = null,
+    @SerialName("supersedes_request_id") val supersedesRequestId: String? = null,
+    @SerialName("superseded_by_request_id") val supersededByRequestId: String? = null,
+    @SerialName("queue_position") val queuePosition: Int? = null,
+    @SerialName("queue_total") val queueTotal: Int? = null,
+    @SerialName("next_pending_request_id") val nextPendingRequestId: String? = null,
 ) {
     fun centreName(): String =
         proposedValues?.centre?.centreName
