@@ -5,7 +5,7 @@
 - **Task:** T12 — Sortable grids and uppercase headers (WEB-02)
 - **Work order:** `anita-bugfix.md` — "### T12. Sortable grids and uppercase headers (WEB-02)"
 - **Implementation commit:** `e32bd45` — `feat(centres): add sortable DataTable headers and centre sorts (T12, WEB-02)` (branch `fix/t12`, parent `7b98728` = `manual-qa-fix` head)
-- **Integration branch:** `integrate/T12` = `4ae1c50` (`e32bd45` T12 implementation + `4ae1c50` documentation commit; fast-forward relationship to `manual-qa-fix`, no merge commit needed; T1 `0997d78` already contained in `manual-qa-fix` via `0f07b70`)
+- **Integration branch:** `integrate/T12` — T12 implementation `e32bd45` plus documentation commits on top (exact hashes recorded in the closure report and `git log integrate/T12`); fast-forward relationship to `manual-qa-fix`, no merge commit needed; T1 `0997d78` already contained in `manual-qa-fix` via `0f07b70`
 - **Verification branch/worktree:** `Temp/opencode/fieldvisit-ocr-t12` (git worktree; the main checkout was left untouched on `fix/t13` with its uncommitted T13 work)
 - **Completion plan:** none exists for T12 (the T3 plan/status documents are T3-specific and were not reused)
 - **Merge state:** NOT merged into `manual-qa-fix` — waiting for "APPROVE MERGE"
