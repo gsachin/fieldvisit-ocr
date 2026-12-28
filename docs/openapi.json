@@ -2600,6 +2600,11 @@
             ],
             "title": "Centre Name"
           },
+          "contingency_paise": {
+            "default": 0,
+            "title": "Contingency Paise",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -10243,6 +10248,13 @@
       "QuotationCreate": {
         "additionalProperties": false,
         "properties": {
+          "contingency_paise": {
+            "default": 0,
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Contingency Paise",
+            "type": "integer"
+          },
           "customer_gstin": {
             "anyOf": [
               {
@@ -10525,6 +10537,11 @@
             "title": "Cgst Paise",
             "type": "integer"
           },
+          "contingency_paise": {
+            "default": 0,
+            "title": "Contingency Paise",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -10741,6 +10758,16 @@
             "title": "Status",
             "type": "string"
           },
+          "stock_verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotationStockVerification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "subtotal_paise": {
             "title": "Subtotal Paise",
             "type": "integer"
@@ -10901,9 +10928,39 @@
         "additionalProperties": false,
         "properties": {
           "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "QuotationStatusRequest",
+        "type": "object"
+      },
+      "QuotationStockVerification": {
+        "properties": {
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/QuotationStockVerificationLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "material_line_count": {
+            "default": 0,
+            "title": "Material Line Count",
+            "type": "integer"
+          },
+          "reason": {
             "anyOf": [
               {
-                "maxLength": 500,
                 "type": "string"
               },
               {
@@ -10911,14 +10968,104 @@
               }
             ],
             "title": "Reason"
+          },
+          "verified_at": {
+            "format": "date-time",
+            "title": "Verified At",
+            "type": "string"
+          },
+          "verified_by": {
+            "format": "uuid",
+            "title": "Verified By",
+            "type": "string"
+          },
+          "verified_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By Name"
           }
         },
-        "title": "QuotationStatusRequest",
+        "required": [
+          "decision",
+          "verified_by",
+          "verified_at"
+        ],
+        "title": "QuotationStockVerification",
+        "type": "object"
+      },
+      "QuotationStockVerificationLine": {
+        "description": "T14/D3: point-in-time per-line stock snapshot (no reservation).",
+        "properties": {
+          "available_quantity": {
+            "title": "Available Quantity",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "line_no": {
+            "title": "Line No",
+            "type": "integer"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "material_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "requested_quantity": {
+            "title": "Requested Quantity",
+            "type": "string"
+          },
+          "shortage_quantity": {
+            "title": "Shortage Quantity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_no",
+          "description",
+          "location",
+          "requested_quantity",
+          "available_quantity",
+          "shortage_quantity"
+        ],
+        "title": "QuotationStockVerificationLine",
         "type": "object"
       },
       "QuotationUpdate": {
         "additionalProperties": false,
         "properties": {
+          "contingency_paise": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contingency Paise"
+          },
           "customer_gstin": {
             "anyOf": [
               {
@@ -10973,6 +11120,36 @@
           }
         },
         "title": "QuotationUpdate",
+        "type": "object"
+      },
+      "QuotationVerifyStockRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "return"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "QuotationVerifyStockRequest",
         "type": "object"
       },
       "ReadinessCheckOut": {
@@ -24003,6 +24180,7 @@
     },
     "/v1/quotations/{quotation_id}/issue": {
       "post": {
+        "description": "T14/Q3: narrows to submit-for-approval only. The quotation enters the approval chain (draft -> pending_approval); there is no auto-issue. Formal issuance happens at send-for-acceptance after Accounts approval and inventory stock verification.",
         "operationId": "issue_quotation_v1_quotations__quotation_id__issue_post",
         "parameters": [
           {
@@ -24038,7 +24216,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Issue Quotation",
+        "summary": "Submit for approval",
         "tags": [
           "commercial"
         ]
@@ -24281,6 +24459,104 @@
           }
         },
         "summary": "Send Quotation",
+        "tags": [
+          "commercial"
+        ]
+      }
+    },
+    "/v1/quotations/{quotation_id}/send-for-acceptance": {
+      "post": {
+        "description": "T14/\u00a73 row 6: formal issuance of an inventory-verified quotation.\n\nAllocates the quotation number (first revision only; revisions inherit\nit), stamps issued_at, emits the outbox event and generates the PDF.",
+        "operationId": "send_quotation_for_acceptance_v1_quotations__quotation_id__send_for_acceptance_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quotation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quotation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Quotation For Acceptance",
+        "tags": [
+          "commercial"
+        ]
+      }
+    },
+    "/v1/quotations/{quotation_id}/verify-stock": {
+      "post": {
+        "description": "T14/D3 + \u00a76: point-in-time stock verification (approve or return).\n\nReads current approved on-hand for each material line and records the\nrequested/available/shortage snapshot. Verification never reserves,\nholds or writes inventory ledger rows (BR-14). Role-gated only: stock\nverification is a global inventory authority, not a ticket-scope action.",
+        "operationId": "verify_quotation_stock_v1_quotations__quotation_id__verify_stock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quotation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quotation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotationVerifyStockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Quotation Stock",
         "tags": [
           "commercial"
         ]
@@ -27302,7 +27578,8 @@
       "master_data_admin",
       "inventory_user",
       "website_admin",
-      "system_admin"
+      "system_admin",
+      "accounts"
     ],
     "target": "OIDC authorization code + PKCE for dashboard, JWT bearer for Android, OAuth2 client credentials/mTLS for services; scopes are defined in ADR-015."
   }

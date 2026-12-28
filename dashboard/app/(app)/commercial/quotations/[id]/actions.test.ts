@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => {
     MockApiError,
     apiPost: vi.fn(),
     apiPatch: vi.fn(),
+    requireRole: vi.fn(),
     redirect: vi.fn(),
     revalidatePath: vi.fn(),
   };
@@ -40,13 +41,9 @@ const mocks = vi.hoisted(() => {
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/infrastructure/auth", () => ({
+  INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
-  requireRole: async () => ({
-    userId: "user-1",
-    name: "Manager",
-    phone: "+919700000001",
-    roles: ["reporting_manager"],
-  }),
+  requireRole: (...args: unknown[]) => mocks.requireRole(...args),
 }));
 vi.mock("@/infrastructure/api", () => ({
   ApiError: mocks.MockApiError,
@@ -58,13 +55,17 @@ import {
   acceptQuotationAction,
   amendQuotationAction,
   approvePurchaseOrderAction,
+  createQuotationAction,
   createReleaseAction,
   generateQuotationPdfAction,
   issueQuotationAction,
   rejectQuotationAction,
   reverseReleaseAction,
   savePurchaseOrderAction,
+  sendForAcceptanceAction,
   sendQuotationAction,
+  updateQuotationAction,
+  verifyStockAction,
 } from "@/app/(app)/commercial/quotations/[id]/actions";
 import { INITIAL_COMMERCIAL_ACTION_STATE } from "@/lib/commercial-actions";
 
@@ -79,15 +80,21 @@ function form(entries: Record<string, string>): FormData {
 describe("G12 quotation workspace actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.requireRole.mockResolvedValue({
+      userId: "user-1",
+      name: "Manager",
+      phone: "+919700000001",
+      roles: ["reporting_manager"],
+    });
     mocks.redirect.mockImplementation(() => {
       throw new Error("NEXT_REDIRECT");
     });
   });
 
-  it("issues, accepts and sends with idempotency keys and redirect context", async () => {
+  it("submits, accepts and sends with idempotency keys and redirect context", async () => {
     mocks.apiPost.mockResolvedValue({});
     for (const [action, endpoint, done] of [
-      [issueQuotationAction, "/v1/quotations/quote-1/issue", "issued"],
+      [issueQuotationAction, "/v1/quotations/quote-1/issue", "submitted"],
       [acceptQuotationAction, "/v1/quotations/quote-1/accept", "accepted"],
       [sendQuotationAction, "/v1/quotations/quote-1/send", "sent"],
     ] as const) {
@@ -300,5 +307,234 @@ describe("G12 quotation workspace actions", () => {
     expect(mocks.redirect).toHaveBeenLastCalledWith(
       "/commercial/quotations/quote-1?done=reversed",
     );
+  });
+
+  it("creates and updates draft quotations with parsed lines and contingency in paise", async () => {
+    const lines = JSON.stringify([
+      {
+        kind: "part",
+        material_id: "11111111-1111-4111-8111-111111111111",
+        description: "CT filter",
+        hsn_sac: "8481",
+        quantity: 2,
+        unit: "pcs",
+        rate_paise: 10000,
+        discount_paise: 1000,
+        gst_rate_bp: 1800,
+      },
+      {
+        kind: "service",
+        description: "Installation",
+        hsn_sac: "9987",
+        quantity: 1,
+        unit: "job",
+        rate_paise: 5000,
+        discount_paise: 0,
+        gst_rate_bp: 1800,
+      },
+    ]);
+    const missingTicket = await createQuotationAction(
+      INITIAL_COMMERCIAL_ACTION_STATE,
+      form({ linesJson: lines }),
+    );
+    expect(missingTicket.error).toBe("Choose the ticket this quotation is for.");
+    expect(missingTicket.fieldErrors.ticketId).toBeDefined();
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+
+    const badContingency = await createQuotationAction(
+      INITIAL_COMMERCIAL_ACTION_STATE,
+      form({ ticketId: "ticket-1", linesJson: lines, contingency: "abc" }),
+    );
+    expect(badContingency.fieldErrors.contingency).toBeDefined();
+
+    const badLines = await createQuotationAction(
+      INITIAL_COMMERCIAL_ACTION_STATE,
+      form({
+        ticketId: "ticket-1",
+        contingency: "0",
+        linesJson: JSON.stringify([
+          {
+            kind: "part",
+            description: "CT filter",
+            quantity: 1,
+            rate_paise: 100,
+            discount_paise: 0,
+            gst_rate_bp: 1800,
+          },
+        ]),
+      }),
+    );
+    expect(badLines.fieldErrors.lines).toContain("material");
+
+    mocks.apiPost.mockResolvedValue({ id: "quote-9" });
+    await expect(
+      createQuotationAction(
+        INITIAL_COMMERCIAL_ACTION_STATE,
+        form({
+          ticketId: "ticket-1",
+          customerGstin: "27testgstinput",
+          validUntil: "2026-12-30",
+          terms: "Net 15",
+          contingency: "125.50",
+          linesJson: lines,
+        }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(mocks.requireRole).toHaveBeenCalledWith([
+      "reporting_manager",
+      "system_admin",
+    ]);
+    expect(mocks.apiPost).toHaveBeenCalledWith(
+      "/v1/quotations",
+      expect.objectContaining({
+        ticket_id: "ticket-1",
+        contingency_paise: 12550,
+        customer_gstin: "27TESTGSTINPUT",
+        valid_until: "2026-12-30",
+        terms: "Net 15",
+        lines: [
+          expect.objectContaining({
+            kind: "part",
+            material_id: "11111111-1111-4111-8111-111111111111",
+            rate_paise: 10000,
+          }),
+          expect.objectContaining({ kind: "service", service_id: null }),
+        ],
+      }),
+      "+919700000001",
+      "key-1",
+    );
+    expect(mocks.redirect).toHaveBeenLastCalledWith(
+      "/commercial/quotations/quote-9?done=created",
+    );
+
+    mocks.apiPatch.mockResolvedValue({});
+    await expect(
+      updateQuotationAction(
+        INITIAL_COMMERCIAL_ACTION_STATE,
+        form({ contingency: "10", linesJson: lines }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(mocks.apiPatch).toHaveBeenCalledWith(
+      "/v1/quotations/quote-1",
+      expect.objectContaining({
+        contingency_paise: 1000,
+        lines: expect.any(Array),
+      }),
+      "+919700000001",
+      "key-1",
+    );
+    const patchBody = mocks.apiPatch.mock.calls[0][1] as Record<string, unknown>;
+    expect(patchBody).not.toHaveProperty("ticket_id");
+    expect(mocks.redirect).toHaveBeenLastCalledWith(
+      "/commercial/quotations/quote-1?done=updated",
+    );
+  });
+
+  it("verifies stock with approve or return and a mandatory return reason", async () => {
+    const missingReason = await verifyStockAction(
+      INITIAL_COMMERCIAL_ACTION_STATE,
+      form({ decision: "return", reason: "  " }),
+    );
+    expect(missingReason.fieldErrors.reason).toBe(
+      "Add a reason for returning the quotation.",
+    );
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+
+    mocks.apiPost.mockResolvedValue({});
+    await expect(
+      verifyStockAction(
+        INITIAL_COMMERCIAL_ACTION_STATE,
+        form({ decision: "approve" }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(mocks.requireRole).toHaveBeenCalledWith([
+      "inventory_user",
+      "master_data_admin",
+      "system_admin",
+    ]);
+    expect(mocks.apiPost).toHaveBeenCalledWith(
+      "/v1/quotations/quote-1/verify-stock",
+      { decision: "approve", reason: null },
+      "+919700000001",
+      "key-1",
+    );
+    expect(mocks.redirect).toHaveBeenLastCalledWith(
+      "/commercial/quotations/quote-1?done=stock-verified",
+    );
+
+    await expect(
+      verifyStockAction(
+        INITIAL_COMMERCIAL_ACTION_STATE,
+        form({ decision: "return", reason: "Out of stock" }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(mocks.apiPost).toHaveBeenLastCalledWith(
+      "/v1/quotations/quote-1/verify-stock",
+      { decision: "return", reason: "Out of stock" },
+      "+919700000001",
+      "key-1",
+    );
+    expect(mocks.redirect).toHaveBeenLastCalledWith(
+      "/commercial/quotations/quote-1?done=stock-returned",
+    );
+  });
+
+  it("sends inventory-verified quotations for acceptance as the preparer", async () => {
+    mocks.apiPost.mockResolvedValue({});
+    await expect(
+      sendForAcceptanceAction(INITIAL_COMMERCIAL_ACTION_STATE, form({})),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(mocks.requireRole).toHaveBeenCalledWith([
+      "reporting_manager",
+      "system_admin",
+    ]);
+    expect(mocks.apiPost).toHaveBeenCalledWith(
+      "/v1/quotations/quote-1/send-for-acceptance",
+      {},
+      "+919700000001",
+      "key-1",
+    );
+    expect(mocks.redirect).toHaveBeenLastCalledWith(
+      "/commercial/quotations/quote-1?done=issued",
+    );
+  });
+
+  it("refuses every new action before calling the API when requireRole redirects", async () => {
+    mocks.requireRole.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    const lines = JSON.stringify([
+      {
+        kind: "service",
+        description: "Installation",
+        quantity: 1,
+        rate_paise: 5000,
+        discount_paise: 0,
+        gst_rate_bp: 1800,
+      },
+    ]);
+    for (const call of [
+      () =>
+        createQuotationAction(
+          INITIAL_COMMERCIAL_ACTION_STATE,
+          form({ ticketId: "ticket-1", linesJson: lines }),
+        ),
+      () =>
+        updateQuotationAction(
+          INITIAL_COMMERCIAL_ACTION_STATE,
+          form({ linesJson: lines, contingency: "0" }),
+        ),
+      () =>
+        verifyStockAction(
+          INITIAL_COMMERCIAL_ACTION_STATE,
+          form({ decision: "approve" }),
+        ),
+      () =>
+        sendForAcceptanceAction(INITIAL_COMMERCIAL_ACTION_STATE, form({})),
+    ]) {
+      await expect(call()).rejects.toThrow("NEXT_REDIRECT");
+    }
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+    expect(mocks.apiPatch).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

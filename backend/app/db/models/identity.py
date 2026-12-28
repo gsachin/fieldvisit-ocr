@@ -76,6 +76,8 @@ class Role(Base):
             {"code": RoleCode.INVENTORY_USER.value, "label": "Inventory / store user"},
             {"code": RoleCode.WEBSITE_ADMIN.value, "label": "Website / content administrator"},
             {"code": RoleCode.SYSTEM_ADMIN.value, "label": "System administrator"},
+            # T14/D7: Accounts approves quotations; seeded at runtime like the rest.
+            {"code": RoleCode.ACCOUNTS.value, "label": "Accounts user"},
         ]
 
 

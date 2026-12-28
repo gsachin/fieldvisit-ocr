@@ -33,7 +33,7 @@ vi.mock("@/infrastructure/api", () => ({
 }));
 
 vi.mock("@/infrastructure/auth", () => ({
-  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  COMMERCIAL_ROLES: ["reporting_manager", "system_admin", "accounts"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
   hasRole: (
     session: { roles: string[] },
@@ -92,6 +92,7 @@ const items = [
     status: "accepted",
     total_paise: 500000,
     tax_paise: 76271,
+    contingency_paise: 5000,
     pdf_status: "ready",
     version: 2,
     issued_at: "2026-12-02T10:00:00Z",
@@ -212,12 +213,17 @@ describe("CommercialRegisterPage G12", () => {
     expect(filterbar.querySelector("#commercial-to")).not.toBeNull();
     expect(filterbar.querySelector("#commercial-min")).not.toBeNull();
     expect(filterbar.querySelector("#commercial-max")).not.toBeNull();
+    const statusValues = Array.from(
+      (filterbar.querySelector("#commercial-status") as HTMLSelectElement)
+        .options,
+    ).map((option) => option.value);
+    expect(statusValues).toContain("pending_approval");
+    // T14: the two new lifecycle states are filterable.
+    expect(statusValues).toContain("commercial_approved");
+    expect(statusValues).toContain("inventory_verified");
     expect(
-      Array.from(
-        (filterbar.querySelector("#commercial-status") as HTMLSelectElement)
-          .options,
-      ).map((option) => option.value),
-    ).toContain("pending_approval");
+      container.querySelector('a[href="/commercial/quotations/new"]')?.textContent,
+    ).toContain("New quotation");
 
     const rows = Array.from(
       container.querySelectorAll(".commercial-register-row"),
@@ -229,6 +235,8 @@ describe("CommercialRegisterPage G12", () => {
       "v1",
     );
     expect(rows[1].textContent).toContain("Q-2026-001");
+    expect(rows[1].textContent).toContain("Contingency ₹50.00");
+    expect(rows[1].textContent).toContain("Grand total ₹5,050.00");
     expect(rows[1].querySelector(".commercial-version-badge")?.textContent).toBe(
       "v2",
     );
@@ -246,8 +254,8 @@ describe("CommercialRegisterPage G12", () => {
     ).not.toBeNull();
   });
 
-  it("routes master_data_admin from the register to the approval inbox", async () => {
-    mocks.session.roles = ["master_data_admin"];
+  it("routes accounts from the register to the approval inbox", async () => {
+    mocks.session.roles = ["accounts"];
     await expect(renderPage()).rejects.toThrow(
       "NEXT_REDIRECT:/commercial/approvals",
     );

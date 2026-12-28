@@ -5,10 +5,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import {
+  ACCOUNTS_ROLES,
   APPROVER_ROLES,
   AUTHENTICATED_ROLES,
   AUDIT_ROLES,
   CENTRE_ROLES,
+  COMMERCIAL_ROLES,
   INTERNAL_ROLES,
   INVENTORY_ROLES,
   MASTER_DATA_ROLES,
@@ -25,10 +27,12 @@ import {
 const DASHBOARD_ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 const CONSTANTS: Record<string, string[]> = {
+  ACCOUNTS_ROLES,
   APPROVER_ROLES,
   AUTHENTICATED_ROLES,
   AUDIT_ROLES,
   CENTRE_ROLES,
+  COMMERCIAL_ROLES,
   INTERNAL_ROLES,
   INVENTORY_ROLES,
   MASTER_DATA_ROLES,
@@ -50,6 +54,7 @@ const PAGES: Record<string, string> = {
   "app/(app)/commercial/approvals/page.tsx": "/commercial",
   "app/(app)/commercial/finance-export/page.tsx": "/commercial",
   "app/(app)/commercial/quotations/[id]/page.tsx": "/commercial",
+  "app/(app)/commercial/quotations/new/page.tsx": "/commercial",
   "app/(app)/inventory/page.tsx": "/inventory",
   "app/(app)/inventory/new/page.tsx": "/inventory",
   "app/(app)/inventory/[id]/page.tsx": "/inventory",
@@ -90,8 +95,25 @@ const ACTIONS: Record<string, string[] | Record<string, string[]>> = {
   "app/(app)/admin/services/actions.ts": MASTER_DATA_ROLES,
   "app/(app)/admin/users/actions.ts": SYSTEM_ADMIN_ROLES,
   "app/(app)/admin/teams/actions.ts": SYSTEM_ADMIN_ROLES,
-  "app/(app)/commercial/approvals/actions.ts": APPROVER_ROLES,
-  "app/(app)/commercial/quotations/[id]/actions.ts": TICKET_APPROVER_ROLES,
+  "app/(app)/commercial/approvals/actions.ts": COMMERCIAL_ROLES,
+  // T14: quotation lifecycle actions keep the web-preparer gate except
+  // verify-stock, which mirrors the backend require_inventory role gate.
+  "app/(app)/commercial/quotations/[id]/actions.ts": {
+    issueQuotationAction: TICKET_APPROVER_ROLES,
+    verifyStockAction: INVENTORY_ROLES,
+    sendForAcceptanceAction: TICKET_APPROVER_ROLES,
+    createQuotationAction: TICKET_APPROVER_ROLES,
+    updateQuotationAction: TICKET_APPROVER_ROLES,
+    acceptQuotationAction: TICKET_APPROVER_ROLES,
+    rejectQuotationAction: TICKET_APPROVER_ROLES,
+    amendQuotationAction: TICKET_APPROVER_ROLES,
+    generateQuotationPdfAction: TICKET_APPROVER_ROLES,
+    sendQuotationAction: TICKET_APPROVER_ROLES,
+    savePurchaseOrderAction: TICKET_APPROVER_ROLES,
+    approvePurchaseOrderAction: TICKET_APPROVER_ROLES,
+    createReleaseAction: TICKET_APPROVER_ROLES,
+    reverseReleaseAction: TICKET_APPROVER_ROLES,
+  },
   "app/(app)/equipment/review/actions.ts": MODEL_REVIEW_ROLES,
   "app/(app)/inventory/[id]/actions.ts": INVENTORY_ROLES,
   // MW-01.2: the shared S5 action file has two actions with distinct gates:

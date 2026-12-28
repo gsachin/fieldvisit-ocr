@@ -262,12 +262,6 @@ interface FieldApi {
         @Query("limit") limit: Int = 50,
     ): CommercialRegisterList
 
-    @POST("v1/quotations/{id}/issue")
-    suspend fun issueQuotation(
-        @Path("id") quotationId: String,
-        @Header("Idempotency-Key") idempotencyKey: String,
-    ): QuotationOut
-
     @POST("v1/quotations/{id}/accept")
     suspend fun acceptQuotation(
         @Path("id") quotationId: String,
@@ -282,13 +276,6 @@ interface FieldApi {
 
     @GET("v1/purchase-orders/{id}")
     suspend fun purchaseOrder(@Path("id") poId: String): PurchaseOrderOut
-
-    @POST("v1/purchase-orders/{id}/approve")
-    suspend fun approvePurchaseOrder(
-        @Path("id") poId: String,
-        @Header("Idempotency-Key") idempotencyKey: String,
-        @Body body: PurchaseOrderApproveRequest,
-    ): PurchaseOrderOut
 
     @POST("v1/releases")
     suspend fun createReleases(

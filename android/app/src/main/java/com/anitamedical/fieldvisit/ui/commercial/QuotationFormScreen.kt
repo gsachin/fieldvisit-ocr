@@ -41,7 +41,7 @@ import com.anitamedical.fieldvisit.ui.components.WarningBanner
 /**
  * Create (ticketId) or edit-draft (quotationId) a quotation. Totals are
  * always server-computed — the form collects lines only, so what the
- * engineer saves is exactly what the office issues.
+ * engineer saves is exactly what the office submits and issues.
  */
 @Composable
 fun QuotationFormScreen(
@@ -282,7 +282,7 @@ fun QuotationFormScreen(
                         LineField(
                             value = line.hsnSac,
                             onValueChange = { value -> lines = lines.replaceAt(index, line.copy(hsnSac = value)) },
-                            label = "HSN/SAC (needed before issue)",
+                            label = "HSN/SAC (needed before submission)",
                         )
                     }
                 }

@@ -4,21 +4,33 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { ApiError, apiPatch, apiPost } from "@/infrastructure/api";
-import { TICKET_APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import {
+  INVENTORY_ROLES,
+  TICKET_APPROVER_ROLES,
+  requireRole,
+} from "@/infrastructure/auth";
 import {
   INITIAL_COMMERCIAL_ACTION_STATE,
   parsePurchaseOrderLinesJson,
+  parseQuotationLinesJson,
   parseReleaseLinesJson,
+  rupeesToPaise,
   type CommercialActionState,
 } from "@/lib/commercial-actions";
 
 const ERROR_MESSAGES: Record<string, string> = {
-  QUOTE_NOT_DRAFT: "Only a draft quotation can be issued or edited.",
+  QUOTE_NOT_DRAFT: "Only a draft quotation can be edited or submitted for approval.",
   QUOTE_EXPIRED:
     "This quotation has expired. Amend it to a new version to continue.",
   QUOTE_NOT_ISSUED: "Only an issued quotation can be accepted, rejected or sent.",
   QUOTE_NOT_ACCEPTED: "Parts release requires a customer-accepted quotation.",
   QUOTE_NOT_AMENDABLE: "Only an issued or expired quotation can be amended.",
+  QUOTE_NOT_COMMERCIAL_APPROVED:
+    "Stock can only be verified after Accounts approval.",
+  QUOTE_NOT_INVENTORY_VERIFIED:
+    "Stock must be verified before the quotation can be issued to the customer.",
+  APPROVAL_NOT_CONFIGURED:
+    "No approval rule matches this quotation. Ask your administrator to configure quotation approval rules.",
   GSTIN_INVALID: "The customer GSTIN is not valid. Correct it before issuing.",
   PLACE_OF_SUPPLY_MISMATCH:
     "The place of supply cannot be determined from the GSTIN or centre state.",
@@ -105,9 +117,93 @@ export async function issueQuotationAction(
   const session = await requireRole(TICKET_APPROVER_ROLES);
   const quotationId = String(formData.get("quotationId") ?? "").trim();
   if (!quotationId) return { ...INITIAL_COMMERCIAL_ACTION_STATE, error: "The quotation was not valid." };
+  // T14/Q3: POST …/issue is submit-for-approval only (never issues directly).
   try {
     await apiPost(
       `/v1/quotations/${encodeURIComponent(quotationId)}/issue`,
+      {},
+      session.phone,
+      idempotency(formData),
+    );
+  } catch (error) {
+    return actionError(
+      error,
+      "The quotation could not be submitted for approval. Try again.",
+    );
+  }
+  revalidatePath("/commercial");
+  revalidatePath("/commercial/approvals");
+  revalidatePath(`/commercial/quotations/${quotationId}`);
+  redirect(detailHref(quotationId, "submitted"));
+}
+
+/**
+ * T14/D3: point-in-time stock verification (approve -> inventory_verified,
+ * return with a mandatory reason -> draft). Mirrors backend require_inventory.
+ */
+export async function verifyStockAction(
+  _previous: CommercialActionState,
+  formData: FormData,
+): Promise<CommercialActionState> {
+  const session = await requireRole(INVENTORY_ROLES);
+  const quotationId = String(formData.get("quotationId") ?? "").trim();
+  const decision = String(formData.get("decision") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!quotationId) return { ...INITIAL_COMMERCIAL_ACTION_STATE, error: "The quotation was not valid." };
+  if (decision !== "approve" && decision !== "return") {
+    return {
+      ...INITIAL_COMMERCIAL_ACTION_STATE,
+      error: "Choose whether stock is verified or returned.",
+      code: "VALIDATION_FAILED",
+    };
+  }
+  if (decision === "return" && !reason) {
+    return {
+      ...INITIAL_COMMERCIAL_ACTION_STATE,
+      error: "Add a reason for returning the quotation.",
+      fieldErrors: { reason: "Add a reason for returning the quotation." },
+      code: "VALIDATION_FAILED",
+    };
+  }
+  if (reason.length > 500) {
+    return {
+      ...INITIAL_COMMERCIAL_ACTION_STATE,
+      error: "Keep the reason under 500 characters.",
+      fieldErrors: { reason: "Keep the reason under 500 characters." },
+      code: "VALIDATION_FAILED",
+    };
+  }
+  try {
+    await apiPost(
+      `/v1/quotations/${encodeURIComponent(quotationId)}/verify-stock`,
+      { decision, reason: reason || null },
+      session.phone,
+      idempotency(formData),
+    );
+  } catch (error) {
+    return actionError(error, "Stock verification could not be saved. Try again.");
+  }
+  revalidatePath("/commercial");
+  revalidatePath(`/commercial/quotations/${quotationId}`);
+  redirect(
+    detailHref(quotationId, decision === "approve" ? "stock-verified" : "stock-returned"),
+  );
+}
+
+/**
+ * T14/§3 row 6: formal issuance of an inventory-verified quotation
+ * (allocates the number, stamps issued_at, emits outbox and generates PDF).
+ */
+export async function sendForAcceptanceAction(
+  _previous: CommercialActionState,
+  formData: FormData,
+): Promise<CommercialActionState> {
+  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const quotationId = String(formData.get("quotationId") ?? "").trim();
+  if (!quotationId) return { ...INITIAL_COMMERCIAL_ACTION_STATE, error: "The quotation was not valid." };
+  try {
+    await apiPost(
+      `/v1/quotations/${encodeURIComponent(quotationId)}/send-for-acceptance`,
       {},
       session.phone,
       idempotency(formData),
@@ -118,6 +214,111 @@ export async function issueQuotationAction(
   revalidatePath("/commercial");
   revalidatePath(`/commercial/quotations/${quotationId}`);
   redirect(detailHref(quotationId, "issued"));
+}
+
+function quotationPayloadFromForm(
+  formData: FormData,
+):
+  | { payload: Record<string, unknown> }
+  | { error: CommercialActionState } {
+  const parsedLines = parseQuotationLinesJson(
+    String(formData.get("linesJson") ?? ""),
+  );
+  if ("error" in parsedLines) {
+    return {
+      error: {
+        ...INITIAL_COMMERCIAL_ACTION_STATE,
+        error: parsedLines.error,
+        fieldErrors: { lines: parsedLines.error },
+        code: "VALIDATION_FAILED",
+      },
+    };
+  }
+  const contingency = rupeesToPaise(String(formData.get("contingency") ?? ""));
+  if (contingency === null) {
+    return {
+      error: {
+        ...INITIAL_COMMERCIAL_ACTION_STATE,
+        error: "Enter the contingency in rupees (up to 2 decimals).",
+        fieldErrors: { contingency: "Enter a valid contingency amount." },
+        code: "VALIDATION_FAILED",
+      },
+    };
+  }
+  return {
+    payload: {
+      lines: parsedLines.lines,
+      valid_until: optionalText(formData, "validUntil"),
+      terms: optionalText(formData, "terms"),
+      customer_gstin: optionalText(formData, "customerGstin")?.toUpperCase() ?? null,
+      contingency_paise: contingency,
+    },
+  };
+}
+
+/** T14/§12 web preparation: create a draft quotation (preparers only). */
+export async function createQuotationAction(
+  _previous: CommercialActionState,
+  formData: FormData,
+): Promise<CommercialActionState> {
+  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const ticketId = String(formData.get("ticketId") ?? "").trim();
+  if (!ticketId) {
+    return {
+      ...INITIAL_COMMERCIAL_ACTION_STATE,
+      error: "Choose the ticket this quotation is for.",
+      fieldErrors: { ticketId: "Choose the ticket this quotation is for." },
+      code: "VALIDATION_FAILED",
+    };
+  }
+  const built = quotationPayloadFromForm(formData);
+  if ("error" in built) return built.error;
+  let createdId = "";
+  try {
+    const created = await apiPost<{ id?: string }>(
+      "/v1/quotations",
+      { ticket_id: ticketId, ...built.payload },
+      session.phone,
+      idempotency(formData),
+    );
+    createdId = created?.id ?? "";
+  } catch (error) {
+    return actionError(error, "The quotation could not be created. Try again.");
+  }
+  if (!createdId) {
+    return {
+      ...INITIAL_COMMERCIAL_ACTION_STATE,
+      error: "The quotation was saved but could not be opened. Return to the register.",
+      code: "UNKNOWN",
+    };
+  }
+  revalidatePath("/commercial");
+  redirect(detailHref(createdId, "created"));
+}
+
+/** T14/§12 web preparation: edit a draft quotation (preparers only). */
+export async function updateQuotationAction(
+  _previous: CommercialActionState,
+  formData: FormData,
+): Promise<CommercialActionState> {
+  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const quotationId = String(formData.get("quotationId") ?? "").trim();
+  if (!quotationId) return { ...INITIAL_COMMERCIAL_ACTION_STATE, error: "The quotation was not valid." };
+  const built = quotationPayloadFromForm(formData);
+  if ("error" in built) return built.error;
+  try {
+    await apiPatch(
+      `/v1/quotations/${encodeURIComponent(quotationId)}`,
+      built.payload,
+      session.phone,
+      idempotency(formData),
+    );
+  } catch (error) {
+    return actionError(error, "The quotation could not be updated. Try again.");
+  }
+  revalidatePath("/commercial");
+  revalidatePath(`/commercial/quotations/${quotationId}`);
+  redirect(detailHref(quotationId, "updated"));
 }
 
 export async function acceptQuotationAction(

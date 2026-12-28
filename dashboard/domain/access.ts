@@ -12,6 +12,19 @@ export const APPROVER_ROLES = [
 
 export const TICKET_APPROVER_ROLES = ["reporting_manager", "system_admin"];
 
+// T14/D7: Accounts user approves quotations commercially (backend RoleCode.accounts).
+export const ACCOUNTS_ROLES = ["accounts"];
+
+// T14/D7 + design §12: commercial pages, the approval decide action and the
+// finance export belong to the commercial union of web preparers/approvers
+// and accounts. master_data_admin is removed from commercial authority
+// (it stays master data / centre approvals; those keep APPROVER_ROLES).
+export const COMMERCIAL_ROLES = [
+  "reporting_manager",
+  "system_admin",
+  "accounts",
+];
+
 export const INVENTORY_ROLES = ["inventory_user", "master_data_admin", "system_admin"];
 
 export const MODEL_REVIEW_ROLES = ["master_data_admin", "system_admin"];
@@ -53,6 +66,7 @@ export const AUTHENTICATED_ROLES = [
   "inventory_user",
   "website_admin",
   "system_admin",
+  "accounts",
 ];
 
 export const REPORT_VIEW_ROLES = [
@@ -82,6 +96,7 @@ export const ROLE_LABELS: Record<string, string> = {
   inventory_user: "Inventory user",
   website_admin: "Website admin",
   system_admin: "System admin",
+  accounts: "Accounts user",
 };
 
 export function roleLabel(role: string): string {
@@ -137,7 +152,13 @@ export const NAV_LINKS: NavLink[] = [
   {
     href: "/commercial",
     label: "Commercial register",
-    roles: APPROVER_ROLES,
+    roles: COMMERCIAL_ROLES,
+    group: "work",
+  },
+  {
+    href: "/commercial/approvals",
+    label: "Commercial approvals",
+    roles: COMMERCIAL_ROLES,
     group: "work",
   },
   {
@@ -262,7 +283,7 @@ export const NAV_LINKS: NavLink[] = [
 export const ROUTE_ACCESS: Record<string, readonly string[]> = {
   "/queue": APPROVER_ROLES,
   "/tickets": TICKET_APPROVER_ROLES,
-  "/commercial": APPROVER_ROLES,
+  "/commercial": COMMERCIAL_ROLES,
   "/inventory": INVENTORY_ROLES,
   "/inventory/materials": INVENTORY_ROLES,
   "/inventory/receipts": INVENTORY_ROLES,
@@ -348,12 +369,14 @@ export const ROLE_HOME: Record<string, string> = {
   reporting_manager: "/queue",
   master_data_admin: "/queue",
   system_admin: "/queue",
+  accounts: "/commercial/approvals",
 };
 
 // Deterministic precedence when a session holds multiple roles; mirrors the
 // previous first-visible-link behaviour (approval queue → inventory → inbox).
 export const ROLE_HOME_PRIORITY = [
   "reporting_manager",
+  "accounts",
   "master_data_admin",
   "system_admin",
   "inventory_user",

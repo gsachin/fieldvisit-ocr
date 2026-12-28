@@ -11,6 +11,12 @@ from app.services import auth as auth_service
 from app.services.commercial import dispatch_pending_commercial_events
 from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD
 from tests.step5_support import add_material, in_progress_ticket
+from tests.t14_lifecycle_support import (
+    accounts_headers,
+    accounts_user_id,
+    issue_full_chain,
+    preparer_headers,
+)
 from tests.test_commercial_quotations import (
     MH_GSTIN,
     _accepted_quote_with_po,
@@ -79,9 +85,11 @@ def _draft_quote(client, headers, approved_centre, mobile_headers, *, key: str):
 
 
 def _issue(client, quote_id, mobile_headers, key: str):
+    # T14/D1: submission is a web-preparer act (reporting manager / system
+    # admin); the field user that drafted the quotation never submits it.
     return client.post(
         f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": key},
+        headers={**preparer_headers(), "Idempotency-Key": key},
     )
 
 
@@ -101,9 +109,10 @@ def test_approval_chain_sequential_selfapproval_and_finalize(
     _, manager_headers = _user_headers(
         client, register_user, MANAGER_PHONE, "Mgr", "slice-c-mgr", ["reporting_manager"]
     )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="rule-seq1")
+    # T14/Q2: quotation-scope rules target accounts only.
+    _make_rule(client, headers, role="accounts", sequence=1, key="rule-seq1")
     _make_rule(
-        client, headers, role="master_data_admin", sequence=2, key="rule-seq2",
+        client, headers, role="accounts", sequence=2, key="rule-seq2",
         threshold_type="total_paise_gte", threshold_value=1,
     )
     _, _, quote_id = _draft_quote(
@@ -120,6 +129,7 @@ def test_approval_chain_sequential_selfapproval_and_finalize(
     assert chain["batch"] == 1
     assert [i["sequence_no"] for i in chain["items"]] == [1, 2]
     first_id, second_id = chain["items"][0]["id"], chain["items"][1]["id"]
+    acc_headers = accounts_headers(client)
 
     out_of_sequence = client.post(
         f"/v1/approval-decisions/{second_id}/decision",
@@ -139,7 +149,7 @@ def test_approval_chain_sequential_selfapproval_and_finalize(
     step1 = client.post(
         f"/v1/approval-decisions/{first_id}/decision",
         json={"decision": "approved"},
-        headers={**manager_headers, "Idempotency-Key": "chain-step1"},
+        headers={**acc_headers, "Idempotency-Key": "chain-step1"},
     )
     assert step1.status_code == 200, step1.text
     still_pending = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
@@ -148,18 +158,19 @@ def test_approval_chain_sequential_selfapproval_and_finalize(
     step2 = client.post(
         f"/v1/approval-decisions/{second_id}/decision",
         json={"decision": "approved"},
-        headers={**_admin_headers(headers), "Idempotency-Key": "chain-step2"},
+        headers={**acc_headers, "Idempotency-Key": "chain-step2"},
     )
     assert step2.status_code == 200, step2.text
 
+    # T14/§3 row 2: the chain lands in commercial_approved — never issued.
     final = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
-    assert final.json()["status"] == "issued"
-    assert final.json()["number"].startswith("QTN-")
+    assert final.json()["status"] == "commercial_approved"
+    assert final.json()["number"] is None
 
     decided_again = client.post(
         f"/v1/approval-decisions/{first_id}/decision",
         json={"decision": "approved"},
-        headers={**manager_headers, "Idempotency-Key": "chain-again"},
+        headers={**acc_headers, "Idempotency-Key": "chain-again"},
     )
     assert decided_again.status_code == 409, decided_again.text
     assert decided_again.json()["code"] == "APPROVAL_ALREADY_DECIDED"
@@ -173,17 +184,18 @@ def test_approval_rejection_returns_to_draft_and_reissue_new_batch(
     _, manager_headers = _user_headers(
         client, register_user, MANAGER_PHONE, "Mgr", "slice-c-rej-mgr", ["reporting_manager"]
     )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="rule-rej")
+    _make_rule(client, headers, role="accounts", sequence=1, key="rule-rej")
     _, _, quote_id = _draft_quote(
         client, headers, approved_centre, mobile_headers, key="rej"
     )
+    acc_headers = accounts_headers(client)
 
     assert _issue(client, quote_id, mobile_headers, "rej-issue-1").json()["status"] == "pending_approval"
     decision_id = _chain(client, quote_id, mobile_headers)["items"][0]["id"]
     rejected = client.post(
         f"/v1/approval-decisions/{decision_id}/decision",
         json={"decision": "rejected", "reason": "Discount too high."},
-        headers={**manager_headers, "Idempotency-Key": "rej-decide"},
+        headers={**acc_headers, "Idempotency-Key": "rej-decide"},
     )
     assert rejected.status_code == 200, rejected.text
     after = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
@@ -195,11 +207,11 @@ def test_approval_rejection_returns_to_draft_and_reissue_new_batch(
     approved = client.post(
         f"/v1/approval-decisions/{chain2['items'][0]['id']}/decision",
         json={"decision": "approved"},
-        headers={**manager_headers, "Idempotency-Key": "rej-decide-2"},
+        headers={**acc_headers, "Idempotency-Key": "rej-decide-2"},
     )
     assert approved.status_code == 200, approved.text
     final = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
-    assert final.json()["status"] == "issued"
+    assert final.json()["status"] == "commercial_approved"
 
 
 def test_delegation_allows_delegate_decision_recorded_on_behalf(
@@ -207,24 +219,24 @@ def test_delegation_allows_delegate_decision_recorded_on_behalf(
 ):
     _configure_seller(client)
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
-    manager, manager_headers = _user_headers(
-        client, register_user, MANAGER_PHONE, "Mgr", "slice-c-del-mgr", ["reporting_manager"]
-    )
     delegate, delegate_headers = _user_headers(
         client, register_user, DELEGATE_PHONE, "Del", "slice-c-del-user", []
     )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="rule-del")
+    # T14/Q2: only accounts may be delegated for a quotation-scope step.
+    _make_rule(client, headers, role="accounts", sequence=1, key="rule-del")
+    acc_headers = accounts_headers(client)
+    delegator_id = accounts_user_id(client)
 
     now = datetime.now(timezone.utc)
     created = client.post(
         "/v1/approval-delegations",
         json={
             "delegate_user_id": delegate["id"],
-            "approver_role": "reporting_manager",
+            "approver_role": "accounts",
             "starts_at": (now - timedelta(hours=1)).isoformat(),
             "ends_at": (now + timedelta(days=1)).isoformat(),
         },
-        headers={**manager_headers, "Idempotency-Key": "del-create"},
+        headers={**acc_headers, "Idempotency-Key": "del-create"},
     )
     assert created.status_code == 201, created.text
 
@@ -233,7 +245,7 @@ def test_delegation_allows_delegate_decision_recorded_on_behalf(
         "/v1/approval-delegations",
         json={
             "delegate_user_id": delegate["id"],
-            "approver_role": "reporting_manager",
+            "approver_role": "accounts",
             "starts_at": (now - timedelta(hours=1)).isoformat(),
             "ends_at": (now + timedelta(days=1)).isoformat(),
         },
@@ -254,7 +266,7 @@ def test_delegation_allows_delegate_decision_recorded_on_behalf(
     assert decided.status_code == 200, decided.text
     body = decided.json()
     assert body["decided_by"] == delegate["id"]
-    assert body["on_behalf_of"] == manager["id"]
+    assert body["on_behalf_of"] == delegator_id
 
 
 def test_rule_admin_guards_and_threshold_matching(
@@ -278,15 +290,17 @@ def test_rule_admin_guards_and_threshold_matching(
     assert bad_role.status_code == 422, bad_role.text
 
     rule = _make_rule(
-        client, headers, role="reporting_manager", sequence=1, key="rule-disc",
+        client, headers, role="accounts", sequence=1, key="rule-disc",
         threshold_type="discount_bp_gte", threshold_value=10000,
     )
     _, _, quote_id = _draft_quote(
         client, headers, approved_centre, mobile_headers, key="disc"
     )
-    # 4% discount does not meet a 100% threshold: direct issue.
+    # T14/Q1=A: a 4% discount misses the 100% threshold, so no rule matches
+    # and submission is refused with a configuration error — never auto-issued.
     direct = _issue(client, quote_id, mobile_headers, "disc-issue-direct")
-    assert direct.json()["status"] == "issued"
+    assert direct.status_code == 422, direct.text
+    assert direct.json()["code"] == "APPROVAL_NOT_CONFIGURED"
 
     patched = client.patch(
         f"/v1/approval-rules/{rule['id']}",
@@ -495,8 +509,9 @@ def test_commercial_outbox_recorded_and_gated_dispatch(
     ticket2, material2, quote2_id = _draft_quote(
         client, headers, approved_centre, mobile_headers, key="evt2"
     )
-    issued = _issue(client, quote2_id, mobile_headers, "evt2-issue")
-    assert issued.status_code == 200, issued.text
+    # T14: the outbox event fires at formal issuance (send-for-acceptance).
+    issued = issue_full_chain(client, quote2_id, key="evt2")
+    assert issued["status"] == "issued"
 
     with factory() as db:
         event = db.scalar(
@@ -529,11 +544,11 @@ def test_multi_step_rejection_cancels_sibling_steps_and_hides_from_inbox(
     _, manager_headers = _user_headers(
         client, register_user, MANAGER_PHONE, "Mgr", "slice-c-multi-mgr", ["reporting_manager"]
     )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="multi-rule-1")
+    _make_rule(client, headers, role="accounts", sequence=1, key="multi-rule-1")
     _make_rule(
         client,
         headers,
-        role="master_data_admin",
+        role="accounts",
         sequence=2,
         key="multi-rule-2",
         threshold_type="total_paise_gte",
@@ -542,6 +557,7 @@ def test_multi_step_rejection_cancels_sibling_steps_and_hides_from_inbox(
     _, _, quote_id = _draft_quote(
         client, headers, approved_centre, mobile_headers, key="multi"
     )
+    acc_headers = accounts_headers(client)
 
     issued = _issue(client, quote_id, mobile_headers, "multi-issue-1")
     assert issued.status_code == 200, issued.text
@@ -549,19 +565,20 @@ def test_multi_step_rejection_cancels_sibling_steps_and_hides_from_inbox(
     chain = _chain(client, quote_id, mobile_headers)
     first_id, second_id = chain["items"][0]["id"], chain["items"][1]["id"]
 
-    inbox_manager = client.get("/v1/commercial/approval-inbox", headers=manager_headers)
-    assert inbox_manager.status_code == 200, inbox_manager.text
-    assert [item["id"] for item in inbox_manager.json()["items"]] == [first_id]
+    inbox_accounts = client.get("/v1/commercial/approval-inbox", headers=acc_headers)
+    assert inbox_accounts.status_code == 200, inbox_accounts.text
+    assert [item["id"] for item in inbox_accounts.json()["items"]] == [first_id]
     inbox_admin = client.get(
         "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
     )
     assert inbox_admin.status_code == 200, inbox_admin.text
+    # T14/D7: system_admin does not inherit quotation approval.
     assert [item["id"] for item in inbox_admin.json()["items"]] == []
 
     rejected = client.post(
         f"/v1/approval-decisions/{first_id}/decision",
         json={"decision": "rejected", "reason": "Discount too high."},
-        headers={**manager_headers, "Idempotency-Key": "multi-reject-1"},
+        headers={**acc_headers, "Idempotency-Key": "multi-reject-1"},
     )
     assert rejected.status_code == 200, rejected.text
     assert rejected.json()["status"] == "rejected"
@@ -576,8 +593,8 @@ def test_multi_step_rejection_cancels_sibling_steps_and_hides_from_inbox(
     assert "rejected at step 1" in (cancelled_item["reason"] or "")
 
     # Neither the remaining sibling nor any stale row is actionable.
-    inbox_manager = client.get("/v1/commercial/approval-inbox", headers=manager_headers)
-    assert [item["id"] for item in inbox_manager.json()["items"]] == []
+    inbox_accounts = client.get("/v1/commercial/approval-inbox", headers=acc_headers)
+    assert [item["id"] for item in inbox_accounts.json()["items"]] == []
     inbox_admin = client.get(
         "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
     )
@@ -614,8 +631,8 @@ def test_multi_step_rejection_cancels_sibling_steps_and_hides_from_inbox(
     assert [i["status"] for i in chain2["items"]] == ["pending", "pending"]
     assert {i["id"] for i in chain2["items"]}.isdisjoint({first_id, second_id})
 
-    inbox_manager = client.get("/v1/commercial/approval-inbox", headers=manager_headers)
-    assert [item["id"] for item in inbox_manager.json()["items"]] == [
+    inbox_accounts = client.get("/v1/commercial/approval-inbox", headers=acc_headers)
+    assert [item["id"] for item in inbox_accounts.json()["items"]] == [
         chain2["items"][0]["id"]
     ]
     inbox_admin = client.get(
@@ -626,23 +643,21 @@ def test_multi_step_rejection_cancels_sibling_steps_and_hides_from_inbox(
     step1 = client.post(
         f"/v1/approval-decisions/{chain2['items'][0]['id']}/decision",
         json={"decision": "approved"},
-        headers={**manager_headers, "Idempotency-Key": "multi-b2-step1"},
+        headers={**acc_headers, "Idempotency-Key": "multi-b2-step1"},
     )
     assert step1.status_code == 200, step1.text
-    inbox_admin = client.get(
-        "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
-    )
-    assert [item["id"] for item in inbox_admin.json()["items"]] == [
+    inbox_accounts = client.get("/v1/commercial/approval-inbox", headers=acc_headers)
+    assert [item["id"] for item in inbox_accounts.json()["items"]] == [
         chain2["items"][1]["id"]
     ]
     step2 = client.post(
         f"/v1/approval-decisions/{chain2['items'][1]['id']}/decision",
         json={"decision": "approved"},
-        headers={**_admin_headers(headers), "Idempotency-Key": "multi-b2-step2"},
+        headers={**acc_headers, "Idempotency-Key": "multi-b2-step2"},
     )
     assert step2.status_code == 200, step2.text
     final = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
-    assert final.json()["status"] == "issued"
+    assert final.json()["status"] == "commercial_approved"
 
 
 def test_reissue_cancels_leftover_pending_rows_from_previous_batch(
@@ -650,14 +665,13 @@ def test_reissue_cancels_leftover_pending_rows_from_previous_batch(
 ):
     _configure_seller(client)
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
-    _, manager_headers = _user_headers(
-        client, register_user, MANAGER_PHONE, "Mgr", "slice-c-stale-mgr", ["reporting_manager"]
-    )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="stale-rule-1")
+    # T14/Q2: quotation rules and their decisions target accounts only.
+    acc_headers = accounts_headers(client)
+    _make_rule(client, headers, role="accounts", sequence=1, key="stale-rule-1")
     _make_rule(
         client,
         headers,
-        role="master_data_admin",
+        role="accounts",
         sequence=2,
         key="stale-rule-2",
         threshold_type="total_paise_gte",
@@ -672,7 +686,7 @@ def test_reissue_cancels_leftover_pending_rows_from_previous_batch(
     rejected = client.post(
         f"/v1/approval-decisions/{first_id}/decision",
         json={"decision": "rejected", "reason": "Not acceptable."},
-        headers={**manager_headers, "Idempotency-Key": "stale-reject"},
+        headers={**acc_headers, "Idempotency-Key": "stale-reject"},
     )
     assert rejected.status_code == 200, rejected.text
 
@@ -695,14 +709,14 @@ def test_reissue_cancels_leftover_pending_rows_from_previous_batch(
         assert stale is not None
         assert stale.status == "cancelled"
         assert "superseded" in (stale.reason or "")
-    inbox_admin = client.get(
-        "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
+    inbox_accounts = client.get(
+        "/v1/commercial/approval-inbox", headers=acc_headers
     )
-    assert all(item["id"] != second_id for item in inbox_admin.json()["items"])
+    assert all(item["id"] != second_id for item in inbox_accounts.json()["items"])
     orphan = client.post(
         f"/v1/approval-decisions/{second_id}/decision",
         json={"decision": "approved"},
-        headers={**_admin_headers(headers), "Idempotency-Key": "stale-orphan"},
+        headers={**acc_headers, "Idempotency-Key": "stale-orphan"},
     )
     assert orphan.status_code == 409, orphan.text
     assert orphan.json()["code"] == "APPROVAL_ALREADY_DECIDED"

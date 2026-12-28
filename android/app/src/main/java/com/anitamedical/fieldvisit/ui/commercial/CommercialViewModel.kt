@@ -64,7 +64,6 @@ data class PurchaseOrderDetailUiState(
     val loading: Boolean = false,
     val purchaseOrder: PurchaseOrderOut? = null,
     val saving: Boolean = false,
-    val approved: PurchaseOrderOut? = null,
     val error: String? = null,
 )
 
@@ -137,18 +136,20 @@ class CommercialViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun issueQuotation(quotationId: String) = quotationAction(quotationId, "Issued.") {
-        repository.issueQuotation(quotationId)
-    }
-
     fun acceptQuotation(quotationId: String) = quotationAction(quotationId, "Acceptance recorded.") {
         repository.acceptQuotation(quotationId)
     }
 
-    fun rejectQuotation(quotationId: String, reason: String) =
-        quotationAction(quotationId, "Quotation rejected.") {
-            repository.rejectQuotation(quotationId, reason)
+    fun rejectQuotation(quotationId: String, reason: String) {
+        val reasonError = quotationRejectReasonError(reason)
+        if (reasonError != null) {
+            _quotationDetail.value = _quotationDetail.value.copy(error = reasonError)
+            return
         }
+        quotationAction(quotationId, "Quotation rejected.") {
+            repository.rejectQuotation(quotationId, reason.trim())
+        }
+    }
 
     fun amendQuotation(quotationId: String) {
         if (_quotationDetail.value.savingAction) return
@@ -313,30 +314,6 @@ class CommercialViewModel(application: Application) : AndroidViewModel(applicati
                 .onFailure { error ->
                     _purchaseOrderDetail.value =
                         PurchaseOrderDetailUiState(error = problemMessage(error))
-                }
-        }
-    }
-
-    fun approvePurchaseOrder(poId: String, exceptionReason: String?) {
-        if (_purchaseOrderDetail.value.saving) return
-        viewModelScope.launch {
-            _purchaseOrderDetail.value = _purchaseOrderDetail.value.copy(
-                saving = true,
-                error = null,
-            )
-            runCatching { repository.approvePurchaseOrder(poId, exceptionReason) }
-                .onSuccess { po ->
-                    _purchaseOrderDetail.value = _purchaseOrderDetail.value.copy(
-                        saving = false,
-                        purchaseOrder = po,
-                        approved = po,
-                    )
-                }
-                .onFailure { error ->
-                    _purchaseOrderDetail.value = _purchaseOrderDetail.value.copy(
-                        saving = false,
-                        error = problemMessage(error),
-                    )
                 }
         }
     }

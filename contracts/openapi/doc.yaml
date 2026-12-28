@@ -28,7 +28,7 @@ info:
   x-anita-planned-surface:
   - retention/delete
   - signed URL issuance
-  x-anita-source-sha256: c9bb0c52e55030e3642832aebac04b58ff047f8e3220c5bbd70972b446148095
+  x-anita-source-sha256: 52a9a9d4202afb23c0ae0a01cd08e743c2455eb6a948274717e60e4b170f9c06
 paths:
   /v1/attachments/{attachment_id}:
     get:
@@ -356,4 +356,5 @@ x-anita-security-notes:
   - inventory_user
   - website_admin
   - system_admin
+  - accounts
   target: OIDC authorization code + PKCE for dashboard, JWT bearer for Android, OAuth2 client credentials/mTLS for services; scopes are defined in ADR-015.

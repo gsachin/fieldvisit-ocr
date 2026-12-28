@@ -8,13 +8,17 @@ import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
 import {
-  APPROVER_ROLES,
+  COMMERCIAL_ROLES,
   TICKET_APPROVER_ROLES,
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
 import { approvalOutcomeMessage } from "@/lib/commercial-approvals";
-import { mismatchLabel, pdfStatusLabel } from "@/lib/commercial-register";
+import {
+  mismatchLabel,
+  pdfStatusLabel,
+  quotationGrandTotalPaise,
+} from "@/lib/commercial-register";
 import { formatDateTime, formatInrFromPaise, relativeAge, statusLabel } from "@/lib/format";
 import type {
   ApprovalChain,
@@ -216,6 +220,20 @@ function QuotationReview({ quotation }: { quotation: Quotation }) {
               <strong>{formatInrFromPaise(quotation.total_paise)}</strong>
             </dd>
           </div>
+          <div>
+            <dt>Contingency (outside GST)</dt>
+            <dd className="mono">
+              {formatInrFromPaise(quotation.contingency_paise ?? 0)}
+            </dd>
+          </div>
+          <div>
+            <dt>Grand total</dt>
+            <dd className="mono">
+              <strong>
+                {formatInrFromPaise(quotationGrandTotalPaise(quotation))}
+              </strong>
+            </dd>
+          </div>
         </dl>
       </div>
     </details>
@@ -390,7 +408,7 @@ export default async function CommercialApprovalInboxPage({
     error?: string;
   }>;
 }) {
-  const session = await requireRole(APPROVER_ROLES);
+  const session = await requireRole(COMMERCIAL_ROLES);
   const params = await searchParams;
   const cursor = params.cursor ?? "";
   const canOpenTicket = hasRole(session, TICKET_APPROVER_ROLES);

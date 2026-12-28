@@ -16,6 +16,9 @@ from app.api.deps import (
     require_actor,
     require_approval_admin,
     require_finance_reader,
+    require_inventory,
+    require_parts_release,
+    require_preparer,
     require_ticket_approver,
 )
 from app.api.errors import AppError, conflict, forbidden
@@ -49,6 +52,7 @@ from app.api_schemas.commercial import (
     QuotationSendRequest,
     QuotationStatusRequest,
     QuotationUpdate,
+    QuotationVerifyStockRequest,
     ReleaseCreate,
     ReleaseReverseRequest,
 )
@@ -237,6 +241,7 @@ def create_quotation(
         return idempotency.replay_response(replay)
     row = commercial_service.create_quotation(
         db, ticket, payload, actor=actor, settings=settings,
+        actor_roles=actor_roles(db, actor),
         request_id=getattr(request.state, "request_id", None),
     )
     result = commercial_service.serialize_quotation(row, db)
@@ -284,6 +289,7 @@ def update_quotation(
         return idempotency.replay_response(replay)
     row = commercial_service.update_quotation(
         db, row, payload, actor=actor, settings=settings,
+        actor_roles=actor_roles(db, actor),
         request_id=getattr(request.state, "request_id", None),
     )
     result = commercial_service.serialize_quotation(row, db)
@@ -291,11 +297,21 @@ def update_quotation(
     return result
 
 
-@router.post("/quotations/{quotation_id}/issue", response_model=QuotationOut)
+@router.post(
+    "/quotations/{quotation_id}/issue",
+    response_model=QuotationOut,
+    summary="Submit for approval",
+    description=(
+        "T14/Q3: narrows to submit-for-approval only. The quotation enters "
+        "the approval chain (draft -> pending_approval); there is no "
+        "auto-issue. Formal issuance happens at send-for-acceptance after "
+        "Accounts approval and inventory stock verification."
+    ),
+)
 def issue_quotation(
     quotation_id: uuid.UUID,
     request: Request,
-    auth: ClientAuth = Depends(require_actor),
+    auth: ClientAuth = Depends(require_preparer),
     db: Session = Depends(get_db),
 ):
     settings = request.app.state.settings
@@ -312,16 +328,79 @@ def issue_quotation(
         db, row, actor=actor, settings=settings,
         request_id=getattr(request.state, "request_id", None),
     )
-    # Slice B: best-effort PDF at issue; failure leaves pdf_status=pending
-    # and never fails the issue itself (TRD-19 degradation). Pending-
-    # approval quotations (Slice C) generate only once finally issued.
-    if row.status == "issued":
-        row = commercial_service.try_generate_quotation_pdf(
-            db, row, settings=settings, actor=actor,
-            request_id=getattr(request.state, "request_id", None),
-        )
+    # T14: no PDF here any more. The document is formally issued (and the
+    # PDF generated) by send-for-acceptance once both gates have passed.
     result = commercial_service.serialize_quotation(row, db)
     _save_replay(db, request, "quotations.issue", key, body, 200, result)
+    return result
+
+
+@router.post("/quotations/{quotation_id}/verify-stock", response_model=QuotationOut)
+def verify_quotation_stock(
+    quotation_id: uuid.UUID,
+    payload: QuotationVerifyStockRequest,
+    request: Request,
+    auth: ClientAuth = Depends(require_inventory),
+    db: Session = Depends(get_db),
+):
+    """T14/D3 + §6: point-in-time stock verification (approve or return).
+
+    Reads current approved on-hand for each material line and records the
+    requested/available/shortage snapshot. Verification never reserves,
+    holds or writes inventory ledger rows (BR-14). Role-gated only: stock
+    verification is a global inventory authority, not a ticket-scope action.
+    """
+    assert auth.user is not None
+    actor = auth.user
+    row = commercial_service.get_quotation(db, quotation_id)
+    body = {"id": str(quotation_id), **payload.model_dump(mode="json")}
+    replay, key = _replay(db, request, "quotations.verify_stock", body)
+    if replay is not None:
+        return idempotency.replay_response(replay)
+    row = commercial_service.verify_stock(
+        db, row, actor=actor, decision=payload.decision, reason=payload.reason,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = commercial_service.serialize_quotation(row, db)
+    _save_replay(db, request, "quotations.verify_stock", key, body, 200, result)
+    return result
+
+
+@router.post(
+    "/quotations/{quotation_id}/send-for-acceptance",
+    response_model=QuotationOut,
+)
+def send_quotation_for_acceptance(
+    quotation_id: uuid.UUID,
+    request: Request,
+    auth: ClientAuth = Depends(require_preparer),
+    db: Session = Depends(get_db),
+):
+    """T14/§3 row 6: formal issuance of an inventory-verified quotation.
+
+    Allocates the quotation number (first revision only; revisions inherit
+    it), stamps issued_at, emits the outbox event and generates the PDF.
+    """
+    settings = request.app.state.settings
+    assert auth.user is not None
+    actor = auth.user
+    row = commercial_service.get_quotation(db, quotation_id)
+    ticket = ticket_service.get_ticket(db, row.ticket_id)
+    _ensure_update(db, actor, ticket)
+    body = {"id": str(quotation_id)}
+    replay, key = _replay(db, request, "quotations.send_for_acceptance", body)
+    if replay is not None:
+        return idempotency.replay_response(replay)
+    row = commercial_service.send_for_acceptance(
+        db, row, actor=actor, settings=settings,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    row = commercial_service.try_generate_quotation_pdf(
+        db, row, settings=settings, actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = commercial_service.serialize_quotation(row, db)
+    _save_replay(db, request, "quotations.send_for_acceptance", key, body, 200, result)
     return result
 
 
@@ -502,7 +581,7 @@ def approve_purchase_order(
 def create_releases(
     payload: ReleaseCreate,
     request: Request,
-    auth: ClientAuth = Depends(require_ticket_approver),
+    auth: ClientAuth = Depends(require_parts_release),
     db: Session = Depends(get_db),
 ):
     assert auth.user is not None
@@ -624,6 +703,9 @@ def list_quotation_deliveries(
 _QUOTATION_STATUSES = {
     "draft",
     "pending_approval",
+    # T14: post-approval gates before formal issuance.
+    "commercial_approved",
+    "inventory_verified",
     "issued",
     "accepted",
     "rejected",
@@ -1040,7 +1122,7 @@ def reverse_release(
     release_id: uuid.UUID,
     payload: ReleaseReverseRequest,
     request: Request,
-    auth: ClientAuth = Depends(require_ticket_approver),
+    auth: ClientAuth = Depends(require_parts_release),
     db: Session = Depends(get_db),
 ):
     assert auth.user is not None

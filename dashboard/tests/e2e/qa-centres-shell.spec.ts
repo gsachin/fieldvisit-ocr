@@ -51,6 +51,7 @@ const ROLE_HOMES: Array<{
       "/queue",
       "/tickets",
       "/commercial",
+      "/commercial/approvals",
       "/inventory",
       "/inventory/materials",
       "/inventory/receipts",
@@ -80,6 +81,7 @@ const ROLE_HOMES: Array<{
       "/queue",
       "/tickets",
       "/commercial",
+      "/commercial/approvals",
       "/centres",
       "/reports",
       "/notifications",
@@ -91,7 +93,6 @@ const ROLE_HOMES: Array<{
     rolesCaption: "Field visitor · Master data admin",
     links: [
       "/queue",
-      "/commercial",
       "/inventory",
       "/inventory/materials",
       "/inventory/receipts",

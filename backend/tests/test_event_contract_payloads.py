@@ -16,12 +16,12 @@ from typing import Any
 from sqlalchemy import select
 
 from app.db.models import CommercialOutboxEvent
+from tests.t14_lifecycle_support import issue_full_chain
 from tests.test_commercial_slice_c import (
     _accepted_quote_with_po,
     _admin_headers,
     _configure_seller,
     _draft_quote,
-    _issue,
     _seed_stock_db,
     _set_centre_tax,
 )
@@ -135,8 +135,9 @@ def test_actual_payloads_validate_against_frozen_schemas(
     _, _, quote_id = _draft_quote(
         client, headers, approved_centre, mobile_headers, key="r02-quote"
     )
-    issued = _issue(client, quote_id, mobile_headers, "r02-issue")
-    assert issued.status_code == 200, issued.text
+    # T14: quotation.issued is emitted at send-for-acceptance (formal issue).
+    issued = issue_full_chain(client, quote_id, key="r02")
+    assert issued["status"] == "issued"
     accepted = client.post(
         f"/v1/quotations/{quote_id}/accept",
         headers={**mobile_headers, "Idempotency-Key": "r02-accept"},

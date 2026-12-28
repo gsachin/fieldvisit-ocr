@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.db.models import AuditLog, CompanyTaxProfile
 from tests.conftest import ADMIN_PHONE
 from tests.step5_support import in_progress_ticket
+from tests.t14_lifecycle_support import issue_full_chain, preparer_headers
 
 # Synthetic identifiers assembled at runtime (avoid real tax/identity values).
 MH_GSTIN = "27" + "ABCDE" + "1234F1Z5"
@@ -222,9 +223,10 @@ def test_draft_without_seller_state_shows_no_gst_until_profile_is_set(
     assert draft["total_paise"] == 10000
     assert draft["place_of_supply_state_code"] is None
 
+    # T14/D1: submission is a web-preparer action (the field user drafts).
     refused = client.post(
         f"/v1/quotations/{draft['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "t3-none-issue"},
+        headers={**preparer_headers(), "Idempotency-Key": "t3-none-issue"},
     )
     assert refused.status_code == 409, refused.text
     body = refused.json()
@@ -246,11 +248,9 @@ def test_draft_without_seller_state_shows_no_gst_until_profile_is_set(
     assert recalculated["total_paise"] == 11800
     assert recalculated["place_of_supply_state_code"] == "27"
 
-    issued = client.post(
-        f"/v1/quotations/{draft['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "t3-profile-issue"},
-    )
-    assert issued.status_code == 200, issued.text
-    assert issued.json()["status"] == "issued"
-    assert issued.json()["cgst_paise"] == 900
-    assert issued.json()["sgst_paise"] == 900
+    # T14: formal issuance runs the full chain (submit -> Accounts approve ->
+    # stock verify -> send-for-acceptance).
+    issued = issue_full_chain(client, draft["id"], key="t3-profile")
+    assert issued["status"] == "issued"
+    assert issued["cgst_paise"] == 900
+    assert issued["sgst_paise"] == 900

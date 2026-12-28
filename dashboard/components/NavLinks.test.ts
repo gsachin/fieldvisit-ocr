@@ -136,7 +136,12 @@ describe("NavLinks MDA-309 grouped navigation", () => {
       Array.from(groups[index].querySelectorAll("a")).map((link) =>
         link.getAttribute("href"),
       );
-    expect(hrefs(0)).toEqual(["/queue", "/tickets", "/commercial"]);
+    expect(hrefs(0)).toEqual([
+      "/queue",
+      "/tickets",
+      "/commercial",
+      "/commercial/approvals",
+    ]);
     expect(hrefs(1)).toEqual([
       "/inventory",
       "/inventory/materials",

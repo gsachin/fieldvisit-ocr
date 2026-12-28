@@ -69,6 +69,10 @@ class QuotationCreate(BaseModel):
     terms: str | None = Field(default=None, max_length=2000)
     # Raw snapshot captured at the site; format/state validated at issue.
     customer_gstin: str | None = Field(default=None, max_length=15)
+    # T14/D6: contingency sits outside the GST base and is added after tax.
+    # Accepted only from web-preparer roles; a non-zero value from any other
+    # role is refused server-side (services/commercial.py).
+    contingency_paise: int = Field(default=0, ge=0, le=1_000_000_000)
 
 
 class QuotationUpdate(BaseModel):
@@ -78,6 +82,7 @@ class QuotationUpdate(BaseModel):
     valid_until: date | None = None
     terms: str | None = Field(default=None, max_length=2000)
     customer_gstin: str | None = Field(default=None, max_length=15)
+    contingency_paise: int | None = Field(default=None, ge=0, le=1_000_000_000)
 
 
 class QuotationLineOut(BaseModel):
@@ -97,6 +102,28 @@ class QuotationLineOut(BaseModel):
     tax_paise: int
 
 
+class QuotationStockVerificationLine(BaseModel):
+    """T14/D3: point-in-time per-line stock snapshot (no reservation)."""
+
+    line_no: int
+    material_id: UUID | None = None
+    description: str
+    location: str
+    requested_quantity: Decimal
+    available_quantity: Decimal
+    shortage_quantity: Decimal
+
+
+class QuotationStockVerification(BaseModel):
+    decision: str
+    reason: str | None = None
+    verified_by: UUID
+    verified_by_name: str | None = None
+    verified_at: datetime
+    material_line_count: int = 0
+    lines: list[QuotationStockVerificationLine] = Field(default_factory=list)
+
+
 class QuotationOut(BaseModel):
     id: UUID
     number: str | None = None
@@ -114,6 +141,8 @@ class QuotationOut(BaseModel):
     igst_paise: int
     tax_paise: int
     total_paise: int
+    # T14/D6: outside the GST base; grand total = total_paise + contingency.
+    contingency_paise: int = 0
     customer_gstin: str | None = None
     place_of_supply_state_code: str | None = None
     terms: str | None = None
@@ -125,6 +154,8 @@ class QuotationOut(BaseModel):
     pdf_generated_at: datetime | None = None
     pdf_error_code: str | None = None
     rejection_reason: str | None = None
+    # T14/D3: latest stock-verification snapshot (approve or return).
+    stock_verification: QuotationStockVerification | None = None
     # MDA-113: visible revision chain (parent = revised from, superseded_by).
     parent_quotation_id: UUID | None = None
     parent_number: str | None = None
@@ -142,7 +173,24 @@ class QuotationOut(BaseModel):
 class QuotationStatusRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # T14/Q7 (FR-WEB-084): customer rejection carries mandatory remarks,
+    # enforced here server-side (previously dashboard-only).
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class QuotationVerifyStockRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approve", "return"]
     reason: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _return_requires_reason(self):
+        if self.decision == "return" and not (self.reason or "").strip():
+            raise ValueError(
+                "A reason is required when returning a quotation from stock verification."
+            )
+        return self
 
 
 class PurchaseOrderLineIn(BaseModel):
@@ -323,6 +371,8 @@ class CommercialRegisterItemOut(BaseModel):
     status: str
     total_paise: int
     tax_paise: int
+    # T14/D6: contingency shown as its own register line; never in tax.
+    contingency_paise: int = 0
     pdf_status: str = "not_generated"
     version: int
     # MDA-113: revision chain visible on every register row.

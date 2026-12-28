@@ -14,11 +14,22 @@ export const QUOTE_STATUS_OPTIONS = [
   { value: "", label: "All quote statuses" },
   { value: "draft", label: "Draft" },
   { value: "pending_approval", label: "Pending approval" },
+  // T14: approval and inventory gates before formal issuance.
+  { value: "commercial_approved", label: "Commercial approved" },
+  { value: "inventory_verified", label: "Inventory verified" },
   { value: "issued", label: "Issued" },
   { value: "accepted", label: "Accepted" },
   { value: "rejected", label: "Rejected" },
   { value: "expired", label: "Expired" },
 ] as const;
+
+/** T14/D6: grand total = server total (taxable + GST) + contingency. */
+export function quotationGrandTotalPaise(quote: {
+  total_paise: number;
+  contingency_paise?: number | null;
+}): number {
+  return quote.total_paise + (quote.contingency_paise ?? 0);
+}
 
 export const PO_STATUS_OPTIONS = [
   { value: "", label: "Any PO status" },
@@ -300,6 +311,13 @@ export function quoteIdentifier(
   if (item.number) return item.number;
   if (item.status === "pending_approval") {
     return "Pending approval · no number yet";
+  }
+  // T14: number is allocated only at send-for-acceptance (formal issuance).
+  if (item.status === "commercial_approved") {
+    return "Commercial approved · no number yet";
+  }
+  if (item.status === "inventory_verified") {
+    return "Inventory verified · no number yet";
   }
   if (item.status === "draft" && item.version > 1) {
     return `Amended draft · no number yet`;

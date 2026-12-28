@@ -7,10 +7,12 @@ import { SESSION_COOKIE } from "./session-policy";
 
 export { SESSION_COOKIE } from "./session-policy";
 export {
+  ACCOUNTS_ROLES,
   APPROVER_ROLES,
   AUTHENTICATED_ROLES,
   AUDIT_ROLES,
   CENTRE_ROLES,
+  COMMERCIAL_ROLES,
   COST_ROLES,
   INTERNAL_ROLES,
   INVENTORY_ROLES,

@@ -33,6 +33,7 @@ from tests.step5_support import (
     in_progress_ticket,
     seed_stock,
 )
+from tests.t14_lifecycle_support import issue_full_chain
 from tests.test_mw13_security import _register_and_login
 
 BACKEND_DIR = __import__("pathlib").Path(__file__).resolve().parents[1]
@@ -158,11 +159,9 @@ def _accepted_quote_with_po(client, headers, approved_centre, mobile_headers, *,
     )
     assert quote.status_code == 201, quote.text
     quote_id = quote.json()["id"]
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": f"{key}-issue"},
-    )
-    assert issued.status_code == 200, issued.text
+    # T14: formal issuance runs the full lifecycle chain.
+    issued = issue_full_chain(client, quote_id, key=key)
+    assert issued["status"] == "issued"
     accepted = client.post(
         f"/v1/quotations/{quote_id}/accept",
         headers={**mobile_headers, "Idempotency-Key": f"{key}-accept"},

@@ -600,11 +600,6 @@ data class PurchaseOrderOut(
 )
 
 @Serializable
-data class PurchaseOrderApproveRequest(
-    @SerialName("exception_reason") val exceptionReason: String? = null,
-)
-
-@Serializable
 data class ReleaseLineIn(
     @SerialName("line_no") val lineNo: Int,
     val quantity: Double,

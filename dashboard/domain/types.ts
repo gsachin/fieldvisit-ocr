@@ -823,6 +823,8 @@ export interface CommercialRegisterItem {
   status: string;
   total_paise: number;
   tax_paise: number;
+  /** T14/D6: contingency sits outside the GST base; added after tax. */
+  contingency_paise?: number;
   pdf_status: string;
   version: number;
   /** MDA-113: revision chain links visible in the commercial register. */
@@ -861,11 +863,32 @@ export interface CommercialRegisterSummary {
   as_of_date: string;
 }
 
+export interface StockVerificationLine {
+  line_no: number;
+  material_id: string | null;
+  description: string;
+  location: string;
+  requested_quantity: number | string;
+  available_quantity: number | string;
+  shortage_quantity: number | string;
+}
+
+export interface StockVerification {
+  decision: string;
+  reason: string | null;
+  verified_by: string;
+  verified_by_name: string | null;
+  verified_at: string;
+  material_line_count: number;
+  lines: StockVerificationLine[];
+}
+
 export interface QuotationLine {
   id: string;
   line_no: number;
   kind: string;
   material_id: string | null;
+  service_id?: string | null;
   description: string;
   hsn_sac: string | null;
   quantity: number;
@@ -894,6 +917,8 @@ export interface Quotation {
   igst_paise: number;
   tax_paise: number;
   total_paise: number;
+  /** T14/D6: contingency sits outside the GST base; grand total = total + contingency. */
+  contingency_paise?: number;
   customer_gstin: string | null;
   place_of_supply_state_code: string | null;
   terms: string | null;
@@ -905,6 +930,8 @@ export interface Quotation {
   pdf_generated_at: string | null;
   pdf_error_code?: string | null;
   rejection_reason?: string | null;
+  /** T14/D3: latest point-in-time stock verification snapshot. */
+  stock_verification?: StockVerification | null;
   /** MDA-113: revision chain links (nullable on unchanged quotations). */
   parent_quotation_id?: string | null;
   parent_number?: string | null;

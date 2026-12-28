@@ -49,10 +49,16 @@ import java.util.Locale
 internal fun commercialStatusLabel(status: String): String =
     status.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
 
+/** T14/D4: customer rejection remarks are mandatory server-side and here. */
+internal fun quotationRejectReasonError(reason: String): String? =
+    if (reason.isBlank()) "Add the customer's rejection reason." else null
+
 internal fun commercialTone(status: String): Tone = when (status) {
     "accepted", "approved" -> Tone.Success
     "rejected" -> Tone.Danger
-    "issued", "pending_approval" -> Tone.Warning
+    // T14: commercial_approved and inventory_verified sit between approval
+    // and formal issuance, so they stay in the in-progress warning tone.
+    "issued", "pending_approval", "commercial_approved", "inventory_verified" -> Tone.Warning
     else -> Tone.Neutral
 }
 
@@ -115,8 +121,9 @@ fun TicketQuotationsScreen(
                         AnitaCard {
                             Text(
                                 text = "No quotations for this visit yet. " +
-                                    "Create a draft, issue it to the customer, and " +
-                                    "record their acceptance before asking for a PO.",
+                                    "Create a draft; the web office submits it for " +
+                                    "commercial approval, verifies stock and issues it " +
+                                    "to the customer before you record their acceptance.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -367,7 +374,6 @@ fun QuotationDetailScreen(
                     saving = state.savingAction,
                     rejectReason = rejectReason,
                     onRejectReasonChange = { rejectReason = it },
-                    onIssue = { viewModel.issueQuotation(quotation.id) },
                     onAccept = { viewModel.acceptQuotation(quotation.id) },
                     onReject = { viewModel.rejectQuotation(quotation.id, rejectReason) },
                     onAmend = { viewModel.amendQuotation(quotation.id) },
@@ -386,7 +392,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.quotationActions(
     saving: Boolean,
     rejectReason: String,
     onRejectReasonChange: (String) -> Unit,
-    onIssue: () -> Unit,
     onAccept: () -> Unit,
     onReject: () -> Unit,
     onAmend: () -> Unit,
@@ -397,13 +402,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.quotationActions(
     when (quotation.status) {
         "draft" -> {
             item {
-                PrimaryButton(
-                    text = "Issue quotation",
-                    onClick = onIssue,
-                    loading = saving,
-                )
-            }
-            item {
                 SecondaryButton(
                     text = "Edit draft lines",
                     onClick = onEdit,
@@ -412,8 +410,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.quotationActions(
             }
             item {
                 Text(
-                    text = "Issuing fixes the totals and assigns the quotation number. " +
-                        "Taxable lines need an HSN/SAC first.",
+                    text = "Field users prepare drafts only. The web office submits " +
+                        "the draft for Accounts approval, verifies stock and issues it " +
+                        "to the customer. Taxable lines need an HSN/SAC first.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -422,7 +421,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.quotationActions(
         "issued" -> {
             item {
                 PrimaryButton(
-                    text = "Record customer acceptance",
+                    text = "Field visitor recorded customer acceptance",
                     onClick = onAccept,
                     loading = saving,
                 )
@@ -441,14 +440,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.quotationActions(
                     AnitaTextField(
                         value = rejectReason,
                         onValueChange = onRejectReasonChange,
-                        label = "Reason (optional)",
+                        label = "Reason (required)",
                         singleLine = false,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = quotationRejectReasonError(rejectReason)
+                            ?: "The rejection reason is recorded with the quotation.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (quotationRejectReasonError(rejectReason) != null) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton(
                         text = "Reject quotation",
                         onClick = onReject,
-                        enabled = !saving,
+                        enabled = !saving && quotationRejectReasonError(rejectReason) == null,
                     )
                 }
             }
@@ -488,8 +498,34 @@ private fun androidx.compose.foundation.lazy.LazyListScope.quotationActions(
             item {
                 AnitaCard {
                     Text(
-                        text = "This quotation is waiting for manager approval. " +
-                            "It can be issued once the approval completes.",
+                        text = "This quotation is waiting for Accounts approval. " +
+                            "After approval it moves to inventory stock verification " +
+                            "and the office issues it to the customer.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        "commercial_approved" -> {
+            item {
+                AnitaCard {
+                    Text(
+                        text = "Accounts approved this quotation. It is waiting for " +
+                            "inventory stock verification before the office issues it " +
+                            "to the customer.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        "inventory_verified" -> {
+            item {
+                AnitaCard {
+                    Text(
+                        text = "Stock verification passed. The office will issue this " +
+                            "quotation to the customer and assign its number.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

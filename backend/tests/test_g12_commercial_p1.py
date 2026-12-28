@@ -2,13 +2,20 @@
 inbox review payload and approval-participant document access."""
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
-from app.db.models import AuditLog, Quotation
+from app.db.models import ApprovalDecision, AuditLog, Quotation
 from tests.conftest import ADMIN_PHONE
 from tests.step5_support import in_progress_ticket
+from tests.t14_lifecycle_support import (
+    accounts_headers,
+    issue_full_chain,
+    send_for_acceptance,
+    verify_stock,
+)
 from tests.test_commercial_quotations import (
     MH_GSTIN,
     _configure_seller,
@@ -70,11 +77,9 @@ def test_register_po_none_latest_po_and_expiry_refresh(
     )
     assert created.status_code == 201, created.text
     quote_id = created.json()["id"]
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "p1-reg-issue"},
-    )
-    assert issued.status_code == 200, issued.text
+    # T14: formal issuance (allocates the number) runs the full chain.
+    issued = issue_full_chain(client, quote_id, key="p1-reg")
+    assert issued["status"] == "issued"
     accepted = client.post(
         f"/v1/quotations/{quote_id}/accept",
         headers={**mobile_headers, "Idempotency-Key": "p1-reg-accept"},
@@ -182,11 +187,8 @@ def test_quotation_reject_persists_reason_and_approval_reject_requires_reason(
         client, mobile_headers, ticket["id"], _lines(material["id"]), "p1-rej-q"
     )
     quote_id = created.json()["id"]
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "p1-rej-issue"},
-    )
-    assert issued.status_code == 200, issued.text
+    issued = issue_full_chain(client, quote_id, key="p1-rej")
+    assert issued["status"] == "issued"
     rejected = client.post(
         f"/v1/quotations/{quote_id}/reject",
         json={"reason": "Customer chose another supplier."},
@@ -208,10 +210,9 @@ def test_quotation_reject_persists_reason_and_approval_reject_requires_reason(
         assert audit.after["rejection_reason"] == "Customer chose another supplier."
 
     # Approval step rejection: blank reason is rejected server-side.
-    _, manager_headers = _user_headers(
-        client, register_user, MANAGER_PHONE, "Mgr", "p1-rej-mgr", ["reporting_manager"]
-    )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="p1-rej-rule")
+    # T14/Q2: quotation approval steps target accounts only.
+    acc_headers = accounts_headers(client)
+    _make_rule(client, headers, role="accounts", sequence=1, key="p1-rej-rule")
     _, _, approval_quote = _draft_quote(
         client, headers, approved_centre, mobile_headers, key="p1-appr"
     )
@@ -224,7 +225,7 @@ def test_quotation_reject_persists_reason_and_approval_reject_requires_reason(
     blank = client.post(
         f"/v1/approval-decisions/{decision_id}/decision",
         json={"decision": "rejected", "reason": "   "},
-        headers={**manager_headers, "Idempotency-Key": "p1-appr-blank"},
+        headers={**acc_headers, "Idempotency-Key": "p1-appr-blank"},
     )
     assert blank.status_code == 422, blank.text
     assert blank.json()["code"] == "VALIDATION_FAILED"
@@ -232,7 +233,7 @@ def test_quotation_reject_persists_reason_and_approval_reject_requires_reason(
     rejected_step = client.post(
         f"/v1/approval-decisions/{decision_id}/decision",
         json={"decision": "rejected", "reason": "Discount exceeds policy."},
-        headers={**manager_headers, "Idempotency-Key": "p1-appr-rej"},
+        headers={**acc_headers, "Idempotency-Key": "p1-appr-rej"},
     )
     assert rejected_step.status_code == 200, rejected_step.text
     assert rejected_step.json()["reason"] == "Discount exceeds policy."
@@ -248,9 +249,12 @@ def test_inbox_review_payload_recently_decided_and_mda_approver_read(
     _, mda_headers = _user_headers(
         client, register_user, MDA_PHONE, "MDA", "p1-inbox-mda", ["master_data_admin"]
     )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="p1-inbox-r1")
+    # T14/Q2: quotation rules are created for accounts; the chain below then
+    # simulates a pre-T14 in-flight submission whose decision rows keep their
+    # legacy snapshotted roles (§9 — they complete under those roles).
+    _make_rule(client, headers, role="accounts", sequence=1, key="p1-inbox-r1")
     _make_rule(
-        client, headers, role="master_data_admin", sequence=2, key="p1-inbox-r2",
+        client, headers, role="accounts", sequence=2, key="p1-inbox-r2",
         threshold_type="total_paise_gte", threshold_value=1,
     )
     _make_rule(
@@ -262,6 +266,18 @@ def test_inbox_review_payload_recently_decided_and_mda_approver_read(
     )
     issued = _issue(client, quote_id, mobile_headers, "p1-inbox-issue")
     assert issued.json()["status"] == "pending_approval"
+    factory = client.app.state.session_factory
+    with factory() as db:
+        rows = db.scalars(
+            select(ApprovalDecision).where(
+                ApprovalDecision.entity_id == uuid.UUID(quote_id)
+            )
+        ).all()
+        assert len(rows) == 2
+        by_seq = {row.sequence_no: row for row in rows}
+        by_seq[1].approver_role = "reporting_manager"
+        by_seq[2].approver_role = "master_data_admin"
+        db.commit()
     inbox = client.get("/v1/commercial/approval-inbox", headers=manager_headers)
     assert inbox.status_code == 200, inbox.text
     body = inbox.json()
@@ -300,7 +316,16 @@ def test_inbox_review_payload_recently_decided_and_mda_approver_read(
     )
     assert mda_decided.status_code == 200, mda_decided.text
     final_quote = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
-    assert final_quote.json()["status"] == "issued"
+    # T14/§3 row 2 + §9: the completed in-flight chain lands in
+    # commercial_approved, never straight in issued.
+    assert final_quote.json()["status"] == "commercial_approved"
+    assert final_quote.json()["number"] is None
+    # Remaining T14 gates: inventory verification then send-for-acceptance,
+    # which formally issues the quotation and allocates its number.
+    verify_stock(client, quote_id, "p1-inbox-verify")
+    issued_final = send_for_acceptance(client, quote_id, "p1-inbox-send")
+    assert issued_final["status"] == "issued"
+    assert issued_final["number"].startswith("QTN-")
 
     recent = client.get("/v1/commercial/approval-inbox", headers=manager_headers)
     recently = recent.json()["recently_decided"]

@@ -416,7 +416,6 @@ private fun FieldNavHost(
             val poId = backStackEntry.arguments?.getString("poId").orEmpty()
             PurchaseOrderDetailScreen(
                 poId = poId,
-                isApprover = isApprover,
                 viewModel = commercialViewModel,
                 onBack = { navController.popBackStack() },
             )
