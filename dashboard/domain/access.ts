@@ -51,6 +51,10 @@ export const RECEIPT_ROLES = ["inventory_user", "system_admin"];
 // DEC-01 / MW-19: transfer dispatch/receive/cancel use stock-posting roles.
 export const TRANSFER_ROLES = ["inventory_user", "system_admin"];
 
+// T14/Q6: parts release/reversal are inventory functions (mirrors backend
+// PARTS_RELEASE_ROLES); T15 release now deducts stock atomically.
+export const PARTS_RELEASE_ROLES = ["inventory_user", "system_admin"];
+
 // DEC-09 / MW-07: negative-stock override approval is restricted to these
 // roles (mirrors backend OVERRIDE_ROLES; resolved actor only).
 export const OVERRIDE_ROLES = ["inventory_user", "system_admin"];

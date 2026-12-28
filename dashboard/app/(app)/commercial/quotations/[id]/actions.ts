@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { ApiError, apiPatch, apiPost } from "@/infrastructure/api";
 import {
   INVENTORY_ROLES,
+  PARTS_RELEASE_ROLES,
   TICKET_APPROVER_ROLES,
   requireRole,
 } from "@/infrastructure/auth";
@@ -50,6 +51,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   PO_NOT_APPROVED: "Release requires an approved purchase order.",
   RELEASE_NOT_REVERSIBLE: "Only an approved release can be reversed.",
   RELEASE_ALREADY_REVERSED: "This release has already been reversed.",
+  RELEASE_ALREADY_POSTED: "This release has already deducted its stock.",
+  RELEASE_BLOCKED:
+    "Insufficient stock at the material's default location to release these parts.",
+  RELEASE_HAS_PENDING_MOVEMENTS:
+    "Decide or withdraw pending material movements linked to this release before reversing it.",
   FORBIDDEN:
     "Your role cannot change this document, or you can only update tickets assigned to you.",
 };
@@ -562,7 +568,7 @@ export async function createReleaseAction(
   _previous: CommercialActionState,
   formData: FormData,
 ): Promise<CommercialActionState> {
-  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const session = await requireRole(PARTS_RELEASE_ROLES);
   const quotationId = String(formData.get("quotationId") ?? "").trim();
   const purchaseOrderId = optionalUuid(formData, "purchaseOrderId");
   const exceptionType = optionalText(formData, "exceptionType");
@@ -615,7 +621,7 @@ export async function reverseReleaseAction(
   _previous: CommercialActionState,
   formData: FormData,
 ): Promise<CommercialActionState> {
-  const session = await requireRole(TICKET_APPROVER_ROLES);
+  const session = await requireRole(PARTS_RELEASE_ROLES);
   const quotationId = String(formData.get("quotationId") ?? "").trim();
   const releaseId = String(formData.get("releaseId") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();

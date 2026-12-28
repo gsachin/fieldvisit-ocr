@@ -247,6 +247,8 @@ describe("MW-01.2 adjustment validation and stock impact helpers", () => {
     expect(signedTransactionQuantity("received", 2)).toBe(2);
     expect(signedTransactionQuantity("transfer_out", -2)).toBe(-2);
     expect(signedTransactionQuantity("transfer_in", 2)).toBe(2);
+    expect(signedTransactionQuantity("issued", 3)).toBe(-3);
+    expect(signedTransactionQuantity("issue_reversed", 2)).toBe(2);
 
     expect(projectedStockOnHand(10, -2)).toBe(8);
     expect(projectedStockOnHand(10, 5)).toBe(15);
@@ -258,6 +260,8 @@ describe("MW-01.2 adjustment validation and stock impact helpers", () => {
     expect(movementTypeLabel("received", 2)).toBe("Supplier receipt");
     expect(movementTypeLabel("transfer_out", -2)).toBe("Transfer out");
     expect(movementTypeLabel("transfer_in", 2)).toBe("Transfer in");
+    expect(movementTypeLabel("issued", 3)).toBe("Parts issue");
+    expect(movementTypeLabel("issue_reversed", 2)).toBe("Issue reversal");
     expect(movementTypeLabel("returned", 2)).toBe("Field return");
     expect(movementTypeLabel("used", 2)).toBe("Used");
     expect(movementQuantitySummary("adjustment", -2, "pcs")).toBe(
@@ -273,10 +277,13 @@ describe("MDA-163/MDA-164/MDA-187 direct-post presentation helpers", () => {
   it("treats received and opening rows as direct posts", () => {
     expect(isDirectPostMovement("received")).toBe(true);
     expect(isDirectPostMovement("opening")).toBe(true);
+    expect(isDirectPostMovement("issued")).toBe(true);
+    expect(isDirectPostMovement("issue_reversed")).toBe(true);
     expect(isDirectPostMovement("adjustment")).toBe(false);
     expect(isDirectPostMovement("transfer_in")).toBe(false);
     expect(movementStatusLabel("received", "approved")).toBe("Posted");
     expect(movementStatusLabel("opening", "approved")).toBe("Posted");
+    expect(movementStatusLabel("issued", "approved")).toBe("Posted");
     expect(movementStatusLabel("received", "rejected")).toBe("Rejected");
     expect(movementStatusLabel("adjustment", "approved")).toBe("Approved");
     expect(movementStatusLabel("adjustment", "proposed")).toBe("Proposed");

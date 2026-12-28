@@ -43,6 +43,8 @@ export const TXN_TYPES = [
   "received",
   "transfer_out",
   "transfer_in",
+  "issued",
+  "issue_reversed",
 ] as const;
 export const TXN_STATUSES = ["proposed", "approved", "rejected"] as const;
 
@@ -56,6 +58,8 @@ const TXN_TYPE_LABELS: Record<string, string> = {
   received: "Supplier receipt",
   transfer_out: "Transfer out",
   transfer_in: "Transfer in",
+  issued: "Parts issue",
+  issue_reversed: "Issue reversal",
 };
 
 export function txnTypeLabel(value: string): string {

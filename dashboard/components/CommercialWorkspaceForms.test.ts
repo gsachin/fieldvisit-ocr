@@ -279,6 +279,9 @@ describe("G12 commercial workspace forms", () => {
       );
     });
     expect(container.textContent).toContain("Releasing against approved PO PO-100.");
+    expect(container.textContent).toContain(
+      "restores unconsumed issued stock",
+    );
     await setInput("#reverse-reason-release-1", "Returned by engineer");
     await act(async () => {
       button("Reverse release").click();
