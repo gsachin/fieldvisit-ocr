@@ -102,6 +102,7 @@ fun ProposalUpdateResubmitScreen(
             else -> {
                 val editable = canEditAndResubmit(proposal)
                 val current = form!!
+                val fieldErrors = current.validationErrors()
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -221,8 +222,10 @@ fun ProposalUpdateResubmitScreen(
                                     current.gstin?.let { value ->
                                         AnitaTextField(
                                             value = value,
-                                            onValueChange = { form = current.copy(gstin = it) },
+                                            onValueChange = { form = current.copy(gstin = it.uppercase()) },
                                             label = "GSTIN",
+                                            supportingText = fieldErrors["gstin"],
+                                            isError = fieldErrors.containsKey("gstin"),
                                         )
                                     }
                                 }
@@ -276,6 +279,8 @@ fun ProposalUpdateResubmitScreen(
                                             onValueChange = { form = current.copy(pin = it) },
                                             label = "PIN",
                                             keyboardType = KeyboardType.Number,
+                                            supportingText = fieldErrors["pin"],
+                                            isError = fieldErrors.containsKey("pin"),
                                         )
                                     }
                                     current.postOffice?.let { value ->

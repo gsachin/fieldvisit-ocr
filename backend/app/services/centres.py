@@ -33,10 +33,11 @@ from app.db.models.enums import (
 from app.api_schemas.centres import MatchRequest, ProposalCreate, UpdateRequestCreate
 from app.finance.gst import (
     gstin_state_code,
-    is_valid_pan,
+    gstin_validation_error,
     mask_pan,
     normalize_gstin,
     normalize_pan,
+    pan_validation_error,
     state_code_for_name,
 )
 from app import address_fields
@@ -97,23 +98,26 @@ def _validate_update_changes(changes: dict[str, Any]) -> None:
         if field == "centre_name" and isinstance(value, str) and not value.strip():
             errors.append({"field": field, "message": "Centre name cannot be blank."})
             continue
+        # MOD-04: customer tax identity is validated when supplied, with a
+        # specific message naming the structural part that failed. The
+        # normalizers strip separators, so let the validator own the length
+        # message instead of a generic "N characters or fewer" rule.
+        if field in {"gstin", "pan"}:
+            if isinstance(value, str) and value.strip():
+                message = (
+                    gstin_validation_error(value)
+                    if field == "gstin"
+                    else pan_validation_error(value)
+                )
+                if message:
+                    errors.append({"field": field, "message": message})
+            continue
         limit = _STRING_LIMITS.get(field, 200)
         if isinstance(value, str) and len(value.strip()) > limit:
             errors.append(
                 {"field": field, "message": f"Use {limit} characters or fewer."}
             )
             continue
-        # MOD-04: customer tax identity is format-validated when supplied.
-        if field == "gstin" and isinstance(value, str) and value.strip():
-            if gstin_state_code(value) is None:
-                errors.append(
-                    {"field": field, "message": "Enter a valid 15-character GSTIN."}
-                )
-        if field == "pan" and isinstance(value, str) and value.strip():
-            if not is_valid_pan(value):
-                errors.append(
-                    {"field": field, "message": "Enter a valid 10-character PAN."}
-                )
     if errors:
         raise validation_error("Some fields have an invalid value.", fields=errors)
 
@@ -209,13 +213,32 @@ def _normalize_request_values(values: Any) -> Any:
 def _validate_tax_ids(centre_data: dict[str, Any]) -> None:
     errors: list[dict[str, str]] = []
     gstin = centre_data.get("gstin")
-    if gstin and gstin_state_code(str(gstin)) is None:
-        errors.append({"field": "gstin", "message": "Enter a valid 15-character GSTIN."})
+    if gstin:
+        message = gstin_validation_error(str(gstin))
+        if message:
+            errors.append({"field": "gstin", "message": message})
     pan = centre_data.get("pan")
-    if pan and not is_valid_pan(str(pan)):
-        errors.append({"field": "pan", "message": "Enter a valid 10-character PAN."})
+    if pan:
+        message = pan_validation_error(str(pan))
+        if message:
+            errors.append({"field": "pan", "message": message})
     if errors:
         raise validation_error("Some fields have an invalid value.", fields=errors)
+
+
+def _validate_address_pin(
+    address_data: dict[str, Any], *, field: str = "address.pin"
+) -> None:
+    """Reject a supplied PIN that is not 6 numeric digits starting 1-9."""
+    pin = address_data.get("pin")
+    if pin is None:
+        return
+    message = address_fields.pin_validation_error(pin)
+    if message:
+        raise validation_error(
+            "Some address fields have an invalid value.",
+            fields=[{"field": field, "message": message}],
+        )
 
 
 def _centre_values(centre: Centre) -> dict[str, Any]:
@@ -416,7 +439,8 @@ def _mandatory_missing(proposed: dict[str, Any], mandatory: set[str]) -> list[st
         "centre_name": bool(centre.get("centre_name")),
         "phones": bool(centre.get("phones")),
         "address.line1": bool(address.get("line1")),
-        "address.pin": bool(address.get("pin")) and len(str(address.get("pin"))) == 6,
+        "address.pin": address_fields.pin_validation_error(address.get("pin")) is None
+        and bool(address.get("pin")),
         "address.district": bool(address.get("district")),
     }
     return sorted(field for field in mandatory if not checks.get(field, False))
@@ -514,7 +538,15 @@ def change_request_readiness(
 
     if request.kind == ChangeRequestKind.CREATE:
         missing = _mandatory_missing(props, mandatory_fields)
-        if missing:
+        pin_error = address_fields.pin_validation_error(
+            (props.get("address") or {}).get("pin")
+        )
+        if missing or pin_error:
+            detail_parts: list[str] = []
+            if missing:
+                detail_parts.append("Missing mandatory: " + ", ".join(missing))
+            if pin_error:
+                detail_parts.append(f"address.pin: {pin_error}")
             add_check(
                 "mandatory_fields",
                 "Mandatory fields",
@@ -522,9 +554,7 @@ def change_request_readiness(
                 "MANDATORY_FIELDS_MISSING",
             )
             blockers[-1] = "MANDATORY_FIELDS_MISSING"
-            checks[-1]["detail"] = (
-                "Missing mandatory: " + ", ".join(missing)
-            )
+            checks[-1]["detail"] = "; ".join(detail_parts)
         else:
             add_check(
                 "mandatory_fields",
@@ -604,18 +634,29 @@ def change_request_readiness(
         else:
             changes = props.get("changes") or {}
             address_data = props.get("address")
+            address_dict = address_data if isinstance(address_data, dict) else {}
+            pin_error = (
+                address_fields.pin_validation_error(address_dict.get("pin"))
+                if "pin" in address_dict
+                else None
+            )
             missing = _required_missing_after_update(
                 centre,
                 changes,
-                address_data if isinstance(address_data, dict) else {},
+                address_dict,
                 mandatory_fields,
             )
-            if missing:
+            if missing or pin_error:
+                detail_parts = []
+                if missing:
+                    detail_parts.append("Missing mandatory: " + ", ".join(missing))
+                if pin_error:
+                    detail_parts.append(f"pin: {pin_error}")
                 add_check(
                     "mandatory_fields",
                     "Mandatory fields",
                     "blocked",
-                    "Missing mandatory: " + ", ".join(missing),
+                    "; ".join(detail_parts),
                 )
                 blockers[-1] = "MANDATORY_FIELDS_MISSING"
             else:
@@ -928,6 +969,7 @@ def create_proposal(
         )
 
     _validate_tax_ids(payload.centre.model_dump(mode="json"))
+    _validate_address_pin(payload.address.model_dump(mode="json"))
     proposed_centre = payload.centre.model_dump(mode="json")
     proposed_centre["gstin"] = normalize_gstin(proposed_centre.get("gstin"))
     proposed_centre["pan"] = normalize_pan(proposed_centre.get("pan"))
@@ -1350,8 +1392,8 @@ def create_update_request(
             "Some fields cannot be changed through a centre request.",
             fields=[{"field": field, "message": "This field is not updatable."} for field in unknown],
         )
-    if not payload.changes and payload.address is None:
-        raise validation_error("Provide at least one change or an address.")
+    if not payload.changes and payload.address is None and payload.location is None:
+        raise validation_error("Provide at least one change, an address or a location.")
     _validate_update_changes(payload.changes)
     # Only fields the caller actually provided participate (PATCH semantics):
     # omitted address fields keep their current values instead of being
@@ -1363,6 +1405,7 @@ def create_update_request(
         if payload.address is not None
         else {}
     )
+    _validate_address_pin(address_changes, field="pin")
     missing = _required_missing_after_update(
         centre, payload.changes, address_changes, mandatory_fields
     )
@@ -1377,6 +1420,8 @@ def create_update_request(
     proposed: dict[str, Any] = {"changes": payload.changes}
     if payload.address is not None:
         proposed["address"] = address_changes
+    if payload.location is not None:
+        proposed["location"] = payload.location.model_dump(mode="json")
 
     supersedes_id = _resolve_supersedes_request(
         db,
@@ -1944,6 +1989,7 @@ def decide(
             address_data = address_fields.normalize_address_values(
                 proposed.get("address") or {}
             )
+            _validate_address_pin(address_data)
             location = proposed.get("location") or {}
             centre_code = _normalized_centre_code(centre_data.get("centre_code"))
             _assert_centre_code_available(db, centre_code)
@@ -2087,10 +2133,12 @@ def decide(
                 "address": _address_values(centre.address),
             }
             changes = request.proposed_values.get("changes") or {}
+            _validate_update_changes(changes)
             _apply_update(centre, changes, db=db, actor=reviewer)
             address_data = request.proposed_values.get("address")
             if isinstance(address_data, dict) and address_data:
                 address_data = address_fields.normalize_address_values(address_data)
+                _validate_address_pin(address_data, field="pin")
                 for field in (
                     "line1",
                     "line2",
@@ -2104,6 +2152,16 @@ def decide(
                     if field in address_data:
                         setattr(centre.address, field, address_data.get(field))
                 centre.address.verification_status = AddressVerification.CONFIRMED
+            location = request.proposed_values.get("location")
+            if isinstance(location, dict):
+                latitude = location.get("latitude")
+                longitude = location.get("longitude")
+                if latitude is not None and longitude is not None:
+                    centre.latitude = latitude
+                    centre.longitude = longitude
+                    if centre.address is not None:
+                        centre.address.latitude = latitude
+                        centre.address.longitude = longitude
             if _normalized_centre_code(centre.centre_code) is None:
                 centre.centre_code = _allocate_centre_code(
                     db,

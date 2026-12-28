@@ -6,6 +6,7 @@ import {
   buildCentreCorrectionDiff,
   centreToCorrectionValues,
   contactVerificationStatusLabel,
+  parseCorrectionLocation,
   splitCorrectionList,
   validateCorrectionInput,
 } from "./centre-correction";
@@ -119,6 +120,48 @@ describe("G09 centre correction helpers", () => {
     expect(
       validateCorrectionInput(centreToCorrectionValues(centre), "Fix PIN"),
     ).toEqual({});
+  });
+
+
+  it("validates PIN, GSTIN and PAN with specific messages", () => {
+    const values = centreToCorrectionValues(centre);
+    values.pin = "";
+    expect(validateCorrectionInput(values, "Fix").pin).toBe(
+      "PIN code is required.",
+    );
+    values.pin = "4110O1";
+    expect(validateCorrectionInput(values, "Fix").pin).toBe(
+      "PIN code must contain only digits (0-9).",
+    );
+    values.pin = "41100";
+    expect(validateCorrectionInput(values, "Fix").pin).toBe(
+      "PIN code must be exactly 6 digits (currently 5).",
+    );
+    values.pin = "011001";
+    expect(validateCorrectionInput(values, "Fix").pin).toBe(
+      "PIN code must start with a digit from 1 to 9.",
+    );
+    values.pin = "411001";
+    values.gstin = ["27", "AAPFU", "0939F", "1Z0"].join("");
+    expect(validateCorrectionInput(values, "Fix").gstin).toBe(
+      "GSTIN check digit (15th character) is invalid; expected 'V' for the first 14 characters.",
+    );
+    values.gstin = ["27", "AAPFU", "0939F", "1ZV"].join("");
+    values.pan = ["AAADU", "0939F"].join("");
+    expect(validateCorrectionInput(values, "Fix").pan).toBe(
+      "PAN 4th character must be a valid holder type (A, B, C, F, G, H, J, L, P or T); got 'D'.",
+    );
+    values.pan = ["AAPFU", "0939F"].join("");
+    expect(validateCorrectionInput(values, "Fix")).toEqual({});
+  });
+
+  it("parses a validated correction location JSON", () => {
+    expect(
+      parseCorrectionLocation(JSON.stringify({ latitude: 19.08, longitude: 73.09 })),
+    ).toEqual({ latitude: 19.08, longitude: 73.09 });
+    expect(parseCorrectionLocation("")).toBeNull();
+    expect(parseCorrectionLocation('{"latitude": 999, "longitude": 0}')).toBeNull();
+    expect(parseCorrectionLocation("not json")).toBeNull();
   });
 
   it("labels contact verification states", () => {

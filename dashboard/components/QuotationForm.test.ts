@@ -61,7 +61,7 @@ function button(label: string): HTMLButtonElement {
 
 const initial = {
   ticketId: "ticket-1",
-  customerGstin: "27TESTGSTINPUT",
+  customerGstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
   validUntil: "2026-12-30",
   terms: "Net 15",
   contingency: "125.50",
@@ -118,7 +118,7 @@ describe("T14 QuotationForm", () => {
     const formData = actionMock.createQuotationAction.mock.calls[0][1] as FormData;
     expect(formData.get("ticketId")).toBe("ticket-1");
     expect(formData.get("contingency")).toBe("125.50");
-    expect(formData.get("customerGstin")).toBe("27TESTGSTINPUT");
+    expect(formData.get("customerGstin")).toBe(["27", "ABCPE", "1234F", "1ZB"].join(""));
     const lines = JSON.parse(String(formData.get("linesJson")));
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatchObject({

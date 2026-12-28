@@ -58,7 +58,7 @@ SYS_PHONE = "+919700000462"
 MANAGER_PHONE = "+919700000463"
 WEBSITE_PHONE = "+919700000464"
 # Synthetic GSTIN assembled at runtime (avoid committing literal PII-shaped fixtures).
-SYNTHETIC_GSTIN = "27" + "ABCDE" + "1234F1Z5"
+SYNTHETIC_GSTIN = "27" + "ABCPE" + "1234F1ZB"
 BACKEND_DIR = __import__("pathlib").Path(__file__).resolve().parents[1]
 
 

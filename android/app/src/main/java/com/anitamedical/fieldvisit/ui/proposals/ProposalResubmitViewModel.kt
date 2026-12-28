@@ -63,6 +63,13 @@ class ProposalResubmitViewModel(application: Application) : AndroidViewModel(app
             )
             return
         }
+        val validationErrors = form.validationErrors()
+        if (validationErrors.isNotEmpty()) {
+            _state.value = _state.value.copy(
+                error = validationErrors.values.joinToString(" "),
+            )
+            return
+        }
         viewModelScope.launch {
             _state.value = _state.value.copy(saving = true, error = null)
             val settings = container.settingsRepository.settings.first()

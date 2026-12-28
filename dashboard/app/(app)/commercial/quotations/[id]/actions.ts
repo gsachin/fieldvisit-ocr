@@ -18,6 +18,7 @@ import {
   rupeesToPaise,
   type CommercialActionState,
 } from "@/lib/commercial-actions";
+import { gstinValidationError, panValidationError } from "@/lib/indian-identifiers";
 
 const ERROR_MESSAGES: Record<string, string> = {
   QUOTE_NOT_DRAFT: "Only a draft quotation can be edited or submitted for approval.",
@@ -76,9 +77,13 @@ function actionError(
       const key = field.field.split(".").pop() ?? field.field;
       fieldErrors[key] = field.message;
     }
+    const firstFieldMessage = Object.values(fieldErrors)[0];
     const message =
-      ERROR_MESSAGES[error.code] ??
-      (error.message || "The action could not be completed.");
+      (error.code === "GSTIN_INVALID" || error.code === "VALIDATION_FAILED") &&
+      firstFieldMessage
+        ? firstFieldMessage
+        : ERROR_MESSAGES[error.code] ??
+          (error.message || "The action could not be completed.");
     return {
       ...INITIAL_COMMERCIAL_ACTION_STATE,
       error:
@@ -251,12 +256,24 @@ function quotationPayloadFromForm(
       },
     };
   }
+  const customerGstin = optionalText(formData, "customerGstin")?.toUpperCase() ?? null;
+  const customerGstinError = gstinValidationError(customerGstin);
+  if (customerGstinError) {
+    return {
+      error: {
+        ...INITIAL_COMMERCIAL_ACTION_STATE,
+        error: customerGstinError,
+        fieldErrors: { customer_gstin: customerGstinError },
+        code: "VALIDATION_FAILED",
+      },
+    };
+  }
   return {
     payload: {
       lines: parsedLines.lines,
       valid_until: optionalText(formData, "validUntil"),
       terms: optionalText(formData, "terms"),
-      customer_gstin: optionalText(formData, "customerGstin")?.toUpperCase() ?? null,
+      customer_gstin: customerGstin,
       contingency_paise: contingency,
     },
   };
@@ -485,14 +502,29 @@ export async function savePurchaseOrderAction(
       code: "VALIDATION_FAILED",
     };
   }
+  const poPan = optionalText(formData, "pan")?.toUpperCase() ?? null;
+  const poGstin = optionalText(formData, "gstin")?.toUpperCase() ?? null;
+  const poTaxErrors: Record<string, string> = {};
+  const poGstinError = gstinValidationError(poGstin);
+  if (poGstinError) poTaxErrors.gstin = poGstinError;
+  const poPanError = panValidationError(poPan);
+  if (poPanError) poTaxErrors.pan = poPanError;
+  if (Object.keys(poTaxErrors).length > 0) {
+    return {
+      ...INITIAL_COMMERCIAL_ACTION_STATE,
+      error: Object.values(poTaxErrors)[0],
+      fieldErrors: poTaxErrors,
+      code: "VALIDATION_FAILED",
+    };
+  }
   const payload = {
     quotation_id: quotationId,
     po_number: poNumber,
     po_date: optionalText(formData, "poDate"),
     billing_address: optionalText(formData, "billingAddress"),
     delivery_address: optionalText(formData, "deliveryAddress"),
-    pan: optionalText(formData, "pan")?.toUpperCase() ?? null,
-    gstin: optionalText(formData, "gstin")?.toUpperCase() ?? null,
+    pan: poPan,
+    gstin: poGstin,
     contact: optionalText(formData, "contact"),
     terms: optionalText(formData, "terms"),
     document_attachment_id: optionalUuid(formData, "documentAttachmentId"),

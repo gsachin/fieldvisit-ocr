@@ -150,10 +150,11 @@ export function CompanyTaxProfileForm({
           id="tax-profile-gstin"
           name="gstin"
           value={values.gstin}
-          maxLength={15}
           disabled={pending}
           aria-invalid={Boolean(gstinError)}
-          onChange={(event) => updateField("gstin", event.target.value)}
+          onChange={(event) =>
+            updateField("gstin", event.target.value.toUpperCase())
+          }
         />
         {gstinError ? (
           <p className="field-error" id="tax-profile-gstin-error" role="alert">

@@ -43,7 +43,8 @@ services:
       LLM_BASE_URL: http://host.docker.internal:11434/v1
       LLM_MODEL: qwen2.5:1.5b-instruct
       OCR_PROVIDER: passthrough
-      GEOCODER_PROVIDER: "null"
+      # Dev stack: enables PIN-code -> location lookup for web corrections.
+      GEOCODER_PROVIDER: "nominatim"
       AV_REQUIRED: "false"
       LOG_LEVEL: INFO
       COMPANY_STATE_CODE: ${COMPANY_STATE_CODE:-}

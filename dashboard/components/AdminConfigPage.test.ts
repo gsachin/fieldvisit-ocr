@@ -41,7 +41,7 @@ import ConfigPage from "../app/(app)/admin/config/page";
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-const MH_GSTIN = ["27", "ABCDE", "1234F", "1Z5"].join("");
+const MH_GSTIN = ["27", "ABCPE", "1234F", "1ZB"].join("");
 
 const config = {
   mandatory_centre_fields: ["centre_name", "district"],

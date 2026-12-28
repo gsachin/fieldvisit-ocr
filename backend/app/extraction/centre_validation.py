@@ -82,10 +82,19 @@ def _normalize_pin(value: Any, notes: "_Notes", ocr_text: str | None) -> str | N
     cleaned = _clean(value)
     if not cleaned:
         return None
-    digits = _digits(cleaned)
-    if len(digits) != 6 or digits.startswith("0"):
+    compact = re.sub(r"[\s-]", "", cleaned)
+    if not compact.isdigit():
+        notes.fix("Removed a PIN that contained non-numeric characters.")
+        notes.warn("PIN code must contain only digits (0-9).")
+        return None
+    digits = compact
+    if len(digits) != 6:
         notes.fix("Removed a PIN that was not six digits.")
-        notes.warn("PIN was not clearly printed; please confirm.")
+        notes.warn(f"PIN code must be exactly 6 digits (got {len(digits)} digits).")
+        return None
+    if digits.startswith("0"):
+        notes.fix("Removed a PIN that started with 0.")
+        notes.warn("PIN code must start with a digit from 1 to 9.")
         return None
     if ocr_text and digits not in _digits(ocr_text):
         notes.warn("PIN was not clearly printed; please confirm.")

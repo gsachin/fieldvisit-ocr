@@ -11,6 +11,7 @@ import {
   type PurchaseOrderFormLine,
   type PurchaseOrderFormValues,
 } from "@/lib/commercial-actions";
+import { gstinValidationError, panValidationError } from "@/lib/indian-identifiers";
 
 function parsePercentToBp(raw: string): number | null {
   const trimmed = raw.trim() || "0";
@@ -37,6 +38,7 @@ export function PurchaseOrderForm({
   >(savePurchaseOrderAction, INITIAL_COMMERCIAL_ACTION_STATE);
   const [values, setValues] = useState<PurchaseOrderFormValues>(initial);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [localFieldErrors, setLocalFieldErrors] = useState<Record<string, string>>({});
   const [idempotencyKey] = useState(() => {
     try {
       return crypto.randomUUID();
@@ -79,6 +81,17 @@ export function PurchaseOrderForm({
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLocalError(null);
+    setLocalFieldErrors({});
+    const taxErrors: Record<string, string> = {};
+    const gstinError = gstinValidationError(values.gstin);
+    if (gstinError) taxErrors.gstin = gstinError;
+    const panError = panValidationError(values.pan);
+    if (panError) taxErrors.pan = panError;
+    if (Object.keys(taxErrors).length > 0) {
+      setLocalFieldErrors(taxErrors);
+      setLocalError(Object.values(taxErrors)[0]);
+      return;
+    }
     if (!values.poNumber.trim()) {
       setLocalError("Enter the customer PO number.");
       return;
@@ -141,7 +154,7 @@ export function PurchaseOrderForm({
     startTransition(() => formAction(data));
   }
 
-  const fieldError = (key: string) => state.fieldErrors[key];
+  const fieldError = (key: string) => localFieldErrors[key] ?? state.fieldErrors[key];
 
   return (
     <form className="decision-form" onSubmit={handleSubmit} noValidate>
@@ -184,7 +197,6 @@ export function PurchaseOrderForm({
         <input
           id={`${prefix}-gstin`}
           value={values.gstin}
-          maxLength={15}
           disabled={pending}
           aria-invalid={Boolean(fieldError("gstin"))}
           onChange={(event) => setField("gstin", event.target.value.toUpperCase())}
@@ -203,7 +215,6 @@ export function PurchaseOrderForm({
         <input
           id={`${prefix}-pan`}
           value={values.pan}
-          maxLength={10}
           disabled={pending}
           aria-invalid={Boolean(fieldError("pan"))}
           onChange={(event) => setField("pan", event.target.value.toUpperCase())}

@@ -11,6 +11,7 @@ import com.anitamedical.fieldvisit.data.MatchRequest
 import com.anitamedical.fieldvisit.data.ProposalLocation
 import com.anitamedical.fieldvisit.data.ProposalOut
 import com.anitamedical.fieldvisit.ocr.OcrResult
+import com.anitamedical.fieldvisit.util.pinValidationError
 import com.anitamedical.fieldvisit.util.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +45,8 @@ data class LocationUiState(
     val accuracy: Float? = null,
     val label: String? = null,
     val error: String? = null,
+    /** PIN code the coordinates were resolved from, or null for a GPS fix. */
+    val pin: String? = null,
 )
 
 data class MatchUiState(
@@ -133,7 +136,7 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
                         missingFields = response.missingFields,
                     )
                 },
-                onFailure = {
+                onFailure = { error ->
                     CentreDraft(
                         imagePath = imagePath,
                         ocrText = ocr.text,
@@ -143,6 +146,7 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
                         warnings = listOfNotNull(
                             uploadWarning,
                             "Automatic extraction failed. Enter the details manually.",
+                            error.userMessage(),
                         ),
                         missingFields = listOf(
                             "centre_name",
@@ -250,6 +254,51 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Drop a PIN-derived location when the PIN is edited to an invalid value. */
+    fun clearPinLocation() {
+        if (_location.value.pin != null && !_location.value.loading) {
+            _location.value = LocationUiState()
+        }
+    }
+
+    /**
+     * Resolve the geo-location field from the entered PIN code: geocode the
+     * PIN to coordinates and reverse-geocode the place label for display.
+     */
+    fun captureLocationFromPin(rawPin: String) {
+        if (_location.value.loading) return
+        val pin = rawPin.trim()
+        val pinError = pinValidationError(pin, required = true)
+        if (pinError != null) {
+            _location.value = _location.value.copy(error = pinError)
+            return
+        }
+        if (_location.value.pin == pin && _location.value.latitude != null) return
+        viewModelScope.launch {
+            _location.value = _location.value.copy(loading = true, error = null)
+            val place = container.locationService.geocode("$pin, India")
+            if (place == null) {
+                _location.value = _location.value.copy(
+                    loading = false,
+                    error = "Could not find a location for PIN $pin. " +
+                        "Check the PIN code and try again, or use my location.",
+                )
+                return@launch
+            }
+            val label = container.locationService.describe(
+                place.latitude,
+                place.longitude,
+            ) ?: place.label
+            _location.value = LocationUiState(
+                latitude = place.latitude,
+                longitude = place.longitude,
+                accuracy = null,
+                label = label ?: "Location from PIN $pin",
+                pin = pin,
+            )
+        }
+    }
+
     fun findMatches(form: CentreForm) {
         if (_matches.value.loading) return
         viewModelScope.launch {
@@ -275,10 +324,10 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
 
     fun submit(form: CentreForm) {
         if (_submit.value.saving) return
-        val missing = form.missingFields()
-        if (missing.isNotEmpty()) {
+        val errors = form.fieldErrors()
+        if (errors.isNotEmpty()) {
             _submit.value = SubmitUiState(
-                error = "Complete the mandatory fields: ${missing.joinToString(", ")}.",
+                error = errors.values.joinToString(" "),
             )
             return
         }

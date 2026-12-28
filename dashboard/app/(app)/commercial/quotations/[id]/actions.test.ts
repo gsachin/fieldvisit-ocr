@@ -176,7 +176,7 @@ describe("G12 quotation workspace actions", () => {
         INITIAL_COMMERCIAL_ACTION_STATE,
         form({
           poNumber: "PO-100",
-          gstin: "27testgstinput",
+          gstin: "27abcpe1234f1zb",
           linesJson: lines,
         }),
       ),
@@ -186,7 +186,7 @@ describe("G12 quotation workspace actions", () => {
       expect.objectContaining({
         quotation_id: "quote-1",
         po_number: "PO-100",
-        gstin: "27TESTGSTINPUT",
+        gstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
         lines: [
           expect.objectContaining({
             description: "CT filter",
@@ -373,7 +373,7 @@ describe("G12 quotation workspace actions", () => {
         INITIAL_COMMERCIAL_ACTION_STATE,
         form({
           ticketId: "ticket-1",
-          customerGstin: "27testgstinput",
+          customerGstin: "27abcpe1234f1zb",
           validUntil: "2026-12-30",
           terms: "Net 15",
           contingency: "125.50",
@@ -390,7 +390,7 @@ describe("G12 quotation workspace actions", () => {
       expect.objectContaining({
         ticket_id: "ticket-1",
         contingency_paise: 12550,
-        customer_gstin: "27TESTGSTINPUT",
+        customer_gstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
         valid_until: "2026-12-30",
         terms: "Net 15",
         lines: [

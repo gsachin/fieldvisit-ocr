@@ -27,7 +27,7 @@ info:
   - /v1/imports
   - CRM identifier fields
   - duplicate/merge
-  x-anita-source-sha256: b56ee436afeddd6274166c0e1de9ed7fafc78bb1143577bd4b5f3c64202968c5
+  x-anita-source-sha256: 8b733ba33a03d244874d7577029f4d8cd0e47823d5c9bbaabb8430b1c7a0b6ad
 paths:
   /v1/address/resolve:
     post:
@@ -1113,6 +1113,12 @@ components:
             type: number
           - type: 'null'
           title: Longitude
+        pin:
+          anyOf:
+          - maxLength: 20
+            type: string
+          - type: 'null'
+          title: Pin
         query:
           anyOf:
           - maxLength: 300
@@ -1262,7 +1268,7 @@ components:
           title: Locality
         pin:
           anyOf:
-          - maxLength: 10
+          - maxLength: 20
             type: string
           - type: 'null'
           title: Pin
@@ -1899,7 +1905,7 @@ components:
           type: array
         pin:
           anyOf:
-          - maxLength: 10
+          - maxLength: 20
             type: string
           - type: 'null'
           title: Pin
@@ -2103,7 +2109,7 @@ components:
           title: Locality
         pin:
           anyOf:
-          - maxLength: 10
+          - maxLength: 20
             type: string
           - type: 'null'
           title: Pin
@@ -2151,7 +2157,7 @@ components:
           title: Contact Name
         gstin:
           anyOf:
-          - maxLength: 15
+          - maxLength: 32
             type: string
           - type: 'null'
           title: Gstin
@@ -2163,7 +2169,7 @@ components:
           title: Owner Name
         pan:
           anyOf:
-          - maxLength: 10
+          - maxLength: 32
             type: string
           - type: 'null'
           title: Pan
@@ -2793,6 +2799,10 @@ components:
           additionalProperties: true
           title: Changes
           type: object
+        location:
+          anyOf:
+          - $ref: '#/components/schemas/ProposalLocation'
+          - type: 'null'
         reason:
           anyOf:
           - maxLength: 2000

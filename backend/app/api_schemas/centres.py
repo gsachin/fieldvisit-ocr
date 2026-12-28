@@ -15,7 +15,7 @@ class MatchRequest(BaseModel):
     centre_name: str | None = Field(default=None, max_length=200)
     centre_code: str | None = Field(default=None, max_length=60)
     phones: list[str] = Field(default_factory=list, max_length=10)
-    pin: str | None = Field(default=None, max_length=10)
+    pin: str | None = Field(default=None, max_length=20)
     address_text: str | None = Field(default=None, max_length=500)
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -46,8 +46,11 @@ class ProposalCentre(BaseModel):
     services: list[str] = Field(default_factory=list)
     working_hours: str | None = Field(default=None, max_length=200)
     centre_code: str | None = Field(default=None, max_length=60)
-    gstin: str | None = Field(default=None, max_length=15)
-    pan: str | None = Field(default=None, max_length=10)
+    # Lengths are deliberately generous here so the service returns a
+    # specific structural message (e.g. "GSTIN must be exactly 15 characters")
+    # instead of a generic schema max-length error.
+    gstin: str | None = Field(default=None, max_length=32)
+    pan: str | None = Field(default=None, max_length=32)
 
 
 class ProposalAddress(BaseModel):
@@ -58,7 +61,7 @@ class ProposalAddress(BaseModel):
     locality: str | None = Field(default=None, max_length=120)
     district: str | None = Field(default=None, max_length=120)
     state: str | None = Field(default=None, max_length=120)
-    pin: str | None = Field(default=None, max_length=10)
+    pin: str | None = Field(default=None, max_length=20)
     post_office: str | None = Field(default=None, max_length=120)
     post_office_name: str | None = Field(default=None, max_length=120)
 
@@ -78,7 +81,7 @@ class CentreAddressUpdate(BaseModel):
     locality: str | None = Field(default=None, max_length=120)
     district: str | None = Field(default=None, max_length=120)
     state: str | None = Field(default=None, max_length=120)
-    pin: str | None = Field(default=None, max_length=10)
+    pin: str | None = Field(default=None, max_length=20)
     post_office: str | None = Field(default=None, max_length=120)
     post_office_name: str | None = Field(default=None, max_length=120)
 
@@ -110,6 +113,9 @@ class UpdateRequestCreate(BaseModel):
     requested_by_phone: str | None = Field(default=None, max_length=24)
     changes: dict[str, Any] = Field(default_factory=dict)
     address: CentreAddressUpdate | None = None
+    # Optional corrected map location (e.g. resolved from the PIN code);
+    # applied to the centre and its address when the request is approved.
+    location: ProposalLocation | None = None
     reason: str | None = Field(default=None, max_length=2000)
     supersedes_request_id: UUID | None = None
 

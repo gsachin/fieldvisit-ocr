@@ -68,7 +68,7 @@ class QuotationCreate(BaseModel):
     valid_until: date | None = None
     terms: str | None = Field(default=None, max_length=2000)
     # Raw snapshot captured at the site; format/state validated at issue.
-    customer_gstin: str | None = Field(default=None, max_length=15)
+    customer_gstin: str | None = Field(default=None, max_length=32)
     # T14/D6: contingency sits outside the GST base and is added after tax.
     # Accepted only from web-preparer roles; a non-zero value from any other
     # role is refused server-side (services/commercial.py).
@@ -81,7 +81,7 @@ class QuotationUpdate(BaseModel):
     lines: list[QuotationLineIn] | None = Field(default=None, min_length=1, max_length=100)
     valid_until: date | None = None
     terms: str | None = Field(default=None, max_length=2000)
-    customer_gstin: str | None = Field(default=None, max_length=15)
+    customer_gstin: str | None = Field(default=None, max_length=32)
     contingency_paise: int | None = Field(default=None, ge=0, le=1_000_000_000)
 
 
@@ -212,8 +212,8 @@ class PurchaseOrderCreate(BaseModel):
     po_date: date | None = None
     billing_address: str | None = Field(default=None, max_length=2000)
     delivery_address: str | None = Field(default=None, max_length=2000)
-    pan: str | None = Field(default=None, max_length=10)
-    gstin: str | None = Field(default=None, max_length=15)
+    pan: str | None = Field(default=None, max_length=32)
+    gstin: str | None = Field(default=None, max_length=32)
     contact: str | None = Field(default=None, max_length=200)
     terms: str | None = Field(default=None, max_length=2000)
     document_attachment_id: UUID | None = None
@@ -227,8 +227,8 @@ class PurchaseOrderUpdate(BaseModel):
     po_date: date | None = None
     billing_address: str | None = Field(default=None, max_length=2000)
     delivery_address: str | None = Field(default=None, max_length=2000)
-    pan: str | None = Field(default=None, max_length=10)
-    gstin: str | None = Field(default=None, max_length=15)
+    pan: str | None = Field(default=None, max_length=32)
+    gstin: str | None = Field(default=None, max_length=32)
     contact: str | None = Field(default=None, max_length=200)
     terms: str | None = Field(default=None, max_length=2000)
     document_attachment_id: UUID | None = None

@@ -38,8 +38,8 @@ from tests.test_mw13_security import _register_and_login
 
 BACKEND_DIR = __import__("pathlib").Path(__file__).resolve().parents[1]
 
-SELLER_GSTIN = "27" + "ABCDE" + "1234F1Z5"
-MH_GSTIN = "27" + "ABCDE" + "1234F1Z5"
+SELLER_GSTIN = "27" + "ABCPE" + "1234F1ZB"
+MH_GSTIN = "27" + "ABCPE" + "1234F1ZB"
 MANAGER_PHONE = "+919700000456"
 
 

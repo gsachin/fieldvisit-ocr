@@ -99,5 +99,24 @@ export function changeRequestDiffRows(
       }
     }
   }
+  const location = request.proposed_values.location;
+  if (location) {
+    if (location.latitude !== undefined) {
+      rows.push({
+        label: "Latitude",
+        current: previousCentre.latitude,
+        proposed: location.latitude,
+        changed: true,
+      });
+    }
+    if (location.longitude !== undefined) {
+      rows.push({
+        label: "Longitude",
+        current: previousCentre.longitude,
+        proposed: location.longitude,
+        changed: true,
+      });
+    }
+  }
   return rows;
 }

@@ -16,9 +16,15 @@ import type {
 import {
   INITIAL_CONTACT_VERIFICATION_STATE,
   INITIAL_CORRECTION_STATE,
+  parseCorrectionLocation,
   type ContactVerificationActionState,
   type CorrectionActionState,
 } from "@/lib/centre-correction";
+import {
+  gstinValidationError,
+  panValidationError,
+  pinValidationError,
+} from "@/lib/indian-identifiers";
 
 function text(formData: FormData, key: string): string {
   return String(formData.get(key) ?? "").trim();
@@ -65,14 +71,39 @@ export async function proposeCorrectionAction(
       code: "VALIDATION_FAILED",
     };
   }
+  const location = parseCorrectionLocation(text(formData, "locationJson"));
   if (
     changes === null ||
     address === null ||
-    (Object.keys(changes).length === 0 && Object.keys(address).length === 0)
+    (Object.keys(changes).length === 0 &&
+      Object.keys(address).length === 0 &&
+      location === null)
   ) {
     return {
       ...INITIAL_CORRECTION_STATE,
       error: "Change at least one field before submitting a correction.",
+      code: "VALIDATION_FAILED",
+    };
+  }
+  const fieldErrors: Record<string, string> = {};
+  const gstinError =
+    typeof changes?.gstin === "string" ? gstinValidationError(changes.gstin) : null;
+  if (gstinError) fieldErrors.gstin = gstinError;
+  const panError =
+    typeof changes?.pan === "string" ? panValidationError(changes.pan) : null;
+  if (panError) fieldErrors.pan = panError;
+  if (address && "pin" in address) {
+    const pinError = pinValidationError(
+      typeof address.pin === "string" ? address.pin : "",
+      { required: true },
+    );
+    if (pinError) fieldErrors.pin = pinError;
+  }
+  if (Object.keys(fieldErrors).length > 0) {
+    return {
+      ...INITIAL_CORRECTION_STATE,
+      error: Object.values(fieldErrors)[0],
+      fieldErrors,
       code: "VALIDATION_FAILED",
     };
   }
@@ -83,6 +114,7 @@ export async function proposeCorrectionAction(
         requested_by_phone: session.phone,
         changes,
         address: Object.keys(address).length > 0 ? address : null,
+        ...(location ? { location } : {}),
         reason,
       },
       session.phone,

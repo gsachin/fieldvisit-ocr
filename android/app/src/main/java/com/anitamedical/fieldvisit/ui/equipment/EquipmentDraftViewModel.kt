@@ -109,7 +109,7 @@ class EquipmentDraftViewModel(application: Application) : AndroidViewModel(appli
                         missingFields = response.missingFields,
                     )
                 },
-                onFailure = {
+                onFailure = { error ->
                     EquipmentDraft(
                         imagePath = imagePath,
                         ocrText = ocr.text,
@@ -120,6 +120,7 @@ class EquipmentDraftViewModel(application: Application) : AndroidViewModel(appli
                         warnings = listOfNotNull(
                             uploadWarning,
                             "Automatic extraction failed. Enter the nameplate details manually.",
+                            error.userMessage(),
                         ),
                         missingFields = listOf("make", "model", "serial_number"),
                         manual = true,

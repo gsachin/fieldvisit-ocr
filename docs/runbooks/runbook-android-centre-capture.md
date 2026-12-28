@@ -82,13 +82,13 @@ Sign in following `runbook-android-access.md` (server URL `http://10.0.2.2:18010
   1. Scroll the review screen; confirm the **Still needed** card lists **Centre name**,
      **Phone number**, **Address line 1**, **PIN**, **District**.
   2. Tap **Submit for approval** with all fields empty.
-  3. Confirm a snackbar appears:
-     **Complete the mandatory fields: centre_name, phones, address.line1, address.pin,
-     address.district.**
+  3. Confirm a snackbar appears with the specific required-field messages:
+     **Centre name is required. At least one phone number is required. Address line 1 is
+     required. PIN code is required. District is required.**
   4. Enter **Centre name** `Regression Polyclinic`, **Phone** `+919812345678`, **PIN** `4000`
      (4 digits), and **Address line 1** `42 Regression Road`; leave **District** empty.
-  5. Tap **Submit for approval**. Confirm the snackbar still reports the missing mandatory fields
-     (including `address.pin`, `address.district`) and no proposal is submitted.
+  5. Tap **Submit for approval**. Confirm the snackbar reports **PIN code must be exactly 6
+     digits (currently 4). District is required.** and no proposal is submitted.
 - **Expected result:** Required fields (centre name, at least one phone, address line 1, 6-digit
   numeric PIN, district) block submission with the snackbar message; partial data is kept.
 - **Evidence:** Snackbar screenshot.
@@ -231,6 +231,10 @@ Sign in following `runbook-android-access.md` (server URL `http://10.0.2.2:18010
 - **Automatic photo extraction** requires the backend extraction/LLM service. Without it, the
   app falls back to manual review; use **Enter details manually**.
 - OCR covers Latin and Devanagari scripts; other scripts need a server fallback.
+- The **Location** card resolves the geo-location from the entered PIN code (6 digits, first
+  digit 1-9) when a valid PIN is present; **Use PIN code location** retries the lookup.
+  GSTIN/PAN/PIN errors are shown with the exact failing part (length, format, state code,
+  PAN holder type, checksum, digits).
 - Location is captured only when the user taps **Use my location**. On an emulator without a
   simulated location fix, **Could not get a location fix. Move near a window and try again.** is
   expected — do not file as a defect if location is listed as optional in your test plan.

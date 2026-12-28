@@ -13,8 +13,8 @@ import {
 
 // Synthetic GSTINs assembled at runtime so no literal PII-shaped fixture is
 // committed. First two digits are the GST state code (27 Maharashtra, 29 Karnataka).
-const MH_GSTIN = ["27", "ABCDE", "1234F", "1Z5"].join("");
-const KA_GSTIN = ["29", "ABCDE", "1234F", "1Z5"].join("");
+const MH_GSTIN = ["27", "ABCPE", "1234F", "1ZB"].join("");
+const KA_GSTIN = ["29", "ABCPE", "1234F", "1Z7"].join("");
 const LEGAL_NAME = "Anita Medical Systems Pvt Ltd";
 const ADDRESS = "Synthetic Test Address, Pune";
 const SELLER_ERROR =

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { proposeCorrectionAction } from "@/app/(app)/centres/[id]/actions";
@@ -13,8 +13,58 @@ import {
   centreToCorrectionValues,
   validateCorrectionInput,
   type CorrectionFieldKey,
+  type CorrectionLocation,
   type CorrectionValues,
 } from "@/lib/centre-correction";
+import { pinValidationError } from "@/lib/indian-identifiers";
+
+function addressLabel(address: {
+  line1?: string | null;
+  locality?: string | null;
+  district?: string | null;
+  state?: string | null;
+  pin?: string | null;
+}): string {
+  return [address.line1, address.locality, address.district, address.state, address.pin]
+    .map((part) => (typeof part === "string" ? part.trim() : ""))
+    .filter(Boolean)
+    .join(", ");
+}
+
+async function fetchPinLocation(pin: string): Promise<{
+  location: CorrectionLocation;
+  label: string | null;
+}> {
+  const response = await fetch("/api/address/resolve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pin }),
+  });
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    address?: {
+      line1?: string | null;
+      locality?: string | null;
+      district?: string | null;
+      state?: string | null;
+      pin?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
+    };
+  };
+  if (!response.ok) {
+    throw new Error(body.error || "Could not resolve a location for this PIN code.");
+  }
+  const latitude = body.address?.latitude;
+  const longitude = body.address?.longitude;
+  if (typeof latitude !== "number" || typeof longitude !== "number") {
+    throw new Error("No location was found for this PIN code.");
+  }
+  return {
+    location: { latitude, longitude },
+    label: body.address ? addressLabel(body.address) || null : null,
+  };
+}
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -66,8 +116,56 @@ export function CentreCorrectionForm({ centre }: { centre: Centre }) {
   );
   const [reason, setReason] = useState("");
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  const [location, setLocation] = useState<CorrectionLocation | null>(null);
+  const [locationLabel, setLocationLabel] = useState<string | null>(null);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const initialPin = (centre.address.pin ?? "").trim();
+  const lastResolvedPin = useRef<string | null>(null);
   const diff = buildCentreCorrectionDiff(centre, values);
   const errors = { ...state.fieldErrors, ...localErrors };
+  const pinError = pinValidationError(values.pin, { required: true });
+
+  const resolvePin = useCallback(async (pinRaw: string) => {
+    const pin = pinRaw.trim();
+    const validation = pinValidationError(pin, { required: true });
+    if (validation) {
+      setLocationError(validation);
+      return;
+    }
+    lastResolvedPin.current = pin;
+    setLocationLoading(true);
+    setLocationError(null);
+    try {
+      const result = await fetchPinLocation(pin);
+      setLocation(result.location);
+      setLocationLabel(result.label);
+    } catch (error) {
+      setLocation(null);
+      setLocationLabel(null);
+      setLocationError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Could not resolve a location for this PIN code.",
+      );
+    } finally {
+      setLocationLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const pin = values.pin.trim();
+    if (pin === initialPin) {
+      lastResolvedPin.current = null;
+      setLocation(null);
+      setLocationLabel(null);
+      setLocationError(null);
+      return;
+    }
+    if (pinValidationError(pin, { required: true })) return;
+    if (lastResolvedPin.current === pin) return;
+    void resolvePin(pin);
+  }, [values.pin, initialPin, resolvePin]);
 
   function update(key: CorrectionFieldKey, value: string) {
     setValues((previous) => ({ ...previous, [key]: value }));
@@ -85,11 +183,12 @@ export function CentreCorrectionForm({ centre }: { centre: Centre }) {
       className="receipt-form"
       onSubmit={(event) => {
         const validation = validateCorrectionInput(values, reason);
-        if (Object.keys(validation).length > 0 || diff.changedCount === 0) {
+        const hasChanges = diff.changedCount > 0 || location !== null;
+        if (Object.keys(validation).length > 0 || !hasChanges) {
           event.preventDefault();
           setLocalErrors({
             ...validation,
-            ...(diff.changedCount === 0
+            ...(!hasChanges
               ? { changes: "Change at least one field before submitting." }
               : {}),
           });
@@ -108,6 +207,11 @@ export function CentreCorrectionForm({ centre }: { centre: Centre }) {
         type="hidden"
         name="addressJson"
         value={JSON.stringify(diff.address)}
+      />
+      <input
+        type="hidden"
+        name="locationJson"
+        value={location ? JSON.stringify(location) : ""}
       />
 
       {state.error ? (
@@ -132,7 +236,14 @@ export function CentreCorrectionForm({ centre }: { centre: Centre }) {
               id={`correction-${field.key}`}
               name={field.key}
               value={values[field.key]}
-              onChange={(event) => update(field.key, event.target.value)}
+              onChange={(event) =>
+                update(
+                  field.key,
+                  field.key === "gstin" || field.key === "pan"
+                    ? event.target.value.toUpperCase()
+                    : event.target.value,
+                )
+              }
               aria-invalid={Boolean(errors[field.key])}
             />
             <span className="field-hint">
@@ -155,12 +266,16 @@ export function CentreCorrectionForm({ centre }: { centre: Centre }) {
               id={`correction-${field.key}`}
               name={field.key}
               value={values[field.key]}
+              inputMode={field.key === "pin" ? "numeric" : undefined}
               onChange={(event) => update(field.key, event.target.value)}
               aria-invalid={Boolean(errors[field.key])}
             />
             <span className="field-hint">
               Current: {currentDisplay(centre, field.key)}
             </span>
+            {field.key === "pin" && pinError ? (
+              <span className="field-hint">{pinError}</span>
+            ) : null}
             {errors[field.key] ? (
               <span className="field-error" role="alert">
                 {errors[field.key]}
@@ -168,6 +283,36 @@ export function CentreCorrectionForm({ centre }: { centre: Centre }) {
             ) : null}
           </div>
         ))}
+      </div>
+
+      <div className="field">
+        <label htmlFor="correction-location">Location from PIN code</label>
+        <button
+          id="correction-location"
+          type="button"
+          className="btn"
+          disabled={locationLoading || Boolean(pinError)}
+          onClick={() => {
+            void resolvePin(values.pin);
+          }}
+        >
+          {locationLoading ? "Looking up PIN…" : "Use PIN code location"}
+        </button>
+        {location ? (
+          <span className="field-hint" role="status">
+            Location: {location.latitude}, {location.longitude}
+            {locationLabel ? ` · ${locationLabel}` : ""}
+          </span>
+        ) : null}
+        {locationError ? (
+          <span className="field-error" role="alert">
+            {locationError}
+          </span>
+        ) : null}
+        <span className="field-hint">
+          Resolves the PIN code to map coordinates. The location is sent with
+          the correction request and applied on approval.
+        </span>
       </div>
 
       <div className="field">

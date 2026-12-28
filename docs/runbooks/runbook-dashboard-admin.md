@@ -141,7 +141,7 @@
      **Choose the company GST state.** and no success banner. Select a state (for example
      `27 - Maharashtra`), enter a synthetic GSTIN whose first two digits belong to another state,
      and confirm the inline error **GSTIN state code must match the selected GST state.** with no
-     save. Enter a short GSTIN and confirm **Enter a valid 15-character GSTIN.**
+     save. Enter a short GSTIN (for example `12345`) and confirm **GSTIN must be exactly 15 characters (currently 5).**
   6. Enter a synthetic legal name, a synthetic GSTIN whose first two digits match the selected
      state, a state and an address; click **Save tax profile**. Confirm the green banner
      **Company tax profile saved.** Reload the page: the saved values are still shown.

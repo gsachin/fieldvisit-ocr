@@ -20,8 +20,8 @@ from tests.step5_support import in_progress_ticket
 
 # Synthetic identifiers, assembled at runtime so the PII scanner does not
 # mistake fixture data for real tax/identity values.
-SELLER_GSTIN = "27" + "ABCDE" + "1234F1Z5"
-MH_GSTIN = "27" + "ABCDE" + "1234F1Z5"
+SELLER_GSTIN = "27" + "ABCPE" + "1234F1ZB"
+MH_GSTIN = "27" + "ABCPE" + "1234F1ZB"
 
 
 def _configure_seller(client):

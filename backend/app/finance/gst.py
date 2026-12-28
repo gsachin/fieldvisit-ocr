@@ -7,10 +7,19 @@ docs/sdlc/25-mod04-commercial-scope.md §4): half-up at rate-group level for
 the invoice tax total, allocated back to lines by largest remainder so
 line taxes always sum to the invoice split.
 
-GSTIN validation here is format + state-code validity only (15-char
-pattern). The mod-36 checksum is deliberately not enforced in this slice:
-a wrong checksum variant would false-reject real customer GSTINs, and the
-D-03 finance sign-off owns the final validation rule.
+GSTIN validation follows the GSTN structure: 15 characters made of a valid
+2-digit state code, the 10-character PAN of the taxpayer, a 13th
+entity/registration code (1-9 then A-Z), the default 14th character "Z",
+and a 15th mod-36 check digit computed over the first 14 characters.
+
+PAN validation follows the Income Tax Department structure: 10 characters
+in the five-letter, four-digit, one-letter pattern, where the 4th character
+is the holder type (A, B, C, F, G, H, J, L, P or T), characters 6-9 are
+the sequential number (not 0000), and the 10th character is the check letter. The department does not publish
+the check-digit algorithm, so only its alphabetic shape is verified.
+
+Both validators return a specific, user-facing error message describing
+the first failing part; callers surface those messages on the field.
 """
 from __future__ import annotations
 
@@ -20,6 +29,24 @@ from typing import Any, Iterable, Mapping
 
 _GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 _PAN_RE = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
+
+# Official Income Tax Department PAN holder-type codes (4th character).
+PAN_HOLDER_TYPES: dict[str, str] = {
+    "A": "Association of Persons (AOP)",
+    "B": "Body of Individuals (BOI)",
+    "C": "Company",
+    "F": "Firm / LLP",
+    "G": "Government Agency",
+    "H": "Hindu Undivided Family (HUF)",
+    "J": "Artificial Juridical Person",
+    "L": "Local Authority",
+    "P": "Individual",
+    "T": "Trust",
+}
+PAN_HOLDER_TYPE_CODES = "ABCFGHJLPT"
+
+# GSTIN checksum alphabet and the alternating weights from the GSTN spec.
+_GSTIN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 # Official GST state codes 01-38 (37 = Andhra Pradesh in the current GSTN
 # list; 28 is the legacy united-AP code and stays valid for GSTINs issued
@@ -109,6 +136,16 @@ def normalize_gstin(value: str | None) -> str | None:
     return cleaned or None
 
 
+def gstin_checksum(first_fourteen: str) -> str:
+    """Return the GSTN mod-36 check character for the first 14 characters."""
+    total = 0
+    for index, char in enumerate(first_fourteen):
+        value = _GSTIN_ALPHABET.index(char)
+        product = value * (1 if index % 2 == 0 else 2)
+        total += product // 36 + product % 36
+    return _GSTIN_ALPHABET[(36 - total % 36) % 36]
+
+
 def gstin_state_code(value: str | None) -> str | None:
     """State code embedded in a format-valid GSTIN, else None."""
     normalized = normalize_gstin(value)
@@ -118,8 +155,67 @@ def gstin_state_code(value: str | None) -> str | None:
     return code if code in VALID_STATE_CODES else None
 
 
+def pan_validation_error(value: str | None) -> str | None:
+    """Specific Income Tax PAN structure error, or None when valid/blank."""
+    normalized = normalize_pan(value)
+    if normalized is None:
+        return None
+    if len(normalized) != 10:
+        return f"PAN must be exactly 10 characters (currently {len(normalized)})."
+    letters = normalized[:5]
+    if any(not ("A" <= char <= "Z") for char in letters):
+        return "PAN characters 1-5 must be letters (A-Z)."
+    if normalized[3] not in PAN_HOLDER_TYPE_CODES:
+        return (
+            "PAN 4th character must be a valid holder type "
+            f"(A, B, C, F, G, H, J, L, P or T); got '{normalized[3]}'."
+        )
+    digits = normalized[5:9]
+    if any(not ("0" <= char <= "9") for char in digits):
+        return "PAN characters 6-9 must be digits (0-9)."
+    if digits == "0000":
+        return "PAN characters 6-9 cannot be 0000."
+    if not ("A" <= normalized[9] <= "Z"):
+        return "PAN character 10 must be a letter (A-Z)."
+    return None
+
+
+def gstin_validation_error(value: str | None) -> str | None:
+    """Specific GSTIN structure/checksum error, or None when valid/blank."""
+    normalized = normalize_gstin(value)
+    if normalized is None:
+        return None
+    if len(normalized) != 15:
+        return f"GSTIN must be exactly 15 characters (currently {len(normalized)})."
+    state_code = normalized[:2]
+    if not state_code.isdigit():
+        return (
+            "GSTIN first 2 characters must be the numeric state code "
+            "(e.g., 27 for Maharashtra)."
+        )
+    if state_code not in VALID_STATE_CODES:
+        return f"GSTIN state code '{state_code}' is not a valid GST state code."
+    pan_part = normalized[2:12]
+    pan_error = pan_validation_error(pan_part)
+    if pan_error is not None:
+        return f"GSTIN characters 3-12 are not a valid PAN: {pan_error}"
+    entity_code = normalized[12]
+    if not (entity_code in "123456789" or ("A" <= entity_code <= "Z")):
+        return "GSTIN 13th character must be the entity/registration code (1-9 or A-Z)."
+    if normalized[13] != "Z":
+        return "GSTIN 14th character must be 'Z'."
+    expected = gstin_checksum(normalized[:14])
+    if normalized[14] != expected:
+        return (
+            "GSTIN check digit (15th character) is invalid; "
+            f"expected '{expected}' for the first 14 characters."
+        )
+    return None
+
+
 def is_valid_gstin(value: str | None) -> bool:
-    return gstin_state_code(value) is not None
+    normalized = normalize_gstin(value)
+    return normalized is not None and gstin_validation_error(normalized) is None
 
 
 def normalize_pan(value: str | None) -> str | None:
@@ -131,7 +227,7 @@ def normalize_pan(value: str | None) -> str | None:
 
 def is_valid_pan(value: str | None) -> bool:
     normalized = normalize_pan(value)
-    return normalized is not None and bool(_PAN_RE.match(normalized))
+    return normalized is not None and pan_validation_error(normalized) is None
 
 
 def mask_pan(pan: str | None) -> str | None:

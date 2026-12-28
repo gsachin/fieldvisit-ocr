@@ -16,6 +16,7 @@ import {
   type QuotationFormLine,
   type QuotationFormValues,
 } from "@/lib/commercial-actions";
+import { gstinValidationError } from "@/lib/indian-identifiers";
 
 export interface QuotationFormOption {
   id: string;
@@ -50,6 +51,7 @@ export function QuotationForm({
   );
   const [values, setValues] = useState<QuotationFormValues>(initial);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [localFieldErrors, setLocalFieldErrors] = useState<Record<string, string>>({});
   const [idempotencyKey] = useState(() => {
     try {
       return crypto.randomUUID();
@@ -92,6 +94,13 @@ export function QuotationForm({
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLocalError(null);
+    setLocalFieldErrors({});
+    const gstinError = gstinValidationError(values.customerGstin);
+    if (gstinError) {
+      setLocalFieldErrors({ customer_gstin: gstinError });
+      setLocalError(gstinError);
+      return;
+    }
     if (!values.ticketId.trim() && mode === "create") {
       setLocalError("Choose the ticket this quotation is for.");
       return;
@@ -165,7 +174,7 @@ export function QuotationForm({
     startTransition(() => formAction(data));
   }
 
-  const fieldError = (key: string) => state.fieldErrors[key];
+  const fieldError = (key: string) => localFieldErrors[key] ?? state.fieldErrors[key];
 
   return (
     <form className="decision-form" onSubmit={handleSubmit} noValidate>
@@ -221,12 +230,17 @@ export function QuotationForm({
         <input
           id={`${prefix}-gstin`}
           value={values.customerGstin}
-          maxLength={15}
           disabled={pending}
           aria-invalid={Boolean(fieldError("customer_gstin"))}
-          onChange={(event) =>
-            setField("customerGstin", event.target.value.toUpperCase())
-          }
+          onChange={(event) => {
+            setLocalFieldErrors((current) => {
+              if (!current.customer_gstin) return current;
+              const next = { ...current };
+              delete next.customer_gstin;
+              return next;
+            });
+            setField("customerGstin", event.target.value.toUpperCase());
+          }}
         />
         {fieldError("customer_gstin") ? (
           <span className="field-error">{fieldError("customer_gstin")}</span>

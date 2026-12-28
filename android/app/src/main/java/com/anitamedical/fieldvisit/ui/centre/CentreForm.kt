@@ -8,6 +8,9 @@ import com.anitamedical.fieldvisit.data.ProposalCentre
 import com.anitamedical.fieldvisit.data.ProposalCreate
 import com.anitamedical.fieldvisit.data.ProposalLocation
 import com.anitamedical.fieldvisit.data.ProposalOut
+import com.anitamedical.fieldvisit.util.gstinValidationError
+import com.anitamedical.fieldvisit.util.panValidationError
+import com.anitamedical.fieldvisit.util.pinValidationError
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -38,8 +41,26 @@ data class CentreForm(
         if (centreName.isBlank()) add("centre_name")
         if (phones.none { it.isNotBlank() }) add("phones")
         if (line1.isBlank()) add("address.line1")
-        if (pin.length != 6 || !pin.all(Char::isDigit)) add("address.pin")
+        if (pinValidationError(pin, required = true) != null) add("address.pin")
         if (district.isBlank()) add("address.district")
+    }
+
+    /**
+     * Specific validation messages keyed by form field. Mandatory fields use
+     * "address.line1"/"address.pin"/"address.district" so the existing
+     * "Still needed" mapping keeps working; optional tax IDs only report when
+     * the user typed a value.
+     */
+    fun fieldErrors(): Map<String, String> = buildMap {
+        if (centreName.isBlank()) put("centre_name", "Centre name is required.")
+        if (phones.none { it.isNotBlank() }) {
+            put("phones", "At least one phone number is required.")
+        }
+        if (line1.isBlank()) put("address.line1", "Address line 1 is required.")
+        pinValidationError(pin, required = true)?.let { put("address.pin", it) }
+        if (district.isBlank()) put("address.district", "District is required.")
+        gstinValidationError(gstin)?.let { put("gstin", it) }
+        panValidationError(pan)?.let { put("pan", it) }
     }
 
     fun toProposal(

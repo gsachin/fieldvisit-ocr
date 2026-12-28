@@ -41,8 +41,8 @@ vi.mock("@/infrastructure/api", () => ({
 import { saveTaxProfileAction } from "./actions";
 import { INITIAL_TAX_PROFILE_FORM_STATE } from "@/lib/tax-profile";
 
-const MH_GSTIN = ["27", "ABCDE", "1234F", "1Z5"].join("");
-const KA_GSTIN = ["29", "ABCDE", "1234F", "1Z5"].join("");
+const MH_GSTIN = ["27", "ABCPE", "1234F", "1ZB"].join("");
+const KA_GSTIN = ["29", "ABCPE", "1234F", "1Z7"].join("");
 
 function form(entries: Record<string, string>): FormData {
   const data = new FormData();

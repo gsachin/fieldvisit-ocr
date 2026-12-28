@@ -1,8 +1,11 @@
 package com.anitamedical.fieldvisit.ui.proposals
 
+import com.anitamedical.fieldvisit.data.ProposalLocation
 import com.anitamedical.fieldvisit.data.ProposalOut
 import com.anitamedical.fieldvisit.data.UpdateRequestCreate
 import com.anitamedical.fieldvisit.ui.components.Tone
+import com.anitamedical.fieldvisit.util.gstinValidationError
+import com.anitamedical.fieldvisit.util.pinValidationError
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -45,8 +48,15 @@ data class UpdateResubmitForm(
     val pin: String? = null,
     val postOffice: String? = null,
     val postOfficeName: String? = null,
+    val location: ProposalLocation? = null,
     val reason: String? = null,
 ) {
+    /** Specific validation messages for the editable tax/address fields. */
+    fun validationErrors(): Map<String, String> = buildMap {
+        gstin?.let { value -> gstinValidationError(value)?.let { put("gstin", it) } }
+        pin?.let { value -> pinValidationError(value, required = true)?.let { put("pin", it) } }
+    }
+
     val hasCentreChanges: Boolean
         get() = listOfNotNull(
             centreName,
@@ -99,6 +109,7 @@ data class UpdateResubmitForm(
             requestedByPhone = requestedByPhone,
             changes = changes,
             address = address,
+            location = location,
             reason = reason,
             supersedesRequestId = supersedesRequestId,
         )
@@ -127,6 +138,7 @@ data class UpdateResubmitForm(
                 postOffice = address?.postOffice?.takeIf { it.isNotBlank() }
                     ?: address?.postOfficeName,
                 postOfficeName = address?.postOfficeName,
+                location = values?.location,
                 reason = proposal.reason,
             )
         }

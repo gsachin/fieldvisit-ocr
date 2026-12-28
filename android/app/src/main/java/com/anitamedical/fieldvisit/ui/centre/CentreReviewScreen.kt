@@ -51,6 +51,7 @@ import com.anitamedical.fieldvisit.ui.components.SectionLabel
 import com.anitamedical.fieldvisit.ui.components.StatusPill
 import com.anitamedical.fieldvisit.ui.components.Tone
 import com.anitamedical.fieldvisit.ui.components.WarningBanner
+import com.anitamedical.fieldvisit.util.isValidPin
 
 private val FIELD_LABELS = mapOf(
     "centre_name" to "Centre name",
@@ -120,6 +121,18 @@ fun CentreReviewScreen(
 
     val missing = form.missingFields()
     val serverMissing = draft.missingFields.filter { it !in missing }
+    val fieldErrors = form.fieldErrors()
+
+    LaunchedEffect(form.pin) {
+        val pin = form.pin.trim()
+        when {
+            !isValidPin(pin) -> if (location.pin != null) draftViewModel.clearPinLocation()
+            location.pin != null && location.pin != pin ->
+                draftViewModel.captureLocationFromPin(pin)
+            location.latitude == null && !location.loading ->
+                draftViewModel.captureLocationFromPin(pin)
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -241,6 +254,8 @@ fun CentreReviewScreen(
                             value = form.centreName,
                             onValueChange = { form = form.copy(centreName = it) },
                             label = "Centre name",
+                            supportingText = fieldErrors["centre_name"],
+                            isError = fieldErrors.containsKey("centre_name"),
                         )
                         AnitaTextField(
                             value = form.ownerName,
@@ -303,15 +318,19 @@ fun CentreReviewScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             AnitaTextField(
                                 value = form.gstin,
-                                onValueChange = { form = form.copy(gstin = it) },
+                                onValueChange = { form = form.copy(gstin = it.uppercase()) },
                                 label = "GSTIN",
                                 modifier = Modifier.weight(1f),
+                                supportingText = fieldErrors["gstin"],
+                                isError = fieldErrors.containsKey("gstin"),
                             )
                             AnitaTextField(
                                 value = form.pan,
-                                onValueChange = { form = form.copy(pan = it) },
+                                onValueChange = { form = form.copy(pan = it.uppercase()) },
                                 label = "PAN",
                                 modifier = Modifier.weight(1f),
+                                supportingText = fieldErrors["pan"],
+                                isError = fieldErrors.containsKey("pan"),
                             )
                         }
                     }
@@ -327,6 +346,8 @@ fun CentreReviewScreen(
                             value = form.line1,
                             onValueChange = { form = form.copy(line1 = it) },
                             label = "Address line 1",
+                            supportingText = fieldErrors["address.line1"],
+                            isError = fieldErrors.containsKey("address.line1"),
                         )
                         AnitaTextField(
                             value = form.line2,
@@ -344,6 +365,8 @@ fun CentreReviewScreen(
                                 onValueChange = { form = form.copy(district = it) },
                                 label = "District",
                                 modifier = Modifier.weight(1f),
+                                supportingText = fieldErrors["address.district"],
+                                isError = fieldErrors.containsKey("address.district"),
                             )
                             AnitaTextField(
                                 value = form.state,
@@ -359,6 +382,8 @@ fun CentreReviewScreen(
                                 label = "PIN",
                                 keyboardType = KeyboardType.Number,
                                 modifier = Modifier.weight(1f),
+                                supportingText = fieldErrors["address.pin"],
+                                isError = fieldErrors.containsKey("address.pin"),
                             )
                             AnitaTextField(
                                 value = form.postOffice,
@@ -386,7 +411,14 @@ fun CentreReviewScreen(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
                             )
-                            Text("Getting a location fix…", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = if (isValidPin(form.pin)) {
+                                    "Getting location from PIN ${form.pin.trim()}…"
+                                } else {
+                                    "Getting a location fix…"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
 
                         location.latitude != null -> {
@@ -404,11 +436,36 @@ fun CentreReviewScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                            if (location.pin != null) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Resolved from PIN code ${location.pin}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Spacer(Modifier.height(6.dp))
                             SecondaryButton(
                                 text = "Refresh location",
                                 onClick = { draftViewModel.captureLocation() },
                             )
+                            if (isValidPin(form.pin)) {
+                                Spacer(Modifier.height(6.dp))
+                                SecondaryButton(
+                                    text = "Use PIN code location",
+                                    onClick = {
+                                        draftViewModel.captureLocationFromPin(form.pin)
+                                    },
+                                )
+                            }
+                            location.error?.let {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                         }
 
                         else -> {
@@ -435,6 +492,15 @@ fun CentreReviewScreen(
                                     }
                                 },
                             )
+                            if (isValidPin(form.pin)) {
+                                Spacer(Modifier.height(6.dp))
+                                SecondaryButton(
+                                    text = "Use PIN code location",
+                                    onClick = {
+                                        draftViewModel.captureLocationFromPin(form.pin)
+                                    },
+                                )
+                            }
                             location.error?.let {
                                 Spacer(Modifier.height(6.dp))
                                 Text(

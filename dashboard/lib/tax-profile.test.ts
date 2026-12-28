@@ -11,12 +11,12 @@ import {
   validateTaxProfileInput,
 } from "./tax-profile";
 
-const MH_GSTIN = ["27", "ABCDE", "1234F", "1Z5"].join("");
-const KA_GSTIN = ["29", "ABCDE", "1234F", "1Z5"].join("");
+const MH_GSTIN = ["27", "ABCPE", "1234F", "1ZB"].join("");
+const KA_GSTIN = ["29", "ABCPE", "1234F", "1Z7"].join("");
 
 describe("G1 / AND-05 tax profile helpers", () => {
   it("normalizes GSTIN and detects state mismatches", () => {
-    expect(normalizeGstin(" 27-abcde-1234f-1z5 ")).toBe(MH_GSTIN);
+    expect(normalizeGstin(" 27-abcpe-1234f-1zb ")).toBe(MH_GSTIN);
     expect(gstinStateMismatch(MH_GSTIN, "27")).toBeNull();
     expect(gstinStateMismatch(KA_GSTIN, "27")).toBe(
       "GSTIN state code must match the selected GST state.",
@@ -43,7 +43,7 @@ describe("G1 / AND-05 tax profile helpers", () => {
         state_code: "27",
         address: "Pune",
       }).gstin,
-    ).toBe("Enter a valid 15-character GSTIN.");
+    ).toBe("GSTIN must be exactly 15 characters (currently 9).");
     expect(
       validateTaxProfileInput({
         legal_name: "Anita Medical Systems Pvt Ltd",

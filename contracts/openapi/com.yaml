@@ -25,7 +25,7 @@ info:
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
   x-anita-planned-surface: []
-  x-anita-source-sha256: b56ee436afeddd6274166c0e1de9ed7fafc78bb1143577bd4b5f3c64202968c5
+  x-anita-source-sha256: 8b733ba33a03d244874d7577029f4d8cd0e47823d5c9bbaabb8430b1c7a0b6ad
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:
@@ -2660,7 +2660,7 @@ components:
           title: Document Attachment Id
         gstin:
           anyOf:
-          - maxLength: 15
+          - maxLength: 32
             type: string
           - type: 'null'
           title: Gstin
@@ -2673,7 +2673,7 @@ components:
           type: array
         pan:
           anyOf:
-          - maxLength: 10
+          - maxLength: 32
             type: string
           - type: 'null'
           title: Pan
@@ -2948,7 +2948,7 @@ components:
           title: Document Attachment Id
         gstin:
           anyOf:
-          - maxLength: 15
+          - maxLength: 32
             type: string
           - type: 'null'
           title: Gstin
@@ -2963,7 +2963,7 @@ components:
           title: Lines
         pan:
           anyOf:
-          - maxLength: 10
+          - maxLength: 32
             type: string
           - type: 'null'
           title: Pan
@@ -2999,7 +2999,7 @@ components:
           type: integer
         customer_gstin:
           anyOf:
-          - maxLength: 15
+          - maxLength: 32
             type: string
           - type: 'null'
           title: Customer Gstin
@@ -3502,7 +3502,7 @@ components:
           title: Contingency Paise
         customer_gstin:
           anyOf:
-          - maxLength: 15
+          - maxLength: 32
             type: string
           - type: 'null'
           title: Customer Gstin

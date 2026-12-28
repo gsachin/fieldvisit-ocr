@@ -12,7 +12,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 
-from app.db.models import Centre, InventoryTransaction, User
+from app.db.models import Centre, InventoryTransaction, Quotation, User
 from app.db.models.enums import InventoryTxnStatus, InventoryTxnType
 from app.finance.gst import calculate_quotation_tax
 from tests.conftest import ADMIN_PHONE
@@ -21,11 +21,11 @@ from tests.t14_lifecycle_support import issue_full_chain, preparer_headers
 
 # Synthetic identifiers, assembled at runtime so the PII scanner does not
 # mistake fixture data for real tax/identity values.
-SELLER_GSTIN = "27" + "ABCDE" + "1234F1Z5"
-MH_GSTIN = "27" + "ABCDE" + "1234F1Z5"
-KA_GSTIN = "29" + "ABCDE" + "1234F1Z5"
-PAN_VALUE = "ABCDE" + "1234F"
-PAN_VALUE_TWO = "PQRST" + "6789K"
+SELLER_GSTIN = "27" + "ABCPE" + "1234F1ZB"
+MH_GSTIN = "27" + "ABCPE" + "1234F1ZB"
+KA_GSTIN = "29" + "ABCPE" + "1234F1Z7"
+PAN_VALUE = "ABCPE" + "1234F"
+PAN_VALUE_TWO = "PQRPT" + "6789K"
 
 
 def _configure_seller(client):
@@ -257,18 +257,33 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
     )
     material = _create_material(client, headers, code="Q-FILTER-03", price=10000, key="q-mat-3")
 
-    # Invalid GSTIN: draft saves, issue refuses with GSTIN_INVALID.
+    # Invalid GSTIN is rejected at create with the exact failing part.
     bad = _create_quote(
         client, mobile_headers, ticket["id"], _lines(material["id"]), "q-bad-gstin",
         customer_gstin="INVALID",
     )
-    assert bad.status_code == 201, bad.text
+    assert bad.status_code == 422, bad.text
+    assert bad.json()["fields"][0]["field"] == "customer_gstin"
+    assert "exactly 15 characters" in bad.json()["fields"][0]["message"]
+
+    # A legacy row with a structurally invalid GSTIN is still guarded at issue.
+    legacy = _create_quote(
+        client, mobile_headers, ticket["id"], _lines(material["id"]), "q-legacy-gstin",
+        customer_gstin=MH_GSTIN,
+    )
+    assert legacy.status_code == 201, legacy.text
+    factory = client.app.state.session_factory
+    with factory() as db:
+        row = db.get(Quotation, uuid.UUID(legacy.json()["id"]))
+        row.customer_gstin = "INVALID"
+        db.commit()
     refused = client.post(
-        f"/v1/quotations/{bad.json()['id']}/issue",
+        f"/v1/quotations/{legacy.json()['id']}/issue",
         headers={**preparer_headers(), "Idempotency-Key": "q-bad-issue"},
     )
     assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "GSTIN_INVALID"
+    assert "exactly 15 characters" in refused.json()["detail"]
 
     # No GSTIN and no centre state: place of supply cannot be determined.
     factory = client.app.state.session_factory

@@ -435,6 +435,7 @@ fun AnitaTextField(
     placeholder: String? = null,
     supportingText: String? = null,
     enabled: Boolean = true,
+    isError: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     OutlinedTextField(
@@ -444,6 +445,7 @@ fun AnitaTextField(
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it) } },
         supportingText = supportingText?.let { { Text(it) } },
+        isError = isError,
         singleLine = singleLine,
         enabled = enabled,
         visualTransformation = visualTransformation,

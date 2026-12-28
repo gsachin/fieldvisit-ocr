@@ -53,12 +53,12 @@ from app.finance.gst import (
     VALID_STATE_CODES,
     calculate_quotation_tax,
     gstin_state_code,
-    is_valid_gstin,
-    is_valid_pan,
+    gstin_validation_error,
     line_amounts,
     mask_pan,
     normalize_gstin,
     normalize_pan,
+    pan_validation_error,
     state_code_for_name,
     state_name_for_code,
 )
@@ -209,8 +209,9 @@ def _validate_tax_profile(payload: Any) -> dict[str, Any]:
         )
 
     gstin = normalize_gstin(payload.gstin)
-    if gstin is not None and not is_valid_gstin(gstin):
-        errors.append({"field": "gstin", "message": "Enter a valid 15-character GSTIN."})
+    gstin_error = gstin_validation_error(gstin) if gstin is not None else None
+    if gstin is not None and gstin_error is not None:
+        errors.append({"field": "gstin", "message": gstin_error})
     elif gstin is not None and state_code in VALID_STATE_CODES and gstin[:2] != state_code:
         errors.append(
             {
@@ -697,9 +698,15 @@ def create_quotation(
     lines = _resolve_service_lines(db, payload.lines)
     _validate_lines(db, lines)
     centre = _centre(db, ticket)
-    customer_gstin = normalize_gstin(payload.customer_gstin) or (
-        centre.gstin if centre else None
-    )
+    explicit_gstin = normalize_gstin(payload.customer_gstin)
+    if explicit_gstin is not None:
+        gstin_message = gstin_validation_error(explicit_gstin)
+        if gstin_message:
+            raise validation_error(
+                "The customer GSTIN is invalid.",
+                fields=[{"field": "customer_gstin", "message": gstin_message}],
+            )
+    customer_gstin = explicit_gstin or (centre.gstin if centre else None)
     seller_code = _seller_state_code(db, settings)
     pos_code = gstin_state_code(customer_gstin) or _centre_state_code(centre)
     result = _try_calculate(
@@ -769,7 +776,15 @@ def update_quotation(
         _guard_contingency(payload.contingency_paise, actor_roles, explicit=True)
         quotation.contingency_paise = payload.contingency_paise
     if "customer_gstin" in fields:
-        quotation.customer_gstin = normalize_gstin(payload.customer_gstin) or (
+        explicit_gstin = normalize_gstin(payload.customer_gstin)
+        if explicit_gstin is not None:
+            gstin_message = gstin_validation_error(explicit_gstin)
+            if gstin_message:
+                raise validation_error(
+                    "The customer GSTIN is invalid.",
+                    fields=[{"field": "customer_gstin", "message": gstin_message}],
+                )
+        quotation.customer_gstin = explicit_gstin or (
             centre.gstin if centre else None
         )
     if "valid_until" in fields:
@@ -1501,13 +1516,15 @@ def issue_quotation(
     centre_code_pos = _centre_state_code(centre)
     if gstin:
         gstin_pos = gstin_state_code(gstin)
-        if gstin_pos is None:
+        gstin_message = gstin_validation_error(gstin)
+        if gstin_pos is None or gstin_message:
+            message = gstin_message or "Enter a valid GSTIN or clear it to quote without one."
             raise AppError(
                 422,
                 "GSTIN_INVALID",
-                "The customer GSTIN is not a valid 15-character GSTIN.",
+                f"The customer GSTIN is invalid: {message}",
                 title="Invalid GSTIN",
-                fields=[{"field": "customer_gstin", "message": "Enter a valid GSTIN or clear it to quote without one."}],
+                fields=[{"field": "customer_gstin", "message": message}],
                 allowed_actions=["correct_fields"],
             )
         # Registered B2B: the GSTIN state is the place of supply (GST law);
@@ -2039,12 +2056,21 @@ def _po_line_totals(lines) -> dict[str, Any]:
 
 def _validate_po_tax_ids(pan: str | None, gstin: str | None, quotation: Quotation) -> None:
     errors: list[dict[str, str]] = []
-    if pan and not is_valid_pan(pan):
-        errors.append({"field": "pan", "message": "Enter a valid 10-character PAN."})
+    if pan:
+        pan_message = pan_validation_error(pan)
+        if pan_message:
+            errors.append({"field": "pan", "message": pan_message})
     if gstin:
         gstin_pos = gstin_state_code(gstin)
-        if gstin_pos is None:
-            errors.append({"field": "gstin", "message": "Enter a valid 15-character GSTIN."})
+        gstin_message = gstin_validation_error(gstin)
+        if gstin_message or gstin_pos is None:
+            errors.append(
+                {
+                    "field": "gstin",
+                    "message": gstin_message
+                    or "Enter a valid 15-character GSTIN.",
+                }
+            )
         elif (
             quotation.place_of_supply_state_code
             and gstin_pos != quotation.place_of_supply_state_code

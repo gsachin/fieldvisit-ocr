@@ -22,6 +22,8 @@ def _as_dict(suggestion: AddressSuggestion) -> dict[str, object]:
 async def resolve(geocoder, payload: AddressResolveRequest) -> dict[str, object]:
     if payload.latitude is not None and payload.longitude is not None:
         suggestion = await geocoder.reverse(payload.latitude, payload.longitude)
+    elif payload.pin and payload.pin.strip():
+        suggestion = await geocoder.forward(f"{payload.pin.strip()}, India")
     else:
         suggestion = await geocoder.forward(payload.query or "")
     return {

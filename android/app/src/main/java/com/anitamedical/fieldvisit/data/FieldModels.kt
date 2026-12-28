@@ -210,6 +210,7 @@ data class UpdateRequestCreate(
     @SerialName("requested_by_phone") val requestedByPhone: String? = null,
     val changes: JsonObject = JsonObject(emptyMap()),
     val address: JsonObject? = null,
+    val location: ProposalLocation? = null,
     val reason: String? = null,
     @SerialName("supersedes_request_id") val supersedesRequestId: String? = null,
 )

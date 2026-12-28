@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-KA_GSTIN = "29" + "ABCDE" + "1234F1Z5"
+KA_GSTIN = "29" + "ABCPE" + "1234F1Z7"
 
 
 def _alembic_config(db_path: Path, monkeypatch) -> Config:

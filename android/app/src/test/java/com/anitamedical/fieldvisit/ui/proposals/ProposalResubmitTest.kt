@@ -317,4 +317,15 @@ class ProposalResubmitTest {
         assertEquals("Approved", proposalCardStatusLabel(approved))
         assertFalse(canEditAndResubmit(approved))
     }
+
+    @Test
+    fun updateResubmitFormValidatesGstinAndPinSpecifically() {
+        val errors = UpdateResubmitForm(
+            gstin = "27" + "AAPFU" + "0939F" + "1Z0",
+            pin = "41A01",
+        ).validationErrors()
+        assertTrue(errors["gstin"]!!.contains("check digit (15th character) is invalid"))
+        assertEquals("PIN code must contain only digits (0-9).", errors["pin"])
+        assertTrue(UpdateResubmitForm(workingHours = "9-5").validationErrors().isEmpty())
+    }
 }

@@ -108,7 +108,7 @@ const poInitial: PurchaseOrderFormValues = {
   billingAddress: "",
   deliveryAddress: "",
   pan: "",
-  gstin: "27TESTGSTINPUT",
+  gstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
   contact: "",
   terms: "",
   documentAttachmentId: "",
@@ -157,7 +157,7 @@ describe("G12 commercial workspace forms", () => {
     const formData = actionMock.savePurchaseOrderAction.mock
       .calls[0][1] as FormData;
     expect(formData.get("poNumber")).toBe("PO-100");
-    expect(formData.get("gstin")).toBe("27TESTGSTINPUT");
+    expect(formData.get("gstin")).toBe(["27", "ABCPE", "1234F", "1ZB"].join(""));
     const lines = JSON.parse(String(formData.get("linesJson")));
     expect(lines).toEqual([
       {

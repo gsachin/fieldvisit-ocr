@@ -4,6 +4,11 @@
 
 import type { Centre, CentreContactVerification } from "../domain/types";
 import { statusLabel } from "./format";
+import {
+  gstinValidationError,
+  panValidationError,
+  pinValidationError,
+} from "./indian-identifiers";
 
 export const CORRECTION_CENTRE_FIELDS = [
   { key: "centre_name", label: "Centre name", required: true, list: false },
@@ -132,6 +137,33 @@ export function buildCentreCorrectionDiff(
   };
 }
 
+export interface CorrectionLocation {
+  latitude: number;
+  longitude: number;
+}
+
+export function parseCorrectionLocation(raw: unknown): CorrectionLocation | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const latitude = Number(parsed.latitude);
+    const longitude = Number(parsed.longitude);
+    if (
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude) &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180
+    ) {
+      return { latitude, longitude };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function validateCorrectionInput(
   values: CorrectionValues,
   reason: string,
@@ -140,7 +172,16 @@ export function validateCorrectionInput(
   if (!(values.centre_name ?? "").trim()) {
     errors.centre_name = "Centre name cannot be blank.";
   }
+  const gstinError = gstinValidationError(values.gstin);
+  if (gstinError) errors.gstin = gstinError;
+  const panError = panValidationError(values.pan);
+  if (panError) errors.pan = panError;
   for (const field of CORRECTION_ADDRESS_FIELDS) {
+    if (field.key === "pin") {
+      const pinError = pinValidationError(values.pin, { required: true });
+      if (pinError) errors.pin = pinError;
+      continue;
+    }
     if (field.required && !(values[field.key] ?? "").trim()) {
       errors[field.key] = `${field.label} is required.`;
     }

@@ -104,4 +104,46 @@ class CentreFormTest {
         assertTrue(data.containsKey("phones"))
         assertTrue(data.containsKey("address"))
     }
+
+    @Test
+    fun invalidPinGstinAndPanReportSpecificMessages() {
+        val form = CentreForm(
+            centreName = "Shree Diagnostics",
+            phones = listOf("+919876543210"),
+            line1 = "12 MG Road",
+            district = "Pune",
+            pin = "4110O1",
+            gstin = "27" + "AAPFU" + "0939F" + "1Z0",
+            pan = "AAADU" + "0939F",
+        )
+        val errors = form.fieldErrors()
+        assertEquals("PIN code must contain only digits (0-9).", errors["address.pin"])
+        assertTrue(errors["gstin"]!!.contains("check digit (15th character) is invalid"))
+        assertTrue(errors["pan"]!!.contains("4th character must be a valid holder type"))
+
+        val valid = form.copy(
+            pin = "411001",
+            gstin = "27" + "AAPFU" + "0939F" + "1ZV",
+            pan = "AAPFU" + "0939F",
+        )
+        assertTrue(valid.fieldErrors().isEmpty())
+    }
+
+    @Test
+    fun pinValidationReportsLengthAndLeadingZero() {
+        val base = CentreForm(
+            centreName = "Shree Diagnostics",
+            phones = listOf("+919876543210"),
+            line1 = "12 MG Road",
+            district = "Pune",
+        )
+        assertEquals(
+            "PIN code must be exactly 6 digits (currently 5).",
+            base.copy(pin = "41100").fieldErrors()["address.pin"],
+        )
+        assertEquals(
+            "PIN code must start with a digit from 1 to 9.",
+            base.copy(pin = "011001").fieldErrors()["address.pin"],
+        )
+    }
 }

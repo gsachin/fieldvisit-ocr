@@ -12,8 +12,8 @@ from tests.step5_support import in_progress_ticket
 from tests.t14_lifecycle_support import issue_full_chain, preparer_headers
 
 # Synthetic identifiers assembled at runtime (avoid real tax/identity values).
-MH_GSTIN = "27" + "ABCDE" + "1234F1Z5"
-KA_GSTIN = "29" + "ABCDE" + "1234F1Z5"
+MH_GSTIN = "27" + "ABCPE" + "1234F1ZB"
+KA_GSTIN = "29" + "ABCPE" + "1234F1Z7"
 
 
 def _service_lines():

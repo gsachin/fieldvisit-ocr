@@ -32,8 +32,8 @@ from tests.step5_support import add_material, approve_material, in_progress_tick
 from tests.t14_lifecycle_support import issue_full_chain
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-SELLER_GSTIN = "27" + "ABCDE" + "1234F1Z5"
-MH_GSTIN = "27" + "ABCDE" + "1234F1Z5"
+SELLER_GSTIN = "27" + "ABCPE" + "1234F1ZB"
+MH_GSTIN = "27" + "ABCPE" + "1234F1ZB"
 
 
 def _configure_seller(client) -> None:

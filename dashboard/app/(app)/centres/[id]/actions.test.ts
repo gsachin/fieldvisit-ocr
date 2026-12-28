@@ -262,4 +262,45 @@ describe("centre correction and verification server actions", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith("/centres/centre-1");
   });
+
+  it("passes a PIN-resolved location to the change request", async () => {
+    mocks.apiPost.mockResolvedValue({ id: "cr-location" });
+    await captureRedirect(() =>
+      proposeCorrectionAction(
+        INITIAL_CORRECTION_STATE,
+        correctionForm({
+          locationJson: JSON.stringify({ latitude: 19.08, longitude: 73.09 }),
+        }),
+      ),
+    );
+    expect(mocks.apiPost).toHaveBeenCalledTimes(1);
+    const [, body] = mocks.apiPost.mock.calls[0];
+    expect(body).toMatchObject({
+      address: { pin: "411002" },
+      location: { latitude: 19.08, longitude: 73.09 },
+    });
+  });
+
+  it("rejects invalid PIN, GSTIN and PAN locally with specific messages", async () => {
+    const badPin = await proposeCorrectionAction(
+      INITIAL_CORRECTION_STATE,
+      correctionForm({ addressJson: JSON.stringify({ pin: "41A01" }) }),
+    );
+    expect(badPin.fieldErrors.pin).toBe(
+      "PIN code must contain only digits (0-9).",
+    );
+    const badGstin = await proposeCorrectionAction(
+      INITIAL_CORRECTION_STATE,
+      correctionForm({
+        changesJson: JSON.stringify({ gstin: ["27", "AAPFU", "0939F", "1Z0"].join("") }),
+      }),
+    );
+    expect(badGstin.fieldErrors.gstin).toContain("check digit");
+    const badPan = await proposeCorrectionAction(
+      INITIAL_CORRECTION_STATE,
+      correctionForm({ changesJson: JSON.stringify({ pan: ["AAADU", "0939F"].join("") }) }),
+    );
+    expect(badPan.fieldErrors.pan).toContain("4th character");
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+  });
 });

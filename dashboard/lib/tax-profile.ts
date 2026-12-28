@@ -2,6 +2,7 @@
 // matching the backend tax-profile rules.
 
 import type { CompanyTaxProfile } from "../domain/types";
+import { gstinValidationError, normalizeGstin as normalizeGstinInput } from "./indian-identifiers";
 
 export interface TaxProfileValues {
   legal_name: string;
@@ -83,7 +84,6 @@ export const INITIAL_TAX_PROFILE_FORM_STATE: TaxProfileFormState = {
   profile: null,
 };
 
-const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const STATE_CODES = new Set(GST_STATES.map((state) => state.code));
 
 export function taxProfileValuesFromProfile(
@@ -98,7 +98,7 @@ export function taxProfileValuesFromProfile(
 }
 
 export function normalizeGstin(raw: string | null | undefined): string {
-  return (raw ?? "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  return normalizeGstinInput(raw);
 }
 
 export function gstinStateMismatch(
@@ -129,8 +129,9 @@ export function validateTaxProfileInput(
   }
   const gstin = normalizeGstin(values.gstin);
   if (gstin) {
-    if (!GSTIN_PATTERN.test(gstin)) {
-      errors.gstin = "Enter a valid 15-character GSTIN.";
+    const gstinError = gstinValidationError(gstin);
+    if (gstinError) {
+      errors.gstin = gstinError;
     } else if (STATE_CODES.has(stateCode) && gstin.slice(0, 2) !== stateCode) {
       errors.gstin = "GSTIN state code must match the selected GST state.";
     }

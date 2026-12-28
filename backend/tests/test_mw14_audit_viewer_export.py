@@ -52,7 +52,7 @@ INV_PHONE = "+919700000472"
 MANAGER_PHONE = "+919700000473"
 WEBSITE_PHONE = "+919700000474"
 # Synthetic GSTIN assembled at runtime (avoid committing literal PII-shaped fixtures).
-SYNTHETIC_GSTIN = "27" + "ABCDE" + "1234F1Z5"
+SYNTHETIC_GSTIN = "27" + "ABCPE" + "1234F1ZB"
 
 
 def _actors(client, register_user):

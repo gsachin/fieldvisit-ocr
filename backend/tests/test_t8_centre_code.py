@@ -21,7 +21,7 @@ from app.db.models.enums import (
 )
 from tests.conftest import ADMIN_PHONE, FIELD_PHONE
 
-KA_GSTIN = "29" + "ABCDE" + "1234F1Z5"
+KA_GSTIN = "29" + "ABCPE" + "1234F1Z7"
 
 
 def _seed_users(client, register_user, grant_role) -> None:
