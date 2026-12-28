@@ -15,6 +15,7 @@ from app.db.models import (
     Attachment,
     Centre,
     CentreChangeRequest,
+    CentreCodeCounter,
     CentreContactVerification,
     Submission,
     SubmissionStatus,
@@ -36,6 +37,7 @@ from app.finance.gst import (
     mask_pan,
     normalize_gstin,
     normalize_pan,
+    state_code_for_name,
 )
 from app import address_fields
 from app.services import audit, identity, matching, notifications
@@ -552,7 +554,7 @@ def change_request_readiness(
                 "centre_code",
                 "Centre code",
                 "ok",
-                "No centre code supplied; one is not required.",
+                "Centre code will be generated on approval.",
             )
         else:
             stmt = select(Centre.id).where(
@@ -645,7 +647,7 @@ def change_request_readiness(
                     "centre_code",
                     "Centre code",
                     "ok",
-                    "No centre code supplied; one is not required.",
+                    "Centre code will be generated on approval.",
                 )
             else:
                 stmt = select(Centre.id).where(
@@ -1575,6 +1577,63 @@ def _normalized_centre_code(value: Any) -> str | None:
     return value.strip() or None
 
 
+def _centre_code_state_code(gstin: str | None, state: str | None) -> str:
+    """T8/D8: two-digit state code for a generated centre code.
+
+    Priority: valid centre GSTIN first two digits, then the address state
+    mapped by state_code_for_name, else reserved ``00`` (state not recorded).
+    """
+    code = gstin_state_code(gstin)
+    if code:
+        return code
+    mapped = state_code_for_name(state)
+    return mapped or "00"
+
+
+def _allocate_centre_code(
+    db: Session,
+    *,
+    gstin: str | None,
+    state: str | None,
+) -> str:
+    """T8/WEB-04: allocate AM-<state>-<6 digits> under a locked counter row.
+
+    The counter row is created with an upsert (so two first approvals for the
+    same state cannot race on insert) and then locked with SELECT ... FOR
+    UPDATE in the same transaction as the centre approval.
+    """
+    state_code = _centre_code_state_code(gstin, state)
+    bind = db.get_bind()
+    dialect = bind.dialect.name if bind is not None else ""
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as dialect_insert
+    else:
+        from sqlalchemy.dialects.sqlite import insert as dialect_insert
+    db.execute(
+        dialect_insert(CentreCodeCounter)
+        .values(state_code=state_code, last_sequence=0)
+        .on_conflict_do_nothing(index_elements=["state_code"])
+    )
+    counter = db.scalar(
+        select(CentreCodeCounter)
+        .where(CentreCodeCounter.state_code == state_code)
+        .with_for_update()
+    )
+    assert counter is not None
+    while True:
+        counter.last_sequence += 1
+        candidate = f"AM-{state_code}-{counter.last_sequence:06d}"
+        existing = db.scalar(
+            select(Centre.id).where(
+                func.lower(Centre.centre_code) == candidate.casefold()
+            )
+        )
+        if existing is None:
+            break
+    db.flush()
+    return candidate
+
+
 def _assert_centre_code_available(
     db: Session, code: str | None, *, exclude_centre_id: uuid.UUID | None = None
 ) -> None:
@@ -1757,6 +1816,13 @@ def decide(
                     request_id=request_id,
                 )
 
+            if centre_code is None:
+                centre_code = _allocate_centre_code(
+                    db,
+                    gstin=centre_data.get("gstin"),
+                    state=address_data.get("state"),
+                )
+
             address = Address(
                 line1=address_data.get("line1") or "",
                 line2=address_data.get("line2"),
@@ -1865,6 +1931,12 @@ def decide(
                     if field in address_data:
                         setattr(centre.address, field, address_data.get(field))
                 centre.address.verification_status = AddressVerification.CONFIRMED
+            if _normalized_centre_code(centre.centre_code) is None:
+                centre.centre_code = _allocate_centre_code(
+                    db,
+                    gstin=centre.gstin,
+                    state=centre.address.state if centre.address else None,
+                )
             missing = _required_missing_after_update(
                 centre, {}, {}, mandatory_fields
             )

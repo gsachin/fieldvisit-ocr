@@ -129,6 +129,15 @@
       "notes": "Centre approval workflow; writes through MST."
     },
     {
+      "table": "centre_code_counters",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Internal",
+      "retention": "Life of centre + 8 years",
+      "write_path": "MST",
+      "notes": "T8/WEB-04: per-state sequence counters for generated centre codes; row-locked in the approval transaction."
+    },
+    {
       "table": "centre_contact_verifications",
       "service": "MST",
       "steward": "Master-data admin",

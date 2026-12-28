@@ -158,6 +158,12 @@ data class CentreForm(
     }
 }
 
+const val CENTRE_CODE_GENERATED_ON_APPROVAL = "Generated on approval"
+
+/** T8/WEB-04: review screen label when the centre code will be generated on approval. */
+fun centreCodeReviewLabel(centreCode: String): String =
+    centreCode.trim().ifBlank { CENTRE_CODE_GENERATED_ON_APPROVAL }
+
 fun CentreForm.addressSummary(): String = listOf(
     line1,
     line2,

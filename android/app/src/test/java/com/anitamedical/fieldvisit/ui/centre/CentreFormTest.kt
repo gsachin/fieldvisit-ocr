@@ -86,6 +86,13 @@ class CentreFormTest {
     }
 
     @Test
+    fun blankCentreCodeShowsGeneratedOnApprovalOnReview() {
+        assertEquals("Generated on approval", centreCodeReviewLabel(""))
+        assertEquals("Generated on approval", centreCodeReviewLabel("   "))
+        assertEquals("LEGACY-01", centreCodeReviewLabel(" LEGACY-01 "))
+    }
+
+    @Test
     fun patchDataContainsCentreAndAddressFields() {
         val data = CentreForm(
             centreName = "Shree Diagnostics",

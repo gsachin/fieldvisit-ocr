@@ -43,6 +43,7 @@ import com.anitamedical.fieldvisit.data.MatchCandidate
 import com.anitamedical.fieldvisit.ui.components.AnitaCard
 import com.anitamedical.fieldvisit.ui.components.AnitaTextField
 import com.anitamedical.fieldvisit.ui.components.AnitaTopBar
+import com.anitamedical.fieldvisit.ui.components.InfoRow
 import com.anitamedical.fieldvisit.ui.components.MultiValueField
 import com.anitamedical.fieldvisit.ui.components.PrimaryButton
 import com.anitamedical.fieldvisit.ui.components.SecondaryButton
@@ -274,19 +275,30 @@ fun CentreReviewScreen(
                                 form = form.copy(services = form.services.without(index))
                             },
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             AnitaTextField(
                                 value = form.workingHours,
                                 onValueChange = { form = form.copy(workingHours = it) },
                                 label = "Working hours",
                                 modifier = Modifier.weight(1f),
                             )
-                            AnitaTextField(
-                                value = form.centreCode,
-                                onValueChange = { form = form.copy(centreCode = it) },
-                                label = "Centre code",
-                                modifier = Modifier.weight(1f),
-                            )
+                            if (form.centreCode.isBlank()) {
+                                InfoRow(
+                                    label = "Centre code",
+                                    value = centreCodeReviewLabel(form.centreCode),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            } else {
+                                AnitaTextField(
+                                    value = form.centreCode,
+                                    onValueChange = { form = form.copy(centreCode = it) },
+                                    label = "Centre code",
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             AnitaTextField(

@@ -30,6 +30,7 @@ from app.db.models import (
     AuditLog,
     Centre,
     CentreChangeRequest,
+    CentreCodeCounter,
     NotificationOutbox,
     Role,
     User,
@@ -397,3 +398,125 @@ def test_concurrent_decisions_on_postgresql_yield_one_success_one_conflict(
         assert centre is not None and request is not None
         assert request.status == ChangeRequestStatus.APPROVED
         assert request.centre_id == centre.id
+
+def _pending_new_centre(
+    client: TestClient,
+    requester_id: str,
+    *,
+    name: str,
+    phone: str,
+    pin: str,
+) -> str:
+    proposed = {
+        "centre": {
+            "centre_name": name,
+            "owner_name": "Dr. Test",
+            "contact_name": None,
+            "phones": [phone],
+            "services": ["X-ray"],
+            "working_hours": "9 AM to 5 PM",
+            "centre_code": None,
+            "gstin": None,
+            "pan": None,
+        },
+        "address": {
+            "line1": "12 MG Road",
+            "line2": None,
+            "locality": "Shivajinagar",
+            "district": "Pune",
+            "state": "Maharashtra",
+            "pin": pin,
+            "post_office": "Pune City",
+            "post_office_name": "Pune City",
+        },
+        "location": {"latitude": 18.5204, "longitude": 73.8567},
+    }
+    with client.app.state.session_factory() as db:
+        request = CentreChangeRequest(
+            kind=ChangeRequestKind.CREATE,
+            proposed_values=proposed,
+            requester_user_id=uuid.UUID(requester_id),
+            status=ChangeRequestStatus.PENDING,
+        )
+        db.add(request)
+        db.commit()
+        db.refresh(request)
+        return str(request.id)
+
+
+@requires_postgres
+def test_concurrent_new_centre_approvals_generate_unique_codes_on_postgresql(
+    pg_client,
+) -> None:
+    client = pg_client
+    requester_id, reviewer_id = _seed_users(client)
+    request_ids = [
+        _pending_new_centre(
+            client,
+            requester_id,
+            name="T8 Alpha Diagnostics",
+            phone="+919700001101",
+            pin="411051",
+        ),
+        _pending_new_centre(
+            client,
+            requester_id,
+            name="T8 Beta Diagnostics",
+            phone="+919700001102",
+            pin="411052",
+        ),
+    ]
+    factory = client.app.state.session_factory
+    mandatory_fields = client.app.state.settings.mandatory_centre_field_set
+    barrier = threading.Barrier(2)
+    results: list[tuple] = []
+    lock = threading.Lock()
+
+    def worker(request_id: str) -> None:
+        try:
+            with factory() as db:
+                request = db.get(CentreChangeRequest, uuid.UUID(request_id))
+                reviewer = db.get(User, uuid.UUID(reviewer_id))
+                assert request is not None and reviewer is not None
+                barrier.wait(timeout=10)
+                try:
+                    decided, centre_id = centre_service.decide(
+                        db,
+                        request,
+                        decision="approve",
+                        comment="Concurrent approval.",
+                        reviewer=reviewer,
+                        mandatory_fields=mandatory_fields,
+                        request_id=f"pg-t8-{request_id[:8]}",
+                        duplicate_acknowledged=True,
+                    )
+                    outcome = ("ok", str(centre_id), decided.status.value)
+                except AppError as exc:
+                    db.rollback()
+                    outcome = ("error", exc.status_code, exc.code)
+        except Exception as exc:  # pragma: no cover - diagnostic only
+            outcome = ("exception", type(exc).__name__, str(exc))
+        with lock:
+            results.append(outcome)
+
+    threads = [threading.Thread(target=worker, args=(rid,)) for rid in request_ids]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    assert not any(thread.is_alive() for thread in threads), "decide deadlocked"
+
+    successes = [row for row in results if row[0] == "ok"]
+    assert len(successes) == 2, results
+    assert all(row[2] == "approved" for row in successes)
+    with factory() as db:
+        codes = sorted(
+            code for code in db.scalars(select(Centre.centre_code)).all() if code
+        )
+        counter = db.scalar(
+            select(CentreCodeCounter).where(CentreCodeCounter.state_code == "27")
+        )
+        assert counter is not None
+        assert counter.last_sequence == 2
+    assert codes == ["AM-27-000001", "AM-27-000002"]
+
