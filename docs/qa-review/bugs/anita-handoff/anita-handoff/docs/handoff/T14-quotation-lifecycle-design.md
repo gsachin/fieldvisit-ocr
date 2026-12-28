@@ -521,19 +521,20 @@ stops and reports (handoff rule) rather than weakening it.
 
 ## 16. Approval checklist
 
-- [ ] §3 state machine accepted (two new states, rejection → draft, no auto-issue, expiry
+- [x] §3 state machine accepted (two new states, rejection → draft, no auto-issue, expiry
       unchanged)
-- [ ] §4 role matrix + `accounts` role accepted; `master_data_admin` removed from commercial
+- [x] §4 role matrix + `accounts` role accepted; `master_data_admin` removed from commercial
       authority; server-side gates added where none exist today
-- [ ] §5 Q1 (rule option) and Q2 (existing rules) chosen
-- [ ] §6 verification semantics accepted (point-in-time, no reservation, explicit endpoint)
-- [ ] §7 mandatory reject remarks accepted (Q7 — behaviour change)
-- [ ] §8 contingency treatment accepted (finance, D6)
-- [ ] §9 in-flight handling accepted (nothing backfilled)
-- [ ] §10 `(number, version)` constraint change + number inheritance accepted
-- [ ] §11–12 surfaces, contract delta and access-constant changes accepted
-- [ ] §13 sequence accepted; §14 test list, including the existing-test updates, accepted
-- [ ] §15 Q3–Q6 chosen
+- [x] §5 Q1 (rule option) and Q2 (existing rules) chosen
+- [x] §6 verification semantics accepted (point-in-time, no reservation, explicit endpoint)
+- [x] §7 mandatory reject remarks accepted (Q7 — behaviour change)
+- [x] §8 contingency treatment accepted (finance, D6)
+- [x] §9 in-flight handling accepted (nothing backfilled)
+- [x] §10 `(number, version)` constraint change + number inheritance accepted
+- [x] §11–12 surfaces, contract delta and access-constant changes accepted
+- [x] §13 sequence accepted; §14 test list, including the existing-test updates, accepted
+- [x] §15 Q3–Q6 chosen
 
-**Approver / date:** ______________________  **Finance (§8):** ______________________
-**Inventory (§6):** ______________________
+**Approver / date:** Operator (chat approval, "next approved and signed") · 2026-12-28
+**Finance (§8):** D6 ratified (no GST on contingency) · 2026-12-28
+**Inventory (§6):** D3/D7 ratified (mandatory inventory verification) · 2026-12-28
