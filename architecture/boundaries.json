@@ -570,6 +570,22 @@
         "infrastructure/auth"
       ],
       [
+        "app/(app)/admin/services/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/services/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "app/(app)/admin/services/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/admin/services/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
         "app/(app)/admin/teams/actions.ts",
         "infrastructure/api"
       ],
@@ -1072,6 +1088,14 @@
       [
         "components/ProjectionHealthPanel.tsx",
         "app/(app)/inventory/projection-actions"
+      ],
+      [
+        "components/ServiceCatalogueCreateForm.tsx",
+        "app/(app)/admin/services/actions"
+      ],
+      [
+        "components/ServiceCatalogueEditForm.tsx",
+        "app/(app)/admin/services/actions"
       ],
       [
         "components/ServiceTypeCreateForm.tsx",
