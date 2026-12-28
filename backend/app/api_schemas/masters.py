@@ -36,6 +36,47 @@ class ServiceTypeUpdate(BaseModel):
     checklist: list[str] | None = Field(default=None, max_length=50)
 
 
+# --- T13/AND-03: billable Service Master (separate from service_types) ---
+
+
+class ServiceCatalogueOut(BaseModel):
+    id: UUID
+    code: str
+    name: str
+    description: str | None = None
+    sac_code: str | None = None
+    # T13/AND-03: charge and GST are master pricing data. They are null for
+    # callers outside PRICE_ROLES (field users), the same masking rule the
+    # materials master applies (MW-05 / DEC-02).
+    standard_charge_paise: int | None = None
+    gst_rate_bp: int | None = None
+    active: bool = True
+
+
+class ServiceCatalogueCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=2, max_length=40)
+    name: str = Field(min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    sac_code: str | None = Field(default=None, max_length=20)
+    standard_charge_paise: int = Field(ge=0, le=1_000_000_000)
+    gst_rate_bp: int = Field(ge=0, le=10000)
+
+
+class ServiceCatalogueUpdate(BaseModel):
+    """Allow-listed catalogue edits; ``code`` is immutable once created."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    sac_code: str | None = Field(default=None, max_length=20)
+    standard_charge_paise: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    gst_rate_bp: int | None = Field(default=None, ge=0, le=10000)
+    active: bool | None = None
+
+
 class ModelOut(BaseModel):
     id: UUID
     product_code: str

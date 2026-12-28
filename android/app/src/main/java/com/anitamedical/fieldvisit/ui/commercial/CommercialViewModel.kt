@@ -12,6 +12,7 @@ import com.anitamedical.fieldvisit.data.PurchaseOrderCreateRequest
 import com.anitamedical.fieldvisit.data.PurchaseOrderOut
 import com.anitamedical.fieldvisit.data.QuotationOut
 import com.anitamedical.fieldvisit.data.QuotationUpdateRequest
+import com.anitamedical.fieldvisit.data.ServiceCatalogue
 import com.anitamedical.fieldvisit.util.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +51,15 @@ data class MaterialSearchUiState(
     val error: String? = null,
 )
 
+// T13/AND-03: Service Master picker state for the quotation form. Results are
+// identity-only — charge/GST are masked for field users and never rendered.
+data class ServiceSearchUiState(
+    val loading: Boolean = false,
+    val query: String = "",
+    val items: List<ServiceCatalogue> = emptyList(),
+    val error: String? = null,
+)
+
 data class PurchaseOrderDetailUiState(
     val loading: Boolean = false,
     val purchaseOrder: PurchaseOrderOut? = null,
@@ -79,6 +89,9 @@ class CommercialViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _materialSearch = MutableStateFlow(MaterialSearchUiState())
     val materialSearch = _materialSearch.asStateFlow()
+
+    private val _serviceSearch = MutableStateFlow(ServiceSearchUiState())
+    val serviceSearch = _serviceSearch.asStateFlow()
 
     private val _purchaseOrderDetail = MutableStateFlow(PurchaseOrderDetailUiState())
     val purchaseOrderDetail = _purchaseOrderDetail.asStateFlow()
@@ -205,6 +218,23 @@ class CommercialViewModel(application: Application) : AndroidViewModel(applicati
                 }
                 .onFailure { error ->
                     _materialSearch.value = MaterialSearchUiState(
+                        query = query,
+                        error = error.userMessage(),
+                    )
+                }
+        }
+    }
+
+    /** T13/AND-03: search the Service Master for the quotation service picker. */
+    fun searchServices(query: String) {
+        viewModelScope.launch {
+            _serviceSearch.value = ServiceSearchUiState(loading = true, query = query)
+            runCatching { repository.services(query) }
+                .onSuccess { items ->
+                    _serviceSearch.value = ServiceSearchUiState(query = query, items = items)
+                }
+                .onFailure { error ->
+                    _serviceSearch.value = ServiceSearchUiState(
                         query = query,
                         error = error.userMessage(),
                     )
@@ -343,6 +373,7 @@ class CommercialViewModel(application: Application) : AndroidViewModel(applicati
         _quotationDetail.value = QuotationDetailUiState()
         _quotationSave.value = QuotationSaveUiState()
         _materialSearch.value = MaterialSearchUiState()
+        _serviceSearch.value = ServiceSearchUiState()
         _purchaseOrderDetail.value = PurchaseOrderDetailUiState()
         _purchaseOrderSave.value = PurchaseOrderSaveUiState()
     }

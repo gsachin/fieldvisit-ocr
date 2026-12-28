@@ -7,6 +7,7 @@ import com.anitamedical.fieldvisit.data.QuotationCreateRequest
 import com.anitamedical.fieldvisit.data.QuotationLineIn
 import com.anitamedical.fieldvisit.data.QuotationLineOut
 import com.anitamedical.fieldvisit.data.QuotationUpdateRequest
+import com.anitamedical.fieldvisit.data.ServiceCatalogue
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -59,6 +60,10 @@ data class QuotationLineForm(
     val kind: String = "service",
     val materialId: String? = null,
     val materialLabel: String? = null,
+    // T13/AND-03: a line picked from the Service Master is priced by the
+    // server, so the form collects no rate/discount/GST for it.
+    val serviceId: String? = null,
+    val serviceLabel: String? = null,
     val description: String = "",
     val hsnSac: String = "",
     val quantity: String = "",
@@ -77,6 +82,13 @@ data class QuotationLineForm(
     fun gstRateBp(): Int? = parsePercentToBp(gstPercent)
 
     fun issues(): List<String> = buildList {
+        if (serviceId != null) {
+            // T13: only the quantity is collected; description/SAC/rate/GST
+            // are filled by the server from the Service Master.
+            if (kind != "service") add("service kind")
+            if (quantityValue() == null) add("quantity")
+            return@buildList
+        }
         if (description.isBlank()) add("description")
         if (kind == "part" && materialId == null) add("part material")
         if (quantityValue() == null) add("quantity")
@@ -88,16 +100,20 @@ data class QuotationLineForm(
 
     fun toLine(): QuotationLineIn? {
         if (issues().isNotEmpty()) return null
+        val serverPriced = serviceId != null
         return QuotationLineIn(
             kind = kind,
             materialId = materialId,
+            serviceId = serviceId,
             description = description.trim(),
-            hsnSac = hsnSac.trim().takeIf { it.isNotBlank() },
+            // T13: the server overwrites these from the catalogue; send zero
+            // placeholders so no client-supplied price can be stored.
+            hsnSac = if (serverPriced) null else hsnSac.trim().takeIf { it.isNotBlank() },
             quantity = quantityValue()!!,
             unit = unit.trim().takeIf { it.isNotBlank() },
-            ratePaise = ratePaise()!!,
-            discountPaise = discountPaise(),
-            gstRateBp = gstRateBp()!!,
+            ratePaise = if (serverPriced) 0L else ratePaise()!!,
+            discountPaise = if (serverPriced) 0L else discountPaise(),
+            gstRateBp = if (serverPriced) 0 else gstRateBp()!!,
         )
     }
 
@@ -120,10 +136,27 @@ data class QuotationLineForm(
                 unit = material.unit,
             )
 
+        /** T13/AND-03: a Service Master pick — identity and quantity only. */
+        fun fromService(service: ServiceCatalogue): QuotationLineForm =
+            QuotationLineForm(
+                kind = "service",
+                serviceId = service.id,
+                serviceLabel = "${service.code} · ${service.name}",
+                description = service.name,
+                hsnSac = service.sacCode.orEmpty(),
+                quantity = "1",
+                // Price fields are server-owned; they stay blank and are sent
+                // as zero placeholders (the server overwrites them).
+                rateRupees = "",
+                gstPercent = "18",
+            )
+
         fun fromQuotationLine(line: QuotationLineOut): QuotationLineForm =
             QuotationLineForm(
                 kind = line.kind,
                 materialId = line.materialId,
+                serviceId = line.serviceId,
+                serviceLabel = if (line.serviceId != null) line.description else null,
                 description = line.description,
                 hsnSac = line.hsnSac.orEmpty(),
                 quantity = formatQuantity(line.quantity),

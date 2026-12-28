@@ -25,7 +25,7 @@ info:
   x-anita-freeze-conditions:
   - D-03 finance/legal GST and template sign-off
   x-anita-planned-surface: []
-  x-anita-source-sha256: 33d9c5129428ac9b77991cd3176fb69d7b28f65cc5316608fb3899e1c932a4d4
+  x-anita-source-sha256: c9bb0c52e55030e3642832aebac04b58ff047f8e3220c5bbd70972b446148095
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:
@@ -2987,6 +2987,12 @@ components:
           minimum: 0.0
           title: Rate Paise
           type: integer
+        service_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Service Id
         unit:
           anyOf:
           - maxLength: 20
@@ -3042,6 +3048,12 @@ components:
         rate_paise:
           title: Rate Paise
           type: integer
+        service_id:
+          anyOf:
+          - format: uuid
+            type: string
+          - type: 'null'
+          title: Service Id
         tax_paise:
           title: Tax Paise
           type: integer

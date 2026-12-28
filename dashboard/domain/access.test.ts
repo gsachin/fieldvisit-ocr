@@ -162,6 +162,7 @@ describe("MW-06 truthful navigation", () => {
       "/centres",
       "/admin/models",
       "/admin/service-types",
+      "/admin/services",
       "/equipment/review",
       "/admin/import",
       "/reports",
@@ -366,6 +367,7 @@ describe("MDA-309 grouped role-filtered navigation", () => {
       "/centres",
       "/admin/models",
       "/admin/service-types",
+      "/admin/services",
       "/equipment/review",
       "/admin/import",
     ]);

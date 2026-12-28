@@ -2,6 +2,7 @@ package com.anitamedical.fieldvisit.ui.commercial
 
 import com.anitamedical.fieldvisit.data.MaterialOut
 import com.anitamedical.fieldvisit.data.QuotationLineOut
+import com.anitamedical.fieldvisit.data.ServiceCatalogue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -82,6 +83,90 @@ class CommercialFormsTest {
         assertTrue(blank.issues().contains("description"))
         assertTrue(blank.issues().contains("quantity"))
         assertEquals(null, blank.toLine())
+    }
+
+    // T13/AND-03: a Service Master line is priced by the server. The form
+    // collects the quantity only and must never send a client-side price.
+
+    private val service = ServiceCatalogue(
+        id = "srv-1",
+        code = "SRV-CAL-01",
+        name = "Tube calibration",
+        sacCode = "9987",
+        // Masked for field users — the picker never sees a price.
+        standardChargePaise = null,
+        gstRateBp = null,
+    )
+
+    @Test
+    fun serviceLineCollectsQuantityAndSendsZeroPricePlaceholders() {
+        val line = QuotationLineForm.fromService(service)
+        assertEquals(emptyList<String>(), line.issues())
+
+        val request = requireNotNull(line.toLine())
+        assertEquals("service", request.kind)
+        assertEquals("srv-1", request.serviceId)
+        assertEquals("Tube calibration", request.description)
+        assertEquals(1.0, request.quantity, 0.0)
+        // The server fills rate/discount/GST/SAC from the catalogue, so the
+        // client sends zero placeholders and no SAC at all.
+        assertEquals(0L, request.ratePaise)
+        assertEquals(0L, request.discountPaise)
+        assertEquals(0, request.gstRateBp)
+        assertEquals(null, request.hsnSac)
+        assertEquals(null, request.materialId)
+    }
+
+    @Test
+    fun serviceLineIgnoresAnyTypedPriceText() {
+        val hostile = QuotationLineForm.fromService(service).copy(
+            rateRupees = "1",
+            discountRupees = "99999",
+            gstPercent = "0",
+            hsnSac = "0000",
+            quantity = "3",
+        )
+        assertEquals(emptyList<String>(), hostile.issues())
+        val request = requireNotNull(hostile.toLine())
+        assertEquals("srv-1", request.serviceId)
+        assertEquals(3.0, request.quantity, 0.0)
+        assertEquals(0L, request.ratePaise)
+        assertEquals(0L, request.discountPaise)
+        assertEquals(0, request.gstRateBp)
+        assertEquals(null, request.hsnSac)
+    }
+
+    @Test
+    fun serviceLineStillRequiresAQuantity() {
+        val noQuantity = QuotationLineForm.fromService(service).copy(quantity = "")
+        assertTrue(noQuantity.issues().contains("quantity"))
+        assertEquals(null, noQuantity.toLine())
+    }
+
+    @Test
+    fun serviceLineRoundTripsFromTheServer() {
+        val serverLine = QuotationLineOut(
+            id = "line-2",
+            lineNo = 2,
+            kind = "service",
+            serviceId = "srv-1",
+            description = "Tube calibration",
+            hsnSac = "9987",
+            quantity = 2.0,
+            ratePaise = 150000,
+            discountPaise = 0,
+            gstRateBp = 1800,
+            lineTotalPaise = 300000,
+            taxPaise = 54000,
+        )
+        val formLine = QuotationLineForm.fromQuotationLine(serverLine)
+        assertEquals("srv-1", formLine.serviceId)
+        val request = requireNotNull(formLine.toLine())
+        // Re-saving a loaded service line keeps the reference and still sends
+        // no price of its own.
+        assertEquals("srv-1", request.serviceId)
+        assertEquals(0L, request.ratePaise)
+        assertEquals(0, request.gstRateBp)
     }
 
     @Test

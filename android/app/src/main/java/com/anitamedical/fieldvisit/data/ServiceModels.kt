@@ -13,6 +13,21 @@ data class ServiceTypeOut(
     val checklist: List<String> = emptyList(),
 )
 
+// T13/AND-03: Service Master row returned by GET /v1/service-catalogue.
+// standard_charge_paise and gst_rate_bp are masked (null) for field users —
+// the server prices every service line, so the picker never shows a price.
+@Serializable
+data class ServiceCatalogue(
+    val id: String,
+    val code: String,
+    val name: String,
+    val description: String? = null,
+    @SerialName("sac_code") val sacCode: String? = null,
+    @SerialName("standard_charge_paise") val standardChargePaise: Long? = null,
+    @SerialName("gst_rate_bp") val gstRateBp: Int? = null,
+    val active: Boolean = true,
+)
+
 @Serializable
 data class EquipmentModelOut(
     val id: String,
@@ -448,6 +463,9 @@ data class ProblemBody(
 data class QuotationLineIn(
     val kind: String,
     @SerialName("material_id") val materialId: String? = null,
+    // T13/AND-03: a line referencing the Service Master is priced by the
+    // server (description/SAC/rate/GST come from the catalogue).
+    @SerialName("service_id") val serviceId: String? = null,
     val description: String,
     @SerialName("hsn_sac") val hsnSac: String? = null,
     val quantity: Double,
@@ -472,6 +490,7 @@ data class QuotationLineOut(
     @SerialName("line_no") val lineNo: Int,
     val kind: String,
     @SerialName("material_id") val materialId: String? = null,
+    @SerialName("service_id") val serviceId: String? = null,
     val description: String,
     @SerialName("hsn_sac") val hsnSac: String? = null,
     val quantity: Double,

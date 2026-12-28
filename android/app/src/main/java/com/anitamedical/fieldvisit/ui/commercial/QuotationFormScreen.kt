@@ -54,6 +54,7 @@ fun QuotationFormScreen(
     val detail by viewModel.quotationDetail.collectAsStateWithLifecycle()
     val save by viewModel.quotationSave.collectAsStateWithLifecycle()
     val search by viewModel.materialSearch.collectAsStateWithLifecycle()
+    val serviceSearch by viewModel.serviceSearch.collectAsStateWithLifecycle()
 
     var lines by remember(quotationId, ticketId) {
         mutableStateOf(listOf(QuotationLineForm()))
@@ -63,6 +64,7 @@ fun QuotationFormScreen(
     }
     var initialized by remember(quotationId) { mutableStateOf(quotationId == null) }
     var materialQuery by rememberSaveable { mutableStateOf("") }
+    var serviceQuery by rememberSaveable { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(quotationId) {
@@ -80,6 +82,10 @@ fun QuotationFormScreen(
     LaunchedEffect(materialQuery) {
         val query = materialQuery.trim()
         if (query.length >= 2) viewModel.searchMaterials(query)
+    }
+    LaunchedEffect(serviceQuery) {
+        val query = serviceQuery.trim()
+        if (query.length >= 2) viewModel.searchServices(query)
     }
     LaunchedEffect(save.saved?.id) {
         save.saved?.let { saved ->
@@ -156,9 +162,48 @@ fun QuotationFormScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     SecondaryButton(
-                        text = "Add service line",
+                        text = "Add free-text line",
                         onClick = { lines = lines.plus(QuotationLineForm()) },
                     )
+                }
+            }
+
+            item {
+                AnitaCard {
+                    // T13/AND-03: searchable Service Master picker. Only the
+                    // service name/code are rendered — the server prices the
+                    // line, so the picker never shows or collects a price.
+                    SectionLabel("Add a service line")
+                    Spacer(Modifier.height(8.dp))
+                    AnitaTextField(
+                        value = serviceQuery,
+                        onValueChange = { serviceQuery = it },
+                        label = "Search services",
+                        placeholder = "Name, code or SAC, e.g. calibration",
+                        supportingText = "Picking a service fills description, SAC, rate and GST from the Service Master. You enter the quantity only.",
+                    )
+                    if (serviceSearch.loading) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Searching services…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    serviceSearch.error?.let { message ->
+                        Spacer(Modifier.height(8.dp))
+                        WarningBanner(message)
+                    }
+                    serviceSearch.items.take(5).forEach { service ->
+                        TextButton(
+                            onClick = {
+                                lines = lines.plus(QuotationLineForm.fromService(service))
+                                serviceQuery = ""
+                            },
+                        ) {
+                            Text(text = "${service.code} · ${service.name}")
+                        }
+                    }
                 }
             }
 
@@ -177,45 +222,69 @@ fun QuotationFormScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                     }
-                    LineField(
-                        value = line.description,
-                        onValueChange = { value -> lines = lines.replaceAt(index, line.copy(description = value)) },
-                        label = "Description",
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LineField(
-                        value = line.quantity,
-                        onValueChange = { value -> lines = lines.replaceAt(index, line.copy(quantity = value)) },
-                        label = "Quantity",
-                        keyboardType = KeyboardType.Decimal,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LineField(
-                        value = line.rateRupees,
-                        onValueChange = { value -> lines = lines.replaceAt(index, line.copy(rateRupees = value)) },
-                        label = "Rate (₹)",
-                        keyboardType = KeyboardType.Decimal,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LineField(
-                        value = line.discountRupees,
-                        onValueChange = { value -> lines = lines.replaceAt(index, line.copy(discountRupees = value)) },
-                        label = "Discount (₹, optional)",
-                        keyboardType = KeyboardType.Decimal,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LineField(
-                        value = line.gstPercent,
-                        onValueChange = { value -> lines = lines.replaceAt(index, line.copy(gstPercent = value)) },
-                        label = "GST %",
-                        keyboardType = KeyboardType.Decimal,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LineField(
-                        value = line.hsnSac,
-                        onValueChange = { value -> lines = lines.replaceAt(index, line.copy(hsnSac = value)) },
-                        label = "HSN/SAC (needed before issue)",
-                    )
+                    if (line.serviceId != null) {
+                        // T13/AND-03: a Service Master line collects quantity
+                        // only — rate, discount, GST and SAC are server-owned
+                        // and are never rendered as inputs here.
+                        Text(
+                            text = line.serviceLabel ?: line.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        LineField(
+                            value = line.quantity,
+                            onValueChange = { value -> lines = lines.replaceAt(index, line.copy(quantity = value)) },
+                            label = "Quantity",
+                            keyboardType = KeyboardType.Decimal,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Rate, discount, GST and SAC come from the Service Master and are applied by the server on save.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        LineField(
+                            value = line.description,
+                            onValueChange = { value -> lines = lines.replaceAt(index, line.copy(description = value)) },
+                            label = "Description",
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LineField(
+                            value = line.quantity,
+                            onValueChange = { value -> lines = lines.replaceAt(index, line.copy(quantity = value)) },
+                            label = "Quantity",
+                            keyboardType = KeyboardType.Decimal,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LineField(
+                            value = line.rateRupees,
+                            onValueChange = { value -> lines = lines.replaceAt(index, line.copy(rateRupees = value)) },
+                            label = "Rate (₹)",
+                            keyboardType = KeyboardType.Decimal,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LineField(
+                            value = line.discountRupees,
+                            onValueChange = { value -> lines = lines.replaceAt(index, line.copy(discountRupees = value)) },
+                            label = "Discount (₹, optional)",
+                            keyboardType = KeyboardType.Decimal,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LineField(
+                            value = line.gstPercent,
+                            onValueChange = { value -> lines = lines.replaceAt(index, line.copy(gstPercent = value)) },
+                            label = "GST %",
+                            keyboardType = KeyboardType.Decimal,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LineField(
+                            value = line.hsnSac,
+                            onValueChange = { value -> lines = lines.replaceAt(index, line.copy(hsnSac = value)) },
+                            label = "HSN/SAC (needed before issue)",
+                        )
+                    }
                 }
             }
 

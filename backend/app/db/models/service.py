@@ -58,6 +58,37 @@ class ServiceType(TimestampMixin, Base):
         ]
 
 
+class ServiceCatalogue(TimestampMixin, Base):
+    """T13/AND-03: billable Service Master for quotation service lines.
+
+    Deliberately separate from ``service_types`` (ticket-purpose labels with no
+    commercial fields). A quotation line referencing ``service_id`` snapshots
+    the description, SAC/HSN, standard charge and GST rate from this table at
+    write time; the client never supplies them (D1: the server prices).
+    """
+
+    __tablename__ = "service_catalogue"
+    __table_args__ = (
+        CheckConstraint(
+            "standard_charge_paise >= 0",
+            name="ck_service_catalogue_charge_nonnegative",
+        ),
+        CheckConstraint(
+            "gst_rate_bp >= 0 AND gst_rate_bp <= 10000",
+            name="ck_service_catalogue_gst_rate",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sac_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    standard_charge_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    gst_rate_bp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
 class Ticket(TimestampMixin, Base):
     __tablename__ = "tickets"
     __table_args__ = (

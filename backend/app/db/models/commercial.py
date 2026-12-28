@@ -198,6 +198,11 @@ class QuotationLine(TimestampMixin, Base):
     material_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("materials.id"), nullable=True
     )
+    # T13/AND-03: billable Service Master link. When present the server has
+    # filled description/hsn_sac/rate/gst_rate_bp from service_catalogue.
+    service_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("service_catalogue.id"), nullable=True
+    )
     description: Mapped[str] = mapped_column(String(300), nullable=False)
     hsn_sac: Mapped[str | None] = mapped_column(String(20), nullable=True)
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)

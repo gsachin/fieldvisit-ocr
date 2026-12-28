@@ -148,6 +148,12 @@ interface FieldApi {
         @Query("limit") limit: Int = 50,
     ): MaterialList
 
+    // T13/AND-03: Service Master search for the quotation service picker.
+    // Returns active services only (max 20) with charge/GST masked for field
+    // users; the server prices the line.
+    @GET("v1/service-catalogue")
+    suspend fun serviceCatalogue(@Query("q") query: String?): List<ServiceCatalogue>
+
     @GET("v1/materials/by-barcode/{code}")
     suspend fun materialByBarcode(@Path("code") code: String): MaterialWithAvailability
 

@@ -16,6 +16,7 @@ from app.db.models import (
     Equipment,
     EquipmentModel,
     Role,
+    ServiceCatalogue,
     ServiceType,
     Submission,
     Ticket,
@@ -27,6 +28,8 @@ from app.api_schemas.masters import (
     ModelCreate,
     ModelReviewRequest,
     ModelUpdate,
+    ServiceCatalogueCreate,
+    ServiceCatalogueUpdate,
     ServiceTypeCreate,
     ServiceTypeUpdate,
 )
@@ -205,6 +208,197 @@ def update_service_type(
         actor_user_id=actor.id,
         before=before,
         after=serialize_service_type(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+# --- T13/AND-03: billable Service Master ---
+
+
+def serialize_service_catalogue(
+    row: ServiceCatalogue, *, show_price: bool = True
+) -> dict[str, Any]:
+    """Catalogue row for API responses.
+
+    ``show_price=False`` masks the charge and GST rate (null) for callers
+    outside PRICE_ROLES, the same masking rule the materials master uses.
+    """
+    return {
+        "id": row.id,
+        "code": row.code,
+        "name": row.name,
+        "description": row.description,
+        "sac_code": row.sac_code,
+        "standard_charge_paise": row.standard_charge_paise if show_price else None,
+        "gst_rate_bp": row.gst_rate_bp if show_price else None,
+        "active": row.active,
+    }
+
+
+def list_service_catalogue(
+    db: Session, *, include_inactive: bool = False, show_price: bool = True
+) -> list[dict[str, Any]]:
+    stmt = select(ServiceCatalogue)
+    if not include_inactive:
+        stmt = stmt.where(ServiceCatalogue.active.is_(True))
+    rows = db.scalars(stmt.order_by(ServiceCatalogue.code)).all()
+    return [serialize_service_catalogue(row, show_price=show_price) for row in rows]
+
+
+def search_service_catalogue(
+    db: Session, q: str, *, show_price: bool = True, limit: int = 20
+) -> list[dict[str, Any]]:
+    """Field-user picker search: active services only, at most 20 rows."""
+    term = f"%{q.strip()}%"
+    stmt = (
+        select(ServiceCatalogue)
+        .where(
+            ServiceCatalogue.active.is_(True),
+            or_(
+                ServiceCatalogue.code.ilike(term),
+                ServiceCatalogue.name.ilike(term),
+                ServiceCatalogue.description.ilike(term),
+            ),
+        )
+        .order_by(ServiceCatalogue.name, ServiceCatalogue.code)
+        .limit(max(1, min(int(limit), 20)))
+    )
+    rows = db.scalars(stmt).all()
+    return [serialize_service_catalogue(row, show_price=show_price) for row in rows]
+
+
+def _catalogue_code(value: str) -> str:
+    code = " ".join((value or "").split()).strip()
+    if len(code) < 2 or len(code) > 40:
+        raise validation_error(
+            "The service code is not valid.",
+            fields=[
+                {
+                    "field": "code",
+                    "message": "Use 2-40 characters for the service code.",
+                }
+            ],
+        )
+    return code
+
+
+def _catalogue_name(value: str | None) -> str:
+    name = " ".join((value or "").split()).strip()
+    if not name:
+        raise validation_error(
+            "Enter a service name.",
+            fields=[{"field": "name", "message": "Enter a name."}],
+        )
+    if len(name) > 200:
+        raise validation_error(
+            "The service name is too long.",
+            fields=[
+                {"field": "name", "message": "Keep the name to 200 characters or fewer."}
+            ],
+        )
+    return name
+
+
+def _catalogue_optional_text(value: str | None) -> str | None:
+    text = " ".join((value or "").split()).strip()
+    return text or None
+
+
+def create_service_catalogue(
+    db: Session,
+    payload: ServiceCatalogueCreate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> ServiceCatalogue:
+    code = _catalogue_code(payload.code)
+    existing = db.scalar(
+        select(ServiceCatalogue).where(func.lower(ServiceCatalogue.code) == code.casefold())
+    )
+    if existing is not None:
+        raise conflict(
+            "SERVICE_CATALOGUE_ALREADY_EXISTS",
+            "A service with this code already exists.",
+            allowed_actions=["edit_service_catalogue"],
+        )
+    row = ServiceCatalogue(
+        code=code,
+        name=_catalogue_name(payload.name),
+        description=_catalogue_optional_text(payload.description),
+        sac_code=_catalogue_optional_text(payload.sac_code),
+        standard_charge_paise=payload.standard_charge_paise,
+        gst_rate_bp=payload.gst_rate_bp,
+        active=True,
+    )
+    db.add(row)
+    db.flush()
+    audit.record(
+        db,
+        entity="service_catalogue",
+        entity_id=row.id,
+        action="service_catalogue.created",
+        actor_user_id=actor.id,
+        after=serialize_service_catalogue(row),
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def update_service_catalogue(
+    db: Session,
+    service_id: uuid.UUID,
+    payload: ServiceCatalogueUpdate,
+    *,
+    actor: User,
+    request_id: str | None = None,
+) -> ServiceCatalogue:
+    row = db.get(ServiceCatalogue, service_id)
+    if row is None:
+        raise not_found("Service")
+    before = serialize_service_catalogue(row)
+    data = payload.model_dump(exclude_unset=True)
+    if "name" in data:
+        row.name = _catalogue_name(data["name"])
+    if "description" in data:
+        row.description = _catalogue_optional_text(data["description"])
+    if "sac_code" in data:
+        row.sac_code = _catalogue_optional_text(data["sac_code"])
+    if "standard_charge_paise" in data:
+        charge = data["standard_charge_paise"]
+        if charge is None:
+            raise validation_error(
+                "Enter a standard charge.",
+                fields=[
+                    {
+                        "field": "standard_charge_paise",
+                        "message": "The standard charge is required.",
+                    }
+                ],
+            )
+        row.standard_charge_paise = charge
+    if "gst_rate_bp" in data:
+        gst = data["gst_rate_bp"]
+        if gst is None:
+            raise validation_error(
+                "Enter a GST rate.",
+                fields=[{"field": "gst_rate_bp", "message": "The GST rate is required."}],
+            )
+        row.gst_rate_bp = gst
+    if "active" in data:
+        row.active = bool(data["active"])
+    audit.record(
+        db,
+        entity="service_catalogue",
+        entity_id=row.id,
+        action="service_catalogue.updated",
+        actor_user_id=actor.id,
+        before=before,
+        after=serialize_service_catalogue(row),
         request_id=request_id,
     )
     db.commit()
