@@ -100,14 +100,18 @@ class QuotationNumberCounter(Base):
 class Quotation(TimestampMixin, Base):
     """GST quotation aggregate (MOD-04 Slice A, US-005/TRD-11).
 
-    Status machine: draft -> issued -> accepted | rejected | expired.
-    ``number`` is assigned once at issue and immutable; totals are always
-    server-computed in paise (see app/finance/gst.py).
+    Status machine (T14): draft -> pending_approval -> commercial_approved ->
+    inventory_verified -> issued -> accepted | rejected | expired; rejection
+    at the Accounts or inventory gate returns to draft. ``number`` is
+    allocated once at formal issuance (send-for-acceptance) and is inherited
+    by revisions, so uniqueness is ``(number, version)``. Totals are always
+    server-computed in paise (see app/finance/gst.py); ``contingency_paise``
+    sits outside the GST base and is added after tax (T14/D6).
     """
 
     __tablename__ = "quotations"
     __table_args__ = (
-        UniqueConstraint("number", name="uq_quotations_number"),
+        UniqueConstraint("number", "version", name="uq_quotations_number_version"),
         Index("ix_quotations_status_created", "status", "created_at"),
         Index("ix_quotations_centre_created", "centre_id", "created_at"),
     )
@@ -115,7 +119,7 @@ class Quotation(TimestampMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
-    number: Mapped[str | None] = mapped_column(String(30), nullable=True, unique=True)
+    number: Mapped[str | None] = mapped_column(String(30), nullable=True)
     ticket_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -136,6 +140,13 @@ class Quotation(TimestampMixin, Base):
     igst_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     tax_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # T14/D6: contingency is outside the GST base (no HSN/SAC or rate) and is
+    # added after tax to total_paise. Web preparers only; never from mobile.
+    contingency_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # T14/D3: latest point-in-time stock verification (approve or return) with
+    # its per-line requested/available/shortage snapshot. Informational only —
+    # verification never reserves, holds or deducts stock.
+    stock_verification: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     customer_gstin: Mapped[str | None] = mapped_column(String(15), nullable=True)
     place_of_supply_state_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
     terms: Mapped[str | None] = mapped_column(Text, nullable=True)

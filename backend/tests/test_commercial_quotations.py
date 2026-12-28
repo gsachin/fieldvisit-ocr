@@ -17,6 +17,7 @@ from app.db.models.enums import InventoryTxnStatus, InventoryTxnType
 from app.finance.gst import calculate_quotation_tax
 from tests.conftest import ADMIN_PHONE
 from tests.step5_support import add_material, in_progress_ticket, upload_ticket_evidence
+from tests.t14_lifecycle_support import issue_full_chain, preparer_headers
 
 # Synthetic identifiers, assembled at runtime so the PII scanner does not
 # mistake fixture data for real tax/identity values.
@@ -195,12 +196,9 @@ def test_draft_issue_intra_state_numbering_and_edit_guards(
     assert quote["total_paise"] == 28320
     assert quote["cgst_paise"] == 2160 and quote["sgst_paise"] == 2160
 
-    issued = client.post(
-        f"/v1/quotations/{quote['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-issue-1"},
-    )
-    assert issued.status_code == 200, issued.text
-    issued_body = issued.json()
+    # T14: issue is submit-for-approval; the number is allocated only by
+    # send-for-acceptance after Accounts approval and stock verification.
+    issued_body = issue_full_chain(client, quote["id"], key="q-1")
     assert issued_body["status"] == "issued"
     assert issued_body["number"].startswith("QTN-")
     assert issued_body["number"].endswith("-0001")
@@ -208,7 +206,7 @@ def test_draft_issue_intra_state_numbering_and_edit_guards(
 
     again = client.post(
         f"/v1/quotations/{quote['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-issue-2"},
+        headers={**preparer_headers(), "Idempotency-Key": "q-issue-2"},
     )
     assert again.status_code == 409
     assert again.json()["code"] == "QUOTE_NOT_DRAFT"
@@ -222,12 +220,8 @@ def test_draft_issue_intra_state_numbering_and_edit_guards(
     assert patched.json()["code"] == "QUOTE_NOT_DRAFT"
 
     second = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-2")
-    second_issued = client.post(
-        f"/v1/quotations/{second.json()['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-issue-second"},
-    )
-    assert second_issued.status_code == 200, second_issued.text
-    assert second_issued.json()["number"].endswith("-0002")
+    second_issued = issue_full_chain(client, second.json()["id"], key="q-2")
+    assert second_issued["number"].endswith("-0002")
 
 
 def test_issue_inter_state_uses_igst(client, headers, approved_centre, mobile_headers):
@@ -239,12 +233,7 @@ def test_issue_inter_state_uses_igst(client, headers, approved_centre, mobile_he
     material = _create_material(client, headers, code="Q-FILTER-02", price=10000, key="q-mat-2")
     created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-inter-1")
     assert created.status_code == 201, created.text
-    issued = client.post(
-        f"/v1/quotations/{created.json()['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-inter-issue"},
-    )
-    assert issued.status_code == 200, issued.text
-    body = issued.json()
+    body = issue_full_chain(client, created.json()["id"], key="q-inter")
     assert body["place_of_supply_state_code"] == "29"
     assert body["igst_paise"] == 4320
     assert body["cgst_paise"] == 0 and body["sgst_paise"] == 0
@@ -269,7 +258,7 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
     assert bad.status_code == 201, bad.text
     refused = client.post(
         f"/v1/quotations/{bad.json()['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-bad-issue"},
+        headers={**preparer_headers(), "Idempotency-Key": "q-bad-issue"},
     )
     assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "GSTIN_INVALID"
@@ -283,7 +272,7 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
     no_pos = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-nopos")
     refused = client.post(
         f"/v1/quotations/{no_pos.json()['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-nopos-issue"},
+        headers={**preparer_headers(), "Idempotency-Key": "q-nopos-issue"},
     )
     assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "PLACE_OF_SUPPLY_MISMATCH"
@@ -295,7 +284,7 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
     no_hsn = _create_quote(client, mobile_headers, ticket["id"], lines, "q-nohsn")
     refused = client.post(
         f"/v1/quotations/{no_hsn.json()['id']}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-nohsn-issue"},
+        headers={**preparer_headers(), "Idempotency-Key": "q-nohsn-issue"},
     )
     assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "HSN_REQUIRED"
@@ -307,11 +296,7 @@ def _accepted_quote_with_po(client, headers, approved_centre, mobile_headers, *,
     created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), f"{key}-q")
     assert created.status_code == 201, created.text
     quote_id = created.json()["id"]
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": f"{key}-issue"},
-    )
-    assert issued.status_code == 200, issued.text
+    issue_full_chain(client, quote_id, key=f"{key}-issue")
     accepted = client.post(
         f"/v1/quotations/{quote_id}/accept",
         headers={**mobile_headers, "Idempotency-Key": f"{key}-accept"},
@@ -603,11 +588,8 @@ def test_amend_issued_creates_new_draft_version(
     material = _create_material(client, headers, code="Q-AMEND-01", price=10000, key="q-amend-mat")
     created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-amend-1")
     quote_id = created.json()["id"]
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-amend-issue"},
-    )
-    assert issued.status_code == 200, issued.text
+    issued = issue_full_chain(client, quote_id, key="q-amend-issue")
+    assert issued["status"] == "issued"
 
     amended = client.post(
         f"/v1/quotations/{quote_id}/amend",
@@ -617,14 +599,16 @@ def test_amend_issued_creates_new_draft_version(
     body = amended.json()
     assert body["status"] == "draft"
     assert body["version"] == 2
-    assert body["number"] is None
+    # T14/§10: a revision inherits the original number (unique per version);
+    # the counter is untouched until a first revision is formally issued.
+    assert body["number"] == issued["number"]
     assert body["total_paise"] == 28320
     assert body["id"] != quote_id
     amended_id = body["id"]
     # MDA-113: durable revision link from the amended draft to its source.
     assert body["parent_quotation_id"] == quote_id
     assert body["parent_version"] == 1
-    assert body["parent_number"] == issued.json()["number"]
+    assert body["parent_number"] == issued["number"]
     assert body["superseded_by_quotation_id"] is None
 
     source_detail = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
@@ -656,17 +640,13 @@ def test_amend_issued_creates_new_draft_version(
     assert rows[quote_id]["superseded_by_version"] == 2
     assert rows[amended_id]["version"] == 2
     assert rows[amended_id]["parent_quotation_id"] == quote_id
-    assert rows[amended_id]["parent_number"] == issued.json()["number"]
+    assert rows[amended_id]["parent_number"] == issued["number"]
     assert rows[amended_id]["parent_version"] == 1
     assert rows[amended_id]["is_superseded"] is False
     assert rows[amended_id]["superseded_by_quotation_id"] is None
 
     # Issuing the amended draft makes the chain visible in both directions.
-    issued_v2 = client.post(
-        f"/v1/quotations/{amended_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "q-amend-issue-v2"},
-    )
-    assert issued_v2.status_code == 200, issued_v2.text
+    issued_v2 = issue_full_chain(client, amended_id, key="q-amend-issue-v2")
     amended_v2 = client.post(
         f"/v1/quotations/{amended_id}/amend",
         headers={**mobile_headers, "Idempotency-Key": "q-amend-v2-to-v3"},
@@ -675,7 +655,7 @@ def test_amend_issued_creates_new_draft_version(
     v3 = amended_v2.json()
     assert v3["version"] == 3
     assert v3["parent_quotation_id"] == amended_id
-    assert v3["parent_number"] == issued_v2.json()["number"]
+    assert v3["parent_number"] == issued_v2["number"]
     v2_detail = client.get(f"/v1/quotations/{amended_id}", headers=mobile_headers)
     assert v2_detail.status_code == 200, v2_detail.text
     assert v2_detail.json()["superseded_by_quotation_id"] == v3["id"]

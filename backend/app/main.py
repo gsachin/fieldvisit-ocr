@@ -202,6 +202,7 @@ def _install_openapi_security(app: FastAPI) -> None:
                 "inventory_user",
                 "website_admin",
                 "system_admin",
+                "accounts",
             ],
             "target": (
                 "OIDC authorization code + PKCE for dashboard, JWT bearer for "

@@ -44,6 +44,20 @@ RECEIPT_ROLES = OPENING_STOCK_ROLES
 # DEC-01 / MW-19: transfer dispatch/receive/cancel use stock-posting roles.
 TRANSFER_ROLES = RECEIPT_ROLES
 
+# T14/D7 + design §4: quotation submission (POST …/issue) and formal issuance
+# (send-for-acceptance) are web-preparer functions. Field visitors prepare
+# drafts on mobile but never submit or issue (D1).
+PREPARER_ROLES = {
+    RoleCode.REPORTING_MANAGER.value,
+    RoleCode.SYSTEM_ADMIN.value,
+}
+# T14/Q6 (D7 "inventory_user releases"): parts release/reverse is an
+# inventory function, not a ticket-approval one.
+PARTS_RELEASE_ROLES = {
+    RoleCode.INVENTORY_USER.value,
+    RoleCode.SYSTEM_ADMIN.value,
+}
+
 # Model review is a master-data function; reporting managers do not curate models.
 MASTER_DATA_ROLES = {
     RoleCode.MASTER_DATA_ADMIN.value,
@@ -465,11 +479,22 @@ require_master_data = require_roles(
 require_model_reviewer = require_roles(
     MODEL_REVIEW_ROLES, "This action requires a master-data or system-admin role."
 )
+# T14/Q5 (D7 "system_admin administers rules"): rule administration leaves
+# master data so master_data_admin loses its commercial write path.
 require_approval_admin = require_roles(
-    MASTER_DATA_ROLES, "Approval rule administration requires an admin role."
+    SYSTEM_ADMIN_ROLES, "Approval rule administration requires the system-admin role."
 )
 require_finance_reader = require_roles(
-    APPROVER_ROLES, "Finance exports require a manager or admin role."
+    APPROVER_ROLES | {RoleCode.ACCOUNTS.value},
+    "Finance exports require a manager, accounts or admin role.",
+)
+require_preparer = require_roles(
+    PREPARER_ROLES,
+    "This action requires a reporting-manager or system-admin role.",
+)
+require_parts_release = require_roles(
+    PARTS_RELEASE_ROLES,
+    "This action requires an inventory or system-admin role.",
 )
 require_system_admin = require_roles(
     SYSTEM_ADMIN_ROLES, "This action requires the system-admin role."

@@ -16,6 +16,8 @@ class RoleCode(str, Enum):
     INVENTORY_USER = "inventory_user"
     WEBSITE_ADMIN = "website_admin"
     SYSTEM_ADMIN = "system_admin"
+    # T14/D7: Accounts user — commercial approval of quotations.
+    ACCOUNTS = "accounts"
 
 
 class SubmissionKind(str, Enum):

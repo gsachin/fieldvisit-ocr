@@ -536,6 +536,16 @@ def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, 
         if db is not None
         else None
     )
+    # T14/D3: attach the verifier's display name to the stored snapshot.
+    verification: dict[str, Any] | None = None
+    if getattr(row, "stock_verification", None):
+        verification = dict(row.stock_verification)
+        verifier_id = verification.get("verified_by")
+        if verifier_id:
+            verifier_names = _user_name_map(db, {uuid.UUID(str(verifier_id))})
+            verification["verified_by_name"] = verifier_names.get(
+                uuid.UUID(str(verifier_id))
+            )
     return {
         "id": row.id,
         "number": row.number,
@@ -553,6 +563,7 @@ def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, 
         "igst_paise": row.igst_paise,
         "tax_paise": row.tax_paise,
         "total_paise": row.total_paise,
+        "contingency_paise": getattr(row, "contingency_paise", 0),
         "customer_gstin": row.customer_gstin,
         "place_of_supply_state_code": row.place_of_supply_state_code,
         "terms": row.terms,
@@ -564,6 +575,7 @@ def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, 
         "pdf_generated_at": row.pdf_generated_at,
         "pdf_error_code": row.pdf_error_code,
         "rejection_reason": getattr(row, "rejection_reason", None),
+        "stock_verification": verification,
         "parent_quotation_id": getattr(row, "parent_quotation_id", None),
         "parent_number": parent.number if parent is not None else None,
         "parent_version": parent.version if parent is not None else None,
@@ -643,6 +655,24 @@ def get_quotation(db: Session, quotation_id: uuid.UUID) -> Quotation:
     return row
 
 
+# T14/§4+§8 (D1/D6): draft creation and editing stay open to field visitors,
+# but contingency is a web-preparer field only.
+WEB_PREPARER_ROLES = {
+    RoleCode.REPORTING_MANAGER.value,
+    RoleCode.SYSTEM_ADMIN.value,
+}
+
+
+def _guard_contingency(contingency_paise: int | None, actor_roles: set[str] | None) -> None:
+    if not contingency_paise:
+        return
+    if actor_roles is None or not (actor_roles & WEB_PREPARER_ROLES):
+        raise forbidden(
+            "Only web preparers (reporting manager or system admin) "
+            "can set a contingency amount."
+        )
+
+
 def create_quotation(
     db: Session,
     ticket: Ticket,
@@ -650,8 +680,10 @@ def create_quotation(
     *,
     actor: User,
     settings,
+    actor_roles: set[str] | None = None,
     request_id: str | None = None,
 ) -> Quotation:
+    _guard_contingency(payload.contingency_paise, actor_roles)
     # T13/AND-03: server-price any line that references the Service Master
     # before validation and tax calculation.
     lines = _resolve_service_lines(db, payload.lines)
@@ -677,6 +709,7 @@ def create_quotation(
         customer_gstin=customer_gstin,
         terms=(payload.terms or "").strip() or None,
         valid_until=payload.valid_until,
+        contingency_paise=payload.contingency_paise or 0,
         version=1,
         created_by=actor.id,
     )
@@ -712,6 +745,7 @@ def update_quotation(
     *,
     actor: User,
     settings,
+    actor_roles: set[str] | None = None,
     request_id: str | None = None,
 ) -> Quotation:
     if quotation.status != "draft":
@@ -723,6 +757,9 @@ def update_quotation(
     centre = db.get(Centre, quotation.centre_id)
     fields = payload.model_fields_set
     before = {"status": quotation.status, "total_paise": quotation.total_paise, "version": quotation.version}
+    if "contingency_paise" in fields:
+        _guard_contingency(payload.contingency_paise, actor_roles)
+        quotation.contingency_paise = payload.contingency_paise or 0
     if "customer_gstin" in fields:
         quotation.customer_gstin = normalize_gstin(payload.customer_gstin) or (
             centre.gstin if centre else None
@@ -866,6 +903,25 @@ def _validate_rule_role(role: str) -> None:
         )
 
 
+def _validate_rule_scope_role(scope: str, role: str) -> None:
+    """T14/Q2+§5: quotation approval is an Accounts function (D7).
+
+    Ticket and purchase-order rules keep any known role; only ``quotation``
+    rules are restricted, on create and on every update (so a legacy rule
+    cannot keep or regain a non-Accounts approver).
+    """
+    if scope == "quotation" and role != RoleCode.ACCOUNTS.value:
+        raise validation_error(
+            "Quotation approval rules must target the accounts role.",
+            fields=[
+                {
+                    "field": "approver_role",
+                    "message": "Use 'accounts' for quotation-scope rules.",
+                }
+            ],
+        )
+
+
 def _validate_rule_threshold(scope: str, threshold_type: str | None, threshold_value: int | None) -> None:
     if threshold_type is not None and threshold_value is None:
         raise validation_error(
@@ -891,6 +947,7 @@ def _validate_rule_threshold(scope: str, threshold_type: str | None, threshold_v
 
 def create_approval_rule(db: Session, payload: ApprovalRuleCreate, *, actor: User, request_id: str | None = None) -> ApprovalRule:
     _validate_rule_role(payload.approver_role)
+    _validate_rule_scope_role(payload.scope, payload.approver_role)
     _validate_rule_threshold(payload.scope, payload.threshold_type, payload.threshold_value)
     row = ApprovalRule(
         scope=payload.scope,
@@ -927,6 +984,7 @@ def update_approval_rule(db: Session, rule_id: uuid.UUID, payload: ApprovalRuleU
     if "threshold_value" in fields:
         row.threshold_value = payload.threshold_value
     _validate_rule_threshold(row.scope, row.threshold_type, row.threshold_value)
+    _validate_rule_scope_role(row.scope, row.approver_role)
     for field in ("sequence", "priority", "condition", "active"):
         if field in fields and getattr(payload, field) is not None:
             setattr(row, field, getattr(payload, field))
@@ -1197,7 +1255,10 @@ def list_delegations(db: Session, actor: User) -> list[ApprovalDelegation]:
 
 
 def _finalize_quotation_issue(db: Session, quotation: Quotation, actor: User, request_id: str | None) -> None:
-    quotation.number = _allocate_number(db, _now())
+    # T14/§10: the first revision allocates a fresh number; later revisions
+    # inherit the original (unique on (number, version)), so never re-allocate.
+    if quotation.number is None:
+        quotation.number = _allocate_number(db, _now())
     quotation.status = "issued"
     quotation.issued_at = _now()
     db.flush()
@@ -1360,7 +1421,24 @@ def decide_approval(
         )
     elif all(item.status == "approved" for item in batch_rows):
         if row.entity_type == "quotation":
-            _finalize_quotation_issue(db, entity, actor, request_id)
+            # T14/§3: Accounts approval lands in commercial_approved; formal
+            # issuance happens later via send-for-acceptance (inventory gate
+            # in between). No auto-issue anywhere.
+            entity.status = "commercial_approved"
+            db.flush()
+            audit.record(
+                db,
+                entity="quotation",
+                entity_id=entity.id,
+                action="quotation.commercial_approved",
+                actor_user_id=actor.id,
+                after={
+                    "status": "commercial_approved",
+                    "batch": row.batch,
+                    "total_paise": entity.total_paise,
+                },
+                request_id=request_id,
+            )
         else:
             entity.status = "approved"
             entity.approved_by = actor.id
@@ -1393,7 +1471,7 @@ def issue_quotation(
     if quotation.status != "draft":
         raise conflict(
             "QUOTE_NOT_DRAFT",
-            "Only a Draft quotation can be issued.",
+            "Only a Draft quotation can be submitted for approval.",
             allowed_actions=["view_quotation"],
         )
     now = _now()
@@ -1509,6 +1587,20 @@ def issue_quotation(
         "discount_bp_gte": (result["discount_paise"] * 10000 // gross) if gross else 0,
         "value_paise_gte": result["total_paise"],
     }
+    rules = _matched_rules(db, "quotation", metrics)
+    if not rules:
+        # T14/Q1-A + §3: no auto-issue. Commercial approval is mandatory for
+        # every quotation; a configuration gap is reported, never issued
+        # silently. (The default accounts rule is seeded by migration 0052.)
+        raise AppError(
+            422,
+            "APPROVAL_NOT_CONFIGURED",
+            "No approval rule matches this quotation, so it cannot be "
+            "submitted. Ask your administrator to configure quotation "
+            "approval rules.",
+            title="Approval not configured",
+            allowed_actions=["contact_service_desk"],
+        )
     _cancel_stale_pending_decisions(
         db,
         "quotation",
@@ -1517,32 +1609,25 @@ def issue_quotation(
         reason="Cancelled: superseded by a new approval submission.",
         request_id=request_id,
     )
-    rules = _matched_rules(db, "quotation", metrics)
-    if rules:
-        quotation.status = "pending_approval"
-        db.flush()
-        batch = _next_batch(db, "quotation", quotation.id)
-        _create_pending_decisions(db, "quotation", quotation.id, rules, batch)
-        audit.record(
-            db,
-            entity="quotation",
-            entity_id=quotation.id,
-            action="quotation.approval_requested",
-            actor_user_id=actor.id,
-            before=before,
-            after={
-                "status": "pending_approval",
-                "batch": batch,
-                "steps": len(rules),
-                "total_paise": quotation.total_paise,
-            },
-            request_id=request_id,
-        )
-        db.commit()
-        db.refresh(quotation)
-        return quotation
-
-    _finalize_quotation_issue(db, quotation, actor, request_id)
+    quotation.status = "pending_approval"
+    db.flush()
+    batch = _next_batch(db, "quotation", quotation.id)
+    _create_pending_decisions(db, "quotation", quotation.id, rules, batch)
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=quotation.id,
+        action="quotation.approval_requested",
+        actor_user_id=actor.id,
+        before=before,
+        after={
+            "status": "pending_approval",
+            "batch": batch,
+            "steps": len(rules),
+            "total_paise": quotation.total_paise,
+        },
+        request_id=request_id,
+    )
     db.commit()
     db.refresh(quotation)
     return quotation
@@ -1623,12 +1708,166 @@ def accept_quotation(db, quotation, *, actor, request_id=None):
 
 
 def reject_quotation(db, quotation, *, actor, reason=None, request_id=None):
+    if not (reason or "").strip():
+        # T14/Q7 (FR-WEB-084): customer rejection carries mandatory remarks.
+        # The request schema enforces this too; keep the rule at the domain
+        # layer for direct service callers.
+        raise validation_error(
+            "A reason is required when rejecting a quotation.",
+            fields=[
+                {
+                    "field": "reason",
+                    "message": "Record why the customer rejected the quotation.",
+                }
+            ],
+        )
     row = _transition_quotation(
         db, quotation, actor=actor, allowed_from={"issued"}, to_status="rejected",
         action="quotation.rejected", expected_code="QUOTE_NOT_ISSUED",
         request_id=request_id, reason=reason,
     )
     return row
+
+
+def verify_stock(
+    db: Session,
+    quotation: Quotation,
+    *,
+    actor: User,
+    decision: str,
+    reason: str | None = None,
+    request_id: str | None = None,
+) -> Quotation:
+    """T14/D3 + §6: point-in-time stock verification (approve or return).
+
+    Reads current approved on-hand for every material line and records the
+    per-line requested/available/shortage snapshot on the quotation, then
+    moves it commercial_approved -> inventory_verified (approve) or back to
+    draft (return, mandatory reason). Verification never reserves, holds or
+    writes inventory ledger rows (BR-14): it is an informational gate.
+    """
+    if decision not in {"approve", "return"}:
+        raise validation_error(
+            "Unknown stock-verification decision.",
+            fields=[{"field": "decision", "message": "Use approve or return."}],
+        )
+    locked = db.scalar(
+        select(Quotation).where(Quotation.id == quotation.id).with_for_update()
+    )
+    if locked is not None:
+        quotation = locked
+    if quotation.status != "commercial_approved":
+        raise conflict(
+            "QUOTE_NOT_COMMERCIAL_APPROVED",
+            "Stock can only be verified after Accounts approval.",
+            allowed_actions=["view_quotation"],
+        )
+    cleaned_reason = (reason or "").strip() or None
+    if decision == "return" and not cleaned_reason:
+        raise validation_error(
+            "A reason is required when returning a quotation from stock verification.",
+            fields=[
+                {"field": "reason", "message": "Explain why the quotation is returned."}
+            ],
+        )
+    snapshot_lines: list[dict[str, Any]] = []
+    for line in quotation.lines:
+        if line.kind != "part" or line.material_id is None:
+            continue
+        material = db.get(Material, line.material_id)
+        location = (
+            material.default_location.code
+            if material is not None and material.default_location is not None
+            else "Unassigned"
+        )
+        on_hand = (
+            _on_hand_for_release(db, material, location)
+            if material is not None
+            else Decimal("0")
+        )
+        requested = line.quantity
+        shortage = requested - on_hand
+        if shortage < 0:
+            shortage = Decimal("0")
+        snapshot_lines.append(
+            {
+                "line_no": line.line_no,
+                "material_id": str(line.material_id),
+                "description": line.description,
+                "location": location,
+                "requested_quantity": str(requested),
+                "available_quantity": str(on_hand),
+                "shortage_quantity": str(shortage),
+            }
+        )
+    snapshot: dict[str, Any] = {
+        "decision": decision,
+        "reason": cleaned_reason,
+        "verified_by": str(actor.id),
+        "verified_at": _iso_z(_now()),
+        "material_line_count": len(snapshot_lines),
+        "lines": snapshot_lines,
+    }
+    before = {"status": quotation.status}
+    quotation.stock_verification = snapshot
+    if decision == "approve":
+        quotation.status = "inventory_verified"
+        action = "quotation.stock_verified"
+    else:
+        quotation.status = "draft"
+        action = "quotation.stock_verification_returned"
+    db.flush()
+    audit.record(
+        db,
+        entity="quotation",
+        entity_id=quotation.id,
+        action=action,
+        actor_user_id=actor.id,
+        before=before,
+        after={**snapshot, "status": quotation.status},
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(quotation)
+    return quotation
+
+
+def send_for_acceptance(
+    db: Session,
+    quotation: Quotation,
+    *,
+    actor: User,
+    settings,
+    request_id: str | None = None,
+) -> Quotation:
+    """T14/§3 row 6: formal issuance of a verified quotation.
+
+    Re-checks only state, ``valid_until`` and number availability, then runs
+    the existing finalisation path (number allocation for a first revision,
+    ``issued_at``, outbox event, audit). The caller generates the PDF.
+    """
+    locked = db.scalar(
+        select(Quotation).where(Quotation.id == quotation.id).with_for_update()
+    )
+    if locked is not None:
+        quotation = locked
+    if quotation.status != "inventory_verified":
+        raise conflict(
+            "QUOTE_NOT_INVENTORY_VERIFIED",
+            "Stock must be verified before the quotation can be issued to the customer.",
+            allowed_actions=["view_quotation"],
+        )
+    now = _now()
+    if quotation.valid_until is not None and quotation.valid_until < now.date():
+        raise conflict(
+            "QUOTE_EXPIRED",
+            "This quotation's validity date has passed, so it cannot be issued.",
+            allowed_actions=["contact_service_desk"],
+        )
+    _finalize_quotation_issue(db, quotation, actor, request_id)
+    db.commit()
+    db.refresh(quotation)
+    return quotation
 
 
 def amend_quotation(
@@ -1688,6 +1927,11 @@ def amend_quotation(
         customer_gstin=source.customer_gstin,
         terms=source.terms,
         valid_until=None,
+        # T14/§10: the revision keeps the original number (unique per
+        # version) and carries the contingency forward; no new number is
+        # ever allocated for it at send-for-acceptance.
+        number=source.number,
+        contingency_paise=source.contingency_paise,
         version=source.version + 1,
         parent_quotation_id=source.id,
         created_by=actor.id,
@@ -2529,7 +2773,15 @@ def _build_pdf_data(db: Session, quotation: Quotation, settings) -> dict[str, An
             "igst_paise": quotation.igst_paise,
             "tax_paise": quotation.tax_paise,
             "total_paise": quotation.total_paise,
-            "amount_words": amount_in_words_paise(quotation.total_paise),
+            # T14/D6: contingency sits outside the GST base; the payable
+            # grand total is total + contingency.
+            "contingency_paise": quotation.contingency_paise,
+            "grand_total_paise": (
+                quotation.total_paise + quotation.contingency_paise
+            ),
+            "amount_words": amount_in_words_paise(
+                quotation.total_paise + quotation.contingency_paise
+            ),
         },
     }
 
@@ -3079,6 +3331,7 @@ def list_commercial_register(
                 "status": quotation_row.status,
                 "total_paise": quotation_row.total_paise,
                 "tax_paise": quotation_row.tax_paise,
+                "contingency_paise": quotation_row.contingency_paise,
                 "pdf_status": quotation_row.pdf_status,
                 "version": quotation_row.version,
                 "parent_quotation_id": quotation_row.parent_quotation_id,

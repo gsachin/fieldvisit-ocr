@@ -25,7 +25,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-TEMPLATE_VERSION = "quotation-v1-2026-12-06"
+TEMPLATE_VERSION = "quotation-v2-2026-12-28"
 
 
 def _indian_group(number: int) -> str:
@@ -204,7 +204,19 @@ def render_quotation_pdf(data: dict[str, Any]) -> bytes:
         summary_rows.append(["CGST", format_paise(totals.get("cgst_paise", 0))])
         summary_rows.append(["SGST", format_paise(totals.get("sgst_paise", 0))])
     summary_rows.append(["Total tax", format_paise(totals.get("tax_paise", 0))])
-    summary_rows.append(["Grand total (INR)", format_paise(totals.get("total_paise", 0))])
+    # T14/D6: contingency is its own line, outside the GST base.
+    if int(totals.get("contingency_paise", 0) or 0):
+        summary_rows.append(
+            ["Contingency", format_paise(totals.get("contingency_paise", 0))]
+        )
+    summary_rows.append(
+        [
+            "Grand total (INR)",
+            format_paise(
+                totals.get("grand_total_paise", totals.get("total_paise", 0))
+            ),
+        ]
+    )
     summary_table = Table(summary_rows, colWidths=[55 * mm, 35 * mm])
     summary_table.setStyle(
         TableStyle(

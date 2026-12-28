@@ -1,6 +1,13 @@
 # T14 — Quotation lifecycle and web preparation (WEB-03): design note
 
-**Status:** DRAFT — for a person to approve. No code may be written before approval.
+**Status:** **APPROVED 2026-12-28** — signed by the operator ("next approved and signed").
+The recommended option in every §15 question is adopted as the implementation decision:
+**Q1 = A** (seed default `accounts` rule; unconfigured submit refused) · **Q2 = rewrite**
+existing quotation-scope rules to `accounts` · **Q3 = keep `issue` name** as
+submit-for-approval · **Q4 = reuse `require_inventory`** · **Q5 = yes** (rule admin →
+`system_admin`) · **Q6 = yes** (release/reverse gate → `inventory_user`+`system_admin`) ·
+**Q7 = yes** (mandatory reject remarks) · **§8/§6/§4 recommendations accepted** (D6/D7
+ratified as recorded).
 **Date:** 2026-12-28 · **Branch:** `fix/t14` (cut from `manual-qa-fix` @ `0e1742e`)
 **Task:** `anita-bugfix.md` — "### T14. Quotation lifecycle and web preparation (WEB-03)"
 **Decisions consumed:** D1, D3, D4, D6, D7 (recorded 2026-12-28 in `blocked-decisions-brief.md`
