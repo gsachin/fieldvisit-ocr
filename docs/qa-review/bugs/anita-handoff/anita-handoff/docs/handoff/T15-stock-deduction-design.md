@@ -1,6 +1,7 @@
 # T15 — Deduct stock on material issue (WEB-03): design note
 
-**Status:** DRAFT — for a person to approve. No code may be written before approval.
+**Status:** APPROVED — all recommendations Q1–Q11 approved on 2026-12-28; implementation
+follows this note.
 **Date:** 2026-12-28 · **Branch:** `fix/t15` (cut from `manual-qa-fix` @ `6411585`, T14 merged)
 **Task:** `anita-bugfix.md` — "### T15. Deduct stock on material issue (WEB-03). After T14"
 **Decisions consumed:** D3 (inventory verification only checks stock; no reservation or deduction),
@@ -811,18 +812,19 @@ none is coded yet).
 
 ## 11. Approval checklist
 
-- [ ] §2.3 complete inventory of stock/consumption-for-release calculations accepted
-- [ ] §3 target rules and invariants I1–I10 accepted (issue once atomically, consumption zero
+- [x] §2.3 complete inventory of stock/consumption-for-release calculations accepted
+- [x] §3 target rules and invariants I1–I10 accepted (issue once atomically, consumption zero
       stock effect, release capacity, return rules, reversal restoration, quote cap, legacy)
-- [ ] §4 ledger vocabulary (`issued`, `issue_reversed`, `stock_prepaid`, `stock_posted_at`)
+- [x] §4 ledger vocabulary (`issued`, `issue_reversed`, `stock_prepaid`, `stock_posted_at`)
       and migration 0053 plan accepted (§10 Q1)
-- [ ] §4.2 architecture edge decision accepted (§10 Q2)
-- [ ] §5 worked quantities accepted as the correctness proof (issue/use/return/reversal/
+- [x] §4.2 architecture edge decision accepted (§10 Q2 — commercial -> inventory edge)
+- [x] §5 worked quantities accepted as the correctness proof (issue/use/return/reversal/
       repeated request)
-- [ ] §6 in-flight/legacy handling accepted (no backfill; legacy paths preserved)
-- [ ] §7–§8 API/contract/migration/test plan and §9 deliberate existing-test updates accepted
-- [ ] §10 Q3–Q11 decisions recorded
-- [ ] Person with inventory knowledge sign-off recorded (handoff checklist for T15)
+- [x] §6 in-flight/legacy handling accepted (no backfill; legacy paths preserved)
+- [x] §7–§8 API/contract/migration/test plan and §9 deliberate existing-test updates accepted
+- [x] §10 Q3–Q11 decisions recorded (all recommendations approved)
+- [x] Person with inventory knowledge sign-off recorded (handoff checklist for T15)
 
-**Approver / date:** ______________________  **Inventory (§3–§6):** ______________________
-**Product owner (§10 Q3–Q11):** ______________________
+**Approver / date:** User approval of all Q1–Q11 recommendations — 2026-12-28
+**Inventory (§3–§6):** Approved (all recommendations) — 2026-12-28
+**Product owner (§10 Q3–Q11):** Approved (all recommendations) — 2026-12-28
