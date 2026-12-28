@@ -52,6 +52,8 @@ INVENTORY_PHONE="+447700900004"        # Ofcom drama range
 INVENTORY_PASSWORD="InventoryDevPassw0rd!"
 WEBSITE_PHONE="+447700900005"          # Ofcom drama range
 WEBSITE_PASSWORD="WebsiteDevPassw0rd!"
+ACCOUNTS_PHONE="+447700900006"         # Ofcom drama range
+ACCOUNTS_PASSWORD="AccountsDevPassw0rd!"
 
 if [ -t 1 ]; then
   BOLD="$(printf '\033[1m')"
@@ -948,6 +950,7 @@ build_and_start_stack() {
   dc up -d postgres
   wait_for_healthy postgres
   confirm_part_number_preflight anita
+  confirm_centre_code_preflight anita
   dc run --rm --no-deps backend alembic upgrade head
   dc up -d
   wait_for_healthy postgres
@@ -1045,30 +1048,72 @@ confirm_part_number_preflight() {
   info "Database ${db}: no duplicate material part numbers (0025 preflight)"
 }
 
+confirm_centre_code_preflight() {
+  # Migration 0050 adds a case-insensitive unique index on centres.centre_code
+  # and refuses to run while duplicate codes exist. Check first so an existing
+  # dev database gets an actionable message instead of an Alembic traceback.
+  local db="$1" has_column count list_sql details
+  has_column="$(db_scalar "$db" "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'centres' AND column_name = 'centre_code'" | tr -d '[:space:]')"
+  if [ "${has_column:-0}" -lt 1 ] 2>/dev/null; then
+    info "Database ${db}: no duplicate centre codes (0050 preflight skipped)"
+    return 0
+  fi
+  count="$(db_scalar "$db" "SELECT count(*) FROM (SELECT lower(trim(centre_code)) AS code FROM centres WHERE centre_code IS NOT NULL AND trim(centre_code) <> '' GROUP BY lower(trim(centre_code)) HAVING count(*) > 1) AS duplicates" | tr -d '[:space:]')"
+  count="${count:-0}"
+  if [ "$count" -gt 0 ] 2>/dev/null; then
+    list_sql="SELECT min(trim(centre_code)) || ' (' || count(*) || ')' FROM centres WHERE centre_code IS NOT NULL AND trim(centre_code) <> '' GROUP BY lower(trim(centre_code)) HAVING count(*) > 1 ORDER BY 1 LIMIT 20"
+    details="$(db_scalar "$db" "$list_sql" | awk 'NF {printf "%s%s", sep, $0; sep=", "}')"
+    die "Database $db has $count case-insensitive duplicate centre code group(s); migration 0050 cannot create the unique centre-code index. Resolve them first. Duplicates: $details"
+  fi
+  info "Database ${db}: no duplicate centre codes (0050 preflight)"
+}
+
 assert_database_schema() {
   local db="$1" missing_sql missing index_sql index_count bad_condition
+  local constraint_sql constraint_count index_name migration spec
   missing_sql="SELECT COALESCE(string_agg(e.table_name || '.' || e.column_name, ', ' ORDER BY e.table_name, e.column_name), '')
 FROM (VALUES
+('addresses','post_office'),('addresses','post_office_name'),
 ('attachments','equipment_id'),
+('centre_code_counters','state_code'),('centre_code_counters','last_sequence'),
+('company_tax_profile','legal_name'),('company_tax_profile','gstin'),('company_tax_profile','state_code'),
 ('equipment','model_review_state'),('equipment','model_review_note'),('equipment','model_reviewed_by'),('equipment','model_reviewed_at'),
+('inventory_transactions','condition'),('inventory_transactions','stock_prepaid'),
 ('materials','description'),('materials','minimum_level'),('materials','image_storage_key'),('materials','image_mime'),('materials','image_sha256'),('materials','image_updated_at'),
-('inventory_transactions','condition')
+('parts_releases','stock_posted_at'),
+('quotation_lines','service_id'),
+('quotations','contingency_paise'),('quotations','stock_verification'),
+('service_catalogue','code'),('service_catalogue','standard_charge_paise'),('service_catalogue','gst_rate_bp')
 ) AS e(table_name, column_name)
 WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name::text = e.table_name AND c.column_name::text = e.column_name)"
   missing="$(db_scalar "$db" "$missing_sql")"
   if [ -n "$missing" ]; then
-    die "Database $db is missing expected columns (migrations 0023-0026): $missing"
+    die "Database $db is missing expected columns (current migrations through 0053): $missing"
   fi
-  index_sql="SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'ix_materials_part_number_unique' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
-  index_count="$(db_scalar "$db" "$index_sql" | tr -d '[:space:]')"
-  if [ "${index_count:-0}" -lt 1 ] 2>/dev/null; then
-    die "Database $db is missing the unique part-number index ix_materials_part_number_unique (migration 0025)."
+  for spec in \
+    "ix_materials_part_number_unique|0025" \
+    "uq_centres_centre_code_lower|0050" \
+    "uq_quotations_number_version|0052" \
+    "ux_inventory_issued_release_nonserial|0053" \
+    "ux_inventory_issued_release_serial|0053"; do
+    index_name="${spec%%|*}"
+    migration="${spec##*|}"
+    index_sql="SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$index_name' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
+    index_count="$(db_scalar "$db" "$index_sql" | tr -d '[:space:]')"
+    if [ "${index_count:-0}" -lt 1 ] 2>/dev/null; then
+      die "Database $db is missing the unique index $index_name (migration $migration)."
+    fi
+  done
+  constraint_sql="SELECT count(*) FROM pg_constraint WHERE conname = 'inventory_txn_type' AND pg_get_constraintdef(oid) LIKE '%issued%' AND pg_get_constraintdef(oid) LIKE '%issue_reversed%'"
+  constraint_count="$(db_scalar "$db" "$constraint_sql" | tr -d '[:space:]')"
+  if [ "${constraint_count:-0}" -lt 1 ] 2>/dev/null; then
+    die "Database $db is missing the T15 inventory_txn_type check values (issued, issue_reversed) (migration 0053)."
   fi
   bad_condition="$(db_scalar "$db" "SELECT count(*) FROM inventory_transactions WHERE condition IS NULL OR condition NOT IN ('new', 'used')" | tr -d '[:space:]')"
   if [ "${bad_condition:-0}" -gt 0 ] 2>/dev/null; then
     die "Database $db has $bad_condition inventory transaction(s) without a valid condition (new/used)."
   fi
-  info "Database ${db}: schema 0023-0026 present (columns, part-number index, condition values)"
+  info "Database ${db}: schema through 0053 present (columns, unique indexes, T15 enum values, condition values)"
 }
 
 assert_balance_projection() {
@@ -1110,10 +1155,12 @@ create_databases() {
     fi
   done
 
-  # Migration 0025 (part-number unique index) refuses to run while duplicate
-  # part numbers exist; preflight both databases before upgrading.
+  # Migration 0025 (part-number unique index) and migration 0050 (centre-code
+  # unique index) refuse to run while duplicates exist; preflight both
+  # databases before upgrading.
   for db in anita anita_test; do
     confirm_part_number_preflight "$db"
+    confirm_centre_code_preflight "$db"
   done
 
   local before after test_url
@@ -1251,6 +1298,7 @@ seed_users() {
   ensure_dev_user "$MASTER_PHONE" "Master Data Admin Dev" master_data_admin "$MASTER_PASSWORD"
   ensure_dev_user "$INVENTORY_PHONE" "Inventory User Dev" inventory_user "$INVENTORY_PASSWORD"
   ensure_dev_user "$WEBSITE_PHONE" "Website Admin Dev" website_admin "$WEBSITE_PASSWORD"
+  ensure_dev_user "$ACCOUNTS_PHONE" "Accounts User Dev" accounts "$ACCOUNTS_PASSWORD"
 
   ADMIN_PHONE_SUMMARY="$admin_phone"
   ADMIN_PASSWORD_SUMMARY="$admin_password"
@@ -1300,8 +1348,8 @@ validate_seed_data() {
   [ "${materials:-0}" -ge 3 ] 2>/dev/null || die "Expected at least 3 materials, found ${materials:-0}."
   [ "${transactions:-0}" -ge 5 ] 2>/dev/null || die "Expected at least 5 inventory transactions, found ${transactions:-0}."
   [ "${change_requests:-0}" -ge 2 ] 2>/dev/null || die "Expected at least 2 change requests, found ${change_requests:-0}."
-  [ "${users:-0}" -ge 6 ] 2>/dev/null || die "Expected at least 6 users, found ${users:-0}."
-  [ "${roles:-0}" -ge 6 ] 2>/dev/null || die "Expected at least 6 roles, found ${roles:-0}."
+  [ "${users:-0}" -ge 7 ] 2>/dev/null || die "Expected at least 7 users, found ${users:-0}."
+  [ "${roles:-0}" -ge 7 ] 2>/dev/null || die "Expected at least 7 roles, found ${roles:-0}."
   printf '  %-24s %s\n' "centres" "$centres"
   printf '  %-24s %s\n' "equipment" "$equipment"
   printf '  %-24s %s\n' "tickets" "$tickets"
@@ -1310,6 +1358,11 @@ validate_seed_data() {
   printf '  %-24s %s\n' "change requests" "$change_requests"
   printf '  %-24s %s\n' "users" "$users"
   printf '  %-24s %s\n' "roles" "$roles"
+  local accounts_role
+  accounts_role="$(db_scalar anita "SELECT count(*) FROM roles WHERE code = 'accounts'" | tr -d '[:space:]')"
+  if [ "${accounts_role:-0}" -lt 1 ] 2>/dev/null; then
+    die "Reference role 'accounts' is missing (T14 commercial approver role)."
+  fi
   local condition_counts new_count used_count
   condition_counts="$(db_scalar anita "SELECT (count(*) FILTER (WHERE condition = 'new'))::text || '|' || (count(*) FILTER (WHERE condition = 'used'))::text FROM inventory_transactions")"
   IFS='|' read -r new_count used_count <<< "$condition_counts"
@@ -1354,6 +1407,7 @@ verify_users() {
   verify_login master_data_admin "$MASTER_PHONE" "$MASTER_PASSWORD"
   verify_login inventory_user "$INVENTORY_PHONE" "$INVENTORY_PASSWORD"
   verify_login website_admin "$WEBSITE_PHONE" "$WEBSITE_PASSWORD"
+  verify_login accounts "$ACCOUNTS_PHONE" "$ACCOUNTS_PASSWORD"
 }
 
 validate_feature_endpoints() {
@@ -1361,13 +1415,13 @@ validate_feature_endpoints() {
   local admin_phone admin_password output line
   admin_phone="$(env_get SEED_ADMIN_PHONE)"
   admin_password="$(env_get SEED_ADMIN_PASSWORD)"
-  if ! output="$(python3 - "$admin_phone" "$admin_password" <<'PY'
+  if ! output="$(python3 - "$admin_phone" "$admin_password" "$ACCOUNTS_PHONE" <<'PY'
 import json
 import sys
 import urllib.request
 
 BASE = "http://127.0.0.1:18010"
-phone, password = sys.argv[1], sys.argv[2]
+phone, password, accounts_phone = sys.argv[1], sys.argv[2], sys.argv[3]
 lines = []
 
 
@@ -1411,21 +1465,28 @@ except Exception as exc:
     fail("Could not read /openapi.json: %s" % exc)
 paths = spec.get("paths") or {}
 for path in [
-    "/v1/users", "/v1/teams", "/v1/admin/config",
+    "/v1/users", "/v1/teams", "/v1/admin/config", "/v1/admin/tax-profile",
     "/v1/reports/visits", "/v1/reports/materials",
     "/v1/exports/visits", "/v1/exports/materials",
     "/v1/materials/{material_id}/image",
     "/v1/equipment/{equipment_id}/model-review",
+    "/v1/service-catalogue",
+    "/v1/approval-rules",
+    "/v1/quotations/{quotation_id}/verify-stock",
+    "/v1/quotations/{quotation_id}/send-for-acceptance",
+    "/v1/releases", "/v1/releases/{release_id}/reverse",
 ]:
     if path not in paths:
         fail("OpenAPI schema is missing path %s." % path)
-lines.append("OpenAPI includes admin, report, export, material-image and model-review paths")
+lines.append("OpenAPI includes current admin, commercial, release, report, export, material-image and model-review paths")
 
 users = get("/v1/users?limit=200")
 if isinstance(users, dict):
     users = users.get("items") or []
 if not any(isinstance(user, dict) and user.get("phone") == phone for user in users):
     fail("GET /v1/users did not include the seeded system admin.")
+if not any(isinstance(user, dict) and user.get("phone") == accounts_phone for user in users):
+    fail("GET /v1/users did not include the seeded accounts user.")
 lines.append("GET /v1/users: %d account(s)" % len(users))
 
 get("/v1/teams")
@@ -1441,6 +1502,26 @@ templates = config.get("notification_template_keys") or []
 if "submission_received" not in templates or "verification_failed" not in templates:
     fail("GET /v1/admin/config is missing the new notification templates.")
 lines.append("GET /v1/admin/config: %d mandatory field(s), %d notification template(s)" % (len(mandatory), len(templates)))
+
+tax_profile = get("/v1/admin/tax-profile")
+if not isinstance(tax_profile, dict) or "state_code" not in tax_profile:
+    fail("GET /v1/admin/tax-profile did not return the tax profile shape.")
+lines.append("GET /v1/admin/tax-profile: ok")
+
+service_catalogue = get("/v1/service-catalogue?include_inactive=true")
+if not isinstance(service_catalogue, list):
+    fail("GET /v1/service-catalogue did not return a list.")
+lines.append("GET /v1/service-catalogue: %d service(s)" % len(service_catalogue))
+
+quotation_rules = get("/v1/approval-rules?scope=quotation&active_only=true")
+if not isinstance(quotation_rules, list):
+    fail("GET /v1/approval-rules did not return a list.")
+if not any(
+    isinstance(rule, dict) and rule.get("approver_role") == "accounts"
+    for rule in quotation_rules
+):
+    fail("No active quotation approval rule targets accounts (T14 migration 0052); configure one before using quotations.")
+lines.append("GET /v1/approval-rules: %d active quotation rule(s)" % len(quotation_rules))
 
 service_types = get("/v1/service-types?include_inactive=true")
 if isinstance(service_types, dict):
@@ -1503,8 +1584,8 @@ print_summary() {
     printf 'PostgreSQL:      127.0.0.1:55432  (database anita / anita_test, user anita)\n'
     printf 'Android emulator server URL: http://10.0.2.2:18010\n'
     printf 'Physical device: adb reverse tcp:18010 tcp:18010, then http://127.0.0.1:18010\n'
-    printf 'New areas:       /admin/materials, /equipment/review, /reports, /inventory (ledger filters), /inventory/holds\n'
-    printf 'Admin (scoped):  /admin/users, /admin/teams, /admin/models, /admin/service-types, /admin/config\n'
+    printf 'New areas:       /commercial, /commercial/approvals, /commercial/finance-export, /inventory, /equipment/review, /reports\n'
+    printf 'Admin (scoped):  /admin/users, /admin/teams, /admin/models, /admin/service-types, /admin/services, /admin/config\n'
     printf '\n%sDev accounts (dev-only; change before sharing)%s\n' "$BOLD" "$RESET"
     printf '%-20s %-20s %s\n' "Role" "Phone" "Password"
     printf '%-20s %-20s %s\n' "----" "-----" "--------"
@@ -1514,6 +1595,7 @@ print_summary() {
     printf '%-20s %-20s %s\n' "master_data_admin" "$MASTER_PHONE" "$MASTER_PASSWORD"
     printf '%-20s %-20s %s\n' "inventory_user" "$INVENTORY_PHONE" "$INVENTORY_PASSWORD"
     printf '%-20s %-20s %s\n' "website_admin" "$WEBSITE_PHONE" "$WEBSITE_PASSWORD"
+    printf '%-20s %-20s %s\n' "accounts" "$ACCOUNTS_PHONE" "$ACCOUNTS_PASSWORD"
   else
     warn "Docker setup skipped. The stack and accounts were not changed."
   fi
