@@ -88,6 +88,8 @@ def _create_material(client, headers, *, code: str, price: int, key: str, locati
 
 
 def _seed_stock_db(client, material_id: str, quantity: int):
+    from app.services.inventory import recompute_balances
+
     factory = client.app.state.session_factory
     with factory() as db:
         admin = db.scalar(select(User).where(User.phone == ADMIN_PHONE))
@@ -104,7 +106,12 @@ def _seed_stock_db(client, material_id: str, quantity: int):
                 approved_by=admin.id,
             )
         )
-        db.commit()
+        db.flush()
+        # T15: keep the balance projection in step with the direct-ledger seed
+        # so release issue posting and drift checks agree.
+        recompute_balances(
+            db, material_id=uuid.UUID(material_id), commit=True
+        )
 
 
 def _lines(material_id: str):
@@ -466,6 +473,16 @@ def test_parts_release_gates_chargeable_material(
     assert items[0]["material_id"] == material["id"]
     assert items[0]["status"] == "approved"
 
+    # T15: release 2 deducted stock once (10 -> 8).
+    assert items[0]["stock_posted_at"] is not None
+    on_hand = client.get(
+        "/v1/inventory/availability",
+        params={"material_id": material["id"]},
+        headers=admin_headers,
+    )
+    assert on_hand.status_code == 200, on_hand.text
+    assert on_hand.json()["items"][0]["on_hand"] == 8
+
     # Replay with the same idempotency key returns the stored response.
     replay = client.post(
         "/v1/releases",
@@ -478,13 +495,22 @@ def test_parts_release_gates_chargeable_material(
     )
     assert replay.status_code == 201, replay.text
     assert replay.json()["items"][0]["id"] == items[0]["id"]
+    on_hand = client.get(
+        "/v1/inventory/availability",
+        params={"material_id": material["id"]},
+        headers=admin_headers,
+    )
+    assert on_hand.status_code == 200, on_hand.text
+    assert on_hand.json()["items"][0]["on_hand"] == 8
 
-    # The chargeable part is now allowed through the inventory guard.
+    # The chargeable part is now allowed through the inventory guard; T15
+    # consumption is prepaid and does not deduct stock again.
     allowed = add_material(
         client, mobile_headers, ticket["id"], material["id"], quantity=1,
         key="rel-after-release",
     )
     assert allowed.status_code == 201, allowed.text
+    assert allowed.json()["stock_prepaid"] is True
 
 
 def test_release_blocked_on_insufficient_stock_and_exception_path(

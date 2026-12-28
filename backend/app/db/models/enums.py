@@ -129,6 +129,10 @@ class InventoryTxnType(str, Enum):
     # destination/source). UI kind is "transfer".
     TRANSFER_OUT = "transfer_out"
     TRANSFER_IN = "transfer_in"
+    # T15: physical issue of released parts (stock-out once at release) and
+    # restoration of unconsumed issued stock when a release is reversed.
+    ISSUED = "issued"
+    ISSUE_REVERSED = "issue_reversed"
 
 
 class InventoryTxnStatus(str, Enum):

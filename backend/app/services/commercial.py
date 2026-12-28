@@ -47,7 +47,7 @@ from app.db.models import (
     TicketEvent,
     User,
 )
-from app.db.models.enums import InventoryTxnStatus, InventoryTxnType, RoleCode
+from app.db.models.enums import RoleCode
 from app.finance.amount_words import amount_in_words_paise
 from app.finance.gst import (
     VALID_STATE_CODES,
@@ -64,7 +64,7 @@ from app.finance.gst import (
 )
 from app.integrations.pdf.quotation import TEMPLATE_VERSION, render_quotation_pdf
 from app.integrations.storage.factory import build_storage
-from app.services import audit
+from app.services import audit, inventory as inventory_service
 from app.services.pagination import decode_cursor, encode_cursor
 
 
@@ -2358,6 +2358,7 @@ def serialize_parts_release(row: PartsRelease) -> dict[str, Any]:
         "reversal_reason": row.reversal_reason,
         "released_by": row.released_by,
         "released_at": row.released_at,
+        "stock_posted_at": row.stock_posted_at,
     }
 
 
@@ -2389,59 +2390,53 @@ def _effective_location_code(
 def _on_hand_for_release(
     db: Session, material: Material, stock_location: str
 ) -> Decimal:
-    """Approved on-hand at a location (mirrors inventory._effective_location
-    semantics without a service-to-service edge into inventory).
+    """Approved on-hand at a location via the inventory ledger sign rules.
 
-    Quantities are signed in the ledger: used/damaged/replaced stock leaves the
-    store, so it must reduce the release guard's on-hand (F-03 follow-up fix;
-    this previously summed the unsigned quantity and overstated stock).
+    T15 keeps one stock-maths implementation in the inventory service (issued
+    stock reduces, issue_reversed restores, prepaid consumption moves zero);
+    verification and release availability share it.
     """
-    rows = db.scalars(
-        select(InventoryTransaction).where(
-            InventoryTransaction.material_id == material.id,
-            InventoryTransaction.status == InventoryTxnStatus.APPROVED,
-        )
-    ).all()
-    total = Decimal("0")
-    for txn in rows:
-        effective = _effective_location_code(txn, material)
-        if effective == stock_location:
-            total += (
-                -txn.quantity
-                if txn.transaction_type
-                in {
-                    InventoryTxnType.USED,
-                    InventoryTxnType.DAMAGED,
-                    InventoryTxnType.REPLACED,
-                }
-                else txn.quantity
-            )
-    return total
+    return inventory_service.release_on_hand_at_location(
+        db, material, stock_location
+    )
 
 
 def _released_net_qty(db: Session, quotation_line_id: uuid.UUID) -> Decimal:
-    """Approved quantity on a line minus quantities reversed against it."""
-    approved = db.scalars(
+    """Net quantity counted against a quotation line (T15 quote-cap rule).
+
+    - active legacy release: full quantity (unchanged pre-T15 behaviour);
+    - active stock-posted release: quantity minus approved unused (new) returns;
+    - reversed stock-posted release: approved consumed quantity (consumed units
+      remain supplied even though unconsumed stock was restored);
+    - reversed legacy release: zero (existing full reversal behaviour).
+    """
+    rows = db.scalars(
         select(PartsRelease).where(
-            PartsRelease.quotation_line_id == quotation_line_id,
-            PartsRelease.status == "approved",
+            PartsRelease.quotation_line_id == quotation_line_id
         )
     ).all()
-    total = sum((r.quantity for r in approved), Decimal("0"))
-    if approved:
-        reversed_qty = sum(
-            (
-                r.quantity
-                for r in db.scalars(
-                    select(PartsRelease).where(
-                        PartsRelease.reversal_of_id.in_([r.id for r in approved]),
-                        PartsRelease.status == "reversed",
-                    )
-                ).all()
-            ),
-            Decimal("0"),
-        )
-        total -= reversed_qty
+    approved = [row for row in rows if row.status == "approved"]
+    reversed_ids = {
+        row.reversal_of_id
+        for row in rows
+        if row.status == "reversed" and row.reversal_of_id is not None
+    }
+    total = Decimal("0")
+    for row in approved:
+        if row.id in reversed_ids:
+            if row.stock_posted_at is not None:
+                totals = inventory_service.release_movement_totals(
+                    db, release_id=row.id, approved_only=True
+                )
+                total += totals.consumed
+            continue
+        if row.stock_posted_at is None:
+            total += row.quantity
+        else:
+            totals = inventory_service.release_movement_totals(
+                db, release_id=row.id, approved_only=True
+            )
+            total += row.quantity - totals.returned_unused
     return total
 
 
@@ -2494,7 +2489,7 @@ def create_parts_releases(
 
     lines_by_no = {line.line_no: line for line in quotation.lines}
     errors: list[dict[str, str]] = []
-    planned: list[tuple[QuotationLine, Decimal]] = []
+    planned: list[tuple[QuotationLine, Decimal, list[str] | None]] = []
     seen_line_nos: set[int] = set()
     for index, requested in enumerate(payload.lines):
         if requested.line_no in seen_line_nos:
@@ -2514,12 +2509,18 @@ def create_parts_releases(
                 {"field": f"lines[{index}].line_no", "message": "Only part lines can be released."}
             )
             continue
-        planned.append((qline, Decimal(str(requested.quantity))))
+        serials = (
+            list(requested.part_serials)
+            if requested.part_serials is not None
+            else None
+        )
+        planned.append((qline, Decimal(str(requested.quantity)), serials))
     if errors:
         raise validation_error("Some release lines are invalid.", fields=errors)
 
-    # Pass 1: cumulative quoted-quantity enforcement (net of reversals).
-    for qline, quantity in planned:
+    # Pass 1: cumulative quoted-quantity enforcement (net of reversals, unused
+    # returns and retained consumption on reversed stock-posted releases).
+    for qline, quantity, _ in planned:
         existing_qty = _released_net_qty(db, qline.id)
         if existing_qty + quantity > qline.quantity:
             raise conflict(
@@ -2527,25 +2528,111 @@ def create_parts_releases(
                 f"Line {qline.line_no} has only {qline.quantity - existing_qty} of {qline.quantity} left to release.",
                 allowed_actions=["view_quotation"],
             )
-    # Pass 2: availability. Insufficient lines are persisted as blocked
-    # records (Slice C) and the whole request is refused atomically.
-    blocked_details: list[tuple[QuotationLine, Decimal, Any, str, Decimal]] = []
-    for qline, quantity in planned:
-        material = db.get(Material, qline.material_id)
-        location = (
-            material.default_location.code
-            if material is not None and material.default_location is not None
-            else "Unassigned"
-        )
-        on_hand = _on_hand_for_release(db, material, location) if material else Decimal("0")
-        if on_hand < quantity:
-            blocked_details.append((qline, quantity, material, location, on_hand))
-    if blocked_details:
-        for qline, quantity, material, location, on_hand in blocked_details:
-            reason = (
-                f"Insufficient stock at {location} for material "
-                f"{material.code if material else ''}: requested {quantity}, on hand {on_hand}."
+
+    # T15: lock materials in sorted id order before the availability check and
+    # issue posting (lock order quotation -> materials -> balances).
+    material_ids = sorted({qline.material_id for qline, _, _ in planned})
+    materials: dict[uuid.UUID, Material] = (
+        {
+            material.id: material
+            for material in db.scalars(
+                select(Material)
+                .where(Material.id.in_(material_ids))
+                .order_by(Material.id)
+                .with_for_update()
+            ).all()
+        }
+        if material_ids
+        else {}
+    )
+
+    serial_errors: list[dict[str, str]] = []
+    seen_serials: set[str] = set()
+    for index, (qline, quantity, serials) in enumerate(planned):
+        material = materials.get(qline.material_id)
+        if material is None:
+            continue
+        if material.serialised:
+            if (
+                not serials
+                or Decimal(str(quantity)) != Decimal(len(serials))
+                or len(set(serials)) != len(serials)
+            ):
+                serial_errors.append(
+                    {
+                        "field": f"lines[{index}].part_serials",
+                        "message": (
+                            "List one distinct serial per unit for this "
+                            "serialised part."
+                        ),
+                    }
+                )
+                continue
+            for serial in serials:
+                if serial in seen_serials:
+                    serial_errors.append(
+                        {
+                            "field": f"lines[{index}].part_serials",
+                            "message": "A serial cannot be released twice.",
+                        }
+                    )
+                    break
+                seen_serials.add(serial)
+        elif serials:
+            serial_errors.append(
+                {
+                    "field": f"lines[{index}].part_serials",
+                    "message": (
+                        "Remove serial numbers for non-serialised materials."
+                    ),
+                }
             )
+    if serial_errors:
+        raise validation_error("Some release lines are invalid.", fields=serial_errors)
+
+    # Pass 2: availability. Insufficient lines are persisted as blocked
+    # records (Slice C) and the whole request is refused atomically. T15 v1
+    # issues new-condition stock, so both total on-hand and the new-condition
+    # bucket must cover the quantity; serialised lines also need their serials.
+    blocked_details: list[
+        tuple[QuotationLine, Decimal, Material | None, str, Decimal, bool]
+    ] = []
+    for qline, quantity, serials in planned:
+        material = materials.get(qline.material_id)
+        if material is None:
+            location = "Unassigned"
+            available = Decimal("0")
+            serial_missing = False
+        else:
+            location, on_hand, new_on_hand = (
+                inventory_service.release_stock_position(db, material)
+            )
+            available = min(on_hand, new_on_hand)
+            serial_missing = bool(
+                material.serialised
+                and serials
+                and not inventory_service.release_serials_available(
+                    db, material, serials
+                )
+            )
+        if available < quantity or serial_missing:
+            blocked_details.append(
+                (qline, quantity, material, location, available, serial_missing)
+            )
+    if blocked_details:
+        for qline, quantity, material, location, available, serial_missing in blocked_details:
+            if serial_missing:
+                reason = (
+                    f"Insufficient stock at {location} for material "
+                    f"{material.code if material else ''}: requested serial(s) "
+                    "not available on hand."
+                )
+            else:
+                reason = (
+                    f"Insufficient stock at {location} for material "
+                    f"{material.code if material else ''}: requested {quantity}, "
+                    f"on hand {available}."
+                )
             db.add(
                 PartsRelease(
                     quotation_id=quotation.id,
@@ -2565,13 +2652,16 @@ def create_parts_releases(
         first = blocked_details[0]
         raise conflict(
             "RELEASE_BLOCKED",
-            f"Insufficient stock at {first[3]} for material "
-            f"{first[2].code if first[2] else ''}: requested {first[1]}, on hand {first[4]}.",
+            (
+                f"Insufficient stock at {first[3]} for material "
+                f"{first[2].code if first[2] else ''}: requested {first[1]}, "
+                f"on hand {first[4]}."
+            ),
             allowed_actions=["view_inventory"],
         )
 
-    created: list[PartsRelease] = []
-    for qline, quantity in planned:
+    created: list[tuple[PartsRelease, list[str] | None]] = []
+    for qline, quantity, serials in planned:
         row = PartsRelease(
             quotation_id=quotation.id,
             purchase_order_id=po.id if po else None,
@@ -2585,9 +2675,22 @@ def create_parts_releases(
             released_by=actor.id,
         )
         db.add(row)
-        created.append(row)
+        created.append((row, serials))
     db.flush()
-    for row in created:
+    issued_ids: list[str] = []
+    for row, serials in created:
+        material = materials.get(row.material_id)
+        assert material is not None
+        issue_rows = inventory_service.create_release_issue(
+            db,
+            release=row,
+            material=material,
+            actor=actor,
+            part_serials=serials,
+            request_id=request_id,
+        )
+        issued_ids.extend(str(issue.id) for issue in issue_rows)
+    for row, _ in created:
         data: dict[str, Any] = {
             "release_id": str(row.id),
             "ticket_id": str(row.ticket_id),
@@ -2606,7 +2709,7 @@ def create_parts_releases(
             payload={
                 "quotation_id": str(quotation.id),
                 "purchase_order_id": str(po.id) if po else None,
-                "release_ids": [str(r.id) for r in created],
+                "release_ids": [str(r.id) for r, _ in created],
                 "exception_recorded": po is None,
             },
         )
@@ -2619,15 +2722,18 @@ def create_parts_releases(
         actor_user_id=actor.id,
         after={
             "purchase_order_id": str(po.id) if po else None,
-            "release_ids": [str(r.id) for r in created],
+            "release_ids": [str(r.id) for r, _ in created],
+            "issue_transaction_ids": issued_ids,
             "exception_recorded": po is None,
         },
         request_id=request_id,
     )
     db.commit()
-    for row in created:
+    rows = []
+    for row, _ in created:
         db.refresh(row)
-    return created
+        rows.append(row)
+    return rows
 
 
 def reverse_parts_release(
@@ -2638,13 +2744,15 @@ def reverse_parts_release(
     reason: str | None = None,
     request_id: str | None = None,
 ) -> PartsRelease:
-    """Compensating reversal of an approved release (Slice C).
+    """Compensating reversal of an approved release (Slice C + T15).
 
     The original row is never mutated or deleted; a new ``reversed`` row
-    points at it via ``reversal_of_id`` and the net released quantity on
-    the line drops accordingly (so the quantity can be re-released).
-    Stock already consumed through inventory transactions is untouched —
-    that correction flows through the inventory adjustment path.
+    points at it via ``reversal_of_id``. T15: reversing a stock-posted release
+    restores unconsumed, unreturned issued stock once at the original issue
+    location/condition. Proposed linked movements block reversal so a later
+    approval cannot land on a reversed release; approved consumption and
+    returns stay on the ledger. Legacy releases (``stock_posted_at IS NULL``)
+    restore no stock and keep their pre-T15 behaviour.
     """
     original = db.scalar(
         select(PartsRelease).where(PartsRelease.id == release_id).with_for_update()
@@ -2669,6 +2777,41 @@ def reverse_parts_release(
             "This release has already been reversed.",
             allowed_actions=["view_quotation"],
         )
+    stock_restored = Decimal("0")
+    material: Material | None = None
+    issue_rows: list[InventoryTransaction] = []
+    if original.stock_posted_at is not None:
+        material = db.scalar(
+            select(Material)
+            .where(Material.id == original.material_id)
+            .with_for_update()
+        )
+        if material is None:
+            raise not_found("Material")
+        if inventory_service.release_has_pending_movements(
+            db, release_id=original.id
+        ):
+            raise conflict(
+                "RELEASE_HAS_PENDING_MOVEMENTS",
+                (
+                    "Decide or withdraw pending material movements linked to "
+                    "this release before reversing it."
+                ),
+                allowed_actions=["view_ticket", "view_inventory"],
+            )
+        totals = inventory_service.release_movement_totals(
+            db, release_id=original.id, approved_only=True
+        )
+        stock_restored = (
+            Decimal(str(original.quantity))
+            - totals.consumed
+            - totals.returned_unused
+        )
+        if stock_restored < Decimal("0"):
+            stock_restored = Decimal("0")
+        issue_rows = inventory_service.release_issue_rows(
+            db, release_id=original.id
+        )
     row = PartsRelease(
         quotation_id=original.quotation_id,
         purchase_order_id=original.purchase_order_id,
@@ -2685,6 +2828,23 @@ def reverse_parts_release(
     )
     db.add(row)
     db.flush()
+    reversal_transaction_ids: list[str] = []
+    if (
+        original.stock_posted_at is not None
+        and material is not None
+        and stock_restored > Decimal("0")
+    ):
+        restored_rows = inventory_service.restore_release_stock(
+            db,
+            release=original,
+            quantity=stock_restored,
+            issued_rows=issue_rows,
+            material=material,
+            actor=actor,
+            ticket_id=original.ticket_id,
+            request_id=request_id,
+        )
+        reversal_transaction_ids = [str(txn.id) for txn in restored_rows]
     db.add(
         TicketEvent(
             ticket_id=original.ticket_id,
@@ -2701,6 +2861,8 @@ def reverse_parts_release(
             "reversal_of_id": str(original.id),
             "quotation_id": str(original.quotation_id),
             "quantity": float(original.quantity),
+            "stock_restored_quantity": float(stock_restored),
+            "reversal_transaction_ids": reversal_transaction_ids,
         },
         request_id=request_id,
     )

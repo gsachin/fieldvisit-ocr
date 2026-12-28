@@ -513,6 +513,7 @@ def test_parts_release_consumption_linkage_and_return_reference(
 
     release = _release(client, admin_headers, quote_id, po_id, 1, key="mw02-rel-create")
     release_id = release["id"]
+    assert release["stock_posted_at"] is not None
 
     # First used draws on the release and links it.
     used = add_material(
@@ -521,6 +522,7 @@ def test_parts_release_consumption_linkage_and_return_reference(
     assert used.status_code == 201, used.text
     used_body = used.json()
     assert used_body["parts_release_id"] == release_id
+    assert used_body["stock_prepaid"] is True
     assert used_body["release_required"] is True
     assert used_body["material_chargeable"] is True
     assert used_body["ticket_billing_mode"] == "customer_billable"
@@ -532,15 +534,16 @@ def test_parts_release_consumption_linkage_and_return_reference(
     assert exhausted.status_code == 409, exhausted.text
     assert exhausted.json()["code"] == "COMMERCIAL_RELEASE_REQUIRED"
 
-    # Return referencing the original issue inherits the release link and
-    # never needs a new release.
+    # T15: a used/collected return of the consumed unit can reference the
+    # original issue, inherits the release link and never needs a new release.
     returned = client.post(
         f"/v1/tickets/{ticket['id']}/materials",
         json={
             "material_id": material["id"],
             "transaction_type": "returned",
             "quantity": 1,
-            "reason": "Part returned from site",
+            "condition": "used",
+            "reason": "Used part returned from site",
             "original_transaction_id": used_body["id"],
         },
         headers={**mobile_headers, "Idempotency-Key": "mw02-rel-return-original"},
@@ -549,9 +552,11 @@ def test_parts_release_consumption_linkage_and_return_reference(
     ret_body = returned.json()
     assert ret_body["original_transaction_id"] == used_body["id"]
     assert ret_body["parts_release_id"] == release_id
+    assert ret_body["stock_prepaid"] is False
     assert ret_body["release_required"] is False
 
-    # Return referencing the release directly also links and needs no new release.
+    # Released quantity 1 is fully returned: a second direct return exceeds
+    # the release quantity and is refused instead of double-counting stock.
     returned_direct = client.post(
         f"/v1/tickets/{ticket['id']}/materials",
         json={
@@ -562,8 +567,8 @@ def test_parts_release_consumption_linkage_and_return_reference(
         },
         headers={**mobile_headers, "Idempotency-Key": "mw02-rel-return-release"},
     )
-    assert returned_direct.status_code == 201, returned_direct.text
-    assert returned_direct.json()["parts_release_id"] == release_id
+    assert returned_direct.status_code == 409, returned_direct.text
+    assert returned_direct.json()["code"] == "RETURN_EXCEEDS_RELEASE"
 
     # Invalid original references are rejected per-field.
     damaged = add_material(
@@ -615,7 +620,19 @@ def test_parts_release_consumption_linkage_and_return_reference(
     )
     assert crafted_ref.status_code == 422, crafted_ref.text
 
-    # Reversing the release brings net remaining to negative/zero: blocked.
+    # T15: pending linked movements block reversal; decide them first.
+    pending_reverse = client.post(
+        f"/v1/releases/{release_id}/reverse",
+        json={"reason": "Customer cancelled the part."},
+        headers={**admin_headers, "Idempotency-Key": "mw02-rel-reverse-pending"},
+    )
+    assert pending_reverse.status_code == 409, pending_reverse.text
+    assert pending_reverse.json()["code"] == "RELEASE_HAS_PENDING_MOVEMENTS"
+    approve_material(client, headers, used_body["id"], key="mw02-rel-used-approve")
+    approve_material(client, headers, ret_body["id"], key="mw02-rel-return-approve")
+
+    # Consumed unit was returned used: reversal restores only unconsumed stock
+    # (1 - 1 used = 0) and blocks further usage.
     reversed_resp = client.post(
         f"/v1/releases/{release_id}/reverse",
         json={"reason": "Customer cancelled the part."},

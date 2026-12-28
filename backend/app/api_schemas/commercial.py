@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class CommercialReleaseCreate(BaseModel):
@@ -286,6 +286,23 @@ class ReleaseLineIn(BaseModel):
 
     line_no: int = Field(ge=1)
     quantity: Decimal = Field(gt=0, le=1_000_000)
+    # T15: serialised materials supply one serial per issued unit.
+    part_serials: list[str] | None = Field(default=None, max_length=1000)
+
+    @field_validator("part_serials")
+    @classmethod
+    def _clean_serials(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned: list[str] = []
+        for raw in value:
+            serial = (raw or "").strip()
+            if not serial:
+                raise ValueError("Serial numbers cannot be blank.")
+            if len(serial) > 120:
+                raise ValueError("Each serial must be 120 characters or fewer.")
+            cleaned.append(serial)
+        return cleaned
 
 
 class ReleaseCreate(BaseModel):
@@ -314,6 +331,9 @@ class PartsReleaseOut(BaseModel):
     reversal_reason: str | None = None
     released_by: UUID
     released_at: datetime
+    # T15: set when the release posted its stock-out ledger movement; null for
+    # pre-T15 (legacy) releases, blocked rows and reversal rows.
+    stock_posted_at: datetime | None = None
 
 
 class PartsReleaseList(BaseModel):

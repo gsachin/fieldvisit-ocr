@@ -556,6 +556,9 @@ class MaterialTxnOut(BaseModel):
     material_chargeable: bool = False
     ticket_billing_mode: str | None = None
     release_required: bool = False
+    # T15: true when stock for this consumption row was already deducted by
+    # the linked release's issue movement (quantity counts as consumption only).
+    stock_prepaid: bool = False
     # MW-18: supplier receipt / GRN fields (received rows only).
     supplier_name: str | None = None
     grn_reference: str | None = None

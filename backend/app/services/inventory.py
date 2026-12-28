@@ -78,11 +78,22 @@ MATERIAL_TICKET_STATUSES = {
     TicketStatus.AWAITING_INFORMATION,
 }
 # Quantities are signed in the ledger. Used, damaged and replacement stock leave
-# the store; returns add stock; adjustments carry their signed quantity (BR-15).
+# the store; T15 ``issued`` (release stock-out) also leaves; returns and
+# ``issue_reversed`` restore stock; adjustments carry their signed quantity
+# (BR-15).
 NEGATIVE_TYPES = {
     InventoryTxnType.USED,
     InventoryTxnType.DAMAGED,
     InventoryTxnType.REPLACED,
+    InventoryTxnType.ISSUED,
+}
+# T15: stock-in/out types whose condition bucket follows the signed ledger
+# direction (like transfers) rather than the gross used/collected flow.
+SIGNED_CONDITION_TYPES = {
+    InventoryTxnType.TRANSFER_OUT,
+    InventoryTxnType.TRANSFER_IN,
+    InventoryTxnType.ISSUED,
+    InventoryTxnType.ISSUE_REVERSED,
 }
 
 
@@ -1947,6 +1958,7 @@ def serialize_transaction(
         "part_serial": row.part_serial,
         "parts_release_id": row.parts_release_id,
         "original_transaction_id": row.original_transaction_id,
+        "stock_prepaid": bool(getattr(row, "stock_prepaid", False)),
         "material_chargeable": (
             bool(material.chargeable) if material is not None else False
         ),
@@ -2601,6 +2613,515 @@ def _consumed_qty_for_release(
     return Decimal(str(total or 0))
 
 
+# --- T15: stock deduction at material issue (release) ----------------------
+
+
+@dataclass(frozen=True)
+class ReleaseMovementTotals:
+    """Quantities linked to one parts release (T15 accounting)."""
+
+    consumed: Decimal = Decimal("0")
+    returned_unused: Decimal = Decimal("0")
+    returned_used: Decimal = Decimal("0")
+
+    @property
+    def returned_total(self) -> Decimal:
+        return self.returned_unused + self.returned_used
+
+
+def release_movement_totals(
+    db: Session,
+    *,
+    release_id: uuid.UUID,
+    approved_only: bool = False,
+) -> ReleaseMovementTotals:
+    """Sum consumption/return rows linked to a release.
+
+    ``approved_only=True`` is used for quote-cap accounting and reversal
+    restoration; the default (all non-rejected rows) drives live release
+    capacity and return bounds. Prepaid consumption rows are included by raw
+    quantity: they record use even though they move no stock.
+    """
+
+    stmt = select(InventoryTransaction).where(
+        InventoryTransaction.parts_release_id == release_id,
+        InventoryTransaction.transaction_type.in_(
+            [
+                InventoryTxnType.USED,
+                InventoryTxnType.REPLACED,
+                InventoryTxnType.RETURNED,
+            ]
+        ),
+    )
+    if approved_only:
+        stmt = stmt.where(
+            InventoryTransaction.status == InventoryTxnStatus.APPROVED
+        )
+    else:
+        stmt = stmt.where(
+            InventoryTransaction.status != InventoryTxnStatus.REJECTED
+        )
+    consumed = Decimal("0")
+    returned_unused = Decimal("0")
+    returned_used = Decimal("0")
+    for row in db.scalars(stmt).all():
+        quantity = Decimal(str(row.quantity or 0))
+        if row.transaction_type in {
+            InventoryTxnType.USED,
+            InventoryTxnType.REPLACED,
+        }:
+            consumed += quantity
+        elif row.condition == "used":
+            returned_used += quantity
+        else:
+            returned_unused += quantity
+    return ReleaseMovementTotals(
+        consumed=consumed,
+        returned_unused=returned_unused,
+        returned_used=returned_used,
+    )
+
+
+def release_has_pending_movements(db: Session, *, release_id: uuid.UUID) -> bool:
+    """True when proposed consumption/return rows are linked to the release."""
+
+    pending = db.scalar(
+        select(func.count())
+        .select_from(InventoryTransaction)
+        .where(
+            InventoryTransaction.parts_release_id == release_id,
+            InventoryTransaction.status == InventoryTxnStatus.PROPOSED,
+            InventoryTransaction.transaction_type.in_(
+                [
+                    InventoryTxnType.USED,
+                    InventoryTxnType.REPLACED,
+                    InventoryTxnType.RETURNED,
+                ]
+            ),
+        )
+    )
+    return bool(pending and int(pending) > 0)
+
+
+def release_is_reversed(db: Session, *, release_id: uuid.UUID) -> bool:
+    """True when a compensating reversed row points at the release."""
+
+    reversal_id = db.scalar(
+        select(PartsRelease.id).where(
+            PartsRelease.reversal_of_id == release_id,
+            PartsRelease.status == "reversed",
+        )
+    )
+    return reversal_id is not None
+
+
+def release_issue_rows(
+    db: Session, *, release_id: uuid.UUID
+) -> list[InventoryTransaction]:
+    """The approved ``issued`` ledger movement(s) for a stock-posted release."""
+
+    return list(
+        db.scalars(
+            select(InventoryTransaction)
+            .where(
+                InventoryTransaction.parts_release_id == release_id,
+                InventoryTransaction.transaction_type == InventoryTxnType.ISSUED,
+            )
+            .order_by(
+                InventoryTransaction.created_at.asc(),
+                InventoryTransaction.id.asc(),
+            )
+        ).all()
+    )
+
+
+def release_stock_position(
+    db: Session, material: Material
+) -> tuple[str, Decimal, Decimal]:
+    """Return (location code, approved on-hand, approved new-condition stock).
+
+    T15 v1 issues material in ``new`` condition, so release availability needs
+    both the total approved on-hand (the existing release/verification rule)
+    and enough new-condition stock for the issue movement. Prepaid consumption
+    rows carry zero stock effect via ``_signed``.
+    """
+
+    rows = db.scalars(
+        select(InventoryTransaction).where(
+            InventoryTransaction.material_id == material.id,
+            InventoryTransaction.status == InventoryTxnStatus.APPROVED,
+        )
+    ).all()
+    location_code = (
+        material.default_location.code
+        if material.default_location is not None
+        else "Unassigned"
+    )
+    total = Decimal("0")
+    new_total = Decimal("0")
+    for row in rows:
+        if _effective_location(row, material) != location_code:
+            continue
+        signed = _signed(row)
+        total += signed
+        condition = (
+            row.condition
+            if row.condition in ("new", "used")
+            else ("new" if signed > 0 else "used")
+        )
+        if condition == "new":
+            new_total += signed
+    return location_code, total, new_total
+
+
+def release_on_hand_at_location(
+    db: Session, material: Material, stock_location: str
+) -> Decimal:
+    """Approved on-hand at a named location (mirrors inventory ledger signs)."""
+
+    return _on_hand(db, material, stock_location)
+
+
+def release_serials_available(
+    db: Session, material: Material, serials: Sequence[str]
+) -> bool:
+    """Every requested serial is an approved unit at the material default site."""
+
+    if not serials:
+        return False
+    target_location_id = material.default_location_id
+    rows = db.scalars(
+        select(InventoryTransaction).where(
+            InventoryTransaction.material_id == material.id,
+            InventoryTransaction.status == InventoryTxnStatus.APPROVED,
+            InventoryTransaction.part_serial.in_(list(serials)),
+        )
+    ).all()
+    totals: dict[str, Decimal] = {serial: Decimal("0") for serial in serials}
+    for row in rows:
+        if (
+            row.part_serial in totals
+            and _resolved_location_id(row, material) == target_location_id
+        ):
+            totals[row.part_serial] += _signed(row)
+    return all(value >= Decimal("1") for value in totals.values())
+
+
+def _ensure_balance_projection(
+    db: Session,
+    material: Material,
+    location_id: uuid.UUID | None,
+) -> InventoryBalance | None:
+    """Rebuild a missing projection row from the ledger before posting.
+
+    Direct ledger seeds (legacy data or tests) may not have a balance row.
+    Rebuilding in the caller's transaction prevents ``_apply_balance_delta``
+    from creating a zero-based row that omits historical ledger stock.
+    """
+
+    balance = _get_balance(db, material.id, location_id)
+    if balance is not None:
+        return balance
+    has_ledger = db.scalar(
+        select(func.count())
+        .select_from(InventoryTransaction)
+        .where(InventoryTransaction.material_id == material.id)
+    )
+    if has_ledger:
+        recompute_balances(db, material_id=material.id, commit=False)
+        return _get_balance(db, material.id, location_id)
+    return None
+
+
+def _release_issue_reason(release: PartsRelease) -> str:
+    return f"Parts release {str(release.id)[:8]} issue for quotation {str(release.quotation_id)[:8]}"
+
+
+def create_release_issue(
+    db: Session,
+    *,
+    release: PartsRelease,
+    material: Material,
+    actor: User,
+    part_serials: Sequence[str] | None = None,
+    request_id: str | None = None,
+) -> list[InventoryTransaction]:
+    """Post the T15 stock-out movement(s) for an approved parts release.
+
+    Runs in the caller's transaction (no commit): the commercial release row,
+    ledger row(s) and balance projection change together. The caller holds the
+    material row lock (sorted material lock order in ``create_parts_releases``).
+    """
+
+    if release.stock_posted_at is not None:
+        raise conflict(
+            "RELEASE_ALREADY_POSTED",
+            "This release has already deducted its stock.",
+            allowed_actions=["view_quotation"],
+        )
+    serials = list(part_serials or [])
+    if material.serialised:
+        if (
+            not serials
+            or len(serials) != int(release.quantity)
+            or Decimal(str(release.quantity)) != Decimal(len(serials))
+            or len(set(serials)) != len(serials)
+        ):
+            raise validation_error(
+                "Provide one distinct serial number per issued unit.",
+                fields=[
+                    {
+                        "field": "part_serials",
+                        "message": "List one distinct serial per unit for this part.",
+                    }
+                ],
+            )
+    elif serials:
+        raise validation_error(
+            "Serial numbers are only accepted for serialised materials.",
+            fields=[
+                {
+                    "field": "part_serials",
+                    "message": "Remove serial numbers for non-serialised materials.",
+                }
+            ],
+        )
+
+    location_code, on_hand, new_on_hand = release_stock_position(db, material)
+    if on_hand < release.quantity or new_on_hand < release.quantity:
+        raise conflict(
+            "RELEASE_BLOCKED",
+            (
+                f"Insufficient new-condition stock at {location_code} for "
+                f"material {material.code}: requested {release.quantity}, "
+                f"available {min(on_hand, new_on_hand)}."
+            ),
+            allowed_actions=["view_inventory"],
+        )
+    location_id = material.default_location_id
+    _ensure_balance_projection(db, material, location_id)
+    ticket = db.get(Ticket, release.ticket_id)
+    centre_id = ticket.centre_id if ticket is not None else None
+    now = datetime.now(timezone.utc)
+    reason = _release_issue_reason(release)
+    created: list[InventoryTransaction] = []
+    serial_iter = iter(serials)
+    if material.serialised:
+        for _ in serials:
+            row = InventoryTransaction(
+                material_id=material.id,
+                ticket_id=release.ticket_id,
+                centre_id=centre_id,
+                transaction_type=InventoryTxnType.ISSUED,
+                condition="new",
+                quantity=Decimal("1"),
+                unit=material.unit,
+                reason=reason,
+                part_serial=next(serial_iter),
+                status=InventoryTxnStatus.APPROVED,
+                submitted_by=actor.id,
+                approved_by=actor.id,
+                approved_at=now,
+                location_id=location_id,
+                parts_release_id=release.id,
+                stock_prepaid=False,
+            )
+            db.add(row)
+            created.append(row)
+    else:
+        row = InventoryTransaction(
+            material_id=material.id,
+            ticket_id=release.ticket_id,
+            centre_id=centre_id,
+            transaction_type=InventoryTxnType.ISSUED,
+            condition="new",
+            quantity=release.quantity,
+            unit=material.unit,
+            reason=reason,
+            status=InventoryTxnStatus.APPROVED,
+            submitted_by=actor.id,
+            approved_by=actor.id,
+            approved_at=now,
+            location_id=location_id,
+            parts_release_id=release.id,
+            stock_prepaid=False,
+        )
+        db.add(row)
+        created.append(row)
+    db.flush()
+    release.stock_posted_at = now
+    _apply_balance_delta(
+        db,
+        material_id=material.id,
+        location_id=location_id,
+        approved=-Decimal(str(release.quantity)),
+        condition="new",
+        occurred_at=now,
+        signed_condition=True,
+    )
+    for row in created:
+        audit.record(
+            db,
+            entity="inventory_transaction",
+            entity_id=row.id,
+            action="inventory.issued",
+            actor_user_id=actor.id,
+            after={
+                **serialize_transaction(db, row),
+                "release_id": str(release.id),
+            },
+            request_id=request_id,
+        )
+    return created
+
+
+def restore_release_stock(
+    db: Session,
+    *,
+    release: PartsRelease,
+    quantity: Decimal,
+    issued_rows: Sequence[InventoryTransaction],
+    material: Material,
+    actor: User,
+    ticket_id: uuid.UUID | None = None,
+    centre_id: uuid.UUID | None = None,
+    request_id: str | None = None,
+) -> list[InventoryTransaction]:
+    """Restore unconsumed issued stock once when a release is reversed.
+
+    Runs in the caller's transaction (no commit) under the material row lock.
+    """
+
+    if quantity <= 0:
+        return []
+    issue_rows = list(issued_rows)
+    first_issue = issue_rows[0] if issue_rows else None
+    location_id = (
+        first_issue.location_id
+        if first_issue is not None
+        else material.default_location_id
+    )
+    condition = (
+        first_issue.condition
+        if first_issue is not None and first_issue.condition in ("new", "used")
+        else "new"
+    )
+    _ensure_balance_projection(db, material, location_id)
+    if ticket_id is None and first_issue is not None:
+        ticket_id = first_issue.ticket_id
+    if ticket_id is None:
+        ticket_id = release.ticket_id
+    if centre_id is None and first_issue is not None:
+        centre_id = first_issue.centre_id
+    if centre_id is None:
+        ticket = db.get(Ticket, ticket_id) if ticket_id is not None else None
+        centre_id = ticket.centre_id if ticket is not None else None
+    now = datetime.now(timezone.utc)
+    reason = f"Reversal of parts release {str(release.id)[:8]}"
+    created: list[InventoryTransaction] = []
+    serial_plan: list[tuple[str, uuid.UUID | None]] = []
+    if material.serialised:
+        issued_serials = [
+            (row.part_serial, row.id)
+            for row in issue_rows
+            if row.part_serial
+        ]
+        linked_rows = db.scalars(
+            select(InventoryTransaction).where(
+                InventoryTransaction.parts_release_id == release.id,
+                InventoryTransaction.status == InventoryTxnStatus.APPROVED,
+                InventoryTransaction.transaction_type.in_(
+                    [
+                        InventoryTxnType.USED,
+                        InventoryTxnType.REPLACED,
+                        InventoryTxnType.RETURNED,
+                    ]
+                ),
+            )
+        ).all()
+        committed_serials = {
+            row.part_serial for row in linked_rows if row.part_serial
+        }
+        remaining = [
+            (serial, issue_id)
+            for serial, issue_id in issued_serials
+            if serial not in committed_serials
+        ]
+        if (
+            Decimal(str(quantity)) == Decimal(len(remaining))
+            and len(remaining) == int(quantity)
+        ):
+            serial_plan = remaining
+    if serial_plan:
+        for serial, issue_id in serial_plan:
+            row = InventoryTransaction(
+                material_id=material.id,
+                ticket_id=ticket_id,
+                centre_id=centre_id,
+                transaction_type=InventoryTxnType.ISSUE_REVERSED,
+                condition=condition,
+                quantity=Decimal("1"),
+                unit=material.unit,
+                reason=reason,
+                part_serial=serial,
+                status=InventoryTxnStatus.APPROVED,
+                submitted_by=actor.id,
+                approved_by=actor.id,
+                approved_at=now,
+                location_id=location_id,
+                parts_release_id=release.id,
+                original_transaction_id=issue_id,
+                stock_prepaid=False,
+            )
+            db.add(row)
+            created.append(row)
+    else:
+        row = InventoryTransaction(
+            material_id=material.id,
+            ticket_id=ticket_id,
+            centre_id=centre_id,
+            transaction_type=InventoryTxnType.ISSUE_REVERSED,
+            condition=condition,
+            quantity=Decimal(str(quantity)),
+            unit=material.unit,
+            reason=reason,
+            status=InventoryTxnStatus.APPROVED,
+            submitted_by=actor.id,
+            approved_by=actor.id,
+            approved_at=now,
+            location_id=location_id,
+            parts_release_id=release.id,
+            original_transaction_id=first_issue.id if first_issue is not None else None,
+            stock_prepaid=False,
+        )
+        db.add(row)
+        created.append(row)
+    db.flush()
+    _apply_balance_delta(
+        db,
+        material_id=material.id,
+        location_id=location_id,
+        approved=Decimal(str(quantity)),
+        condition=condition,
+        occurred_at=now,
+        signed_condition=True,
+    )
+    for row in created:
+        audit.record(
+            db,
+            entity="inventory_transaction",
+            entity_id=row.id,
+            action="inventory.issue_reversed",
+            actor_user_id=actor.id,
+            after={
+                **serialize_transaction(db, row),
+                "release_id": str(release.id),
+            },
+            request_id=request_id,
+        )
+    return created
+
+
 def create_ticket_material(
     db: Session,
     ticket: Ticket,
@@ -2681,7 +3202,7 @@ def create_ticket_material(
             )
             .order_by(PartsRelease.created_at, PartsRelease.id)
         ).all()
-        reversed_by_original: dict = {}
+        reversed_ids: set = set()
         if candidates:
             reversals = db.scalars(
                 select(PartsRelease).where(
@@ -2689,23 +3210,27 @@ def create_ticket_material(
                     PartsRelease.status == "reversed",
                 )
             ).all()
-            for reversal in reversals:
-                reversed_by_original[reversal.reversal_of_id] = (
-                    reversed_by_original.get(reversal.reversal_of_id, Decimal("0"))
-                    + reversal.quantity
-                )
+            reversed_ids = {reversal.reversal_of_id for reversal in reversals}
         for candidate in candidates:
+            if candidate.id in reversed_ids:
+                continue
             consumed = _consumed_qty_for_release(
                 db,
                 release_id=candidate.id,
                 ticket_id=ticket.id,
                 material_id=material.id,
             )
-            remaining = (
-                candidate.quantity
-                - reversed_by_original.get(candidate.id, Decimal("0"))
-                - consumed
-            )
+            if candidate.stock_posted_at is not None:
+                # T15: unused (new-condition) linked returns free consumption
+                # capacity; legacy releases keep the original formula.
+                totals = release_movement_totals(
+                    db, release_id=candidate.id
+                )
+                remaining = (
+                    candidate.quantity - consumed - totals.returned_unused
+                )
+            else:
+                remaining = candidate.quantity - consumed
             if remaining >= requested:
                 covering_release = candidate
                 break
@@ -2730,9 +3255,18 @@ def create_ticket_material(
 
     returned_original_id = None
     returned_release_id = None
+    returned_release: PartsRelease | None = None
+    return_issue_row: InventoryTransaction | None = None
     if txn_type is InventoryTxnType.RETURNED:
         # MW-02: returns never need a new release. When the return references
         # a prior issue/release it is validated and linked (no new charge).
+        # T15: linked returns on stock-posted releases are bounded and inherit
+        # the issue location; legacy releases keep their old rules.
+        return_condition = _resolve_condition(
+            payload.condition,
+            txn_type,
+            Decimal(str(payload.quantity)),
+        )
         if payload.original_transaction_id is not None:
             original = db.get(InventoryTransaction, payload.original_transaction_id)
             if (
@@ -2763,7 +3297,7 @@ def create_ticket_material(
                 release is None
                 or release.ticket_id != ticket.id
                 or release.material_id != material.id
-                or release.status not in {"approved", "reversed"}
+                or release.status != "approved"
             ):
                 raise validation_error(
                     "The parts release does not cover this return.",
@@ -2794,6 +3328,82 @@ def create_ticket_material(
                     ],
                 )
             returned_release_id = release.id
+        if returned_release_id is not None:
+            returned_release = db.get(PartsRelease, returned_release_id)
+        if (
+            returned_release is not None
+            and returned_release.stock_posted_at is not None
+        ):
+            if returned_release.status != "approved" or release_is_reversed(
+                db, release_id=returned_release.id
+            ):
+                raise validation_error(
+                    "The parts release for this return has been reversed.",
+                    fields=[
+                        {
+                            "field": "parts_release_id",
+                            "message": (
+                                "Reversed releases cannot receive returns."
+                            ),
+                        }
+                    ],
+                )
+            issue_rows = release_issue_rows(
+                db, release_id=returned_release.id
+            )
+            cleaned_return_serial = _clean(payload.part_serial)
+            if cleaned_return_serial is not None:
+                return_issue_row = next(
+                    (
+                        issue
+                        for issue in issue_rows
+                        if issue.part_serial == cleaned_return_serial
+                    ),
+                    issue_rows[0] if issue_rows else None,
+                )
+            else:
+                return_issue_row = issue_rows[0] if issue_rows else None
+            totals = release_movement_totals(
+                db, release_id=returned_release.id
+            )
+            requested_return = Decimal(str(payload.quantity))
+            if (
+                totals.returned_total + requested_return
+                > returned_release.quantity
+            ):
+                raise conflict(
+                    "RETURN_EXCEEDS_RELEASE",
+                    (
+                        f"Only {returned_release.quantity - totals.returned_total} "
+                        f"of release quantity {returned_release.quantity} remains "
+                        "returnable."
+                    ),
+                    allowed_actions=["reduce_quantity", "view_ticket"],
+                )
+            if return_condition == "used":
+                if totals.returned_used + requested_return > totals.consumed:
+                    raise conflict(
+                        "RETURN_EXCEEDS_CONSUMPTION",
+                        (
+                            "A used return cannot exceed the quantity consumed "
+                            "against this release."
+                        ),
+                        allowed_actions=["reduce_quantity", "view_ticket"],
+                    )
+            elif (
+                totals.consumed
+                + totals.returned_unused
+                + requested_return
+                > returned_release.quantity
+            ):
+                raise conflict(
+                    "RETURN_EXCEEDS_RELEASE",
+                    (
+                        "The unused return exceeds the quantity not yet "
+                        "consumed on this release."
+                    ),
+                    allowed_actions=["reduce_quantity", "view_ticket"],
+                )
 
     unit = (payload.unit or material.unit).strip()
     if unit.casefold() != material.unit.casefold():
@@ -2825,6 +3435,38 @@ def create_ticket_material(
             )
 
     movement_location = _resolve_movement_location(db, payload, material)
+    if return_issue_row is not None:
+        explicit_location = payload.location_id is not None or _clean(
+            payload.stock_location
+        ) is not None
+        resolved_location_id = (
+            movement_location.id if movement_location is not None else None
+        )
+        if (
+            explicit_location
+            and resolved_location_id != return_issue_row.location_id
+        ):
+            field_name = (
+                "location_id"
+                if payload.location_id is not None
+                else "stock_location"
+            )
+            raise validation_error(
+                "Return the material to the location it was issued from.",
+                fields=[
+                    {
+                        "field": field_name,
+                        "message": (
+                            "Use the issue location for a linked return."
+                        ),
+                    }
+                ],
+            )
+        movement_location = (
+            db.get(StockLocation, return_issue_row.location_id)
+            if return_issue_row.location_id is not None
+            else None
+        )
 
     # US-004: serials. Serialised parts require a serial for every movement
     # except a bulk adjustment. A *used* serial is unique within the centre;
@@ -2868,6 +3510,11 @@ def create_ticket_material(
     ):
         signed_quantity = -signed_quantity
     condition = _resolve_condition(payload.condition, txn_type, signed_quantity)
+    stock_prepaid = bool(
+        txn_type in {InventoryTxnType.USED, InventoryTxnType.REPLACED}
+        and covering_release is not None
+        and covering_release.stock_posted_at is not None
+    )
 
     row = InventoryTransaction(
         material_id=material.id,
@@ -2894,6 +3541,7 @@ def create_ticket_material(
             else returned_release_id
         ),
         original_transaction_id=returned_original_id,
+        stock_prepaid=stock_prepaid,
     )
     db.add(row)
     try:
@@ -2923,7 +3571,9 @@ def create_ticket_material(
         if balance_before is not None
         else _on_hand(db, material, _effective_location(row, material))
     )
-    row.override_required = (on_hand_before + _signed(row)) < 0
+    row.override_required = (
+        False if stock_prepaid else (on_hand_before + _signed(row)) < 0
+    )
     _apply_balance_delta(
         db,
         material_id=material.id,
@@ -4555,10 +5205,7 @@ def _fold_ledger(
                 if row.condition in ("new", "used")
                 else ("new" if signed > 0 else "used")
             )
-            if row.transaction_type in {
-                InventoryTxnType.TRANSFER_OUT,
-                InventoryTxnType.TRANSFER_IN,
-            }:
+            if row.transaction_type in SIGNED_CONDITION_TYPES:
                 if condition == "new":
                     entry["new_quantity"] += signed
                 else:
@@ -5873,12 +6520,21 @@ def _resolve_condition(
                 ],
             )
         return explicit
+    if transaction_type in {
+        InventoryTxnType.ISSUED,
+        InventoryTxnType.ISSUE_REVERSED,
+    }:
+        return "new"
     if transaction_type in NEGATIVE_TYPES or signed_quantity < 0:
         return "used"
     return "new"
 
 
 def _signed(row: InventoryTransaction) -> Decimal:
+    # T15: consumption rows linked to a stock-posted release already had their
+    # stock deducted at issue; they count as consumption but move no stock.
+    if getattr(row, "stock_prepaid", False):
+        return Decimal("0")
     return -row.quantity if row.transaction_type in NEGATIVE_TYPES else row.quantity
 
 
@@ -6490,14 +7146,15 @@ def expire_due_holds(
 def _proposed_at(
     db: Session, material_id: uuid.UUID, location_id: uuid.UUID
 ) -> Decimal:
-    signed = db.scalar(
-        select(func.coalesce(func.sum(InventoryTransaction.quantity), 0)).where(
+    rows = db.scalars(
+        select(InventoryTransaction).where(
             InventoryTransaction.material_id == material_id,
             InventoryTransaction.location_id == location_id,
             InventoryTransaction.status == InventoryTxnStatus.PROPOSED,
         )
-    )
-    return max(Decimal("0"), -Decimal(str(signed or 0)))
+    ).all()
+    signed = sum((_signed(row) for row in rows), Decimal("0"))
+    return max(Decimal("0"), -signed)
 
 
 def _held_at(
