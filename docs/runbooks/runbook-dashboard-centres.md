@@ -246,6 +246,35 @@ or use one request per case.
 - **Evidence:** One screenshot per denial.
 - **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
 
+### RT-DASH-CEN-10 - Sortable centre directory headers (T12/WEB-02, P1)
+
+- **Role:** `master_data_admin` (Master Data Admin Dev)
+- **Precondition:** Demo data reset (`seed-demo --reset`) so at least two pages of centres exist.
+- **Steps:**
+  1. Open **Centres** and confirm every data-column header (**Centre**, **District**,
+     **Phones**, **Version**, **Approved**) is a button showing an uppercase label and a
+     sort indicator, and that the first column starts with `aria-sort="none"`.
+  2. Click **Centre** once: the URL gains `sort=name_asc`, the column shows
+     `aria-sort="ascending"`, the **Sort by** select shows **Centre ascending**, and the
+     rows are in A→Z order across **all** pages (click **Next** and confirm the order
+     continues, with no row repeated or dropped).
+  3. Click **Centre** again: `sort=name_desc`, `aria-sort="descending"`, Z→A across pages.
+  4. Sort by **District** and by **Phones**: rows with an empty district/phone list sort
+     **last** in both directions; page 2 still shows correct order (keyset cursor).
+  5. Apply a search filter, then click a header to sort: the filter stays applied, the
+     cursor/page restart from page 1 (no stale cursor), and the **Sort by** select shows
+     **Column sort** for a column not in its preset list.
+  6. Paste a URL with `?sort=bogus` in the address bar.
+  7. Confirm header labels render uppercase visually while the DOM text stays mixed case
+     (inspect one header), i.e. uppercase is CSS, not hard-coded text.
+- **Expected result:**
+  - Steps 1–5: sorting happens on the server (URL-driven), both directions work for every
+    data column across two or more pages, empty values sort last, filters survive a sort.
+  - Step 6: the list loads with a validation message for `sort` (no crash, no blank page).
+  - Step 7: `text-transform: uppercase` in CSS; heading text in code is not capitals.
+- **Evidence:** Screenshot of sorted page 1 and page 2; the `sort=bogus` error.
+- **Result:** [ ] PASS [ ] FAIL [ ] BLOCKED — Defect ID: ________
+
 ---
 
 ## 4. Known limitations / do not report
