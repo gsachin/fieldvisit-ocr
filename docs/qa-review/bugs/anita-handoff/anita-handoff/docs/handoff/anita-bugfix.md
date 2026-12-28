@@ -511,17 +511,19 @@ Only a person fills the Answer column. A dash means unanswered, and the agent mu
 
 | ID | Question | Proposal | Answer | Blocks |
 | --- | --- | --- | --- | --- |
-| D1 | May field users create quotations on mobile? | Items and quantity only; server prices | — | T13, T14 |
-| D2 | Do services carry a quantity? | Yes | — | T13 |
-| D3 | Add inventory verification after commercial approval? | Yes | — | T14 |
-| D4 | Who accepts a quotation? | Field visitor first; Centre Owner later | — | T14 |
-| D5 | Which material requirement types? | Four, including Repair | — | Ticketing work, not in T0–T15 |
-| D6 | Is GST charged on contingency? | Finance decides | — | T14 |
-| D7 | Who prepares quotations and who is Accounts? | Confirm roles | — | T14 |
-| D8 | Centre Code format? | `AM-<state code>-<6 digits>` | — | T8 |
+| D1 | May field users create quotations on mobile? | Items and quantity only; server prices | Yes — mobile draft/request only: materials/services + quantity, server prices; no mobile totals, contingency or issue; web prepares and issues | T13, T14 |
+| D2 | Do services carry a quantity? | Yes | Yes — quantity is required for service and material lines; default service quantity 1, allow positive values within existing bounds | T13 |
+| D3 | Add inventory verification after commercial approval? | Yes | Yes — mandatory `inventory_user` verification after Accounts approval and before issue; point-in-time availability check for material lines, return requires reason, no stock reservation/deduction | T14 |
+| D4 | Who accepts a quotation? | Field visitor first; Centre Owner later | Field visitor records the single acceptance/rejection for the whole issued quotation now; authenticated Centre Owner later; rejection requires mandatory remarks; partial acceptance not allowed | T14 |
+| D5 | Which material requirement types? | Four, including Repair | Four — Placement, New, Damage, Repair | Ticketing work, not in T0–T15 |
+| D6 | Is GST charged on contingency? | Finance decides | No — contingency is outside the GST base (no HSN/SAC or rate); show it separately and add after GST to the Grand Total; revisit with Finance if a contingency rate/SAC is configured later | T14 |
+| D7 | Who prepares quotations and who is Accounts? | Confirm roles | Add role `accounts` (Accounts user) for commercial approval of quotations; `reporting_manager` prepares/submits on web; `field_visitor` creates server-priced drafts and records acceptance; `inventory_user` verifies stock and releases; `system_admin` administers; `master_data_admin` stays master data only | T14 |
+| D8 | Centre Code format? | `AM-<state code>-<6 digits>` | `AM-<2-digit GST state code>-<6-digit per-state sequence>` (e.g. `AM-27-000123`); state from valid centre GSTIN first two digits, else `address.state` mapped by `state_code_for_name`, else `00` (state not recorded); generate only when blank; keep existing codes; backfill blanks; case-insensitive unique index after duplicate report | T8 |
 | D9 | Which PIN directory file, and who supplies it? | India Post data | Free text — no PIN directory; manual entry | T7 part B |
 
 **D9 recorded (2026-12-28):** PIN and Post Office are free-text inputs. Do not build a PIN directory, lookup endpoint or picker; T7 Part B is not required.
+
+**D1–D8 recommended answers recorded (2026-12-28):** options, analysis and task guidance are in `blocked-decisions-brief.md`; these answers unblock T8, T13 and T14. D6 (Finance) and D7 (product/security) are recommendations the owner may amend before go-live. T15 remains after T14.
 
 The company GSTIN and state code are set by a person in each environment. No agent task needs their real values.
 
@@ -579,7 +581,7 @@ The company GSTIN and state code are set by a person in each environment. No age
 - **Part B (D9 answered 2026-12-28: free text — not required):** do not add a PIN table, `GET /v1/pincodes/{pin}` endpoint or picker; PIN and Post Office remain free-text inputs. Never generate or sample PIN data yourself.
 - **Done when:** searching the UI code for “Post office name” finds no label, and tests cover old clients sending only `post_office_name`.
 
-### T8. Generate Centre Code (WEB-04). Blocked on D8
+### T8. Generate Centre Code (WEB-04). D8 answered 2026-12-28 (see `blocked-decisions-brief.md`)
 
 - **Do:** assign on approval when blank, from a counter row locked in the same transaction. Backfill blanks. Never change an existing code. Report existing duplicates before adding a unique index.
 - **Done when:** tests cover two approvals at once, an existing code being kept and backfill run twice.
@@ -607,12 +609,12 @@ The company GSTIN and state code are set by a person in each environment. No age
 - **Do not:** sort only the loaded page in the browser, or change the text of headings in the code to capitals.
 - **Done when:** each data column sorts both ways across two pages of results, cursors stay correct with equal and empty values, and headers are buttons with `aria-sort`.
 
-### T13. Service Master and picker (AND-03). Blocked on D1, D2
+### T13. Service Master and picker (AND-03). D1, D2 answered 2026-12-28 (see `blocked-decisions-brief.md`)
 
 - **Do:** service table, admin screen, search API, `service_id` on quotation lines, Android picker with no price inputs. The server sets rate and tax.
 - **Done when:** a field user cannot set a price through the API, proven by a test. A person enters the service data.
 
-### T14. Quotation lifecycle and web preparation (WEB-03). Blocked on D1, D3, D4, D6, D7
+### T14. Quotation lifecycle and web preparation (WEB-03). D1, D3, D4, D6, D7 answered 2026-12-28 (see `blocked-decisions-brief.md`)
 
 - **First session:** write a design note only, for a person to approve: state transitions, roles, the new `accounts` role, approval-rule behaviour, what happens to quotations already pending, and how a revision keeps its number given numbers are unique today.
 - **Then:** implement in small pull requests: backend transitions, then dashboard, then Android labels.
