@@ -75,6 +75,16 @@ class Address(TimestampMixin, Base):
 
 class Centre(TimestampMixin, Base):
     __tablename__ = "centres"
+    __table_args__ = (
+        # T8/WEB-04: case-insensitive uniqueness for supplied/generated codes.
+        Index(
+            "uq_centres_centre_code_lower",
+            text("lower(centre_code)"),
+            unique=True,
+            sqlite_where=text("centre_code IS NOT NULL"),
+            postgresql_where=text("centre_code IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     centre_name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
@@ -122,6 +132,19 @@ class Centre(TimestampMixin, Base):
     )
 
     address: Mapped[Address] = relationship("Address", lazy="joined")
+
+
+class CentreCodeCounter(Base):
+    """T8/WEB-04: per-state sequence for generated centre codes.
+
+    A row is locked (SELECT ... FOR UPDATE) and incremented inside the same
+    transaction as the centre approval, mirroring QuotationNumberCounter.
+    """
+
+    __tablename__ = "centre_code_counters"
+
+    state_code: Mapped[str] = mapped_column(String(2), primary_key=True)
+    last_sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class CentreContactVerification(TimestampMixin, Base):
