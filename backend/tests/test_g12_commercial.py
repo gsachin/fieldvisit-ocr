@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD
 from tests.step5_support import in_progress_ticket
+from tests.t14_lifecycle_support import issue_full_chain
 from tests.test_commercial_quotations import (
     MH_GSTIN,
     _configure_seller,
@@ -34,12 +35,10 @@ def test_register_q_searches_number_centre_ticket_and_po(
     )
     assert created.status_code == 201, created.text
     quote_id = created.json()["id"]
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "g12-search-issue"},
-    )
-    assert issued.status_code == 200, issued.text
-    quote_number = issued.json()["number"]
+    # T14: formal issuance allocates the number and PDF via the full chain.
+    issued = issue_full_chain(client, quote_id, key="g12-search")
+    assert issued["status"] == "issued"
+    quote_number = issued["number"]
     accepted = client.post(
         f"/v1/quotations/{quote_id}/accept",
         headers={**mobile_headers, "Idempotency-Key": "g12-search-accept"},
@@ -113,11 +112,8 @@ def _accepted_quote_with_valid_until(
     )
     assert created.status_code == 201, created.text
     quote_id = created.json()["id"]
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": f"{key}-issue"},
-    )
-    assert issued.status_code == 200, issued.text
+    issued = issue_full_chain(client, quote_id, key=key)
+    assert issued["status"] == "issued"
     accepted = client.post(
         f"/v1/quotations/{quote_id}/accept",
         headers={**mobile_headers, "Idempotency-Key": f"{key}-accept"},

@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "c9bb0c52e55030e3642832aebac04b58ff047f8e3220c5bbd70972b446148095",
+    "sha256": "52a9a9d4202afb23c0ae0a01cd08e743c2455eb6a948274717e60e4b170f9c06",
     "openapi": "3.1.0",
-    "operation_count": 178,
-    "path_count": 146,
+    "operation_count": 180,
+    "path_count": 148,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -499,6 +499,8 @@
         "GET /v1/quotations/{quotation_id}",
         "PATCH /v1/quotations/{quotation_id}",
         "POST /v1/quotations/{quotation_id}/issue",
+        "POST /v1/quotations/{quotation_id}/send-for-acceptance",
+        "POST /v1/quotations/{quotation_id}/verify-stock",
         "POST /v1/quotations/{quotation_id}/accept",
         "POST /v1/quotations/{quotation_id}/reject",
         "POST /v1/quotations/{quotation_id}/amend",

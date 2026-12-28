@@ -663,8 +663,16 @@ WEB_PREPARER_ROLES = {
 }
 
 
-def _guard_contingency(contingency_paise: int | None, actor_roles: set[str] | None) -> None:
-    if not contingency_paise:
+def _guard_contingency(
+    contingency_paise: int | None,
+    actor_roles: set[str] | None,
+    *,
+    explicit: bool = False,
+) -> None:
+    # On create an omitted/zero contingency is harmless for any caller; on
+    # update any explicit value (including zero) is guarded so a field user
+    # cannot clear a preparer's contingency either.
+    if not explicit and not contingency_paise:
         return
     if actor_roles is None or not (actor_roles & WEB_PREPARER_ROLES):
         raise forbidden(
@@ -757,9 +765,9 @@ def update_quotation(
     centre = db.get(Centre, quotation.centre_id)
     fields = payload.model_fields_set
     before = {"status": quotation.status, "total_paise": quotation.total_paise, "version": quotation.version}
-    if "contingency_paise" in fields:
-        _guard_contingency(payload.contingency_paise, actor_roles)
-        quotation.contingency_paise = payload.contingency_paise or 0
+    if "contingency_paise" in fields and payload.contingency_paise is not None:
+        _guard_contingency(payload.contingency_paise, actor_roles, explicit=True)
+        quotation.contingency_paise = payload.contingency_paise
     if "customer_gstin" in fields:
         quotation.customer_gstin = normalize_gstin(payload.customer_gstin) or (
             centre.gstin if centre else None
@@ -1812,16 +1820,15 @@ def verify_stock(
     quotation.stock_verification = snapshot
     if decision == "approve":
         quotation.status = "inventory_verified"
-        action = "quotation.stock_verified"
     else:
         quotation.status = "draft"
-        action = "quotation.stock_verification_returned"
     db.flush()
     audit.record(
         db,
         entity="quotation",
         entity_id=quotation.id,
-        action=action,
+        # §6: one outcome audit action carrying the decision and snapshot.
+        action="quotation.stock_verified",
         actor_user_id=actor.id,
         before=before,
         after={**snapshot, "status": quotation.status},

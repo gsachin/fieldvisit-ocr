@@ -7,6 +7,7 @@ from app.finance.amount_words import amount_in_words_paise
 from app.services import auth as auth_service
 from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD
 from tests.step5_support import in_progress_ticket
+from tests.t14_lifecycle_support import issue_full_chain
 from tests.test_commercial_quotations import (
     MH_GSTIN,
     _configure_seller,
@@ -48,12 +49,10 @@ def _issued_quote(client, headers, approved_centre, mobile_headers, *, key: str)
     )
     assert created.status_code == 201, created.text
     quote_id = created.json()["id"]
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": f"{key}-issue"},
-    )
-    assert issued.status_code == 200, issued.text
-    return ticket, material, quote_id, issued.json()
+    # T14: formal issuance (number + PDF) happens at send-for-acceptance
+    # after Accounts approval and inventory verification.
+    issued = issue_full_chain(client, quote_id, key=f"{key}-issue")
+    return ticket, material, quote_id, issued
 
 
 def test_amount_words_indian_system():
@@ -81,7 +80,7 @@ def test_issue_generates_pdf_and_download_streams(
         client, headers, approved_centre, mobile_headers, key="pdf-main"
     )
     assert issued["pdf_status"] == "ready"
-    assert issued["pdf_template_version"].startswith("quotation-v1")
+    assert issued["pdf_template_version"].startswith("quotation-v2")
 
     download = client.get(
         f"/v1/quotations/{quote_id}/pdf", headers=mobile_headers, follow_redirects=False
@@ -116,13 +115,11 @@ def test_pdf_failure_at_issue_leaves_pending_and_regenerate_recovers(
         raise RuntimeError("renderer down")
 
     monkeypatch.setattr("app.services.commercial.render_quotation_pdf", _boom)
-    issued = client.post(
-        f"/v1/quotations/{quote_id}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "pdf-fail-issue"},
-    )
-    assert issued.status_code == 200, issued.text
-    assert issued.json()["status"] == "issued"
-    assert issued.json()["pdf_status"] == "pending"
+    # T14: the PDF is generated at formal issuance (send-for-acceptance), so
+    # the renderer failure is exercised there; it never fails the issue itself.
+    issued = issue_full_chain(client, quote_id, key="pdf-fail")
+    assert issued["status"] == "issued"
+    assert issued["pdf_status"] == "pending"
 
     download = client.get(f"/v1/quotations/{quote_id}/pdf", headers=mobile_headers)
     assert download.status_code == 409, download.text
@@ -215,11 +212,8 @@ def test_register_filters_scope_and_pagination(
         client, mobile_headers, ticket_b["id"], _lines(material_b["id"]), "reg-b-q"
     )
     quote_b = created_b.json()["id"]
-    issued_b = client.post(
-        f"/v1/quotations/{quote_b}/issue",
-        headers={**mobile_headers, "Idempotency-Key": "reg-b-issue"},
-    )
-    assert issued_b.status_code == 200, issued_b.text
+    issued_b = issue_full_chain(client, quote_b, key="reg-b")
+    assert issued_b["status"] == "issued"
 
     register = client.get("/v1/commercial/register?status=issued", headers=mobile_headers)
     assert register.status_code == 200, register.text

@@ -12,6 +12,7 @@ from datetime import timedelta
 from app.db.models import ApprovalDelegation
 from app.services.commercial import _now
 from tests.conftest import ADMIN_PHONE
+from tests.t14_lifecycle_support import accounts_headers, accounts_user_id
 from tests.test_commercial_quotations import (
     MH_GSTIN,
     _accepted_quote_with_po,
@@ -67,9 +68,10 @@ def test_inbox_sequence_ready_role_and_creator_filters(
     _, manager_headers = _user_headers(
         client, register_user, MANAGER_PHONE, "Mgr", "inbox-mgr", ["reporting_manager"]
     )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="inbox-rule-1")
+    # T14/Q2 + §5: quotation-scope rules target the accounts role only.
+    _make_rule(client, headers, role="accounts", sequence=1, key="inbox-rule-1")
     _make_rule(
-        client, headers, role="master_data_admin", sequence=2, key="inbox-rule-2",
+        client, headers, role="accounts", sequence=2, key="inbox-rule-2",
         threshold_type="total_paise_gte", threshold_value=1,
     )
     _, _, quote_id = _draft_quote(
@@ -78,22 +80,25 @@ def test_inbox_sequence_ready_role_and_creator_filters(
     issued = _issue(client, quote_id, mobile_headers, "inbox-issue")
     assert issued.json()["status"] == "pending_approval"
     seq1, seq2 = _chain_items(client, quote_id, mobile_headers)
+    acc_headers = accounts_headers(client)
 
-    # Manager (seq1 role, not creator): only the sequence-ready step.
-    manager_inbox = _inbox(client, manager_headers)
-    assert [item["id"] for item in manager_inbox["items"]] == [seq1["id"]]
-    item = manager_inbox["items"][0]
+    # Accounts (seq1 role, not creator): only the sequence-ready step.
+    accounts_inbox = _inbox(client, acc_headers)
+    assert [item["id"] for item in accounts_inbox["items"]] == [seq1["id"]]
+    item = accounts_inbox["items"][0]
     assert item["entity_type"] == "quotation"
     assert item["entity_id"] == quote_id
     assert item["entity_status"] == "pending_approval"
     assert item["sequence_no"] == 1
-    assert item["approver_role"] == "reporting_manager"
+    assert item["approver_role"] == "accounts"
     assert item["delegated_by"] is None
     assert item["quotation_total_paise"] == 28320
     assert item["ticket_code"]
     assert item["centre_name"]
 
-    # Admin holds seq2's role but the step is not sequence-ready yet.
+    # T14/D7: a reporting manager is no longer a quotation approver.
+    assert _inbox(client, manager_headers)["items"] == []
+    # Admin/system_admin does not inherit commercial approval.
     assert _inbox(client, _admin_headers(headers))["items"] == []
     # The engineer/creator sees nothing.
     assert _inbox(client, mobile_headers)["items"] == []
@@ -107,15 +112,17 @@ def test_inbox_sequence_ready_role_and_creator_filters(
     # With the admin actor header the inbox is role-scoped like a user JWT.
     assert _inbox(client, headers)["items"] == []
 
-    _decide(client, seq1["id"], manager_headers, "inbox-decide-1")
-    assert _inbox(client, manager_headers)["items"] == []
-    admin_inbox = _inbox(client, _admin_headers(headers))
-    assert [entry["id"] for entry in admin_inbox["items"]] == [seq2["id"]]
+    _decide(client, seq1["id"], acc_headers, "inbox-decide-1")
+    seq2_inbox = _inbox(client, acc_headers)
+    assert [entry["id"] for entry in seq2_inbox["items"]] == [seq2["id"]]
+    assert _inbox(client, _admin_headers(headers))["items"] == []
 
-    _decide(client, seq2["id"], _admin_headers(headers), "inbox-decide-2")
+    _decide(client, seq2["id"], acc_headers, "inbox-decide-2")
     final = client.get(f"/v1/quotations/{quote_id}", headers=mobile_headers)
-    assert final.json()["status"] == "issued"
+    # T14/§3 row 2: the final approval lands in commercial_approved, not issued.
+    assert final.json()["status"] == "commercial_approved"
     assert _inbox(client, headers)["items"] == []
+    assert _inbox(client, acc_headers)["items"] == []
 
 
 def test_inbox_delegation_and_pagination(
@@ -123,25 +130,25 @@ def test_inbox_delegation_and_pagination(
 ):
     _configure_seller(client)
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
-    manager, manager_headers = _user_headers(
-        client, register_user, MANAGER_PHONE, "Mgr", "inbox-del-mgr", ["reporting_manager"]
-    )
+    # T14/Q2: quotation approval (and its delegation) targets accounts only.
+    acc_headers = accounts_headers(client)
+    delegator_id = accounts_user_id(client)
     delegate, delegate_headers = _user_headers(
         client, register_user, DELEGATE_PHONE, "Del", "inbox-del-user", []
     )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="inbox-del-rule")
+    _make_rule(client, headers, role="accounts", sequence=1, key="inbox-del-rule")
 
     factory = client.app.state.session_factory
     moment = _now()
     with factory() as db:
         db.add(
             ApprovalDelegation(
-                delegator_user_id=uuid.UUID(manager["id"]),
+                delegator_user_id=uuid.UUID(delegator_id),
                 delegate_user_id=uuid.UUID(delegate["id"]),
-                approver_role="reporting_manager",
+                approver_role="accounts",
                 starts_at=moment - timedelta(days=1),
                 ends_at=moment + timedelta(days=1),
-                created_by=uuid.UUID(manager["id"]),
+                created_by=uuid.UUID(delegator_id),
             )
         )
         db.commit()
@@ -158,7 +165,7 @@ def test_inbox_delegation_and_pagination(
     # The delegate holds no role but sees both steps via delegation.
     first_page = _inbox(client, delegate_headers, limit=1)
     assert len(first_page["items"]) == 1
-    assert first_page["items"][0]["delegated_by"] == "Mgr"
+    assert first_page["items"][0]["delegated_by"] == "Accounts User"
     assert first_page["next_cursor"]
 
     second_page = _inbox(client, delegate_headers, limit=1, cursor=first_page["next_cursor"])
@@ -168,9 +175,9 @@ def test_inbox_delegation_and_pagination(
     assert seen == set(quote_ids)
 
     # The delegator (role holder, not creator) sees the same steps directly.
-    manager_inbox = _inbox(client, manager_headers)
-    assert {item["entity_id"] for item in manager_inbox["items"]} == set(quote_ids)
-    assert all(item["delegated_by"] is None for item in manager_inbox["items"])
+    delegator_inbox = _inbox(client, acc_headers)
+    assert {item["entity_id"] for item in delegator_inbox["items"]} == set(quote_ids)
+    assert all(item["delegated_by"] is None for item in delegator_inbox["items"])
 
 
 def test_inbox_excludes_own_documents_even_with_role(
@@ -178,23 +185,25 @@ def test_inbox_excludes_own_documents_even_with_role(
 ):
     _configure_seller(client)
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
-    _, manager_headers = _user_headers(
+    # T14/Q2: the accounts approver also holds field_visitor and creates the
+    # quotation, so the creator exclusion applies to the actual approver role.
+    _, creator_headers = _user_headers(
         client, register_user, MANAGER_PHONE, "Mgr", "inbox-own-mgr",
-        ["reporting_manager", "field_visitor"],
+        ["accounts", "field_visitor"],
     )
-    # The engineer's own role is the approver role for this chain.
-    _make_rule(client, headers, role="field_visitor", sequence=1, key="inbox-own-rule")
+    _make_rule(client, headers, role="accounts", sequence=1, key="inbox-own-rule")
     _, _, quote_id = _draft_quote(
-        client, headers, approved_centre, mobile_headers, key="inbox-own"
+        client, headers, approved_centre, creator_headers, key="inbox-own"
     )
     issued = _issue(client, quote_id, mobile_headers, "inbox-own-issue")
     assert issued.json()["status"] == "pending_approval"
 
-    # Creator exclusion: the engineer matches the role but created the quote.
-    assert _inbox(client, mobile_headers)["items"] == []
-    # Another field_visitor-role user (not the creator) sees the step.
-    manager_inbox = _inbox(client, manager_headers)
-    assert [item["entity_id"] for item in manager_inbox["items"]] == [quote_id]
+    # Creator exclusion: the engineer/creator matches the role but cannot see
+    # their own quotation step.
+    assert _inbox(client, creator_headers)["items"] == []
+    # Another accounts user (not the creator) sees the step.
+    accounts_inbox = _inbox(client, accounts_headers(client))
+    assert [item["entity_id"] for item in accounts_inbox["items"]] == [quote_id]
 
 
 def test_inbox_includes_purchase_order_steps(

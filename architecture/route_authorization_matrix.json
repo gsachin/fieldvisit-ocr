@@ -119,10 +119,9 @@
       "audience": "user",
       "auth": "require_roles",
       "roles": [
-        "master_data_admin",
         "system_admin"
       ],
-      "scope": "Approval-rule administration."
+      "scope": "T14/Q5 (D7): approval-rule administration requires system_admin; quotation-scope rules must target the accounts role (T14/Q2)."
     },
     {
       "method": "PATCH",
@@ -130,10 +129,9 @@
       "audience": "user",
       "auth": "require_roles",
       "roles": [
-        "master_data_admin",
         "system_admin"
       ],
-      "scope": "Approval-rule administration."
+      "scope": "T14/Q5 (D7): approval-rule administration requires system_admin; quotation-scope rules must target the accounts role (T14/Q2)."
     },
     {
       "method": "GET",
@@ -345,9 +343,10 @@
       "roles": [
         "reporting_manager",
         "master_data_admin",
-        "system_admin"
+        "system_admin",
+        "accounts"
       ],
-      "scope": "Finance handoff data across tickets (GSTIN/amounts); private, no-store, nosniff."
+      "scope": "Finance handoff data across tickets (GSTIN/amounts); private, no-store, nosniff. T14: readable by reporting_manager, master_data_admin, system_admin and accounts."
     },
     {
       "method": "GET",
@@ -357,9 +356,10 @@
       "roles": [
         "reporting_manager",
         "master_data_admin",
-        "system_admin"
+        "system_admin",
+        "accounts"
       ],
-      "scope": "Commercial outbox visibility."
+      "scope": "Commercial outbox visibility. T14: readable by reporting_manager, master_data_admin, system_admin and accounts."
     },
     {
       "method": "GET",
@@ -1135,7 +1135,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "ticket update scope (owner visitor or assigned manager/system_admin)"
+      "scope": "ticket update scope (owner visitor or assigned manager/system_admin); T14/D1+D6: field users create drafts; non-zero contingency_paise is refused for non-web-preparers."
     },
     {
       "method": "GET",
@@ -1151,7 +1151,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "ticket update scope"
+      "scope": "ticket update scope; draft only; T14/D1+D6: contingency_paise can only be set/cleared by web preparers (reporting_manager or system_admin)."
     },
     {
       "method": "POST",
@@ -1159,7 +1159,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "ticket update scope"
+      "scope": "ticket update scope; issued -> accepted only; T14/D4: whole-quotation single decision (first decision wins, partial acceptance not allowed)."
     },
     {
       "method": "POST",
@@ -1167,7 +1167,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "ticket update scope"
+      "scope": "ticket update scope; issued/expired source -> new draft revision; T14/§10: revision keeps the parent number with version+1 and inherits contingency_paise."
     },
     {
       "method": "GET",
@@ -1197,9 +1197,35 @@
       "method": "POST",
       "path": "/v1/quotations/{quotation_id}/issue",
       "audience": "user",
-      "auth": "require_actor",
-      "roles": [],
-      "scope": "ticket update scope"
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "system_admin"
+      ],
+      "scope": "T14/Q3: submit-for-approval only (draft -> pending_approval, never auto-issues; no matching rule -> 422 APPROVAL_NOT_CONFIGURED); ticket update scope; requires reporting_manager or system_admin."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations/{quotation_id}/verify-stock",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "inventory_user",
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "T14/D3 + §6 point-in-time stock verification (commercial_approved -> inventory_verified on approve, or -> draft on return with a mandatory reason); records per-line requested/available/shortage snapshot; no reservation, hold or inventory ledger write; role-gated (require_inventory), no ticket scope; idempotent."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/quotations/{quotation_id}/send-for-acceptance",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "reporting_manager",
+        "system_admin"
+      ],
+      "scope": "T14/§3 row 6 formal issuance (inventory_verified -> issued); ticket update scope; requires reporting_manager or system_admin; allocates the number for a first revision (revisions inherit), stamps issued_at, emits quotation.issued outbox, generates PDF; idempotent."
     },
     {
       "method": "GET",
@@ -1223,7 +1249,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "ticket update scope"
+      "scope": "ticket update scope; issued -> rejected only; T14/Q7: rejection reason is mandatory server-side."
     },
     {
       "method": "POST",
@@ -1239,10 +1265,10 @@
       "audience": "user",
       "auth": "require_roles",
       "roles": [
-        "reporting_manager",
+        "inventory_user",
         "system_admin"
       ],
-      "scope": "Ticket-approval roles."
+      "scope": "T14/Q6 (D7 \"inventory_user releases\"): parts release gate inventory_user or system_admin; accepted quotation plus approved purchase order or recorded exception; net quoted quantity and on-hand checks."
     },
     {
       "method": "POST",
@@ -1250,10 +1276,10 @@
       "audience": "user",
       "auth": "require_roles",
       "roles": [
-        "reporting_manager",
+        "inventory_user",
         "system_admin"
       ],
-      "scope": "Ticket-approval roles."
+      "scope": "T14/Q6: release reversal gate inventory_user or system_admin; reverses an approved release and restores the released quantity."
     },
     {
       "method": "GET",

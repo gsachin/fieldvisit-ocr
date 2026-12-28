@@ -107,11 +107,13 @@ def accounts_headers(client) -> dict[str, str]:
     return {"Authorization": f"Bearer {login.json()['access_token']}"}
 
 
-def submit_for_approval(client, quote_id: str, key: str) -> dict[str, Any]:
+def submit_for_approval(
+    client, quote_id: str, key: str, *, headers: dict[str, str] | None = None
+) -> dict[str, Any]:
     """POST …/issue — submit-for-approval only (never issues; T14/Q3)."""
     response = client.post(
         f"/v1/quotations/{quote_id}/issue",
-        headers={**preparer_headers(), "Idempotency-Key": key},
+        headers={**(headers or preparer_headers()), "Idempotency-Key": key},
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -144,6 +146,7 @@ def verify_stock(
     *,
     decision: str = "approve",
     reason: str | None = None,
+    headers: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {"decision": decision}
     if reason is not None:
@@ -151,17 +154,19 @@ def verify_stock(
     response = client.post(
         f"/v1/quotations/{quote_id}/verify-stock",
         json=payload,
-        headers={**preparer_headers(), "Idempotency-Key": key},
+        headers={**(headers or preparer_headers()), "Idempotency-Key": key},
     )
     assert response.status_code == 200, response.text
     return response.json()
 
 
-def send_for_acceptance(client, quote_id: str, key: str) -> dict[str, Any]:
+def send_for_acceptance(
+    client, quote_id: str, key: str, *, headers: dict[str, str] | None = None
+) -> dict[str, Any]:
     """Formal issuance: number, issued_at, outbox event and PDF."""
     response = client.post(
         f"/v1/quotations/{quote_id}/send-for-acceptance",
-        headers={**preparer_headers(), "Idempotency-Key": key},
+        headers={**(headers or preparer_headers()), "Idempotency-Key": key},
     )
     assert response.status_code == 200, response.text
     return response.json()

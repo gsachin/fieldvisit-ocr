@@ -665,14 +665,13 @@ def test_reissue_cancels_leftover_pending_rows_from_previous_batch(
 ):
     _configure_seller(client)
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
-    _, manager_headers = _user_headers(
-        client, register_user, MANAGER_PHONE, "Mgr", "slice-c-stale-mgr", ["reporting_manager"]
-    )
-    _make_rule(client, headers, role="reporting_manager", sequence=1, key="stale-rule-1")
+    # T14/Q2: quotation rules and their decisions target accounts only.
+    acc_headers = accounts_headers(client)
+    _make_rule(client, headers, role="accounts", sequence=1, key="stale-rule-1")
     _make_rule(
         client,
         headers,
-        role="master_data_admin",
+        role="accounts",
         sequence=2,
         key="stale-rule-2",
         threshold_type="total_paise_gte",
@@ -687,7 +686,7 @@ def test_reissue_cancels_leftover_pending_rows_from_previous_batch(
     rejected = client.post(
         f"/v1/approval-decisions/{first_id}/decision",
         json={"decision": "rejected", "reason": "Not acceptable."},
-        headers={**manager_headers, "Idempotency-Key": "stale-reject"},
+        headers={**acc_headers, "Idempotency-Key": "stale-reject"},
     )
     assert rejected.status_code == 200, rejected.text
 
@@ -710,14 +709,14 @@ def test_reissue_cancels_leftover_pending_rows_from_previous_batch(
         assert stale is not None
         assert stale.status == "cancelled"
         assert "superseded" in (stale.reason or "")
-    inbox_admin = client.get(
-        "/v1/commercial/approval-inbox", headers=_admin_headers(headers)
+    inbox_accounts = client.get(
+        "/v1/commercial/approval-inbox", headers=acc_headers
     )
-    assert all(item["id"] != second_id for item in inbox_admin.json()["items"])
+    assert all(item["id"] != second_id for item in inbox_accounts.json()["items"])
     orphan = client.post(
         f"/v1/approval-decisions/{second_id}/decision",
         json={"decision": "approved"},
-        headers={**_admin_headers(headers), "Idempotency-Key": "stale-orphan"},
+        headers={**acc_headers, "Idempotency-Key": "stale-orphan"},
     )
     assert orphan.status_code == 409, orphan.text
     assert orphan.json()["code"] == "APPROVAL_ALREADY_DECIDED"

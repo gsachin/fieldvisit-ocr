@@ -56,6 +56,21 @@ approval_rules = sa.table(
 )
 
 
+def _assert_unique_numbers(conn) -> None:
+    """Abort loudly on duplicate numbers instead of silently rewriting data."""
+    duplicates = conn.execute(
+        sa.text(
+            "SELECT number FROM quotations WHERE number IS NOT NULL "
+            "GROUP BY number HAVING COUNT(*) > 1"
+        )
+    ).fetchall()
+    if duplicates:
+        raise RuntimeError(
+            "Duplicate quotation numbers found; fix them before upgrading: "
+            + ", ".join(str(row[0]) for row in duplicates)
+        )
+
+
 def upgrade() -> None:
     op.add_column(
         "quotations",
@@ -70,20 +85,10 @@ def upgrade() -> None:
         ),
     )
 
-    # Abort loudly on duplicate numbers instead of silently rewriting data.
-    # Today's unique constraint on `number` guarantees this passes.
+    # Today's unique constraint on `number` guarantees the check passes; if
+    # the data was tampered with the upgrade stops instead of rewriting rows.
     conn = op.get_bind()
-    duplicates = conn.execute(
-        sa.text(
-            "SELECT number FROM quotations WHERE number IS NOT NULL "
-            "GROUP BY number HAVING COUNT(*) > 1"
-        )
-    ).fetchall()
-    if duplicates:
-        raise RuntimeError(
-            "Duplicate quotation numbers found; fix them before upgrading: "
-            + ", ".join(str(row[0]) for row in duplicates)
-        )
+    _assert_unique_numbers(conn)
 
     with op.batch_alter_table("quotations", schema=None) as batch_op:
         batch_op.drop_constraint("uq_quotations_number", type_="unique")
@@ -136,14 +141,5 @@ def downgrade() -> None:
     # Approval rules are deliberately left alone: the rewrite (Q2) and the
     # seeded default (Q1=A) are configuration changes that are safe to keep,
     # and deleting by attribute could remove a pre-existing user rule that
-    # happens to match the seed's shape. Revert rule targets manually if a
-    # pre-T14 rule set must be restored.
-    op.execute(
-        approval_rules.delete().where(
-            approval_rules.c.scope == "quotation",
-            approval_rules.c.approver_role == "accounts",
-            approval_rules.c.threshold_type.is_(None),
-            approval_rules.c.sequence == 1,
-            approval_rules.c.priority == 100,
-        )
-    )
+    # happens to match the seed's shape (or was rewritten to accounts).
+    # Revert rule targets manually if a pre-T14 rule set must be restored.
