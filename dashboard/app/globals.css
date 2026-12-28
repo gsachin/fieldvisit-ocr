@@ -762,9 +762,14 @@ textarea {
   background: var(--surface-soft);
 }
 
-/* Centre directory (MDA-255): a semantic table on wide screens that becomes
-   stacked, labelled cards below 760px so the page never needs inner
-   horizontal scrolling. */
+/* Centre directory (MDA-255 / T11 WEB-08): a semantic table that becomes
+   stacked, labelled cards when its own container is under 600px, so browser
+   zoom or a narrow pane does not stack a table that still has room. */
+.centres-table-wrap {
+  container-type: inline-size;
+  container-name: centres-table;
+}
+
 .centres-table {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -819,7 +824,7 @@ textarea {
   white-space: nowrap;
 }
 
-@media (max-width: 760px) {
+@container centres-table (max-width: 599.98px) {
   .centres-table {
     overflow-x: visible;
     border: 0;

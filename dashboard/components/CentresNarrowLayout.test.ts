@@ -3,8 +3,9 @@
  * MDA-255 / IU-113: centre directory narrow layout.
  *
  * The centre list is a semantic table with real column headers (no
- * aria-hidden headings), data-label cells for the <=760px stacked card
- * layout, and CSS that removes the fixed 760px inner-scroll grid. The
+ * aria-hidden headings), data-label cells for the <600px container stacked
+ * card layout (T11/WEB-08: based on the table container width, not the
+ * window), and CSS that removes the fixed 760px inner-scroll grid. The
  * <=860px shell turns the sidebar into a compact wrapping top bar.
  */
 
@@ -130,6 +131,11 @@ describe("MDA-255 centre directory semantic table", () => {
 
     const table = container.querySelector("table.centres-table-table");
     expect(table).not.toBeNull();
+    expect(
+      container.querySelector(
+        ".centres-table-wrap > .centres-table > table.centres-table-table",
+      ),
+    ).not.toBeNull();
     expect(table?.querySelector("caption")?.textContent).toBe("Centre directory");
 
     const headers = Array.from(table?.querySelectorAll("thead th") ?? []);
@@ -173,7 +179,7 @@ describe("MDA-255 centre directory semantic table", () => {
     }
   });
 
-  it("has compact wrapping shell and stacked card CSS at narrow widths", () => {
+  it("has compact wrapping shell and table-container stacked card CSS under 600px", () => {
     const shell860 = mediaBlock(860);
     expect(shell860).toContain(".sidebar");
     expect(shell860).toMatch(/flex-direction:\s*row;/);
@@ -181,6 +187,11 @@ describe("MDA-255 centre directory semantic table", () => {
     expect(shell860).toMatch(/height:\s*auto;/);
     expect(shell860).not.toMatch(/height:\s*100dvh/);
 
+    const compactCss = css.replace(/\s+/g, " ");
+    expect(compactCss).toContain(
+      ".centres-table-wrap { container-type: inline-size; container-name: centres-table; }",
+    );
+    // Window media queries must no longer drive the centre table layout.
     const narrow760 = Array.from(css.matchAll(/@media \(max-width: 760px\)/g)).map(
       (match) => {
         const start = match.index ?? 0;
@@ -198,16 +209,33 @@ describe("MDA-255 centre directory semantic table", () => {
         return "";
       },
     );
-    const centres760 = narrow760.find((block) =>
-      block.includes(".centres-table-table"),
-    );
-    expect(centres760).toBeDefined();
-    const compact760 = (centres760 ?? "").replace(/\s+/g, " ");
-    expect(compact760).toContain(".centres-table { overflow-x: visible;");
-    expect(compact760).toContain(
+    expect(
+      narrow760.some((block) => block.includes(".centres-table-table")),
+    ).toBe(false);
+    const marker = "@container centres-table (max-width: 599.98px)";
+    const start = css.indexOf(marker);
+    expect(start).toBeGreaterThanOrEqual(0);
+    let depth = 0;
+    let opened = false;
+    let end = css.length;
+    for (let index = start; index < css.length; index += 1) {
+      if (css[index] === "{") {
+        depth += 1;
+        opened = true;
+      } else if (css[index] === "}") {
+        depth -= 1;
+        if (opened && depth === 0) {
+          end = index + 1;
+          break;
+        }
+      }
+    }
+    const containerBlock = css.slice(start, end).replace(/\s+/g, " ");
+    expect(containerBlock).toContain(".centres-table { overflow-x: visible;");
+    expect(containerBlock).toContain(
       ".centres-table-table td::before { content: attr(data-label);",
     );
-    expect(centres760).not.toMatch(/min-width:\s*760px/);
+    expect(containerBlock).not.toMatch(/min-width:\s*760px/);
 
     const narrow560 = mediaBlock(560).replace(/\s+/g, " ");
     expect(narrow560).toContain(".page-head { flex-direction: column;");
