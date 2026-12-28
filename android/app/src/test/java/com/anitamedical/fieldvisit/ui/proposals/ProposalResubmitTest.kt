@@ -268,6 +268,36 @@ class ProposalResubmitTest {
     }
 
     @Test
+    fun legacyPostOfficeNameOnlyResubmitWritesPostOffice() {
+        val proposal = json.decodeFromString<ProposalOut>(
+            """
+            {
+              "id": "req-update-legacy",
+              "centre_id": "centre-1",
+              "kind": "update",
+              "status": "returned",
+              "proposed_values": {
+                "changes": {"working_hours": "8-20"},
+                "address": {"post_office_name": "Legacy Only PO"}
+              },
+              "requester_user_id": "user-1",
+              "created_at": "2026-12-03T01:46:35Z"
+            }
+            """.trimIndent(),
+        )
+        val form = UpdateResubmitForm.from(proposal)
+        assertEquals("Legacy Only PO", form.postOffice)
+        val encoded = json.parseToJsonElement(
+            json.encodeToString(
+                form.toRequest("test-phone", proposal.id),
+            ),
+        ).jsonObject
+        val address = encoded["address"]?.jsonObject!!
+        assertEquals("\"Legacy Only PO\"", address["post_office"].toString())
+        assertEquals("\"Legacy Only PO\"", address["post_office_name"].toString())
+    }
+
+    @Test
     fun onlyUnreplacedReturnedRequestsOfferEditAndResubmit() {
         val returned = json.decodeFromString<ProposalOut>(createReturnedPayload)
         assertEquals("Needs changes", proposalCardStatusLabel(returned))

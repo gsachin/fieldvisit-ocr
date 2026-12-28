@@ -269,7 +269,8 @@ describe("G09 centre detail page", () => {
     expect(container.textContent).toContain("GSTIN-NOT-SET");
     expect(container.textContent).toContain("PAN");
     expect(container.textContent).toContain("ABCDE****F");
-    expect(container.textContent).toContain("Post office name");
+    expect(container.textContent).toContain("Post Office");
+    expect(container.textContent).not.toContain("Post office name");
     expect(container.textContent).toContain("Last approved");
     expect(container.textContent).toContain("Approved rename.");
     const auditLink = Array.from(container.querySelectorAll("a")).find(

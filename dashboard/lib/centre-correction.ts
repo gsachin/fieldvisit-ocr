@@ -24,8 +24,7 @@ export const CORRECTION_ADDRESS_FIELDS = [
   { key: "district", label: "District", required: true },
   { key: "state", label: "State", required: false },
   { key: "pin", label: "PIN", required: true },
-  { key: "post_office", label: "Post office", required: false },
-  { key: "post_office_name", label: "Post office name", required: false },
+  { key: "post_office", label: "Post Office", required: false },
 ] as const;
 
 export type CorrectionFieldKey =
@@ -64,8 +63,8 @@ export function centreToCorrectionValues(centre: Centre): CorrectionValues {
     district: centre.address.district ?? "",
     state: centre.address.state ?? "",
     pin: centre.address.pin ?? "",
-    post_office: centre.address.post_office ?? "",
-    post_office_name: centre.address.post_office_name ?? "",
+    post_office:
+      centre.address.post_office || centre.address.post_office_name || "",
   };
 }
 
@@ -116,7 +115,11 @@ export function buildCentreCorrectionDiff(
   }
   for (const field of CORRECTION_ADDRESS_FIELDS) {
     const raw = (values[field.key] ?? "").trim();
-    const current = (centre.address[field.key] ?? "").trim();
+    const currentValue =
+      field.key === "post_office"
+        ? centre.address.post_office || centre.address.post_office_name || ""
+        : centre.address[field.key] ?? "";
+    const current = currentValue.trim();
     if (raw !== current) {
       address[field.key] = raw || null;
     }

@@ -37,6 +37,7 @@ from app.finance.gst import (
     normalize_gstin,
     normalize_pan,
 )
+from app import address_fields
 from app.services import audit, identity, matching, notifications
 
 ALLOWED_UPDATE_FIELDS = {
@@ -192,6 +193,17 @@ def _mask_tax_ids(values: Any) -> Any:
     return values
 
 
+def _normalize_request_values(values: Any) -> Any:
+    """T7/WEB-01: read fallback for stored request address values."""
+    if not isinstance(values, dict):
+        return values
+    normalized = dict(values)
+    address = normalized.get("address")
+    if isinstance(address, dict):
+        normalized["address"] = address_fields.normalize_address_values(address)
+    return normalized
+
+
 def _validate_tax_ids(centre_data: dict[str, Any]) -> None:
     errors: list[dict[str, str]] = []
     gstin = centre_data.get("gstin")
@@ -229,7 +241,9 @@ def _address_values(address: Address) -> dict[str, Any]:
         "district": address.district,
         "state": address.state,
         "pin": address.pin,
-        "post_office": address.post_office,
+        "post_office": address_fields.post_office_value(
+            address.post_office, address.post_office_name
+        ),
         "post_office_name": address.post_office_name,
         "latitude": float(address.latitude) if address.latitude is not None else None,
         "longitude": float(address.longitude) if address.longitude is not None else None,
@@ -261,7 +275,9 @@ def serialize_centre(centre: Centre) -> dict[str, Any]:
             "district": address.district,
             "state": address.state,
             "pin": address.pin,
-            "post_office": address.post_office,
+            "post_office": address_fields.post_office_value(
+                address.post_office, address.post_office_name
+            ),
             "post_office_name": address.post_office_name,
             "latitude": float(address.latitude) if address.latitude is not None else None,
             "longitude": float(address.longitude) if address.longitude is not None else None,
@@ -361,8 +377,12 @@ def serialize_request(
         "centre_id": request.centre_id,
         "kind": request.kind.value,
         "status": request.status.value,
-        "previous_values": _mask_tax_ids(request.previous_values),
-        "proposed_values": _mask_tax_ids(request.proposed_values),
+        "previous_values": _normalize_request_values(
+            _mask_tax_ids(request.previous_values)
+        ),
+        "proposed_values": _normalize_request_values(
+            _mask_tax_ids(request.proposed_values)
+        ),
         "reason": request.reason,
         "requester_user_id": request.requester_user_id,
         "requester_name": requester.name if requester is not None else None,
@@ -911,7 +931,9 @@ def create_proposal(
     proposed_centre["pan"] = normalize_pan(proposed_centre.get("pan"))
     proposed: dict[str, Any] = {
         "centre": proposed_centre,
-        "address": payload.address.model_dump(mode="json"),
+        "address": address_fields.normalize_address_values(
+            payload.address.model_dump(mode="json")
+        ),
     }
     if payload.location is not None:
         proposed["location"] = payload.location.model_dump(mode="json")
@@ -1160,7 +1182,9 @@ def create_update_request(
     # omitted address fields keep their current values instead of being
     # merged/applied as nulls (cleanup ex-#4).
     address_changes = (
-        payload.address.model_dump(mode="json", exclude_unset=True)
+        address_fields.normalize_address_values(
+            payload.address.model_dump(mode="json", exclude_unset=True)
+        )
         if payload.address is not None
         else {}
     )
@@ -1685,7 +1709,9 @@ def decide(
                 raise _mandatory_error(missing)
             centre_data = proposed.get("centre") or {}
             _validate_tax_ids(centre_data)
-            address_data = proposed.get("address") or {}
+            address_data = address_fields.normalize_address_values(
+                proposed.get("address") or {}
+            )
             location = proposed.get("location") or {}
             centre_code = _normalized_centre_code(centre_data.get("centre_code"))
             _assert_centre_code_available(db, centre_code)
@@ -1825,6 +1851,7 @@ def decide(
             _apply_update(centre, changes, db=db, actor=reviewer)
             address_data = request.proposed_values.get("address")
             if isinstance(address_data, dict) and address_data:
+                address_data = address_fields.normalize_address_values(address_data)
                 for field in (
                     "line1",
                     "line2",

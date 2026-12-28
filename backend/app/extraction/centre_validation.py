@@ -209,6 +209,8 @@ def normalize_centre(
         elif value and not _grounded(value, ocr_text, threshold=0.6):
             notes.warn(f"{field.replace('_', ' ').title()} was not clearly printed; please confirm it.")
         address[field] = value
+    if not address.get("post_office") and address.get("post_office_name"):
+        address["post_office"] = address["post_office_name"]
 
     visit_date = _clean(raw.get("visit_date"))
 

@@ -261,8 +261,8 @@ class ProposalDetailContentTest {
         assertEquals("Pune", address["District"])
         assertEquals("Maharashtra", address["State"])
         assertEquals("411001", address["PIN"])
-        assertEquals("Pune City", address["Post office"])
-        assertEquals("Pune City PO", address["Post office name"])
+        assertEquals("Pune City", address["Post Office"])
+        assertFalse(address.containsKey("Post office name"))
         assertEquals("18.51", address["Latitude"])
         assertEquals("73.81", address["Longitude"])
 
@@ -325,6 +325,31 @@ class ProposalDetailContentTest {
     }
 
     @Test
+    fun addressWithoutPostOfficeFallsBackToLegacyPostOfficeName() {
+        val proposal = json.decodeFromString<ProposalOut>(
+            """
+            {
+              "id": "req-legacy-1",
+              "kind": "create",
+              "status": "returned",
+              "proposed_values": {
+                "centre": {"centre_name": "Legacy Clinic"},
+                "address": {
+                  "line1": "1 Legacy Road",
+                  "district": "Pune",
+                  "pin": "411001",
+                  "post_office_name": "Legacy Only PO"
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+        val address = proposalDetailSections(proposal).fields("Address")
+        assertEquals("Legacy Only PO", address["Post Office"])
+        assertFalse(address.containsKey("Post office name"))
+    }
+
+    @Test
     fun updateRequestDetailShowsChangesAndPreviousValues() {
         val proposal = json.decodeFromString<ProposalOut>(updateApprovedPayload)
         val sections = proposalDetailSections(proposal)
@@ -384,8 +409,8 @@ class ProposalDetailContentTest {
         assertEquals("Old District", previousAddress["District"])
         assertEquals("Old State", previousAddress["State"])
         assertEquals("400001", previousAddress["PIN"])
-        assertEquals("Old PO", previousAddress["Post office"])
-        assertEquals("Old PO Name", previousAddress["Post office name"])
+        assertEquals("Old PO", previousAddress["Post Office"])
+        assertFalse(previousAddress.containsKey("Post office name"))
         assertEquals("1.1", previousAddress["Latitude"])
         assertEquals("2.1", previousAddress["Longitude"])
 

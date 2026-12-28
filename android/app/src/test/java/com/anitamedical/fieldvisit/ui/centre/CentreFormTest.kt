@@ -1,5 +1,7 @@
 package com.anitamedical.fieldvisit.ui.centre
 
+import com.anitamedical.fieldvisit.data.CentreAddress
+import com.anitamedical.fieldvisit.data.CentreExtraction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,6 +58,31 @@ class CentreFormTest {
         assertEquals(listOf("CT scan"), proposal.centre.services)
         assertEquals("12 MG Road", proposal.address.line1)
         assertEquals("submission-1", proposal.submissionId)
+    }
+
+    @Test
+    fun legacyPostOfficeNameFallsBackIntoPostOfficeWrite() {
+        val form = CentreForm.from(
+            CentreExtraction(
+                centreName = "Legacy Clinic",
+                address = CentreAddress(
+                    line1 = "1 Legacy Road",
+                    district = "Pune",
+                    pin = "411001",
+                    postOffice = null,
+                    postOfficeName = "Legacy Only PO",
+                ),
+            ),
+        )
+        assertEquals("Legacy Only PO", form.postOffice)
+        val proposal = form.toProposal(
+            submissionId = "submission-legacy",
+            requestedByPhone = "+919700000001",
+            location = null,
+        )
+        assertEquals("Legacy Only PO", proposal.address.postOffice)
+        val patchAddress = form.toPatchData()["address"].toString()
+        assertTrue(patchAddress.contains("\"post_office\":\"Legacy Only PO\""))
     }
 
     @Test

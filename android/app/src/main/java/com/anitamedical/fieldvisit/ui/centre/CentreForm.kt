@@ -49,55 +49,61 @@ data class CentreForm(
         supersedesRequestId: String? = null,
         reason: String? = null,
         duplicateCandidateId: String? = null,
-    ): ProposalCreate = ProposalCreate(
-        submissionId = submissionId,
-        requestedByPhone = requestedByPhone,
-        centre = ProposalCentre(
-            centreName = centreName.trim(),
-            ownerName = ownerName.trim().ifBlank { null },
-            contactName = contactName.trim().ifBlank { null },
-            phones = clean(phones),
-            services = clean(services),
-            workingHours = workingHours.trim().ifBlank { null },
-            centreCode = centreCode.trim().ifBlank { null },
-            gstin = gstin.trim().ifBlank { null },
-            pan = pan.trim().ifBlank { null },
-        ),
-        address = ProposalAddress(
-            line1 = line1.trim(),
-            line2 = line2.trim().ifBlank { null },
-            locality = locality.trim().ifBlank { null },
-            district = district.trim().ifBlank { null },
-            state = state.trim().ifBlank { null },
-            pin = pin.trim().ifBlank { null },
-            postOffice = postOffice.trim().ifBlank { null },
-            postOfficeName = postOfficeName.trim().ifBlank { null },
-        ),
-        location = location,
-        duplicateCandidateId = duplicateCandidateId,
-        reason = reason,
-        supersedesRequestId = supersedesRequestId,
-    )
+    ): ProposalCreate {
+        val effectivePostOffice = postOffice.trim().ifBlank { postOfficeName.trim() }
+        return ProposalCreate(
+            submissionId = submissionId,
+            requestedByPhone = requestedByPhone,
+            centre = ProposalCentre(
+                centreName = centreName.trim(),
+                ownerName = ownerName.trim().ifBlank { null },
+                contactName = contactName.trim().ifBlank { null },
+                phones = clean(phones),
+                services = clean(services),
+                workingHours = workingHours.trim().ifBlank { null },
+                centreCode = centreCode.trim().ifBlank { null },
+                gstin = gstin.trim().ifBlank { null },
+                pan = pan.trim().ifBlank { null },
+            ),
+            address = ProposalAddress(
+                line1 = line1.trim(),
+                line2 = line2.trim().ifBlank { null },
+                locality = locality.trim().ifBlank { null },
+                district = district.trim().ifBlank { null },
+                state = state.trim().ifBlank { null },
+                pin = pin.trim().ifBlank { null },
+                postOffice = effectivePostOffice.ifBlank { null },
+                postOfficeName = postOfficeName.trim().ifBlank { null },
+            ),
+            location = location,
+            duplicateCandidateId = duplicateCandidateId,
+            reason = reason,
+            supersedesRequestId = supersedesRequestId,
+        )
+    }
 
-    fun toPatchData(): Map<String, JsonElement> = mapOf(
-        "centre_name" to centreName.json(),
-        "owner_name" to ownerName.json(),
-        "contact_name" to contactName.json(),
-        "phones" to JsonArray(clean(phones).map { JsonPrimitive(it) }),
-        "services" to JsonArray(clean(services).map { JsonPrimitive(it) }),
-        "working_hours" to workingHours.json(),
-        "centre_code" to centreCode.json(),
-        "address" to buildJsonObject {
-            put("line1", line1.json())
-            put("line2", line2.json())
-            put("locality", locality.json())
-            put("district", district.json())
-            put("state", state.json())
-            put("pin", pin.json())
-            put("post_office", postOffice.json())
-            put("post_office_name", postOfficeName.json())
-        },
-    )
+    fun toPatchData(): Map<String, JsonElement> {
+        val effectivePostOffice = postOffice.trim().ifBlank { postOfficeName.trim() }
+        return mapOf(
+            "centre_name" to centreName.json(),
+            "owner_name" to ownerName.json(),
+            "contact_name" to contactName.json(),
+            "phones" to JsonArray(clean(phones).map { JsonPrimitive(it) }),
+            "services" to JsonArray(clean(services).map { JsonPrimitive(it) }),
+            "working_hours" to workingHours.json(),
+            "centre_code" to centreCode.json(),
+            "address" to buildJsonObject {
+                put("line1", line1.json())
+                put("line2", line2.json())
+                put("locality", locality.json())
+                put("district", district.json())
+                put("state", state.json())
+                put("pin", pin.json())
+                put("post_office", effectivePostOffice.json())
+                put("post_office_name", postOfficeName.json())
+            },
+        )
+    }
 
     companion object {
         fun from(extraction: CentreExtraction): CentreForm = CentreForm(
@@ -114,7 +120,8 @@ data class CentreForm(
             district = extraction.address.district.orEmpty(),
             state = extraction.address.state.orEmpty(),
             pin = extraction.address.pin.orEmpty(),
-            postOffice = extraction.address.postOffice.orEmpty(),
+            postOffice = extraction.address.postOffice?.takeIf { it.isNotBlank() }
+                ?: extraction.address.postOfficeName.orEmpty(),
             postOfficeName = extraction.address.postOfficeName.orEmpty(),
         )
 
@@ -140,7 +147,8 @@ data class CentreForm(
                 district = address?.district.orEmpty(),
                 state = address?.state.orEmpty(),
                 pin = address?.pin.orEmpty(),
-                postOffice = address?.postOffice.orEmpty(),
+                postOffice = address?.postOffice?.takeIf { it.isNotBlank() }
+                    ?: address?.postOfficeName.orEmpty(),
                 postOfficeName = address?.postOfficeName.orEmpty(),
             )
         }

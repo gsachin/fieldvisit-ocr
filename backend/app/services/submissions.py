@@ -15,6 +15,7 @@ from app.db.models import Attachment, Submission, SubmissionStatus, Ticket, User
 from app.db.models.enums import AttachmentKind, SubmissionKind, TicketStatus
 from app.api_schemas.submissions import SubmissionCreate
 from app.security.evidence import EvidenceError, EvidencePipeline
+from app import address_fields
 from app.services import audit, identity, notifications
 
 ALLOWED_UPLOADS = {
@@ -185,6 +186,10 @@ def patch(
         raise forbidden("Only the submitting user can correct this submission.")
     if not data and warnings is None:
         raise validation_error("Provide at least one field to correct.")
+
+    data = dict(data)
+    if isinstance(data.get("address"), dict):
+        data["address"] = address_fields.normalize_address_values(data["address"])
 
     previous_status = submission.status.value
     before = dict(submission.extraction or {})
