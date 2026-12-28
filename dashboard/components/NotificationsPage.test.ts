@@ -275,3 +275,80 @@ describe("NotificationsPage delivery health metrics (MDA-290)", () => {
     expect(metrics?.textContent).toContain("No failed deliveries");
   });
 });
+
+describe("NotificationsPage list failure and empty guidance (WEB-05 / G6)", () => {
+  it("shows an error with Retry and never an empty state when the inbox list fails", async () => {
+    mocks.apiGet.mockImplementation((path: unknown) => {
+      if (String(path) === "/v1/notifications/unread-count") {
+        return Promise.resolve({ unread_count: 2, count: 2 });
+      }
+      return Promise.reject(new Error("Notifications could not load."));
+    });
+    await renderPage({});
+
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/notifications?status=unread&limit=50",
+      "+919700000001",
+    );
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/notifications/unread-count",
+      "+919700000001",
+    );
+    const alert = container.querySelector('.banner-error[role="alert"]');
+    expect(alert?.textContent).toContain("Notifications could not load.");
+    const retry = Array.from(container.querySelectorAll("a")).find(
+      (link) => link.textContent?.trim() === "Retry",
+    );
+    expect(retry?.getAttribute("href")).toBe("/notifications");
+    // Count endpoint succeeds while the list fails; keep badge/tab parity.
+    expect(container.textContent).toContain("Unread (2)");
+    expect(container.textContent).toContain("2 unread notifications");
+    expect(container.textContent).not.toContain("You’re all caught up");
+    expect(container.textContent).not.toContain("No notifications yet");
+    expect(container.querySelector(".notification-item")).toBeNull();
+  });
+
+  it("offers View all when Unread is empty but All has notifications", async () => {
+    mocks.apiGet.mockImplementation((path: unknown) => {
+      if (String(path) === "/v1/notifications?status=all&limit=1") {
+        return Promise.resolve({
+          items: [archivedItem],
+          next_cursor: null,
+          unread_count: 0,
+        });
+      }
+      return Promise.resolve({ items: [], next_cursor: null, unread_count: 0 });
+    });
+    await renderPage({});
+
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/notifications?status=all&limit=1",
+      "+919700000001",
+    );
+    expect(container.textContent).toContain("You’re all caught up");
+    const viewAll = Array.from(container.querySelectorAll("a")).find(
+      (link) => link.textContent?.trim() === "View all",
+    );
+    expect(viewAll?.getAttribute("href")).toBe("/notifications?status=all");
+  });
+
+  it("does not offer View all when both Unread and All are empty", async () => {
+    mocks.apiGet.mockResolvedValue({
+      items: [],
+      next_cursor: null,
+      unread_count: 0,
+    });
+    await renderPage({});
+
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/notifications?status=all&limit=1",
+      "+919700000001",
+    );
+    expect(container.textContent).toContain("You’re all caught up");
+    expect(
+      Array.from(container.querySelectorAll("a")).some(
+        (link) => link.textContent?.trim() === "View all",
+      ),
+    ).toBe(false);
+  });
+});

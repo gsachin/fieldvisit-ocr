@@ -27,7 +27,9 @@ function backWithError(returnTo: string, message: string): never {
 }
 
 function backWithNotice(returnTo: string, notice: string): never {
-  revalidatePath("/notifications");
+  // WEB-05 / G6: include the shared layout so the sidebar unread badge is
+  // refreshed after read, dismiss, restore and mark-all-read actions.
+  revalidatePath("/notifications", "layout");
   redirect(withNotificationParam(returnTo, "notice", notice));
 }
 

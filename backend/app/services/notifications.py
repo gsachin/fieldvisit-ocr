@@ -40,6 +40,7 @@ from app.integrations.notifications.templates import (
     CODE_TEMPLATES,
     MESSAGE_TEMPLATES,
     VERIFICATION_CODE_TEMPLATE,
+    render_template,
 )
 from app.security.delivery_crypto import decrypt_reference_code
 from app.security.secrets import build_delivery_keyring

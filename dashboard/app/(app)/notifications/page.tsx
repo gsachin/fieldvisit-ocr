@@ -90,6 +90,40 @@ export default async function NotificationsPage({
     }
   }
 
+  // WEB-05: the list can fail while the count endpoint still succeeds. Keep
+  // the header/tab count aligned with the sidebar badge and show the error
+  // with Retry instead of a misleading "0 unread" empty tab.
+  let unreadCount = inbox.unread_count;
+  if (inboxError) {
+    try {
+      const count = await apiGet<{ unread_count?: number; count?: number }>(
+        "/v1/notifications/unread-count",
+        session.phone,
+      );
+      const value = count.unread_count ?? count.count;
+      if (typeof value === "number" && Number.isFinite(value)) {
+        unreadCount = Math.max(0, Math.floor(value));
+      }
+    } catch {
+      // Both calls failed; the error banner and Retry remain available.
+    }
+  }
+
+  // G6 empty-state guidance: when Unread is empty but All is not, offer a
+  // direct "View all" link instead of implying the inbox has no items.
+  let showViewAll = false;
+  if (tab === "unread" && inbox.items.length === 0 && !inboxError) {
+    try {
+      const anyAll = await apiGet<NotificationInboxList>(
+        `/v1/notifications?${inboxQuery({ status: "all", limit: 1 })}`,
+        session.phone,
+      );
+      showViewAll = anyAll.items.length > 0;
+    } catch {
+      showViewAll = false;
+    }
+  }
+
   const outbox = isSystemAdmin
     ? parseOutboxFilters({
         status: params.outbox_status,
@@ -154,8 +188,8 @@ export default async function NotificationsPage({
         meta={
           <>
             <span>
-              {inbox.unread_count} unread notification
-              {inbox.unread_count === 1 ? "" : "s"}
+              {unreadCount} unread notification
+              {unreadCount === 1 ? "" : "s"}
             </span>
             {isSystemAdmin ? (
               <a className="inline-link" href="#delivery-monitor">
@@ -198,7 +232,7 @@ export default async function NotificationsPage({
                 outboxCursor: outbox?.filters.cursor,
               })}
             >
-              Unread ({inbox.unread_count})
+              Unread ({unreadCount})
             </Link>
             <Link
               className={`panel-tab ${tab === "all" ? "panel-tab-active" : ""}`}
@@ -225,7 +259,7 @@ export default async function NotificationsPage({
               Archived
             </Link>
           </nav>
-          {inbox.unread_count > 0 ? (
+          {unreadCount > 0 ? (
             <form action={markAllNotificationsReadAction}>
               <input type="hidden" name="returnTo" value={returnTo} />
               <PendingSubmitButton
@@ -266,6 +300,20 @@ export default async function NotificationsPage({
                 : tab === "archived"
                   ? "Dismissed notifications appear here; restore one to return it to your inbox."
                   : "Notifications addressed to you will appear here."
+            }
+            action={
+              showViewAll ? (
+                <Link
+                  className="btn"
+                  href={buildNotificationsHref({
+                    status: "all",
+                    ...outboxFields,
+                    outboxCursor: outbox?.filters.cursor,
+                  })}
+                >
+                  View all
+                </Link>
+              ) : undefined
             }
           />
         ) : inbox.items.length > 0 ? (
@@ -392,7 +440,7 @@ export default async function NotificationsPage({
         {inbox.next_cursor || cursor ? (
           <div className="ledger-pager">
             <span className="muted">
-              {inbox.items.length} shown · {inbox.unread_count} unread
+              {inbox.items.length} shown · {unreadCount} unread
             </span>
             <div className="decision-actions">
               {cursor ? (

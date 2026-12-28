@@ -41,7 +41,7 @@ from app.db.models import (
     User,
 )
 from app.db.models.enums import NotificationStatus
-from app.integrations.notifications.templates import MESSAGE_TEMPLATES
+from app.integrations.notifications.templates import CODE_TEMPLATES, MESSAGE_TEMPLATES
 from app.services.notifications import dispatch_pending
 from tests.conftest import ADMIN_PHONE, MOBILE_PHONE
 from tests.step5_support import add_material, in_progress_ticket
@@ -1124,3 +1124,44 @@ def test_restore_dismissed_notification_own_only_idempotent_and_archived_view(
     assert client.get("/v1/notifications/unread-count", headers=inv1).json()[
         "unread_count"
     ] == 1
+
+
+def test_inbox_list_renders_generic_message_templates_and_count_matches(
+    client, register_user
+) -> None:
+    """WEB-05: ticket/other generic templates must render in the inbox list.
+
+    Regression: the inbox summary path called render_template without importing
+    it, so a Reporting Manager holding a ticket-approval notification got a 500
+    from /v1/notifications while /unread-count still returned the unread count.
+    """
+    users = _users(client, register_user)
+    manager_headers, manager_id = users["manager"]
+    generic_templates = sorted(set(MESSAGE_TEMPLATES) - CODE_TEMPLATES)
+    for template_key in generic_templates:
+        _insert_outbox(
+            client,
+            recipient_user_id=manager_id,
+            phone=MANAGER_PHONE,
+            template_key=template_key,
+            payload={
+                "ticket_code": "TKT-WEB05",
+                "material_code": "MAT-WEB05",
+                "quantity": 1,
+                "unit": "pcs",
+            },
+        )
+
+    listed = _list(client, manager_headers, status="unread")
+    assert listed.status_code == 200, listed.text
+    body = listed.json()
+    assert body["unread_count"] == len(generic_templates)
+    assert len(body["items"]) == len(generic_templates)
+    count = client.get("/v1/notifications/unread-count", headers=manager_headers)
+    assert count.status_code == 200, count.text
+    assert count.json()["unread_count"] == body["unread_count"]
+    by_template = {item["template_key"]: item for item in body["items"]}
+    ticket_item = by_template["ticket_approval_required"]
+    assert "TKT-WEB05" in ticket_item["summary"]
+    assert "waiting for manager approval" in ticket_item["summary"]
+    assert ticket_item["unread"] is True
