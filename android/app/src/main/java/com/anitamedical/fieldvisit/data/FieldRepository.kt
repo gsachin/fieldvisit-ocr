@@ -371,12 +371,6 @@ class FieldRepository(
     suspend fun quotationsForTicket(ticketId: String): List<CommercialRegisterItemOut> =
         api.commercialRegister(ticketId = ticketId, limit = 50).items
 
-    suspend fun issueQuotation(quotationId: String): QuotationOut =
-        api.issueQuotation(
-            quotationId = quotationId,
-            idempotencyKey = UUID.randomUUID().toString(),
-        )
-
     suspend fun acceptQuotation(quotationId: String): QuotationOut =
         api.acceptQuotation(
             quotationId = quotationId,
@@ -388,15 +382,6 @@ class FieldRepository(
 
     suspend fun purchaseOrder(poId: String): PurchaseOrderOut =
         api.purchaseOrder(poId)
-
-    suspend fun approvePurchaseOrder(
-        poId: String,
-        exceptionReason: String? = null,
-    ): PurchaseOrderOut = api.approvePurchaseOrder(
-        poId = poId,
-        idempotencyKey = UUID.randomUUID().toString(),
-        body = PurchaseOrderApproveRequest(exceptionReason = exceptionReason),
-    )
 
     suspend fun createReleases(body: ReleaseCreateRequest): PartsReleaseList =
         api.createReleases(idempotencyKey = UUID.randomUUID().toString(), body = body)

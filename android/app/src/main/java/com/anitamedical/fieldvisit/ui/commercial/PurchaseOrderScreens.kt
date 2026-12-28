@@ -223,7 +223,7 @@ fun PurchaseOrderFormScreen(
             item {
                 Text(
                     text = "The PO value and any mismatch against the quotation are calculated on save. " +
-                        "A manager approves the PO before parts can be released.",
+                        "The web office approves the PO before parts can be released.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -235,12 +235,10 @@ fun PurchaseOrderFormScreen(
 @Composable
 fun PurchaseOrderDetailScreen(
     poId: String,
-    isApprover: Boolean,
     viewModel: CommercialViewModel,
     onBack: () -> Unit,
 ) {
     val state by viewModel.purchaseOrderDetail.collectAsStateWithLifecycle()
-    var exceptionReason by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(poId) {
         viewModel.loadPurchaseOrder(poId)
@@ -373,72 +371,19 @@ fun PurchaseOrderDetailScreen(
                     }
                 }
 
-                state.approved?.let { approved ->
-                    if (approved.id == po.id) {
-                        item {
-                            Text(
-                                text = "Purchase order approved.",
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
                 state.error?.let { message ->
                     item { WarningBanner(message) }
                 }
 
                 if (po.status == "draft") {
-                    if (isApprover) {
-                        item {
-                            AnitaCard {
-                                SectionLabel("Approve purchase order")
-                                Spacer(Modifier.height(8.dp))
-                                if (po.mismatchPaise != 0L) {
-                                    Text(
-                                        text = "This PO differs from the quotation by " +
-                                            "${formatPaise(po.mismatchPaise)}. Approval needs " +
-                                            "a recorded exception reason.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                    AnitaTextField(
-                                        value = exceptionReason,
-                                        onValueChange = { exceptionReason = it },
-                                        label = "Exception reason",
-                                        singleLine = false,
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                }
-                                PrimaryButton(
-                                    text = "Approve purchase order",
-                                    onClick = {
-                                        viewModel.approvePurchaseOrder(
-                                            po.id,
-                                            exceptionReason.takeIf { it.isNotBlank() },
-                                        )
-                                    },
-                                    loading = state.saving,
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = "You cannot approve a PO you captured yourself.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    } else {
-                        item {
-                            AnitaCard {
-                                Text(
-                                    text = "A manager still needs to approve this PO before " +
-                                        "parts can be released against it.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                    item {
+                        AnitaCard {
+                            Text(
+                                text = "Purchase orders are approved in the web office " +
+                                    "before parts can be released against them.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
