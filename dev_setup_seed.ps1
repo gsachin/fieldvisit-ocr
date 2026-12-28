@@ -82,6 +82,8 @@ $InventoryPhone = "+447700900004"
 $InventoryPassword = "InventoryDevPassw0rd!"
 $WebsitePhone = "+447700900005"
 $WebsitePassword = "WebsiteDevPassw0rd!"
+$AccountsPhone = "+447700900006"
+$AccountsPassword = "AccountsDevPassw0rd!"
 
 $script:SdkManager = $null
 $script:SdkRoot = $null
@@ -812,29 +814,73 @@ function Confirm-PartNumberPreflight([string]$Database) {
     Write-Info "Database ${Database}: no duplicate material part numbers (0025 preflight)"
 }
 
+function Confirm-CentreCodePreflight([string]$Database) {
+    # Migration 0050 adds a case-insensitive unique index on centres.centre_code
+    # and refuses to run while duplicate codes exist. Check first so an existing
+    # dev database gets an actionable message instead of an Alembic traceback.
+    $columnCount = [int](Get-DbScalar $Database "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'centres' AND column_name = 'centre_code'")
+    if ($columnCount -lt 1) {
+        Write-Info "Database ${Database}: no centres.centre_code column yet (0050 preflight skipped)"
+        return
+    }
+    $duplicateSql = "SELECT count(*) FROM (SELECT lower(trim(centre_code)) AS code FROM centres WHERE centre_code IS NOT NULL AND trim(centre_code) <> '' GROUP BY lower(trim(centre_code)) HAVING count(*) > 1) AS duplicates"
+    $count = [int](Get-DbScalar $Database $duplicateSql)
+    if ($count -gt 0) {
+        $listSql = "SELECT min(trim(centre_code)) || ' (' || count(*) || ')' FROM centres WHERE centre_code IS NOT NULL AND trim(centre_code) <> '' GROUP BY lower(trim(centre_code)) HAVING count(*) > 1 ORDER BY 1 LIMIT 20"
+        $details = (Get-DbScalar $Database $listSql) -replace "`r?`n", ", "
+        Fail ("Database {0} has {1} case-insensitive duplicate centre code group(s); migration 0050 cannot create the unique centre-code index. Resolve them first. Duplicates: {2}" -f $Database, $count, $details)
+    }
+    Write-Info "Database ${Database}: no duplicate centre codes (0050 preflight)"
+}
+
 function Assert-DatabaseSchema([string]$Database) {
+    # Column markers for migrations 0023-0053 (existing baseline checks plus
+    # T3 tax profile, T7 Post Office, T8 centre counters, T13 service
+    # catalogue, T14 quotation lifecycle and T15 release stock columns).
     $missingSql = "SELECT COALESCE(string_agg(e.table_name || '.' || e.column_name, ', ' ORDER BY e.table_name, e.column_name), '') " +
         "FROM (VALUES " +
+        "('addresses','post_office'),('addresses','post_office_name')," +
         "('attachments','equipment_id')," +
+        "('centre_code_counters','state_code'),('centre_code_counters','last_sequence')," +
+        "('company_tax_profile','legal_name'),('company_tax_profile','gstin'),('company_tax_profile','state_code')," +
         "('equipment','model_review_state'),('equipment','model_review_note'),('equipment','model_reviewed_by'),('equipment','model_reviewed_at')," +
+        "('inventory_transactions','condition'),('inventory_transactions','stock_prepaid')," +
         "('materials','description'),('materials','minimum_level'),('materials','image_storage_key'),('materials','image_mime'),('materials','image_sha256'),('materials','image_updated_at')," +
-        "('inventory_transactions','condition')" +
+        "('parts_releases','stock_posted_at')," +
+        "('quotation_lines','service_id')," +
+        "('quotations','contingency_paise'),('quotations','stock_verification')," +
+        "('service_catalogue','code'),('service_catalogue','standard_charge_paise'),('service_catalogue','gst_rate_bp')" +
         ") AS e(table_name, column_name) " +
         "WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name::text = e.table_name AND c.column_name::text = e.column_name)"
     $missing = Get-DbScalar $Database $missingSql
     if ($missing) {
-        Fail "Database $Database is missing expected columns (migrations 0023-0026): $missing"
+        Fail "Database $Database is missing expected columns (current migrations through 0053): $missing"
     }
-    $indexSql = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'ix_materials_part_number_unique' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
-    $indexCount = [int](Get-DbScalar $Database $indexSql)
-    if ($indexCount -lt 1) {
-        Fail "Database $Database is missing the unique part-number index ix_materials_part_number_unique (migration 0025)."
+    $requiredIndexes = @(
+        @("ix_materials_part_number_unique", "0025"),
+        @("uq_centres_centre_code_lower", "0050"),
+        @("uq_quotations_number_version", "0052"),
+        @("ux_inventory_issued_release_nonserial", "0053"),
+        @("ux_inventory_issued_release_serial", "0053")
+    )
+    foreach ($indexCheck in $requiredIndexes) {
+        $indexName = $indexCheck[0]
+        $migration = $indexCheck[1]
+        $indexSql = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$indexName' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
+        $indexCount = [int](Get-DbScalar $Database $indexSql)
+        if ($indexCount -lt 1) {
+            Fail "Database $Database is missing the unique index $indexName (migration $migration)."
+        }
+    }
+    $constraintSql = "SELECT count(*) FROM pg_constraint WHERE conname = 'inventory_txn_type' AND pg_get_constraintdef(oid) LIKE '%issued%' AND pg_get_constraintdef(oid) LIKE '%issue_reversed%'"
+    if ([int](Get-DbScalar $Database $constraintSql) -lt 1) {
+        Fail "Database $Database is missing the T15 inventory_txn_type check values (issued, issue_reversed) (migration 0053)."
     }
     $badCondition = [int](Get-DbScalar $Database "SELECT count(*) FROM inventory_transactions WHERE condition IS NULL OR condition NOT IN ('new', 'used')")
     if ($badCondition -gt 0) {
         Fail "Database $Database has $badCondition inventory transaction(s) without a valid condition (new/used)."
     }
-    Write-Info "Database ${Database}: schema 0023-0026 present (columns, part-number index, condition values)"
+    Write-Info "Database ${Database}: schema through 0053 present (columns, unique indexes, T15 enum values, condition values)"
 }
 
 function Assert-BalanceProjection([string]$Database, [string]$TestUrl = "") {
@@ -918,6 +964,7 @@ function Install-DockerStack {
     Invoke-Dc @("up", "-d", "postgres")
     Wait-Healthy "postgres"
     Confirm-PartNumberPreflight "anita"
+    Confirm-CentreCodePreflight "anita"
     Invoke-Dc @("run", "--rm", "--no-deps", "backend", "alembic", "upgrade", "head")
     Invoke-Dc @("up", "-d")
     Wait-Healthy "postgres"
@@ -1000,10 +1047,12 @@ function New-Databases {
         }
     }
 
-    # Migration 0025 (part-number unique index) refuses to run while duplicate
-    # part numbers exist; preflight both databases before upgrading.
+    # Migration 0025 (part-number unique index) and migration 0050 (centre-code
+    # unique index) refuse to run while duplicates exist; preflight both
+    # databases before upgrading.
     foreach ($db in @("anita", "anita_test")) {
         Confirm-PartNumberPreflight $db
+        Confirm-CentreCodePreflight $db
     }
 
     $before = Get-AlembicVersion
@@ -1090,6 +1139,7 @@ function Seed-Users {
     Ensure-DevUser $MasterPhone "Master Data Admin Dev" "master_data_admin" $MasterPassword
     Ensure-DevUser $InventoryPhone "Inventory User Dev" "inventory_user" $InventoryPassword
     Ensure-DevUser $WebsitePhone "Website Admin Dev" "website_admin" $WebsitePassword
+    Ensure-DevUser $AccountsPhone "Accounts User Dev" "accounts" $AccountsPassword
 }
 
 function Get-SeedCounts {
@@ -1119,12 +1169,16 @@ function Validate-SeedData {
         @("materials", [int]$values[3], 3),
         @("inventory transactions", [int]$values[4], 5),
         @("change requests", [int]$values[5], 2),
-        @("users", [int]$values[6], 6),
-        @("roles", [int]$values[7], 6)
+        @("users", [int]$values[6], 7),
+        @("roles", [int]$values[7], 7)
     )
     foreach ($check in $checks) {
         if ($check[1] -lt $check[2]) { Fail "Expected at least $($check[2]) $($check[0]), found $($check[1])." }
         Write-Host ("  {0,-24} {1}" -f $check[0], $check[1])
+    }
+    $accountsRole = [int](Get-DbScalar "anita" "SELECT count(*) FROM roles WHERE code = 'accounts'")
+    if ($accountsRole -lt 1) {
+        Fail "Reference role 'accounts' is missing (T14 commercial approver role)."
     }
     $conditionCounts = (Get-DbScalar "anita" "SELECT (count(*) FILTER (WHERE condition = 'new'))::text || '|' || (count(*) FILTER (WHERE condition = 'used'))::text FROM inventory_transactions") -split '\|'
     if ($conditionCounts.Count -lt 2) { Fail "Could not read inventory condition counts." }
@@ -1175,6 +1229,7 @@ function Test-Users {
     Test-Login "master_data_admin" $MasterPhone $MasterPassword
     Test-Login "inventory_user" $InventoryPhone $InventoryPassword
     Test-Login "website_admin" $WebsitePhone $WebsitePassword
+    Test-Login "accounts" $AccountsPhone $AccountsPassword
 }
 
 function Invoke-ApiGet([string]$Path, [string]$Token) {
@@ -1202,19 +1257,27 @@ function Validate-FeatureEndpoints {
     }
     $paths = @($spec.paths.PSObject.Properties | ForEach-Object { $_.Name })
     foreach ($path in @(
-        "/v1/users", "/v1/teams", "/v1/admin/config",
+        "/v1/users", "/v1/teams", "/v1/admin/config", "/v1/admin/tax-profile",
         "/v1/reports/visits", "/v1/reports/materials",
         "/v1/exports/visits", "/v1/exports/materials",
         "/v1/materials/{material_id}/image",
-        "/v1/equipment/{equipment_id}/model-review"
+        "/v1/equipment/{equipment_id}/model-review",
+        "/v1/service-catalogue",
+        "/v1/approval-rules",
+        "/v1/quotations/{quotation_id}/verify-stock",
+        "/v1/quotations/{quotation_id}/send-for-acceptance",
+        "/v1/releases", "/v1/releases/{release_id}/reverse"
     )) {
         if ($paths -notcontains $path) { Fail "OpenAPI schema is missing path $path." }
     }
-    Write-Info "OpenAPI includes admin, report, export, material-image and model-review paths"
+    Write-Info "OpenAPI includes current admin, commercial, release, report, export, material-image and model-review paths"
 
     $users = @(Invoke-ApiGet "/v1/users?limit=200" $token)
     if (-not ($users | Where-Object { $_.phone -eq $script:AdminPhone })) {
         Fail "GET /v1/users did not include the seeded system admin."
+    }
+    if (-not ($users | Where-Object { $_.phone -eq $AccountsPhone })) {
+        Fail "GET /v1/users did not include the seeded accounts user."
     }
     Write-Info ("GET /v1/users: {0} account(s)" -f $users.Count)
 
@@ -1233,6 +1296,21 @@ function Validate-FeatureEndpoints {
         Fail "GET /v1/admin/config is missing the new notification templates."
     }
     Write-Info ("GET /v1/admin/config: {0} mandatory field(s), {1} notification template(s)" -f $config.mandatory_centre_fields.Count, $templateKeys.Count)
+
+    $taxProfile = Invoke-ApiGet "/v1/admin/tax-profile" $token
+    if (-not ($taxProfile.PSObject.Properties.Name -contains "state_code")) {
+        Fail "GET /v1/admin/tax-profile did not return the tax profile shape."
+    }
+    Write-Info "GET /v1/admin/tax-profile: ok"
+
+    $serviceCatalogue = @(Invoke-ApiGet "/v1/service-catalogue?include_inactive=true" $token)
+    Write-Info ("GET /v1/service-catalogue: {0} service(s)" -f $serviceCatalogue.Count)
+
+    $quotationRules = @(Invoke-ApiGet "/v1/approval-rules?scope=quotation&active_only=true" $token)
+    if (-not ($quotationRules | Where-Object { $_.approver_role -eq "accounts" })) {
+        Fail "No active quotation approval rule targets accounts (T14 migration 0052); configure one before using quotations."
+    }
+    Write-Info ("GET /v1/approval-rules: {0} active quotation rule(s)" -f $quotationRules.Count)
 
     $serviceTypes = @(Invoke-ApiGet "/v1/service-types?include_inactive=true" $token)
     foreach ($code in @("amc", "preventive", "breakdown")) {
@@ -1283,8 +1361,8 @@ function Show-Summary {
         Write-Host "PostgreSQL:      127.0.0.1:55432  (database anita / anita_test, user anita)"
         Write-Host "Android emulator server URL: http://10.0.2.2:18010"
         Write-Host "Physical device: adb reverse tcp:18010 tcp:18010, then http://127.0.0.1:18010"
-        Write-Host "New areas:       /admin/materials, /equipment/review, /reports, /inventory (ledger filters), /inventory/holds"
-        Write-Host "Admin (scoped):  /admin/users, /admin/teams, /admin/models, /admin/service-types, /admin/config"
+        Write-Host "New areas:       /commercial, /commercial/approvals, /commercial/finance-export, /inventory, /equipment/review, /reports"
+        Write-Host "Admin (scoped):  /admin/users, /admin/teams, /admin/models, /admin/service-types, /admin/services, /admin/config"
         Write-Host ""
         Write-Host "Dev accounts (dev-only; change before sharing)" -ForegroundColor Cyan
         Write-Host ("{0,-20} {1,-20} {2}" -f "Role", "Phone", "Password")
@@ -1295,6 +1373,7 @@ function Show-Summary {
         Write-Host ("{0,-20} {1,-20} {2}" -f "master_data_admin", $MasterPhone, $MasterPassword)
         Write-Host ("{0,-20} {1,-20} {2}" -f "inventory_user", $InventoryPhone, $InventoryPassword)
         Write-Host ("{0,-20} {1,-20} {2}" -f "website_admin", $WebsitePhone, $WebsitePassword)
+        Write-Host ("{0,-20} {1,-20} {2}" -f "accounts", $AccountsPhone, $AccountsPassword)
     } else {
         Write-Warn "Docker setup skipped. The stack and accounts were not changed."
     }
