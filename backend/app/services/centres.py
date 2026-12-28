@@ -816,6 +816,68 @@ def _resolve_supersedes_request(
     return None
 
 
+def _accept_proposed_submission_reuse(
+    db: Session,
+    actor: User,
+    payload: ProposalCreate,
+    submission_id: uuid.UUID,
+) -> uuid.UUID:
+    """AND-02 (T5): reuse a proposed submission only when it supersedes the
+    caller's own returned create request from the same submission that has not
+    already been replaced."""
+    if payload.supersedes_request_id is None:
+        raise conflict(
+            "INVALID_STATE_TRANSITION",
+            "The submission must be extracted or corrected before a proposal.",
+            allowed_actions=["extract_submission"],
+        )
+    previous_id = _resolve_supersedes_request(
+        db,
+        actor,
+        kind=ChangeRequestKind.CREATE,
+        centre_id=None,
+        proposed_centre_name=payload.centre.centre_name,
+        explicit_id=payload.supersedes_request_id,
+    )
+    previous = db.get(CentreChangeRequest, previous_id)
+    if previous is None:
+        raise validation_error(
+            "The returned request to replace was not found.",
+            fields=[
+                {
+                    "field": "supersedes_request_id",
+                    "message": "Choose an existing returned request.",
+                }
+            ],
+        )
+    if previous.submission_id != submission_id:
+        raise validation_error(
+            "The returned request was submitted from a different submission.",
+            fields=[
+                {
+                    "field": "supersedes_request_id",
+                    "message": "Choose the returned request from this submission.",
+                }
+            ],
+        )
+    existing_replacement = db.scalar(
+        select(CentreChangeRequest.id)
+        .where(CentreChangeRequest.supersedes_request_id == previous.id)
+        .limit(1)
+    )
+    if existing_replacement is not None:
+        raise validation_error(
+            "The returned request has already been replaced.",
+            fields=[
+                {
+                    "field": "supersedes_request_id",
+                    "message": "This returned request has already been resubmitted.",
+                }
+            ],
+        )
+    return previous.id
+
+
 def create_proposal(
     db: Session,
     payload: ProposalCreate,
@@ -828,7 +890,15 @@ def create_proposal(
         raise not_found("Submission")
     if submission.user_id != actor.id:
         raise forbidden("Only the submitting user can propose this centre.")
-    if submission.status not in {SubmissionStatus.EXTRACTED, SubmissionStatus.CORRECTED}:
+    supersedes_id: uuid.UUID | None = None
+    if submission.status == SubmissionStatus.PROPOSED:
+        supersedes_id = _accept_proposed_submission_reuse(
+            db, actor, payload, submission.id
+        )
+    elif submission.status not in {
+        SubmissionStatus.EXTRACTED,
+        SubmissionStatus.CORRECTED,
+    }:
         raise conflict(
             "INVALID_STATE_TRANSITION",
             "The submission must be extracted or corrected before a proposal.",
@@ -852,14 +922,15 @@ def create_proposal(
     if missing:
         raise _mandatory_error(missing)
 
-    supersedes_id = _resolve_supersedes_request(
-        db,
-        actor,
-        kind=ChangeRequestKind.CREATE,
-        centre_id=None,
-        proposed_centre_name=proposed_centre.get("centre_name"),
-        explicit_id=payload.supersedes_request_id,
-    )
+    if supersedes_id is None:
+        supersedes_id = _resolve_supersedes_request(
+            db,
+            actor,
+            kind=ChangeRequestKind.CREATE,
+            centre_id=None,
+            proposed_centre_name=proposed_centre.get("centre_name"),
+            explicit_id=payload.supersedes_request_id,
+        )
     request = CentreChangeRequest(
         kind=ChangeRequestKind.CREATE,
         proposed_values=proposed,

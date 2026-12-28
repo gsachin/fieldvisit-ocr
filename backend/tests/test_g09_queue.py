@@ -18,12 +18,60 @@ from app.db.models import (
     Centre,
     CentreChangeRequest,
     NotificationOutbox,
+    Submission,
     User,
 )
-from app.db.models.enums import ChangeRequestKind, ChangeRequestStatus
+from app.db.models.enums import (
+    ChangeRequestKind,
+    ChangeRequestStatus,
+    SubmissionStatus,
+)
 from tests.conftest import ADMIN_PHONE, FIELD_PHONE
 
 OTHER_PHONE = "+919700000111"
+
+
+def _proposal_post(
+    client,
+    headers,
+    submission_id: str,
+    *,
+    key: str,
+    phone: str = FIELD_PHONE,
+    supersedes_request_id: str | None = None,
+    centre_name: str = "T5 Resubmitted Diagnostics",
+):
+    body = {
+        "submission_id": submission_id,
+        "requested_by_phone": phone,
+        "centre": {
+            "centre_name": centre_name,
+            "owner_name": "Dr. A. Kulkarni",
+            "contact_name": None,
+            "phones": ["+919876543210"],
+            "services": ["CT scan", "X-ray"],
+            "working_hours": "9 AM to 8 PM",
+            "centre_code": None,
+        },
+        "address": {
+            "line1": "12 MG Road",
+            "line2": None,
+            "locality": "Shivajinagar",
+            "district": "Pune",
+            "state": "Maharashtra",
+            "pin": "411001",
+            "post_office": "Pune City",
+            "post_office_name": "Pune City",
+        },
+        "location": {"latitude": 18.5204, "longitude": 73.8567},
+    }
+    if supersedes_request_id is not None:
+        body["supersedes_request_id"] = supersedes_request_id
+    return client.post(
+        "/v1/centres/proposals",
+        json=body,
+        headers={**headers, "X-Actor-Phone": phone, "Idempotency-Key": key},
+    )
 
 
 def _submission_with_proposal(
@@ -883,6 +931,183 @@ def test_returned_resubmission_links_supersedes_and_superseded_by(
     )
     assert bad_approved.status_code == 422, bad_approved.text
     assert bad_approved.json()["fields"][0]["field"] == "supersedes_request_id"
+
+
+def test_proposed_submission_reuse_accepts_only_own_unreplaced_returned_request(
+    client,
+    headers,
+    register_user,
+    grant_role,
+    make_submission,
+    extract_submission,
+    make_proposal,
+):
+    """AND-02 (T5): reuse of a proposed submission is limited to superseding
+    the caller's own returned create request from the same submission that
+    has not already been replaced."""
+    _seed_admin_and_field(client, register_user, grant_role)
+    register_user(phone=OTHER_PHONE, name="Other Field", key="t5-reg-other")
+
+    def submission_status(submission_id: str) -> SubmissionStatus:
+        with client.app.state.session_factory() as db:
+            row = db.get(Submission, uuid.UUID(submission_id))
+            assert row is not None
+            return row.status
+
+    def create_and_extract(suffix: str, *, phone: str = FIELD_PHONE):
+        submission = make_submission(
+            phone=phone,
+            message_id=f"t5-sub-{suffix}",
+            key=f"t5-sub-{suffix}",
+        )
+        extract_submission(
+            submission["id"], phone=phone, key=f"t5-extract-{suffix}"
+        )
+        return submission
+
+    # Returning the request does not reset the submission; it stays proposed.
+    submission_a = create_and_extract("a")
+    first = make_proposal(
+        submission_a["id"],
+        phone=FIELD_PHONE,
+        key="t5-prop-a",
+        centre={
+            "centre_name": "T5 Alpha Clinic",
+            "phones": ["+919876543210"],
+            "centre_code": None,
+        },
+    )
+    returned = _decide(
+        client,
+        headers,
+        first["id"],
+        key="t5-return-a",
+        decision="return",
+        comment="Fix the PIN.",
+    )
+    assert returned.status_code == 200, returned.text
+    assert submission_status(submission_a["id"]) == SubmissionStatus.PROPOSED
+
+    # Allowed: same submission + own returned request from that submission.
+    resubmitted = _proposal_post(
+        client,
+        headers,
+        submission_a["id"],
+        key="t5-reuse-ok",
+        supersedes_request_id=first["id"],
+        centre_name="T5 Alpha Clinic",
+    )
+    assert resubmitted.status_code == 201, resubmitted.text
+    assert resubmitted.json()["supersedes_request_id"] == first["id"]
+    assert resubmitted.json()["status"] == "pending"
+    assert submission_status(submission_a["id"]) == SubmissionStatus.PROPOSED
+    first_detail = client.get(
+        f"/v1/change-requests/{first['id']}",
+        headers={**headers, "X-Actor-Phone": ADMIN_PHONE},
+    )
+    assert first_detail.status_code == 200, first_detail.text
+    assert (
+        first_detail.json()["superseded_by_request_id"]
+        == resubmitted.json()["id"]
+    )
+
+    # No supersedes id: the original state refusal remains.
+    no_id = _proposal_post(
+        client, headers, submission_a["id"], key="t5-no-id"
+    )
+    assert no_id.status_code == 409, no_id.text
+    assert no_id.json()["code"] == "INVALID_STATE_TRANSITION"
+
+    # A second replacement of the same returned request is refused.
+    second_replacement = _proposal_post(
+        client,
+        headers,
+        submission_a["id"],
+        key="t5-second-replacement",
+        supersedes_request_id=first["id"],
+    )
+    assert second_replacement.status_code == 422, second_replacement.text
+    assert second_replacement.json()["code"] == "VALIDATION_FAILED"
+    assert "already been replaced" in second_replacement.json()["detail"]
+    assert (
+        second_replacement.json()["fields"][0]["field"]
+        == "supersedes_request_id"
+    )
+
+    # A second proposed submission lets us test invalid supersede targets.
+    submission_b = create_and_extract("b")
+    own_pending = make_proposal(
+        submission_b["id"],
+        phone=FIELD_PHONE,
+        key="t5-prop-b",
+        centre={
+            "centre_name": "T5 Beta Clinic",
+            "phones": ["+919876543210"],
+            "centre_code": None,
+        },
+    )
+    assert submission_status(submission_b["id"]) == SubmissionStatus.PROPOSED
+
+    # Another user's returned request is refused.
+    submission_other = create_and_extract("other", phone=OTHER_PHONE)
+    other_proposal = make_proposal(
+        submission_other["id"],
+        phone=OTHER_PHONE,
+        key="t5-prop-other",
+        centre={
+            "centre_name": "T5 Other Clinic",
+            "phones": ["+919700000111"],
+            "centre_code": None,
+        },
+    )
+    other_returned = _decide(
+        client,
+        headers,
+        other_proposal["id"],
+        key="t5-return-other",
+        decision="return",
+        comment="Fix.",
+    )
+    assert other_returned.status_code == 200, other_returned.text
+    foreign = _proposal_post(
+        client,
+        headers,
+        submission_b["id"],
+        key="t5-foreign",
+        supersedes_request_id=other_proposal["id"],
+    )
+    assert foreign.status_code == 403, foreign.text
+    assert foreign.json()["code"] == "FORBIDDEN"
+
+    # A request that is not returned (own pending) is refused.
+    not_returned = _proposal_post(
+        client,
+        headers,
+        submission_b["id"],
+        key="t5-not-returned",
+        supersedes_request_id=own_pending["id"],
+    )
+    assert not_returned.status_code == 422, not_returned.text
+    assert not_returned.json()["code"] == "VALIDATION_FAILED"
+    assert (
+        not_returned.json()["fields"][0]["field"] == "supersedes_request_id"
+    )
+
+    # A different submission cannot supersede returned request A.
+    different_submission = _proposal_post(
+        client,
+        headers,
+        submission_b["id"],
+        key="t5-different-submission",
+        supersedes_request_id=first["id"],
+    )
+    assert different_submission.status_code == 422, different_submission.text
+    assert different_submission.json()["code"] == "VALIDATION_FAILED"
+    assert "different submission" in different_submission.json()["detail"]
+    assert (
+        different_submission.json()["fields"][0]["field"]
+        == "supersedes_request_id"
+    )
 
 
 def test_pending_detail_queue_position_and_next_request(
