@@ -14,6 +14,10 @@ vi.mock("./NavLinks", () => ({
     createElement("nav", { "aria-label": "Main" }, props.roles.join(",")),
 }));
 
+vi.mock("./NotificationBadgeRefresher", () => ({
+  NotificationBadgeRefresher: () => null,
+}));
+
 import type { Session } from "@/domain/types";
 import { Sidebar } from "./Sidebar";
 

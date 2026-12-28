@@ -6,6 +6,7 @@ import type { Session } from "@/domain/types";
 
 import { Brand } from "@/components/ui/Brand";
 import { NavLinks } from "./NavLinks";
+import { NotificationBadgeRefresher } from "./NotificationBadgeRefresher";
 
 export function Sidebar({
   session,
@@ -37,6 +38,7 @@ export function Sidebar({
         equipmentPendingCount={equipmentPendingCount}
         unreadCount={unreadCount}
       />
+      <NotificationBadgeRefresher />
       <div className="sidebar-user">
         <div>
           <div className="name">{session.name}</div>
