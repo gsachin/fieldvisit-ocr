@@ -7,6 +7,7 @@ import com.anitamedical.fieldvisit.data.ProposalAddress
 import com.anitamedical.fieldvisit.data.ProposalCentre
 import com.anitamedical.fieldvisit.data.ProposalCreate
 import com.anitamedical.fieldvisit.data.ProposalLocation
+import com.anitamedical.fieldvisit.data.ProposalOut
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -22,6 +23,8 @@ data class CentreForm(
     val services: List<String> = listOf(""),
     val workingHours: String = "",
     val centreCode: String = "",
+    val gstin: String = "",
+    val pan: String = "",
     val line1: String = "",
     val line2: String = "",
     val locality: String = "",
@@ -43,6 +46,9 @@ data class CentreForm(
         submissionId: String,
         requestedByPhone: String,
         location: ProposalLocation?,
+        supersedesRequestId: String? = null,
+        reason: String? = null,
+        duplicateCandidateId: String? = null,
     ): ProposalCreate = ProposalCreate(
         submissionId = submissionId,
         requestedByPhone = requestedByPhone,
@@ -54,6 +60,8 @@ data class CentreForm(
             services = clean(services),
             workingHours = workingHours.trim().ifBlank { null },
             centreCode = centreCode.trim().ifBlank { null },
+            gstin = gstin.trim().ifBlank { null },
+            pan = pan.trim().ifBlank { null },
         ),
         address = ProposalAddress(
             line1 = line1.trim(),
@@ -66,6 +74,9 @@ data class CentreForm(
             postOfficeName = postOfficeName.trim().ifBlank { null },
         ),
         location = location,
+        duplicateCandidateId = duplicateCandidateId,
+        reason = reason,
+        supersedesRequestId = supersedesRequestId,
     )
 
     fun toPatchData(): Map<String, JsonElement> = mapOf(
@@ -109,6 +120,31 @@ data class CentreForm(
 
         fun emptyForManual(): CentreForm = CentreForm()
 
+        /** G3 / AND-02: pre-fill every value of a returned request for edit and resubmit. */
+        fun fromProposal(proposal: ProposalOut): CentreForm {
+            val values = proposal.proposedValues ?: proposal.previousValues
+            val centre = values?.centre
+            val address = values?.address
+            return CentreForm(
+                centreName = centre?.centreName.orEmpty(),
+                ownerName = centre?.ownerName.orEmpty(),
+                contactName = centre?.contactName.orEmpty(),
+                phones = centre?.phones?.ifEmpty { listOf("") } ?: listOf(""),
+                services = centre?.services?.ifEmpty { listOf("") } ?: listOf(""),
+                workingHours = centre?.workingHours.orEmpty(),
+                centreCode = centre?.centreCode.orEmpty(),
+                gstin = centre?.gstin.orEmpty(),
+                line1 = address?.line1.orEmpty(),
+                line2 = address?.line2.orEmpty(),
+                locality = address?.locality.orEmpty(),
+                district = address?.district.orEmpty(),
+                state = address?.state.orEmpty(),
+                pin = address?.pin.orEmpty(),
+                postOffice = address?.postOffice.orEmpty(),
+                postOfficeName = address?.postOfficeName.orEmpty(),
+            )
+        }
+
         private fun clean(values: List<String>): List<String> =
             values.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     }
@@ -144,6 +180,8 @@ val CentreFormSaver = listSaver<CentreForm, String>(
             form.pin,
             form.postOffice,
             form.postOfficeName,
+            form.gstin,
+            form.pan,
         )
     },
     restore = { values ->
@@ -163,6 +201,8 @@ val CentreFormSaver = listSaver<CentreForm, String>(
             pin = values[12],
             postOffice = values[13],
             postOfficeName = values[14],
+            gstin = values.getOrElse(15) { "" },
+            pan = values.getOrElse(16) { "" },
         )
     },
 )

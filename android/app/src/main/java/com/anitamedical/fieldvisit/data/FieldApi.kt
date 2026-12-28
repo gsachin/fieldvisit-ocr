@@ -67,6 +67,13 @@ interface FieldApi {
         @Body body: ProposalCreate,
     ): ProposalOut
 
+    @POST("v1/centres/{id}/change-requests")
+    suspend fun proposeUpdate(
+        @Path("id") centreId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: UpdateRequestCreate,
+    ): ProposalOut
+
     @GET("v1/change-requests")
     suspend fun myRequests(
         @Query("limit") limit: Int,

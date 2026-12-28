@@ -38,6 +38,7 @@ import com.anitamedical.fieldvisit.ui.home.FieldHomeScreen
 import com.anitamedical.fieldvisit.ui.inventory.MaterialScreen
 import com.anitamedical.fieldvisit.ui.inventory.MaterialViewModel
 import com.anitamedical.fieldvisit.ui.proposals.ProposalDetailScreen
+import com.anitamedical.fieldvisit.ui.proposals.ProposalUpdateResubmitScreen
 import com.anitamedical.fieldvisit.ui.proposals.ProposalsScreen
 import com.anitamedical.fieldvisit.ui.report.ServiceReportScreen
 import com.anitamedical.fieldvisit.ui.report.ServiceReportViewModel
@@ -197,6 +198,29 @@ private fun FieldNavHost(
             ProposalDetailScreen(
                 requestId = proposalId,
                 onBack = { navController.popBackStack() },
+                onEditAndResubmit = { proposal ->
+                    if (proposal.kind == "update") {
+                        navController.navigate("proposal/${proposal.id}/edit")
+                    } else {
+                        draftViewModel.prepareResubmitCreate(proposal)
+                        navController.navigate("centre-review")
+                    }
+                },
+                onOpenProposal = { newProposalId ->
+                    navController.navigate("proposal/$newProposalId")
+                },
+            )
+        }
+        composable("proposal/{proposalId}/edit") { backStackEntry ->
+            val proposalId = backStackEntry.arguments?.getString("proposalId").orEmpty()
+            ProposalUpdateResubmitScreen(
+                requestId = proposalId,
+                onBack = { navController.popBackStack() },
+                onResubmitted = { newProposalId ->
+                    navController.navigate("proposal/$newProposalId") {
+                        popUpTo("proposal/$proposalId/edit") { inclusive = true }
+                    }
+                },
             )
         }
         composable("service-centres") {

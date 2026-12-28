@@ -24,22 +24,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.anitamedical.fieldvisit.data.ProposalOut
 import com.anitamedical.fieldvisit.ui.components.AnitaCard
 import com.anitamedical.fieldvisit.ui.components.AnitaTopBar
 import com.anitamedical.fieldvisit.ui.components.InfoRow
+import com.anitamedical.fieldvisit.ui.components.PrimaryButton
 import com.anitamedical.fieldvisit.ui.components.SectionLabel
 import com.anitamedical.fieldvisit.ui.components.StatusPill
+import com.anitamedical.fieldvisit.ui.components.Tone
 import com.anitamedical.fieldvisit.ui.components.WarningBanner
 
 /**
- * G3 / AND-01: read-only view of a submitted centre request. Every field the
- * detail response holds is shown; pending, approved and returned requests
- * cannot be edited from this screen.
+ * G3 / AND-01 / AND-02: read-only view of a submitted centre request. Every
+ * field the detail response holds is shown. Only a returned request that has
+ * not already been replaced offers "Edit and resubmit"; a replaced request
+ * links to its replacement.
  */
 @Composable
 fun ProposalDetailScreen(
     requestId: String,
     onBack: () -> Unit,
+    onEditAndResubmit: (ProposalOut) -> Unit = {},
+    onOpenProposal: (String) -> Unit = {},
     viewModel: ProposalDetailViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -115,9 +121,18 @@ fun ProposalDetailScreen(
                                     style = MaterialTheme.typography.titleLarge,
                                 )
                             }
+                            val replaced = proposal.supersededByRequestId != null
                             StatusPill(
-                                proposalStatusLabel(proposal.status),
-                                tone = proposalTone(proposal.status),
+                                text = if (replaced) {
+                                    "Resubmitted"
+                                } else {
+                                    proposalStatusLabel(proposal.status)
+                                },
+                                tone = if (replaced) {
+                                    Tone.Info
+                                } else {
+                                    proposalTone(proposal.status)
+                                },
                             )
                         }
                         Spacer(Modifier.height(8.dp))
@@ -129,6 +144,35 @@ fun ProposalDetailScreen(
                         proposal.decisionComment?.takeIf { it.isNotBlank() }?.let { comment ->
                             Spacer(Modifier.height(12.dp))
                             WarningBanner("Reviewer: “$comment”")
+                        }
+                    }
+                }
+                if (proposal.supersededByRequestId != null) {
+                    item(key = "proposal-resubmitted") {
+                        AnitaCard {
+                            SectionLabel("Replaced")
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "This request was resubmitted as a new request.",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            PrimaryButton(
+                                text = "Open new request",
+                                onClick = {
+                                    onOpenProposal(proposal.supersededByRequestId.orEmpty())
+                                },
+                            )
+                        }
+                    }
+                }
+                if (canEditAndResubmit(proposal)) {
+                    item(key = "proposal-edit-resubmit") {
+                        AnitaCard {
+                            PrimaryButton(
+                                text = "Edit and resubmit",
+                                onClick = { onEditAndResubmit(proposal) },
+                            )
                         }
                     }
                 }

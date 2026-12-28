@@ -27,6 +27,7 @@ data class CentreDraft(
     val autoFixes: List<String> = emptyList(),
     val missingFields: List<String> = emptyList(),
     val manual: Boolean = false,
+    val resubmit: ProposalOut? = null,
 )
 
 data class CentreDraftUiState(
@@ -203,6 +204,31 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** G3 / AND-02: pre-fill the centre form from a returned create request. */
+    fun prepareResubmitCreate(proposal: ProposalOut) {
+        _draft.value = CentreDraft(
+            submissionId = proposal.submissionId,
+            resubmit = proposal,
+        )
+        val location = proposal.proposedValues?.location
+        _location.value = if (location?.latitude != null && location.longitude != null) {
+            LocationUiState(
+                latitude = location.latitude,
+                longitude = location.longitude,
+                label = "Location from the returned request",
+            )
+        } else {
+            LocationUiState()
+        }
+        _matches.value = MatchUiState()
+        _submit.value = SubmitUiState()
+        _uiState.value = CentreDraftUiState(
+            processing = false,
+            stage = "Ready to resubmit",
+            ready = true,
+        )
+    }
+
     fun captureLocation() {
         if (_location.value.loading) return
         viewModelScope.launch {
@@ -263,6 +289,13 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
             )
             return
         }
+        val resubmit = _draft.value.resubmit
+        if (resubmit != null && resubmit.status != "returned") {
+            _submit.value = SubmitUiState(
+                error = "Only returned requests can be resubmitted.",
+            )
+            return
+        }
 
         viewModelScope.launch {
             _submit.value = SubmitUiState(saving = true)
@@ -283,18 +316,32 @@ class CentreDraftViewModel(application: Application) : AndroidViewModel(applicat
             }
 
             runCatching {
-                container.fieldRepository.patchSubmission(
-                    submissionId,
-                    form.toPatchData(),
-                    _draft.value.warnings,
-                )
-                container.fieldRepository.propose(
-                    form.toProposal(
-                        submissionId = submissionId,
-                        requestedByPhone = settings.phone,
-                        location = proposalLocation,
-                    ),
-                )
+                if (resubmit != null) {
+                    container.fieldRepository.propose(
+                        form.toProposal(
+                            submissionId = submissionId,
+                            requestedByPhone = settings.phone,
+                            location = proposalLocation,
+                            supersedesRequestId = resubmit.id,
+                            reason = resubmit.reason,
+                            duplicateCandidateId = resubmit.duplicateCandidateId
+                                ?: resubmit.proposedValues?.duplicateCandidateId,
+                        ),
+                    )
+                } else {
+                    container.fieldRepository.patchSubmission(
+                        submissionId,
+                        form.toPatchData(),
+                        _draft.value.warnings,
+                    )
+                    container.fieldRepository.propose(
+                        form.toProposal(
+                            submissionId = submissionId,
+                            requestedByPhone = settings.phone,
+                            location = proposalLocation,
+                        ),
+                    )
+                }
             }.onSuccess { proposal ->
                 _submit.value = SubmitUiState(proposal = proposal)
             }.onFailure { error ->

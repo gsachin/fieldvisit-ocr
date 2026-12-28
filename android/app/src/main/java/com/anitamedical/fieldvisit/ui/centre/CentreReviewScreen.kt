@@ -70,11 +70,17 @@ fun CentreReviewScreen(
     val matches by draftViewModel.matches.collectAsStateWithLifecycle()
     val submit by draftViewModel.submit.collectAsStateWithLifecycle()
 
+    val resubmit = draft.resubmit
     var form by rememberSaveable(stateSaver = CentreFormSaver) {
-        mutableStateOf(CentreForm.from(draft.extraction))
+        mutableStateOf(
+            resubmit?.let { CentreForm.fromProposal(it) }
+                ?: CentreForm.from(draft.extraction),
+        )
     }
-    LaunchedEffect(draft.submissionId) {
-        if (form.centreName.isBlank() && form.line1.isBlank()) {
+    LaunchedEffect(draft.submissionId, resubmit?.id) {
+        if (resubmit != null) {
+            form = CentreForm.fromProposal(resubmit)
+        } else if (form.centreName.isBlank() && form.line1.isBlank()) {
             form = CentreForm.from(draft.extraction)
         }
     }
@@ -102,6 +108,7 @@ fun CentreReviewScreen(
             requestId = proposal.id,
             status = proposal.status,
             comment = proposal.decisionComment,
+            resubmitting = resubmit != null,
             onDone = {
                 draftViewModel.clear()
                 onDone()
@@ -118,8 +125,12 @@ fun CentreReviewScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             AnitaTopBar(
-                title = "Review centre",
-                subtitle = if (draft.manual) "Manual entry" else "Extracted from the photo",
+                title = if (resubmit != null) "Edit and resubmit" else "Review centre",
+                subtitle = when {
+                    resubmit != null -> "Returned request · update the details and send again"
+                    draft.manual -> "Manual entry"
+                    else -> "Extracted from the photo"
+                },
                 onBack = {
                     draftViewModel.clear()
                     onBack()
@@ -137,7 +148,11 @@ fun CentreReviewScreen(
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
                     PrimaryButton(
-                        text = "Submit for approval",
+                        text = if (resubmit != null) {
+                            "Resubmit for approval"
+                        } else {
+                            "Submit for approval"
+                        },
                         onClick = { draftViewModel.submit(form) },
                         loading = submit.saving,
                     )
@@ -270,6 +285,20 @@ fun CentreReviewScreen(
                                 value = form.centreCode,
                                 onValueChange = { form = form.copy(centreCode = it) },
                                 label = "Centre code",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AnitaTextField(
+                                value = form.gstin,
+                                onValueChange = { form = form.copy(gstin = it) },
+                                label = "GSTIN",
+                                modifier = Modifier.weight(1f),
+                            )
+                            AnitaTextField(
+                                value = form.pan,
+                                onValueChange = { form = form.copy(pan = it) },
+                                label = "PAN",
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -515,14 +544,23 @@ private fun SubmittedScreen(
     requestId: String,
     status: String,
     comment: String?,
+    resubmitting: Boolean = false,
     onDone: () -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AnitaTopBar(
-                title = "Submitted for approval",
-                subtitle = "The master-data team will review it",
+                title = if (resubmitting) {
+                    "Resubmitted for approval"
+                } else {
+                    "Submitted for approval"
+                },
+                subtitle = if (resubmitting) {
+                    "The earlier request is linked as replaced"
+                } else {
+                    "The master-data team will review it"
+                },
                 onBack = onDone,
             )
         },

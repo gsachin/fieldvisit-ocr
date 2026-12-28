@@ -132,6 +132,12 @@ class FieldRepository(
     suspend fun propose(request: ProposalCreate): ProposalOut =
         api.propose(UUID.randomUUID().toString(), request)
 
+    suspend fun proposeUpdate(
+        centreId: String,
+        request: UpdateRequestCreate,
+    ): ProposalOut =
+        api.proposeUpdate(centreId, UUID.randomUUID().toString(), request)
+
     suspend fun myRequests(): List<ProposalOut> {
         val phone = settings.settings.first().phone.takeIf { it.isNotBlank() }
         return api.myRequests(limit = 50, requesterPhone = phone).items

@@ -171,6 +171,8 @@ data class ProposalCentre(
     val services: List<String> = emptyList(),
     @SerialName("working_hours") val workingHours: String? = null,
     @SerialName("centre_code") val centreCode: String? = null,
+    val gstin: String? = null,
+    val pan: String? = null,
 )
 
 @Serializable
@@ -198,7 +200,18 @@ data class ProposalCreate(
     val centre: ProposalCentre,
     val address: ProposalAddress,
     val location: ProposalLocation? = null,
+    @SerialName("duplicate_candidate_id") val duplicateCandidateId: String? = null,
     val reason: String? = null,
+    @SerialName("supersedes_request_id") val supersedesRequestId: String? = null,
+)
+
+@Serializable
+data class UpdateRequestCreate(
+    @SerialName("requested_by_phone") val requestedByPhone: String? = null,
+    val changes: JsonObject = JsonObject(emptyMap()),
+    val address: JsonObject? = null,
+    val reason: String? = null,
+    @SerialName("supersedes_request_id") val supersedesRequestId: String? = null,
 )
 
 @Serializable
@@ -224,6 +237,7 @@ data class ProposalValues(
     val changes: ProposalCentreValues? = null,
     val location: ProposalLocation? = null,
     @SerialName("centre_version") val centreVersion: Int? = null,
+    @SerialName("duplicate_candidate_id") val duplicateCandidateId: String? = null,
 )
 
 @Serializable

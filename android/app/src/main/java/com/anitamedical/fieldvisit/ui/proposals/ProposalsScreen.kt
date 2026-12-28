@@ -137,8 +137,8 @@ private fun ProposalCard(proposal: ProposalOut, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             StatusPill(
-                proposalStatusLabel(proposal.status),
-                proposalTone(proposal.status),
+                proposalCardStatusLabel(proposal),
+                proposalCardTone(proposal),
             )
         }
         Spacer(Modifier.height(8.dp))
