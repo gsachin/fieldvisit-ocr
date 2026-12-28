@@ -51,6 +51,30 @@ describe("G09 centre correction helpers", () => {
     });
   });
 
+  it("uses legacy post_office_name as the Post Office fallback and writes post_office", () => {
+    const legacyCentre = {
+      ...centre,
+      address: {
+        ...centre.address,
+        post_office: null,
+        post_office_name: "Legacy PO",
+      },
+    } as Centre;
+    const values = centreToCorrectionValues(legacyCentre);
+    expect(values.post_office).toBe("Legacy PO");
+    expect("post_office_name" in values).toBe(false);
+    expect(buildCentreCorrectionDiff(legacyCentre, values)).toEqual({
+      changes: {},
+      address: {},
+      changedCount: 0,
+    });
+
+    values.post_office = "New PO";
+    expect(buildCentreCorrectionDiff(legacyCentre, values).address).toEqual({
+      post_office: "New PO",
+    });
+  });
+
   it("sends only changed centre and address fields", () => {
     const values = centreToCorrectionValues(centre);
     values.centre_name = "Shree Diagnostics Updated";

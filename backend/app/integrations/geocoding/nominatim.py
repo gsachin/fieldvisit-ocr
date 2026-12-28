@@ -42,7 +42,6 @@ def _from_payload(payload: dict[str, Any], latitude: float, longitude: float) ->
         state=_first(address.get("state")),
         pin=_first(address.get("postcode")),
         post_office=_first(address.get("post_office")),
-        post_office_name=_first(address.get("post_office")),
         latitude=latitude,
         longitude=longitude,
         source="nominatim",

@@ -1,9 +1,102 @@
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy import select
 
-from app.db.models import AuditLog, NotificationOutbox
+from app.db.models import Address, AuditLog, NotificationOutbox
 from tests.conftest import ADMIN_PHONE, FIELD_PHONE
+
+
+def test_legacy_client_post_office_name_only_writes_post_office(
+    client,
+    headers,
+    register_user,
+    grant_role,
+    make_submission,
+    extract_submission,
+    decide_request,
+):
+    """T7/WEB-01: old clients sending only post_office_name still work."""
+    register_user(phone=FIELD_PHONE, key="t7-reg-field")
+    register_user(phone=ADMIN_PHONE, name="Meera Joshi", key="t7-reg-admin")
+    grant_role(ADMIN_PHONE, "master_data_admin")
+    submission = make_submission(key="t7-legacy-sub")
+    extract_submission(submission["id"])
+
+    response = client.post(
+        "/v1/centres/proposals",
+        json={
+            "submission_id": submission["id"],
+            "requested_by_phone": FIELD_PHONE,
+            "centre": {
+                "centre_name": "Legacy Post Office Clinic",
+                "phones": ["+919876543210"],
+                "services": ["X-ray"],
+            },
+            "address": {
+                "line1": "1 Legacy Road",
+                "district": "Pune",
+                "pin": "411001",
+                "post_office_name": "Legacy Post Office",
+            },
+        },
+        headers={
+            **headers,
+            "X-Actor-Phone": FIELD_PHONE,
+            "Idempotency-Key": "t7-legacy-create",
+        },
+    )
+    assert response.status_code == 201, response.text
+    proposed = response.json()["proposed_values"]["address"]
+    assert proposed["post_office"] == "Legacy Post Office"
+    # The legacy field stays accepted and visible in the API.
+    assert proposed["post_office_name"] == "Legacy Post Office"
+
+    result = decide_request(response.json()["id"], key="t7-legacy-create-decide")
+    centre_id = result["centre_id"]
+    centre = client.get(f"/v1/centres/{centre_id}", headers=headers).json()
+    assert centre["address"]["post_office"] == "Legacy Post Office"
+
+    update = client.post(
+        f"/v1/centres/{centre_id}/change-requests",
+        json={
+            "requested_by_phone": FIELD_PHONE,
+            "changes": {},
+            "address": {"post_office_name": "Legacy Updated Office"},
+        },
+        headers={
+            **headers,
+            "X-Actor-Phone": FIELD_PHONE,
+            "Idempotency-Key": "t7-legacy-update",
+        },
+    )
+    assert update.status_code == 201, update.text
+    update_address = update.json()["proposed_values"]["address"]
+    assert update_address["post_office"] == "Legacy Updated Office"
+    assert update_address["post_office_name"] == "Legacy Updated Office"
+
+    decide_request(update.json()["id"], key="t7-legacy-update-decide")
+    updated = client.get(f"/v1/centres/{centre_id}", headers=headers).json()
+    assert updated["address"]["post_office"] == "Legacy Updated Office"
+
+
+def test_centre_read_falls_back_to_post_office_name(
+    client, headers, approved_centre
+):
+    """T7/WEB-01: reads prefer post_office and fall back to post_office_name."""
+    centre_id = approved_centre["id"]
+    address_id = approved_centre["address"]["id"]
+    with client.app.state.session_factory() as db:
+        address = db.get(Address, uuid.UUID(address_id))
+        assert address is not None
+        address.post_office = None
+        address.post_office_name = "Legacy Only Office"
+        db.commit()
+
+    centre = client.get(f"/v1/centres/{centre_id}", headers=headers).json()
+    assert centre["address"]["post_office"] == "Legacy Only Office"
+    assert centre["address"]["post_office_name"] == "Legacy Only Office"
 
 
 def test_proposal_does_not_create_centre(

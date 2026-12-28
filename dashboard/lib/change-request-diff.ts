@@ -36,8 +36,7 @@ export const CHANGE_REQUEST_ADDRESS_LABELS: Record<string, string> = {
   district: "District",
   state: "State",
   pin: "PIN",
-  post_office: "Post office",
-  post_office_name: "Post office name",
+  post_office: "Post Office",
 };
 
 export function changeRequestDiffRows(
@@ -54,7 +53,10 @@ export function changeRequestDiffRows(
       })),
       ...Object.entries(CHANGE_REQUEST_ADDRESS_LABELS).map(([key, label]) => ({
         label,
-        proposed: address[key as keyof AddressValues],
+        proposed:
+          key === "post_office"
+            ? address.post_office ?? address.post_office_name
+            : address[key as keyof AddressValues],
       })),
       { label: "Latitude", proposed: location.latitude ?? centre.latitude },
       { label: "Longitude", proposed: location.longitude ?? centre.longitude },
@@ -74,6 +76,19 @@ export function changeRequestDiffRows(
   const address = request.proposed_values.address;
   if (address) {
     for (const [key, label] of Object.entries(CHANGE_REQUEST_ADDRESS_LABELS)) {
+      if (key === "post_office") {
+        if ("post_office" in address || "post_office_name" in address) {
+          rows.push({
+            label,
+            current:
+              previousAddress.post_office ??
+              previousAddress.post_office_name,
+            proposed: address.post_office ?? address.post_office_name,
+            changed: true,
+          });
+        }
+        continue;
+      }
       if (key in address) {
         rows.push({
           label,

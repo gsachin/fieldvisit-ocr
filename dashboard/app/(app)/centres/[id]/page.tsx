@@ -257,15 +257,14 @@ export default async function CentrePage({
                 <dd>{formatValue(centre.address.pin)}</dd>
               </div>
               <div>
-                <dt>Post office</dt>
-                <dd>{formatValue(centre.address.post_office)}</dd>
+                <dt>Post Office</dt>
+                <dd>
+                  {formatValue(
+                    centre.address.post_office ||
+                      centre.address.post_office_name,
+                  )}
+                </dd>
               </div>
-              {centre.address.post_office_name ? (
-                <div>
-                  <dt>Post office name</dt>
-                  <dd>{formatValue(centre.address.post_office_name)}</dd>
-                </div>
-              ) : null}
               <div>
                 <dt>Address verification</dt>
                 <dd>

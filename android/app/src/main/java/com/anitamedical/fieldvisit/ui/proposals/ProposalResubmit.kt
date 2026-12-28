@@ -124,7 +124,8 @@ data class UpdateResubmitForm(
                 district = address?.district,
                 state = address?.state,
                 pin = address?.pin,
-                postOffice = address?.postOffice,
+                postOffice = address?.postOffice?.takeIf { it.isNotBlank() }
+                    ?: address?.postOfficeName,
                 postOfficeName = address?.postOfficeName,
                 reason = proposal.reason,
             )

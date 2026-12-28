@@ -40,10 +40,12 @@ function currentDisplay(centre: Centre, key: CorrectionFieldKey): string {
       "state",
       "pin",
       "post_office",
-      "post_office_name",
     ].includes(key)
   ) {
-    const value = centre.address[key as keyof Centre["address"]];
+    const value =
+      key === "post_office"
+        ? centre.address.post_office || centre.address.post_office_name
+        : centre.address[key as keyof Centre["address"]];
     return value === null || value === undefined || value === ""
       ? "—"
       : String(value);

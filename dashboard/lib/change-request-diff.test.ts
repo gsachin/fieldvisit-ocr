@@ -54,6 +54,40 @@ describe("changeRequestDiffRows", () => {
     expect(byLabel.get("Longitude")?.proposed).toBe(73.8);
   });
 
+  it("shows one Post Office row falling back to legacy post_office_name", () => {
+    const createRows = changeRequestDiffRows(
+      baseRequest({
+        kind: "create",
+        proposed_values: { address: { post_office_name: "Legacy PO" } },
+      }),
+    );
+    const createLabels = createRows.map((row) => row.label);
+    expect(createLabels).toContain("Post Office");
+    expect(createLabels).not.toContain("Post office name");
+    expect(
+      createRows.find((row) => row.label === "Post Office")?.proposed,
+    ).toBe("Legacy PO");
+
+    const updateRows = changeRequestDiffRows(
+      baseRequest({
+        kind: "update",
+        previous_values: { address: { post_office: "Old PO" } },
+        proposed_values: {
+          changes: {},
+          address: { post_office_name: "New Legacy PO" },
+        },
+      }),
+    );
+    const postRows = updateRows.filter((row) => row.label === "Post Office");
+    expect(postRows).toHaveLength(1);
+    expect(postRows[0]).toEqual({
+      label: "Post Office",
+      current: "Old PO",
+      proposed: "New Legacy PO",
+      changed: true,
+    });
+  });
+
   it("builds current vs proposed changed rows for an update request", () => {
     const changes = {
       centre_name: "New Name",

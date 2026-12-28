@@ -205,6 +205,9 @@ private fun changedCentreFields(changes: ProposalCentreValues): List<ProposalDet
     return fields
 }
 
+private fun postOfficeValue(address: CentreAddress): String? =
+    address.postOffice?.takeIf { it.isNotBlank() } ?: address.postOfficeName
+
 private fun addressFields(address: CentreAddress): List<ProposalDetailField> = listOf(
     ProposalDetailField("Line 1", textOrDash(address.line1)),
     ProposalDetailField("Line 2", textOrDash(address.line2)),
@@ -212,8 +215,7 @@ private fun addressFields(address: CentreAddress): List<ProposalDetailField> = l
     ProposalDetailField("District", textOrDash(address.district)),
     ProposalDetailField("State", textOrDash(address.state)),
     ProposalDetailField("PIN", textOrDash(address.pin)),
-    ProposalDetailField("Post office", textOrDash(address.postOffice)),
-    ProposalDetailField("Post office name", textOrDash(address.postOfficeName)),
+    ProposalDetailField("Post Office", textOrDash(postOfficeValue(address))),
     ProposalDetailField("Latitude", numberOrDash(address.latitude)),
     ProposalDetailField("Longitude", numberOrDash(address.longitude)),
 )
@@ -226,8 +228,7 @@ private fun changedAddressFields(address: CentreAddress): List<ProposalDetailFie
     address.district?.let { fields += ProposalDetailField("District", it) }
     address.state?.let { fields += ProposalDetailField("State", it) }
     address.pin?.let { fields += ProposalDetailField("PIN", it) }
-    address.postOffice?.let { fields += ProposalDetailField("Post office", it) }
-    address.postOfficeName?.let { fields += ProposalDetailField("Post office name", it) }
+    postOfficeValue(address)?.let { fields += ProposalDetailField("Post Office", it) }
     address.latitude?.let { fields += ProposalDetailField("Latitude", it.toString()) }
     address.longitude?.let { fields += ProposalDetailField("Longitude", it.toString()) }
     return fields

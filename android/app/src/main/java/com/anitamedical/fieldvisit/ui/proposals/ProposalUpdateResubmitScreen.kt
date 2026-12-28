@@ -281,15 +281,13 @@ fun ProposalUpdateResubmitScreen(
                                     current.postOffice?.let { value ->
                                         AnitaTextField(
                                             value = value,
-                                            onValueChange = { form = current.copy(postOffice = it) },
-                                            label = "Post office",
-                                        )
-                                    }
-                                    current.postOfficeName?.let { value ->
-                                        AnitaTextField(
-                                            value = value,
-                                            onValueChange = { form = current.copy(postOfficeName = it) },
-                                            label = "Post office name",
+                                            onValueChange = {
+                                                form = current.copy(
+                                                    postOffice = it,
+                                                    postOfficeName = null,
+                                                )
+                                            },
+                                            label = "Post Office",
                                         )
                                     }
                                 }

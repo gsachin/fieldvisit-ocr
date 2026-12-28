@@ -33,8 +33,7 @@ const ADDRESS_FIELDS: [keyof AddressValues & string, string][] = [
   ["district", "District"],
   ["state", "State"],
   ["pin", "PIN"],
-  ["post_office", "Post office"],
-  ["post_office_name", "Post office name"],
+  ["post_office", "Post Office"],
 ];
 
 export const metadata = { title: "Submission detail" };
@@ -152,7 +151,13 @@ export default async function SubmissionPage({
               {ADDRESS_FIELDS.map(([key, label]) => (
                 <div key={key}>
                   <dt>{label}</dt>
-                  <dd>{formatValue(address[key])}</dd>
+                  <dd>
+                    {formatValue(
+                      key === "post_office"
+                        ? address.post_office || address.post_office_name
+                        : address[key],
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>

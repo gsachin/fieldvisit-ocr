@@ -49,8 +49,8 @@ export const QUEUE_FIELD_LABELS: Record<string, string> = {
   district: "District",
   state: "State",
   pin: "PIN",
-  post_office: "Post office",
-  post_office_name: "Post office name",
+  post_office: "Post Office",
+  post_office_name: "Post Office",
   latitude: "Latitude",
   longitude: "Longitude",
 };

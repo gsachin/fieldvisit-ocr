@@ -350,8 +350,10 @@ fun CentreReviewScreen(
                             )
                             AnitaTextField(
                                 value = form.postOffice,
-                                onValueChange = { form = form.copy(postOffice = it) },
-                                label = "Post office",
+                                onValueChange = {
+                                    form = form.copy(postOffice = it, postOfficeName = "")
+                                },
+                                label = "Post Office",
                                 modifier = Modifier.weight(1f),
                             )
                         }

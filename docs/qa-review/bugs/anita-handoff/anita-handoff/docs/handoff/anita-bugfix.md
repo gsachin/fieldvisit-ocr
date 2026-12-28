@@ -519,7 +519,9 @@ Only a person fills the Answer column. A dash means unanswered, and the agent mu
 | D6 | Is GST charged on contingency? | Finance decides | — | T14 |
 | D7 | Who prepares quotations and who is Accounts? | Confirm roles | — | T14 |
 | D8 | Centre Code format? | `AM-<state code>-<6 digits>` | — | T8 |
-| D9 | Which PIN directory file, and who supplies it? | India Post data | — | T7 part B |
+| D9 | Which PIN directory file, and who supplies it? | India Post data | Free text — no PIN directory; manual entry | T7 part B |
+
+**D9 recorded (2026-12-28):** PIN and Post Office are free-text inputs. Do not build a PIN directory, lookup endpoint or picker; T7 Part B is not required.
 
 The company GSTIN and state code are set by a person in each environment. No agent task needs their real values.
 
@@ -574,7 +576,7 @@ The company GSTIN and state code are set by a person in each environment. No age
 
 - **Part A, do now:** every screen on dashboard and Android shows one field labelled “Post Office”. Writes go to `post_office`; reads fall back to `post_office_name`. A migration copies a non-empty `post_office_name` into an empty `post_office`, and reports rows where both differ without overwriting them.
 - **Do not:** drop the column or remove it from the API. Older app versions still send it.
-- **Part B, blocked on D9:** PIN table, `GET /v1/pincodes/{pin}` and the picker. Never generate or sample PIN data yourself.
+- **Part B (D9 answered 2026-12-28: free text — not required):** do not add a PIN table, `GET /v1/pincodes/{pin}` endpoint or picker; PIN and Post Office remain free-text inputs. Never generate or sample PIN data yourself.
 - **Done when:** searching the UI code for “Post office name” finds no label, and tests cover old clients sending only `post_office_name`.
 
 ### T8. Generate Centre Code (WEB-04). Blocked on D8
