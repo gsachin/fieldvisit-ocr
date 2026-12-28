@@ -28,7 +28,10 @@ vi.mock("@/infrastructure/api", () => ({
 }));
 
 vi.mock("@/infrastructure/auth", () => ({
+  ACCOUNTS_ROLES: ["accounts"],
   APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  COMMERCIAL_ROLES: ["reporting_manager", "system_admin", "accounts"],
+  INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
   hasRole: (session: { roles: string[] }, allowed: string[]) =>
     session.roles.some((role) => allowed.includes(role)),
@@ -430,7 +433,7 @@ describe("CommercialQuotationDetailPage G12", () => {
     });
     await renderPage();
     expect(container.textContent).toContain("Quotation actions");
-    expect(container.textContent).toContain("Issue quotation");
+    expect(container.textContent).toContain("Submit for approval");
     expect(container.textContent).not.toContain("Retry PDF");
     expect(container.textContent).toContain("PDF failed");
     expect(container.textContent).toContain("last error PDF_FAILED");
@@ -458,7 +461,7 @@ describe("CommercialQuotationDetailPage G12", () => {
       throw new Error(`unexpected apiGet ${path}`);
     });
     await renderPage();
-    expect(container.textContent).toContain("Record customer acceptance");
+    expect(container.textContent).toContain("Field visitor recorded customer acceptance");
     expect(container.textContent).toContain("Amend to new version");
     expect(container.textContent).toContain("Retry PDF");
     expect(container.textContent).toContain("Capture purchase order");
@@ -662,5 +665,122 @@ describe("CommercialQuotationDetailPage G12", () => {
     });
     await renderPage();
     expect(container.textContent).toContain("GST not calculated");
+  });
+
+  it("shows the T14 commercial_approved verify controls, stock snapshot and revision history", async () => {
+    mocks.session.roles = ["system_admin"];
+    const verification = {
+      decision: "approve",
+      reason: null,
+      verified_by: "user-2",
+      verified_by_name: "Stock Verifier",
+      verified_at: "2026-12-28T10:00:00Z",
+      material_line_count: 1,
+      lines: [
+        {
+          line_no: 1,
+          material_id: "mat-1",
+          description: "CT filter",
+          location: "Central store",
+          requested_quantity: "2",
+          available_quantity: "1",
+          shortage_quantity: "1",
+        },
+      ],
+    };
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 1, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return {
+          ...quotation,
+          status: "commercial_approved",
+          number: "QTN-2026-0042",
+          contingency_paise: 5000,
+          stock_verification: verification,
+        };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return {
+          items: [
+            { ...registerList.items[0], id: "quote-0", number: "QTN-2026-0042", version: 1, status: "issued" },
+            { ...registerList.items[0], id: "quote-1", number: "QTN-2026-0042", version: 2, status: "commercial_approved" },
+          ],
+          next_cursor: null,
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Approve stock verification");
+    expect(container.textContent).toContain("Return with reason");
+    expect(container.textContent).toContain("Stock verification");
+    expect(container.textContent).toContain("Stock Verifier");
+    expect(container.textContent).toContain("Central store");
+    expect(container.textContent).toContain("Shortage");
+    expect(container.textContent).toContain("Contingency (outside GST)");
+    expect(container.textContent).toContain("₹50.00");
+    expect(container.textContent).toContain("Grand total (INR)");
+    expect(container.textContent).toContain("Revision history");
+    expect(container.textContent).toContain("2 revisions of QTN-2026-0042");
+    expect(container.textContent).toContain("Grand total (INR)");
+  });
+
+  it("shows inventory_verified issue-to-customer action and the Accounts inbox link", async () => {
+    mocks.session.roles = ["system_admin"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return {
+          ...quotation,
+          status: "inventory_verified",
+          number: null,
+          issued_at: null,
+        };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Issue to customer");
+
+    // Accounts users view pending quotations read-only with an inbox entry.
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(container);
+    mocks.session.roles = ["accounts"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 1, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return { ...quotation, status: "pending_approval", number: null };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Accounts approval:");
+    expect(
+      container.querySelector('a[href="/commercial/approvals"]'),
+    ).not.toBeNull();
+    expect(container.textContent).not.toContain("Submit for approval");
   });
 });

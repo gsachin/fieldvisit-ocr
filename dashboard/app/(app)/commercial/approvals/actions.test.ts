@@ -39,7 +39,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/infrastructure/auth", () => ({
-  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  COMMERCIAL_ROLES: ["reporting_manager", "system_admin", "accounts"],
   requireRole: async () => ({
     userId: "user-1",
     name: "Approver",

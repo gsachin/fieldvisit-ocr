@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { ApiError, apiPost } from "@/infrastructure/api";
-import { APPROVER_ROLES, requireRole } from "@/infrastructure/auth";
+import { COMMERCIAL_ROLES, requireRole } from "@/infrastructure/auth";
 import {
   APPROVAL_ERROR_MESSAGES,
   INITIAL_APPROVAL_ACTION_STATE,
@@ -20,7 +20,7 @@ export async function decideCommercialApprovalAction(
   _previousState: ApprovalActionState,
   formData: FormData,
 ): Promise<ApprovalActionState> {
-  const session = await requireRole(APPROVER_ROLES);
+  const session = await requireRole(COMMERCIAL_ROLES);
   const decisionId = String(formData.get("decisionId") ?? "").trim();
   const decision = String(formData.get("decision") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();

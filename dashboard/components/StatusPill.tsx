@@ -3,6 +3,9 @@ import { statusLabel } from "@/lib/format";
 const TONES: Record<string, string> = {
   pending: "pending",
   pending_approval: "pending",
+  // T14: post-approval commercial lifecycle states.
+  commercial_approved: "pending",
+  inventory_verified: "info",
   proposed: "pending",
   approved: "approved",
   accepted: "approved",

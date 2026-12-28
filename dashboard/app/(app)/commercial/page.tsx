@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
 import {
-  APPROVER_ROLES,
+  COMMERCIAL_ROLES,
   TICKET_APPROVER_ROLES,
   hasRole,
   requireRole,
@@ -26,6 +26,7 @@ import {
   quoteSupersededByLabel,
   quoteValidityLabel,
   quoteVersionLabel,
+  quotationGrandTotalPaise,
 } from "@/lib/commercial-register";
 import type {
   CentreList,
@@ -68,9 +69,9 @@ export default async function CommercialRegisterPage({
     cursor?: string;
   }>;
 }) {
-  const session = await requireRole(APPROVER_ROLES);
-  // G12/MDA-115: register scope matches TICKET_APPROVER_ROLES; other
-  // approver roles (master_data_admin) are routed to their approval inbox.
+  const session = await requireRole(COMMERCIAL_ROLES);
+  // G12/MDA-115: register scope matches TICKET_APPROVER_ROLES; accounts-only
+  // approvers are routed to their approval inbox (T14).
   const canRegister = hasRole(session, TICKET_APPROVER_ROLES);
   if (!canRegister) {
     redirect("/commercial/approvals");
@@ -151,6 +152,11 @@ export default async function CommercialRegisterPage({
               {summary?.quotation_count ?? items.length}{" "}
               <span className="meta-label">quotations in scope</span>
             </span>
+            {canRegister ? (
+              <Link className="btn btn-primary" href="/commercial/quotations/new">
+                New quotation
+              </Link>
+            ) : null}
           </>
         }
       />
@@ -470,7 +476,16 @@ export default async function CommercialRegisterPage({
                   <span className="queue-sub">
                     {" "}
                     · GST {formatInrFromPaise(item.tax_paise)}
+                    {item.contingency_paise
+                      ? ` · Contingency ${formatInrFromPaise(item.contingency_paise)}`
+                      : ""}
                   </span>
+                  {item.contingency_paise ? (
+                    <span className="queue-sub">
+                      Grand total{" "}
+                      {formatInrFromPaise(quotationGrandTotalPaise(item))}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="commercial-po-cell" role="cell">
                   {item.po_number ? (

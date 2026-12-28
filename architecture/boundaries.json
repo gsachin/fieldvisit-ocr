@@ -1164,6 +1164,18 @@
       [
         "app/(app)/equipment/[id]/page.tsx",
         "infrastructure/auth"
+      ],
+      [
+        "app/(app)/commercial/quotations/new/page.tsx",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/commercial/quotations/new/page.tsx",
+        "infrastructure/auth"
+      ],
+      [
+        "components/QuotationForm.tsx",
+        "app/(app)/commercial/quotations/[id]/actions"
       ]
     ]
   }

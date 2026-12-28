@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CommercialNav } from "@/components/CommercialNav";
 import { PurchaseOrderApproveForm } from "@/components/PurchaseOrderApproveForm";
 import { PurchaseOrderForm } from "@/components/PurchaseOrderForm";
+import { QuotationForm } from "@/components/QuotationForm";
 import { QuotationLifecycleActions } from "@/components/QuotationLifecycleActions";
 import { ReleasePanel } from "@/components/ReleasePanel";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -10,18 +11,21 @@ import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
 import { apiGet } from "@/infrastructure/api";
 import {
-  APPROVER_ROLES,
+  ACCOUNTS_ROLES,
+  COMMERCIAL_ROLES,
+  INVENTORY_ROLES,
   TICKET_APPROVER_ROLES,
   hasRole,
   requireRole,
 } from "@/infrastructure/auth";
-import type { PurchaseOrderFormValues } from "@/lib/commercial-actions";
+import type { PurchaseOrderFormValues, QuotationFormValues } from "@/lib/commercial-actions";
 import {
   formatCommercialDate,
   mismatchLabel,
   pdfStatusLabel,
   quoteIdentifier,
   quoteVersionLabel,
+  quotationGrandTotalPaise,
 } from "@/lib/commercial-register";
 import { formatDateTime, formatInrFromPaise, statusLabel } from "@/lib/format";
 import type {
@@ -142,8 +146,13 @@ async function loadInboxCount(phone: string): Promise<number | null> {
 }
 
 const DONE_MESSAGES: Record<string, string> = {
-  issued: "Quotation issued and number assigned.",
-  accepted: "Customer acceptance recorded.",
+  created: "Draft quotation created.",
+  updated: "Draft quotation saved.",
+  submitted: "Quotation submitted for Accounts approval.",
+  "stock-verified": "Stock verification passed — the quotation is ready to issue.",
+  "stock-returned": "Stock verification returned the quotation to draft.",
+  issued: "Quotation issued to the customer — number assigned and PDF generated.",
+  accepted: "Field visitor recorded customer acceptance.",
   rejected: "Quotation rejected — the customer reason was saved.",
   amended: "Amended into a new version. The previous version is retained.",
   "pdf-generated": "Quotation PDF generated.",
@@ -163,6 +172,30 @@ function toRupeeInput(paise: number): string {
 function percentInput(basisPoints: number): string {
   const percent = basisPoints / 100;
   return Number.isInteger(percent) ? String(percent) : percent.toFixed(2);
+}
+
+function quotationFormValues(quotation: Quotation): QuotationFormValues {
+  return {
+    ticketId: quotation.ticket_id,
+    customerGstin: quotation.customer_gstin ?? "",
+    validUntil: quotation.valid_until ?? "",
+    terms: quotation.terms ?? "",
+    contingency: quotation.contingency_paise
+      ? toRupeeInput(quotation.contingency_paise)
+      : "",
+    lines: quotation.lines.map((line) => ({
+      kind: line.kind === "service" ? "service" : "part",
+      material_id: line.material_id ?? "",
+      service_id: line.service_id ?? "",
+      description: line.description,
+      hsn_sac: line.hsn_sac ?? "",
+      quantity: String(Number(line.quantity)),
+      unit: line.unit ?? "",
+      rate: toRupeeInput(line.rate_paise),
+      discount: toRupeeInput(line.discount_paise),
+      gst: percentInput(line.gst_rate_bp),
+    })),
+  };
 }
 
 function quotationPoFormValues(quotation: Quotation): PurchaseOrderFormValues {
@@ -216,11 +249,13 @@ export default async function CommercialQuotationDetailPage({
   params: Promise<{ id: string }>;
   searchParams?: Promise<{ done?: string; error?: string }>;
 }) {
-  const session = await requireRole(APPROVER_ROLES);
+  const session = await requireRole(COMMERCIAL_ROLES);
   const { id } = await params;
   const pageParams = (await searchParams) ?? {};
   const canOpenTicket = hasRole(session, TICKET_APPROVER_ROLES);
   const canManage = canOpenTicket;
+  const canVerifyStock = hasRole(session, INVENTORY_ROLES);
+  const canDecideAsAccounts = hasRole(session, ACCOUNTS_ROLES);
 
   let quotation: Quotation | null = null;
   let loadError: string | null = null;
@@ -405,6 +440,50 @@ export default async function CommercialQuotationDetailPage({
     remaining: String(entry.remaining),
   }));
   const approvedPo = po && po.status === "approved" ? po : null;
+  const verification = quotation.stock_verification ?? null;
+
+  // T14/§10: every revision of the same number is visible on the detail page.
+  const revisionRows: {
+    id: string;
+    version: number;
+    status: string;
+    created_at: string;
+  }[] = (
+    registerResult.status === "fulfilled" && quotation.number
+      ? registerResult.value.items
+          .filter((item) => item.number === quotation.number)
+          .map((item) => ({
+            id: item.id,
+            version: item.version,
+            status: item.status,
+            created_at: item.created_at,
+          }))
+      : []
+  ).sort((left, right) => left.version - right.version);
+  if (revisionRows.length === 0 && quotation.number) {
+    revisionRows.push({
+      id: quotation.id,
+      version: quotation.version,
+      status: quotation.status,
+      created_at: quotation.created_at,
+    });
+  }
+
+  // T14/§12 web preparation: draft edit form needs a material picker.
+  let materialOptions: { id: string; label: string }[] = [];
+  if (canManage && quotation.status === "draft") {
+    try {
+      const materials = await apiGet<{
+        items?: { id: string; code: string; name: string }[];
+      }>("/v1/materials?limit=200", session.phone);
+      materialOptions = (materials.items ?? []).map((material) => ({
+        id: material.id,
+        label: `${material.code} · ${material.name}`,
+      }));
+    } catch {
+      materialOptions = [];
+    }
+  }
 
   return (
     <>
@@ -432,6 +511,39 @@ export default async function CommercialQuotationDetailPage({
         <div className="banner banner-error" role="alert">
           {pageParams.error}
         </div>
+      ) : null}
+
+      {canDecideAsAccounts && quotation.status === "pending_approval" ? (
+        <div className="callout" role="note">
+          <p>
+            <strong>Accounts approval:</strong>{" "}
+            <Link className="inline-link" href="/commercial/approvals">
+              Open the Approval inbox to review and decide this quotation
+            </Link>
+            .
+          </p>
+        </div>
+      ) : null}
+
+      {canManage && quotation.status === "draft" ? (
+        <Panel
+          title="Edit draft quotation"
+          aside={
+            <span className="panel-aside">
+              Web preparation · lines, contingency and validity
+            </span>
+          }
+        >
+          <details className="approval-review" open>
+            <summary>Edit draft lines, GSTIN, terms and contingency</summary>
+            <QuotationForm
+              mode="edit"
+              quotationId={quotation.id}
+              initial={quotationFormValues(quotation)}
+              materials={materialOptions}
+            />
+          </details>
+        </Panel>
       ) : null}
 
       <Panel
@@ -602,7 +714,8 @@ export default async function CommercialQuotationDetailPage({
           title="Quotation actions"
           aside={
             <span className="panel-aside">
-              Issue, customer response, PDF and delivery
+              Submit, stock verification, issue, customer response, PDF and
+              delivery
             </span>
           }
         >
@@ -612,6 +725,7 @@ export default async function CommercialQuotationDetailPage({
             pdfStatus={quotation.pdf_status}
             pdfErrorCode={quotation.pdf_error_code ?? null}
             canManage={canManage}
+            canVerifyStock={canVerifyStock}
             isSuperseded={Boolean(supersededById)}
           />
         </Panel>
@@ -713,8 +827,167 @@ export default async function CommercialQuotationDetailPage({
               <strong>{formatInrFromPaise(quotation.total_paise)}</strong>
             </dd>
           </div>
+          <div>
+            <dt>Contingency (outside GST)</dt>
+            <dd className="mono">
+              {formatInrFromPaise(quotation.contingency_paise ?? 0)}
+            </dd>
+          </div>
+          <div>
+            <dt>Grand total ({quotation.currency})</dt>
+            <dd className="mono">
+              <strong>
+                {formatInrFromPaise(quotationGrandTotalPaise(quotation))}
+              </strong>
+            </dd>
+          </div>
         </dl>
       </Panel>
+
+      <Panel
+        title="Stock verification"
+        aside={
+          verification ? (
+            <StatusPill
+              status={verification.decision === "approve" ? "approved" : "returned"}
+              label={verification.decision === "approve" ? "Verified" : "Returned"}
+            />
+          ) : undefined
+        }
+      >
+        {!verification ? (
+          <p className="field-hint">
+            No stock verification recorded yet. Inventory verifies stock after
+            Accounts approval and before the quotation is issued to the
+            customer.
+          </p>
+        ) : (
+          <>
+            <dl className="kv two-col">
+              <div>
+                <dt>Decision</dt>
+                <dd>{statusLabel(verification.decision)}</dd>
+              </div>
+              <div>
+                <dt>Verified by</dt>
+                <dd>
+                  {verification.verified_by_name ?? verification.verified_by}
+                </dd>
+              </div>
+              <div>
+                <dt>Verified at</dt>
+                <dd>{formatDateTime(verification.verified_at)}</dd>
+              </div>
+              <div>
+                <dt>Material lines checked</dt>
+                <dd>{verification.material_line_count}</dd>
+              </div>
+              {verification.reason ? (
+                <div>
+                  <dt>Reason</dt>
+                  <dd>{verification.reason}</dd>
+                </div>
+              ) : null}
+            </dl>
+            {verification.lines.length === 0 ? (
+              <p className="field-hint">
+                No material lines — no shortage recorded.
+              </p>
+            ) : (
+              <div className="audit-table-wrap">
+                <table className="audit-table commercial-detail-table">
+                  <caption className="sr-only">
+                    Point-in-time stock verification snapshot per material line
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">#</th>
+                      <th scope="col">Description</th>
+                      <th scope="col">Location</th>
+                      <th scope="col">Requested</th>
+                      <th scope="col">Available</th>
+                      <th scope="col">Shortage</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {verification.lines.map((line) => (
+                      <tr key={`${line.line_no}-${line.material_id ?? "none"}`}>
+                        <td>{line.line_no}</td>
+                        <td>{line.description}</td>
+                        <td>{line.location}</td>
+                        <td className="mono">
+                          {formatQuantity(line.requested_quantity)}
+                        </td>
+                        <td className="mono">
+                          {formatQuantity(line.available_quantity)}
+                        </td>
+                        <td className="mono">
+                          {formatQuantity(line.shortage_quantity)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="field-hint">
+              Point-in-time check only — no stock was reserved, held or
+              deducted.
+            </p>
+          </>
+        )}
+      </Panel>
+
+      {quotation.number ? (
+        <Panel
+          title="Revision history"
+          aside={
+            <span className="panel-aside">
+              {revisionRows.length} revision
+              {revisionRows.length === 1 ? "" : "s"} of {quotation.number}
+            </span>
+          }
+        >
+          <div className="audit-table-wrap">
+            <table className="audit-table commercial-detail-table">
+              <caption className="sr-only">
+                Every revision of quotation {quotation.number}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Version</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Created</th>
+                  <th scope="col">Open</th>
+                </tr>
+              </thead>
+              <tbody>
+                {revisionRows.map((row) => (
+                  <tr key={row.id}>
+                    <td>v{row.version}</td>
+                    <td>
+                      <StatusPill status={row.status} />
+                    </td>
+                    <td>{formatDateTime(row.created_at)}</td>
+                    <td>
+                      {row.id === quotation.id ? (
+                        <span className="field-hint">Current view</span>
+                      ) : (
+                        <Link
+                          className="inline-link"
+                          href={`/commercial/quotations/${row.id}`}
+                        >
+                          Open v{row.version}
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      ) : null}
 
       <ApprovalChainBlock
         title="Quotation approval chain"

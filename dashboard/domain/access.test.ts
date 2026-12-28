@@ -5,6 +5,7 @@ import {
   AUTHENTICATED_ROLES,
   AUDIT_ROLES as AUDIT_ROLE_SET,
   CENTRE_ROLES,
+  COMMERCIAL_ROLES,
   INVENTORY_ROLES,
   NAV_GROUPS,
   NAV_LINKS,
@@ -30,6 +31,7 @@ const ALL_ROLES = [
   "inventory_user",
   "master_data_admin",
   "system_admin",
+  "accounts",
 ];
 
 const AUDIT_ROLES = ["master_data_admin", "system_admin"];
@@ -44,7 +46,7 @@ const MATRIX: Record<string, string[]> = {
   "/inventory/locations": INVENTORY_ROLES,
   "/queue": APPROVER_ROLES,
   "/tickets": TICKET_APPROVER_ROLES,
-  "/commercial": APPROVER_ROLES,
+  "/commercial": COMMERCIAL_ROLES,
   "/centres": CENTRE_ROLES,
   "/reports": REPORT_VIEW_ROLES,
   "/notifications": AUTHENTICATED_ROLES,
@@ -145,13 +147,21 @@ describe("MW-06 truthful navigation", () => {
       "/queue",
       "/tickets",
       "/commercial",
+      "/commercial/approvals",
       "/centres",
       "/reports",
       "/notifications",
     ]);
+    // T14/D7: accounts approves quotations commercially; it reaches the
+    // register, approval inbox and own notifications only.
+    expect(hrefs(["accounts"])).toEqual([
+      "/commercial",
+      "/commercial/approvals",
+      "/notifications",
+    ]);
+    // T14/D7: master_data_admin is removed from commercial authority.
     expect(hrefs(["master_data_admin"])).toEqual([
       "/queue",
-      "/commercial",
       "/inventory",
       "/inventory/materials",
       "/inventory/receipts",
@@ -230,6 +240,7 @@ describe("MW-06 truthful navigation", () => {
     expect(homeRouteForRoles(["reporting_manager"])).toBe("/queue");
     expect(homeRouteForRoles(["master_data_admin"])).toBe("/queue");
     expect(homeRouteForRoles(["system_admin"])).toBe("/queue");
+    expect(homeRouteForRoles(["accounts"])).toBe("/commercial/approvals");
 
     for (const role of ALL_ROLES) {
       const home = homeRouteForRoles([role]);
@@ -243,6 +254,7 @@ describe("MW-06 truthful navigation", () => {
     expect(Object.keys(ROLE_HOME).sort()).toEqual([...ALL_ROLES].sort());
     expect(ROLE_HOME_PRIORITY).toEqual([
       "reporting_manager",
+      "accounts",
       "master_data_admin",
       "system_admin",
       "inventory_user",

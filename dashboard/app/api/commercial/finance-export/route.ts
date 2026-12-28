@@ -1,5 +1,5 @@
 import { ApiError, fetchBinaryFile } from "@/infrastructure/api";
-import { APPROVER_ROLES, getSession, hasRole } from "@/infrastructure/auth";
+import { COMMERCIAL_ROLES, getSession, hasRole } from "@/infrastructure/auth";
 import {
   deniedResponse,
   privateFileHeaders,
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   if (!session) {
     return deniedResponse("Unauthorized", 401);
   }
-  if (!hasRole(session, APPROVER_ROLES)) {
+  if (!hasRole(session, COMMERCIAL_ROLES)) {
     return deniedResponse("Forbidden", 403);
   }
   const params = new URL(request.url).searchParams;

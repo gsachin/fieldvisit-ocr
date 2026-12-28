@@ -34,7 +34,7 @@ vi.mock("@/infrastructure/api", () => ({
   apiPost: (...args: unknown[]) => mocks.apiPost(...args),
 }));
 vi.mock("@/infrastructure/auth", () => ({
-  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  COMMERCIAL_ROLES: ["reporting_manager", "system_admin", "accounts"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
   hasRole: (session: { roles: string[] }, allowed: string[]) =>
     session.roles.some((role) => allowed.includes(role)),

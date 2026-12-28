@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import {
-  APPROVER_ROLES,
+  COMMERCIAL_ROLES,
   SYSTEM_ADMIN_ROLES,
   TICKET_APPROVER_ROLES,
   hasRole,
@@ -56,7 +56,7 @@ export default async function FinanceExportPage({
     confirm_all?: string;
   }>;
 }) {
-  const session = await requireRole(APPROVER_ROLES);
+  const session = await requireRole(COMMERCIAL_ROLES);
   const params = await searchParams;
   const fromRaw = params.from ?? "";
   const toRaw = params.to ?? "";

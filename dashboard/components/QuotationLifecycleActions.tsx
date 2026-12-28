@@ -13,7 +13,9 @@ import {
   generateQuotationPdfAction,
   issueQuotationAction,
   rejectQuotationAction,
+  sendForAcceptanceAction,
   sendQuotationAction,
+  verifyStockAction,
 } from "@/app/(app)/commercial/quotations/[id]/actions";
 import {
   INITIAL_COMMERCIAL_ACTION_STATE,
@@ -40,6 +42,7 @@ export function QuotationLifecycleActions({
   pdfStatus,
   pdfErrorCode = null,
   canManage,
+  canVerifyStock = false,
   isSuperseded = false,
 }: {
   quotationId: string;
@@ -47,6 +50,7 @@ export function QuotationLifecycleActions({
   pdfStatus: string;
   pdfErrorCode?: string | null;
   canManage: boolean;
+  canVerifyStock?: boolean;
   isSuperseded?: boolean;
 }) {
   const [idempotencyKey] = useState(() => {
@@ -60,6 +64,15 @@ export function QuotationLifecycleActions({
     CommercialActionState,
     FormData
   >(issueQuotationAction, INITIAL_COMMERCIAL_ACTION_STATE);
+  const [verifyState, verifyFormAction, verifyPending] = useActionState<
+    CommercialActionState,
+    FormData
+  >(verifyStockAction, INITIAL_COMMERCIAL_ACTION_STATE);
+  const [sendAcceptanceState, sendAcceptanceFormAction, sendAcceptancePending] =
+    useActionState<CommercialActionState, FormData>(
+      sendForAcceptanceAction,
+      INITIAL_COMMERCIAL_ACTION_STATE,
+    );
   const [acceptState, acceptFormAction, acceptPending] = useActionState<
     CommercialActionState,
     FormData
@@ -81,13 +94,18 @@ export function QuotationLifecycleActions({
     FormData
   >(sendQuotationAction, INITIAL_COMMERCIAL_ACTION_STATE);
   const [reason, setReason] = useState("");
+  const [verifyReason, setVerifyReason] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
+  const [localVerifyError, setLocalVerifyError] = useState<string | null>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const verifyReasonRef = useRef<HTMLTextAreaElement>(null);
 
   if (!canManage) return null;
 
   const busy =
     issuePending ||
+    verifyPending ||
+    sendAcceptancePending ||
     acceptPending ||
     rejectPending ||
     amendPending ||
@@ -112,12 +130,52 @@ export function QuotationLifecycleActions({
     startTransition(() => rejectFormAction(data));
   }
 
+  function submitVerifyReturn() {
+    const trimmed = verifyReason.trim();
+    if (!trimmed) {
+      setLocalVerifyError("Add a reason for returning the quotation.");
+      verifyReasonRef.current?.focus();
+      return;
+    }
+    setLocalVerifyError(null);
+    const data = new FormData();
+    data.set("quotationId", quotationId);
+    data.set("idempotencyKey", idempotencyKey);
+    data.set("decision", "return");
+    data.set("reason", trimmed);
+    startTransition(() => verifyFormAction(data));
+  }
+
   return (
     <div className="quotation-actions">
+      {status === "draft" ? (
+        <p className="field-hint">
+          Submit for approval sends this draft to Accounts for commercial
+          approval. No quotation number is assigned until the quotation is
+          issued to the customer after stock verification.
+        </p>
+      ) : null}
       {status === "pending_approval" ? (
         <p className="field-hint">
-          This quotation is awaiting approval steps. Decide them in the{" "}
-          Approval inbox; it is issued automatically when all steps approve.
+          This quotation is awaiting Accounts approval. Accounts decides it in
+          the{" "}
+          <a className="inline-link" href="/commercial/approvals">
+            Approval inbox
+          </a>
+          ; after approval it moves to inventory stock verification before it
+          can be issued to the customer.
+        </p>
+      ) : null}
+      {status === "commercial_approved" ? (
+        <p className="field-hint">
+          Accounts approved this quotation. An inventory user must verify stock
+          availability before the quotation can be issued to the customer.
+        </p>
+      ) : null}
+      {status === "inventory_verified" ? (
+        <p className="field-hint">
+          Stock verification passed. Issuing to the customer allocates the
+          quotation number, locks the PDF and emits the issued event.
         </p>
       ) : null}
       {status === "rejected" ? (
@@ -133,21 +191,109 @@ export function QuotationLifecycleActions({
         </p>
       ) : null}
 
-      {(status === "draft" || status === "issued" || status === "expired") ? (
+      {status === "draft" ? (
         <div className="quotation-action-row">
-          {status === "draft" ? (
-            <form action={issueFormAction}>
+          <form action={issueFormAction}>
+            <input type="hidden" name="quotationId" value={quotationId} />
+            <input
+              type="hidden"
+              name="idempotencyKey"
+              value={idempotencyKey}
+            />
+            <button className="btn btn-primary" type="submit" disabled={busy}>
+              {issuePending ? "Submitting…" : "Submit for approval"}
+            </button>
+          </form>
+        </div>
+      ) : null}
+
+      {status === "commercial_approved" && canVerifyStock ? (
+        <div className="quotation-verify-box">
+          <p className="field-hint">
+            Point-in-time stock check only — verification never reserves,
+            holds or deducts stock.
+          </p>
+          <div className="quotation-action-row">
+            <form action={verifyFormAction}>
               <input type="hidden" name="quotationId" value={quotationId} />
               <input
                 type="hidden"
                 name="idempotencyKey"
                 value={idempotencyKey}
               />
-              <button className="btn btn-primary" type="submit" disabled={busy}>
-                {issuePending ? "Issuing…" : "Issue quotation"}
+              <input type="hidden" name="decision" value="approve" />
+              <button
+                className="btn btn-primary"
+                type="submit"
+                disabled={busy}
+              >
+                {verifyPending ? "Verifying…" : "Approve stock verification"}
               </button>
             </form>
+          </div>
+          <div className="field">
+            <label htmlFor="quotation-verify-return-reason">
+              Return reason (required to return)
+            </label>
+            <textarea
+              ref={verifyReasonRef}
+              id="quotation-verify-return-reason"
+              name="verifyReason"
+              rows={2}
+              maxLength={500}
+              value={verifyReason}
+              disabled={busy}
+              aria-invalid={Boolean(
+                localVerifyError || verifyState.fieldErrors.reason,
+              )}
+              aria-describedby={
+                localVerifyError || verifyState.fieldErrors.reason
+                  ? "quotation-verify-error"
+                  : undefined
+              }
+              onChange={(event) => {
+                setVerifyReason(event.target.value);
+                setLocalVerifyError(null);
+              }}
+              placeholder="Why is the quotation returned to draft?"
+            />
+          </div>
+          {localVerifyError || verifyState.fieldErrors.reason ? (
+            <p className="field-error" id="quotation-verify-error" role="alert">
+              {localVerifyError ?? verifyState.fieldErrors.reason}
+            </p>
           ) : null}
+          <button
+            className="btn"
+            type="button"
+            onClick={submitVerifyReturn}
+            disabled={busy}
+          >
+            {verifyPending ? "Returning…" : "Return with reason"}
+          </button>
+          <ActionError state={verifyState} />
+        </div>
+      ) : null}
+
+      {status === "inventory_verified" ? (
+        <div className="quotation-action-row">
+          <form action={sendAcceptanceFormAction}>
+            <input type="hidden" name="quotationId" value={quotationId} />
+            <input
+              type="hidden"
+              name="idempotencyKey"
+              value={idempotencyKey}
+            />
+            <button className="btn btn-primary" type="submit" disabled={busy}>
+              {sendAcceptancePending ? "Issuing…" : "Issue to customer"}
+            </button>
+          </form>
+        </div>
+      ) : null}
+      <ActionError state={sendAcceptanceState} />
+
+      {(status === "issued" || status === "expired") && !isSuperseded ? (
+        <div className="quotation-action-row">
           {status === "issued" ? (
             <form action={acceptFormAction}>
               <input type="hidden" name="quotationId" value={quotationId} />
@@ -157,23 +303,23 @@ export function QuotationLifecycleActions({
                 value={idempotencyKey}
               />
               <button className="btn btn-primary" type="submit" disabled={busy}>
-                {acceptPending ? "Recording…" : "Record customer acceptance"}
+                {acceptPending
+                  ? "Recording…"
+                  : "Field visitor recorded customer acceptance"}
               </button>
             </form>
           ) : null}
-          {!isSuperseded && (status === "issued" || status === "expired") ? (
-            <form action={amendFormAction}>
-              <input type="hidden" name="quotationId" value={quotationId} />
-              <input
-                type="hidden"
-                name="idempotencyKey"
-                value={idempotencyKey}
-              />
-              <button className="btn" type="submit" disabled={busy}>
-                {amendPending ? "Amending…" : "Amend to new version"}
-              </button>
-            </form>
-          ) : null}
+          <form action={amendFormAction}>
+            <input type="hidden" name="quotationId" value={quotationId} />
+            <input
+              type="hidden"
+              name="idempotencyKey"
+              value={idempotencyKey}
+            />
+            <button className="btn" type="submit" disabled={busy}>
+              {amendPending ? "Amending…" : "Amend to new version"}
+            </button>
+          </form>
         </div>
       ) : null}
       <ActionError state={issueState} />
