@@ -1316,6 +1316,36 @@
     },
     {
       "method": "GET",
+      "path": "/v1/service-catalogue",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "T13/AND-03: any active user; with q searches active services (max 20 rows) and masks charge/GST outside PRICE_ROLES; without q the full list (include_inactive) is master-data only."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/service-catalogue",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Master-data roles."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/service-catalogue/{service_id}",
+      "audience": "user",
+      "auth": "require_roles",
+      "roles": [
+        "master_data_admin",
+        "system_admin"
+      ],
+      "scope": "Master-data roles."
+    },
+    {
+      "method": "GET",
       "path": "/v1/stock-locations",
       "audience": "user",
       "auth": "require_actor",

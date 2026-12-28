@@ -408,6 +408,15 @@
       "notes": "Immutable completion report snapshot with report number and signature reference; PDF rendering remains planned."
     },
     {
+      "table": "service_catalogue",
+      "service": "MST",
+      "steward": "Master-data admin",
+      "classification": "Internal",
+      "retention": "8 years",
+      "write_path": "MST",
+      "notes": "T13/AND-03: billable Service Master (code, name, SAC, standard charge, GST rate); quotation_lines.service_id snapshots it at write time."
+    },
+    {
       "table": "service_types",
       "service": "TKT",
       "steward": "Service operations",

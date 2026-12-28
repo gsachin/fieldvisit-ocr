@@ -67,6 +67,7 @@ from app.db.models.master import (
     EquipmentModel,
 )
 from app.db.models.service import (
+    ServiceCatalogue,
     ServiceReport,
     ServiceReportVersion,
     ServiceType,
@@ -136,6 +137,7 @@ __all__ = [
     "Role",
     "ServiceReport",
     "ServiceReportVersion",
+    "ServiceCatalogue",
     "ServiceType",
     "Submission",
     "Team",

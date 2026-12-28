@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api import idempotency
 from app.api.deps import (
+    MASTER_DATA_ROLES,
     TICKET_APPROVER_ROLES,
     ClientAuth,
     actor_roles,
@@ -15,6 +16,7 @@ from app.api.deps import (
     require_model_reviewer,
     require_system_admin,
 )
+from app.api.errors import forbidden
 from app.db.models.enums import RoleCode
 from app.services import identity
 from app.api_schemas.admin_config import (
@@ -31,6 +33,9 @@ from app.api_schemas.masters import (
     ModelOut,
     ModelReviewRequest,
     ModelUpdate,
+    ServiceCatalogueCreate,
+    ServiceCatalogueOut,
+    ServiceCatalogueUpdate,
     ServiceTypeCreate,
     ServiceTypeOut,
     ServiceTypeUpdate,
@@ -39,6 +44,7 @@ from app.integrations.notifications.templates import MESSAGE_TEMPLATES
 from app.db.session import get_db
 from app.services import commercial as commercial_service
 from app.services import history as history_service
+from app.services import inventory as inventory_service
 from app.services import masters as master_service
 
 router = APIRouter(tags=["masters"])
@@ -116,6 +122,100 @@ def update_service_type(
         request_id=getattr(request.state, "request_id", None),
     )
     return master_service.serialize_service_type(row)
+
+
+@router.get("/service-catalogue", response_model=list[ServiceCatalogueOut])
+def list_service_catalogue(
+    q: str | None = Query(default=None, max_length=200),
+    include_inactive: bool = Query(default=False),
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+):
+    """T13/AND-03: Service Master search for pickers, full list for admins.
+
+    With ``q`` any active user searches active services (at most 20 rows) and
+    the charge/GST rate are masked for callers outside PRICE_ROLES (field
+    users). Without ``q`` the full list (optionally including inactive rows)
+    is limited to master-data administrators.
+    """
+    assert auth.user is not None
+    show_price = inventory_service.pricing_visibility(db, auth.user).price_visible
+    term = (q or "").strip()
+    if term:
+        return master_service.search_service_catalogue(
+            db, term, show_price=show_price
+        )
+    if not actor_roles(db, auth.user) & MASTER_DATA_ROLES:
+        raise forbidden(
+            "Only master-data administrators can list the Service Master."
+        )
+    return master_service.list_service_catalogue(
+        db, include_inactive=include_inactive, show_price=show_price
+    )
+
+
+@router.post("/service-catalogue", response_model=ServiceCatalogueOut, status_code=201)
+def create_service_catalogue(
+    payload: ServiceCatalogueCreate,
+    request: Request,
+    auth: ClientAuth = Depends(require_master_data),
+    db: Session = Depends(get_db),
+):
+    assert auth.user is not None
+    actor = auth.user
+    # T13/AND-03: optional Idempotency-Key protects double-submitted creates.
+    key = (request.headers.get("Idempotency-Key") or "").strip() or None
+    settings = request.app.state.settings
+    body = payload.model_dump(mode="json")
+    if key is not None:
+        replay = idempotency.get_replay(
+            db,
+            "service_catalogue.create",
+            key,
+            body,
+            settings.idempotency_ttl_hours,
+            request=request,
+        )
+        if replay is not None:
+            return idempotency.replay_response(replay)
+    row = master_service.create_service_catalogue(
+        db,
+        payload,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = master_service.serialize_service_catalogue(row)
+    if key is not None:
+        idempotency.save_result(
+            db,
+            "service_catalogue.create",
+            key,
+            body,
+            201,
+            result,
+            settings.idempotency_ttl_hours,
+        )
+        db.commit()
+    return result
+
+
+@router.patch("/service-catalogue/{service_id}", response_model=ServiceCatalogueOut)
+def update_service_catalogue(
+    service_id: uuid.UUID,
+    payload: ServiceCatalogueUpdate,
+    request: Request,
+    auth: ClientAuth = Depends(require_master_data),
+    db: Session = Depends(get_db),
+):
+    assert auth.user is not None
+    row = master_service.update_service_catalogue(
+        db,
+        service_id,
+        payload,
+        actor=auth.user,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return master_service.serialize_service_catalogue(row)
 
 
 @router.get("/models", response_model=list[ModelOut])

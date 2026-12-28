@@ -284,6 +284,19 @@ export interface ServiceType {
   ticket_count?: number;
 }
 
+// T13/AND-03: billable Service Master. Charge and GST are null in field-user
+// responses (masked outside PRICE_ROLES); master-data callers always see them.
+export interface ServiceCatalogue {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  sac_code: string | null;
+  standard_charge_paise: number | null;
+  gst_rate_bp: number | null;
+  active: boolean;
+}
+
 export interface TeamRef {
   id: string;
   name: string;

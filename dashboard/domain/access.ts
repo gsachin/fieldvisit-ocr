@@ -201,6 +201,12 @@ export const NAV_LINKS: NavLink[] = [
     group: "master_data",
   },
   {
+    href: "/admin/services",
+    label: "Services",
+    roles: MASTER_DATA_ROLES,
+    group: "master_data",
+  },
+  {
     href: "/equipment/review",
     label: "Model review",
     roles: MODEL_REVIEW_ROLES,
@@ -272,6 +278,7 @@ export const ROUTE_ACCESS: Record<string, readonly string[]> = {
   "/equipment/review": MODEL_REVIEW_ROLES,
   "/admin/models": MASTER_DATA_ROLES,
   "/admin/service-types": MASTER_DATA_ROLES,
+  "/admin/services": MASTER_DATA_ROLES,
   "/admin/users": SYSTEM_ADMIN_ROLES,
   "/admin/teams": SYSTEM_ADMIN_ROLES,
   "/admin/config": SYSTEM_ADMIN_ROLES,

@@ -195,6 +195,10 @@ class FieldRepository(
     suspend fun materials(query: String): List<MaterialOut> =
         api.materials(query = query.trim().ifBlank { null }).items
 
+    /** T13/AND-03: search the Service Master for the quotation picker. */
+    suspend fun services(query: String): List<ServiceCatalogue> =
+        api.serviceCatalogue(query = query.trim().ifBlank { null })
+
     suspend fun materialByBarcode(code: String): MaterialWithAvailability =
         api.materialByBarcode(code.trim())
 

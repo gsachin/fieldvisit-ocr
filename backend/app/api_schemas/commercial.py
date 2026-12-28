@@ -37,6 +37,10 @@ class QuotationLineIn(BaseModel):
 
     kind: Literal["service", "part"]
     material_id: UUID | None = None
+    # T13/AND-03: billable Service Master link. When present the server fills
+    # description/hsn_sac/rate_paise/discount_paise/gst_rate_bp from the
+    # catalogue row; the client values are ignored (the server prices it).
+    service_id: UUID | None = None
     description: str = Field(min_length=1, max_length=300)
     hsn_sac: str | None = Field(default=None, max_length=20)
     quantity: Decimal = Field(gt=0, le=1_000_000)
@@ -51,6 +55,8 @@ class QuotationLineIn(BaseModel):
             raise ValueError("Part lines require a material.")
         if self.kind == "service" and self.material_id is not None:
             raise ValueError("Service lines cannot reference a material.")
+        if self.service_id is not None and self.kind != "service":
+            raise ValueError("Only service lines can reference a service.")
         return self
 
 
@@ -79,6 +85,7 @@ class QuotationLineOut(BaseModel):
     line_no: int
     kind: str
     material_id: UUID | None = None
+    service_id: UUID | None = None
     description: str
     hsn_sac: str | None = None
     quantity: Decimal

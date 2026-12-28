@@ -150,6 +150,7 @@ describe("NavLinks MDA-309 grouped navigation", () => {
       "/centres",
       "/admin/models",
       "/admin/service-types",
+      "/admin/services",
       "/equipment/review",
       "/admin/import",
     ]);

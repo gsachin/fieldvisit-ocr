@@ -42,6 +42,7 @@ from app.db.models import (
     Quotation,
     QuotationLine,
     QuotationNumberCounter,
+    ServiceCatalogue,
     Ticket,
     TicketEvent,
     User,
@@ -283,6 +284,7 @@ def _recalculate_draft_quotations(db: Session) -> None:
             QuotationLineIn(
                 kind=line.kind,
                 material_id=line.material_id,
+                service_id=line.service_id,
                 description=line.description,
                 hsn_sac=line.hsn_sac,
                 quantity=line.quantity,
@@ -361,6 +363,49 @@ def _try_calculate(
         return None
 
 
+def _resolve_service_lines(
+    db: Session, lines: list[QuotationLineIn]
+) -> list[QuotationLineIn]:
+    """T13/AND-03: the server prices every line that references the Service Master.
+
+    For a line with ``service_id`` the description, SAC/HSN, rate, discount
+    (always 0) and GST rate come from the catalogue row and the client values
+    are ignored, so a field user cannot set a price through the API. Lines
+    without ``service_id`` (free-text services and material lines) are passed
+    through unchanged.
+    """
+    resolved: list[QuotationLineIn] = []
+    errors: list[dict[str, str]] = []
+    for index, line in enumerate(lines):
+        if line.service_id is None:
+            resolved.append(line)
+            continue
+        service = db.get(ServiceCatalogue, line.service_id)
+        if service is None or not service.active:
+            errors.append(
+                {
+                    "field": f"lines[{index}].service_id",
+                    "message": "Choose an active service from the Service Master.",
+                }
+            )
+            resolved.append(line)
+            continue
+        resolved.append(
+            line.model_copy(
+                update={
+                    "description": service.name,
+                    "hsn_sac": service.sac_code,
+                    "rate_paise": service.standard_charge_paise,
+                    "discount_paise": 0,
+                    "gst_rate_bp": service.gst_rate_bp,
+                }
+            )
+        )
+    if errors:
+        raise validation_error("Some quotation lines are invalid.", fields=errors)
+    return resolved
+
+
 def _validate_lines(db: Session, lines: list[QuotationLineIn]) -> None:
     errors: list[dict[str, str]] = []
     for index, line in enumerate(lines):
@@ -430,6 +475,7 @@ def _replace_lines(
                 line_no=index,
                 kind=line.kind,
                 material_id=line.material_id,
+                service_id=line.service_id,
                 description=line.description.strip(),
                 hsn_sac=(line.hsn_sac or "").strip() or None,
                 quantity=line.quantity,
@@ -450,6 +496,7 @@ def serialize_quotation_line(row: QuotationLine) -> dict[str, Any]:
         "line_no": row.line_no,
         "kind": row.kind,
         "material_id": row.material_id,
+        "service_id": row.service_id,
         "description": row.description,
         "hsn_sac": row.hsn_sac,
         "quantity": float(row.quantity),
@@ -605,7 +652,10 @@ def create_quotation(
     settings,
     request_id: str | None = None,
 ) -> Quotation:
-    _validate_lines(db, payload.lines)
+    # T13/AND-03: server-price any line that references the Service Master
+    # before validation and tax calculation.
+    lines = _resolve_service_lines(db, payload.lines)
+    _validate_lines(db, lines)
     centre = _centre(db, ticket)
     customer_gstin = normalize_gstin(payload.customer_gstin) or (
         centre.gstin if centre else None
@@ -613,7 +663,7 @@ def create_quotation(
     seller_code = _seller_state_code(db, settings)
     pos_code = gstin_state_code(customer_gstin) or _centre_state_code(centre)
     result = _try_calculate(
-        payload.lines,
+        lines,
         seller_state_code=seller_code,
         place_of_supply_state_code=pos_code,
     )
@@ -630,12 +680,12 @@ def create_quotation(
         version=1,
         created_by=actor.id,
     )
-    _apply_totals(row, payload.lines, result)
+    _apply_totals(row, lines, result)
     if result is not None:
         row.place_of_supply_state_code = pos_code
     db.add(row)
     db.flush()
-    _replace_lines(db, row, payload.lines, result)
+    _replace_lines(db, row, lines, result)
     audit.record(
         db,
         entity="quotation",
@@ -682,18 +732,21 @@ def update_quotation(
     if "terms" in fields:
         quotation.terms = (payload.terms or "").strip() or None
     if payload.lines is not None:
-        _validate_lines(db, payload.lines)
+        # T13/AND-03: server-price any line that references the Service Master
+        # before validation and tax calculation.
+        lines = _resolve_service_lines(db, payload.lines)
+        _validate_lines(db, lines)
         seller_code = _seller_state_code(db, settings)
         pos_code = gstin_state_code(quotation.customer_gstin) or _centre_state_code(centre)
         result = _try_calculate(
-            payload.lines,
+            lines,
             seller_state_code=seller_code,
             place_of_supply_state_code=pos_code,
         )
-        _apply_totals(quotation, payload.lines, result)
+        _apply_totals(quotation, lines, result)
         if result is not None:
             quotation.place_of_supply_state_code = pos_code
-        _replace_lines(db, quotation, payload.lines, result)
+        _replace_lines(db, quotation, lines, result)
     audit.record(
         db,
         entity="quotation",
@@ -1611,6 +1664,7 @@ def amend_quotation(
         QuotationLineIn(
             kind=line.kind,
             material_id=line.material_id,
+            service_id=line.service_id,
             description=line.description,
             hsn_sac=line.hsn_sac,
             quantity=line.quantity,
