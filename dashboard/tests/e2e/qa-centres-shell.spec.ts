@@ -554,7 +554,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
     }
   });
 
-  test("[RM-055] centres shell and table have no horizontal overflow at 390/768/1440 and stack cards on mobile", async ({
+  test("[RM-055] centres shell and table have no horizontal overflow at 375/390/768/1440 and stack cards on mobile", async ({
     page,
   }) => {
     skipIfRoleUnavailable("master_data_admin");
@@ -563,7 +563,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
     const expectedCount = activeCentres.length;
     expect(expectedCount).toBeGreaterThan(0);
 
-    for (const width of [390, 768, 1440]) {
+    for (const width of [375, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await visit(page, "/centres");
 
@@ -625,7 +625,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
         "Open",
       ]);
 
-      if (width === 390) {
+      if (width <= 390) {
         expect(layout.cellDisplays).toEqual(Array(7).fill("block"));
         expect(layout.beforeContents).toEqual(
           layout.labels.map((label) => `"${label}"`),
@@ -657,6 +657,49 @@ test.describe("Category E centres and shell authenticated verification", () => {
         detailViolations,
         `centre detail axe at ${width}px: ${JSON.stringify(detailViolations)}`,
       ).toEqual([]);
+    }
+  });
+
+  test("[T11/WEB-08] centre directory stacks only when its table container is under 600px, not by window width", async ({
+    page,
+  }) => {
+    skipIfRoleUnavailable("master_data_admin");
+    await applyRoleContext(page, "master_data_admin");
+    const cases = [
+      { width: 1280, horizontal: true },
+      { width: 1024, horizontal: true },
+      { width: 768, horizontal: true },
+      { width: 683, horizontal: true },
+      { width: 640, horizontal: false },
+      { width: 512, horizontal: false },
+      { width: 375, horizontal: false },
+    ];
+    for (const entry of cases) {
+      await page.setViewportSize({ width: entry.width, height: 900 });
+      await visit(page, "/centres");
+      await expectNoHorizontalOverflow(page);
+      const layout = await page.evaluate(() => {
+        const wrap = document.querySelector(".centres-table-wrap") as HTMLElement;
+        const table = document.querySelector(
+          ".centres-table-table",
+        ) as HTMLTableElement;
+        const row = table.querySelector("tbody tr") as HTMLTableRowElement;
+        const cells = Array.from(row.children) as HTMLElement[];
+        return {
+          containerWidth: wrap.getBoundingClientRect().width,
+          horizontal:
+            getComputedStyle(table).display === "table" &&
+            cells.every((cell) => getComputedStyle(cell).display === "table-cell"),
+        };
+      });
+      expect(
+        layout.containerWidth < 600,
+        `${entry.width}px container width ${layout.containerWidth}`,
+      ).toBe(!entry.horizontal);
+      expect(
+        layout.horizontal,
+        `${entry.width}px horizontal layout (container ${layout.containerWidth}px)`,
+      ).toBe(entry.horizontal);
     }
   });
 

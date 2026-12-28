@@ -285,8 +285,9 @@ export default async function CentresPage({
       ) : null}
 
       {items.length > 0 ? (
-        <div className="centres-table">
-          <table className="centres-table-table">
+        <div className="centres-table-wrap">
+          <div className="centres-table">
+            <table className="centres-table-table">
             <caption>Centre directory</caption>
             <thead>
               <tr>
@@ -337,7 +338,8 @@ export default async function CentresPage({
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       ) : null}
 
