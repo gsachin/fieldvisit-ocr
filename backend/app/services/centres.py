@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Select, String, and_, cast, func, or_, select
+from sqlalchemy import Select, String, and_, case, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, lazyload
 
@@ -993,7 +993,47 @@ def _mandatory_error(missing: list[str]) -> AppError:
     )
 
 
-CENTRE_SORTS = ("newest", "oldest", "name_asc", "name_desc", "updated")
+CENTRE_SORTS = (
+    "newest",
+    "oldest",
+    "name_asc",
+    "name_desc",
+    "updated",
+    "updated_asc",
+    "district_asc",
+    "district_desc",
+    "phones_asc",
+    "phones_desc",
+    "version_asc",
+    "version_desc",
+    "approved_asc",
+    "approved_desc",
+)
+
+
+def _invalid_cursor_error() -> AppError:
+    return validation_error(
+        "Cursor is not valid.",
+        fields=[
+            {
+                "field": "cursor",
+                "message": "Use the next_cursor value from the previous page.",
+            }
+        ],
+    )
+
+
+def _nullable_text_key(value: Any) -> str | None:
+    if value is None:
+        return None
+    normalized = str(value).strip().lower()
+    return normalized or None
+
+
+def _first_phone_key(phones: Any) -> str | None:
+    if not isinstance(phones, list) or not phones:
+        return None
+    return _nullable_text_key(phones[0])
 
 
 def list_centres(
@@ -1024,7 +1064,11 @@ def list_centres(
         )
 
     conditions = []
-    join_address = bool(district or pin)
+    join_address = bool(
+        district
+        or pin
+        or sort in {"district_asc", "district_desc"}
+    )
     if q:
         term = q.strip().casefold()
         if term:
@@ -1081,19 +1125,148 @@ def list_centres(
         cursor_builder = (
             lambda row: _encode_cursor(row.created_at, row.id)
         )
-    elif sort == "updated":
-        descending = True
-        stmt = stmt.order_by(Centre.updated_at.desc(), Centre.id.desc())
+    elif sort in ("updated", "updated_asc"):
+        descending = sort == "updated"
+        stmt = stmt.order_by(
+            Centre.updated_at.desc()
+            if descending
+            else Centre.updated_at.asc(),
+            Centre.id.desc() if descending else Centre.id.asc(),
+        )
         if cursor:
             updated_at, row_id = _decode_cursor(cursor)
-            stmt = stmt.where(
-                or_(
-                    Centre.updated_at < updated_at,
-                    and_(Centre.updated_at == updated_at, Centre.id < row_id),
+            if descending:
+                stmt = stmt.where(
+                    or_(
+                        Centre.updated_at < updated_at,
+                        and_(Centre.updated_at == updated_at, Centre.id < row_id),
+                    )
                 )
-            )
+            else:
+                stmt = stmt.where(
+                    or_(
+                        Centre.updated_at > updated_at,
+                        and_(Centre.updated_at == updated_at, Centre.id > row_id),
+                    )
+                )
         cursor_builder = (
             lambda row: _encode_cursor(row.updated_at, row.id)
+        )
+    elif sort in ("approved_asc", "approved_desc"):
+        descending = sort == "approved_desc"
+        stmt = stmt.order_by(
+            Centre.approved_at.desc()
+            if descending
+            else Centre.approved_at.asc(),
+            Centre.id.desc() if descending else Centre.id.asc(),
+        )
+        if cursor:
+            approved_at, row_id = _decode_cursor(cursor)
+            if descending:
+                stmt = stmt.where(
+                    or_(
+                        Centre.approved_at < approved_at,
+                        and_(
+                            Centre.approved_at == approved_at,
+                            Centre.id < row_id,
+                        ),
+                    )
+                )
+            else:
+                stmt = stmt.where(
+                    or_(
+                        Centre.approved_at > approved_at,
+                        and_(
+                            Centre.approved_at == approved_at,
+                            Centre.id > row_id,
+                        ),
+                    )
+                )
+        cursor_builder = (
+            lambda row: _encode_cursor(row.approved_at, row.id)
+        )
+    elif sort in ("version_asc", "version_desc"):
+        descending = sort == "version_desc"
+        stmt = stmt.order_by(
+            Centre.version.desc() if descending else Centre.version.asc(),
+            Centre.id.desc() if descending else Centre.id.asc(),
+        )
+        if cursor:
+            raw_version, row_id = _decode_text_cursor(cursor)
+            try:
+                version_key = int(raw_version)
+            except ValueError as exc:
+                raise _invalid_cursor_error() from exc
+            if descending:
+                stmt = stmt.where(
+                    or_(
+                        Centre.version < version_key,
+                        and_(
+                            Centre.version == version_key,
+                            Centre.id < row_id,
+                        ),
+                    )
+                )
+            else:
+                stmt = stmt.where(
+                    or_(
+                        Centre.version > version_key,
+                        and_(
+                            Centre.version == version_key,
+                            Centre.id > row_id,
+                        ),
+                    )
+                )
+        cursor_builder = (
+            lambda row: _encode_text_cursor(str(row.version), row.id)
+        )
+    elif sort in ("district_asc", "district_desc", "phones_asc", "phones_desc"):
+        descending = sort.endswith("_desc")
+        if sort.startswith("district_"):
+            key_expr = func.nullif(
+                func.lower(func.trim(Address.district)), ""
+            )
+            key_value = lambda row: _nullable_text_key(
+                row.address.district if row.address is not None else None
+            )
+        else:
+            key_expr = func.nullif(
+                func.lower(
+                    func.trim(Centre.phones[0].as_string())
+                ),
+                "",
+            )
+            key_value = lambda row: _first_phone_key(row.phones)
+        # Null/blank values always sort last in both directions.
+        null_rank = case((key_expr.is_(None), 1), else_=0)
+        stmt = stmt.order_by(
+            null_rank.asc(),
+            key_expr.desc() if descending else key_expr.asc(),
+            Centre.id.desc() if descending else Centre.id.asc(),
+        )
+        if cursor:
+            raw_key, row_id = _decode_text_cursor(cursor)
+            cursor_key = raw_key or None
+            id_cmp = (
+                Centre.id < row_id if descending else Centre.id > row_id
+            )
+            if cursor_key is None:
+                stmt = stmt.where(key_expr.is_(None), id_cmp)
+            else:
+                value_cmp = (
+                    key_expr < cursor_key
+                    if descending
+                    else key_expr > cursor_key
+                )
+                stmt = stmt.where(
+                    or_(
+                        key_expr.is_(None),
+                        value_cmp,
+                        and_(key_expr == cursor_key, id_cmp),
+                    )
+                )
+        cursor_builder = (
+            lambda row: _encode_text_cursor(key_value(row) or "", row.id)
         )
     else:
         descending = sort == "name_desc"

@@ -594,7 +594,9 @@ test.describe("Category E centres and shell authenticated verification", () => {
             getComputedStyle(cell, "::before").content,
           ),
           headerTexts: Array.from(table.querySelectorAll("thead th")).map(
-            (th) => th.textContent?.trim(),
+            (th) =>
+              th.querySelector(".grid-head-label")?.textContent?.trim() ??
+              th.textContent?.trim(),
           ),
           headerScopes: Array.from(table.querySelectorAll("thead th")).map(
             (th) => th.getAttribute("scope"),
@@ -701,6 +703,136 @@ test.describe("Category E centres and shell authenticated verification", () => {
         `${entry.width}px horizontal layout (container ${layout.containerWidth}px)`,
       ).toBe(entry.horizontal);
     }
+  });
+
+  test("[T12/WEB-02] centre directory headers are uppercase sort buttons driven by the URL", async ({
+    page,
+  }) => {
+    skipIfRoleUnavailable("master_data_admin");
+    await applyRoleContext(page, "master_data_admin");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await visit(page, "/centres");
+
+    const headers = page.locator(".centres-table-table thead th");
+    await expect(headers).toHaveCount(7);
+    const headerFacts = await headers.evaluateAll((cells) =>
+      cells.map((cell) => {
+        const label = cell.querySelector(".grid-head-label");
+        const indicator = cell.querySelector(".grid-sort-indicator");
+        return {
+          label: label?.textContent?.trim() ?? null,
+          gridTh: cell.classList.contains("grid-th"),
+          textTransform: getComputedStyle(cell).textTransform,
+          ariaSort: cell.getAttribute("aria-sort"),
+          hasButton: Boolean(cell.querySelector("button[type='submit']")),
+          indicatorAriaHidden: indicator?.getAttribute("aria-hidden") ?? null,
+        };
+      }),
+    );
+    expect(headerFacts.map((item) => item.label)).toEqual([
+      "Centre",
+      "District",
+      "Phones",
+      "Version",
+      "Approved",
+      "Updated",
+      "Open",
+    ]);
+    expect(headerFacts.every((item) => item.gridTh)).toBe(true);
+    expect(
+      headerFacts.every((item) => item.textTransform === "uppercase"),
+    ).toBe(true);
+    expect(headerFacts.slice(0, 6).every((item) => item.hasButton)).toBe(true);
+    expect(headerFacts.slice(0, 6).every((item) => item.ariaSort === "none")).toBe(
+      true,
+    );
+    expect(
+      headerFacts.slice(0, 6).every((item) => item.indicatorAriaHidden === "true"),
+    ).toBe(true);
+    expect(headerFacts[6]).toMatchObject({
+      hasButton: false,
+      ariaSort: null,
+      indicatorAriaHidden: null,
+    });
+
+    // Centre ascending -> descending via header buttons, URL and aria-sort.
+    await page.getByRole("button", { name: "Sort by Centre ascending" }).click();
+    await expect(page).toHaveURL(/sort=name_asc/);
+    await page.locator("#main-content").waitFor({ state: "visible" });
+    await expect(
+      page.locator("thead th[aria-sort='ascending'] .grid-head-label"),
+    ).toHaveText("Centre");
+    const namesAsc = await page
+      .locator(".centres-table-table tbody tr td[data-label='Centre'] a")
+      .allTextContents();
+    expect(namesAsc).toEqual(
+      [...namesAsc].sort((a, b) => a.localeCompare(b)),
+    );
+
+    await page.getByRole("button", { name: "Sort by Centre descending" }).click();
+    await expect(page).toHaveURL(/sort=name_desc/);
+    await page.locator("#main-content").waitFor({ state: "visible" });
+    await expect(
+      page.locator("thead th[aria-sort='descending'] .grid-head-label"),
+    ).toHaveText("Centre");
+    const namesDesc = await page
+      .locator(".centres-table-table tbody tr td[data-label='Centre'] a")
+      .allTextContents();
+    expect(namesDesc).toEqual([...namesAsc].reverse());
+    await expect(page.locator("#centre-sort")).toHaveValue("name_desc");
+
+    // Filters survive a header sort; cursor/page are not carried; a header
+    // sort outside the preset options shows the Column sort option.
+    await visit(page, "/centres?status=all");
+    const versionButton = page.getByRole("button", {
+      name: "Sort by Version ascending",
+    });
+    const formInputs = await versionButton
+      .locator("xpath=ancestor::form")
+      .locator("input")
+      .evaluateAll((inputs) =>
+        inputs.map((input) => ({
+          name: (input as HTMLInputElement).name,
+          value: (input as HTMLInputElement).value,
+        })),
+      );
+    expect(formInputs).toContainEqual({ name: "status", value: "all" });
+    expect(formInputs.some((input) => input.name === "cursor")).toBe(false);
+    expect(formInputs.some((input) => input.name === "page")).toBe(false);
+    await versionButton.click();
+    await expect(page).toHaveURL(/status=all/);
+    await expect(page).toHaveURL(/sort=version_asc/);
+    await page.locator("#main-content").waitFor({ state: "visible" });
+    await expect(page.locator("#centre-sort")).toHaveValue("version_asc");
+    await expect(page.locator("#centre-sort option:checked")).toHaveText(
+      "Column sort",
+    );
+    await expect(
+      page.locator("thead th[aria-sort='ascending'] .grid-head-label"),
+    ).toHaveText("Version");
+    const versions = await page
+      .locator(".centres-table-table td[data-label='Version']")
+      .allTextContents();
+    const numericVersions = versions.map((value) =>
+      Number.parseInt(value.replace(/^v/, ""), 10),
+    );
+    expect(numericVersions).toEqual([...numericVersions].sort((a, b) => a - b));
+
+    await page.getByRole("button", { name: "Sort by Version descending" }).click();
+    await expect(page).toHaveURL(/sort=version_desc/);
+    await page.locator("#main-content").waitFor({ state: "visible" });
+    await expect(
+      page.locator("thead th[aria-sort='descending'] .grid-head-label"),
+    ).toHaveText("Version");
+    const versionsDesc = await page
+      .locator(".centres-table-table td[data-label='Version']")
+      .allTextContents();
+    const numericVersionsDesc = versionsDesc.map((value) =>
+      Number.parseInt(value.replace(/^v/, ""), 10),
+    );
+    expect(numericVersionsDesc).toEqual(
+      [...numericVersionsDesc].sort((a, b) => b - a),
+    );
   });
 
   test("[RM-055] centres table links are keyboard reachable with a visible focus ring at 390px", async ({

@@ -11,6 +11,11 @@ import {
 describe("RM-054 centre directory counts and sort helpers", () => {
   it("parses only supported sorts and positive page numbers", () => {
     expect(parseCentreSort("name_asc")).toBe("name_asc");
+    expect(parseCentreSort("district_desc")).toBe("district_desc");
+    expect(parseCentreSort("phones_asc")).toBe("phones_asc");
+    expect(parseCentreSort("version_desc")).toBe("version_desc");
+    expect(parseCentreSort("approved_asc")).toBe("approved_asc");
+    expect(parseCentreSort("updated_asc")).toBe("updated_asc");
     expect(parseCentreSort("bogus")).toBe("newest");
     expect(parseCentreSort(undefined)).toBe("newest");
     expect(parseCentrePage("3")).toBe(3);
@@ -29,6 +34,17 @@ describe("RM-054 centre directory counts and sort helpers", () => {
       }),
     ).toBe(
       "/centres?q=Anita&sort=name_asc&cursor=cursor-next&page=2",
+    );
+    expect(
+      centresListHref({
+        district: "Pune",
+        status: "all",
+        sort: "phones_asc",
+        cursor: "cursor-next",
+        page: 3,
+      }),
+    ).toBe(
+      "/centres?district=Pune&status=all&sort=phones_asc&cursor=cursor-next&page=3",
     );
     expect(centresListHref({ q: "Anita", sort: "newest" })).toBe(
       "/centres?q=Anita",

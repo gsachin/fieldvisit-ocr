@@ -139,7 +139,11 @@ describe("MDA-255 centre directory semantic table", () => {
     expect(table?.querySelector("caption")?.textContent).toBe("Centre directory");
 
     const headers = Array.from(table?.querySelectorAll("thead th") ?? []);
-    expect(headers.map((header) => header.textContent?.trim())).toEqual([
+    expect(
+      headers.map((header) =>
+        header.querySelector(".grid-head-label")?.textContent?.trim(),
+      ),
+    ).toEqual([
       "Centre",
       "District",
       "Phones",
@@ -151,6 +155,14 @@ describe("MDA-255 centre directory semantic table", () => {
     expect(headers.every((header) => header.getAttribute("scope") === "col")).toBe(
       true,
     );
+    expect(
+      headers.every((header) => header.classList.contains("grid-th")),
+    ).toBe(true);
+    expect(headers.slice(0, 6).every((header) => header.querySelector("button"))).toBe(
+      true,
+    );
+    expect(headers[6]?.querySelector("button")).toBeNull();
+    expect(headers[6]?.getAttribute("aria-sort")).toBeNull();
     expect(table?.querySelector('[aria-hidden="true"] thead, thead[aria-hidden="true"]')).toBeNull();
     expect(container.querySelector(".table-head")).toBeNull();
     expect(container.querySelector("a.table-row")).toBeNull();
@@ -190,6 +202,9 @@ describe("MDA-255 centre directory semantic table", () => {
     const compactCss = css.replace(/\s+/g, " ");
     expect(compactCss).toContain(
       ".centres-table-wrap { container-type: inline-size; container-name: centres-table; }",
+    );
+    expect(compactCss).toContain(
+      ".grid-th { text-transform: uppercase; letter-spacing: 0.04em; }",
     );
     // Window media queries must no longer drive the centre table layout.
     const narrow760 = Array.from(css.matchAll(/@media \(max-width: 760px\)/g)).map(

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiGet } from "@/infrastructure/api";
@@ -11,7 +12,7 @@ import {
   requireRole,
 } from "@/infrastructure/auth";
 import { formatDateTime } from "@/lib/format";
-import type { CentreList } from "@/domain/types";
+import type { Centre, CentreList } from "@/domain/types";
 import {
   CENTRE_PAGE_SIZE,
   CENTRE_SORT_OPTIONS,
@@ -119,6 +120,82 @@ export default async function CentresPage({
     Boolean(cursorValue) ||
     page > 1 ||
     sort !== "newest";
+  const sortIsPreset = CENTRE_SORT_OPTIONS.some(
+    (option) => option.value === sort,
+  );
+  const sortBaseParams: Record<string, string> = {};
+  if (query) sortBaseParams.q = query;
+  if (district) sortBaseParams.district = district;
+  if (pin) sortBaseParams.pin = pin;
+  if (status !== "active") sortBaseParams.status = status;
+  const centreColumns: DataTableColumn<Centre>[] = [
+    {
+      key: "centre",
+      label: "Centre",
+      sortAsc: "name_asc",
+      sortDesc: "name_desc",
+      render: (centre) => (
+        <Link
+          className="table-title inline-link"
+          href={`/centres/${centre.id}`}
+        >
+          {centre.centre_name}
+        </Link>
+      ),
+    },
+    {
+      key: "district",
+      label: "District",
+      sortAsc: "district_asc",
+      sortDesc: "district_desc",
+      render: (centre) => centre.address.district ?? "—",
+    },
+    {
+      key: "phones",
+      label: "Phones",
+      sortAsc: "phones_asc",
+      sortDesc: "phones_desc",
+      cellClassName: "mono",
+      render: (centre) =>
+        centre.phones.length ? centre.phones.join(", ") : "—",
+    },
+    {
+      key: "version",
+      label: "Version",
+      sortAsc: "version_asc",
+      sortDesc: "version_desc",
+      cellClassName: "mono",
+      render: (centre) => `v${centre.version}`,
+    },
+    {
+      key: "approved",
+      label: "Approved",
+      sortAsc: "approved_asc",
+      sortDesc: "approved_desc",
+      render: (centre) => formatDateTime(centre.approved_at),
+    },
+    {
+      key: "updated",
+      label: "Updated",
+      sortAsc: "updated_asc",
+      sortDesc: "updated",
+      render: (centre) => formatDateTime(centre.updated_at),
+    },
+    {
+      key: "open",
+      label: "Open",
+      cellClassName: "centres-open",
+      render: (centre) => (
+        <Link
+          className="inline-link"
+          href={`/centres/${centre.id}`}
+          aria-label={`Open ${centre.centre_name}`}
+        >
+          Open <span aria-hidden="true">›</span>
+        </Link>
+      ),
+    },
+  ];
 
   return (
     <>
@@ -230,6 +307,9 @@ export default async function CentresPage({
                   {option.label}
                 </option>
               ))}
+              {sortIsPreset ? null : (
+                <option value={sort}>Column sort</option>
+              )}
             </select>
           </div>
           <div className="ledger-actions">
@@ -287,58 +367,20 @@ export default async function CentresPage({
       {items.length > 0 ? (
         <div className="centres-table-wrap">
           <div className="centres-table">
-            <table className="centres-table-table">
-            <caption>Centre directory</caption>
-            <thead>
-              <tr>
-                <th scope="col">Centre</th>
-                <th scope="col">District</th>
-                <th scope="col">Phones</th>
-                <th scope="col">Version</th>
-                <th scope="col">Approved</th>
-                <th scope="col">Updated</th>
-                <th scope="col">Open</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((centre) => (
-                <tr key={centre.id}>
-                  <td data-label="Centre">
-                    <Link
-                      className="table-title inline-link"
-                      href={`/centres/${centre.id}`}
-                    >
-                      {centre.centre_name}
-                    </Link>
-                  </td>
-                  <td data-label="District">
-                    {centre.address.district ?? "—"}
-                  </td>
-                  <td data-label="Phones" className="mono">
-                    {centre.phones.length ? centre.phones.join(", ") : "—"}
-                  </td>
-                  <td data-label="Version" className="mono">
-                    v{centre.version}
-                  </td>
-                  <td data-label="Approved">
-                    {formatDateTime(centre.approved_at)}
-                  </td>
-                  <td data-label="Updated">
-                    {formatDateTime(centre.updated_at)}
-                  </td>
-                  <td data-label="Open" className="centres-open">
-                    <Link
-                      className="inline-link"
-                      href={`/centres/${centre.id}`}
-                      aria-label={`Open ${centre.centre_name}`}
-                    >
-                      Open <span aria-hidden="true">›</span>
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            </table>
+            <DataTable<Centre>
+              caption="Centre directory"
+              className="centres-table-table"
+              rows={items}
+              rowKey={(centre) => centre.id}
+              columns={centreColumns}
+              sort={{
+                param: "sort",
+                value: sort,
+                defaultSort: "newest",
+                basePath: "/centres",
+                baseParams: sortBaseParams,
+              }}
+            />
           </div>
         </div>
       ) : null}

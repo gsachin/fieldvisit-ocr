@@ -824,6 +824,47 @@ textarea {
   white-space: nowrap;
 }
 
+/* T12/WEB-02: shared sortable header styling. Uppercase is applied by CSS so
+   screen readers keep normal-case header words. */
+.grid-th {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.grid-sort-form {
+  margin: 0;
+}
+
+.grid-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.grid-sort-button:hover {
+  color: var(--ink);
+}
+
+.grid-sort-button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.grid-sort-indicator {
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.75;
+}
+
 @container centres-table (max-width: 599.98px) {
   .centres-table {
     overflow-x: visible;

@@ -11,6 +11,15 @@ export const CENTRE_SORTS = [
   "name_asc",
   "name_desc",
   "oldest",
+  "updated_asc",
+  "district_asc",
+  "district_desc",
+  "phones_asc",
+  "phones_desc",
+  "version_asc",
+  "version_desc",
+  "approved_asc",
+  "approved_desc",
 ] as const;
 
 export type CentreSort = (typeof CENTRE_SORTS)[number];
