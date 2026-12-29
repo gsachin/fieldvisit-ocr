@@ -11,9 +11,10 @@ import com.anitamedical.fieldvisit.data.ProblemBody
 import com.anitamedical.fieldvisit.data.PurchaseOrderCreateRequest
 import com.anitamedical.fieldvisit.data.PurchaseOrderOut
 import com.anitamedical.fieldvisit.data.QuotationOut
-import com.anitamedical.fieldvisit.data.QuotationUpdateRequest
 import com.anitamedical.fieldvisit.data.ServiceCatalogue
 import com.anitamedical.fieldvisit.util.userMessage
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -42,6 +43,8 @@ data class QuotationSaveUiState(
     val saving: Boolean = false,
     val saved: QuotationOut? = null,
     val error: String? = null,
+    val progress: QuotationSaveProgress? = null,
+    val failedFileLocalId: String? = null,
 )
 
 data class MaterialSearchUiState(
@@ -85,6 +88,15 @@ class CommercialViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _quotationSave = MutableStateFlow(QuotationSaveUiState())
     val quotationSave = _quotationSave.asStateFlow()
+
+    // CQW/Step 5 (R11): form state (lines, valid-until, note, pending files,
+    // existing attachments) lives in the ViewModel so rotation/process
+    // recreation keeps a typed note and picked files.
+    private val _quotationForm = MutableStateFlow(QuotationForm())
+    val quotationForm = _quotationForm.asStateFlow()
+    private var quotationFormKey: String? = null
+    private var quotationFormLoaded = false
+    private var quotationSubmissionKey: String? = null
 
     private val _materialSearch = MutableStateFlow(MaterialSearchUiState())
     val materialSearch = _materialSearch.asStateFlow()
@@ -243,46 +255,180 @@ class CommercialViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun createQuotation(ticketId: String, form: QuotationForm) {
-        if (_quotationSave.value.saving) return
-        val missing = form.missingFields()
-        if (missing.isNotEmpty()) {
-            _quotationSave.value = QuotationSaveUiState(
-                error = "Enter ${missing.joinToString(", ")} before saving.",
-            )
-            return
-        }
-        val request = requireNotNull(form.toCreateRequest(ticketId))
-        viewModelScope.launch {
-            _quotationSave.value = QuotationSaveUiState(saving = true)
-            runCatching { repository.createQuotation(request) }
-                .onSuccess { saved ->
-                    _quotationSave.value = QuotationSaveUiState(saved = saved)
-                }
-                .onFailure { error ->
-                    _quotationSave.value =
-                        QuotationSaveUiState(error = problemMessage(error))
-                }
+    /** Reset/prepare the form state only when navigating to a different route. */
+    fun beginQuotationForm(key: String, forceReset: Boolean = false) {
+        if (quotationFormKey == key && !forceReset) return
+        quotationFormKey = key
+        quotationFormLoaded = false
+        quotationSubmissionKey = null
+        _quotationForm.value = QuotationForm()
+        _quotationSave.value = QuotationSaveUiState()
+    }
+
+    /** Edit mode: seed the form once from the loaded draft (R6 prefill). */
+    fun seedQuotationForm(quotationId: String, seed: QuotationForm) {
+        if (quotationFormKey == "edit:$quotationId" && !quotationFormLoaded) {
+            _quotationForm.value = seed
+            quotationFormLoaded = true
         }
     }
 
-    fun updateQuotation(quotationId: String, request: QuotationUpdateRequest) {
+    fun updateQuotationForm(transform: (QuotationForm) -> QuotationForm) {
+        _quotationForm.value = transform(_quotationForm.value)
+    }
+
+    /**
+     * CQW/Step 5 submit flow: upload pending files sequentially (each keeps
+     * its pick-time idempotency key and returned attachment id across
+     * retries), then create/update the quotation with one stable submission
+     * key. Any failure aborts the quotation write and keeps the pending set.
+     */
+    fun submitQuotation(ticketId: String?, quotationId: String?) {
         if (_quotationSave.value.saving) return
+        val form = _quotationForm.value
+        val messages = form.validationMessages()
+        if (messages.isNotEmpty()) {
+            _quotationSave.value = QuotationSaveUiState(error = messages.joinToString("\n"))
+            return
+        }
+        val resolvedTicketId = ticketId ?: _quotationDetail.value.quotation?.ticketId
+        val filesToUpload = form.pendingFiles.filter { it.uploadedAttachmentId == null }
+        if (filesToUpload.isNotEmpty() && resolvedTicketId == null) {
+            _quotationSave.value = QuotationSaveUiState(
+                error = "Could not find the visit for these files. Reopen the quotation and try again.",
+            )
+            return
+        }
+        val submissionKey = quotationSubmissionKey ?: UUID.randomUUID().toString().also {
+            quotationSubmissionKey = it
+        }
         viewModelScope.launch {
-            _quotationSave.value = QuotationSaveUiState(saving = true)
-            runCatching { repository.updateQuotation(quotationId, request) }
-                .onSuccess { saved ->
-                    _quotationSave.value = QuotationSaveUiState(saved = saved)
+            var current = _quotationForm.value
+            val total = filesToUpload.size
+            filesToUpload.forEachIndexed { index, file ->
+                current = current.copy(
+                    pendingFiles = current.pendingFiles.map {
+                        if (it.localId == file.localId) {
+                            it.copy(state = PendingFileState.UPLOADING)
+                        } else {
+                            it
+                        }
+                    },
+                )
+                _quotationForm.value = current
+                _quotationSave.value = QuotationSaveUiState(
+                    saving = true,
+                    progress = QuotationSaveProgress(
+                        uploadingIndex = index + 1,
+                        uploadingTotal = total,
+                        saving = true,
+                    ),
+                )
+                val upload = runCatching {
+                    repository.uploadTicketAttachment(
+                        ticketId = requireNotNull(resolvedTicketId),
+                        imagePath = file.path,
+                        kind = KIND_QUOTATION_NOTE,
+                        idempotencyKey = file.idempotencyKey,
+                        mimeType = file.mime,
+                        uploadName = file.displayName,
+                    )
                 }
-                .onFailure { error ->
-                    _quotationSave.value =
-                        QuotationSaveUiState(error = problemMessage(error))
+                val uploaded = upload.getOrNull()
+                if (uploaded == null) {
+                    current = current.copy(
+                        pendingFiles = current.pendingFiles.map {
+                            if (it.localId == file.localId) {
+                                it.copy(state = PendingFileState.UPLOAD_FAILED)
+                            } else {
+                                it
+                            }
+                        },
+                    )
+                    _quotationForm.value = current
+                    _quotationSave.value = QuotationSaveUiState(
+                        error = "Could not upload “${file.displayName}”. Check your connection " +
+                            "and try again. Your note and files are still here.",
+                        failedFileLocalId = file.localId,
+                    )
+                    return@launch
                 }
+                current = current.copy(
+                    pendingFiles = current.pendingFiles.map {
+                        if (it.localId == file.localId) {
+                            it.copy(
+                                state = PendingFileState.READY,
+                                uploadedAttachmentId = uploaded.id,
+                            )
+                        } else {
+                            it
+                        }
+                    },
+                )
+                _quotationForm.value = current
+            }
+            _quotationSave.value = QuotationSaveUiState(
+                saving = true,
+                progress = QuotationSaveProgress(saving = true),
+            )
+            val finalForm = _quotationForm.value
+            runCatching {
+                if (quotationId != null) {
+                    val request = requireNotNull(finalForm.toUpdateRequest()) {
+                        "Add at least one part or service before saving."
+                    }
+                    repository.updateQuotation(
+                        quotationId = quotationId,
+                        body = request,
+                        idempotencyKey = submissionKey,
+                    )
+                } else {
+                    val request = requireNotNull(finalForm.toCreateRequest(requireNotNull(resolvedTicketId))) {
+                        "Add at least one part or service before saving."
+                    }
+                    repository.createQuotation(
+                        body = request,
+                        idempotencyKey = submissionKey,
+                    )
+                }
+            }.onSuccess { saved ->
+                finalForm.pendingFiles.forEach { pending ->
+                    runCatching { File(pending.path).delete() }
+                }
+                quotationFormKey = null
+                quotationFormLoaded = false
+                quotationSubmissionKey = null
+                _quotationForm.value = QuotationForm()
+                _quotationSave.value = QuotationSaveUiState(saved = saved)
+            }.onFailure { error ->
+                _quotationSave.value = QuotationSaveUiState(
+                    error = problemMessage(error),
+                    // Keep the already-uploaded ids and the stable submission
+                    // key so a retry cannot double-upload or double-create.
+                )
+            }
         }
     }
 
     fun consumeQuotationSaved() {
         _quotationSave.value = QuotationSaveUiState()
+    }
+
+    fun clearSearchResults() {
+        _materialSearch.value = MaterialSearchUiState()
+        _serviceSearch.value = ServiceSearchUiState()
+    }
+
+    fun clearMaterialSearch() {
+        if (_materialSearch.value.query.isNotEmpty() || _materialSearch.value.items.isNotEmpty()) {
+            _materialSearch.value = MaterialSearchUiState()
+        }
+    }
+
+    fun clearServiceSearch() {
+        if (_serviceSearch.value.query.isNotEmpty() || _serviceSearch.value.items.isNotEmpty()) {
+            _serviceSearch.value = ServiceSearchUiState()
+        }
     }
 
     fun createPurchaseOrder(request: PurchaseOrderCreateRequest) {
@@ -349,6 +495,10 @@ class CommercialViewModel(application: Application) : AndroidViewModel(applicati
         _ticketQuotations.value = TicketQuotationsUiState()
         _quotationDetail.value = QuotationDetailUiState()
         _quotationSave.value = QuotationSaveUiState()
+        _quotationForm.value = QuotationForm()
+        quotationFormKey = null
+        quotationFormLoaded = false
+        quotationSubmissionKey = null
         _materialSearch.value = MaterialSearchUiState()
         _serviceSearch.value = ServiceSearchUiState()
         _purchaseOrderDetail.value = PurchaseOrderDetailUiState()

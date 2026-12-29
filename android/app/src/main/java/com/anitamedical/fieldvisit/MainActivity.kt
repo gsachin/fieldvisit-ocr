@@ -353,6 +353,7 @@ private fun FieldNavHost(
             QuotationFormScreen(
                 ticketId = ticketId,
                 quotationId = null,
+                rolesCsv = settings.roles,
                 viewModel = commercialViewModel,
                 onBack = { navController.popBackStack() },
                 onSaved = { quotationId ->
@@ -391,6 +392,7 @@ private fun FieldNavHost(
             QuotationFormScreen(
                 ticketId = null,
                 quotationId = quotationId,
+                rolesCsv = settings.roles,
                 viewModel = commercialViewModel,
                 onBack = { navController.popBackStack() },
                 onSaved = {

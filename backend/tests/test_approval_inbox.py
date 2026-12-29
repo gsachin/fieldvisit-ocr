@@ -207,12 +207,19 @@ def test_inbox_excludes_own_documents_even_with_role(
 
 
 def test_inbox_includes_purchase_order_steps(
-    client, headers, approved_centre, mobile_headers
+    client, headers, approved_centre, mobile_headers, register_user
 ):
     _configure_seller(client)
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
     _, _, quote_id = _accepted_quote_with_po(
         client, headers, approved_centre, mobile_headers, key="inbox-po"
+    )
+    # CQW/Q01 (Rule A): the admin prepares the quotation, so the PO approval
+    # step is seen by a distinct master_data_admin approver (same separation
+    # of duties as production).
+    _, po_approver_headers = _user_headers(
+        client, register_user, "+919700000778", "PO Inbox Approver",
+        "inbox-po-approver", ["master_data_admin", "system_admin"],
     )
     _make_rule(
         client, headers, role="master_data_admin", sequence=1, key="inbox-po-rule",
@@ -243,12 +250,12 @@ def test_inbox_includes_purchase_order_steps(
     requested = client.post(
         f"/v1/purchase-orders/{po_id}/approve",
         json={},
-        headers={**_admin_headers(headers), "Idempotency-Key": "inbox-po-approve-req"},
+        headers={**po_approver_headers, "Idempotency-Key": "inbox-po-approve-req"},
     )
     assert requested.status_code == 200, requested.text
     assert requested.json()["status"] == "pending_approval"
 
-    admin_inbox = _inbox(client, _admin_headers(headers))
+    admin_inbox = _inbox(client, po_approver_headers)
     assert len(admin_inbox["items"]) == 1
     item = admin_inbox["items"][0]
     assert item["entity_type"] == "purchase_order"

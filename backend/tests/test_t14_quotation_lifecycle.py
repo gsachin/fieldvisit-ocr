@@ -100,7 +100,7 @@ def test_submit_without_matching_rule_is_refused_and_never_auto_issues(
     refused = _act(client, "issue", quote_id, preparer_headers(), "nr-submit-1")
     assert refused.status_code == 422, refused.text
     assert refused.json()["code"] == "APPROVAL_NOT_CONFIGURED"
-    after = _quotation(client, quote_id, mobile_headers)
+    after = _quotation(client, quote_id, preparer_headers())
     assert after["status"] == "draft"
     assert after["number"] is None
     assert after["total_paise"] == 28320
@@ -619,7 +619,7 @@ def test_verify_stock_snapshot_shortage_return_and_no_side_effects(
         }
     ]
     created = _create_quote(
-        client, mobile_headers, ticket["id"], service_lines, "stock-svc-q"
+        client, preparer_headers(), ticket["id"], service_lines, "stock-svc-q"
     )
     assert created.status_code == 201, created.text
     service_quote = created.json()["id"]
@@ -660,7 +660,7 @@ def test_contingency_is_preparer_only_and_outside_gst_base(
     assert refused.status_code == 403, refused.text
     assert refused.json()["code"] == "FORBIDDEN"
 
-    draft = _quotation(client, quote_id, mobile_headers)
+    draft = _quotation(client, quote_id, preparer_headers())
     assert draft["contingency_paise"] == 0
     assert draft["total_paise"] == 28320
     assert draft["tax_paise"] == 4320
@@ -673,13 +673,24 @@ def test_contingency_is_preparer_only_and_outside_gst_base(
             headers={**mobile_headers, "Idempotency-Key": f"cont-field-patch-{value}"},
         )
         assert response.status_code == 403, response.text
+    # CQW/D-CQW-01 (Rule B): terms are a preparer-only statement; the field
+    # visitor is refused while the web preparer can still set them.
     terms = client.patch(
         f"/v1/quotations/{quote_id}",
         json={"terms": "Net 15"},
         headers={**mobile_headers, "Idempotency-Key": "cont-field-terms"},
     )
-    assert terms.status_code == 200, terms.text
-    assert terms.json()["contingency_paise"] == 0
+    assert terms.status_code == 403, terms.text
+    assert terms.json()["code"] == "FORBIDDEN"
+    assert "terms" in terms.json()["detail"]
+    terms_ok = client.patch(
+        f"/v1/quotations/{quote_id}",
+        json={"terms": "Net 15"},
+        headers={**preparer_headers(), "Idempotency-Key": "cont-prep-terms"},
+    )
+    assert terms_ok.status_code == 200, terms_ok.text
+    assert terms_ok.json()["terms"] == "Net 15"
+    assert terms_ok.json()["contingency_paise"] == 0
 
     # Web preparer sets contingency; tax/total are unchanged (outside GST base).
     patched = client.patch(
@@ -727,7 +738,7 @@ def test_contingency_is_preparer_only_and_outside_gst_base(
     register = client.get(
         "/v1/commercial/register",
         params={"ticket_id": ticket["id"]},
-        headers=mobile_headers,
+        headers=preparer_headers(),
     )
     assert register.status_code == 200, register.text
     rows = {item["id"]: item for item in register.json()["items"]}
@@ -774,7 +785,7 @@ def test_numbering_revision_inheritance_and_duplicate_constraint(
 
     amended = client.post(
         f"/v1/quotations/{quote_id}/amend",
-        headers={**mobile_headers, "Idempotency-Key": "num-amend-1"},
+        headers={**preparer_headers(), "Idempotency-Key": "num-amend-1"},
     )
     assert amended.status_code == 201, amended.text
     revised = amended.json()
@@ -817,7 +828,7 @@ def test_numbering_revision_inheritance_and_duplicate_constraint(
         client, headers, code="T14-NUM2-MAT", price=10000, key="num2-mat"
     )
     second = _create_quote(
-        client, mobile_headers, ticket2["id"], _lines(material2["id"]), "num2-q"
+        client, preparer_headers(), ticket2["id"], _lines(material2["id"]), "num2-q"
     )
     assert second.status_code == 201, second.text
     second_issued = issue_full_chain(client, second.json()["id"], key="num-chain-2")
@@ -1226,17 +1237,17 @@ def test_existing_quotation_totals_and_status_survive_lifecycle_chain(
     ticket, material, quote_id = _draft_quote(
         client, headers, approved_centre, mobile_headers, key="t14-keep"
     )
-    draft = _quotation(client, quote_id, mobile_headers)
+    draft = _quotation(client, quote_id, preparer_headers())
     assert draft["status"] == "draft"
     assert (draft["total_paise"], draft["tax_paise"]) == (28320, 4320)
     acc_headers = accounts_headers(client)
 
     submit_for_approval(client, quote_id, "keep-submit")
-    assert _quotation(client, quote_id, mobile_headers)["total_paise"] == 28320
+    assert _quotation(client, quote_id, preparer_headers())["total_paise"] == 28320
     approve_quotation(client, quote_id, acc_headers, "keep-approve")
-    assert _quotation(client, quote_id, mobile_headers)["total_paise"] == 28320
+    assert _quotation(client, quote_id, preparer_headers())["total_paise"] == 28320
     verify_stock(client, quote_id, "keep-verify")
-    assert _quotation(client, quote_id, mobile_headers)["total_paise"] == 28320
+    assert _quotation(client, quote_id, preparer_headers())["total_paise"] == 28320
     issued = send_for_acceptance(client, quote_id, "keep-send")
     assert issued["status"] == "issued"
     assert issued["total_paise"] == 28320

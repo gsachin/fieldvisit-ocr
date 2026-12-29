@@ -375,6 +375,7 @@ def list_ticket_attachments(
 async def upload_ticket_attachment(
     ticket_id: uuid.UUID,
     request: Request,
+    response: Response,
     kind: AttachmentKind = Form(...),
     file: UploadFile = File(...),
     auth: ClientAuth = Depends(require_actor),
@@ -422,6 +423,9 @@ async def upload_ticket_attachment(
     )
     result = submission_service.serialize_attachment(attachment)
     status_code = 200 if duplicate else 201
+    # CQW-02 §6.4: a sha256 dedupe within the ticket returns 200 (not the
+    # route's default 201) so the client can tell a fresh upload from a dupe.
+    response.status_code = status_code
     idempotency.save_result(
         db,
         "tickets.attachments",

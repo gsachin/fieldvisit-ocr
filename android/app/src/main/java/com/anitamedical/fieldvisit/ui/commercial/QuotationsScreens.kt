@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anitamedical.fieldvisit.data.CommercialRegisterItemOut
+import com.anitamedical.fieldvisit.data.QuotationLineOut
 import com.anitamedical.fieldvisit.data.QuotationOut
 import com.anitamedical.fieldvisit.ui.components.AnitaCard
 import com.anitamedical.fieldvisit.ui.components.AnitaTextField
@@ -66,6 +68,66 @@ internal fun formatPaise(paise: Long): String {
     val format = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     return format.format(paise / 100.0)
 }
+
+// ---------------------------------------------------------------------------
+// CQW/Q04 lifecycle-aware money display (CQW-03 §4, R7)
+// The server is the control: field_visitor callers get null money until the
+// quotation is issued. Null money is hidden completely (no ₹0, no placeholder).
+// ---------------------------------------------------------------------------
+
+internal fun quotationTitle(number: String?, status: String): String =
+    number ?: if (status == "draft") "Draft" else "Quotation"
+
+internal fun quotationMoneyVisible(quotation: QuotationOut): Boolean =
+    quotation.totalPaise != null
+
+internal fun pricingHiddenNotice(quotation: QuotationOut): String? =
+    if (quotationMoneyVisible(quotation)) null
+    else "Pricing is hidden until the office issues this quotation."
+
+/** Summary card rows; empty list when money is masked. */
+internal fun quotationSummaryRows(quotation: QuotationOut): List<Pair<String, String>> {
+    if (!quotationMoneyVisible(quotation)) return emptyList()
+    return buildList {
+        quotation.taxablePaise?.let { add("Taxable value" to formatPaise(it)) }
+        val cgst = quotation.cgstPaise
+        val sgst = quotation.sgstPaise
+        if (cgst != null && sgst != null) {
+            add("CGST + SGST" to formatPaise(cgst + sgst))
+        }
+        quotation.igstPaise?.let { add("IGST" to formatPaise(it)) }
+        quotation.taxPaise?.let { add("Tax total" to formatPaise(it)) }
+        val total = quotation.totalPaise ?: return@buildList
+        add("Total" to formatPaise(total))
+        val contingency = quotation.contingencyPaise
+        if (contingency != null && contingency > 0L) {
+            add("Contingency" to formatPaise(contingency))
+            add("Grand total" to formatPaise(total + contingency))
+        }
+    }
+}
+
+/** Line meta: identity/quantity only when the line's money is masked. */
+internal fun quotationLineMeta(line: QuotationLineOut): String {
+    val quantity = "${formatQuantity(line.quantity)} ${line.unit.orEmpty()}".trim()
+    val moneyVisible = line.lineTotalPaise != null && line.ratePaise != null
+    if (!moneyVisible) return quantity
+    return listOfNotNull(
+        quantity,
+        line.ratePaise?.let { "× ${formatPaise(it)}" },
+        line.hsnSac?.let { "HSN/SAC $it" },
+        line.gstRateBp?.let { "GST ${bpToPercentText(it)}%" },
+    ).joinToString(" · ")
+}
+
+internal fun quotationLineAmount(line: QuotationLineOut): String? =
+    line.lineTotalPaise?.let(::formatPaise)
+
+internal fun quotationRegisterTotalRow(item: CommercialRegisterItemOut): Pair<String, String>? =
+    item.totalPaise?.let { "Total (incl. tax)" to formatPaise(it) }
+
+internal fun quotationRegisterMismatch(item: CommercialRegisterItemOut): String? =
+    item.mismatchPaise?.takeIf { it != 0L }?.let { "Δ ${formatPaise(kotlin.math.abs(it))}" }
 
 @Composable
 fun TicketQuotationsScreen(
@@ -138,7 +200,7 @@ fun TicketQuotationsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = item.number ?: "Draft",
+                                text = quotationTitle(item.number, item.status),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -147,18 +209,16 @@ fun TicketQuotationsScreen(
                                 tone = commercialTone(item.status),
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        InfoRow("Total (incl. tax)", formatPaise(item.totalPaise))
+                        quotationRegisterTotalRow(item)?.let { (label, value) ->
+                            Spacer(Modifier.height(6.dp))
+                            InfoRow(label, value)
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = listOfNotNull(
                                 item.poNumber?.let { "PO $it" },
                                 item.poStatus?.let { commercialStatusLabel(it) },
-                                if (item.mismatchPaise != null && item.mismatchPaise != 0L) {
-                                    "Δ ${formatPaise(kotlin.math.abs(item.mismatchPaise))}"
-                                } else {
-                                    null
-                                },
+                                quotationRegisterMismatch(item),
                                 "v${item.version}",
                             ).joinToString(" · ").ifBlank { "No PO yet" },
                             style = MaterialTheme.typography.bodySmall,
@@ -204,7 +264,7 @@ fun QuotationDetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AnitaTopBar(
-                title = state.quotation?.number ?: "Quotation",
+                title = state.quotation?.let { quotationTitle(it.number, it.status) } ?: "Quotation",
                 subtitle = commercialStatusLabel(state.quotation?.status ?: "Loading"),
                 onBack = onBack,
             )
@@ -244,7 +304,7 @@ fun QuotationDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = quotation.number ?: "Draft quotation",
+                                text = quotationTitle(quotation.number, quotation.status),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -254,23 +314,28 @@ fun QuotationDetailScreen(
                             )
                         }
                         Spacer(Modifier.height(10.dp))
-                        InfoRow("Taxable value", formatPaise(quotation.taxablePaise))
-                        Spacer(Modifier.height(6.dp))
-                        InfoRow(
-                            "CGST + SGST",
-                            formatPaise(quotation.cgstPaise + quotation.sgstPaise),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        InfoRow("IGST", formatPaise(quotation.igstPaise))
-                        Spacer(Modifier.height(6.dp))
-                        InfoRow("Tax total", formatPaise(quotation.taxPaise))
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Total ${formatPaise(quotation.totalPaise)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        val hiddenNotice = pricingHiddenNotice(quotation)
+                        if (hiddenNotice != null) {
+                            Text(
+                                text = hiddenNotice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            quotationSummaryRows(quotation).forEachIndexed { index, (label, value) ->
+                                if (index > 0) Spacer(Modifier.height(6.dp))
+                                if (label == "Total" || label == "Grand total") {
+                                    Text(
+                                        text = "$label $value",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                } else {
+                                    InfoRow(label, value)
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(10.dp))
                         InfoRow("Version", "v${quotation.version}")
                         quotation.issuedAt?.let {
@@ -311,28 +376,27 @@ fun QuotationDetailScreen(
                                             fontWeight = FontWeight.SemiBold,
                                         )
                                         Text(
-                                            text = listOfNotNull(
-                                                "${formatQuantity(line.quantity)} ${line.unit ?: ""}".trim(),
-                                                "× ${formatPaise(line.ratePaise)}",
-                                                line.hsnSac?.let { "HSN/SAC $it" },
-                                                "GST ${bpToPercentText(line.gstRateBp)}%",
-                                            ).joinToString(" · "),
+                                            text = quotationLineMeta(line),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    Text(
-                                        text = formatPaise(line.lineTotalPaise),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
+                                    quotationLineAmount(line)?.let { amount ->
+                                        Text(
+                                            text = amount,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
                                 }
                                 Spacer(Modifier.height(10.dp))
                             }
-                            Text(
-                                text = "Line amounts exclude tax; totals above include GST as calculated on the server.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (quotationMoneyVisible(quotation)) {
+                                Text(
+                                    text = "Line amounts exclude tax; totals above include GST as calculated on the server.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -412,7 +476,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.quotationActions(
                 Text(
                     text = "Field users prepare drafts only. The web office submits " +
                         "the draft for Accounts approval, verifies stock and issues it " +
-                        "to the customer. Taxable lines need an HSN/SAC first.",
+                        "to the customer.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

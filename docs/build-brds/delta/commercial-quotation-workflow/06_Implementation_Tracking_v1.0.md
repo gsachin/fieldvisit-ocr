@@ -77,6 +77,15 @@ dropped (docs live in-repo, single session), verification discipline kept.
 | **OQ-9** | Approvals inbox N+1 render (2 requests × up to 50 items before first byte) and every review renders `<details open>` → very long page (`approvals/page.tsx:435-437,106`) | **Out of scope** — latency/scanability backlog item | ⏸️ recorded (UX pre-review E3) |
 | **OQ-10** | Local `formatQuantity`/`formatGstRate` duplicated in `quotations/[id]/page.tsx:46-57` and `approvals/page.tsx:49-60`, drifting from the null-safe `lib/format.ts:144-158` | **Consolidation is in scope only where null-safety requires it** (R1/R4 of the UX verdict); full dedup deferred | 🔄 partial — see `evidence/T5-ux-pre-review.md` |
 | **OQ-11** | `CommercialDetailPage.test.ts:317` asserts `₹0.00` and `:737` asserts contingency `₹50.00` — these lock current rendering | **In scope for T5.8** but must be a *deliberate inversion*, not a silent edit (anti-gaming rule P5) | ⬜ tracked for T5.8 |
+| **OQ-12** | Android `Amend (new version)` renders on `accepted` and `rejected` quotations (BUG-Q07) | **Out of scope** — recorded in Android UX pre-review; backlog | ⏸️ recorded (`evidence/T4-ux-pre-review.md`) |
+| **OQ-13** | Android accept action label `Field visitor recorded customer acceptance` has no confirmation dialog; reject card shows error before interaction | **Out of scope** — UX backlog | ⏸️ recorded (Android UX pre-review OOS-2) |
+| **OQ-14** | Android form has no unsaved-changes guard on back; lines/validUntil use `remember` not `rememberSaveable` (new fields covered by R11) | **Out of scope** — UX backlog | ⏸️ recorded (Android UX pre-review OOS-3) |
+| **OQ-15** | `TicketQuotationsScreen` empty state is a long paragraph; clickable card lacks visible affordance/`onClickLabel` | **Out of scope** — UX backlog | ⏸️ recorded (Android UX pre-review OOS-4) |
+| **OQ-16** | Android `formatPaise` uses `Double` division — precision/grouping risk for large amounts | **Out of scope** — use BigDecimal in backlog | ⏸️ recorded (Android UX pre-review OOS-5) |
+| **OQ-17** | Android PO capture form still exposes rate/discount/GST/HSN to field users | **Out of scope** — separate PO workflow decision | ⏸️ recorded (Android UX pre-review OOS-6) |
+| **OQ-18** | Android detail never shows `contingency_paise`/grand total for issued quotations while server grand total = total + contingency | **Out of scope** — data consistency backlog | ⏸️ recorded (Android UX pre-review OOS-7) |
+| **OQ-19** | `AnitaTopBar` clamps title/subtitle to one line with ellipsis at 200% font scale globally | **Out of scope** — design-system backlog | ⏸️ recorded (Android UX pre-review OOS-8) |
+| **OQ-20** | Android detail action message wiped by follow-up `loadQuotation` reset; approvals/register fetch failures silently swallowed | **Out of scope** — UX/state backlog | ⏸️ recorded (Android UX pre-review OOS-9/10) |
 
 ---
 
@@ -106,27 +115,27 @@ dropped (docs live in-repo, single session), verification discipline kept.
 
 | Task | Subtasks | Status | Comment |
 |---|---|---|---|
-| **T2.1** Service constants | `QUOTATION_MONEY_READ_ROLES` · `QUOTATION_CONTEXT_READ_ROLES` · `PRE_APPROVAL_STATUSES` · `MONEY_LINE_KEYS`/`MONEY_HEADER_KEYS` | ⬜ | `services/commercial.py` (CQW-02 §3.1) |
-| **T2.2** `_guard_field_payload` | field money lock (422 field errors) · free-text service rejection · `customer_gstin`/`terms` 403 guards (create + `model_fields_set` on update) · `valid_until` untouched | ⬜ | Pattern: `_guard_contingency:667` (CQW-02 §3.2) |
-| **T2.3** Server pricing | NEW `_resolve_material_lines` (master snapshot, NULL HSN→None, NULL GST→0, 0-price allowed) · role split overwrite-vs-keep for material **and** existing `_resolve_service_lines` (preparer adjustments survive) | ⬜ | CQW-02 §3.3–3.4; must keep `test_t13:292` green |
-| **T2.4** Context link validation | `_validate_quotation_context` (ticket match, kind=quotation_note, no cross-quotation link, dedupe, ≤5) · link on create · swap on draft update (unlink orphans) | ⬜ | Pattern: `_validate_document_attachment:2105` |
-| **T2.5** Role-aware masking | `serialize_quotation(row, db, roles=)` + `serialize_quotation_line(mask_money=)` · register/summary masking · `description` + `attachments` metadata emission | ⬜ | CQW-02 §3.6 |
-| **T2.6** Route wiring | pass `roles` into serializers at all quotation call sites (`commercial.py` api:247,269,295,333,364,402,426,452,478,626 + register/summary) · no gate changes | ⬜ | CQW-02 §4 |
-| **T2.7** Attachment access branch | `_ensure_attachment_access`: linked (`quotation_id` set) → `QUOTATION_CONTEXT_READ_ROLES` only, placed **before** ticket branch; unlinked → existing uploader/ticket scope | ⬜ | `submissions.py:97-135` (CQW-02 §5) |
-| **T2.8** Ticket upload kind | add `quotation_note` to `TICKET_ATTACHMENT_KINDS` (`tickets.py:54-58`) | ⬜ | No new route → no matrix op |
-| **T2.9** docx ingestion | `ALLOWED_UPLOADS` + docx MIME + ext map (`submissions.py:21-26`, ~305) · `ALLOWED_MIMES` (`security/evidence.py:27`) · NEW `app/security/docx.py` container validation (zip header, ≤100 entries, ≤20× ratio, zip-slip, macro parts, require `[Content_Types].xml`+`word/document.xml`) · wire into `EvidencePipeline.process` before AV scan | ⬜ | CQW-02 §6; OQ-4 (full CDR deferred) |
-| **T2.10** Create/update flow integration | `create_quotation`: guard → resolve (service+material) → validate → context link → totals → audit · `update_quotation`: draft guard → field guard → context swap → resolve → totals | ⬜ | CQW-02 §3.7 |
+| **T2.1** Service constants | `QUOTATION_MONEY_READ_ROLES` · `QUOTATION_CONTEXT_READ_ROLES` · `PRE_APPROVAL_STATUSES` · `MONEY_LINE_KEYS`/`MONEY_HEADER_KEYS` | ✅ | `services/commercial.py` (CQW-02 §3.1). Evidence `evidence/T2.md` |
+| **T2.2** `_guard_field_payload` | field money lock (422 field errors) · free-text service rejection · `customer_gstin`/`terms` 403 guards (create + `model_fields_set` on update) · `valid_until` untouched | ✅ | Pattern: `_guard_contingency:667` (CQW-02 §3.2). Header guards raised before collected line errors. `_is_field_actor` also excludes web preparers holding the seeded `field_visitor` role (`evidence/T2.md` decision 7, `evidence/T3.2.md`) |
+| **T2.3** Server pricing | NEW `_resolve_material_lines` (master snapshot, NULL HSN→None, NULL GST→0, 0-price allowed) · role split overwrite-vs-keep for material **and** existing `_resolve_service_lines` (preparer adjustments survive) | ✅ | CQW-02 §3.3–3.4; `test_t13:292` inverted under Rule B (`evidence/T3.1.md`) |
+| **T2.4** Context link validation | `_validate_quotation_context` (ticket match, kind=quotation_note, no cross-quotation link, dedupe, ≤5) · link on create · swap on draft update (unlink orphans) | ✅ | Pattern: `_validate_document_attachment:2105` |
+| **T2.5** Role-aware masking | `serialize_quotation(row, db, roles=)` + `serialize_quotation_line(mask_money=)` · register/summary masking · `description` + `attachments` metadata emission | ✅ | CQW-02 §3.6. Leak self-audit in `evidence/T2.md` |
+| **T2.6** Route wiring | pass `roles` into serializers at all quotation call sites (`commercial.py` api:247,269,295,333,364,402,426,452,478,626 + register/summary) · no gate changes | ✅ | CQW-02 §4 |
+| **T2.7** Attachment access branch | `_ensure_attachment_access`: linked (`quotation_id` set) → `QUOTATION_CONTEXT_READ_ROLES` only, placed **before** ticket branch; unlinked → existing uploader/ticket scope | ✅ | `submissions.py:97-135` (CQW-02 §5) |
+| **T2.8** Ticket upload kind | add `quotation_note` to `TICKET_ATTACHMENT_KINDS` (`tickets.py:54-58`) | ✅ | No new route → no matrix op. Also fixed duplicate-upload response status (200, not 201) in `tickets.py:375,426` — found by T3.4 (`evidence/T3.4.md`) |
+| **T2.9** docx ingestion | `ALLOWED_UPLOADS` + docx MIME + ext map (`submissions.py:21-26`, ~305) · `ALLOWED_MIMES` (`security/evidence.py:27`) · NEW `app/security/docx.py` container validation (zip header, ≤100 entries, ≤20× ratio, zip-slip, macro parts, require `[Content_Types].xml`+`word/document.xml`) · wire into `EvidencePipeline.process` before AV scan | ✅ | CQW-02 §6; OQ-4 (full CDR deferred) |
+| **T2.10** Create/update flow integration | `create_quotation`: guard → resolve (service+material) → validate → context link → totals → audit · `update_quotation`: draft guard → field guard → context swap → resolve → totals | ✅ | CQW-02 §3.7 |
 
 ## Phase 3 — Backend tests (depends on Phase 2)
 
 | Task | Subtasks | Status | Comment |
 |---|---|---|---|
-| **T3.1** Invert + companion tests | INVERT `test_t13_service_catalogue.py:443` → field free-text **422** (rename) · NEW preparer free-text **201** companion · verify `:292` hostile test still green | ⬜ | R6 mitigation (CQW-02 §8.1) |
-| **T3.2** `test_cq01_pricing_lock.py` | 10 cases: hostile material overwrite · legal field payload · money-present 422 · gstin/terms 403 · valid_until 201 · preparer adjustment kept · preparer free-text · NULL HSN/GST snapshot · inactive material 422 · PATCH mirror | ⬜ | CQW-02 §8.2 |
-| **T3.3** `test_cq04_masking.py` | field pre-approval all-null · field issued returned · web draft returned · register masked/unmasked · accounts always | ⬜ | CQW-02 §8.3 |
-| **T3.4** `test_cq05_context.py` | upload kind · link ≤5 · 6th 422 · wrong ticket 422 · wrong kind 422 · dup/cross-link 422 · field content after link 403 · web content 200+headers · field before link 200 · inventory/master_data linked 403 · PATCH swap · non-draft 409 | ⬜ | CQW-02 §8.4 |
-| **T3.5** `test_cq05_docx.py` | valid docx · `.doc` 415 · macro 415/422 · zip-slip · zip-bomb · >10MB 413 · empty · image/pdf regression | ⬜ | CQW-02 §8.5 |
-| **T3.6** Full regression | `cd backend && pytest -q` green (410 baseline + new) · root checks re-run | ⬜ | Exit gate for Phase 4/5 start |
+| **T3.1** Invert + companion tests | INVERT `test_t13_service_catalogue.py:443` → field free-text **422** (rename) · NEW preparer free-text **201** companion · `:292` hostile-money test inverted to **422** per HLD §4.2 (LLD §8.1 prediction stale) | ✅ | R6 mitigation (CQW-02 §8.1). Hostile-money test inverted to **422** per HLD §4.2; free-text companion **201**. Evidence `evidence/T3.1.md` |
+| **T3.2** `test_cq01_pricing_lock.py` | 10 cases: hostile material overwrite · legal field payload · money-present 422 · gstin/terms 403 · valid_until 201 · preparer adjustment kept · preparer free-text · NULL HSN/GST snapshot · inactive material 422 · PATCH mirror | ✅ | CQW-02 §8.2. 11 tests pass; case 1 encoded as **422** per HLD §4.2 (LLD §8.2 case 1 stale — documented). Evidence `evidence/T3.2.md` |
+| **T3.3** `test_cq04_masking.py` | field pre-approval all-null · field issued returned · web draft returned · register masked/unmasked · accounts always | ✅ | CQW-02 §8.3. 2 tests pass. Evidence `evidence/T3.3.md` |
+| **T3.4** `test_cq05_context.py` | upload kind · link ≤5 · 6th 422 · wrong ticket 422 · wrong kind 422 · dup/cross-link 422 · field content after link 403 · web content 200+headers · field before link 200 · inventory/master_data linked 403 · PATCH swap · non-draft 409 | ✅ | CQW-02 §8.4. 5 tests pass. Found & fixed duplicate-upload HTTP 200 (`tickets.py`). Evidence `evidence/T3.4.md` |
+| **T3.5** `test_cq05_docx.py` | valid docx · `.doc` 415 · macro 415/422 · zip-slip · zip-bomb · >10MB 413 · empty · image/pdf regression | ✅ | CQW-02 §8.5. 9 tests pass. Evidence `evidence/T3.5.md` |
+| **T3.6** Full regression | `cd backend && pytest -q` green (410 baseline + new) · root checks re-run | ✅ | Exit gate for Phase 4/5 start. Full `pytest -q`: **718 passed, 4 skipped, 0 failed** in 927.95s (exit 0); all root checks green; independent reviewer PASS (0 blocking). Evidence `evidence/T3.6.md` |
 
 ## Phase 4 — Android (depends on Phase 3; **parallel with Phase 5**)
 
@@ -194,4 +203,8 @@ T0 (decisions/design)
 | 29 Dec 2026 | T1.1–T1.3, T1.5, T1.6 | ⬜ → ✅ | Continuation session verified the Phase-1 code already authored in `7526c44` (register had not been updated). SQLite migration round-trip + all four T1.6 gates green; `update_doc_counts` drift (237→238 schemas) found and fixed. Evidence: `evidence/T1.1…T1.6.md` |
 | 29 Dec 2026 | T1.4 | ⬜ → ⏸️ | Serializer skeleton folded into T2.5/T2.6 — schema defaults keep the contract green without it; BUG-Q04 masking therefore still pending on T2.5 |
 | 29 Dec 2026 | §0 process | + **P9** | User mandate: dashboard/Android UI-UX changes require an expert subagent pass before implementation and a second pass on the diff; verdicts go in the task evidence (scope: Dashboard + Android) |
+| 29 Dec 2026 | T2.1–T2.10 | ⬜ → ✅ | Phase 2 service code verified and regression fixed: `_is_field_actor` now excludes web preparers holding the seeded `field_visitor` role; pre-CQW tests split Rule A (mechanics stay on preparer path) / Rule B (contract tests inverted to HLD §4.2). Evidence `evidence/T2.md` |
+| 29 Dec 2026 | T3.1–T3.5 | ⬜ → ✅ | New suites `test_cq01_pricing_lock.py` (11), `test_cq04_masking.py` (2), `test_cq05_context.py` (5), `test_cq05_docx.py` (9) + T13 inversions/companion. Real failures found: ticket duplicate upload returned 201 (fixed to 200 in `api/v1/tickets.py`), two `test_cq01` assertion defects. Targeted 22-file batch **152 passed**. Evidence `evidence/T3.1…T3.5.md` |
+| 29 Dec 2026 | T3.6 | ⬜ → 🔄 | Started full `backend/` pytest + root checks + independent gate review |
+| 29 Dec 2026 | LLD §8.1/§8.2 | doc defect | LLD §8.2 case 1 and §8.1 single-inversion prediction are stale vs HLD §4.2 (authoritative): field + any money field is **422**, not 201. Recorded in `evidence/T2.md` / `evidence/T3.2.md`; design docs not edited in place |
 | — | — | — | *(next update appended here)* |

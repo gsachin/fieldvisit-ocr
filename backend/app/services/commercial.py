@@ -1033,7 +1033,20 @@ _PREPARER_ONLY_HEADERS = (
 
 
 def _is_field_actor(actor_roles: set[str] | None) -> bool:
-    return bool(actor_roles and actor_roles & {RoleCode.FIELD_VISITOR.value})
+    """True for field-class callers: holds ``field_visitor`` and is **not**
+    also a web preparer (reporting manager / system admin).
+
+    Registration seeds ``field_visitor`` by default, and a user later granted a
+    web-preparer role may keep that default role. Per HLD §4.2/§5 only the web
+    preparer roles (``WEB_PREPARER_ROLES``) keep unchanged freedom ("web
+    preparers unaffected"). Other roles that can read money
+    (``accounts``/``inventory_user``/``master_data_admin``) are not quotation
+    preparers and remain field-locked by design. ``_guard_contingency`` uses
+    the same ``WEB_PREPARER_ROLES`` intersection.
+    """
+    if not actor_roles or not (actor_roles & {RoleCode.FIELD_VISITOR.value}):
+        return False
+    return not (actor_roles & WEB_PREPARER_ROLES)
 
 
 def _guard_contingency(

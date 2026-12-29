@@ -140,11 +140,14 @@ def _lines(material_id: str):
     ]
 
 
-def _create_quote(client, mobile_headers, ticket_id: str, lines, key: str, **extra):
+def _create_quote(client, headers, ticket_id: str, lines, key: str, **extra):
+    # CQW/Q01: client-priced lines are a web-preparer capability; mechanics
+    # tests create through ``preparer_headers()`` (Rule A). Field-actor
+    # capability/refusal tests pass ``mobile_headers`` explicitly (Rule B).
     return client.post(
         "/v1/quotations",
         json={"ticket_id": ticket_id, "lines": lines, **extra},
-        headers={**mobile_headers, "Idempotency-Key": key},
+        headers={**headers, "Idempotency-Key": key},
     )
 
 
@@ -195,7 +198,7 @@ def test_draft_issue_intra_state_numbering_and_edit_guards(
     # US-003: barcodes are stored canonically (uppercase, no spaces/hyphens).
     assert material["barcode"] == "BCQFILTER01"
 
-    created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-1")
+    created = _create_quote(client, preparer_headers(), ticket["id"], _lines(material["id"]), "q-1")
     assert created.status_code == 201, created.text
     quote = created.json()
     assert quote["status"] == "draft"
@@ -226,7 +229,7 @@ def test_draft_issue_intra_state_numbering_and_edit_guards(
     assert patched.status_code == 409
     assert patched.json()["code"] == "QUOTE_NOT_DRAFT"
 
-    second = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-2")
+    second = _create_quote(client, preparer_headers(), ticket["id"], _lines(material["id"]), "q-2")
     second_issued = issue_full_chain(client, second.json()["id"], key="q-2")
     assert second_issued["number"].endswith("-0002")
 
@@ -238,7 +241,7 @@ def test_issue_inter_state_uses_igst(client, headers, approved_centre, mobile_he
         client, headers, approved_centre["id"], mobile_headers, key="q-inter"
     )
     material = _create_material(client, headers, code="Q-FILTER-02", price=10000, key="q-mat-2")
-    created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-inter-1")
+    created = _create_quote(client, preparer_headers(), ticket["id"], _lines(material["id"]), "q-inter-1")
     assert created.status_code == 201, created.text
     body = issue_full_chain(client, created.json()["id"], key="q-inter")
     assert body["place_of_supply_state_code"] == "29"
@@ -259,7 +262,7 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
 
     # Invalid GSTIN is rejected at create with the exact failing part.
     bad = _create_quote(
-        client, mobile_headers, ticket["id"], _lines(material["id"]), "q-bad-gstin",
+        client, preparer_headers(), ticket["id"], _lines(material["id"]), "q-bad-gstin",
         customer_gstin="INVALID",
     )
     assert bad.status_code == 422, bad.text
@@ -268,7 +271,7 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
 
     # A legacy row with a structurally invalid GSTIN is still guarded at issue.
     legacy = _create_quote(
-        client, mobile_headers, ticket["id"], _lines(material["id"]), "q-legacy-gstin",
+        client, preparer_headers(), ticket["id"], _lines(material["id"]), "q-legacy-gstin",
         customer_gstin=MH_GSTIN,
     )
     assert legacy.status_code == 201, legacy.text
@@ -291,7 +294,7 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
         centre = db.get(Centre, uuid.UUID(approved_centre["id"]))
         centre.address.state = None
         db.commit()
-    no_pos = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-nopos")
+    no_pos = _create_quote(client, preparer_headers(), ticket["id"], _lines(material["id"]), "q-nopos")
     refused = client.post(
         f"/v1/quotations/{no_pos.json()['id']}/issue",
         headers={**preparer_headers(), "Idempotency-Key": "q-nopos-issue"},
@@ -303,7 +306,7 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
     lines = _lines(material["id"])
     lines[1]["hsn_sac"] = None
-    no_hsn = _create_quote(client, mobile_headers, ticket["id"], lines, "q-nohsn")
+    no_hsn = _create_quote(client, preparer_headers(), ticket["id"], lines, "q-nohsn")
     refused = client.post(
         f"/v1/quotations/{no_hsn.json()['id']}/issue",
         headers={**preparer_headers(), "Idempotency-Key": "q-nohsn-issue"},
@@ -315,7 +318,7 @@ def test_issue_guards_invalid_gstin_missing_hsn_and_unknown_pos(
 def _accepted_quote_with_po(client, headers, approved_centre, mobile_headers, *, key: str, po_lines=None):
     ticket = in_progress_ticket(client, headers, approved_centre["id"], mobile_headers, key=key)
     material = _create_material(client, headers, code=f"{key.upper()}-MAT", price=10000, key=f"{key}-mat")
-    created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), f"{key}-q")
+    created = _create_quote(client, preparer_headers(), ticket["id"], _lines(material["id"]), f"{key}-q")
     assert created.status_code == 201, created.text
     quote_id = created.json()["id"]
     issue_full_chain(client, quote_id, key=f"{key}-issue")
@@ -627,14 +630,14 @@ def test_amend_issued_creates_new_draft_version(
         client, headers, approved_centre["id"], mobile_headers, key="q-amend"
     )
     material = _create_material(client, headers, code="Q-AMEND-01", price=10000, key="q-amend-mat")
-    created = _create_quote(client, mobile_headers, ticket["id"], _lines(material["id"]), "q-amend-1")
+    created = _create_quote(client, preparer_headers(), ticket["id"], _lines(material["id"]), "q-amend-1")
     quote_id = created.json()["id"]
     issued = issue_full_chain(client, quote_id, key="q-amend-issue")
     assert issued["status"] == "issued"
 
     amended = client.post(
         f"/v1/quotations/{quote_id}/amend",
-        headers={**mobile_headers, "Idempotency-Key": "q-amend-do"},
+        headers={**preparer_headers(), "Idempotency-Key": "q-amend-do"},
     )
     assert amended.status_code == 201, amended.text
     body = amended.json()

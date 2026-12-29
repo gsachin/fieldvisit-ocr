@@ -7,7 +7,7 @@ from app.finance.amount_words import amount_in_words_paise
 from app.services import auth as auth_service
 from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD
 from tests.step5_support import in_progress_ticket
-from tests.t14_lifecycle_support import issue_full_chain
+from tests.t14_lifecycle_support import issue_full_chain, preparer_headers
 from tests.test_commercial_quotations import (
     MH_GSTIN,
     _configure_seller,
@@ -45,7 +45,7 @@ def _issued_quote(client, headers, approved_centre, mobile_headers, *, key: str)
         client, headers, code=f"{key.upper()}-PDFMAT", price=10000, key=f"{key}-pdfmat"
     )
     created = _create_quote(
-        client, mobile_headers, ticket["id"], _lines(material["id"]), f"{key}-q"
+        client, preparer_headers(), ticket["id"], _lines(material["id"]), f"{key}-q"
     )
     assert created.status_code == 201, created.text
     quote_id = created.json()["id"]
@@ -107,7 +107,7 @@ def test_pdf_failure_at_issue_leaves_pending_and_regenerate_recovers(
         client, headers, code="PDF-FAIL-MAT", price=10000, key="pdf-fail-mat"
     )
     created = _create_quote(
-        client, mobile_headers, ticket["id"], _lines(material["id"]), "pdf-fail-q"
+        client, preparer_headers(), ticket["id"], _lines(material["id"]), "pdf-fail-q"
     )
     quote_id = created.json()["id"]
 
@@ -209,7 +209,7 @@ def test_register_filters_scope_and_pagination(
         client, headers, code="REG-B-MAT", price=10000, key="reg-b-mat"
     )
     created_b = _create_quote(
-        client, mobile_headers, ticket_b["id"], _lines(material_b["id"]), "reg-b-q"
+        client, preparer_headers(), ticket_b["id"], _lines(material_b["id"]), "reg-b-q"
     )
     quote_b = created_b.json()["id"]
     issued_b = issue_full_chain(client, quote_b, key="reg-b")

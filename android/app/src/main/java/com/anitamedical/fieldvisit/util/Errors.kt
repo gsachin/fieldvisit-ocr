@@ -43,11 +43,15 @@ fun Throwable.userMessage(): String = when (this) {
     is HttpException -> {
         val serverMessage = problemMessage()
         when {
+            // CQW-03 §3.4 / R9: upload limits get friendly copy before the
+            // server's raw byte-count detail leaks into the UI.
+            code() == 413 -> "That file is over 10 MB. Choose a smaller file."
+            code() == 415 ->
+                "That file type isn't supported. Choose a JPG, PNG, WebP, PDF or DOCX file."
             serverMessage != null -> serverMessage
             code() == 401 -> "Your session expired. Sign in again."
             code() == 403 -> "You do not have permission for this action."
             code() == 409 -> "This record has already changed. Refresh and try again."
-            code() == 413 -> "The file or text is too large for the server."
             code() == 422 -> "Some fields need attention. Check the form and try again."
             code() == 429 -> "Too many requests. Wait a moment and try again."
             code() in setOf(522, 523, 524, 530) ->

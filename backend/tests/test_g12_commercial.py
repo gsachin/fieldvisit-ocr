@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from tests.conftest import ADMIN_PHONE, DASHBOARD_PASSWORD
 from tests.step5_support import in_progress_ticket
-from tests.t14_lifecycle_support import issue_full_chain
+from tests.t14_lifecycle_support import issue_full_chain, preparer_headers
 from tests.test_commercial_quotations import (
     MH_GSTIN,
     _configure_seller,
@@ -31,7 +31,7 @@ def test_register_q_searches_number_centre_ticket_and_po(
         client, headers, code="G12-SEARCH-MAT", price=10000, key="g12-search-mat"
     )
     created = _create_quote(
-        client, mobile_headers, ticket["id"], _lines(material["id"]), "g12-search-q"
+        client, preparer_headers(), ticket["id"], _lines(material["id"]), "g12-search-q"
     )
     assert created.status_code == 201, created.text
     quote_id = created.json()["id"]
@@ -103,7 +103,7 @@ def _accepted_quote_with_valid_until(
     valid_until = (datetime.now(timezone.utc).date() + timedelta(days=days)).isoformat()
     created = _create_quote(
         client,
-        mobile_headers,
+        preparer_headers(),
         ticket["id"],
         _lines(material["id"]),
         f"{key}-q",
@@ -162,10 +162,12 @@ def test_register_summary_kpis_are_scoped_and_reflect_po_mismatch(
     )
     assert approved.status_code == 200, approved.text
 
+    # CQW/Q04 (Rule A): KPI values are masked for field callers; the scoping
+    # and mismatch arithmetic are asserted through a money-read role.
     summary = client.get(
         "/v1/commercial/register/summary",
         params={"centre_id": approved_centre["id"]},
-        headers=mobile_headers,
+        headers=preparer_headers(),
     )
     assert summary.status_code == 200, summary.text
     body = summary.json()
@@ -185,7 +187,7 @@ def test_register_summary_kpis_are_scoped_and_reflect_po_mismatch(
     draft_summary = client.get(
         "/v1/commercial/register/summary",
         params={"centre_id": approved_centre["id"], "status": "draft"},
-        headers=mobile_headers,
+        headers=preparer_headers(),
     )
     assert draft_summary.status_code == 200, draft_summary.text
     assert draft_summary.json()["quotation_count"] == 0

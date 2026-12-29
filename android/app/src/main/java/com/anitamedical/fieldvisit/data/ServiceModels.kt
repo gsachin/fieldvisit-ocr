@@ -466,13 +466,16 @@ data class QuotationLineIn(
     // T13/AND-03: a line referencing the Service Master is priced by the
     // server (description/SAC/rate/GST come from the catalogue).
     @SerialName("service_id") val serviceId: String? = null,
-    val description: String,
+    // CQW/Q01: field submissions carry quantity only. All master-owned keys
+    // are nullable and default to null so ApiClient (explicitNulls = false)
+    // omits them from the payload entirely.
+    val description: String? = null,
     @SerialName("hsn_sac") val hsnSac: String? = null,
     val quantity: Double,
     val unit: String? = null,
-    @SerialName("rate_paise") val ratePaise: Long,
-    @SerialName("discount_paise") val discountPaise: Long = 0,
-    @SerialName("gst_rate_bp") val gstRateBp: Int,
+    @SerialName("rate_paise") val ratePaise: Long? = null,
+    @SerialName("discount_paise") val discountPaise: Long? = null,
+    @SerialName("gst_rate_bp") val gstRateBp: Int? = null,
 )
 
 @Serializable
@@ -482,6 +485,18 @@ data class QuotationCreateRequest(
     @SerialName("valid_until") val validUntil: String? = null,
     val terms: String? = null,
     @SerialName("customer_gstin") val customerGstin: String? = null,
+    // CQW/Step 5: optional internal context (web roles only, never printed).
+    val description: String? = null,
+    @SerialName("attachment_ids") val attachmentIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class QuotationAttachmentOut(
+    val id: String,
+    val filename: String? = null,
+    val mime: String = "",
+    @SerialName("size_bytes") val sizeBytes: Long = 0,
+    @SerialName("created_at") val createdAt: String = "",
 )
 
 @Serializable
@@ -495,11 +510,13 @@ data class QuotationLineOut(
     @SerialName("hsn_sac") val hsnSac: String? = null,
     val quantity: Double,
     val unit: String? = null,
-    @SerialName("rate_paise") val ratePaise: Long,
-    @SerialName("discount_paise") val discountPaise: Long = 0,
-    @SerialName("gst_rate_bp") val gstRateBp: Int,
-    @SerialName("line_total_paise") val lineTotalPaise: Long,
-    @SerialName("tax_paise") val taxPaise: Long = 0,
+    // CQW/Q04 (D-CQW-03): nullable - the server masks every money key for
+    // field_visitor callers while the quotation is pre-approval.
+    @SerialName("rate_paise") val ratePaise: Long? = null,
+    @SerialName("discount_paise") val discountPaise: Long? = null,
+    @SerialName("gst_rate_bp") val gstRateBp: Int? = null,
+    @SerialName("line_total_paise") val lineTotalPaise: Long? = null,
+    @SerialName("tax_paise") val taxPaise: Long? = null,
 )
 
 @Serializable
@@ -512,17 +529,23 @@ data class QuotationOut(
     @SerialName("engineer_id") val engineerId: String,
     val status: String,
     val currency: String = "INR",
-    @SerialName("subtotal_paise") val subtotalPaise: Long = 0,
-    @SerialName("discount_paise") val discountPaise: Long = 0,
-    @SerialName("taxable_paise") val taxablePaise: Long = 0,
-    @SerialName("cgst_paise") val cgstPaise: Long = 0,
-    @SerialName("sgst_paise") val sgstPaise: Long = 0,
-    @SerialName("igst_paise") val igstPaise: Long = 0,
-    @SerialName("tax_paise") val taxPaise: Long = 0,
-    @SerialName("total_paise") val totalPaise: Long = 0,
+    // CQW/Q04: nullable for lifecycle-aware masking. Never render a money
+    // row from a null value (no ₹0, no placeholders).
+    @SerialName("subtotal_paise") val subtotalPaise: Long? = null,
+    @SerialName("discount_paise") val discountPaise: Long? = null,
+    @SerialName("taxable_paise") val taxablePaise: Long? = null,
+    @SerialName("cgst_paise") val cgstPaise: Long? = null,
+    @SerialName("sgst_paise") val sgstPaise: Long? = null,
+    @SerialName("igst_paise") val igstPaise: Long? = null,
+    @SerialName("tax_paise") val taxPaise: Long? = null,
+    @SerialName("total_paise") val totalPaise: Long? = null,
+    @SerialName("contingency_paise") val contingencyPaise: Long? = null,
     @SerialName("customer_gstin") val customerGstin: String? = null,
     @SerialName("place_of_supply_state_code") val placeOfSupplyStateCode: String? = null,
     val terms: String? = null,
+    // CQW/Step 5 (D-CQW-04): internal context; kept for draft edit prefill.
+    val description: String? = null,
+    val attachments: List<QuotationAttachmentOut> = emptyList(),
     @SerialName("valid_until") val validUntil: String? = null,
     val version: Int = 1,
     @SerialName("issued_at") val issuedAt: String? = null,
@@ -731,6 +754,10 @@ data class QuotationUpdateRequest(
     @SerialName("valid_until") val validUntil: String? = null,
     val terms: String? = null,
     @SerialName("customer_gstin") val customerGstin: String? = null,
+    // CQW/Step 5: PATCH semantics use explicit presence. An empty string
+    // clears the note; attachmentIds is the complete kept+new set.
+    val description: String? = null,
+    @SerialName("attachment_ids") val attachmentIds: List<String>? = null,
 )
 
 @Serializable
@@ -749,8 +776,9 @@ data class CommercialRegisterItemOut(
     @SerialName("crm_id") val crmId: String? = null,
     @SerialName("engineer_id") val engineerId: String = "",
     val status: String = "",
-    @SerialName("total_paise") val totalPaise: Long = 0,
-    @SerialName("tax_paise") val taxPaise: Long = 0,
+    // CQW/Q04: masked (null) for field_visitor callers pre-approval.
+    @SerialName("total_paise") val totalPaise: Long? = null,
+    @SerialName("tax_paise") val taxPaise: Long? = null,
     @SerialName("pdf_status") val pdfStatus: String = "not_generated",
     val version: Int = 1,
     @SerialName("issued_at") val issuedAt: String? = null,

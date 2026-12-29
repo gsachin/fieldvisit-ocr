@@ -118,9 +118,11 @@ def test_finance_export_json_rows_and_audit(
     draft_ticket = in_progress_ticket(
         client, headers, approved_centre["id"], mobile_headers, key="fin-draft"
     )
+    from tests.t14_lifecycle_support import preparer_headers
+
     draft = _create_quote(
         client,
-        mobile_headers,
+        preparer_headers(),
         draft_ticket["id"],
         _lines(refs["material"]["id"]),
         "fin-draft-q",

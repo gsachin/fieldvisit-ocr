@@ -64,7 +64,8 @@ def _create_draft(client, headers, mobile_headers, approved_centre, key: str):
     response = client.post(
         "/v1/quotations",
         json={"ticket_id": ticket["id"], "lines": _service_lines()},
-        headers={**mobile_headers, "Idempotency-Key": f"{key}-quote"},
+        # CQW/Q01 (Rule A): client-priced lines are a web-preparer capability.
+        headers={**preparer_headers(), "Idempotency-Key": f"{key}-quote"},
     )
     assert response.status_code == 201, response.text
     return response.json()
@@ -239,7 +240,7 @@ def test_draft_without_seller_state_shows_no_gst_until_profile_is_set(
     saved = _put_profile(client, headers, state_code="27", gstin=MH_GSTIN)
     assert saved.status_code == 200, saved.text
     refreshed = client.get(
-        f"/v1/quotations/{draft['id']}", headers=mobile_headers
+        f"/v1/quotations/{draft['id']}", headers=preparer_headers()
     )
     assert refreshed.status_code == 200, refreshed.text
     recalculated = refreshed.json()

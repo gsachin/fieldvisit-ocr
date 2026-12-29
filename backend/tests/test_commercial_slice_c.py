@@ -30,6 +30,7 @@ from tests.test_commercial_quotations import (
 
 MANAGER_PHONE = "+919700000555"
 DELEGATE_PHONE = "+919700000666"
+PO_APPROVER_PHONE = "+919700000777"
 
 
 def _user_headers(client, register_user, phone: str, name: str, key: str, roles: list[str]):
@@ -77,8 +78,10 @@ def _draft_quote(client, headers, approved_centre, mobile_headers, *, key: str):
     material = _create_material(
         client, headers, code=f"{key.upper()}-MAT", price=10000, key=f"{key}-mat"
     )
+    # CQW/Q01 (Rule A): client-priced lines are a web-preparer capability;
+    # the field user still drafts the ticket the quotation is built on.
     created = _create_quote(
-        client, mobile_headers, ticket["id"], _lines(material["id"]), f"{key}-q"
+        client, preparer_headers(), ticket["id"], _lines(material["id"]), f"{key}-q"
     )
     assert created.status_code == 201, created.text
     return ticket, material, created.json()["id"]
@@ -317,12 +320,19 @@ def test_rule_admin_guards_and_threshold_matching(
 
 
 def test_po_approval_chain_pending_then_approved(
-    client, headers, approved_centre, mobile_headers
+    client, headers, approved_centre, mobile_headers, register_user
 ):
     _configure_seller(client)
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
     ticket, material, quote_id = _accepted_quote_with_po(
         client, headers, approved_centre, mobile_headers, key="po-chain"
+    )
+    # CQW/Q01 (Rule A): the quotation is prepared by the admin (quote creator),
+    # so the approval-chain test uses a distinct master_data_admin approver —
+    # the separation-of-duties rule keeps the preparer out of their own PO.
+    _, po_approver_headers = _user_headers(
+        client, register_user, PO_APPROVER_PHONE, "PO Approver",
+        "po-chain-approver", ["master_data_admin", "system_admin"],
     )
     _make_rule(
         client, headers, role="master_data_admin", sequence=1, key="rule-po",
@@ -353,7 +363,7 @@ def test_po_approval_chain_pending_then_approved(
     requested = client.post(
         f"/v1/purchase-orders/{po_id}/approve",
         json={},
-        headers={**_admin_headers(headers), "Idempotency-Key": "po-chain-approve-req"},
+        headers={**po_approver_headers, "Idempotency-Key": "po-chain-approve-req"},
     )
     assert requested.status_code == 200, requested.text
     assert requested.json()["status"] == "pending_approval"
@@ -366,7 +376,7 @@ def test_po_approval_chain_pending_then_approved(
     decided = client.post(
         f"/v1/approval-decisions/{decision_id}/decision",
         json={"decision": "approved"},
-        headers={**_admin_headers(headers), "Idempotency-Key": "po-chain-decide"},
+        headers={**po_approver_headers, "Idempotency-Key": "po-chain-decide"},
     )
     assert decided.status_code == 200, decided.text
     final = client.get(f"/v1/purchase-orders/{po_id}", headers=mobile_headers)

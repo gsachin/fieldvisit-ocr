@@ -33,7 +33,7 @@ from tests.step5_support import (
     in_progress_ticket,
     seed_stock,
 )
-from tests.t14_lifecycle_support import issue_full_chain
+from tests.t14_lifecycle_support import issue_full_chain, preparer_headers
 from tests.test_mw13_security import _register_and_login
 
 BACKEND_DIR = __import__("pathlib").Path(__file__).resolve().parents[1]
@@ -155,7 +155,8 @@ def _accepted_quote_with_po(client, headers, approved_centre, mobile_headers, *,
     quote = client.post(
         "/v1/quotations",
         json={"ticket_id": ticket["id"], "lines": _quote_lines(material["id"])},
-        headers={**mobile_headers, "Idempotency-Key": f"{key}-q"},
+        # CQW/Q01 (Rule A): client-priced lines are a web-preparer capability.
+        headers={**preparer_headers(), "Idempotency-Key": f"{key}-q"},
     )
     assert quote.status_code == 201, quote.text
     quote_id = quote.json()["id"]

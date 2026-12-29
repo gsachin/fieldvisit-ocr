@@ -18,7 +18,9 @@ internal fun uploadMimeType(fileName: String): String =
         "png" -> "image/png"
         "webp" -> "image/webp"
         "pdf" -> "application/pdf"
-        else -> "image/jpeg"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "jpg", "jpeg" -> "image/jpeg"
+        else -> "application/octet-stream"
     }
 
 class FieldRepository(
@@ -249,14 +251,19 @@ class FieldRepository(
         ticketId: String,
         imagePath: String,
         kind: String,
+        idempotencyKey: String = UUID.randomUUID().toString(),
+        mimeType: String? = null,
+        uploadName: String? = null,
     ): AttachmentOut {
         val file = File(imagePath)
-        check(file.exists()) { "The selected image is no longer on the device." }
-        val body = file.asRequestBody(uploadMimeType(file.name).toMediaType())
-        val part = MultipartBody.Part.createFormData("file", file.name, body)
+        check(file.exists()) { "The selected file is no longer on the device." }
+        val resolvedMime = mimeType ?: uploadMimeType(file.name)
+        val fileName = uploadName?.takeIf { it.isNotBlank() } ?: file.name
+        val body = file.asRequestBody(resolvedMime.toMediaType())
+        val part = MultipartBody.Part.createFormData("file", fileName, body)
         return api.uploadTicketAttachment(
             ticketId = ticketId,
-            idempotencyKey = UUID.randomUUID().toString(),
+            idempotencyKey = idempotencyKey,
             kind = kind.toRequestBody("text/plain".toMediaType()),
             file = part,
         )
@@ -336,10 +343,12 @@ class FieldRepository(
         body = TicketFeedbackRequest(rating = rating, text = text),
     )
 
-    // MOD-04 Slice A commercial calls. Screens land with Slice B (register);
-    // wrappers are ready for the quotation/PO flows.
-    suspend fun createQuotation(body: QuotationCreateRequest): QuotationOut =
-        api.createQuotation(idempotencyKey = UUID.randomUUID().toString(), body = body)
+    // MOD-04 Slice A commercial calls. CQW/Step 5: callers pass a stable
+    // idempotency key so a timeout-then-retry cannot create a duplicate.
+    suspend fun createQuotation(
+        body: QuotationCreateRequest,
+        idempotencyKey: String = UUID.randomUUID().toString(),
+    ): QuotationOut = api.createQuotation(idempotencyKey = idempotencyKey, body = body)
 
     suspend fun quotation(quotationId: String): QuotationOut =
         api.quotation(quotationId)
@@ -347,9 +356,10 @@ class FieldRepository(
     suspend fun updateQuotation(
         quotationId: String,
         body: QuotationUpdateRequest,
+        idempotencyKey: String = UUID.randomUUID().toString(),
     ): QuotationOut = api.updateQuotation(
         quotationId = quotationId,
-        idempotencyKey = UUID.randomUUID().toString(),
+        idempotencyKey = idempotencyKey,
         body = body,
     )
 

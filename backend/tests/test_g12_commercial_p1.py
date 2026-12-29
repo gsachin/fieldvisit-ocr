@@ -13,6 +13,7 @@ from tests.step5_support import in_progress_ticket
 from tests.t14_lifecycle_support import (
     accounts_headers,
     issue_full_chain,
+    preparer_headers,
     send_for_acceptance,
     verify_stock,
 )
@@ -71,7 +72,7 @@ def test_register_po_none_latest_po_and_expiry_refresh(
         client, headers, code="P1-REG-MAT", price=10000, key="p1-reg-mat"
     )
     created = _create_quote(
-        client, mobile_headers, ticket["id"], _lines(material["id"]), "p1-reg-q",
+        client, preparer_headers(), ticket["id"], _lines(material["id"]), "p1-reg-q",
         valid_until=(datetime.now(timezone.utc).date() + timedelta(days=5)).isoformat(),
         customer_gstin=MH_GSTIN,
     )
@@ -184,7 +185,7 @@ def test_quotation_reject_persists_reason_and_approval_reject_requires_reason(
         client, headers, code="P1-REJ-MAT", price=10000, key="p1-rej-mat"
     )
     created = _create_quote(
-        client, mobile_headers, ticket["id"], _lines(material["id"]), "p1-rej-q"
+        client, preparer_headers(), ticket["id"], _lines(material["id"]), "p1-rej-q"
     )
     quote_id = created.json()["id"]
     issued = issue_full_chain(client, quote_id, key="p1-rej")

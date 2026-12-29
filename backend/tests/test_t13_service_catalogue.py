@@ -17,6 +17,7 @@ from sqlalchemy import select
 
 from app.db.models import AuditLog, Centre
 from tests.step5_support import in_progress_ticket
+from tests.t14_lifecycle_support import preparer_headers
 
 # Synthetic identifiers, assembled at runtime so the PII scanner does not
 # mistake fixture data for real tax/identity values.
@@ -292,7 +293,13 @@ def test_service_catalogue_full_list_is_master_data_only(
 def test_field_user_cannot_set_price_on_a_service_line(
     client, headers, approved_centre, mobile_headers
 ):
-    """T13 acceptance: the server prices a service line, not the field user."""
+    """T13 + CQW/Q01: the server prices a service line, never the field user.
+
+    Rule B (CQW-02 §8.2 case 3): a field submission that carries any master-
+    owned line field (rate/discount/GST/HSN/unit) or a free-text service line
+    is refused with 422; a quantity-only line with ``service_id`` is accepted
+    and priced entirely from the Service Master.
+    """
     _configure_seller(client)
     _set_centre_tax(client, approved_centre["id"], gstin=MH_GSTIN, state="Maharashtra")
     service = _create_service(
@@ -320,44 +327,91 @@ def test_field_user_cannot_set_price_on_a_service_line(
         "gst_rate_bp": 0,
     }
 
-    created = client.post(
+    refused = client.post(
         "/v1/quotations",
         json={"ticket_id": ticket["id"], "lines": [hostile_line]},
         headers={**mobile_headers, "Idempotency-Key": "t13-price-1"},
     )
+    assert refused.status_code == 422, refused.text
+    body = refused.json()
+    assert body["code"] == "VALIDATION_FAILED"
+    fields = {item["field"]: item["message"] for item in body["fields"]}
+    for name in ("rate_paise", "discount_paise", "gst_rate_bp", "hsn_sac", "unit"):
+        assert f"lines[0].{name}" in fields, fields
+        assert fields[f"lines[0].{name}"] == (
+            "Field submissions carry quantity only; the server prices this line "
+            "from master data."
+        )
+
+    # Field submission with quantity only (ids + quantity + optional
+    # description) is accepted and the server prices it from the catalogue.
+    quantity_only = {
+        "kind": "service",
+        "service_id": service["id"],
+        "description": "Client supplied text",
+        "quantity": 2,
+    }
+    created = client.post(
+        "/v1/quotations",
+        json={"ticket_id": ticket["id"], "lines": [quantity_only]},
+        headers={**mobile_headers, "Idempotency-Key": "t13-price-qty"},
+    )
     assert created.status_code == 201, created.text
     quote = created.json()
+    assert quote["status"] == "draft"
+    # D-CQW-03: the pre-approval response to a field caller carries no money.
+    assert quote["total_paise"] is None
     stored = quote["lines"][0]
     assert stored["service_id"] == service["id"]
     assert stored["description"] == "Tube calibration"
     assert stored["hsn_sac"] == "9987"
-    assert stored["rate_paise"] == 150000
-    assert stored["discount_paise"] == 0
-    assert stored["gst_rate_bp"] == 1800
-    assert stored["line_total_paise"] == 300000  # 2 x 150000, no discount
-    # Totals come from the catalogue values: GST at 18% (54000), not the 0
-    # the client sent, and the taxable base is the catalogue charge.
-    assert quote["subtotal_paise"] == 300000
-    assert quote["discount_paise"] == 0
-    assert quote["taxable_paise"] == 300000
-    assert quote["tax_paise"] == 54000
-    assert quote["total_paise"] == 354000
 
-    # The PATCH path must price the same way.
-    patched = client.patch(
+    # The stored values and totals are the catalogue's (read as a money role).
+    priced = client.get(
+        f"/v1/quotations/{quote['id']}", headers=preparer_headers()
+    ).json()
+    line = priced["lines"][0]
+    assert line["rate_paise"] == 150000
+    assert line["discount_paise"] == 0
+    assert line["gst_rate_bp"] == 1800
+    assert line["line_total_paise"] == 300000  # 2 x 150000, no discount
+    assert priced["subtotal_paise"] == 300000
+    assert priced["discount_paise"] == 0
+    assert priced["taxable_paise"] == 300000
+    assert priced["tax_paise"] == 54000
+    assert priced["total_paise"] == 354000
+
+    # The PATCH path refuses the hostile payload and re-prices a quantity edit.
+    patched_hostile = client.patch(
         f"/v1/quotations/{quote['id']}",
         json={"lines": [hostile_line]},
         headers={**mobile_headers, "Idempotency-Key": "t13-price-2"},
     )
+    assert patched_hostile.status_code == 422, patched_hostile.text
+    assert patched_hostile.json()["code"] == "VALIDATION_FAILED"
+    unchanged = client.get(
+        f"/v1/quotations/{quote['id']}", headers=preparer_headers()
+    ).json()
+    assert unchanged["total_paise"] == 354000
+
+    patched = client.patch(
+        f"/v1/quotations/{quote['id']}",
+        json={"lines": [quantity_only | {"quantity": 3}]},
+        headers={**mobile_headers, "Idempotency-Key": "t13-price-3"},
+    )
     assert patched.status_code == 200, patched.text
-    stored = patched.json()["lines"][0]
+    assert patched.json()["total_paise"] is None
+    repriced = client.get(
+        f"/v1/quotations/{quote['id']}", headers=preparer_headers()
+    ).json()
+    stored = repriced["lines"][0]
     assert stored["description"] == "Tube calibration"
     assert stored["hsn_sac"] == "9987"
     assert stored["rate_paise"] == 150000
     assert stored["discount_paise"] == 0
     assert stored["gst_rate_bp"] == 1800
-    assert patched.json()["tax_paise"] == 54000
-    assert patched.json()["total_paise"] == 354000
+    assert repriced["tax_paise"] == 81000
+    assert repriced["total_paise"] == 531000
 
 
 def test_service_line_requires_an_active_catalogue_service(
@@ -377,8 +431,6 @@ def test_service_line_requires_an_active_catalogue_service(
                     "service_id": str(uuid.uuid4()),
                     "description": "Ghost service",
                     "quantity": 1,
-                    "rate_paise": 100,
-                    "gst_rate_bp": 1800,
                 }
             ],
         },
@@ -408,8 +460,6 @@ def test_service_line_requires_an_active_catalogue_service(
                     "service_id": service["id"],
                     "description": "Inactive service",
                     "quantity": 1,
-                    "rate_paise": 100,
-                    "gst_rate_bp": 1800,
                 }
             ],
         },
@@ -429,8 +479,6 @@ def test_service_line_requires_an_active_catalogue_service(
                     "service_id": service["id"],
                     "description": "Wrong kind",
                     "quantity": 1,
-                    "rate_paise": 100,
-                    "gst_rate_bp": 1800,
                 }
             ],
         },
@@ -440,12 +488,47 @@ def test_service_line_requires_an_active_catalogue_service(
     assert part.json()["code"] == "VALIDATION_FAILED"
 
 
-def test_free_text_service_lines_stay_valid_for_field_users(
+def test_field_user_cannot_submit_free_text_service_line(
     client, headers, approved_centre, mobile_headers
 ):
-    """Scope C: only lines carrying service_id are server-priced."""
+    """CQW/Q03 (Rule B): free-text priced service lines are preparer-only.
+
+    Supersedes the pre-CQW scope-C expectation that field users could submit
+    a free-text service line; the field contract is 'Choose a service from the
+    Service Master.'
+    """
     ticket = in_progress_ticket(
         client, headers, approved_centre["id"], mobile_headers, key="t13-free"
+    )
+    response = client.post(
+        "/v1/quotations",
+        json={
+            "ticket_id": ticket["id"],
+            "lines": [
+                {
+                    "kind": "service",
+                    "description": "Ad hoc service",
+                    "quantity": 1,
+                }
+            ],
+        },
+        headers={**mobile_headers, "Idempotency-Key": "t13-free-1"},
+    )
+    assert response.status_code == 422, response.text
+    body = response.json()
+    assert body["code"] == "VALIDATION_FAILED"
+    fields = {item["field"]: item["message"] for item in body["fields"]}
+    assert fields.get("lines[0].service_id") == (
+        "Choose a service from the Service Master."
+    )
+
+
+def test_preparer_free_text_service_line_allowed(
+    client, headers, approved_centre, mobile_headers
+):
+    """CQW/Q03: a web preparer may still enter a priced free-text service."""
+    ticket = in_progress_ticket(
+        client, headers, approved_centre["id"], mobile_headers, key="t13-free-prep"
     )
     response = client.post(
         "/v1/quotations",
@@ -463,7 +546,7 @@ def test_free_text_service_lines_stay_valid_for_field_users(
                 }
             ],
         },
-        headers={**mobile_headers, "Idempotency-Key": "t13-free-1"},
+        headers={**preparer_headers(), "Idempotency-Key": "t13-free-prep-1"},
     )
     assert response.status_code == 201, response.text
     stored = response.json()["lines"][0]
