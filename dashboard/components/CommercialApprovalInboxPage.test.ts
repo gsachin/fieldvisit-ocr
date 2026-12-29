@@ -69,6 +69,16 @@ const quotation = {
   customer_gstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
   place_of_supply_state_code: "27",
   terms: "Payment within 30 days",
+  description: "Site visit: two filters replaced.",
+  attachments: [
+    {
+      id: "att-q-1",
+      filename: "site-photo.png",
+      mime: "image/png",
+      size_bytes: 1024,
+      created_at: "2026-12-01T10:00:00Z",
+    },
+  ],
   valid_until: "2026-12-30",
   version: 2,
   issued_at: null,
@@ -301,6 +311,10 @@ describe("CommercialApprovalInboxPage G12", () => {
     expect(container.textContent).toContain("Asha Rao");
     expect(container.textContent).toContain("Ravi Kumar");
     expect(container.textContent).toContain("Payment within 30 days");
+    expect(container.textContent).toContain("Site visit: two filters replaced.");
+    expect(
+      container.querySelector('a[href="/api/attachments/att-q-1"]'),
+    ).not.toBeNull();
     expect(container.textContent).toContain("CGST");
     expect(container.textContent).toContain("SGST");
     expect(container.textContent).toContain("IGST");

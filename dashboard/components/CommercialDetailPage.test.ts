@@ -64,6 +64,23 @@ const quotation = {
   customer_gstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
   place_of_supply_state_code: "27",
   terms: "Payment within 30 days",
+  description: "Internal note: lift access needed for installation.",
+  attachments: [
+    {
+      id: "att-q-1",
+      filename: "site-photo.png",
+      mime: "image/png",
+      size_bytes: 2048,
+      created_at: "2026-12-01T10:00:00Z",
+    },
+    {
+      id: "att-q-2",
+      filename: "wiring.pdf",
+      mime: "application/pdf",
+      size_bytes: 4096,
+      created_at: "2026-12-01T10:01:00Z",
+    },
+  ],
   valid_until: "2026-12-30",
   version: 2,
   issued_at: "2026-12-02T10:00:00Z",
@@ -318,6 +335,24 @@ describe("CommercialQuotationDetailPage G12", () => {
     expect(container.textContent).toContain("Total (INR)");
     expect(container.textContent).toContain("₹1,121.00");
 
+    expect(container.textContent).toContain("Quotation context");
+    expect(container.textContent).toContain(
+      "Internal note: lift access needed for installation.",
+    );
+    expect(
+      container.querySelector('a[href="/api/attachments/att-q-1"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('a[href="/api/attachments/att-q-2"]')?.textContent,
+    ).toContain("wiring.pdf");
+    const pageText = container.textContent ?? "";
+    expect(pageText.indexOf("Quotation context")).toBeGreaterThan(
+      pageText.indexOf("Quotation summary"),
+    );
+    expect(pageText.indexOf("Quotation context")).toBeLessThan(
+      pageText.indexOf("Quotation actions"),
+    );
+
     const pdfLink = container.querySelector(
       'a[href="/api/commercial/quotations/quote-1/pdf"]',
     );
@@ -351,6 +386,36 @@ describe("CommercialQuotationDetailPage G12", () => {
     expect(
       container.querySelector('a[href="/centres/centre-1"]')?.textContent,
     ).toBe("Shree Diagnostics");
+  });
+
+  it("shows empty quotation context guidance when no note or files were captured", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/commercial/approval-inbox")) {
+        return { items: [], next_cursor: null, actionable_count: 0, recently_decided: [] };
+      }
+      if (path === "/v1/quotations/quote-1") {
+        return { ...quotation, description: null, attachments: [] };
+      }
+      if (path === "/v1/quotations/quote-1/approvals") return quotationApprovals;
+      if (path === "/v1/quotations/quote-1/deliveries") return { items: [] };
+      if (path === "/v1/quotations/quote-1/releases") return { items: [] };
+      if (path === "/v1/commercial/register?ticket_id=ticket-1&limit=100") {
+        return { items: [], next_cursor: null };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage();
+    expect(container.textContent).toContain("Quotation context");
+    expect(container.textContent).toContain(
+      "No internal note or files were added by the field engineer.",
+    );
+    expect(container.textContent).toContain(
+      "No files were attached by the field engineer.",
+    );
+    expect(container.querySelector(".evidence-grid")).toBeNull();
+    expect(
+      container.querySelector('a[href^="/api/attachments/"]'),
+    ).toBeNull();
   });
 
   it("shows the parts-release role hint and hides release forms for reporting managers", async () => {

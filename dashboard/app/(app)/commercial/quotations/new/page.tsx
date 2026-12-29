@@ -34,32 +34,20 @@ export default async function NewQuotationPage() {
   const canPrepare = hasRole(session, TICKET_APPROVER_ROLES);
 
   let ticketOptions: QuotationFormOption[] = [];
-  let materialOptions: QuotationFormOption[] = [];
   let loadError: string | null = null;
   if (canPrepare) {
-    const [ticketsResult, materialsResult] = await Promise.allSettled([
-      apiGet<TicketList>("/v1/tickets?limit=200", session.phone),
-      apiGet<{ items?: { id: string; code: string; name: string }[] }>(
-        "/v1/materials?limit=200",
+    try {
+      const tickets = await apiGet<TicketList>(
+        "/v1/tickets?limit=200",
         session.phone,
-      ),
-    ]);
-    if (ticketsResult.status === "fulfilled") {
-      ticketOptions = ticketsResult.value.items.map((ticket) => ({
+      );
+      ticketOptions = tickets.items.map((ticket) => ({
         id: ticket.id,
         label: `${ticket.code} · ${ticket.centre_name ?? "Centre"} · ${ticket.status.replaceAll("_", " ")}`,
       }));
-    } else {
+    } catch (error) {
       loadError =
-        ticketsResult.reason instanceof Error
-          ? ticketsResult.reason.message
-          : "Tickets could not load.";
-    }
-    if (materialsResult.status === "fulfilled") {
-      materialOptions = (materialsResult.value.items ?? []).map((material) => ({
-        id: material.id,
-        label: `${material.code} · ${material.name}`,
-      }));
+        error instanceof Error ? error.message : "Tickets could not load.";
     }
   }
 
@@ -68,6 +56,7 @@ export default async function NewQuotationPage() {
     customerGstin: "",
     validUntil: "",
     terms: "",
+    description: "",
     contingency: "",
     lines: [emptyQuotationLine("part")],
   };
@@ -115,7 +104,6 @@ export default async function NewQuotationPage() {
             mode="create"
             initial={initial}
             tickets={ticketOptions}
-            materials={materialOptions}
           />
         </Panel>
       )}

@@ -63,22 +63,32 @@ private fun parseQuantity(raw: String): Double? {
     return value.takeIf { it > 0 && it <= MAX_QUANTITY }
 }
 
+/**
+ * Human-readable file size. Rounds **up** (never down) so a file just over
+ * a limit can never be displayed as the limit itself (e.g. 10 MiB + 1 byte
+ * must not read "10 MB").
+ */
 fun formatFileSize(bytes: Long): String = when {
     bytes >= 1024L * 1024L -> {
         val mb = BigDecimal(bytes)
-            .divide(BigDecimal(1024L * 1024L), 1, RoundingMode.HALF_UP)
+            .divide(BigDecimal(1024L * 1024L), 2, RoundingMode.CEILING)
             .stripTrailingZeros()
             .toPlainString()
         "$mb MB"
     }
     bytes >= 1024L -> {
         val kb = BigDecimal(bytes)
-            .divide(BigDecimal(1024L), 0, RoundingMode.HALF_UP)
+            .divide(BigDecimal(1024L), 1, RoundingMode.CEILING)
+            .stripTrailingZeros()
             .toPlainString()
         "$kb KB"
     }
     else -> "$bytes B"
 }
+
+/** Single source for the over-limit picker copy (exact rounded-up size). */
+fun quotationOversizeMessage(displayName: String, sizeBytes: Long): String =
+    "“$displayName” is ${formatFileSize(sizeBytes)}. Each file must be 10 MB or smaller."
 
 // ---------------------------------------------------------------------------
 // Role / variant (CQW-03 §2.3, R12)
@@ -245,7 +255,7 @@ fun quotationFileError(
         return "That file type isn't supported. Choose a JPG, PNG, WebP, PDF or DOCX file."
     }
     if (sizeBytes > MAX_QUOTATION_FILE_BYTES) {
-        return "“$displayName” is ${formatFileSize(sizeBytes)}. Each file must be 10 MB or smaller."
+        return quotationOversizeMessage(displayName, sizeBytes)
     }
     if (existingCount + pendingFiles.size >= MAX_QUOTATION_FILES) {
         return "You can add up to 5 files. Remove one to add another."

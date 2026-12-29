@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AttachmentGrid } from "@/components/AttachmentGrid";
 import { CommercialNav } from "@/components/CommercialNav";
 import { PurchaseOrderApproveForm } from "@/components/PurchaseOrderApproveForm";
 import { PurchaseOrderForm } from "@/components/PurchaseOrderForm";
@@ -28,7 +29,12 @@ import {
   quoteVersionLabel,
   quotationGrandTotalPaise,
 } from "@/lib/commercial-register";
-import { formatDateTime, formatInrFromPaise, statusLabel } from "@/lib/format";
+import {
+  formatDateTime,
+  formatGstPercent,
+  formatInrFromPaise,
+  statusLabel,
+} from "@/lib/format";
 import type {
   ApprovalChain,
   CommercialDeliveryEventList,
@@ -49,11 +55,6 @@ function formatQuantity(value: number | string | null | undefined): string {
     return "—";
   }
   return number.toLocaleString("en-IN", { maximumFractionDigits: 3 });
-}
-
-function formatGstRate(basisPoints: number): string {
-  const percent = basisPoints / 100;
-  return `${Number.isInteger(percent) ? percent : percent.toFixed(2)}%`;
 }
 
 function errorMessage(reason: unknown, fallback: string): string {
@@ -166,13 +167,28 @@ const DONE_MESSAGES: Record<string, string> = {
   reversed: "Release reversed with a compensating record.",
 };
 
-function toRupeeInput(paise: number): string {
+function toRupeeInput(paise: number | null | undefined): string {
+  if (paise === null || paise === undefined || !Number.isFinite(paise)) {
+    return "";
+  }
   return (paise / 100).toFixed(2);
 }
 
-function percentInput(basisPoints: number): string {
+function percentInput(basisPoints: number | null | undefined): string {
+  if (
+    basisPoints === null ||
+    basisPoints === undefined ||
+    !Number.isFinite(basisPoints)
+  ) {
+    return "";
+  }
   const percent = basisPoints / 100;
   return Number.isInteger(percent) ? String(percent) : percent.toFixed(2);
+}
+
+function lineGrossPaise(line: Quotation["lines"][number]): number | null {
+  if (line.line_total_paise === null || line.tax_paise === null) return null;
+  return line.line_total_paise + line.tax_paise;
 }
 
 function quotationFormValues(quotation: Quotation): QuotationFormValues {
@@ -181,6 +197,7 @@ function quotationFormValues(quotation: Quotation): QuotationFormValues {
     customerGstin: quotation.customer_gstin ?? "",
     validUntil: quotation.valid_until ?? "",
     terms: quotation.terms ?? "",
+    description: quotation.description ?? "",
     contingency: quotation.contingency_paise
       ? toRupeeInput(quotation.contingency_paise)
       : "",
@@ -471,21 +488,10 @@ export default async function CommercialQuotationDetailPage({
     });
   }
 
-  // T14/§12 web preparation: draft edit form needs a material picker.
-  let materialOptions: { id: string; label: string }[] = [];
-  if (canManage && quotation.status === "draft") {
-    try {
-      const materials = await apiGet<{
-        items?: { id: string; code: string; name: string }[];
-      }>("/v1/materials?limit=200", session.phone);
-      materialOptions = (materials.items ?? []).map((material) => ({
-        id: material.id,
-        label: `${material.code} · ${material.name}`,
-      }));
-    } catch {
-      materialOptions = [];
-    }
-  }
+  const quotationMoneyMasked = quotation.total_paise === null;
+  const hasContext = Boolean(
+    quotation.description || (quotation.attachments?.length ?? 0) > 0,
+  );
 
   return (
     <>
@@ -542,7 +548,6 @@ export default async function CommercialQuotationDetailPage({
               mode="edit"
               quotationId={quotation.id}
               initial={quotationFormValues(quotation)}
-              materials={materialOptions}
             />
           </details>
         </Panel>
@@ -711,6 +716,31 @@ export default async function CommercialQuotationDetailPage({
         </div>
       ) : null}
 
+      <Panel
+        title="Quotation context"
+        aside={
+          <span className="panel-aside">
+            Internal note and field-captured files · read-only
+          </span>
+        }
+      >
+        {!hasContext ? (
+          <p className="field-hint">
+            No internal note or files were added by the field engineer.
+          </p>
+        ) : null}
+        <dl className="kv two-col">
+          <div>
+            <dt>Internal note</dt>
+            <dd>{quotation.description ?? "—"}</dd>
+          </div>
+        </dl>
+        <AttachmentGrid
+          items={quotation.attachments ?? []}
+          emptyText="No files were attached by the field engineer."
+        />
+      </Panel>
+
       {canManage ? (
         <Panel
           title="Quotation actions"
@@ -771,13 +801,15 @@ export default async function CommercialQuotationDetailPage({
                     <td className="mono">
                       {formatInrFromPaise(line.discount_paise)}
                     </td>
-                    <td className="mono">{formatGstRate(line.gst_rate_bp)}</td>
+                    <td className="mono">
+                      {formatGstPercent(line.gst_rate_bp)}
+                    </td>
                     <td className="mono">
                       {formatInrFromPaise(line.line_total_paise)}
                     </td>
                     <td className="mono">{formatInrFromPaise(line.tax_paise)}</td>
                     <td className="mono">
-                      {formatInrFromPaise(line.line_total_paise + line.tax_paise)}
+                      {formatInrFromPaise(lineGrossPaise(line))}
                     </td>
                   </tr>
                 ))}
@@ -792,6 +824,11 @@ export default async function CommercialQuotationDetailPage({
         quotation.place_of_supply_state_code === null ? (
           <p className="banner" role="status">
             GST not calculated — the company GST state has not been set yet.
+          </p>
+        ) : null}
+        {quotationMoneyMasked ? (
+          <p className="banner banner-warn" role="status">
+            Pricing is hidden until this quotation is issued.
           </p>
         ) : null}
         <dl className="kv two-col commercial-totals">
@@ -832,7 +869,7 @@ export default async function CommercialQuotationDetailPage({
           <div>
             <dt>Contingency (outside GST)</dt>
             <dd className="mono">
-              {formatInrFromPaise(quotation.contingency_paise ?? 0)}
+              {formatInrFromPaise(quotation.contingency_paise)}
             </dd>
           </div>
           <div>
@@ -1151,7 +1188,7 @@ export default async function CommercialQuotationDetailPage({
                         {formatInrFromPaise(line.discount_paise)}
                       </td>
                       <td className="mono">
-                        {formatGstRate(line.gst_rate_bp)}
+                        {formatGstPercent(line.gst_rate_bp)}
                       </td>
                       <td className="mono">
                         {formatInrFromPaise(line.taxable_paise)}

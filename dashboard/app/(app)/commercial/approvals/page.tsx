@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { ApprovalDecisionForm } from "@/components/ApprovalDecisionForm";
+import { AttachmentGrid } from "@/components/AttachmentGrid";
 import { CommercialNav } from "@/components/CommercialNav";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -19,7 +20,13 @@ import {
   pdfStatusLabel,
   quotationGrandTotalPaise,
 } from "@/lib/commercial-register";
-import { formatDateTime, formatInrFromPaise, relativeAge, statusLabel } from "@/lib/format";
+import {
+  formatDateTime,
+  formatGstPercent,
+  formatInrFromPaise,
+  relativeAge,
+  statusLabel,
+} from "@/lib/format";
 import type {
   ApprovalChain,
   ApprovalInboxItem,
@@ -52,11 +59,6 @@ function formatQuantity(value: number | string | null | undefined): string {
     return "—";
   }
   return number.toLocaleString("en-IN", { maximumFractionDigits: 3 });
-}
-
-function formatGstRate(basisPoints: number): string {
-  const percent = basisPoints / 100;
-  return `${Number.isInteger(percent) ? percent : percent.toFixed(2)}%`;
 }
 
 function errorMessage(reason: unknown, fallback: string): string {
@@ -102,6 +104,10 @@ function ChainStepper({ chain }: { chain: ApprovalChain }) {
 }
 
 function QuotationReview({ quotation }: { quotation: Quotation }) {
+  const moneyMasked = quotation.total_paise === null;
+  const hasContext = Boolean(
+    quotation.description || (quotation.attachments?.length ?? 0) > 0,
+  );
   return (
     <details className="approval-review" open>
       <summary>Review quotation before deciding</summary>
@@ -153,7 +159,20 @@ function QuotationReview({ quotation }: { quotation: Quotation }) {
             <dt>Terms</dt>
             <dd>{quotation.terms ?? "—"}</dd>
           </div>
+          <div>
+            <dt>Internal note</dt>
+            <dd>{quotation.description ?? "—"}</dd>
+          </div>
         </dl>
+        {!hasContext ? (
+          <p className="field-hint">
+            No internal note or files were added by the field engineer.
+          </p>
+        ) : null}
+        <AttachmentGrid
+          items={quotation.attachments ?? []}
+          emptyText="No files were attached by the field engineer."
+        />
         <div className="audit-table-wrap">
           <table className="audit-table commercial-detail-table">
             <caption className="sr-only">
@@ -183,7 +202,9 @@ function QuotationReview({ quotation }: { quotation: Quotation }) {
                   <td className="mono">
                     {formatInrFromPaise(line.discount_paise)}
                   </td>
-                  <td className="mono">{formatGstRate(line.gst_rate_bp)}</td>
+                  <td className="mono">
+                    {formatGstPercent(line.gst_rate_bp)}
+                  </td>
                   <td className="mono">
                     {formatInrFromPaise(line.line_total_paise)}
                   </td>
@@ -193,6 +214,11 @@ function QuotationReview({ quotation }: { quotation: Quotation }) {
             </tbody>
           </table>
         </div>
+        {moneyMasked ? (
+          <p className="banner banner-warn" role="status">
+            Pricing is hidden until this quotation is issued.
+          </p>
+        ) : null}
         <dl className="kv two-col commercial-totals">
           <div>
             <dt>Taxable value</dt>
@@ -223,7 +249,7 @@ function QuotationReview({ quotation }: { quotation: Quotation }) {
           <div>
             <dt>Contingency (outside GST)</dt>
             <dd className="mono">
-              {formatInrFromPaise(quotation.contingency_paise ?? 0)}
+              {formatInrFromPaise(quotation.contingency_paise)}
             </dd>
           </div>
           <div>
@@ -348,7 +374,9 @@ function PurchaseOrderReview({
                   <td>{line.hsn_sac ?? "—"}</td>
                   <td className="mono">{formatQuantity(line.quantity)}</td>
                   <td className="mono">{formatInrFromPaise(line.rate_paise)}</td>
-                  <td className="mono">{formatGstRate(line.gst_rate_bp)}</td>
+                  <td className="mono">
+                    {formatGstPercent(line.gst_rate_bp)}
+                  </td>
                   <td className="mono">{formatInrFromPaise(line.taxable_paise)}</td>
                   <td className="mono">{formatInrFromPaise(line.tax_paise)}</td>
                   <td className="mono">{formatInrFromPaise(line.total_paise)}</td>
@@ -496,8 +524,8 @@ export default async function CommercialApprovalInboxPage({
         const isQuotation = item.entity_type === "quotation";
         const label = entityLabel(item);
         const value = isQuotation
-          ? formatInrFromPaise(item.quotation_total_paise ?? 0)
-          : formatInrFromPaise(item.po_value_paise ?? 0);
+          ? formatInrFromPaise(item.quotation_total_paise)
+          : formatInrFromPaise(item.po_value_paise);
         const mismatch = mismatchLabel(item.po_mismatch_paise);
         const quotationLinkId = item.quotation_id ?? (isQuotation ? item.entity_id : null);
         const requiresMismatchConfirm =

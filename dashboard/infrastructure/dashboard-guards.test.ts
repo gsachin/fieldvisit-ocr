@@ -100,6 +100,10 @@ const ACTIONS: Record<string, string[] | Record<string, string[]>> = {
   "app/(app)/commercial/approvals/actions.ts": COMMERCIAL_ROLES,
   // T14: quotation lifecycle actions keep the web-preparer gate except
   // verify-stock, which mirrors the backend require_inventory role gate.
+  "app/(app)/commercial/quotations/actions.ts": {
+    searchQuotationMaterialsAction: TICKET_APPROVER_ROLES,
+    searchQuotationServicesAction: TICKET_APPROVER_ROLES,
+  },
   "app/(app)/commercial/quotations/[id]/actions.ts": {
     issueQuotationAction: TICKET_APPROVER_ROLES,
     verifyStockAction: INVENTORY_ROLES,

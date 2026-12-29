@@ -823,10 +823,11 @@ export interface CommercialRegisterItem {
   crm_id: string | null;
   engineer_id: string;
   status: string;
-  total_paise: number;
-  tax_paise: number;
+  /** CQW/Q04 (D-CQW-03): null when money is masked for the caller. */
+  total_paise: number | null;
+  tax_paise: number | null;
   /** T14/D6: contingency sits outside the GST base; added after tax. */
-  contingency_paise?: number;
+  contingency_paise?: number | null;
   pdf_status: string;
   version: number;
   /** MDA-113: revision chain links visible in the commercial register. */
@@ -854,13 +855,13 @@ export interface CommercialRegisterList {
 export interface CommercialRegisterSummary {
   quotation_count: number;
   accepted_count: number;
-  accepted_value_paise: number;
+  accepted_value_paise: number | null;
   po_approved_count: number;
-  po_approved_value_paise: number;
+  po_approved_value_paise: number | null;
   accepted_with_po_count: number;
   converted_bp: number | null;
   mismatch_count: number;
-  mismatch_total_paise: number;
+  mismatch_total_paise: number | null;
   expiring_7d_count: number;
   as_of_date: string;
 }
@@ -895,11 +896,20 @@ export interface QuotationLine {
   hsn_sac: string | null;
   quantity: number;
   unit: string | null;
-  rate_paise: number;
-  discount_paise: number;
-  gst_rate_bp: number;
-  line_total_paise: number;
-  tax_paise: number;
+  /** CQW/Q04 (D-CQW-03): null when money is masked for the caller. */
+  rate_paise: number | null;
+  discount_paise: number | null;
+  gst_rate_bp: number | null;
+  line_total_paise: number | null;
+  tax_paise: number | null;
+}
+
+export interface QuotationAttachment {
+  id: string;
+  filename: string | null;
+  mime: string;
+  size_bytes: number;
+  created_at: string;
 }
 
 export interface Quotation {
@@ -911,19 +921,24 @@ export interface Quotation {
   engineer_id: string;
   status: string;
   currency: string;
-  subtotal_paise: number;
-  discount_paise: number;
-  taxable_paise: number;
-  cgst_paise: number;
-  sgst_paise: number;
-  igst_paise: number;
-  tax_paise: number;
-  total_paise: number;
+  /** CQW/Q04 (D-CQW-03): null when money is masked for the caller. */
+  subtotal_paise: number | null;
+  discount_paise: number | null;
+  taxable_paise: number | null;
+  cgst_paise: number | null;
+  sgst_paise: number | null;
+  igst_paise: number | null;
+  tax_paise: number | null;
+  total_paise: number | null;
   /** T14/D6: contingency sits outside the GST base; grand total = total + contingency. */
-  contingency_paise?: number;
+  contingency_paise?: number | null;
   customer_gstin: string | null;
   place_of_supply_state_code: string | null;
   terms: string | null;
+  /** CQW/Step 5 (D-CQW-04): internal note for reviewers; never printed on the PDF. */
+  description?: string | null;
+  /** CQW/Step 5: field-captured context files (metadata only). */
+  attachments?: QuotationAttachment[];
   valid_until: string | null;
   version: number;
   issued_at: string | null;

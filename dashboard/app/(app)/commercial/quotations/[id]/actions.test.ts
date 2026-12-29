@@ -376,6 +376,7 @@ describe("G12 quotation workspace actions", () => {
           customerGstin: "27abcpe1234f1zb",
           validUntil: "2026-12-30",
           terms: "Net 15",
+          description: "Internal note for reviewers",
           contingency: "125.50",
           linesJson: lines,
         }),
@@ -393,6 +394,7 @@ describe("G12 quotation workspace actions", () => {
         customer_gstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
         valid_until: "2026-12-30",
         terms: "Net 15",
+        description: "Internal note for reviewers",
         lines: [
           expect.objectContaining({
             kind: "part",
@@ -427,6 +429,7 @@ describe("G12 quotation workspace actions", () => {
     );
     const patchBody = mocks.apiPatch.mock.calls[0][1] as Record<string, unknown>;
     expect(patchBody).not.toHaveProperty("ticket_id");
+    expect(patchBody).toHaveProperty("description", null);
     expect(mocks.redirect).toHaveBeenLastCalledWith(
       "/commercial/quotations/quote-1?done=updated",
     );

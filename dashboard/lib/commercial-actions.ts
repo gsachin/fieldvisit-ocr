@@ -178,9 +178,10 @@ export interface QuotationLinePayload {
   hsn_sac: string | null;
   quantity: number;
   unit: string | null;
-  rate_paise: number;
-  discount_paise: number;
-  gst_rate_bp: number;
+  // CQW/Q01 + D-CQW-03: money is optional; absent keys mean "unset", not 0.
+  rate_paise?: number;
+  discount_paise?: number;
+  gst_rate_bp?: number;
 }
 
 export function parseQuotationLinesJson(
@@ -212,17 +213,37 @@ export function parseQuotationLinesJson(
     if (!Number.isFinite(quantity) || quantity <= 0) {
       return { error: `Line ${index + 1} needs a quantity greater than 0.` };
     }
-    const ratePaise = Number(entry.rate_paise);
-    if (!Number.isFinite(ratePaise) || ratePaise < 0) {
-      return { error: `Line ${index + 1} needs a valid rate.` };
+    const moneyPresent = (key: string): boolean => {
+      const value = entry[key];
+      return (
+        value !== undefined &&
+        value !== null &&
+        !(typeof value === "string" && value.trim() === "")
+      );
+    };
+    let ratePaise: number | undefined;
+    if (moneyPresent("rate_paise")) {
+      const parsedRate = Number(entry.rate_paise);
+      if (!Number.isFinite(parsedRate) || parsedRate < 0) {
+        return { error: `Line ${index + 1} needs a valid rate.` };
+      }
+      ratePaise = Math.round(parsedRate);
     }
-    const discountPaise = Number(entry.discount_paise ?? 0);
-    if (!Number.isFinite(discountPaise) || discountPaise < 0) {
-      return { error: `Line ${index + 1} has an invalid discount.` };
+    let discountPaise: number | undefined;
+    if (moneyPresent("discount_paise")) {
+      const parsedDiscount = Number(entry.discount_paise);
+      if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0) {
+        return { error: `Line ${index + 1} has an invalid discount.` };
+      }
+      discountPaise = Math.round(parsedDiscount);
     }
-    const gstBp = Number(entry.gst_rate_bp ?? 0);
-    if (!Number.isFinite(gstBp) || gstBp < 0 || gstBp > 10000) {
-      return { error: `Line ${index + 1} has an invalid GST rate.` };
+    let gstBp: number | undefined;
+    if (moneyPresent("gst_rate_bp")) {
+      const parsedGst = Number(entry.gst_rate_bp);
+      if (!Number.isFinite(parsedGst) || parsedGst < 0 || parsedGst > 10000) {
+        return { error: `Line ${index + 1} has an invalid GST rate.` };
+      }
+      gstBp = Math.round(parsedGst);
     }
     const materialId = String(entry.material_id ?? "").trim();
     const serviceId = String(entry.service_id ?? "").trim();
@@ -241,7 +262,7 @@ export function parseQuotationLinesJson(
         return { error: `Line ${index + 1} has an invalid service reference.` };
       }
     }
-    lines.push({
+    const line: QuotationLinePayload = {
       kind,
       material_id: kind === "part" ? materialId : null,
       service_id: kind === "service" && serviceId ? serviceId : null,
@@ -249,10 +270,11 @@ export function parseQuotationLinesJson(
       hsn_sac: String(entry.hsn_sac ?? "").trim() || null,
       quantity,
       unit: String(entry.unit ?? "").trim() || null,
-      rate_paise: Math.round(ratePaise),
-      discount_paise: Math.round(discountPaise),
-      gst_rate_bp: Math.round(gstBp),
-    });
+    };
+    if (ratePaise !== undefined) line.rate_paise = ratePaise;
+    if (discountPaise !== undefined) line.discount_paise = discountPaise;
+    if (gstBp !== undefined) line.gst_rate_bp = gstBp;
+    lines.push(line);
   }
   return { lines };
 }
@@ -275,6 +297,7 @@ export interface QuotationFormValues {
   customerGstin: string;
   validUntil: string;
   terms: string;
+  description: string;
   contingency: string;
   lines: QuotationFormLine[];
 }
@@ -290,8 +313,8 @@ export function emptyQuotationLine(
     hsn_sac: "",
     quantity: "1",
     unit: kind === "part" ? "pcs" : "job",
-    rate: "0.00",
-    discount: "0.00",
-    gst: "18",
+    rate: "",
+    discount: "",
+    gst: "",
   };
 }

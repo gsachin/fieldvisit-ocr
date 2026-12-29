@@ -25,9 +25,11 @@ export const QUOTE_STATUS_OPTIONS = [
 
 /** T14/D6: grand total = server total (taxable + GST) + contingency. */
 export function quotationGrandTotalPaise(quote: {
-  total_paise: number;
+  total_paise: number | null;
   contingency_paise?: number | null;
-}): number {
+}): number | null {
+  if (quote.total_paise === null) return null;
+  if (quote.contingency_paise === null) return null;
   return quote.total_paise + (quote.contingency_paise ?? 0);
 }
 

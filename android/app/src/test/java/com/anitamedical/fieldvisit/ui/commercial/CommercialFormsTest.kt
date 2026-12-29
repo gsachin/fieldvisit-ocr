@@ -1,14 +1,27 @@
 package com.anitamedical.fieldvisit.ui.commercial
 
 import com.anitamedical.fieldvisit.data.MaterialOut
+import com.anitamedical.fieldvisit.data.QuotationLineIn
 import com.anitamedical.fieldvisit.data.QuotationLineOut
+import com.anitamedical.fieldvisit.data.QuotationOut
 import com.anitamedical.fieldvisit.data.ServiceCatalogue
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CommercialFormsTest {
+    private val wireJson = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+    }
+
+    // Money parsers remain as preparer-only helpers (PO capture etc.).
     @Test
     fun parsesRupeesToPaise() {
         assertEquals(10000L, parseRupeesToPaise("100"))
@@ -55,38 +68,73 @@ class CommercialFormsTest {
         gstRateBp = 1800,
     )
 
+    // CQW/Q02: field lines need only a master pick + quantity; no rate,
+    // discount, GST, HSN or unit is authored client-side.
     @Test
-    fun partLinePrefillsFromMaterialMaster() {
-        val line = QuotationLineForm.fromMaterial(material).copy(quantity = "2")
+    fun partLineFromMasterNeedsQuantityOnly() {
+        val created = QuotationLineForm.fromMaterial(material)
+        assertEquals("mat-1", created.materialId)
+        assertEquals("part", created.kind)
+        assertEquals("CT-FILTER · CT filter", created.label)
+        assertEquals("pcs", created.unitHint)
+        assertEquals(listOf("quantity"), created.issues())
+        assertNull(created.toLine())
+
+        val line = created.copy(quantity = "2")
         assertEquals(emptyList<String>(), line.issues())
         val request = requireNotNull(line.toLine())
         assertEquals("part", request.kind)
         assertEquals("mat-1", request.materialId)
-        assertEquals("CT filter", request.description)
-        assertEquals("8481", request.hsnSac)
-        assertEquals(10000L, request.ratePaise)
-        assertEquals(1800, request.gstRateBp)
-        assertEquals("pcs", request.unit)
+        assertNull(request.serviceId)
+        assertEquals(2.0, request.quantity, 0.0)
+        assertNull(request.description)
+        assertNull(request.hsnSac)
+        assertNull(request.unit)
+        assertNull(request.ratePaise)
+        assertNull(request.discountPaise)
+        assertNull(request.gstRateBp)
     }
 
     @Test
-    fun lineValidationMirrorsBackendSchema() {
-        val partWithoutMaterial = QuotationLineForm(
-            kind = "part",
-            description = "Filter",
-            quantity = "1",
-            rateRupees = "100",
+    fun fieldLineJsonOmitsEveryMasterOwnedKey() {
+        val request = requireNotNull(
+            QuotationLineForm.fromMaterial(material).copy(quantity = "2").toLine(),
         )
-        assertTrue(partWithoutMaterial.issues().contains("part material"))
-
-        val blank = QuotationLineForm()
-        assertTrue(blank.issues().contains("description"))
-        assertTrue(blank.issues().contains("quantity"))
-        assertEquals(null, blank.toLine())
+        val encoded = wireJson.encodeToString(request)
+        assertTrue(encoded.contains("\"material_id\":\"mat-1\""))
+        assertTrue(encoded.contains("\"quantity\":2.0"))
+        assertFalse("description must be omitted", encoded.contains("description"))
+        assertFalse("hsn_sac must be omitted", encoded.contains("hsn_sac"))
+        assertFalse("unit must be omitted", encoded.contains("\"unit\""))
+        assertFalse("rate_paise must be omitted", encoded.contains("rate_paise"))
+        assertFalse("discount_paise must be omitted", encoded.contains("discount_paise"))
+        assertFalse("gst_rate_bp must be omitted", encoded.contains("gst_rate_bp"))
+        assertFalse("no client 18% GST default", encoded.contains("1800"))
     }
 
-    // T13/AND-03: a Service Master line is priced by the server. The form
-    // collects the quantity only and must never send a client-side price.
+    @Test
+    fun lineValidationRequiresMasterLinkAndQuantity() {
+        val blank = QuotationLineForm()
+        assertTrue(blank.issues().contains("master"))
+        assertTrue(blank.issues().contains("quantity"))
+        assertNull(blank.toLine())
+
+        val zero = QuotationLineForm.fromMaterial(material).copy(quantity = "0")
+        assertTrue(zero.issues().contains("quantity"))
+        assertNull(zero.toLine())
+
+        val legacy = QuotationLineForm(kind = "service", quantity = "1", legacyFreeText = true)
+        assertTrue(legacy.issues().contains("master"))
+        assertNull(legacy.toLine())
+
+        val mismatched = QuotationLineForm(
+            kind = "service",
+            materialId = "mat-1",
+            quantity = "1",
+        )
+        assertTrue(mismatched.issues().contains("kind"))
+        assertNull(mismatched.toLine())
+    }
 
     private val service = ServiceCatalogue(
         id = "srv-1",
@@ -99,124 +147,163 @@ class CommercialFormsTest {
     )
 
     @Test
-    fun serviceLineCollectsQuantityAndSendsZeroPricePlaceholders() {
+    fun serviceLineCollectsQuantityOnlyAndNeverSendsMoney() {
         val line = QuotationLineForm.fromService(service)
         assertEquals(emptyList<String>(), line.issues())
+        assertEquals("srv-1", line.serviceId)
 
         val request = requireNotNull(line.toLine())
         assertEquals("service", request.kind)
         assertEquals("srv-1", request.serviceId)
-        assertEquals("Tube calibration", request.description)
+        assertNull(request.materialId)
         assertEquals(1.0, request.quantity, 0.0)
-        // The server fills rate/discount/GST/SAC from the catalogue, so the
-        // client sends zero placeholders and no SAC at all.
-        assertEquals(0L, request.ratePaise)
-        assertEquals(0L, request.discountPaise)
-        assertEquals(0, request.gstRateBp)
-        assertEquals(null, request.hsnSac)
-        assertEquals(null, request.materialId)
+        assertNull(request.description)
+        assertNull(request.hsnSac)
+        assertNull(request.unit)
+        assertNull(request.ratePaise)
+        assertNull(request.discountPaise)
+        assertNull(request.gstRateBp)
+
+        val encoded = wireJson.encodeToString(request)
+        assertTrue(encoded.contains("\"service_id\":\"srv-1\""))
+        assertFalse(encoded.contains("rate_paise"))
+        assertFalse(encoded.contains("discount_paise"))
+        assertFalse(encoded.contains("gst_rate_bp"))
+        assertFalse(encoded.contains("hsn_sac"))
+        assertFalse(encoded.contains("unit"))
     }
 
     @Test
-    fun serviceLineIgnoresAnyTypedPriceText() {
-        val hostile = QuotationLineForm.fromService(service).copy(
-            rateRupees = "1",
-            discountRupees = "99999",
-            gstPercent = "0",
-            hsnSac = "0000",
-            quantity = "3",
-        )
-        assertEquals(emptyList<String>(), hostile.issues())
-        val request = requireNotNull(hostile.toLine())
-        assertEquals("srv-1", request.serviceId)
-        assertEquals(3.0, request.quantity, 0.0)
-        assertEquals(0L, request.ratePaise)
-        assertEquals(0L, request.discountPaise)
-        assertEquals(0, request.gstRateBp)
-        assertEquals(null, request.hsnSac)
-    }
-
-    @Test
-    fun serviceLineStillRequiresAQuantity() {
+    fun serviceLineRequiresQuantity() {
         val noQuantity = QuotationLineForm.fromService(service).copy(quantity = "")
         assertTrue(noQuantity.issues().contains("quantity"))
-        assertEquals(null, noQuantity.toLine())
+        assertNull(noQuantity.toLine())
     }
 
     @Test
-    fun serviceLineRoundTripsFromTheServer() {
+    fun maskedServerServiceLineRoundTripsWithoutMoney() {
         val serverLine = QuotationLineOut(
             id = "line-2",
             lineNo = 2,
             kind = "service",
             serviceId = "srv-1",
             description = "Tube calibration",
-            hsnSac = "9987",
             quantity = 2.0,
-            ratePaise = 150000,
-            discountPaise = 0,
-            gstRateBp = 1800,
-            lineTotalPaise = 300000,
-            taxPaise = 54000,
+            // Masked by the server pre-approval: every money key is null.
+            ratePaise = null,
+            discountPaise = null,
+            gstRateBp = null,
+            lineTotalPaise = null,
+            taxPaise = null,
         )
         val formLine = QuotationLineForm.fromQuotationLine(serverLine)
         assertEquals("srv-1", formLine.serviceId)
+        assertEquals("Tube calibration", formLine.label)
+        assertEquals("2", formLine.quantity)
+        assertFalse(formLine.legacyFreeText)
         val request = requireNotNull(formLine.toLine())
-        // Re-saving a loaded service line keeps the reference and still sends
-        // no price of its own.
         assertEquals("srv-1", request.serviceId)
-        assertEquals(0L, request.ratePaise)
-        assertEquals(0, request.gstRateBp)
+        assertNull(request.ratePaise)
+        assertNull(request.gstRateBp)
     }
 
     @Test
-    fun quotationFormBuildsCreateRequest() {
+    fun legacyUnlinkedDraftLineIsFlaggedAndBlocked() {
+        val legacy = QuotationLineOut(
+            id = "line-3",
+            lineNo = 3,
+            kind = "service",
+            description = "Installation service",
+            quantity = 1.0,
+            ratePaise = 5000,
+            gstRateBp = 1800,
+        )
+        val formLine = QuotationLineForm.fromQuotationLine(legacy)
+        assertTrue(formLine.legacyFreeText)
+        assertTrue(formLine.issues().contains("master"))
+        assertNull(formLine.toLine())
+    }
+
+    @Test
+    fun quotationFormBuildsCreateRequestWithContext() {
         val form = QuotationForm(
             lines = listOf(
-                QuotationLineForm.fromMaterial(material).copy(quantity = "2", discountRupees = "10"),
-                QuotationLineForm(
-                    description = "Installation service",
-                    hsnSac = "9987",
-                    quantity = "1",
-                    rateRupees = "50",
-                    gstPercent = "18",
-                ),
+                QuotationLineForm.fromMaterial(material).copy(quantity = "2"),
+                QuotationLineForm.fromService(service).copy(quantity = "3"),
             ),
             validUntil = "2026-12-31",
+            description = "  Customer wants delivery before noon.  ",
+            existingAttachments = listOf(
+                QuotationExistingAttachment(id = "att-old", filename = "site.jpg"),
+            ),
+            pendingFiles = listOf(
+                QuotationPendingFile(
+                    path = "/tmp/a.pdf",
+                    displayName = "notes.pdf",
+                    mime = "application/pdf",
+                    sizeBytes = 1024,
+                    uploadedAttachmentId = "att-new",
+                ),
+            ),
         )
         val request = requireNotNull(form.toCreateRequest("ticket-1"))
         assertEquals("ticket-1", request.ticketId)
         assertEquals("2026-12-31", request.validUntil)
+        assertEquals("Customer wants delivery before noon.", request.description)
+        assertEquals(listOf("att-old", "att-new"), request.attachmentIds)
         assertEquals(2, request.lines.size)
-        assertEquals(1000L, request.lines[0].discountPaise)
-        assertEquals(5000L, request.lines[1].ratePaise)
-        assertEquals(null, request.lines[1].materialId)
+        assertEquals("mat-1", request.lines[0].materialId)
+        assertEquals(2.0, request.lines[0].quantity, 0.0)
+        assertEquals("srv-1", request.lines[1].serviceId)
+        assertEquals(3.0, request.lines[1].quantity, 0.0)
+        request.lines.forEach { line: QuotationLineIn ->
+            assertNull(line.ratePaise)
+            assertNull(line.discountPaise)
+            assertNull(line.gstRateBp)
+        }
     }
 
     @Test
-    fun quotationEditRoundTripsServerAmounts() {
-        val serverLine = QuotationLineOut(
-            id = "line-1",
-            lineNo = 1,
-            kind = "part",
-            materialId = "mat-1",
-            description = "CT filter",
-            hsnSac = "8481",
-            quantity = 2.0,
-            unit = "pcs",
-            ratePaise = 10000,
-            discountPaise = 1000,
-            gstRateBp = 1800,
-            lineTotalPaise = 19000,
-            taxPaise = 3420,
+    fun quotationEditRoundTripsContextAndMaskedDraft() {
+        val server = QuotationOut(
+            id = "q-1",
+            number = null,
+            ticketId = "ticket-1",
+            centreId = "centre-1",
+            engineerId = "user-1",
+            status = "draft",
+            description = "Bring the calibration kit.",
+            attachments = emptyList(),
+            validUntil = "2026-12-31",
+            version = 1,
+            lines = listOf(
+                QuotationLineOut(
+                    id = "line-1",
+                    lineNo = 1,
+                    kind = "part",
+                    materialId = "mat-1",
+                    description = "CT filter",
+                    quantity = 2.0,
+                    unit = "pcs",
+                ),
+            ),
         )
-        val formLine = QuotationLineForm.fromQuotationLine(serverLine)
-        val request = requireNotNull(formLine.toLine())
-        assertEquals("mat-1", request.materialId)
-        assertEquals(2.0, request.quantity, 0.0)
-        assertEquals(10000L, request.ratePaise)
-        assertEquals(1000L, request.discountPaise)
-        assertEquals(1800, request.gstRateBp)
+        val form = QuotationForm.fromQuotation(server)
+        assertEquals("Bring the calibration kit.", form.description)
+        assertEquals("2026-12-31", form.validUntil)
+        assertEquals(1, form.lines.size)
+        assertFalse(form.lines[0].legacyFreeText)
+
+        val update = requireNotNull(form.toUpdateRequest())
+        assertEquals("Bring the calibration kit.", update.description)
+        assertEquals(emptyList<String>(), update.attachmentIds)
+        assertEquals("mat-1", update.lines!![0].materialId)
+        assertNull(update.lines!![0].ratePaise)
+        assertNull(update.lines!![0].gstRateBp)
+
+        val cleared = form.copy(description = "").toUpdateRequest()
+        assertNotNull(cleared)
+        assertEquals("", cleared!!.description)
     }
 
     @Test
@@ -247,8 +334,13 @@ class CommercialFormsTest {
         assertEquals("2026-12-01", request.poDate)
         assertEquals(1000L, request.lines[0].discountPaise)
 
+        val maskedQuoteLine = quoteLine.copy(ratePaise = null, discountPaise = null, gstRateBp = null)
+        val maskedFormLine = PurchaseOrderLineForm.fromQuotationLine(maskedQuoteLine)
+        assertEquals("", maskedFormLine.rateRupees)
+        assertEquals("", maskedFormLine.gstPercent)
+
         val missingNumber = form.copy(poNumber = " ")
         assertTrue(missingNumber.missingFields().contains("customer PO number"))
-        assertEquals(null, missingNumber.toRequest("quote-1"))
+        assertNull(missingNumber.toRequest("quote-1"))
     }
 }

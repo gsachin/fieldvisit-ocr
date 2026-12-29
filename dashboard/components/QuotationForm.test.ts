@@ -14,6 +14,10 @@ const actionMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/(app)/commercial/quotations/[id]/actions", () => actionMock);
+vi.mock("@/app/(app)/commercial/quotations/actions", () => ({
+  searchQuotationMaterialsAction: vi.fn(),
+  searchQuotationServicesAction: vi.fn(),
+}));
 
 import { INITIAL_COMMERCIAL_ACTION_STATE } from "@/lib/commercial-actions";
 import { QuotationForm } from "./QuotationForm";
@@ -64,6 +68,7 @@ const initial = {
   customerGstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
   validUntil: "2026-12-30",
   terms: "Net 15",
+  description: "Internal reviewer note",
   contingency: "125.50",
   lines: [
     {
@@ -101,12 +106,6 @@ describe("T14 QuotationForm", () => {
           mode: "create",
           initial,
           tickets: [{ id: "ticket-1", label: "TKT-1 · Centre" }],
-          materials: [
-            {
-              id: "11111111-1111-4111-8111-111111111111",
-              label: "FILTER-1 · CT filter",
-            },
-          ],
         }),
       );
     });
@@ -118,6 +117,7 @@ describe("T14 QuotationForm", () => {
     const formData = actionMock.createQuotationAction.mock.calls[0][1] as FormData;
     expect(formData.get("ticketId")).toBe("ticket-1");
     expect(formData.get("contingency")).toBe("125.50");
+    expect(formData.get("description")).toBe("Internal reviewer note");
     expect(formData.get("customerGstin")).toBe(["27", "ABCPE", "1234F", "1ZB"].join(""));
     const lines = JSON.parse(String(formData.get("linesJson")));
     expect(lines).toHaveLength(2);
@@ -156,6 +156,49 @@ describe("T14 QuotationForm", () => {
     expect(formData.get("quotationId")).toBe("quote-1");
     expect(formData.get("contingency")).toBe("125.50");
     expect(JSON.parse(String(formData.get("linesJson")))).toHaveLength(2);
+  });
+
+  it("omits blank money keys and keeps explicit zero values in the line payload", async () => {
+    const blankLineInitial = {
+      ...initial,
+      lines: [
+        {
+          ...initial.lines[0],
+          rate: "",
+          discount: "",
+          gst: "",
+        },
+        {
+          ...initial.lines[1],
+          rate: "0",
+          discount: "0",
+          gst: "0",
+        },
+      ],
+    };
+    await act(async () => {
+      root.render(
+        createElement(QuotationForm, {
+          mode: "create",
+          initial: blankLineInitial,
+          tickets: [{ id: "ticket-1", label: "TKT-1 · Centre" }],
+        }),
+      );
+    });
+    await act(async () => {
+      button("Create draft quotation").click();
+    });
+    await flush();
+    const formData = actionMock.createQuotationAction.mock.calls[0][1] as FormData;
+    const lines = JSON.parse(String(formData.get("linesJson"))) as Record<string, unknown>[];
+    expect(lines[0]).not.toHaveProperty("rate_paise");
+    expect(lines[0]).not.toHaveProperty("discount_paise");
+    expect(lines[0]).not.toHaveProperty("gst_rate_bp");
+    expect(lines[1]).toMatchObject({
+      rate_paise: 0,
+      discount_paise: 0,
+      gst_rate_bp: 0,
+    });
   });
 
   it("blocks an invalid contingency locally without calling the action", async () => {

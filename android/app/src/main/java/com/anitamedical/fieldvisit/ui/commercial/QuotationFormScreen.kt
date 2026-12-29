@@ -2,6 +2,7 @@ package com.anitamedical.fieldvisit.ui.commercial
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -147,6 +148,8 @@ fun QuotationFormScreen(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        // R5: never attach a picked file while a save/upload is in flight.
+        if (viewModel.quotationSave.value.saving) return@rememberLauncherForActivityResult
         val info = readEvidenceFileInfo(context, uri)
         if (info == null) {
             pickerError = "Could not read that file. Try another file."
@@ -159,8 +162,7 @@ fun QuotationFormScreen(
                 pickerError = "That file type isn't supported. Choose a JPG, PNG, WebP, PDF or DOCX file."
             }
             declaredSize != null && declaredSize > MAX_QUOTATION_FILE_BYTES -> {
-                pickerError = "“${info.displayName}” is ${formatFileSize(declaredSize)}. " +
-                    "Each file must be 10 MB or smaller."
+                pickerError = quotationOversizeMessage(info.displayName, declaredSize)
             }
             else -> {
                 val currentForm = viewModel.quotationForm.value
@@ -185,9 +187,12 @@ fun QuotationFormScreen(
                     ) {
                         is EvidenceCopyResult.Failure -> {
                             pickerError = if (copied.reason == EvidenceCopyFailure.TOO_LARGE) {
-                                "“${info.displayName}” is ${
-                                    formatFileSize(declaredSize ?: MAX_QUOTATION_FILE_BYTES)
-                                }. Each file must be 10 MB or smaller."
+                                quotationOversizeMessage(
+                                    info.displayName,
+                                    copied.actualBytes
+                                        ?: declaredSize
+                                        ?: (MAX_QUOTATION_FILE_BYTES + 1),
+                                )
                             } else {
                                 "Could not read that file. Try another file."
                             }
@@ -218,6 +223,9 @@ fun QuotationFormScreen(
 
     val loadingForEdit = editing && !initialized
 
+    // R5: block system/gesture back while an upload/save is in flight.
+    BackHandler(enabled = save.saving) { }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -225,6 +233,7 @@ fun QuotationFormScreen(
                 title = if (editing) "Edit draft quotation" else "New quotation",
                 subtitle = "Prices are set by the office",
                 onBack = onBack,
+                backEnabled = !save.saving,
             )
         },
     ) { padding ->
@@ -391,9 +400,12 @@ fun QuotationFormScreen(
                         label = "Valid until",
                         valueIso = form.validUntil,
                         onValueChange = { validUntil ->
-                            viewModel.updateQuotationForm { it.copy(validUntil = validUntil) }
+                            if (!save.saving) {
+                                viewModel.updateQuotationForm { it.copy(validUntil = validUntil) }
+                            }
                         },
                         optional = true,
+                        enabled = !save.saving,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(

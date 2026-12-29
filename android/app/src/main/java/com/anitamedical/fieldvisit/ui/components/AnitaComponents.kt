@@ -98,6 +98,7 @@ fun AnitaTopBar(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    backEnabled: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
@@ -122,7 +123,7 @@ fun AnitaTopBar(
         },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, enabled = backEnabled) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
@@ -618,6 +619,7 @@ fun AnitaDateField(
     onValueChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
     optional: Boolean = false,
+    enabled: Boolean = true,
 ) {
     var showPicker by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
@@ -630,9 +632,10 @@ fun AnitaDateField(
         SecondaryButton(
             text = valueIso?.let { formatIsoDate(it) } ?: "Choose date",
             onClick = { showPicker = true },
+            enabled = enabled,
         )
         if (valueIso != null && optional) {
-            TextButton(onClick = { onValueChange(null) }) {
+            TextButton(onClick = { onValueChange(null) }, enabled = enabled) {
                 Text("Clear date")
             }
         }
@@ -650,7 +653,9 @@ fun AnitaDateField(
             onDismissRequest = { showPicker = false },
             confirmButton = {
                 TextButton(
+                    enabled = enabled,
                     onClick = {
+                        if (!enabled) return@TextButton
                         dateState.selectedDateMillis?.let { millis ->
                             onValueChange(
                                 Instant.ofEpochMilli(millis)

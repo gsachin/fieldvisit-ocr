@@ -23,7 +23,7 @@ vi.mock("@/infrastructure/api", () => ({
   fetchBinaryFile: (...args: unknown[]) => mocks.fetchBinaryFile(...args),
 }));
 vi.mock("@/infrastructure/auth", () => ({
-  APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
+  COMMERCIAL_ROLES: ["reporting_manager", "system_admin", "accounts"],
   getSession: () => mocks.getSession(),
   hasRole: (...args: unknown[]) => mocks.hasRole(...args),
 }));
@@ -34,10 +34,14 @@ beforeEach(() => {
   mocks.fetchBinaryFile.mockReset();
   mocks.getSession.mockReset();
   mocks.hasRole.mockReset();
+  mocks.hasRole.mockImplementation(
+    (session: { roles: string[] }, allowed: string[]) =>
+      session.roles.some((role) => allowed.includes(role)),
+  );
 });
 
 describe("quotation PDF proxy (G12/MDA-119)", () => {
-  it("rejects unauthenticated and non-approver requests", async () => {
+  it("rejects unauthenticated, field and master-data requests using COMMERCIAL_ROLES", async () => {
     mocks.getSession.mockResolvedValueOnce(null);
     const unauth = await GET(new Request("http://local"), {
       params: Promise.resolve({ id: "q-1" }),
@@ -49,12 +53,47 @@ describe("quotation PDF proxy (G12/MDA-119)", () => {
       phone: "+919700000001",
       roles: ["field_visitor"],
     });
-    mocks.hasRole.mockReturnValueOnce(false);
     const forbidden = await GET(new Request("http://local"), {
       params: Promise.resolve({ id: "q-1" }),
     });
     expect(forbidden.status).toBe(403);
     expect(mocks.fetchBinaryFile).not.toHaveBeenCalled();
+
+    mocks.getSession.mockResolvedValueOnce({
+      phone: "+919700000002",
+      roles: ["master_data_admin"],
+    });
+    const masterData = await GET(new Request("http://local"), {
+      params: Promise.resolve({ id: "q-1" }),
+    });
+    expect(masterData.status).toBe(403);
+    expect(mocks.fetchBinaryFile).not.toHaveBeenCalled();
+    expect(mocks.hasRole).toHaveBeenCalledWith(
+      expect.objectContaining({ roles: ["master_data_admin"] }),
+      ["reporting_manager", "system_admin", "accounts"],
+    );
+  });
+
+  it("allows accounts approvers to download the quotation PDF (T5.7)", async () => {
+    mocks.getSession.mockResolvedValueOnce({
+      phone: "+919812345679",
+      roles: ["accounts"],
+    });
+    mocks.fetchBinaryFile.mockResolvedValueOnce(
+      new Response("pdf-bytes", {
+        status: 200,
+        headers: { "content-type": "application/pdf" },
+      }),
+    );
+    const response = await GET(new Request("http://local"), {
+      params: Promise.resolve({ id: "q-1" }),
+    });
+    expect(response.status).toBe(200);
+    expect(mocks.fetchBinaryFile).toHaveBeenCalledWith(
+      "/v1/quotations/q-1/pdf",
+      "+919812345679",
+    );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
   it("streams the PDF with private/no-store/nosniff headers and forwards the actor", async () => {
@@ -62,7 +101,6 @@ describe("quotation PDF proxy (G12/MDA-119)", () => {
       phone: "+919812345678",
       roles: ["reporting_manager"],
     });
-    mocks.hasRole.mockReturnValueOnce(true);
     mocks.fetchBinaryFile.mockResolvedValueOnce(
       new Response("pdf-bytes", {
         status: 200,
@@ -92,9 +130,8 @@ describe("quotation PDF proxy (G12/MDA-119)", () => {
   it("preserves upstream API errors", async () => {
     mocks.getSession.mockResolvedValueOnce({
       phone: "+919812345678",
-      roles: ["master_data_admin"],
+      roles: ["accounts"],
     });
-    mocks.hasRole.mockReturnValueOnce(true);
     mocks.fetchBinaryFile.mockRejectedValueOnce(
       new mocks.MockApiError("The quotation PDF is not ready yet.", 409, "PDF_NOT_READY"),
     );

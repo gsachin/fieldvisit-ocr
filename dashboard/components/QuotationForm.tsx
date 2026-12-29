@@ -6,6 +6,7 @@ import {
   createQuotationAction,
   updateQuotationAction,
 } from "@/app/(app)/commercial/quotations/[id]/actions";
+import { QuotationPickerField } from "@/components/QuotationPickerField";
 import {
   INITIAL_COMMERCIAL_ACTION_STATE,
   emptyQuotationLine,
@@ -23,24 +24,28 @@ export interface QuotationFormOption {
   label: string;
 }
 
+const MAX_DESCRIPTION_LENGTH = 2000;
+
 /**
  * T14/§12 web quotation preparation (create draft / edit draft) for web
  * preparers (reporting_manager, system_admin). Contingency is entered in
  * rupees and sent as integer paise; GST is calculated by the server on the
  * lines only (contingency stays outside the GST base, T14/D6).
+ *
+ * CQW Phase 5: part/service lines pick from searchable master-data pickers
+ * (T5.2/T5.3), line money inputs are presence-conditional (T5.4) and the
+ * internal reviewer note rides the same create/update payload (T5.5).
  */
 export function QuotationForm({
   mode,
   quotationId,
   initial,
   tickets = [],
-  materials = [],
 }: {
   mode: "create" | "edit";
   quotationId?: string;
   initial: QuotationFormValues;
   tickets?: QuotationFormOption[];
-  materials?: QuotationFormOption[];
 }) {
   const [state, formAction, pending] = useActionState<
     CommercialActionState,
@@ -105,6 +110,12 @@ export function QuotationForm({
       setLocalError("Choose the ticket this quotation is for.");
       return;
     }
+    if (values.description.length > MAX_DESCRIPTION_LENGTH) {
+      const message = `Keep the internal note under ${MAX_DESCRIPTION_LENGTH} characters.`;
+      setLocalFieldErrors({ description: message });
+      setLocalError(message);
+      return;
+    }
     if (values.lines.length === 0) {
       setLocalError("Add at least one quotation line.");
       return;
@@ -117,22 +128,7 @@ export function QuotationForm({
         setLocalError(`${label} needs a quantity greater than 0.`);
         return;
       }
-      const ratePaise = rupeesToPaise(line.rate);
-      if (ratePaise === null) {
-        setLocalError(`${label} needs a valid rate in rupees (up to 2 decimals).`);
-        return;
-      }
-      const discountPaise = rupeesToPaise(line.discount);
-      if (discountPaise === null) {
-        setLocalError(`${label} needs a valid discount in rupees.`);
-        return;
-      }
-      const gstBp = percentToBasisPoints(line.gst);
-      if (gstBp === null) {
-        setLocalError(`${label} needs a valid GST percentage between 0 and 100.`);
-        return;
-      }
-      payloadLines.push({
+      const payloadLine: Record<string, unknown> = {
         kind: line.kind,
         material_id: line.kind === "part" ? line.material_id.trim() : null,
         service_id:
@@ -143,10 +139,36 @@ export function QuotationForm({
         hsn_sac: line.hsn_sac.trim(),
         quantity,
         unit: line.unit.trim(),
-        rate_paise: ratePaise,
-        discount_paise: discountPaise,
-        gst_rate_bp: gstBp,
-      });
+      };
+      if (line.rate.trim() !== "") {
+        const ratePaise = rupeesToPaise(line.rate);
+        if (ratePaise === null) {
+          setLocalError(
+            `${label} needs a valid rate in rupees (up to 2 decimals).`,
+          );
+          return;
+        }
+        payloadLine.rate_paise = ratePaise;
+      }
+      if (line.discount.trim() !== "") {
+        const discountPaise = rupeesToPaise(line.discount);
+        if (discountPaise === null) {
+          setLocalError(`${label} needs a valid discount in rupees.`);
+          return;
+        }
+        payloadLine.discount_paise = discountPaise;
+      }
+      if (line.gst.trim() !== "") {
+        const gstBp = percentToBasisPoints(line.gst);
+        if (gstBp === null) {
+          setLocalError(
+            `${label} needs a valid GST percentage between 0 and 100.`,
+          );
+          return;
+        }
+        payloadLine.gst_rate_bp = gstBp;
+      }
+      payloadLines.push(payloadLine);
     }
     const linesJson = JSON.stringify(payloadLines);
     const parsed = parseQuotationLinesJson(linesJson);
@@ -168,6 +190,7 @@ export function QuotationForm({
     data.set("customerGstin", values.customerGstin);
     data.set("validUntil", values.validUntil);
     data.set("terms", values.terms);
+    data.set("description", values.description);
     data.set("contingency", values.contingency);
     data.set("linesJson", linesJson);
     data.set("idempotencyKey", idempotencyKey);
@@ -268,6 +291,27 @@ export function QuotationForm({
         />
       </div>
       <div className="field">
+        <label htmlFor={`${prefix}-description`}>
+          Internal note for reviewers (optional)
+        </label>
+        <textarea
+          id={`${prefix}-description`}
+          rows={3}
+          value={values.description}
+          maxLength={MAX_DESCRIPTION_LENGTH}
+          disabled={pending}
+          aria-invalid={Boolean(fieldError("description"))}
+          onChange={(event) => setField("description", event.target.value)}
+        />
+        <span className="field-hint">
+          Internal context for the approval team — never printed on the
+          customer&apos;s PDF.
+        </span>
+        {fieldError("description") ? (
+          <span className="field-error">{fieldError("description")}</span>
+        ) : null}
+      </div>
+      <div className="field">
         <label htmlFor={`${prefix}-contingency`}>
           Contingency (₹) — outside GST base
         </label>
@@ -312,59 +356,29 @@ export function QuotationForm({
               </select>
             </div>
             {line.kind === "part" ? (
-              <div className="field">
-                <label htmlFor={`${prefix}-line-${index}-material`}>
-                  Material (required)
-                </label>
-                {materials.length > 0 ? (
-                  <select
-                    id={`${prefix}-line-${index}-material`}
-                    value={line.material_id}
-                    disabled={pending}
-                    onChange={(event) =>
-                      setLine(index, { material_id: event.target.value })
-                    }
-                  >
-                    <option value="">Select a material</option>
-                    {materials.map((material) => (
-                      <option key={material.id} value={material.id}>
-                        {material.label}
-                      </option>
-                    ))}
-                    {line.material_id &&
-                    !materials.some(
-                      (material) => material.id === line.material_id,
-                    ) ? (
-                      <option value={line.material_id}>{line.material_id}</option>
-                    ) : null}
-                  </select>
-                ) : (
-                  <input
-                    id={`${prefix}-line-${index}-material`}
-                    value={line.material_id}
-                    disabled={pending}
-                    placeholder="Material UUID"
-                    onChange={(event) =>
-                      setLine(index, { material_id: event.target.value })
-                    }
-                  />
-                )}
-              </div>
+              <QuotationPickerField
+                key={`material-${index}`}
+                kind="material"
+                id={`${prefix}-line-${index}-material`}
+                label="Material (required)"
+                placeholder="Search materials by code, name or part number"
+                disabled={pending}
+                selectedId={line.material_id}
+                onClear={() => setLine(index, { material_id: "" })}
+                onChoose={(patch) => setLine(index, patch)}
+              />
             ) : (
-              <div className="field">
-                <label htmlFor={`${prefix}-line-${index}-service`}>
-                  Service Master (optional)
-                </label>
-                <input
-                  id={`${prefix}-line-${index}-service`}
-                  value={line.service_id}
-                  disabled={pending}
-                  placeholder="Service UUID (blank = free-text line)"
-                  onChange={(event) =>
-                    setLine(index, { service_id: event.target.value })
-                  }
-                />
-              </div>
+              <QuotationPickerField
+                key={`service-${index}`}
+                kind="service"
+                id={`${prefix}-line-${index}-service`}
+                label="Service (optional)"
+                placeholder="Search services by name or SAC"
+                disabled={pending}
+                selectedId={line.service_id}
+                onClear={() => setLine(index, { service_id: "" })}
+                onChoose={(patch) => setLine(index, patch)}
+              />
             )}
             <div className="field">
               <label htmlFor={`${prefix}-line-${index}-desc`}>

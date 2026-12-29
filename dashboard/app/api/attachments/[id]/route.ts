@@ -1,5 +1,10 @@
 import { fetchAttachmentContent } from "@/infrastructure/api";
-import { INTERNAL_ROLES, getSession, hasRole } from "@/infrastructure/auth";
+import {
+  ACCOUNTS_ROLES,
+  INTERNAL_ROLES,
+  getSession,
+  hasRole,
+} from "@/infrastructure/auth";
 import {
   deniedResponse,
   privateFileHeaders,
@@ -16,7 +21,13 @@ export async function GET(
   if (!session) {
     return deniedResponse("Unauthorized", 401);
   }
-  if (!hasRole(session, INTERNAL_ROLES)) {
+  // CQW Phase 5 (T5.7/OQ-2): accounts can read quotation context attachments
+  // (backend QUOTATION_CONTEXT_READ_ROLES includes accounts); the backend still
+  // enforces per-attachment access and returns 403 for non-context roles.
+  if (
+    !hasRole(session, INTERNAL_ROLES) &&
+    !hasRole(session, ACCOUNTS_ROLES)
+  ) {
     return deniedResponse("Forbidden", 403);
   }
   const { id } = await params;

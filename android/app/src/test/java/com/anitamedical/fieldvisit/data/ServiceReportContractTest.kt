@@ -46,7 +46,14 @@ class ServiceReportContractTest {
         assertEquals("image/webp", uploadMimeType("photo.webp"))
         assertEquals("application/pdf", uploadMimeType("signed-copy.pdf"))
         assertEquals("image/jpeg", uploadMimeType("photo.jpg"))
-        assertEquals("image/jpeg", uploadMimeType("photo"))
+        assertEquals("image/jpeg", uploadMimeType("photo.JPEG"))
+        // CQW-03 §3.4 / R9: real MIME plumbing — DOCX is supported and an
+        // unknown extension must no longer be forced to image/jpeg.
+        assertEquals(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            uploadMimeType("brief.docx"),
+        )
+        assertEquals("application/octet-stream", uploadMimeType("photo"))
     }
 
     @Test

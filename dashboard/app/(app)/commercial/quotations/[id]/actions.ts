@@ -273,6 +273,7 @@ function quotationPayloadFromForm(
       lines: parsedLines.lines,
       valid_until: optionalText(formData, "validUntil"),
       terms: optionalText(formData, "terms"),
+      description: optionalText(formData, "description"),
       customer_gstin: customerGstin,
       contingency_paise: contingency,
     },

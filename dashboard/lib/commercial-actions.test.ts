@@ -101,6 +101,48 @@ describe("G12 commercial workspace payload helpers", () => {
       }),
       expect.objectContaining({ kind: "service", material_id: null }),
     ]);
+    const moneyOptional = parseQuotationLinesJson(
+      JSON.stringify([
+        {
+          kind: "service",
+          description: "Free-text line",
+          quantity: 1,
+          unit: "job",
+        },
+        {
+          kind: "service",
+          description: "Blank-string money",
+          quantity: 1,
+          rate_paise: "",
+          discount_paise: "",
+          gst_rate_bp: "",
+        },
+      ]),
+    );
+    expect("lines" in moneyOptional && moneyOptional.lines).toEqual([
+      expect.objectContaining({ kind: "service", material_id: null }),
+      expect.objectContaining({ kind: "service" }),
+    ]);
+    if ("lines" in moneyOptional) {
+      expect(moneyOptional.lines[0]).not.toHaveProperty("rate_paise");
+      expect(moneyOptional.lines[0]).not.toHaveProperty("discount_paise");
+      expect(moneyOptional.lines[0]).not.toHaveProperty("gst_rate_bp");
+      expect(moneyOptional.lines[1]).not.toHaveProperty("rate_paise");
+      expect(moneyOptional.lines[1]).not.toHaveProperty("gst_rate_bp");
+    }
+    expect(
+      "error" in
+        parseQuotationLinesJson(
+          JSON.stringify([
+            {
+              kind: "service",
+              description: "Bad money",
+              quantity: 1,
+              gst_rate_bp: 10001,
+            },
+          ]),
+        ),
+    ).toBe(true);
     expect("error" in parseQuotationLinesJson("[]")).toBe(true);
     expect(
       "error" in

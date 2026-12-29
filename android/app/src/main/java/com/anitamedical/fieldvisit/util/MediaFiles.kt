@@ -41,7 +41,11 @@ enum class EvidenceCopyFailure { UNREADABLE, TOO_LARGE }
 
 sealed class EvidenceCopyResult {
     data class Success(val file: CopiedEvidenceFile) : EvidenceCopyResult()
-    data class Failure(val reason: EvidenceCopyFailure) : EvidenceCopyResult()
+    data class Failure(
+        val reason: EvidenceCopyFailure,
+        /** Actual file size (or streamed lower bound) when known, e.g. on TOO_LARGE. */
+        val actualBytes: Long? = null,
+    ) : EvidenceCopyResult()
 }
 
 /** Canonical MIME for an allowed extension, or null when unsupported. */
@@ -128,7 +132,10 @@ fun copyEvidenceFile(
         ?: resolvedInfo.displayName.substringAfterLast('.', "").lowercase().takeIf { it.isNotBlank() }
         ?: "bin"
     if (resolvedInfo.sizeBytes != null && maxBytes != null && resolvedInfo.sizeBytes > maxBytes) {
-        return EvidenceCopyResult.Failure(EvidenceCopyFailure.TOO_LARGE)
+        return EvidenceCopyResult.Failure(
+            EvidenceCopyFailure.TOO_LARGE,
+            actualBytes = resolvedInfo.sizeBytes,
+        )
     }
     val target = File(context.cacheDir, "evidence-${UUID.randomUUID()}.$extension")
     var total = 0L
@@ -152,7 +159,10 @@ fun copyEvidenceFile(
     }.getOrDefault(false)
     if (tooLarge) {
         target.delete()
-        return EvidenceCopyResult.Failure(EvidenceCopyFailure.TOO_LARGE)
+        return EvidenceCopyResult.Failure(
+            EvidenceCopyFailure.TOO_LARGE,
+            actualBytes = total,
+        )
     }
     if (!copied || target.length() <= 0) {
         target.delete()
