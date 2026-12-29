@@ -13,6 +13,7 @@ from PIL import Image, UnidentifiedImageError
 from pypdf import PdfReader, PdfWriter
 
 from app.config import is_production_environment
+from app.security.docx import DOCX_EXTENSION, DOCX_MIME, validate_docx_container
 
 logger = logging.getLogger("anita.evidence")
 
@@ -24,7 +25,12 @@ IMAGE_FORMATS = {
     "image/png": ("PNG", ".png"),
     "image/webp": ("WEBP", ".webp"),
 }
-ALLOWED_MIMES = set(IMAGE_FORMATS) | {"application/pdf"}
+# CQW/D-CQW-06: .docx is accepted after container validation (macros and
+# unsafe paths rejected); legacy .doc is deliberately not accepted.
+ALLOWED_MIMES = set(IMAGE_FORMATS) | {"application/pdf", DOCX_MIME}
+UNSUPPORTED_MEDIA_MESSAGE = (
+    "Only JPEG, PNG, WebP, PDF and Word (.docx) files are accepted."
+)
 
 
 class ScanVerdict(str, Enum):
@@ -213,12 +219,29 @@ class EvidencePipeline:
 
     def process(self, content: bytes, mime: str) -> EvidenceResult:
         if mime not in ALLOWED_MIMES:
-            raise EvidenceError(415, "UNSUPPORTED_MEDIA_TYPE", "Only JPEG, PNG, WebP and PDF files are accepted.")
+            raise EvidenceError(415, "UNSUPPORTED_MEDIA_TYPE", UNSUPPORTED_MEDIA_MESSAGE)
+        if mime == DOCX_MIME:
+            # D-CQW-06: container validation runs BEFORE the malware scan and
+            # the image/PDF disarmer is never applied to a Word file — once
+            # macros, unsafe paths and zip bombs are rejected there is nothing
+            # left to disarm (full CDR is the 29_AV_CDR_Pipeline follow-up).
+            validate_docx_container(content)
         scan = self.scanner.scan(content, mime)
         if scan.verdict == ScanVerdict.INFECTED:
             raise EvidenceError(422, "ATTACHMENT_INFECTED", "The upload was rejected by the malware scanner.")
         if scan.verdict != ScanVerdict.CLEAN and self.require_clean:
             raise EvidenceError(503, "ATTACHMENT_SCAN_UNAVAILABLE", "The upload could not be scanned.")
+        if mime == DOCX_MIME:
+            digest = hashlib.sha256(content).hexdigest()
+            return EvidenceResult(
+                content=content,
+                mime=mime,
+                extension=DOCX_EXTENSION,
+                original_sha256=digest,
+                stored_sha256=digest,
+                scan=scan,
+                cdr_applied=False,
+            )
         try:
             clean, clean_mime, extension = self.disarmer.disarm(content, mime)
         except EvidenceError:

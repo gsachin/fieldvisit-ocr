@@ -43,6 +43,7 @@ from app.api_schemas.submissions import (
 )
 from app.services import extraction as extraction_service
 from app.services import submissions as submission_service
+from app.services.commercial import QUOTATION_CONTEXT_READ_ROLES
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
 attachments_router = APIRouter(prefix="/attachments", tags=["attachments"])
@@ -100,6 +101,17 @@ def _ensure_attachment_access(
     attachment: Attachment,
 ) -> None:
     roles = actor_roles(db, actor)
+    # CQW/D-CQW-04: a file linked to a quotation is internal context for web
+    # roles only. Checked first, ahead of the equipment/submission/ticket
+    # branches, so ticket visibility can never reach a linked file — metadata
+    # travels with the quotation, bytes are authorised here.
+    if attachment.quotation_id is not None:
+        if roles & QUOTATION_CONTEXT_READ_ROLES:
+            return
+        raise forbidden(
+            "Quotation context files are visible to reporting managers, "
+            "system admins and accounts only."
+        )
     if attachment.equipment_id is not None:
         # MDA-300 / EQ-F-02: equipment-linked evidence (nameplate photos) is
         # governed by equipment review scope and ownership, never by broad

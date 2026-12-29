@@ -14,7 +14,12 @@ from app.api.errors import AppError, conflict, forbidden, not_found, validation_
 from app.db.models import Attachment, Submission, SubmissionStatus, Ticket, User, UserStatus
 from app.db.models.enums import AttachmentKind, SubmissionKind, TicketStatus
 from app.api_schemas.submissions import SubmissionCreate
-from app.security.evidence import EvidenceError, EvidencePipeline
+from app.security.evidence import (
+    UNSUPPORTED_MEDIA_MESSAGE,
+    EvidenceError,
+    EvidencePipeline,
+)
+from app.security.docx import DOCX_EXTENSION, DOCX_MIME
 from app import address_fields
 from app.services import audit, identity, notifications
 
@@ -23,6 +28,9 @@ ALLOWED_UPLOADS = {
     "image/png": ".png",
     "image/webp": ".webp",
     "application/pdf": ".pdf",
+    # CQW/Step 5 (D-CQW-06): .docx only — container-validated by
+    # app.security.docx before it reaches storage. Legacy .doc stays out.
+    DOCX_MIME: DOCX_EXTENSION,
 }
 
 EDITABLE_STATUSES = {
@@ -293,7 +301,7 @@ def add_attachment(
         raise AppError(
             415,
             "UNSUPPORTED_MEDIA_TYPE",
-            "Only JPEG, PNG, WebP and PDF files are accepted.",
+            UNSUPPORTED_MEDIA_MESSAGE,
             title="Unsupported media type",
         )
     if not content:

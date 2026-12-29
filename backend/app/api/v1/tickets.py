@@ -55,6 +55,9 @@ TICKET_ATTACHMENT_KINDS = {
     AttachmentKind.MATERIAL_SLIP,
     AttachmentKind.COMPLETION_EVIDENCE,
     AttachmentKind.OTHER,
+    # CQW/Step 5: field-captured quotation context (D-CQW-04/05). Linked to
+    # a quotation at create/update; unlinked files stay in ticket scope.
+    AttachmentKind.QUOTATION_NOTE,
 }
 
 

@@ -48,6 +48,7 @@ dropped (docs live in-repo, single session), verification discipline kept.
 | **P6** | **Report style** | After each phase: `DONE` or `BLOCKED` per task, plus an explicit "incomplete" list. Blockers/open questions go to §0.1/0.2 immediately — never buried. |
 | **P7** | **Read first** | Each task's "Read first" = the `CQW-0x §y` references in its Comment row; the reviewer reads the same sections before judging. |
 | **P8** | **Scope lock** | One task at a time in dependency order; no application code outside the task's listed files; no test weakening to make a task pass. |
+| **P9** | **UX expert pass (user mandate, 29 Dec 2026)** | No dashboard (Phase 5) or Android (Phase 4) UI/UX change is judged on implementation judgement alone. **Before** the task: a UX-expert subagent reviews the CQW-03/04 screen spec against the live markup/components and returns concrete recommendations (layout, states, copy, empty/error/loading, accessibility, design-system consistency). I implement against them, then a **second** UX pass reviews the diff. Both verdicts (with the delta actually applied) are recorded in the task's evidence file. Scope per user decision: **Dashboard + Android** (PDF/e2e presentation excluded for now). UX issues found that are outside the task's scope go to §0.2, never silently dropped. |
 
 ---
 
@@ -71,6 +72,11 @@ dropped (docs live in-repo, single session), verification discipline kept.
 | **OQ-4** | Full CDR/content-disarm for `.docx` | **Container validation + macro rejection + malware scan now**; full disarm → `29_AV_CDR_Pipeline` follow-up (CQW-01 §12) | ⏸️ recorded |
 | **OQ-5** | Exact `?done=` banner keys for the Q11 e2e rewrite | Read live `DONE_MESSAGES` at T6.1 implementation time and assert against live strings | ⬜ open until T6.1 |
 | **OQ-6** | BUG-Q06 (`verify-stock` missing record scope), Q07, Q08, Q10, Q12 | Out of scope; findings recorded in CQW-00 §2.2 / CQW-02 §7 | ⏸️ recorded |
+| **OQ-7** | Ticket picker on the quotation form has the same 200-row `<select>` + raw-UUID-fallback disease the change set fixes for materials/services (`QuotationForm.tsx:194-222`) | **Out of scope** — fix ships only for material/service pickers; ticket picker keeps its own fallback + banner | ⏸️ recorded (UX pre-review E1) |
+| **OQ-8** | Register hides "Grand total" when contingency is legitimately **₹0** — truthiness checks (`commercial/page.tsx:479-488`) treat 0 as absent | **Out of scope** — zero-value semantics bug, not masking; record for backlog | ⏸️ recorded (UX pre-review E2) |
+| **OQ-9** | Approvals inbox N+1 render (2 requests × up to 50 items before first byte) and every review renders `<details open>` → very long page (`approvals/page.tsx:435-437,106`) | **Out of scope** — latency/scanability backlog item | ⏸️ recorded (UX pre-review E3) |
+| **OQ-10** | Local `formatQuantity`/`formatGstRate` duplicated in `quotations/[id]/page.tsx:46-57` and `approvals/page.tsx:49-60`, drifting from the null-safe `lib/format.ts:144-158` | **Consolidation is in scope only where null-safety requires it** (R1/R4 of the UX verdict); full dedup deferred | 🔄 partial — see `evidence/T5-ux-pre-review.md` |
+| **OQ-11** | `CommercialDetailPage.test.ts:317` asserts `₹0.00` and `:737` asserts contingency `₹50.00` — these lock current rendering | **In scope for T5.8** but must be a *deliberate inversion*, not a silent edit (anti-gaming rule P5) | ⬜ tracked for T5.8 |
 
 ---
 
@@ -89,12 +95,12 @@ dropped (docs live in-repo, single session), verification discipline kept.
 
 | Task | Subtasks | Status | Comment |
 |---|---|---|---|
-| **T1.1** Model edits | `Quotation.description` (Text nullable) · `Attachment.quotation_id` (FK→quotations, SET NULL, index) · `AttachmentKind.QUOTATION_NOTE` | ⬜ | Files: `db/models/commercial.py`, `db/models/intake.py`, `db/models/enums.py` |
-| **T1.2** Migration `0054_quotation_context_pricing.py` | `down_revision="0053"` · add description · add quotation_id + FK + index · batch CHECK swap for kind · downgrade path | ⬜ | House rules: `op.f()` wrappers, explicit ck names, `batch_alter_table` (CQW-02 §1.3) |
-| **T1.3** API schema edits | `QuotationLineIn` money → optional · `QuotationCreate/Update` + `description`, `attachment_ids[≤5]` · `QuotationLineOut`/`QuotationOut`/`CommercialRegisterItemOut` money → `int\|None` · `QuotationOut` + `description` + `attachments` · new `QuotationAttachmentOut` | ⬜ | `app/api_schemas/commercial.py` |
-| **T1.4** Serializer shape (skeleton only) | signature changes may be stubbed here if preferred; **real masking logic is T2.5** | ⬜ | Keep T1 contract-only so `--strict` passes |
-| **T1.5** Contract regeneration + unfreeze | `check_openapi_contract.py --update` → `--strict` · unfreeze `com.yaml` + `generate_service_openapi.py --write` · `api_contract_registry.json` · `route_authorization_matrix.json` scope notes · event registry confirm (no payload change) | ⬜ | BLK-2 cleared via D-CQW-07; exit gate: strict + registry green |
-| **T1.6** Phase-1 gate check | `check_openapi_contract --strict` · `check_api_contract_registry` · `generate_service_openapi --check` · `check_route_authorization_matrix` | ⬜ | Must be green before Phase 2 starts |
+| **T1.1** Model edits | `Quotation.description` (Text nullable) · `Attachment.quotation_id` (FK→quotations, SET NULL, index) · `AttachmentKind.QUOTATION_NOTE` | ✅ | Files: `db/models/commercial.py`, `db/models/intake.py`, `db/models/enums.py`. Evidence `evidence/T1.1.md` (authored in `7526c44`, verified here) |
+| **T1.2** Migration `0054_quotation_context_pricing.py` | `down_revision="0053"` · add description · add quotation_id + FK + index · batch CHECK swap for kind · downgrade path | ✅ | House rules: `op.f()` wrappers, explicit ck names, `batch_alter_table` (CQW-02 §1.3). SQLite round-trip upgrade→downgrade→upgrade exit 0; FK `SET NULL`, index and 6-value CHECK verified in DDL. PG still BLK-1. Evidence `evidence/T1.2.md` |
+| **T1.3** API schema edits | `QuotationLineIn` money → optional · `QuotationCreate/Update` + `description`, `attachment_ids[≤5]` · `QuotationLineOut`/`QuotationOut`/`CommercialRegisterItemOut` money → `int\|None` · `QuotationOut` + `description` + `attachments` · new `QuotationAttachmentOut` | ✅ | `app/api_schemas/commercial.py`; `CommercialRegisterSummaryOut` aggregates also nullable (extra, consistent). Evidence `evidence/T1.3.md` |
+| **T1.4** Serializer shape (skeleton only) | signature changes may be stubbed here if preferred; **real masking logic is T2.5** | ⏸️ | Deferred **into T2.5/T2.6** on purpose: schema defaults (`description=None`, `attachments=[]`, nullable money) keep `--strict` green without touching `serialize_quotation*`. Carried risk: BUG-Q04 masking not yet effective. Evidence `evidence/T1.4.md` |
+| **T1.5** Contract regeneration + unfreeze | `check_openapi_contract.py --update` → `--strict` · unfreeze `com.yaml` + `generate_service_openapi.py --write` · `api_contract_registry.json` · `route_authorization_matrix.json` scope notes · event registry confirm (no payload change) | ✅ | BLK-2 cleared via D-CQW-07; exit gate strict + registry green. **Drift found & fixed:** `update_doc_counts` was stale (schemas 237 vs 238, new `QuotationAttachmentOut`) → `--write` run. Evidence `evidence/T1.5.md` |
+| **T1.6** Phase-1 gate check | `check_openapi_contract --strict` · `check_api_contract_registry` · `generate_service_openapi --check` · `check_route_authorization_matrix` | ✅ | All four exit 0, plus parity / boundaries / event registry / doc-counts green. Run with `backend\.venv\Scripts\python.exe` (system python has no `uvicorn`). Evidence `evidence/T1.6.md` |
 
 ## Phase 2 — Backend service (depends on Phase 1)
 
@@ -185,4 +191,7 @@ T0 (decisions/design)
 |---|---|---|---|
 | 29 Dec 2026 | T0.1–T0.4 | ⬜ → ✅ | Decisions locked, analysis done, HLD/LLD pack + this register written |
 | 29 Dec 2026 | BLK-2 | OPEN → CLEARED | D-CQW-07 unfreeze approved by user |
+| 29 Dec 2026 | T1.1–T1.3, T1.5, T1.6 | ⬜ → ✅ | Continuation session verified the Phase-1 code already authored in `7526c44` (register had not been updated). SQLite migration round-trip + all four T1.6 gates green; `update_doc_counts` drift (237→238 schemas) found and fixed. Evidence: `evidence/T1.1…T1.6.md` |
+| 29 Dec 2026 | T1.4 | ⬜ → ⏸️ | Serializer skeleton folded into T2.5/T2.6 — schema defaults keep the contract green without it; BUG-Q04 masking therefore still pending on T2.5 |
+| 29 Dec 2026 | §0 process | + **P9** | User mandate: dashboard/Android UI-UX changes require an expert subagent pass before implementation and a second pass on the diff; verdicts go in the task evidence (scope: Dashboard + Android) |
 | — | — | — | *(next update appended here)* |

@@ -47,7 +47,7 @@ from app.db.models import (
     TicketEvent,
     User,
 )
-from app.db.models.enums import RoleCode
+from app.db.models.enums import AttachmentKind, RoleCode
 from app.finance.amount_words import amount_in_words_paise
 from app.finance.gst import (
     VALID_STATE_CODES,
@@ -364,16 +364,30 @@ def _try_calculate(
         return None
 
 
+def _blank(value: str | None) -> bool:
+    return value is None or not value.strip()
+
+
 def _resolve_service_lines(
-    db: Session, lines: list[QuotationLineIn]
+    db: Session,
+    lines: list[QuotationLineIn],
+    *,
+    overwrite: bool = True,
 ) -> list[QuotationLineIn]:
     """T13/AND-03: the server prices every line that references the Service Master.
 
     For a line with ``service_id`` the description, SAC/HSN, rate, discount
-    (always 0) and GST rate come from the catalogue row and the client values
-    are ignored, so a field user cannot set a price through the API. Lines
-    without ``service_id`` (free-text services and material lines) are passed
-    through unchanged.
+    and GST rate come from the catalogue row, so a field user cannot set a
+    price through the API (``overwrite=True``).
+
+    CQW note (``overwrite=False``, web preparer): deliberate adjustments are
+    the product model — the preparer's rate/discount/GST/HSN are **kept**, and
+    only values the client omitted are filled from the master (the picker
+    prefills the rest). The master's active check still runs for both roles.
+
+    Lines without ``service_id`` (free-text services and material lines) pass
+    through unchanged; free-text lines are validated by
+    :func:`_finalise_lines`.
     """
     resolved: list[QuotationLineIn] = []
     errors: list[dict[str, str]] = []
@@ -391,20 +405,221 @@ def _resolve_service_lines(
             )
             resolved.append(line)
             continue
-        resolved.append(
-            line.model_copy(
-                update={
-                    "description": service.name,
-                    "hsn_sac": service.sac_code,
-                    "rate_paise": service.standard_charge_paise,
-                    "discount_paise": 0,
-                    "gst_rate_bp": service.gst_rate_bp,
-                }
+        if overwrite:
+            resolved.append(
+                line.model_copy(
+                    update={
+                        "description": service.name,
+                        "hsn_sac": service.sac_code,
+                        "rate_paise": service.standard_charge_paise,
+                        "discount_paise": 0,
+                        "gst_rate_bp": service.gst_rate_bp,
+                    }
+                )
             )
-        )
+            continue
+        update: dict[str, Any] = {}
+        if _blank(line.description):
+            update["description"] = service.name
+        if line.hsn_sac is None:
+            update["hsn_sac"] = service.sac_code
+        if line.rate_paise is None:
+            update["rate_paise"] = service.standard_charge_paise
+        if line.gst_rate_bp is None:
+            update["gst_rate_bp"] = service.gst_rate_bp
+        if line.discount_paise is None:
+            update["discount_paise"] = 0
+        resolved.append(line.model_copy(update=update) if update else line)
     if errors:
         raise validation_error("Some quotation lines are invalid.", fields=errors)
     return resolved
+
+
+def _resolve_material_lines(
+    db: Session,
+    lines: list[QuotationLineIn],
+    *,
+    overwrite: bool = True,
+) -> list[QuotationLineIn]:
+    """CQW/Q01 + D-CQW-02: server-price every part line from the Material Master.
+
+    Snapshot is taken **as-is**: ``hsn_sac`` may be NULL (stored as ``None``,
+    the issue-time GST gate catches GST>0 without HSN), ``gst_rate_bp`` NULL
+    becomes 0, and a zero rate is legal for non-chargeable parts
+    (``ck_materials_chargeable_price`` guarantees the price is never NULL).
+
+    ``overwrite=False`` (web preparer) keeps deliberate adjustments and only
+    fills what the client omitted; material validity is enforced either way.
+    """
+    resolved: list[QuotationLineIn] = []
+    errors: list[dict[str, str]] = []
+    for index, line in enumerate(lines):
+        if line.kind != "part":
+            resolved.append(line)
+            continue
+        material = db.get(Material, line.material_id) if line.material_id else None
+        if material is None or not material.active:
+            errors.append(
+                {
+                    "field": f"lines[{index}].material_id",
+                    "message": "Choose an active material from the master.",
+                }
+            )
+            resolved.append(line)
+            continue
+        if overwrite:
+            resolved.append(
+                line.model_copy(
+                    update={
+                        "description": material.name,
+                        "hsn_sac": material.hsn_sac,
+                        "rate_paise": material.unit_price_minor,
+                        "discount_paise": 0,
+                        "gst_rate_bp": material.gst_rate_bp or 0,
+                        "unit": material.unit,
+                    }
+                )
+            )
+            continue
+        update: dict[str, Any] = {}
+        if _blank(line.description):
+            update["description"] = material.name
+        if line.hsn_sac is None:
+            update["hsn_sac"] = material.hsn_sac
+        if line.rate_paise is None:
+            update["rate_paise"] = material.unit_price_minor
+        if line.gst_rate_bp is None:
+            update["gst_rate_bp"] = material.gst_rate_bp
+        if line.unit is None:
+            update["unit"] = material.unit
+        if line.discount_paise is None:
+            update["discount_paise"] = 0
+        resolved.append(line.model_copy(update=update) if update else line)
+    if errors:
+        raise validation_error("Some quotation lines are invalid.", fields=errors)
+    return resolved
+
+
+def _finalise_lines(lines: list[QuotationLineIn]) -> list[QuotationLineIn]:
+    """Post-resolution invariants, run after both resolvers.
+
+    The schema made ``description`` and the money fields optional (T1.3), so
+    something must restore the non-null guarantee before
+    :func:`_validate_lines` and :func:`_replace_lines` touch them: every line
+    needs a non-blank description and a rate; an absent discount or GST rate
+    is 0 (D-CQW-02). Without this a preparer who omits ``rate_paise`` would
+    raise ``TypeError`` inside ``line_amounts`` instead of getting a 422.
+    """
+    resolved: list[QuotationLineIn] = []
+    errors: list[dict[str, str]] = []
+    for index, line in enumerate(lines):
+        update: dict[str, Any] = {}
+        if line.discount_paise is None:
+            update["discount_paise"] = 0
+        if line.gst_rate_bp is None:
+            update["gst_rate_bp"] = 0
+        if _blank(line.description):
+            errors.append(
+                {
+                    "field": f"lines[{index}].description",
+                    "message": "Description is required.",
+                }
+            )
+        if line.rate_paise is None:
+            errors.append(
+                {
+                    "field": f"lines[{index}].rate_paise",
+                    "message": "Rate is required.",
+                }
+            )
+        resolved.append(line.model_copy(update=update) if update else line)
+    if errors:
+        raise validation_error("Some quotation lines are invalid.", fields=errors)
+    return resolved
+
+
+def _validate_quotation_context(
+    db: Session,
+    attachment_ids: list[uuid.UUID] | None,
+    ticket_id: uuid.UUID,
+    quotation_id: uuid.UUID | None = None,
+) -> list[Attachment]:
+    """Step 5 (CQW-02 §3.5): only this ticket's own ``quotation_note`` files,
+    never one already linked elsewhere, never a duplicate.
+
+    Returns the rows to link; the caller applies them in the same transaction.
+    The ≤5 cap is enforced by the schema (``attachment_ids`` ``max_length=5``).
+    """
+    rows: list[Attachment] = []
+    seen: set[uuid.UUID] = set()
+    for aid in attachment_ids or []:
+        if aid in seen:
+            raise validation_error(
+                "Some context files are invalid.",
+                fields=[
+                    {
+                        "field": "attachment_ids",
+                        "message": "The same file is listed twice.",
+                    }
+                ],
+            )
+        seen.add(aid)
+        attachment = db.get(Attachment, aid)
+        if attachment is None or attachment.ticket_id != ticket_id:
+            raise validation_error(
+                "Some context files are invalid.",
+                fields=[
+                    {
+                        "field": "attachment_ids",
+                        "message": "Upload the context file to this ticket first.",
+                    }
+                ],
+            )
+        if attachment.kind != AttachmentKind.QUOTATION_NOTE:
+            raise validation_error(
+                "Some context files are invalid.",
+                fields=[
+                    {
+                        "field": "attachment_ids",
+                        "message": "Only quotation context files can be linked.",
+                    }
+                ],
+            )
+        if attachment.quotation_id is not None and attachment.quotation_id != quotation_id:
+            raise validation_error(
+                "Some context files are invalid.",
+                fields=[
+                    {
+                        "field": "attachment_ids",
+                        "message": "This file is already linked to another quotation.",
+                    }
+                ],
+            )
+        rows.append(attachment)
+    return rows
+
+
+def _apply_quotation_context(
+    db: Session,
+    quotation: Quotation,
+    attachments: list[Attachment],
+    *,
+    replace: bool = False,
+) -> None:
+    """Link the validated files and, on a draft edit, unlink orphans so a
+    removed file returns to ticket scope (SET NULL keeps it reachable)."""
+    keep = {attachment.id for attachment in attachments}
+    if replace:
+        current = db.scalars(
+            select(Attachment).where(Attachment.quotation_id == quotation.id)
+        ).all()
+        for stale in current:
+            if stale.id not in keep:
+                stale.quotation_id = None
+    for attachment in attachments:
+        attachment.quotation_id = quotation.id
+    if attachments:
+        db.flush()
 
 
 def _validate_lines(db: Session, lines: list[QuotationLineIn]) -> None:
@@ -491,8 +706,25 @@ def _replace_lines(
     db.flush()
 
 
-def serialize_quotation_line(row: QuotationLine) -> dict[str, Any]:
-    return {
+def _money_masked(status: str, roles: set[str] | None) -> bool:
+    """D-CQW-03: mask money for callers outside ``QUOTATION_MONEY_READ_ROLES``
+    while the quotation is still pre-approval.
+
+    ``roles is None`` means the caller identity was not resolved (internal /
+    service context): no masking, preserving today's behaviour. Web roles
+    always see real money — they need it to adjust and approve.
+    """
+    return (
+        roles is not None
+        and not (roles & QUOTATION_MONEY_READ_ROLES)
+        and status in PRE_APPROVAL_STATUSES
+    )
+
+
+def serialize_quotation_line(
+    row: QuotationLine, *, mask_money: bool = False
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
         "id": row.id,
         "line_no": row.line_no,
         "kind": row.kind,
@@ -508,6 +740,10 @@ def serialize_quotation_line(row: QuotationLine) -> dict[str, Any]:
         "line_total_paise": row.line_total_paise,
         "tax_paise": row.tax_paise,
     }
+    if mask_money:
+        for key in MONEY_LINE_KEYS:
+            payload[key] = None
+    return payload
 
 
 def _user_name_map(db: Session | None, user_ids: set[uuid.UUID | None]) -> dict[uuid.UUID, str]:
@@ -520,7 +756,47 @@ def _user_name_map(db: Session | None, user_ids: set[uuid.UUID | None]) -> dict[
     }
 
 
-def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, Any]:
+def _quotation_attachment_meta(
+    db: Session | None, quotation_id: uuid.UUID
+) -> list[dict[str, Any]]:
+    """Step-5 context metadata for ``QuotationOut.attachments`` (D-CQW-04).
+
+    Metadata only — bytes are fetched through ``GET /v1/attachments/{id}``
+    under their own access rules. Ordered oldest-first, capped at the schema's
+    5-file limit by construction.
+    """
+    if db is None:
+        return []
+    rows = db.scalars(
+        select(Attachment)
+        .where(Attachment.quotation_id == quotation_id)
+        .order_by(Attachment.created_at, Attachment.id)
+    ).all()
+    return [
+        {
+            "id": attachment.id,
+            "filename": attachment.original_filename,
+            "mime": attachment.mime,
+            "size_bytes": attachment.size_bytes,
+            "created_at": attachment.created_at,
+        }
+        for attachment in rows
+    ]
+
+
+def serialize_quotation(
+    row: Quotation,
+    db: Session | None = None,
+    *,
+    roles: set[str] | None = None,
+) -> dict[str, Any]:
+    """Quotation payload with lifecycle-aware money masking (D-CQW-03) and the
+    Step-5 context (description + attachment metadata, D-CQW-04).
+
+    Metadata travels with the quotation for any caller who can view it; the
+    file *bytes* are authorised separately by ``GET /v1/attachments/{id}``.
+    """
+    mask_money = _money_masked(row.status, roles)
     names = _user_name_map(db, {row.created_by, row.engineer_id})
     parent = (
         db.get(Quotation, row.parent_quotation_id)
@@ -547,7 +823,7 @@ def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, 
             verification["verified_by_name"] = verifier_names.get(
                 uuid.UUID(str(verifier_id))
             )
-    return {
+    payload: dict[str, Any] = {
         "id": row.id,
         "number": row.number,
         "ticket_id": row.ticket_id,
@@ -591,8 +867,19 @@ def serialize_quotation(row: Quotation, db: Session | None = None) -> dict[str, 
         "engineer_name": names.get(row.engineer_id),
         "created_at": row.created_at,
         "updated_at": row.updated_at,
-        "lines": [serialize_quotation_line(line) for line in row.lines],
+        # CQW/Step 5: internal context (D-CQW-04). Android deliberately
+        # ignores both fields after submit; the dashboard renders them.
+        "description": getattr(row, "description", None),
+        "attachments": _quotation_attachment_meta(db, row.id),
+        "lines": [
+            serialize_quotation_line(line, mask_money=mask_money)
+            for line in row.lines
+        ],
     }
+    if mask_money:
+        for key in MONEY_HEADER_KEYS:
+            payload[key] = None
+    return payload
 
 
 def _refresh_expiry(
@@ -663,6 +950,91 @@ WEB_PREPARER_ROLES = {
     RoleCode.SYSTEM_ADMIN.value,
 }
 
+# --- CQW (Q01/Q03/Q04, decisions D-CQW-01…04) -----------------------------
+# Roles that may READ unmasked quotation money. field_visitor and
+# website_admin are excluded by construction (D-CQW-03).
+QUOTATION_MONEY_READ_ROLES = {
+    role.value for role in RoleCode
+} - {
+    RoleCode.FIELD_VISITOR.value,
+    RoleCode.WEBSITE_ADMIN.value,
+}
+
+# Roles allowed to read linked quotation context files/bytes (D-CQW-04).
+QUOTATION_CONTEXT_READ_ROLES = {
+    RoleCode.REPORTING_MANAGER.value,
+    RoleCode.SYSTEM_ADMIN.value,
+    RoleCode.ACCOUNTS.value,
+}
+
+# Statuses in which the quotation is still being prepared/approved. Money is
+# hidden from field callers until the document is readymade (issued, accepted,
+# rejected or expired).
+PRE_APPROVAL_STATUSES = {
+    "draft",
+    "pending_approval",
+    "commercial_approved",
+    "inventory_verified",
+}
+
+# Money keys masked per line / per quotation header (CQW-02 §3.6).
+MONEY_LINE_KEYS = (
+    "rate_paise",
+    "discount_paise",
+    "gst_rate_bp",
+    "line_total_paise",
+    "tax_paise",
+)
+MONEY_HEADER_KEYS = (
+    "subtotal_paise",
+    "discount_paise",
+    "taxable_paise",
+    "cgst_paise",
+    "sgst_paise",
+    "igst_paise",
+    "tax_paise",
+    "total_paise",
+    "contingency_paise",
+)
+
+# Master-owned line fields a field_visitor may never send (Q01): the server
+# prices these from the Material/Service Master.
+FIELD_MONEY_FIELDS = (
+    "rate_paise",
+    "discount_paise",
+    "gst_rate_bp",
+    "hsn_sac",
+    "unit",
+)
+
+# Money keys on a register row (CQW-02 §3.6 register path).
+REGISTER_MONEY_KEYS = (
+    "total_paise",
+    "tax_paise",
+    "contingency_paise",
+    "po_value_paise",
+    "mismatch_paise",
+)
+
+# Money aggregates in the register KPI summary; counts and rates are not
+# money and stay visible.
+SUMMARY_MONEY_KEYS = (
+    "accepted_value_paise",
+    "po_approved_value_paise",
+    "mismatch_total_paise",
+)
+
+# Headers only a web preparer may state (D-CQW-01): GSTIN and terms are
+# commercial statements. valid_until is deliberately NOT here.
+_PREPARER_ONLY_HEADERS = (
+    ("customer_gstin", "the customer GSTIN"),
+    ("terms", "terms"),
+)
+
+
+def _is_field_actor(actor_roles: set[str] | None) -> bool:
+    return bool(actor_roles and actor_roles & {RoleCode.FIELD_VISITOR.value})
+
 
 def _guard_contingency(
     contingency_paise: int | None,
@@ -682,6 +1054,65 @@ def _guard_contingency(
         )
 
 
+def _guard_field_payload(
+    payload: QuotationCreate | QuotationUpdate,
+    actor_roles: set[str] | None,
+    *,
+    explicit_fields: set[str] | None = None,
+) -> None:
+    """Q01/D-CQW-01: a field submission carries ids + quantity (+ optional
+    description and context files). Money, HSN/SAC and unit are master-owned;
+    the customer GSTIN and terms are preparer statements.
+
+    Line problems are collected and reported together as 422 field errors;
+    the preparer-only headers are refused with 403, matching the contingency
+    guard's behaviour. ``valid_until`` is deliberately untouched (D-CQW-01).
+
+    ``explicit_fields`` is ``payload.model_fields_set`` on update, so an
+    explicitly *cleared* header is refused too — the same ``explicit=True``
+    reasoning used by :func:`_guard_contingency`.
+    """
+    if not _is_field_actor(actor_roles):
+        return
+    errors: list[dict[str, str]] = []
+    for index, line in enumerate(payload.lines or []):
+        for name in FIELD_MONEY_FIELDS:
+            if getattr(line, name) is not None:
+                errors.append(
+                    {
+                        "field": f"lines[{index}].{name}",
+                        "message": (
+                            "Field submissions carry quantity only; the server "
+                            "prices this line from master data."
+                        ),
+                    }
+                )
+        if line.kind == "service" and line.service_id is None:
+            # Q03: free-text priced lines are web-preparer-only. A part line
+            # with no material is left to _resolve_material_lines/_validate_lines,
+            # which report the same field and wording.
+            errors.append(
+                {
+                    "field": f"lines[{index}].service_id",
+                    "message": "Choose a service from the Service Master.",
+                }
+            )
+    # LLD §3.2 order: the preparer-only header refusal (403) is raised before
+    # the collected line errors (422), so a header attempt is never masked by
+    # money errors reported alongside it.
+    for name, label in _PREPARER_ONLY_HEADERS:
+        present = name in (explicit_fields or set()) or bool(
+            str(getattr(payload, name, None) or "").strip()
+        )
+        if present:
+            raise forbidden(
+                "Only web preparers (reporting manager or system admin) "
+                f"can set {label}."
+            )
+    if errors:
+        raise validation_error("Some quotation lines are invalid.", fields=errors)
+
+
 def create_quotation(
     db: Session,
     ticket: Ticket,
@@ -693,10 +1124,18 @@ def create_quotation(
     request_id: str | None = None,
 ) -> Quotation:
     _guard_contingency(payload.contingency_paise, actor_roles)
+    # CQW/Q01 (D-CQW-01): field submissions are ids + quantity only, plus the
+    # optional Step-5 context. Refused before any pricing or GSTIN work.
+    _guard_field_payload(payload, actor_roles)
+    field_locked = _is_field_actor(actor_roles)
     # T13/AND-03: server-price any line that references the Service Master
     # before validation and tax calculation.
-    lines = _resolve_service_lines(db, payload.lines)
+    lines = _resolve_service_lines(db, payload.lines, overwrite=field_locked)
+    lines = _resolve_material_lines(db, lines, overwrite=field_locked)
+    lines = _finalise_lines(lines)
     _validate_lines(db, lines)
+    # Step 5 (D-CQW-04/05): validate the context files before creating rows.
+    context = _validate_quotation_context(db, payload.attachment_ids, ticket.id)
     centre = _centre(db, ticket)
     explicit_gstin = normalize_gstin(payload.customer_gstin)
     if explicit_gstin is not None:
@@ -723,6 +1162,8 @@ def create_quotation(
         currency="INR",
         customer_gstin=customer_gstin,
         terms=(payload.terms or "").strip() or None,
+        # CQW/Step 5 (D-CQW-04): internal context, never in the issued PDF.
+        description=(payload.description or "").strip() or None,
         valid_until=payload.valid_until,
         contingency_paise=payload.contingency_paise or 0,
         version=1,
@@ -734,6 +1175,7 @@ def create_quotation(
     db.add(row)
     db.flush()
     _replace_lines(db, row, lines, result)
+    _apply_quotation_context(db, row, context)
     audit.record(
         db,
         entity="quotation",
@@ -745,6 +1187,9 @@ def create_quotation(
             "status": row.status,
             "total_paise": row.total_paise,
             "version": row.version,
+            # Context is audited as counts, not as free text (PII/doc-scan).
+            "context_files": len(context),
+            "has_description": row.description is not None,
         },
         request_id=request_id,
     )
@@ -771,6 +1216,9 @@ def update_quotation(
         )
     centre = db.get(Centre, quotation.centre_id)
     fields = payload.model_fields_set
+    # CQW/Q01 (D-CQW-01): refuse master-owned fields before applying any of
+    # them. An explicitly cleared header counts as an attempt (explicit set).
+    _guard_field_payload(payload, actor_roles, explicit_fields=fields)
     before = {"status": quotation.status, "total_paise": quotation.total_paise, "version": quotation.version}
     if "contingency_paise" in fields and payload.contingency_paise is not None:
         _guard_contingency(payload.contingency_paise, actor_roles, explicit=True)
@@ -791,10 +1239,23 @@ def update_quotation(
         quotation.valid_until = payload.valid_until
     if "terms" in fields:
         quotation.terms = (payload.terms or "").strip() or None
+    if "description" in fields:
+        # Step 5 (D-CQW-04): an explicit null/blank clears the internal note.
+        quotation.description = (payload.description or "").strip() or None
+    if "attachment_ids" in fields:
+        # Step 5: swap the context set. Files dropped from the payload lose
+        # their link and fall back to ticket scope (FK is SET NULL).
+        context = _validate_quotation_context(
+            db, payload.attachment_ids, quotation.ticket_id, quotation.id
+        )
+        _apply_quotation_context(db, quotation, context, replace=True)
     if payload.lines is not None:
         # T13/AND-03: server-price any line that references the Service Master
         # before validation and tax calculation.
-        lines = _resolve_service_lines(db, payload.lines)
+        field_locked = _is_field_actor(actor_roles)
+        lines = _resolve_service_lines(db, payload.lines, overwrite=field_locked)
+        lines = _resolve_material_lines(db, lines, overwrite=field_locked)
+        lines = _finalise_lines(lines)
         _validate_lines(db, lines)
         seller_code = _seller_state_code(db, settings)
         pos_code = gstin_state_code(quotation.customer_gstin) or _centre_state_code(centre)
@@ -3326,6 +3787,7 @@ def summarize_commercial_register(
     db: Session,
     *,
     actor: User | None,
+    roles: set[str] | None = None,
     is_approver: bool,
     is_admin: bool,
     team_user_ids: set[uuid.UUID] | None,
@@ -3400,7 +3862,7 @@ def summarize_commercial_register(
         if accepted_count
         else None
     )
-    return {
+    payload: dict[str, Any] = {
         "quotation_count": len(rows),
         "accepted_count": accepted_count,
         "accepted_value_paise": accepted_value_paise,
@@ -3413,12 +3875,20 @@ def summarize_commercial_register(
         "expiring_7d_count": expiring_7d_count,
         "as_of_date": today,
     }
+    # CQW/Q04 (D-CQW-03): aggregates span mixed statuses, so a caller who may
+    # not read money gets every value nulled while counts and the conversion
+    # rate stay (they are not money).
+    if roles is not None and not (roles & QUOTATION_MONEY_READ_ROLES):
+        for key in SUMMARY_MONEY_KEYS:
+            payload[key] = None
+    return payload
 
 
 def list_commercial_register(
     db: Session,
     *,
     actor: User | None,
+    roles: set[str] | None = None,
     is_approver: bool,
     is_admin: bool,
     team_user_ids: set[uuid.UUID] | None,
@@ -3513,42 +3983,46 @@ def list_commercial_register(
             else None
         )
         superseded_by = superseding.get(quotation_row.id)
-        items.append(
-            {
-                "id": quotation_row.id,
-                "number": quotation_row.number,
-                "ticket_id": quotation_row.ticket_id,
-                "ticket_code": ticket_row.code if ticket_row else None,
-                "centre_id": quotation_row.centre_id,
-                "centre_name": centre.centre_name if centre else None,
-                "crm_id": quotation_row.crm_id,
-                "engineer_id": quotation_row.engineer_id,
-                "status": quotation_row.status,
-                "total_paise": quotation_row.total_paise,
-                "tax_paise": quotation_row.tax_paise,
-                "contingency_paise": quotation_row.contingency_paise,
-                "pdf_status": quotation_row.pdf_status,
-                "version": quotation_row.version,
-                "parent_quotation_id": quotation_row.parent_quotation_id,
-                "parent_number": parent.number if parent is not None else None,
-                "parent_version": parent.version if parent is not None else None,
-                "superseded_by_quotation_id": (
-                    superseded_by.id if superseded_by is not None else None
-                ),
-                "superseded_by_version": (
-                    superseded_by.version if superseded_by is not None else None
-                ),
-                "is_superseded": superseded_by is not None,
-                "issued_at": quotation_row.issued_at,
-                "valid_until": quotation_row.valid_until,
-                "created_at": quotation_row.created_at,
-                "purchase_order_id": po.id if po else None,
-                "po_number": po.po_number if po else None,
-                "po_status": po.status if po else None,
-                "po_value_paise": po.value_paise if po else None,
-                "mismatch_paise": (po.value_paise - quotation_row.total_paise) if po else None,
-            }
-        )
+        item: dict[str, Any] = {
+            "id": quotation_row.id,
+            "number": quotation_row.number,
+            "ticket_id": quotation_row.ticket_id,
+            "ticket_code": ticket_row.code if ticket_row else None,
+            "centre_id": quotation_row.centre_id,
+            "centre_name": centre.centre_name if centre else None,
+            "crm_id": quotation_row.crm_id,
+            "engineer_id": quotation_row.engineer_id,
+            "status": quotation_row.status,
+            "total_paise": quotation_row.total_paise,
+            "tax_paise": quotation_row.tax_paise,
+            "contingency_paise": quotation_row.contingency_paise,
+            "pdf_status": quotation_row.pdf_status,
+            "version": quotation_row.version,
+            "parent_quotation_id": quotation_row.parent_quotation_id,
+            "parent_number": parent.number if parent is not None else None,
+            "parent_version": parent.version if parent is not None else None,
+            "superseded_by_quotation_id": (
+                superseded_by.id if superseded_by is not None else None
+            ),
+            "superseded_by_version": (
+                superseded_by.version if superseded_by is not None else None
+            ),
+            "is_superseded": superseded_by is not None,
+            "issued_at": quotation_row.issued_at,
+            "valid_until": quotation_row.valid_until,
+            "created_at": quotation_row.created_at,
+            "purchase_order_id": po.id if po else None,
+            "po_number": po.po_number if po else None,
+            "po_status": po.status if po else None,
+            "po_value_paise": po.value_paise if po else None,
+            "mismatch_paise": (po.value_paise - quotation_row.total_paise) if po else None,
+        }
+        # CQW/Q04 (D-CQW-03): masking is decided per row from its own status,
+        # so a mixed register shows real money for readymade rows only.
+        if _money_masked(quotation_row.status, roles):
+            for key in REGISTER_MONEY_KEYS:
+                item[key] = None
+        items.append(item)
     next_cursor = encode_cursor(page[-1][0].created_at, page[-1][0].id) if has_more and page else None
     return items, next_cursor
 

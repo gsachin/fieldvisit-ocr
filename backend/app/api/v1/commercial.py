@@ -244,7 +244,7 @@ def create_quotation(
         actor_roles=actor_roles(db, actor),
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.create", key, body, 201, result)
     return result
 
@@ -266,7 +266,7 @@ def get_quotation(
     ):
         db.commit()
         db.refresh(row)
-    return commercial_service.serialize_quotation(row, db)
+    return commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
 
 
 @router.patch("/quotations/{quotation_id}", response_model=QuotationOut)
@@ -292,7 +292,7 @@ def update_quotation(
         actor_roles=actor_roles(db, actor),
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.update", key, {"id": str(quotation_id), **body}, 200, result)
     return result
 
@@ -330,7 +330,7 @@ def issue_quotation(
     )
     # T14: no PDF here any more. The document is formally issued (and the
     # PDF generated) by send-for-acceptance once both gates have passed.
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.issue", key, body, 200, result)
     return result
 
@@ -361,7 +361,7 @@ def verify_quotation_stock(
         db, row, actor=actor, decision=payload.decision, reason=payload.reason,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.verify_stock", key, body, 200, result)
     return result
 
@@ -399,7 +399,7 @@ def send_quotation_for_acceptance(
         db, row, settings=settings, actor=actor,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.send_for_acceptance", key, body, 200, result)
     return result
 
@@ -423,7 +423,7 @@ def accept_quotation(
     row = commercial_service.accept_quotation(
         db, row, actor=actor, request_id=getattr(request.state, "request_id", None)
     )
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.accept", key, body, 200, result)
     return result
 
@@ -449,7 +449,7 @@ def reject_quotation(
         db, row, actor=actor, reason=payload.reason,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.reject", key, body, 200, result)
     return result
 
@@ -475,7 +475,7 @@ def amend_quotation(
         db, row, actor=actor, settings=settings,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.amend", key, body, 201, result)
     return result
 
@@ -623,7 +623,7 @@ def generate_quotation_pdf(
         db, row, settings=settings, actor=actor, force=payload.force,
         request_id=getattr(request.state, "request_id", None),
     )
-    result = commercial_service.serialize_quotation(row, db)
+    result = commercial_service.serialize_quotation(row, db, roles=actor_roles(db, actor))
     _save_replay(db, request, "quotations.pdf_generate", key, body, 200, result)
     return result
 
@@ -735,6 +735,7 @@ def _register_scope(db: Session, auth: ClientAuth):
     roles = actor_roles(db, actor)
     return (
         actor,
+        roles,
         bool(roles & TICKET_APPROVER_ROLES),
         RoleCode.SYSTEM_ADMIN.value in roles,
         identity.team_user_ids_for_manager(db, actor.id),
@@ -761,13 +762,14 @@ def commercial_register(
     cursor: str | None = Query(default=None),
 ):
     _validate_register_filters(status, po_status)
-    actor, is_approver, is_admin, team_ids = _register_scope(db, auth)
+    actor, roles, is_approver, is_admin, team_ids = _register_scope(db, auth)
     commercial_service.expire_due_quotations(
         db, actor=actor, request_id=getattr(request.state, "request_id", None)
     )
     items, next_cursor = commercial_service.list_commercial_register(
         db,
         actor=actor,
+        roles=roles,
         is_approver=is_approver,
         is_admin=is_admin,
         team_user_ids=team_ids,
@@ -811,13 +813,14 @@ def commercial_register_summary(
     """G12/MDA-121: KPI/ageing summary over the same scoped register filters."""
 
     _validate_register_filters(status, po_status)
-    actor, is_approver, is_admin, team_ids = _register_scope(db, auth)
+    actor, roles, is_approver, is_admin, team_ids = _register_scope(db, auth)
     commercial_service.expire_due_quotations(
         db, actor=actor, request_id=getattr(request.state, "request_id", None)
     )
     return commercial_service.summarize_commercial_register(
         db,
         actor=actor,
+        roles=roles,
         is_approver=is_approver,
         is_admin=is_admin,
         team_user_ids=team_ids,
