@@ -41,13 +41,20 @@ class QuotationLineIn(BaseModel):
     # description/hsn_sac/rate_paise/discount_paise/gst_rate_bp from the
     # catalogue row; the client values are ignored (the server prices it).
     service_id: UUID | None = None
-    description: str = Field(min_length=1, max_length=300)
+    # CQW/Q01: optional — the server snapshots description from master data
+    # for field submissions (material name / service name) and validates it
+    # non-blank after resolution for preparer free-text lines.
+    description: str | None = Field(default=None, max_length=300)
     hsn_sac: str | None = Field(default=None, max_length=20)
     quantity: Decimal = Field(gt=0, le=1_000_000)
     unit: str | None = Field(default=None, max_length=20)
-    rate_paise: int = Field(ge=0, le=1_000_000_000)
-    discount_paise: int = Field(default=0, ge=0, le=1_000_000_000)
-    gst_rate_bp: int = Field(ge=0, le=10000)
+    # CQW/Q01 (D-CQW-01..03): money fields are optional at the schema layer.
+    # The service decides per role: web preparers may send deliberate values;
+    # field_visitor sending ANY money value is rejected 422 (payload lock,
+    # services/commercial.py). Server pricing overwrites field values anyway.
+    rate_paise: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    discount_paise: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    gst_rate_bp: int | None = Field(default=None, ge=0, le=10000)
 
     @model_validator(mode="after")
     def _kind_material_consistency(self):
@@ -73,6 +80,12 @@ class QuotationCreate(BaseModel):
     # Accepted only from web-preparer roles; a non-zero value from any other
     # role is refused server-side (services/commercial.py).
     contingency_paise: int = Field(default=0, ge=0, le=1_000_000_000)
+    # CQW/Step 5 (D-CQW-04/05): optional internal context captured by the
+    # field engineer. Description is free text (<=2000, same bound as terms);
+    # attachment_ids links up to 5 already-uploaded quotation_note files on
+    # this ticket. Internal web roles only — never in the issued PDF.
+    description: str | None = Field(default=None, max_length=2000)
+    attachment_ids: list[UUID] = Field(default_factory=list, max_length=5)
 
 
 class QuotationUpdate(BaseModel):
@@ -83,6 +96,10 @@ class QuotationUpdate(BaseModel):
     terms: str | None = Field(default=None, max_length=2000)
     customer_gstin: str | None = Field(default=None, max_length=32)
     contingency_paise: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    # CQW/Step 5: same context fields as create; PATCH semantics via
+    # model_fields_set (explicit presence), draft-only (QUOTE_NOT_DRAFT).
+    description: str | None = Field(default=None, max_length=2000)
+    attachment_ids: list[UUID] | None = Field(default=None, max_length=5)
 
 
 class QuotationLineOut(BaseModel):
@@ -95,11 +112,15 @@ class QuotationLineOut(BaseModel):
     hsn_sac: str | None = None
     quantity: Decimal
     unit: str | None = None
-    rate_paise: int
-    discount_paise: int
-    gst_rate_bp: int
-    line_total_paise: int
-    tax_paise: int
+    # CQW/Q04 (D-CQW-03): money fields are nullable so the serializer can
+    # mask them for field_visitor callers while the quotation is pre-approval
+    # (draft/pending_approval/commercial_approved/inventory_verified).
+    # Web roles always receive real values.
+    rate_paise: int | None = None
+    discount_paise: int | None = None
+    gst_rate_bp: int | None = None
+    line_total_paise: int | None = None
+    tax_paise: int | None = None
 
 
 class QuotationStockVerificationLine(BaseModel):
@@ -124,6 +145,21 @@ class QuotationStockVerification(BaseModel):
     lines: list[QuotationStockVerificationLine] = Field(default_factory=list)
 
 
+class QuotationAttachmentOut(BaseModel):
+    """CQW/Step 5: metadata for a linked quotation context file.
+
+    Metadata only — file bytes are fetched separately through
+    GET /v1/attachments/{id}/content under its own access rules
+    (linked files: web context roles only, D-CQW-04).
+    """
+
+    id: UUID
+    filename: str | None = None
+    mime: str
+    size_bytes: int
+    created_at: datetime
+
+
 class QuotationOut(BaseModel):
     id: UUID
     number: str | None = None
@@ -133,19 +169,27 @@ class QuotationOut(BaseModel):
     engineer_id: UUID
     status: str
     currency: str
-    subtotal_paise: int
-    discount_paise: int
-    taxable_paise: int
-    cgst_paise: int
-    sgst_paise: int
-    igst_paise: int
-    tax_paise: int
-    total_paise: int
+    # CQW/Q04 (D-CQW-03): nullable for lifecycle-aware masking — field_visitor
+    # callers receive None for every money key while the quotation is
+    # pre-approval; issued/accepted/rejected/expired (the readymade document)
+    # and all web roles always receive real values.
+    subtotal_paise: int | None = None
+    discount_paise: int | None = None
+    taxable_paise: int | None = None
+    cgst_paise: int | None = None
+    sgst_paise: int | None = None
+    igst_paise: int | None = None
+    tax_paise: int | None = None
+    total_paise: int | None = None
     # T14/D6: outside the GST base; grand total = total_paise + contingency.
-    contingency_paise: int = 0
+    contingency_paise: int | None = None
     customer_gstin: str | None = None
     place_of_supply_state_code: str | None = None
     terms: str | None = None
+    # CQW/Step 5 (D-CQW-04): optional internal context. Returned with the
+    # quotation for web roles; Android ignores it after submit by design.
+    description: str | None = None
+    attachments: list[QuotationAttachmentOut] = Field(default_factory=list)
     valid_until: date | None = None
     version: int
     issued_at: datetime | None = None
@@ -389,10 +433,11 @@ class CommercialRegisterItemOut(BaseModel):
     crm_id: str | None = None
     engineer_id: UUID
     status: str
-    total_paise: int
-    tax_paise: int
+    # CQW/Q04 (D-CQW-03): masked to None for field callers pre-approval.
+    total_paise: int | None = None
+    tax_paise: int | None = None
     # T14/D6: contingency shown as its own register line; never in tax.
-    contingency_paise: int = 0
+    contingency_paise: int | None = None
     pdf_status: str = "not_generated"
     version: int
     # MDA-113: revision chain visible on every register row.
@@ -430,13 +475,15 @@ class CommercialRegisterSummaryOut(BaseModel):
 
     quotation_count: int = 0
     accepted_count: int = 0
-    accepted_value_paise: int = 0
+    # CQW/Q04 (D-CQW-03): value aggregates are money — masked to None for
+    # field callers (counts stay visible; they are not money).
+    accepted_value_paise: int | None = None
     po_approved_count: int = 0
-    po_approved_value_paise: int = 0
+    po_approved_value_paise: int | None = None
     accepted_with_po_count: int = 0
     converted_bp: int | None = None
     mismatch_count: int = 0
-    mismatch_total_paise: int = 0
+    mismatch_total_paise: int | None = None
     expiring_7d_count: int = 0
     as_of_date: date
 

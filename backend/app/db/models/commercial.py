@@ -150,6 +150,10 @@ class Quotation(TimestampMixin, Base):
     customer_gstin: Mapped[str | None] = mapped_column(String(15), nullable=True)
     place_of_supply_state_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
     terms: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # CQW/Step 5 (D-CQW-04): field-captured internal context for web roles
+    # only. Never embedded in the issued PDF, never shown to the customer,
+    # not rendered on Android after submit. Optional free text.
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     valid_until: Mapped[date | None] = mapped_column(Date, nullable=True)
     # G12/RM-045: customer rejection rationale captured on issued -> rejected.
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

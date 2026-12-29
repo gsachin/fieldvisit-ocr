@@ -2,7 +2,7 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "8b733ba33a03d244874d7577029f4d8cd0e47823d5c9bbaabb8430b1c7a0b6ad",
+    "sha256": "1258b63c11b397425c483e1da27ead086985b09e22850689b377351f19b20b3e",
     "openapi": "3.1.0",
     "operation_count": 180,
     "path_count": 148,
@@ -486,12 +486,16 @@
       ],
       "contract_file": "contracts/openapi/com.yaml",
       "contract_version": "1.0.0",
-      "contract_state": "frozen",
-      "freeze_state": "frozen",
+      "contract_state": "baseline",
+      "freeze_state": "blocked",
       "blocking_decisions": [
-        "D-03",
-        "ADR-010",
-        "ADR-014"
+        "D-CQW-01",
+        "D-CQW-02",
+        "D-CQW-03",
+        "D-CQW-04",
+        "D-CQW-05",
+        "D-CQW-06",
+        "D-CQW-07"
       ],
       "implemented_operations": [
         "POST /v1/tickets/{ticket_id}/commercial-release",
@@ -530,15 +534,14 @@
         "POST /v1/releases/{release_id}/reverse"
       ],
       "planned_surface": [],
-      "frozen_at": "2026-11-27",
-      "freeze_reference": "chat-attestation-2026-11-27 + architecture/decision_log.json",
+      "freeze_reference": "D-CQW-07 unfreeze for the CQW quotation-workflow change set (docs/build-brds/delta/commercial-quotation-workflow/00_Index_v1.0.md section 4); re-freeze after release verification (CQW-05 section 4.3)",
       "signed_decisions": [
         "D-03",
         "ADR-010",
         "ADR-014"
       ],
       "freeze_conditions": [
-        "D-03 finance/legal GST and template sign-off"
+        "Re-freeze when D-CQW-01..07 are signed and the CQW release verification pack (CQW-05) is complete"
       ]
     },
     "CMP": {

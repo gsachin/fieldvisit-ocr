@@ -1241,7 +1241,8 @@
           "serial_photo",
           "material_slip",
           "completion_evidence",
-          "other"
+          "other",
+          "quotation_note"
         ],
         "title": "AttachmentKind",
         "type": "string"
@@ -2613,9 +2614,15 @@
             "title": "Centre Name"
           },
           "contingency_paise": {
-            "default": 0,
-            "title": "Contingency Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contingency Paise"
           },
           "created_at": {
             "format": "date-time",
@@ -2794,8 +2801,15 @@
             "title": "Superseded By Version"
           },
           "tax_paise": {
-            "title": "Tax Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Paise"
           },
           "ticket_code": {
             "anyOf": [
@@ -2814,8 +2828,15 @@
             "type": "string"
           },
           "total_paise": {
-            "title": "Total Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Paise"
           },
           "valid_until": {
             "anyOf": [
@@ -2840,8 +2861,6 @@
           "centre_id",
           "engineer_id",
           "status",
-          "total_paise",
-          "tax_paise",
           "version",
           "created_at"
         ],
@@ -2881,9 +2900,15 @@
             "type": "integer"
           },
           "accepted_value_paise": {
-            "default": 0,
-            "title": "Accepted Value Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Value Paise"
           },
           "accepted_with_po_count": {
             "default": 0,
@@ -2917,9 +2942,15 @@
             "type": "integer"
           },
           "mismatch_total_paise": {
-            "default": 0,
-            "title": "Mismatch Total Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mismatch Total Paise"
           },
           "po_approved_count": {
             "default": 0,
@@ -2927,9 +2958,15 @@
             "type": "integer"
           },
           "po_approved_value_paise": {
-            "default": 0,
-            "title": "Po Approved Value Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Po Approved Value Paise"
           },
           "quotation_count": {
             "default": 0,
@@ -10274,9 +10311,60 @@
         "title": "PurchaseOrderUpdate",
         "type": "object"
       },
+      "QuotationAttachmentOut": {
+        "description": "CQW/Step 5: metadata for a linked quotation context file.\n\nMetadata only \u2014 file bytes are fetched separately through\nGET /v1/attachments/{id}/content under its own access rules\n(linked files: web context roles only, D-CQW-04).",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mime": {
+            "title": "Mime",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "mime",
+          "size_bytes",
+          "created_at"
+        ],
+        "title": "QuotationAttachmentOut",
+        "type": "object"
+      },
       "QuotationCreate": {
         "additionalProperties": false,
         "properties": {
+          "attachment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Attachment Ids",
+            "type": "array"
+          },
           "contingency_paise": {
             "default": 0,
             "maximum": 1000000000.0,
@@ -10295,6 +10383,18 @@
               }
             ],
             "title": "Customer Gstin"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
           },
           "lines": {
             "items": {
@@ -10346,23 +10446,42 @@
         "additionalProperties": false,
         "properties": {
           "description": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Description",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
           },
           "discount_paise": {
-            "default": 0,
-            "maximum": 1000000000.0,
-            "minimum": 0.0,
-            "title": "Discount Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Paise"
           },
           "gst_rate_bp": {
-            "maximum": 10000.0,
-            "minimum": 0.0,
-            "title": "Gst Rate Bp",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Rate Bp"
           },
           "hsn_sac": {
             "anyOf": [
@@ -10410,10 +10529,17 @@
             "title": "Quantity"
           },
           "rate_paise": {
-            "maximum": 1000000000.0,
-            "minimum": 0.0,
-            "title": "Rate Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Paise"
           },
           "service_id": {
             "anyOf": [
@@ -10442,10 +10568,7 @@
         },
         "required": [
           "kind",
-          "description",
-          "quantity",
-          "rate_paise",
-          "gst_rate_bp"
+          "quantity"
         ],
         "title": "QuotationLineIn",
         "type": "object"
@@ -10457,12 +10580,26 @@
             "type": "string"
           },
           "discount_paise": {
-            "title": "Discount Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Paise"
           },
           "gst_rate_bp": {
-            "title": "Gst Rate Bp",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gst Rate Bp"
           },
           "hsn_sac": {
             "anyOf": [
@@ -10489,8 +10626,15 @@
             "type": "integer"
           },
           "line_total_paise": {
-            "title": "Line Total Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Total Paise"
           },
           "material_id": {
             "anyOf": [
@@ -10509,8 +10653,15 @@
             "type": "string"
           },
           "rate_paise": {
-            "title": "Rate Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Paise"
           },
           "service_id": {
             "anyOf": [
@@ -10525,8 +10676,15 @@
             "title": "Service Id"
           },
           "tax_paise": {
-            "title": "Tax Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Paise"
           },
           "unit": {
             "anyOf": [
@@ -10545,31 +10703,46 @@
           "line_no",
           "kind",
           "description",
-          "quantity",
-          "rate_paise",
-          "discount_paise",
-          "gst_rate_bp",
-          "line_total_paise",
-          "tax_paise"
+          "quantity"
         ],
         "title": "QuotationLineOut",
         "type": "object"
       },
       "QuotationOut": {
         "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/QuotationAttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
           "centre_id": {
             "format": "uuid",
             "title": "Centre Id",
             "type": "string"
           },
           "cgst_paise": {
-            "title": "Cgst Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cgst Paise"
           },
           "contingency_paise": {
-            "default": 0,
-            "title": "Contingency Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contingency Paise"
           },
           "created_at": {
             "format": "date-time",
@@ -10625,9 +10798,27 @@
             ],
             "title": "Customer Gstin"
           },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "discount_paise": {
-            "title": "Discount Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Paise"
           },
           "engineer_id": {
             "format": "uuid",
@@ -10651,8 +10842,15 @@
             "type": "string"
           },
           "igst_paise": {
-            "title": "Igst Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Igst Paise"
           },
           "issued_at": {
             "anyOf": [
@@ -10780,8 +10978,15 @@
             "title": "Rejection Reason"
           },
           "sgst_paise": {
-            "title": "Sgst Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sgst Paise"
           },
           "status": {
             "title": "Status",
@@ -10798,8 +11003,15 @@
             ]
           },
           "subtotal_paise": {
-            "title": "Subtotal Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtotal Paise"
           },
           "superseded_by_quotation_id": {
             "anyOf": [
@@ -10825,12 +11037,26 @@
             "title": "Superseded By Version"
           },
           "tax_paise": {
-            "title": "Tax Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Paise"
           },
           "taxable_paise": {
-            "title": "Taxable Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxable Paise"
           },
           "terms": {
             "anyOf": [
@@ -10849,8 +11075,15 @@
             "type": "string"
           },
           "total_paise": {
-            "title": "Total Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Paise"
           },
           "updated_at": {
             "format": "date-time",
@@ -10881,14 +11114,6 @@
           "engineer_id",
           "status",
           "currency",
-          "subtotal_paise",
-          "discount_paise",
-          "taxable_paise",
-          "cgst_paise",
-          "sgst_paise",
-          "igst_paise",
-          "tax_paise",
-          "total_paise",
           "version",
           "created_at",
           "updated_at"
@@ -11082,6 +11307,22 @@
       "QuotationUpdate": {
         "additionalProperties": false,
         "properties": {
+          "attachment_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachment Ids"
+          },
           "contingency_paise": {
             "anyOf": [
               {
@@ -11106,6 +11347,18 @@
               }
             ],
             "title": "Customer Gstin"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
           },
           "lines": {
             "anyOf": [

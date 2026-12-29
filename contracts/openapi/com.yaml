@@ -10,22 +10,26 @@ info:
   x-anita-consumers:
   - Android
   - Dashboard
-  x-anita-contract-state: frozen
-  x-anita-freeze-state: frozen
+  x-anita-contract-state: baseline
+  x-anita-freeze-state: blocked
   x-anita-freeze-blockers:
-  - D-03
-  - ADR-010
-  - ADR-014
+  - D-CQW-01
+  - D-CQW-02
+  - D-CQW-03
+  - D-CQW-04
+  - D-CQW-05
+  - D-CQW-06
+  - D-CQW-07
   x-anita-signed-decisions:
   - D-03
   - ADR-010
   - ADR-014
-  x-anita-frozen-at: '2026-11-27'
-  x-anita-freeze-reference: chat-attestation-2026-11-27 + architecture/decision_log.json
+  x-anita-frozen-at: null
+  x-anita-freeze-reference: D-CQW-07 unfreeze for the CQW quotation-workflow change set (docs/build-brds/delta/commercial-quotation-workflow/00_Index_v1.0.md section 4); re-freeze after release verification (CQW-05 section 4.3)
   x-anita-freeze-conditions:
-  - D-03 finance/legal GST and template sign-off
+  - Re-freeze when D-CQW-01..07 are signed and the CQW release verification pack (CQW-05) is complete
   x-anita-planned-surface: []
-  x-anita-source-sha256: 8b733ba33a03d244874d7577029f4d8cd0e47823d5c9bbaabb8430b1c7a0b6ad
+  x-anita-source-sha256: 1258b63c11b397425c483e1da27ead086985b09e22850689b377351f19b20b3e
 paths:
   /v1/approval-decisions/{decision_id}/decision:
     post:
@@ -1922,9 +1926,10 @@ components:
           - type: 'null'
           title: Centre Name
         contingency_paise:
-          default: 0
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Contingency Paise
-          type: integer
         created_at:
           format: date-time
           title: Created At
@@ -2018,8 +2023,10 @@ components:
           - type: 'null'
           title: Superseded By Version
         tax_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Tax Paise
-          type: integer
         ticket_code:
           anyOf:
           - type: string
@@ -2030,8 +2037,10 @@ components:
           title: Ticket Id
           type: string
         total_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Total Paise
-          type: integer
         valid_until:
           anyOf:
           - format: date
@@ -2047,8 +2056,6 @@ components:
       - centre_id
       - engineer_id
       - status
-      - total_paise
-      - tax_paise
       - version
       - created_at
       title: CommercialRegisterItemOut
@@ -2088,9 +2095,10 @@ components:
           title: Accepted Count
           type: integer
         accepted_value_paise:
-          default: 0
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Accepted Value Paise
-          type: integer
         accepted_with_po_count:
           default: 0
           title: Accepted With Po Count
@@ -2113,17 +2121,19 @@ components:
           title: Mismatch Count
           type: integer
         mismatch_total_paise:
-          default: 0
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Mismatch Total Paise
-          type: integer
         po_approved_count:
           default: 0
           title: Po Approved Count
           type: integer
         po_approved_value_paise:
-          default: 0
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Po Approved Value Paise
-          type: integer
         quotation_count:
           default: 0
           title: Quotation Count
@@ -2988,9 +2998,52 @@ components:
           title: Terms
       title: PurchaseOrderUpdate
       type: object
+    QuotationAttachmentOut:
+      description: 'CQW/Step 5: metadata for a linked quotation context file.
+
+
+        Metadata only — file bytes are fetched separately through
+
+        GET /v1/attachments/{id}/content under its own access rules
+
+        (linked files: web context roles only, D-CQW-04).'
+      properties:
+        created_at:
+          format: date-time
+          title: Created At
+          type: string
+        filename:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Filename
+        id:
+          format: uuid
+          title: Id
+          type: string
+        mime:
+          title: Mime
+          type: string
+        size_bytes:
+          title: Size Bytes
+          type: integer
+      required:
+      - id
+      - mime
+      - size_bytes
+      - created_at
+      title: QuotationAttachmentOut
+      type: object
     QuotationCreate:
       additionalProperties: false
       properties:
+        attachment_ids:
+          items:
+            format: uuid
+            type: string
+          maxItems: 5
+          title: Attachment Ids
+          type: array
         contingency_paise:
           default: 0
           maximum: 1000000000.0
@@ -3003,6 +3056,12 @@ components:
             type: string
           - type: 'null'
           title: Customer Gstin
+        description:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Description
         lines:
           items:
             $ref: '#/components/schemas/QuotationLineIn'
@@ -3035,21 +3094,25 @@ components:
       additionalProperties: false
       properties:
         description:
-          maxLength: 300
-          minLength: 1
+          anyOf:
+          - maxLength: 300
+            type: string
+          - type: 'null'
           title: Description
-          type: string
         discount_paise:
-          default: 0
-          maximum: 1000000000.0
-          minimum: 0.0
+          anyOf:
+          - maximum: 1000000000.0
+            minimum: 0.0
+            type: integer
+          - type: 'null'
           title: Discount Paise
-          type: integer
         gst_rate_bp:
-          maximum: 10000.0
-          minimum: 0.0
+          anyOf:
+          - maximum: 10000.0
+            minimum: 0.0
+            type: integer
+          - type: 'null'
           title: Gst Rate Bp
-          type: integer
         hsn_sac:
           anyOf:
           - maxLength: 20
@@ -3076,10 +3139,12 @@ components:
           - type: string
           title: Quantity
         rate_paise:
-          maximum: 1000000000.0
-          minimum: 0.0
+          anyOf:
+          - maximum: 1000000000.0
+            minimum: 0.0
+            type: integer
+          - type: 'null'
           title: Rate Paise
-          type: integer
         service_id:
           anyOf:
           - format: uuid
@@ -3094,10 +3159,7 @@ components:
           title: Unit
       required:
       - kind
-      - description
       - quantity
-      - rate_paise
-      - gst_rate_bp
       title: QuotationLineIn
       type: object
     QuotationLineOut:
@@ -3106,11 +3168,15 @@ components:
           title: Description
           type: string
         discount_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Discount Paise
-          type: integer
         gst_rate_bp:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Gst Rate Bp
-          type: integer
         hsn_sac:
           anyOf:
           - type: string
@@ -3127,8 +3193,10 @@ components:
           title: Line No
           type: integer
         line_total_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Line Total Paise
-          type: integer
         material_id:
           anyOf:
           - format: uuid
@@ -3139,8 +3207,10 @@ components:
           title: Quantity
           type: string
         rate_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Rate Paise
-          type: integer
         service_id:
           anyOf:
           - format: uuid
@@ -3148,8 +3218,10 @@ components:
           - type: 'null'
           title: Service Id
         tax_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Tax Paise
-          type: integer
         unit:
           anyOf:
           - type: string
@@ -3161,26 +3233,29 @@ components:
       - kind
       - description
       - quantity
-      - rate_paise
-      - discount_paise
-      - gst_rate_bp
-      - line_total_paise
-      - tax_paise
       title: QuotationLineOut
       type: object
     QuotationOut:
       properties:
+        attachments:
+          items:
+            $ref: '#/components/schemas/QuotationAttachmentOut'
+          title: Attachments
+          type: array
         centre_id:
           format: uuid
           title: Centre Id
           type: string
         cgst_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Cgst Paise
-          type: integer
         contingency_paise:
-          default: 0
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Contingency Paise
-          type: integer
         created_at:
           format: date-time
           title: Created At
@@ -3209,9 +3284,16 @@ components:
           - type: string
           - type: 'null'
           title: Customer Gstin
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
         discount_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Discount Paise
-          type: integer
         engineer_id:
           format: uuid
           title: Engineer Id
@@ -3226,8 +3308,10 @@ components:
           title: Id
           type: string
         igst_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Igst Paise
-          type: integer
         issued_at:
           anyOf:
           - format: date-time
@@ -3291,8 +3375,10 @@ components:
           - type: 'null'
           title: Rejection Reason
         sgst_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Sgst Paise
-          type: integer
         status:
           title: Status
           type: string
@@ -3301,8 +3387,10 @@ components:
           - $ref: '#/components/schemas/QuotationStockVerification'
           - type: 'null'
         subtotal_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Subtotal Paise
-          type: integer
         superseded_by_quotation_id:
           anyOf:
           - format: uuid
@@ -3315,11 +3403,15 @@ components:
           - type: 'null'
           title: Superseded By Version
         tax_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Tax Paise
-          type: integer
         taxable_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Taxable Paise
-          type: integer
         terms:
           anyOf:
           - type: string
@@ -3330,8 +3422,10 @@ components:
           title: Ticket Id
           type: string
         total_paise:
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Total Paise
-          type: integer
         updated_at:
           format: date-time
           title: Updated At
@@ -3352,14 +3446,6 @@ components:
       - engineer_id
       - status
       - currency
-      - subtotal_paise
-      - discount_paise
-      - taxable_paise
-      - cgst_paise
-      - sgst_paise
-      - igst_paise
-      - tax_paise
-      - total_paise
       - version
       - created_at
       - updated_at
@@ -3493,6 +3579,15 @@ components:
     QuotationUpdate:
       additionalProperties: false
       properties:
+        attachment_ids:
+          anyOf:
+          - items:
+              format: uuid
+              type: string
+            maxItems: 5
+            type: array
+          - type: 'null'
+          title: Attachment Ids
         contingency_paise:
           anyOf:
           - maximum: 1000000000.0
@@ -3506,6 +3601,12 @@ components:
             type: string
           - type: 'null'
           title: Customer Gstin
+        description:
+          anyOf:
+          - maxLength: 2000
+            type: string
+          - type: 'null'
+          title: Description
         lines:
           anyOf:
           - items:

@@ -84,6 +84,16 @@ class Attachment(Base):
         nullable=True,
         index=True,
     )
+    # CQW/Step 5: set when this file becomes quotation context (linked at
+    # quotation create/update, max 5 per quotation — service-enforced).
+    # SET NULL keeps the file reachable through ticket_id if the quotation
+    # is deleted. Mirrors submission_id/ticket_id/equipment_id.
+    quotation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("quotations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     kind: Mapped[AttachmentKind] = mapped_column(
         _enum(AttachmentKind, "attachment_kind", 30), nullable=False
     )

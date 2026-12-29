@@ -47,6 +47,10 @@ class AttachmentKind(str, Enum):
     MATERIAL_SLIP = "material_slip"
     COMPLETION_EVIDENCE = "completion_evidence"
     OTHER = "other"
+    # CQW/Step 5: internal quotation context captured by the field engineer
+    # (description supporting files). Linked to a quotation via
+    # Attachment.quotation_id; never customer-facing, never in the PDF.
+    QUOTATION_NOTE = "quotation_note"
 
 
 class ModelReviewState(str, Enum):

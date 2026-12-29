@@ -28,7 +28,7 @@ info:
   x-anita-planned-surface:
   - retention/delete
   - signed URL issuance
-  x-anita-source-sha256: 8b733ba33a03d244874d7577029f4d8cd0e47823d5c9bbaabb8430b1c7a0b6ad
+  x-anita-source-sha256: 1258b63c11b397425c483e1da27ead086985b09e22850689b377351f19b20b3e
 paths:
   /v1/attachments/{attachment_id}:
     get:
@@ -216,6 +216,7 @@ components:
       - material_slip
       - completion_evidence
       - other
+      - quotation_note
       title: AttachmentKind
       type: string
     AttachmentOut:

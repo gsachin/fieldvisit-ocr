@@ -367,7 +367,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "Own ticket quotations, or approver manager/team scope; system_admin all; optional q searches quote number/ticket code/centre/CRM/PO number."
+      "scope": "Own ticket quotations, or approver manager/team scope; system_admin all; optional q searches quote number/ticket code/centre/CRM/PO number. CQW/Q04 (D-CQW-03): money columns (total/tax/contingency/po_value/mismatch and summary values) are null for field_visitor callers while the quotation is pre-approval."
     },
     {
       "method": "GET",
@@ -375,7 +375,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "Same role/actor and filter scope as GET /v1/commercial/register (paging excluded); returns KPI/ageing summary (accepted/PO-approved values, converted basis points, mismatch count/value, expiring-in-7-days count)."
+      "scope": "Same role/actor and filter scope as GET /v1/commercial/register (paging excluded); returns KPI/ageing summary (accepted/PO-approved values, converted basis points, mismatch count/value, expiring-in-7-days count). CQW/Q04: value aggregates are null for field_visitor callers (counts stay)."
     },
     {
       "method": "GET",
@@ -1135,7 +1135,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "ticket update scope (owner visitor or assigned manager/system_admin); T14/D1+D6: field users create drafts; non-zero contingency_paise is refused for non-web-preparers."
+      "scope": "ticket update scope (owner visitor or assigned manager/system_admin); T14/D1+D6: field users create drafts; non-zero contingency_paise is refused for non-web-preparers. CQW/Q01: field_visitor payload lock — lines carry material_id/service_id + quantity only (server prices from master; any client rate/discount/gst/hsn/unit is rejected 422; free-text service lines rejected; customer_gstin/terms are preparer-only 403; valid_until allowed). Step 5: optional description + attachment_ids (<=5 uploaded quotation_note files on this ticket, linked server-side)."
     },
     {
       "method": "GET",
@@ -1143,7 +1143,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "ticket view scope (owner, assigned manager/team, system_admin)"
+      "scope": "ticket view scope (owner, assigned manager/team, system_admin). CQW/Q04 (D-CQW-03): lifecycle-aware money masking — field_visitor callers receive null money fields while status is draft/pending_approval/commercial_approved/inventory_verified; issued/accepted/rejected/expired and all web roles receive values."
     },
     {
       "method": "PATCH",
@@ -1151,7 +1151,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "ticket update scope; draft only; T14/D1+D6: contingency_paise can only be set/cleared by web preparers (reporting_manager or system_admin)."
+      "scope": "ticket update scope; draft only; T14/D1+D6: contingency_paise can only be set/cleared by web preparers (reporting_manager or system_admin). CQW/Q01: same field_visitor payload lock as POST (money/free-text/gstin/terms refused); attachment_ids swap re-links <=5 quotation_note files and unlinks orphans (draft only)."
     },
     {
       "method": "POST",
@@ -1518,7 +1518,7 @@
       "audience": "user",
       "auth": "require_actor",
       "roles": [],
-      "scope": "Ticket update scope (visitor, assigned manager, system_admin)."
+      "scope": "Ticket update scope (visitor, assigned manager, system_admin). CQW/Step 5: accepts kind=quotation_note (internal quotation context, <=10 MiB, images/PDF/docx); idempotent per (ticket, kind, sha256); linked files become web-context-role-only for byte reads (D-CQW-04)."
     },
     {
       "method": "PATCH",
