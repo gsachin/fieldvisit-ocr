@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "1258b63c11b397425c483e1da27ead086985b09e22850689b377351f19b20b3e",
+    "sha256": "7505800fc61d30797ffb267f76fe5c64f4ed25abac5e800e573447c5099272ef",
     "openapi": "3.1.0",
-    "operation_count": 180,
-    "path_count": 148,
+    "operation_count": 181,
+    "path_count": 149,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -412,6 +412,7 @@
         "DELETE /v1/materials/{material_id}/image",
         "GET /v1/tickets/{ticket_id}/materials",
         "POST /v1/tickets/{ticket_id}/materials",
+        "POST /v1/tickets/{ticket_id}/materials/{transaction_id}/evidence",
         "GET /v1/inventory/balances",
         "POST /v1/inventory/receipts",
         "GET /v1/inventory/receipts",

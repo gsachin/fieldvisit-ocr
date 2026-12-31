@@ -63,6 +63,7 @@ private val MISSING_LABELS = mapOf(
     "owner_verification" to "owner code verification",
     "material_approvals" to "material approvals",
     "manager_approval" to "manager approval",
+    "replacement_photo" to "replacement photo",
 )
 
 private val OUTCOME_HELPERS = mapOf(
@@ -85,11 +86,14 @@ fun CompletionScreen(
     var notes by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var pickerError by remember { mutableStateOf<String?>(null) }
+    var replacementTargetId by remember { mutableStateOf<String?>(null) }
+    var replacementPickerError by remember { mutableStateOf<String?>(null) }
     var outcome by rememberSaveable { mutableStateOf("complete") }
     var outcomeReason by rememberSaveable { mutableStateOf("") }
     var followUpDate by rememberSaveable { mutableStateOf<String?>(null) }
     var showFollowUpPicker by remember { mutableStateOf(false) }
     val isComplete = closeJobOutcomeIsComplete(outcome)
+    val replacedPending = replacementEvidenceRequired(state.materials)
 
     LaunchedEffect(ticketId) {
         viewModel.clear()
@@ -112,6 +116,21 @@ fun CompletionScreen(
         } else {
             pickerError = null
             viewModel.uploadEvidence(ticketId, path)
+        }
+    }
+
+    val replacementPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val target = replacementTargetId
+        replacementTargetId = null
+        if (uri == null || target == null) return@rememberLauncherForActivityResult
+        val path = copyEvidenceToCache(context, uri)
+        if (path == null) {
+            replacementPickerError = "Could not read that image. Try another photo."
+        } else {
+            replacementPickerError = null
+            viewModel.uploadReplacementEvidence(ticketId, target, path)
         }
     }
 
@@ -315,6 +334,63 @@ fun CompletionScreen(
                             },
                             enabled = !state.uploadingEvidence,
                         )
+                    }
+                }
+
+                if (replacedPending.isNotEmpty()) {
+                    item {
+                        AnitaCard {
+                            SectionLabel("Replacement evidence")
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Upload a replacement photo for each replaced part. " +
+                                    "Completion is blocked until every replaced part has one.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            replacementPickerError?.let {
+                                Spacer(Modifier.height(6.dp))
+                                WarningBanner(it)
+                            }
+                            replacedPending.forEach { txn ->
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = txn.materialName
+                                        ?: txn.materialCode
+                                        ?: "Replaced part",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = listOfNotNull(
+                                        txn.materialCode,
+                                        "${txn.quantity.let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString() }} ${txn.unit}".trim(),
+                                        txn.status.replaceFirstChar { it.uppercase() },
+                                    ).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                SecondaryButton(
+                                    text = if (
+                                        state.uploadingReplacementTransactionId == txn.id
+                                    ) {
+                                        "Uploading…"
+                                    } else {
+                                        "Attach replacement photo"
+                                    },
+                                    onClick = {
+                                        replacementTargetId = txn.id
+                                        replacementPicker.launch(
+                                            PickVisualMediaRequest(
+                                                ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                            ),
+                                        )
+                                    },
+                                    enabled = state.uploadingReplacementTransactionId == null,
+                                )
+                            }
+                        }
                     }
                 }
 

@@ -1,0 +1,33 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(__dirname, "..", "..");
+const OUT = path.join(REPO, "User_Manual", "screenshots", "web");
+const BASE = "http://127.0.0.1:3000", API = "http://127.0.0.1:18010";
+const login = await fetch(API + "/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: "+919812345678", password: "LocalDevPassw0rd!" }) }).then(r => r.json());
+const token = login.access_token;
+const reg = await fetch(API + "/v1/commercial/register?limit=50", { headers: { Authorization: "Bearer " + token } }).then(r => r.json());
+const pending = reg.items.find(q => q.status === "pending_approval");
+const draft = reg.items.find(q => q.status === "draft");
+const browser = await chromium.launch({ headless: true });
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await ctx.newPage();
+await page.goto(BASE + "/login", { waitUntil: "domcontentloaded" });
+await page.fill('input[name="phone"]', "+919812345678");
+await page.fill('input[name="password"]', "LocalDevPassw0rd!");
+await page.click('button[type="submit"]');
+await page.waitForURL(u => !u.pathname.startsWith("/login"), { timeout: 30000 });
+async function shot(pathname, name) {
+  await page.goto(BASE + pathname, { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(OUT, name + ".png"), fullPage: true });
+  console.log("shot", name, await page.locator("h1").first().textContent().catch(() => ""));
+}
+await shot("/commercial", "commercial-01-register-system-admin");
+if (pending) await shot(`/commercial/quotations/${pending.id}`, "commercial-03-quotation-detail-pending");
+if (draft) await shot(`/commercial/quotations/${draft.id}`, "commercial-04-quotation-detail-draft");
+const qtext = await page.evaluate(() => document.body.innerText);
+console.log("DRAFT PAGE TEXT:\n" + qtext.slice(0, 2500));
+await browser.close();

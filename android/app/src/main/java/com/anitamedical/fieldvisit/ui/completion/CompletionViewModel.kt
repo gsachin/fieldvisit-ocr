@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.anitamedical.fieldvisit.AnitaApp
+import com.anitamedical.fieldvisit.data.MaterialTxnOut
 import com.anitamedical.fieldvisit.data.ProblemBody
 import com.anitamedical.fieldvisit.data.TicketOut
 import com.anitamedical.fieldvisit.data.VerificationStatusOut
@@ -67,10 +68,23 @@ fun closeJobOutcomeError(
     else -> null
 }
 
+/**
+ * F-05: replaced movements that still need their own replacement photo.
+ * Matches the backend completion gate (approved REPLACED without evidence),
+ * and also surfaces proposed replacements so the photo can be attached early.
+ */
+fun replacementEvidenceRequired(materials: List<MaterialTxnOut>): List<MaterialTxnOut> =
+    materials.filter {
+        it.transactionType == "replaced" &&
+            it.status != "rejected" &&
+            it.evidenceAttachmentId.isNullOrBlank()
+    }
+
 data class CompletionUiState(
     val loading: Boolean = false,
     val ticket: TicketOut? = null,
     val verification: VerificationStatusOut? = null,
+    val materials: List<MaterialTxnOut> = emptyList(),
     val issuing: Boolean = false,
     val issuedCode: String? = null,
     val issuedExpiresAt: String? = null,
@@ -82,6 +96,7 @@ data class CompletionUiState(
     val uploadingEvidence: Boolean = false,
     val evidenceId: String? = null,
     val evidencePath: String? = null,
+    val uploadingReplacementTransactionId: String? = null,
     val saving: Boolean = false,
     val message: String? = null,
     val error: String? = null,
@@ -101,12 +116,59 @@ class CompletionViewModel(application: Application) : AndroidViewModel(applicati
             _state.value = CompletionUiState(loading = true)
             val ticket = runCatching { repository.ticket(ticketId) }
             val verification = runCatching { repository.ticketVerification(ticketId) }
+            val materials = runCatching { repository.ticketMaterials(ticketId) }
             _state.value = CompletionUiState(
                 ticket = ticket.getOrNull(),
                 verification = verification.getOrNull(),
+                materials = materials.getOrDefault(emptyList()),
                 error = ticket.exceptionOrNull()?.userMessage()
-                    ?: verification.exceptionOrNull()?.userMessage(),
+                    ?: verification.exceptionOrNull()?.userMessage()
+                    ?: materials.exceptionOrNull()?.userMessage(),
             )
+        }
+    }
+
+    /** Upload a replacement photo and link it to an existing ticket movement. */
+    fun uploadReplacementEvidence(ticketId: String, transactionId: String, path: String) {
+        if (_state.value.uploadingReplacementTransactionId != null) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                uploadingReplacementTransactionId = transactionId,
+                error = null,
+                message = null,
+            )
+            runCatching {
+                val attachment = repository.uploadTicketAttachment(
+                    ticketId = ticketId,
+                    imagePath = path,
+                    kind = "material_slip",
+                )
+                repository.attachTicketMaterialEvidence(
+                    ticketId = ticketId,
+                    transactionId = transactionId,
+                    evidenceAttachmentId = attachment.id,
+                )
+            }.onSuccess { updated ->
+                val materials = _state.value.materials.map {
+                    if (it.id == updated.id) updated else it
+                }
+                val stillMissing = replacementEvidenceRequired(materials).isNotEmpty()
+                _state.value = _state.value.copy(
+                    uploadingReplacementTransactionId = null,
+                    materials = materials,
+                    missingFields = if (stillMissing) {
+                        _state.value.missingFields
+                    } else {
+                        _state.value.missingFields.filterNot { it == "replacement_photo" }
+                    },
+                    message = "Replacement photo attached.",
+                )
+            }.onFailure {
+                _state.value = _state.value.copy(
+                    uploadingReplacementTransactionId = null,
+                    error = it.userMessage(),
+                )
+            }
         }
     }
 

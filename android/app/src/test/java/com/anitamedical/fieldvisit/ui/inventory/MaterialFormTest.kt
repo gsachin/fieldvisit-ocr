@@ -55,6 +55,33 @@ class MaterialFormTest {
     }
 
     @Test
+    fun replacedMovementRequiresReplacementEvidence() {
+        val missing = MaterialForm(
+            selected = material,
+            quantity = "1",
+            transactionType = "replaced",
+        )
+        assertTrue(missing.missingFields().contains("replacement photo"))
+
+        val complete = missing.copy(evidencePath = "/tmp/replacement.jpg")
+        assertTrue(!complete.missingFields().contains("replacement photo"))
+
+        val request = complete.toRequest("attachment-1")
+        assertEquals("replaced", request?.transactionType)
+        assertEquals("attachment-1", request?.evidenceAttachmentId)
+    }
+
+    @Test
+    fun nonReplacedMovementsDoNotRequireEvidence() {
+        val form = MaterialForm(
+            selected = material,
+            quantity = "1",
+            transactionType = "used",
+        )
+        assertTrue(!form.missingFields().contains("replacement photo"))
+    }
+
+    @Test
     fun adjustmentDecreaseRequiresAReason() {
         val missing = MaterialForm(
             selected = material,

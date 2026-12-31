@@ -497,6 +497,14 @@ class AdjustmentCreate(BaseModel):
         return self
 
 
+class MaterialEvidenceUpdate(BaseModel):
+    """Attach or replace material-slip/replacement evidence on a ticket movement."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_attachment_id: UUID
+
+
 class MaterialTxnDecision(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 

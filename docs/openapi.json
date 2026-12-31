@@ -6040,6 +6040,22 @@
         "title": "MaterialCreate",
         "type": "object"
       },
+      "MaterialEvidenceUpdate": {
+        "additionalProperties": false,
+        "description": "Attach or replace material-slip/replacement evidence on a ticket movement.",
+        "properties": {
+          "evidence_attachment_id": {
+            "format": "uuid",
+            "title": "Evidence Attachment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_attachment_id"
+        ],
+        "title": "MaterialEvidenceUpdate",
+        "type": "object"
+      },
       "MaterialList": {
         "properties": {
           "items": {
@@ -26873,6 +26889,70 @@
           }
         },
         "summary": "Add Ticket Material",
+        "tags": [
+          "tickets"
+        ]
+      }
+    },
+    "/v1/tickets/{ticket_id}/materials/{transaction_id}/evidence": {
+      "post": {
+        "description": "Attach or replace a material-slip / replacement photo on a movement.\n\nRecovery path for a ticket movement saved or approved without evidence\n(for example a REPLACED part blocking completion). The ticket owner, the\nassigned manager or a system admin may call it while the ticket is open.",
+        "operationId": "attach_ticket_material_evidence_v1_tickets__ticket_id__materials__transaction_id__evidence_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialEvidenceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialTxnOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Ticket Material Evidence",
         "tags": [
           "tickets"
         ]

@@ -323,6 +323,11 @@ data class MaterialTxnCreate(
 )
 
 @Serializable
+data class MaterialEvidenceUpdateRequest(
+    @SerialName("evidence_attachment_id") val evidenceAttachmentId: String,
+)
+
+@Serializable
 data class MaterialTxnOut(
     val id: String,
     @SerialName("ticket_id") val ticketId: String? = null,

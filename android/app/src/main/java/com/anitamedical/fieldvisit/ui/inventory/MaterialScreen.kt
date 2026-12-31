@@ -488,12 +488,17 @@ fun MaterialScreen(
 
             item {
                 AnitaCard {
-                    SectionLabel("Material slip")
+                    val isReplaced = form.transactionType == "replaced"
+                    SectionLabel(if (isReplaced) "Replacement photo / material slip" else "Material slip")
                     Spacer(Modifier.height(8.dp))
                     val evidencePath = submit.evidencePath
                     Text(
                         text = evidencePath?.let { File(it).name }
-                            ?: "No material slip attached.",
+                            ?: if (isReplaced) {
+                                "Required for a Replaced movement — attach a photo of the replaced part."
+                            } else {
+                                "No material slip attached."
+                            },
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     pickerError?.let {
@@ -502,10 +507,10 @@ fun MaterialScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton(
-                        text = if (evidencePath == null) {
-                            "Attach material slip"
-                        } else {
-                            "Replace material slip"
+                        text = when {
+                            isReplaced && evidencePath == null -> "Attach replacement photo"
+                            evidencePath == null -> "Attach material slip"
+                            else -> "Replace material slip"
                         },
                         onClick = {
                             picker.launch(

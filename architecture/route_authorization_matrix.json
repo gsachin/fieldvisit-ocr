@@ -1583,6 +1583,14 @@
       "scope": "Ticket update scope."
     },
     {
+      "method": "POST",
+      "path": "/v1/tickets/{ticket_id}/materials/{transaction_id}/evidence",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Ticket update scope (visitor, assigned manager, system_admin). Attach/replace material-slip or replacement evidence on an existing ticket movement while the ticket is open; the attachment must belong to the ticket (material_slip/other)."
+    },
+    {
       "method": "GET",
       "path": "/v1/tickets/{ticket_id}/service-report",
       "audience": "user",

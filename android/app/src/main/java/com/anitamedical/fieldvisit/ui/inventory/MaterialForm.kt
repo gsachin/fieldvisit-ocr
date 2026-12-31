@@ -31,6 +31,11 @@ data class MaterialForm(
     fun missingFields(): List<String> = buildList {
         if (selected == null) add("material")
         if (quantityValue() == null) add("quantity")
+        // F-05: an approved REPLACED movement blocks completion until it has
+        // replacement evidence; require the photo at entry time.
+        if (transactionType == "replaced" && evidencePath.isNullOrBlank()) {
+            add("replacement photo")
+        }
         if (
             transactionType == "adjustment" &&
             direction == "decrease" &&

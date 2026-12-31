@@ -247,6 +247,17 @@ class FieldRepository(
         body = request,
     )
 
+    suspend fun attachTicketMaterialEvidence(
+        ticketId: String,
+        transactionId: String,
+        evidenceAttachmentId: String,
+    ): MaterialTxnOut = api.attachTicketMaterialEvidence(
+        ticketId = ticketId,
+        transactionId = transactionId,
+        idempotencyKey = UUID.randomUUID().toString(),
+        body = MaterialEvidenceUpdateRequest(evidenceAttachmentId = evidenceAttachmentId),
+    )
+
     suspend fun uploadTicketAttachment(
         ticketId: String,
         imagePath: String,

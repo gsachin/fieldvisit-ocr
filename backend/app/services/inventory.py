@@ -3618,6 +3618,99 @@ def create_ticket_material(
     return row
 
 
+def attach_ticket_material_evidence(
+    db: Session,
+    ticket: Ticket,
+    row: InventoryTransaction,
+    *,
+    evidence_attachment_id: uuid.UUID,
+    actor: User,
+    request_id: str | None = None,
+) -> InventoryTransaction:
+    """Attach or replace evidence on an existing ticket material movement.
+
+    Recovery path when a movement (for example a REPLACED part) was saved or
+    approved without a material slip / replacement photo. The completion gate
+    reads ``evidence_attachment_id`` from the movement row, so linking an
+    uploaded ticket attachment here unblocks completion once all other gates
+    pass. Allowed only while the ticket is open and the movement is not
+    rejected.
+    """
+    if row.ticket_id != ticket.id:
+        raise not_found("Inventory transaction")
+    if ticket.status not in MATERIAL_TICKET_STATUSES:
+        raise conflict(
+            "INVALID_TICKET_TRANSITION",
+            f"Evidence cannot be attached while the ticket is {ticket.status.value}.",
+            allowed_actions=["view_ticket"],
+        )
+    locked = db.scalar(
+        select(InventoryTransaction)
+        .where(InventoryTransaction.id == row.id)
+        .with_for_update()
+    )
+    if locked is not None:
+        row = locked
+    if row.status == InventoryTxnStatus.REJECTED:
+        raise conflict(
+            "INVALID_TICKET_TRANSITION",
+            "Evidence cannot be attached to a rejected movement.",
+            allowed_actions=["view_ticket"],
+        )
+    attachment = db.get(Attachment, evidence_attachment_id)
+    if (
+        attachment is None
+        or attachment.ticket_id != ticket.id
+        or attachment.kind not in MATERIAL_EVIDENCE_KINDS
+    ):
+        raise validation_error(
+            "The evidence attachment is not linked to this ticket.",
+            fields=[
+                {
+                    "field": "evidence_attachment_id",
+                    "message": "Upload a material slip or photo to this ticket first.",
+                }
+            ],
+        )
+    before = (
+        str(row.evidence_attachment_id)
+        if row.evidence_attachment_id is not None
+        else None
+    )
+    if row.evidence_attachment_id == attachment.id:
+        return row
+    row.evidence_attachment_id = attachment.id
+    db.flush()
+    material = db.get(Material, row.material_id)
+    db.add(
+        TicketEvent(
+            ticket_id=ticket.id,
+            event_type="ticket.material_evidence",
+            to_status=ticket.status.value,
+            actor_user_id=actor.id,
+            payload={
+                "transaction_id": str(row.id),
+                "material_code": material.code if material is not None else None,
+                "transaction_type": row.transaction_type.value,
+                "evidence_attachment_id": str(attachment.id),
+            },
+        )
+    )
+    audit.record(
+        db,
+        entity="inventory_transaction",
+        entity_id=row.id,
+        action="inventory.evidence_attached",
+        actor_user_id=actor.id,
+        before={"evidence_attachment_id": before},
+        after={"evidence_attachment_id": str(attachment.id)},
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(row)
+    return row
+
+
 def _receipt_key_part(value: str | None) -> str:
     return " ".join((value or "").split()).strip().casefold()
 

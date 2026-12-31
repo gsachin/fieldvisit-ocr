@@ -174,6 +174,14 @@ interface FieldApi {
         @Body body: MaterialTxnCreate,
     ): MaterialTxnOut
 
+    @POST("v1/tickets/{id}/materials/{transactionId}/evidence")
+    suspend fun attachTicketMaterialEvidence(
+        @Path("id") ticketId: String,
+        @Path("transactionId") transactionId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: MaterialEvidenceUpdateRequest,
+    ): MaterialTxnOut
+
     @Multipart
     @POST("v1/tickets/{id}/attachments")
     suspend fun uploadTicketAttachment(

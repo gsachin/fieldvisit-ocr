@@ -20,7 +20,12 @@ from app.api.deps import (
     resolve_actor,
 )
 from app.api.errors import AppError, forbidden, not_found, validation_error
-from app.api_schemas.inventory import MaterialTxnCreate, MaterialTxnList, MaterialTxnOut
+from app.api_schemas.inventory import (
+    MaterialEvidenceUpdate,
+    MaterialTxnCreate,
+    MaterialTxnList,
+    MaterialTxnOut,
+)
 from app.api_schemas.submissions import AttachmentOut
 from app.api_schemas.tickets import (
     ServiceReportAmendRequest,
@@ -498,6 +503,73 @@ def add_ticket_material(
         key,
         body,
         201,
+        result,
+        settings.idempotency_ttl_hours,
+    )
+    db.commit()
+    return result
+
+
+@router.post(
+    "/{ticket_id}/materials/{transaction_id}/evidence",
+    response_model=MaterialTxnOut,
+)
+def attach_ticket_material_evidence(
+    ticket_id: uuid.UUID,
+    transaction_id: uuid.UUID,
+    payload: MaterialEvidenceUpdate,
+    request: Request,
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+):
+    """Attach or replace a material-slip / replacement photo on a movement.
+
+    Recovery path for a ticket movement saved or approved without evidence
+    (for example a REPLACED part blocking completion). The ticket owner, the
+    assigned manager or a system admin may call it while the ticket is open.
+    """
+    settings = request.app.state.settings
+    assert auth.user is not None
+    actor = auth.user
+    ticket = ticket_service.get_ticket(db, ticket_id)
+    _ensure_update(db, actor, ticket)
+    key = idempotency.idempotency_key(request)
+    body = {
+        "ticket_id": str(ticket_id),
+        "transaction_id": str(transaction_id),
+        "evidence_attachment_id": str(payload.evidence_attachment_id),
+    }
+    replay = idempotency.get_replay(
+        db,
+        "tickets.material_evidence",
+        key,
+        body,
+        settings.idempotency_ttl_hours,
+        request=request,
+    )
+    if replay is not None:
+        return idempotency.replay_response(replay)
+
+    row = inventory_service.get_transaction(db, transaction_id)
+    row = inventory_service.attach_ticket_material_evidence(
+        db,
+        ticket,
+        row,
+        evidence_attachment_id=payload.evidence_attachment_id,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    result = inventory_service.serialize_transaction(
+        db,
+        row,
+        include_cost=inventory_service.pricing_visibility(db, actor).cost_visible,
+    )
+    idempotency.save_result(
+        db,
+        "tickets.material_evidence",
+        key,
+        body,
+        200,
         result,
         settings.idempotency_ttl_hours,
     )

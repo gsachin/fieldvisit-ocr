@@ -1,5 +1,6 @@
 package com.anitamedical.fieldvisit.ui.completion
 
+import com.anitamedical.fieldvisit.data.MaterialTxnOut
 import com.anitamedical.fieldvisit.data.TicketCompleteRequest
 import com.anitamedical.fieldvisit.data.TicketOut
 import java.time.LocalDate
@@ -106,6 +107,40 @@ class CompletionOutcomeTest {
         assertTrue(encoded.contains("\"outcome\":\"complete\""))
         assertFalse(encoded.contains("reason"))
         assertFalse(encoded.contains("follow_up_date"))
+    }
+
+    @Test
+    fun replacementEvidenceRequiredListsReplacedMovementsWithoutEvidence() {
+        val approvedReplaced = MaterialTxnOut(
+            id = "txn-approved",
+            materialId = "mat-1",
+            materialCode = "MAT-001",
+            materialName = "X-ray tube fuse",
+            transactionType = "replaced",
+            status = "approved",
+            evidenceAttachmentId = null,
+        )
+        val proposedReplaced = approvedReplaced.copy(
+            id = "txn-proposed",
+            status = "proposed",
+        )
+        val evidencedReplaced = approvedReplaced.copy(
+            id = "txn-with-evidence",
+            evidenceAttachmentId = "attachment-1",
+        )
+        val rejectedReplaced = approvedReplaced.copy(
+            id = "txn-rejected",
+            status = "rejected",
+        )
+        val used = approvedReplaced.copy(
+            id = "txn-used",
+            transactionType = "used",
+        )
+
+        val pending = replacementEvidenceRequired(
+            listOf(approvedReplaced, proposedReplaced, evidencedReplaced, rejectedReplaced, used),
+        )
+        assertEquals(listOf("txn-approved", "txn-proposed"), pending.map { it.id })
     }
 
     @Test
