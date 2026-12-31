@@ -1,0 +1,21 @@
+{
+  "openingUrl": "/inventory/e5afd315-7f61-417e-9349-3a2e8b5e1461?opened=1&material=1dafa0ba-dd40-4966-96c4-26123b4199ee&location=177fffb6-5d27-4949-8a1e-71c744be0541",
+  "receipt1Url": "/inventory/a088964a-106e-49f3-ab6a-8f8dd278366f?received=1",
+  "receipt2Url": "/inventory/db2b20e0-ca69-4c5c-81b5-722b3a152561?received=1",
+  "transfer1Url": "/inventory/transfers/91aad3c9-fe4d-4445-bac1-4ce57f644964?dispatched=1",
+  "transfer1Id": "91aad3c9-fe4d-4445-bac1-4ce57f644964",
+  "transferReceivedRedirect": "/inventory/transfers/91aad3c9-fe4d-4445-bac1-4ce57f644964?received=1",
+  "transferReceivedUrl": "/inventory/transfers/91aad3c9-fe4d-4445-bac1-4ce57f644964?received=1",
+  "adjustment1Url": "/inventory/ba76bd93-4371-432a-a2f2-856ad879e6a7?submitted=1&material=1dafa0ba-dd40-4966-96c4-26123b4199ee&location=177fffb6-5d27-4949-8a1e-71c744be0541",
+  "adjustment1Id": "ba76bd93-4371-432a-a2f2-856ad879e6a7",
+  "adjustmentApprovedRedirect": "/inventory?decided=approve",
+  "adjustment2Url": "/inventory/9e84f63c-a97c-4b31-8940-d89705eb7d02?submitted=1&material=1dafa0ba-dd40-4966-96c4-26123b4199ee&location=177fffb6-5d27-4949-8a1e-71c744be0541",
+  "adjustment2Id": "9e84f63c-a97c-4b31-8940-d89705eb7d02",
+  "adjustmentRejectedRedirect": "/inventory?decided=reject",
+  "holdCreatedUrl": "/inventory/holds?created=1",
+  "holdErrorUrl": "/inventory/holds?error=Not%20enough%20available%20stock%20for%20that%20hold.%20Reduce%20the%20quantity%20or%20record%20opening%20stock.",
+  "holdReleasedUrl": "/inventory/holds?released=1",
+  "countUrl": "/inventory/cycle-counts/e0f6777d-c91f-4670-b08a-5b03ba124025",
+  "countId": "e0f6777d-c91f-4670-b08a-5b03ba124025",
+  "countAdjustmentApprovedRedirect": "/inventory?decided=approve"
+}

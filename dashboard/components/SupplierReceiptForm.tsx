@@ -435,9 +435,20 @@ export function SupplierReceiptForm({
             }}
             aria-invalid={Boolean(effectiveErrors.quantity)}
             aria-describedby={
-              effectiveErrors.quantity ? "receipt-quantity-error" : undefined
+              material.serialised
+                ? `receipt-quantity-hint${
+                    effectiveErrors.quantity ? " receipt-quantity-error" : ""
+                  }`
+                : effectiveErrors.quantity
+                  ? "receipt-quantity-error"
+                  : undefined
             }
           />
+          {material.serialised ? (
+            <p className="field-hint" id="receipt-quantity-hint">
+              Serialised parts must be received one per line with quantity 1.
+            </p>
+          ) : null}
           <FieldError
             id="receipt-quantity-error"
             message={effectiveErrors.quantity}

@@ -750,6 +750,23 @@ def test_receipt_duplicates_idempotency_and_serials(
     assert missing_serial.status_code == 422, missing_serial.text
     assert missing_serial.json()["fields"][0]["field"] == "part_serial"
 
+    bulk_serial = _receipt(
+        client,
+        inventory_headers,
+        material_id=serialised["id"],
+        location_id=location["id"],
+        key="mw18-serial-bulk-qty",
+        supplier="MedSupply",
+        grn="GRN-SER-BULK",
+        quantity=50,
+        part_serial="SN-MW18-BULK",
+    )
+    assert bulk_serial.status_code == 422, bulk_serial.text
+    bulk_body = bulk_serial.json()
+    assert bulk_body["code"] == "VALIDATION_FAILED"
+    assert bulk_body["fields"][0]["field"] == "quantity"
+    assert "quantity 1" in bulk_body["fields"][0]["message"]
+
     serial_ok = _receipt(
         client,
         inventory_headers,

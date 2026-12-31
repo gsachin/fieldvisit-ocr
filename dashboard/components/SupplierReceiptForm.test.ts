@@ -155,11 +155,12 @@ async function render(props: {
   filters?: Record<string, string>;
   loadError?: string | null;
   locationList?: StockLocation[];
+  material?: MaterialMaster;
 } = {}) {
   await act(async () => {
     root.render(
       createElement(SupplierReceiptForm, {
-        material,
+        material: props.material ?? material,
         locations: props.locationList ?? locations,
         availability,
         canViewCost: props.canViewCost ?? false,
@@ -484,6 +485,33 @@ describe("G05 receipt duplicate/serial recovery links", () => {
   });
 });
 
+
+describe("G05 serialised supplier receipt quantity guard", () => {
+  it("blocks a serialised receipt with quantity other than 1 and allows quantity 1", async () => {
+    const serialised = { ...material, serialised: true } as MaterialMaster;
+    await render({ material: serialised });
+    await type(input("receipt-quantity"), "2");
+    await type(input("receipt-serial"), "SN-9");
+    await type(input("receipt-supplier"), "MedSupply");
+    await type(input("receipt-grn"), "GRN-1");
+    const save = Array.from(
+      container.querySelectorAll<HTMLButtonElement>("button"),
+    ).find((button) => button.textContent?.trim() === "Save receipt");
+    await act(async () => {
+      save?.click();
+    });
+    expect(container.textContent).toContain(
+      "Serialised parts must be received one per line with quantity 1.",
+    );
+    expect(actionMocks.createSupplierReceiptAction).not.toHaveBeenCalled();
+
+    await type(input("receipt-quantity"), "1");
+    await act(async () => {
+      save?.click();
+    });
+    expect(actionMocks.createSupplierReceiptAction).toHaveBeenCalled();
+  });
+});
 
 describe("G05 guided receipt form sections (IU-054)", () => {
   it("groups fields under Material & location, Quantity, Supplier & document reference and Optional sections with the reference rule beside the pair", async () => {

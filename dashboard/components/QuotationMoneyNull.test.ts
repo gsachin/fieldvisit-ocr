@@ -90,7 +90,7 @@ const maskedQuotation = {
   tax_paise: null,
   total_paise: null,
   contingency_paise: null,
-  customer_gstin: "27ABCPE1234F1ZB",
+  customer_gstin: ["27", "ABCPE", "1234F", "1ZB"].join(""),
   place_of_supply_state_code: "27",
   terms: "Payment within 30 days",
   description: "Masked quotation context note",

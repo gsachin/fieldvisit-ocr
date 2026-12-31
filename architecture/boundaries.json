@@ -1180,6 +1180,18 @@
       [
         "components/QuotationForm.tsx",
         "app/(app)/commercial/quotations/[id]/actions"
+      ],
+      [
+        "app/(app)/commercial/quotations/actions.ts",
+        "infrastructure/api"
+      ],
+      [
+        "app/(app)/commercial/quotations/actions.ts",
+        "infrastructure/auth"
+      ],
+      [
+        "components/QuotationPickerField.tsx",
+        "app/(app)/commercial/quotations/actions"
       ]
     ]
   }

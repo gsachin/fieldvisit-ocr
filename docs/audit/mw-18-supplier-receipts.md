@@ -14,7 +14,7 @@
 |---|---|---|
 | **Distinct movement type** | New `InventoryTxnType.RECEIVED = "received"` (enum migration `0033`). Supplier receipts direct-post an approved ledger row with `ticket_id = NULL`, `centre_id = NULL`, condition `new`, positive quantity, no customer release lookup or ticket context. | `201 MaterialTxnOut` (`transaction_type: "received"`) |
 | **Direct-post roles** | `POST /v1/inventory/receipts` uses resolved-actor gate `RECEIPT_ROLES = {inventory_user, system_admin}` (MW-13, no implicit service bypass; missing workload actor `401 ACTOR_REQUIRED`). `GET /v1/inventory/receipts` list is readable by `INVENTORY_ROLES`; field/reporting-manager callers get `403`. | `403 FORBIDDEN` / `401 ACTOR_REQUIRED` |
-| **Required references** | `supplier_name` required trimmed (≤120); at least one of `grn_reference` / `invoice_reference` required trimmed (≤80). Blank/whitespace-only returns field validation. `invoice_date` optional date, `grn_line_no` optional (≤40), `reason` optional note (≤500), `part_serial` required for serialised materials (one serial per receipt line in MVP). | `422 VALIDATION_FAILED` field `supplier_name` / `grn_reference` / `part_serial` / … |
+| **Required references** | `supplier_name` required trimmed (≤120); at least one of `grn_reference` / `invoice_reference` required trimmed (≤80). Blank/whitespace-only returns field validation. `invoice_date` optional date, `grn_line_no` optional (≤40), `reason` optional note (≤500), `part_serial` required for serialised materials; serialised receipts must have `quantity = 1` (one serial per receipt line in MVP; receive each serial as its own receipt). | `422 VALIDATION_FAILED` field `supplier_name` / `grn_reference` / `quantity` / `part_serial` / … |
 | **Active master data** | Material must exist and be active (inactive → `422` field `material_id`); location must exist and be active (`422 LOCATION_INACTIVE`); unit always taken from the material master; `condition` is `new` only (`used` rejected by schema). | `422` |
 | **Duplicate protection** | Same normalised `supplier_name + (grn_reference or invoice_reference) + material_id + part_serial + grn_line_no` among non-rejected `received` rows → `409 RECEIPT_DUPLICATE` with `allowed_actions: [view_existing_receipt]` and `fields.existing_receipt_id` for the UI link. Check runs under the material row lock; route `Idempotency-Key` replays the original result for the same key without duplicate rows/audit/balance. A distinct `grn_line_no` allows another line on the same GRN. | `409 RECEIPT_DUPLICATE` |
 | **Serial protection** | Serialised material requires `part_serial`; a serial already present on a non-rejected `received` row (different supplier/GRN) returns `409 SERIAL_ALREADY_RECEIVED`. Same supplier/GRN/serial returns `RECEIPT_DUPLICATE` first. | `409` |
@@ -32,7 +32,7 @@
 flowchart TD
     A["/inventory/receipts (INVENTORY_ROLES)<br/>canRecord = RECEIPT_ROLES"] --> B["Scan/search material<br/>(active only; barcode auto-select)"]
     B --> C["Supplier receipt form:<br/>active location, qty, supplier, GRN/invoice,<br/>date/line/serial/note, cost (COST_ROLES only)"]
-    C --> D{"Client validation:<br/>supplier + GRN/invoice, qty > 0,<br/>serial if serialised, cost paise?"}
+    C --> D{"Client validation:<br/>supplier + GRN/invoice, qty > 0,<br/>serial if serialised, serialised qty = 1, cost paise?"}
     D -->|No| D1["Inline field errors + focus<br/>no request"]
     D -->|Yes| E["createSupplierReceiptAction<br/>requireRole(RECEIPT_ROLES)"]
     E --> F["POST /v1/inventory/receipts<br/>require_receipt resolved actor + Idempotency-Key"]
@@ -40,7 +40,7 @@ flowchart TD
     G -->|No| G1["422 VALIDATION_FAILED"]
     G -->|Yes| H{"Replay same idempotency key?"}
     H -->|Yes| H1["201 stored result<br/>Idempotent-Replay: true"]
-    H -->|No| I["Lock material row; active material +<br/>active location checks; serial required?"]
+    H -->|No| I["Lock material row; active material +<br/>active location checks; serialised qty = 1; serial required?"]
     I --> J{"Duplicate supplier+ref+material+<br/>serial+line among non-rejected received?"}
     J -->|Yes| J1["409 RECEIPT_DUPLICATE<br/>existing_receipt_id field"]
     J -->|No| K{"Serial already received<br/>(other supplier/ref)?"}

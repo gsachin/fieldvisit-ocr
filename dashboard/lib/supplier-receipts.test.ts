@@ -84,6 +84,22 @@ describe("MW-18 supplier receipt validation", () => {
         .part_serial,
     ).toBe("Scan or enter the part serial.");
     expect(
+      validateSupplierReceipt({
+        ...base,
+        materialSerialised: true,
+        quantity: "2",
+        partSerial: "SN-1",
+      }).errors.quantity,
+    ).toBe("Serialised parts must be received one per line with quantity 1.");
+    expect(
+      validateSupplierReceipt({
+        ...base,
+        materialSerialised: true,
+        quantity: "1",
+        partSerial: "SN-1",
+      }).errors,
+    ).toEqual({});
+    expect(
       validateSupplierReceipt({ ...base, reason: "x".repeat(501) }).errors.reason,
     ).toBeTruthy();
 

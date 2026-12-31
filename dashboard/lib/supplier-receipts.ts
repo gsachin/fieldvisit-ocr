@@ -83,7 +83,12 @@ export function validateSupplierReceipt(
   if (!input.locationId) errors.location_id = "Choose an active stock location.";
 
   const quantity = parseStockQuantity(input.quantity);
-  if (!quantity.ok) errors.quantity = quantity.error;
+  if (!quantity.ok) {
+    errors.quantity = quantity.error;
+  } else if (input.materialSerialised && quantity.value !== 1) {
+    errors.quantity =
+      "Serialised parts must be received one per line with quantity 1.";
+  }
 
   const supplier = input.supplierName.trim();
   if (!supplier) {

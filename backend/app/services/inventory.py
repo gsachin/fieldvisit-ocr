@@ -3849,6 +3849,19 @@ def create_supplier_receipt(
                 }
             ],
         )
+    if material.serialised and quantity != Decimal("1"):
+        raise validation_error(
+            "Serialised parts must be received with quantity 1.",
+            fields=[
+                {
+                    "field": "quantity",
+                    "message": (
+                        "Serialised parts must be received one per line "
+                        "with quantity 1."
+                    ),
+                }
+            ],
+        )
     location = _active_stock_location(db, payload.location_id)
     if material.serialised and part_serial is None:
         raise validation_error(

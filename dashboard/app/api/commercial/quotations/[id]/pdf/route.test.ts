@@ -60,7 +60,7 @@ describe("quotation PDF proxy (G12/MDA-119)", () => {
     expect(mocks.fetchBinaryFile).not.toHaveBeenCalled();
 
     mocks.getSession.mockResolvedValueOnce({
-      phone: "+919700000002",
+      phone: "+919700000001",
       roles: ["master_data_admin"],
     });
     const masterData = await GET(new Request("http://local"), {
@@ -76,7 +76,7 @@ describe("quotation PDF proxy (G12/MDA-119)", () => {
 
   it("allows accounts approvers to download the quotation PDF (T5.7)", async () => {
     mocks.getSession.mockResolvedValueOnce({
-      phone: "+919812345679",
+      phone: "+919812345678",
       roles: ["accounts"],
     });
     mocks.fetchBinaryFile.mockResolvedValueOnce(
@@ -91,7 +91,7 @@ describe("quotation PDF proxy (G12/MDA-119)", () => {
     expect(response.status).toBe(200);
     expect(mocks.fetchBinaryFile).toHaveBeenCalledWith(
       "/v1/quotations/q-1/pdf",
-      "+919812345679",
+      "+919812345678",
     );
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });

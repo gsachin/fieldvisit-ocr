@@ -61,7 +61,7 @@ describe("attachment content proxy (CQW T5.7 / OQ-2)", () => {
 
   it("allows accounts to reach the backend quotation-context check", async () => {
     mocks.getSession.mockResolvedValueOnce({
-      phone: "+919812345679",
+      phone: "+919812345678",
       roles: ["accounts"],
     });
     mocks.fetchAttachmentContent.mockResolvedValueOnce(
@@ -74,7 +74,7 @@ describe("attachment content proxy (CQW T5.7 / OQ-2)", () => {
     expect(response.status).toBe(200);
     expect(mocks.fetchAttachmentContent).toHaveBeenCalledWith(
       "att-1",
-      "+919812345679",
+      "+919812345678",
     );
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.text()).toBe("file-bytes");

@@ -258,6 +258,7 @@ export function StockMovementForm({
         id="stock-form"
       >
         <input type="hidden" name="materialId" value={material.id} />
+        <input type="hidden" name="locationId" value={locationId} />
         <input type="hidden" name="movementKind" value={kind} />
         <input
           type="hidden"
