@@ -174,10 +174,10 @@
           ], "two-col"))}
           ${U.panel("Evidence", "3 photos", '<div class="file-grid"><div class="file-thumb"><div class="thumb-art">' + U.icon("inventory", 18) + '</div>storefront.jpg</div><div class="file-thumb"><div class="thumb-art">' + U.icon("directory", 18) + '</div>shop-board.jpg</div><div class="file-thumb"><div class="thumb-art">' + U.icon("receipt", 18) + '</div>prescription-pad.jpg</div></div><div class="field-hint" style="margin-top:7px">Compare the photos with the proposed name, address, phone and services before approving.</div>')}
           ${U.panel("Approval readiness", "3 checks passed · 1 note", '<div class="card-list">' +
-            '<div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap;align-items:flex-start">' + U.pill("success", "Passed", "check") + '<span style="font-size:11px;color:var(--ink-2)">Required fields complete — name, address, district, PIN and contact present.</span></div></div>' +
-            '<div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap;align-items:flex-start">' + U.pill("success", "Passed", "check") + '<span style="font-size:11px;color:var(--ink-2)">Phone format valid (+91 98765 43210).</span></div></div>' +
-            '<div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap;align-items:flex-start">' + U.pill("warning", "Note", "info") + '<span style="font-size:11px;color:var(--ink-2)">Similar name exists: “Sunrise Diagnostics Pune”. Similarity 82% — not an exact match; no duplicate block.</span></div></div>' +
-            '<div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap;align-items:flex-start">' + U.pill("success", "Passed", "check") + '<span style="font-size:11px;color:var(--ink-2)">Evidence attached — 3 photos.</span></div></div>' +
+            '<div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap;align-items:flex-start">' + U.pill("success", "Passed", "check") + '<span style="font-size:12px;color:var(--ink-2)">Required fields complete — name, address, district, PIN and contact present.</span></div></div>' +
+            '<div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap;align-items:flex-start">' + U.pill("success", "Passed", "check") + '<span style="font-size:12px;color:var(--ink-2)">Phone format valid (+91 98765 43210).</span></div></div>' +
+            '<div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap;align-items:flex-start">' + U.pill("warning", "Note", "info") + '<span style="font-size:12px;color:var(--ink-2)">Similar name exists: “Sunrise Diagnostics Pune”. Similarity 82% — not an exact match; no duplicate block.</span></div></div>' +
+            '<div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap;align-items:flex-start">' + U.pill("success", "Passed", "check") + '<span style="font-size:12px;color:var(--ink-2)">Evidence attached — 3 photos.</span></div></div>' +
           "</div>")}
           ${U.panel("Submission", "", '<span class="inline-link">Open submission evidence (SUB-2027-018)</span> <span class="field-hint" style="display:inline;margin-left:8px">Shows the original capture in a read-only evidence view.</span>')}
         </div>
@@ -231,7 +231,7 @@
               </div>
             </div>
             <div class="card-list">
-              <div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap"><span class="check-box"></span><span style="font-size:11px">I reviewed the possible duplicate and confirm this is a different new centre.</span></div></div>
+              <div class="list-card" style="padding:7px 9px"><div class="row-actions" style="flex-wrap:nowrap"><span class="check-box"></span><span style="font-size:12px">I reviewed the possible duplicate and confirm this is a different new centre.</span></div></div>
             </div>`)}
           ${U.panel("Evidence", "2 photos", '<div class="file-grid"><div class="file-thumb"><div class="thumb-art">' + U.icon("inventory", 18) + '</div>storefront.jpg</div><div class="file-thumb"><div class="thumb-art">' + U.icon("directory", 18) + '</div>board.jpg</div></div>')}
         </div>

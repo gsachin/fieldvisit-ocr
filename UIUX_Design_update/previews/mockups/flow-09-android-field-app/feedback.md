@@ -37,6 +37,11 @@
 - New step 13 Error reasons: form error (missing replacement photo: what happened, why, what to do) and submit error (connection dropped during upload: draft saved, Try again / Keep working), plus no-inventory-approver, session expired and possible-duplicate cases.
 - UX decision (A24): every pending item shows stage, waiting time, holder (named approver + role when known, otherwise role queue), next step and who to contact; every error shows What happened → Why → What to do. Dev team decides data delivery and error-code mapping.
 
+## Extension steps added (2027-01-01) — Flow 09 now 20 steps
+
+- **Step 8 Returned proposal** — Proposal details with reviewer banner (Arjun Deshmukh · Reporting manager, note), requested changes, what to do, Edit & resubmit; Edit & resubmit form prefilled with Centre changes, Address changes, Reason and Resubmit for approval.
+- **Step 14 Scanner & photo** — full-screen Barcode scanner (BARCODE frame guidance, Looking for barcode, manual entry, not-recognised error fallback) and Complete visit ready state with replacement photo attached (mobile-34) and owner verification verified, enabling Complete visit.
+
 ## Verdict
 
 - [ ] Approved as shown

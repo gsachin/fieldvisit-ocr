@@ -27,7 +27,7 @@
       <span class="row-check"><input type="checkbox" aria-label="Select ${r.code}"${checked}></span>
       <span class="queue-kind">${r.code}</span>
       <span><span class="queue-title">${r.centre}</span><span class="queue-sub">${r.equip}</span></span>
-      <span><span style="font-size:11.2px">${r.service}</span></span>
+      <span><span style="font-size:12px">${r.service}</span></span>
       <span>${r.by}</span>
       <span class="queue-age">${r.age}</span>
       <span>${U.pill("warning", "Pending approval", "clock")}</span>

@@ -27,7 +27,7 @@
       padding: 5px 11px 5px 5px; font-size: 12px; color: var(--ink-2); font-weight: 600;
       box-shadow: var(--shadow-xs);
     }
-    .g-step b { width: 21px; height: 21px; border-radius: 50%; background: var(--teal-soft); color: var(--teal-deep); display: inline-grid; place-items: center; font-size: 11px; }
+    .g-step b { width: 21px; height: 21px; border-radius: 50%; background: var(--teal-soft); color: var(--teal-deep); display: inline-grid; place-items: center; font-size: 12px; }
     .flow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0 24px; }
     .flow-card {
       background: #fff; border: 1px solid var(--line); border-radius: 14px;
@@ -35,15 +35,15 @@
     }
     .flow-card-top { padding: 18px 20px 14px; border-bottom: 1px solid var(--line-soft); background: linear-gradient(180deg, #fbfdfc 0%, #f5f9f7 100%); }
     .flow-kicker { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-    .flow-num { font-size: 10.5px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); }
-    .flow-status { font-size: 10px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-line); }
+    .flow-num { font-size: 12px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); }
+    .flow-status { font-size: 12px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-line); }
     .flow-card h2 { margin: 0 0 6px; font-size: 19px; line-height: 1.24; font-weight: 750; color: #0a1f1a; }
     .flow-card p { margin: 0; font-size: 12.8px; color: var(--muted); line-height: 1.5; }
     .flow-card-body { padding: 14px 20px 16px; flex: 1; display: flex; flex-direction: column; }
     .flow-points { margin: 0 0 14px; padding-left: 17px; font-size: 12px; color: var(--ink-2); line-height: 1.55; }
     .flow-points li { margin-bottom: 3px; }
     .flow-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-    .flow-meta span { font-size: 10.8px; font-weight: 650; color: var(--muted); background: var(--surface-soft); border: 1px solid var(--line-soft); border-radius: 5px; padding: 2px 7px; }
+    .flow-meta span { font-size: 12px; font-weight: 650; color: var(--muted); background: var(--surface-soft); border: 1px solid var(--line-soft); border-radius: 5px; padding: 2px 7px; }
     .flow-card-actions { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .open-btn {
       display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px;
@@ -51,7 +51,7 @@
       font-size: 13px; font-weight: 700; box-shadow: var(--shadow-xs);
     }
     .open-btn:hover { background: var(--teal-deep); }
-    .open-note { font-size: 11px; color: var(--muted); }
+    .open-note { font-size: 12px; color: var(--muted); }
     .gallery-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-top: 6px; }
     .g-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 15px 17px; box-shadow: var(--shadow-xs); }
     .g-card h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 750; display: flex; align-items: center; gap: 6px; color: var(--ink); }
@@ -60,8 +60,8 @@
     .g-card ul { margin: 0; padding-left: 17px; }
     .g-card li { margin-bottom: 3px; }
     .planned { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-    .planned span { font-size: 11.2px; color: var(--muted); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; }
-    .gallery-foot { margin-top: 18px; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+    .planned span { font-size: 12px; color: var(--muted); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; }
+    .gallery-foot { margin-top: 18px; font-size: 12px; color: var(--muted); line-height: 1.55; }
     .gallery-foot strong { color: var(--ink); }
     @media (max-width: 820px) {
       .flow-grid, .gallery-grid { grid-template-columns: 1fr; }
@@ -88,8 +88,8 @@
     <section class="gallery-hero">
       <span class="eyebrow">Clickable UX mockups · v1.0 · 2027-01-01</span>
       <h1>Walk through the new design before anything is built</h1>
-      <p>These are clickable previews of the redesigned Operations Console and Android field app, made for Product Owner and stakeholder approval. Each of the nine flows follows one persona through real screens with <strong>dummy data</strong> and a plain-language guide beside every step. Nothing here is connected to the live app and nothing is saved.</p>
-      <p><strong>Feedback so far:</strong> reviewers asked for queue screens that allow approving or rejecting one or several items — individually or in bulk. That pattern (row checkboxes, bulk bar, row quick actions, confirmations, per-item results and safety exclusions) has been applied to every approval queue: Materials (01), Centre proposals (04), Service tickets (06) and Commercial approvals (07). A second reviewer note asked for two things across web and Android — after submitting, show clearly <strong>where the request is pending</strong> (stage, role or named approver, waiting time, next step, who to contact), and make <strong>errors explain why</strong> they happened and what to do. Both are now added to the mockups (see step 6 and step 13 of Flow 09; pending-status cards in Flows 02, 04, 05, 06, 07).</p>
+      <p>These are clickable previews of the redesigned Operations Console and Android field app, made for Product Owner and stakeholder approval. Each flow follows one persona (or cross-platform handoff) through real screens; three preview libraries cover the overview concept, system states/dark theme and the design-system component specimen with <strong>dummy data</strong> and a plain-language guide beside every step. Nothing here is connected to the live app and nothing is saved.</p>
+      <p><strong>Feedback so far:</strong> reviewers asked for queue screens that allow approving or rejecting one or several items — individually or in bulk. That pattern (row checkboxes, bulk bar, row quick actions, confirmations, per-item results and safety exclusions) has been applied to every approval queue: Materials (01), Centre proposals (04), Service tickets (06) and Commercial approvals (07). A second reviewer note asked for two things across web and Android — after submitting, show clearly <strong>where the request is pending</strong> (stage, role or named approver, waiting time, next step, who to contact), and make <strong>errors explain why</strong> they happened and what to do. Both are now added to the mockups (see step 6 and step 13 of Flow 09; pending-status cards in Flows 02, 04, 05, 06, 07). <strong>New P0 flows:</strong> Flow 10 Material master lifecycle, Flow 11 Equipment capture → model review → history, Flow 13 Android quotations &amp; purchase orders. <strong>P0/P1 and P1 additions:</strong> Flow 09 extension steps (20 steps), Flow 12 Transfers &amp; cycle counts, Flow 14 Android offline &amp; sync, Flow 15 Commercial lifecycle, Flow 16 Insight &amp; import results, Preview A operations overview concept and Preview B system states + dark theme. <strong>P2 additions:</strong> Flow 17 User &amp; catalogue administration forms (users, teams, service types, services, catalogue models with exact validation messages and role gates) and Preview C Design system &amp; component specimen (tokens, dark map, components, accessibility).</p>
       <div class="gallery-steps">
         <span class="g-step"><b>1</b> Pick a flow below</span>
         <span class="g-step"><b>2</b> Press <strong>Next →</strong> or a step chip</span>
@@ -309,9 +309,223 @@
         </div>
       </article>
 
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 10 · Material master lifecycle</span><span class="flow-status">Ready for review</span></div>
+          <h2>One trusted record for every part — identity, stock, price and history</h2>
+          <p>Follow Priya Nair (Inventory user) from the Materials list into material detail, history, edit form, validation and saved price-impact confirmation.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Material detail: stock summary (on hand / available / held / proposed), stock by location, pricing &amp; tax, stock rules and image</li>
+            <li>History tab as a read-only audit timeline, separate from stock movements</li>
+            <li>Sectioned edit form with locked unit rule, chargeable sale-price rule and role-aware cost visibility</li>
+            <li>Inline validation error (what happened, why, how to fix) and saved summary with quotation price impact</li>
+          </ul>
+          <div class="flow-meta">
+            <span>8 steps</span><span>Persona: Inventory user</span><span>Routes: /inventory/materials, /[id], /[id]/edit</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-10-material-master/index.html">Open Flow 10 — Material master →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 11 · Equipment capture, model review &amp; history</span><span class="flow-status">Ready for review</span></div>
+          <h2>From a nameplate photo to trusted equipment history</h2>
+          <p>Cross-platform flow: Rohan Mehta (Field engineer) adds equipment on Android with nameplate capture and review, then Meera Iyer (Master data admin) reviews the model on web and verifies equipment history.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Android service centre detail → nameplate capture → equipment review → Model pending review status</li>
+            <li>Web model review queue and evidence side by side with three real decisions: Link to catalogue model, Approve printed text, Reject printed text (reason required)</li>
+            <li>Equipment history with facts, linked service tickets and role-safe ticket references</li>
+            <li>Catalogue models create/edit path when no catalogue model matches</li>
+          </ul>
+          <div class="flow-meta">
+            <span>11 steps</span><span>Personas: Field engineer → Master data admin</span><span>Android + web · /equipment/review, /equipment/[id], /admin/models</span><span>Phone + desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-11-equipment-lifecycle/index.html">Open Flow 11 — Equipment lifecycle →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 12 · Stock transfers &amp; cycle count setup</span><span class="flow-status">Ready for review</span></div>
+          <h2>Move stock safely and start a count with the right scope</h2>
+          <p>Follow Priya Nair (Inventory user) through transfer detail, receive confirmation, cancel with required reason, and setting up a new blind cycle count.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Transfer detail: facts, status timeline, lines, history, Receive transfer and Cancel transfer panels</li>
+            <li>Receive confirmation restating destination/lines/stock outcome; mismatch/damage cancel rule</li>
+            <li>Cancel confirmation explains in-transit stock and serials return to source; required reason in history</li>
+            <li>New cycle count setup: active location, scope (all/category/materials), blind count rule, expected stock snapshot and recount lock</li>
+          </ul>
+          <div class="flow-meta"><span>8 steps</span><span>Persona: Inventory user</span><span>Routes: /inventory/transfers/[id], /inventory/cycle-counts/new</span><span>Desktop</span></div>
+          <div class="flow-card-actions"><a class="open-btn" href="flow-12-transfers-cycle-counts/index.html">Open Flow 12 — Transfers &amp; counts →</a><span class="open-note">Opens offline · use Print / Save PDF</span></div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 13 · Android quotations &amp; purchase orders</span><span class="flow-status">Ready for review</span></div>
+          <h2>Prepare the quotation on site — the office prices, issues and approves the PO</h2>
+          <p>Follow Rohan Mehta (Field engineer) from draft lines (quantity only) to office handoff, issued/customer response states, required reject reason, and customer PO capture with mismatch shown.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Quotations list, new draft from Materials/Services master pickers with quantity only, validation error and office handoff status</li>
+            <li>Issued quotation: server totals, lines, record customer acceptance, reject with required reason (inline error), amend</li>
+            <li>Accepted state and next-step pending card leading to Capture customer PO</li>
+            <li>PO form (number, date, editable lines) and saved status: mismatch −₹2,700, waiting with Accounts user approval, parts release after approval</li>
+          </ul>
+          <div class="flow-meta">
+            <span>12 steps</span><span>Persona: Field engineer</span><span>Android routes: ticket quotations, new/edit quotation, PO new/detail</span><span>Phone 360dp</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-13-android-quotations/index.html">Open Flow 13 — Android quotations &amp; PO →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 14 · Android offline, sync &amp; recovery</span><span class="flow-status">Ready for review</span></div>
+          <h2>Work without signal — always know what is saved, waiting or failed</h2>
+          <p>Follow Rohan Mehta (Field engineer) through offline home, local draft, Pending sync queue, Syncing, Sync complete, sync failures and editing a pending visit.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Offline banner + Pending sync card; queued drafts never shown as submitted</li>
+            <li>Syncing progress with photo steps; Sync complete → Synced → A24 pending approval status</li>
+            <li>Failure states: connection lost (Retry sync / Keep working), session expired, conflict, validation — draft always kept</li>
+            <li>Edit pending visit: “Saving replaces the record and queues it for sync.”</li>
+          </ul>
+          <div class="flow-meta"><span>8 steps</span><span>Persona: Field engineer</span><span>Android · offline/Room/SyncWorker states</span><span>Phone 360dp</span></div>
+          <div class="flow-card-actions"><a class="open-btn" href="flow-14-android-offline-sync/index.html">Open Flow 14 — Offline &amp; sync →</a><span class="open-note">Opens offline · use Print / Save PDF</span></div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 15 · Commercial lifecycle &amp; exceptions</span><span class="flow-status">Ready for review</span></div>
+          <h2>From pending quotation to accepted, amended, released and handed to finance</h2>
+          <p>Follow Kavita Rao (Accounts user) and Neha Kulkarni (System admin) through pending chain, issued/sent, accepted/rejected, amend version, PO approved, release/reverse and outbox monitor.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Pending quotation detail with A24 chain card and pending/next steps</li>
+            <li>Signed link sent, customer acceptance, rejection reason recorded, amend new version confirmation</li>
+            <li>PO approved with mismatch exception; parts release and reverse release (compensating record, required reason)</li>
+            <li>Finance export + System-admin-only commercial outbox monitor</li>
+          </ul>
+          <div class="flow-meta"><span>10 steps</span><span>Personas: Accounts user · System admin</span><span>Routes: /commercial/quotations/[id], /commercial/finance-export</span><span>Desktop</span></div>
+          <div class="flow-card-actions"><a class="open-btn" href="flow-15-commercial-lifecycle/index.html">Open Flow 15 — Commercial lifecycle →</a><span class="open-note">Opens offline · use Print / Save PDF</span></div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 16 · Reports, audit, notifications &amp; import results</span><span class="flow-status">Ready for review</span></div>
+          <h2>Trust the numbers, follow the trail, deliver the notices and finish the import</h2>
+          <p>Follow Arjun Deshmukh, Neha Kulkarni and Meera Iyer through Visits/Materials reports, export limits/failures, audit trail, notifications delivery retry, and bulk import confirm → result.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Reports Visits + Materials tabs with filters and CSV/JSON export; caps and export failure reason</li>
+            <li>Audit trail read-only role-masked events, filters and entity View</li>
+            <li>Notifications unread icon + label, Mark read/Dismiss, System-admin Delivery monitor with Retry delivery</li>
+            <li>Bulk import clean dry run → enabled Confirm import → result counts and row-failure guidance</li>
+          </ul>
+          <div class="flow-meta"><span>9 steps</span><span>Personas: Reporting manager · System admin · Master data admin</span><span>Routes: /reports, /audit, /notifications, /admin/import</span><span>Desktop</span></div>
+          <div class="flow-card-actions"><a class="open-btn" href="flow-16-insight-data-operations/index.html">Open Flow 16 — Insight &amp; import →</a><span class="open-note">Opens offline · use Print / Save PDF</span></div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 17 · User &amp; catalogue administration forms</span><span class="flow-status">Ready for review</span></div>
+          <h2>Create and edit accounts, teams, service types, services and models — with real messages and role gates</h2>
+          <p>Follow Neha Kulkarni (System admin) through the user and team forms, and Meera Iyer (Master data admin) through service types, services and catalogue models — with exact validation messages and who can change what.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Users: new staff account form, approval coverage panel, edit card with status/team/roles, duplicate and coverage-blocked errors</li>
+            <li>Teams: name + manager from active users only; created/updated messages; members assigned on the user account</li>
+            <li>Service types: label, normalised code preview, checklist editor and manager-approval toggle; edit locks the code</li>
+            <li>Services: SAC/HSN, standard charge and GST validation; Catalogue models: permanent code and inactive/published rule</li>
+            <li>Role access matrix: System admin for Users/Teams; Master data admin or System admin for Service types, Services, Models</li>
+          </ul>
+          <div class="flow-meta"><span>11 steps</span><span>Personas: System admin · Master data admin</span><span>Routes: /admin/users, /admin/teams, /admin/service-types, /admin/services, /admin/models</span><span>Desktop</span></div>
+          <div class="flow-card-actions"><a class="open-btn" href="flow-17-user-catalogue-admin/index.html">Open Flow 17 — Admin forms →</a><span class="open-note">Opens offline · use Print / Save PDF</span></div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Preview A · Operations overview — CONCEPT</span><span class="flow-status" style="background:#e7eefc;color:#1d4ed8;border-color:#bfd3f7">Concept — no app route</span></div>
+          <h2>One attention view using only existing data</h2>
+          <p>Concept from the original UX brief: centre/ticket/commercial approvals, inventory attention and notifications in one overview — explicitly no route or menu added to the app.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Pending approvals, inventory attention, unread notifications from existing data</li>
+            <li>Role-safe cards linking to existing pages only</li>
+            <li>Labelled CONCEPT — no new route, menu or API; future product decision only</li>
+          </ul>
+          <div class="flow-meta"><span>3 steps</span><span>Reviewer: System admin</span><span>CONCEPT · no app route</span><span>Desktop</span></div>
+          <div class="flow-card-actions"><a class="open-btn" href="preview-a-operations-overview/index.html">Open Preview A — Overview concept →</a><span class="open-note">Opens offline · use Print / Save PDF</span></div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Preview B · System states, feedback &amp; dark theme</span><span class="flow-status">Ready for review</span></div>
+          <h2>One consistent language for waiting, empty, loading, errors and dark mode</h2>
+          <p>Pattern library for web and Android: A24 pending variants, error anatomy, page states, offline queued vs synced, accessibility rules and Android dark-theme companion.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Web pending default/warn/no-approver, form + action errors, loading/empty/session/permission/refresh states</li>
+            <li>Android pending/blocked cards, field errors, loading/sync errors and queued vs synced</li>
+            <li>Android dark theme companion (Login, ticket pending card, material gate, error)</li>
+            <li>Must-follow usage rules tied to A24 developer instruction</li>
+          </ul>
+          <div class="flow-meta"><span>6 steps</span><span>Web + Android pattern library</span><span>Light + dark theme</span><span>Reference</span></div>
+          <div class="flow-card-actions"><a class="open-btn" href="preview-b-system-states/index.html">Open Preview B — System states →</a><span class="open-note">Opens offline · use Print / Save PDF</span></div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Preview C · Design system &amp; component specimen</span><span class="flow-status">Ready for review</span></div>
+          <h2>The tokens, components and rules behind every approved flow</h2>
+          <p>Developer hand-off specimen: colour tokens and Android dark map, type and spacing, every status pill, controls and validation, feedback and pending blocks, tables and overlays, web shell, Android kit and accessibility do/don't.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Colour tokens with hex values, semantic tones and the Android light → dark theme map; type scale, spacing, radii, elevation and layout patterns</li>
+            <li>All 34 status pills (icon + text), tags, stepper, nav badges, the unread marker and pill rules</li>
+            <li>Buttons, inputs, selection controls and validation anatomy; banners, callouts, three pending-box variants and the optional toast specimen</li>
+            <li>Panels, compact tables, stat and list cards, timeline, confirm dialog, web shell anatomy and the Android .m-* kit</li>
+            <li>Accessibility rules, six do/don’t pairs, hand-off notes and sign-off; reference only — no new components or dependencies</li>
+          </ul>
+          <div class="flow-meta"><span>10 frames</span><span>Web + Android specimen</span><span>Light + dark token map</span><span>Reference</span></div>
+          <div class="flow-card-actions"><a class="open-btn" href="preview-c-design-system/index.html">Open Preview C — Design system →</a><span class="open-note">Opens offline · use Print / Save PDF</span></div>
+        </div>
+      </article>
+
       <div class="g-card" style="grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap">
-        <div><h3 style="margin-bottom:2px">All nine flows are ready for stakeholder feedback</h3><p style="margin:0">112 steps in total. Each flow has its own <code>feedback.md</code> under its folder to record approve / change decisions.</p></div>
-        <div class="planned" style="margin:0"><span>01 Materials · 15</span><span>02 Inventory · 16</span><span>03 Sign in &amp; shell · 10</span><span>04 Centre approval · 12</span><span>05 Centre directory · 7</span><span>06 Service tickets · 11</span><span>07 Commercial · 11</span><span>08 Admin &amp; insight · 12</span><span>09 Android · 18</span></div>
+        <div><h3 style="margin-bottom:2px">All 17 flows + 3 preview libraries are ready for stakeholder feedback</h3><p style="margin:0">190 flow steps + 19 preview frames. Each has its own <code>feedback.md</code> under its folder to record approve / change decisions.</p></div>
+        <div class="planned" style="margin:0"><span>01 Materials · 15</span><span>02 Inventory · 16</span><span>03 Sign in &amp; shell · 10</span><span>04 Centre approval · 12</span><span>05 Centre directory · 7</span><span>06 Service tickets · 11</span><span>07 Commercial · 11</span><span>08 Admin &amp; insight · 12</span><span>09 Android · 20</span><span>10 Material master · 8</span><span>11 Equipment lifecycle · 11</span><span>12 Transfers &amp; counts · 8</span><span>13 Android quotations &amp; PO · 12</span><span>14 Offline &amp; sync · 8</span><span>15 Commercial lifecycle · 10</span><span>16 Insight &amp; import · 9</span><span>17 Admin forms · 11</span><span>Preview A · 3</span><span>Preview B · 6</span><span>Preview C · 10</span></div>
       </div>
     </section>
 
@@ -337,11 +551,11 @@
         <div class="planned">
           <span>A16 · Android bottom navigation</span><span>A20–A23 · single + bulk queue decisions</span><span>A1–A3 · list search / sort gaps</span><span>A17 · Android sorting (deferred)</span><span>A19 · Android dependencies</span>
         </div>
-        <p style="margin:8px 0 0; font-size:11.5px; color:var(--muted)">Each flow’s final step lists the points to approve and the open decisions that affect it.</p>
+        <p style="margin:8px 0 0; font-size:12px; color:var(--muted)">Each flow’s final step lists the points to approve and the open decisions that affect it.</p>
       </div>
     </section>
 
-    <p class="gallery-foot"><strong>Next step:</strong> walk stakeholders through the nine flows (or the ones relevant to them), record their feedback in each flow’s <code>feedback.md</code>, and approve flow by flow. Implementation starts only after the relevant mockup is approved; nothing in the live dashboard, backend or Android app has been changed.</p>
+    <p class="gallery-foot"><strong>Next step:</strong> walk stakeholders through the flows and previews (or the ones relevant to them), record their feedback in each flow’s <code>feedback.md</code>, and approve flow by flow. Implementation starts only after the relevant mockup is approved; nothing in the live dashboard, backend or Android app has been changed.</p>
   </main>
 </body>
 </html>

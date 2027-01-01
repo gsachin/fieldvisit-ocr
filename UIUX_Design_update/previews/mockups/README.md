@@ -13,7 +13,7 @@ All names, centres, tickets, materials and numbers are **SAMPLE DATA**.
 - **Share remotely:** zip the whole `mockups/` folder (keep `_shared/` with the flow
   folders), or use **Print / Save PDF** inside each flow.
 
-## Flows available (9 flows · 112 steps)
+## Flows available (17 flows · 190 steps + 3 preview libraries · 19 frames)
 
 | Flow | File | Steps | Main persona |
 |---|---|---|---|
@@ -25,7 +25,18 @@ All names, centres, tickets, materials and numbers are **SAMPLE DATA**.
 | Flow 06 — Service tickets: queue, detail & completion | `flow-06-service-tickets/index.html` | 11 | Arjun Deshmukh — Reporting manager |
 | Flow 07 — Commercial: approvals, register, quotations & PO | `flow-07-commercial/index.html` | 11 | Kavita Rao — Accounts user (release step: Neha Kulkarni — System admin) |
 | Flow 08 — Master data, admin & insight | `flow-08-master-data-admin-insight/index.html` | 12 | Meera Iyer — Master data admin |
-| Flow 09 — Android field app | `flow-09-android-field-app/index.html` | 18 | Rohan Mehta — Field engineer |
+| Flow 09 — Android field app | `flow-09-android-field-app/index.html` | 20 | Rohan Mehta — Field engineer |
+| Flow 10 — Material master lifecycle | `flow-10-material-master/index.html` | 8 | Priya Nair — Inventory user |
+| Flow 11 — Equipment capture, model review & history | `flow-11-equipment-lifecycle/index.html` | 11 | Rohan Mehta (Android) → Meera Iyer (web) |
+| Flow 12 — Stock transfers & cycle count setup | `flow-12-transfers-cycle-counts/index.html` | 8 | Priya Nair — Inventory user |
+| Flow 13 — Android quotations & purchase orders | `flow-13-android-quotations/index.html` | 12 | Rohan Mehta — Field engineer |
+| Flow 14 — Android offline, sync & recovery | `flow-14-android-offline-sync/index.html` | 8 | Rohan Mehta — Field engineer |
+| Flow 15 — Commercial lifecycle & exceptions | `flow-15-commercial-lifecycle/index.html` | 10 | Kavita Rao — Accounts user (outbox: Neha — System admin) |
+| Flow 16 — Reports, audit, notifications & import results | `flow-16-insight-data-operations/index.html` | 9 | Arjun Deshmukh (Reporting manager), Neha Kulkarni (System admin), Meera Iyer (Master data admin) |
+| Flow 17 — User & catalogue administration forms | `flow-17-user-catalogue-admin/index.html` | 11 | Neha Kulkarni (System admin), Meera Iyer (Master data admin) |
+| Preview A — Operations overview concept | `preview-a-operations-overview/index.html` | 3 | Neha Kulkarni — System admin · CONCEPT no app route |
+| Preview B — System states, feedback & dark theme | `preview-b-system-states/index.html` | 6 | Pattern library (web + Android + dark theme) |
+| Preview C — Design system & component specimen | `preview-c-design-system/index.html` | 10 | Component specimen (tokens, controls, states, web shell, Android kit, accessibility) |
 
 Each flow has a `feedback.md` for recording approval or changes.
 
@@ -39,6 +50,27 @@ approval queue:
 - **Flow 04 Centre approval** — bulk Approve / Return / Reject, row actions, shared required note for bulk return/reject, duplicate proposals (CR-1003) excluded from bulk approve and opened for side-by-side comparison.
 - **Flow 06 Service tickets** — bulk Approve / Return / Reject, row actions, shared return/reject note, Returned/Rejected tabs.
 - **Flow 07 Commercial approvals** — bulk Approve / Reject on inbox cards, row actions, PO value-mismatch steps excluded from bulk approve and opened for the required exception reason.
+
+**P0 coverage flows added (from `Mockup_Coverage_and_Remaining_Flows_v1.0.md`):**
+
+- **Flow 10 Material master lifecycle** — Materials list → material detail (stock summary, stock by location, pricing & tax, rules, image) → history tab → edit form → validation error → saved outcome with quotation price impact.
+- **Flow 11 Equipment capture → model review → history** — Android service centre detail, nameplate capture, equipment review, Model pending review status; web model review queue, three real review decisions, outcome, equipment history and catalogue model create/edit.
+- **Flow 13 Android quotations & purchase orders** — ticket quotation list, new draft (quantity-only lines, office note/files), validation error, draft-saved office handoff, issued quotation actions, reject reason error, accepted state, capture customer PO, PO saved mismatch and waiting-with-Accounts status.
+
+**P0/P1 &amp; P1 additions created:**
+
+- **Flow 09 extended to 20 steps** — returned proposal detail + Edit &amp; resubmit form; barcode scanner + Complete visit with replacement photo attached/owner verified.
+- **Flow 12 Stock transfers & cycle count setup** — transfer detail, receive confirmation/outcome, cancel with required reason/return to source, new cycle count setup.
+- **Flow 14 Android offline, sync & recovery** — offline home, local draft, Pending sync queue, Syncing, Sync complete, sync failure states, edit pending visit.
+- **Flow 15 Commercial lifecycle & exceptions** — pending quotation detail, issued/sent, accepted/rejected, amend version, PO approved/release, reverse release, finance export + commercial outbox monitor.
+- **Flow 16 Reports, audit, notifications & import results** — Visits/Materials reports, export limits/failure, audit trail, notifications delivery monitor retry, import confirm + result.
+- **Preview A Operations overview concept** — CONCEPT only, existing data, no route/menu/API added.
+- **Preview B System states, feedback & dark theme** — web/Android pending & error patterns, page states, queued vs synced, dark theme companion and A24 usage rules.
+
+**P2 additions created (coverage backlog now complete except optional polish):**
+
+- **Flow 17 User & catalogue administration forms** — Users (new staff account form, Approval coverage, edit card, duplicate/coverage/own-account errors), Teams (create/edit, active-user manager list, members assigned on Users), Service types (normalised code preview, checklist editor, manager-approval toggle, edit locks code), Services (SAC/HSN, standard charge, GST validation), Catalogue models (permanent code, inactive/published rule), role access matrix and exact server messages.
+- **Preview C Design system & component specimen** — colour tokens and Android light → dark map, type scale/spacing/radii/elevation/layout patterns, all 34 status pills, buttons/inputs/validation, banners/callouts/pending blocks/toast specimen, panels/tables/cards/timeline/dialog, web shell anatomy, Android `.m-*` kit, accessibility do/don't and sign-off.
 
 **Second reviewer note — where is it pending & why did it fail:** after submitting anything for approval, the user should see where it went (stage, role or named approver, waiting time, next step, who to contact if urgent); errors should say what happened, why, and what to do next. Applied in:
 
@@ -72,7 +104,7 @@ register — not implemented until approved.
 
 ```text
 previews/mockups/
-  index.html                      Gallery / landing page (all 9 flows)
+  index.html                      Gallery / landing page (17 flows + 3 previews)
   _shared/
     mockup.css                    Player chrome + web app + Android phone design tokens/components + print
     mockup.js                     Flow player (steps, rail, explain panel, print-all, keys)
@@ -86,13 +118,26 @@ previews/mockups/
   flow-07-commercial/             index.html · flow.js · feedback.md
   flow-08-master-data-admin-insight/ index.html · flow.js · feedback.md
   flow-09-android-field-app/      index.html · flow.js · feedback.md
+  flow-10-material-master/        index.html · flow.js · feedback.md
+  flow-11-equipment-lifecycle/    index.html · flow.js · feedback.md
+  flow-12-transfers-cycle-counts/ index.html · flow.js · feedback.md
+  flow-13-android-quotations/     index.html · flow.js · feedback.md
+  flow-14-android-offline-sync/   index.html · flow.js · feedback.md
+  flow-15-commercial-lifecycle/   index.html · flow.js · feedback.md
+  flow-16-insight-data-operations/ index.html · flow.js · feedback.md
+  preview-a-operations-overview/  index.html · flow.js · feedback.md   (CONCEPT — no app route)
+  preview-b-system-states/        index.html · flow.js · feedback.md   (pattern library + dark theme)
+  flow-17-user-catalogue-admin/   index.html · flow.js · feedback.md
+  preview-c-design-system/        index.html · flow.js · feedback.md   (component specimen)
 ```
+
+> Flow numbering follows `Mockup_Coverage_and_Remaining_Flows_v1.0.md`: P0 flows (10, 11, 13), P0/P1 additions (Flow 09 extensions to 20 steps, Preview B), P1 flows (12, 14, 15, 16, Preview A) and P2 items (Flow 17 admin forms, Preview C design-system specimen) are created. Every flow in the coverage backlog is now built; only optional polish remains.
 
 ## Adding the next flow (low-token pattern)
 
-1. Create `flow-10-<name>/index.html` as a copy of an existing flow's `index.html`
+1. Create `flow-17-<name>/index.html` as a copy of an existing flow's `index.html`
    (change the title only).
-2. Create `flow-10-<name>/flow.js` setting `window.ANITA_FLOW = { title, persona,
+2. Create `flow-17-<name>/flow.js` setting `window.ANITA_FLOW = { title, persona,
    steps: [ { shortTitle, title, route, chapter, persona, screen, see, do, next, why,
    changed?, ask?, tech?, scrollTo? } ] }`.
    - Build web screens with `MockUI.webApp({ role, persona, active, crumb, body })`,

@@ -239,7 +239,7 @@
   function init() {
     flow = window.ANITA_FLOW;
     if (!flow) {
-      el("mock-root").innerHTML = '<p style="padding:24px;font-family:sans-serif">Flow data not loaded. Check flow.js.</p>';
+      el("mock-root").innerHTML = '<p style="padding:24px;font-family:Arial,sans-serif">Flow data not loaded. Check flow.js.</p>';
       return;
     }
     if (window.MockUI && MockUI.icon) { /* loaded */ }

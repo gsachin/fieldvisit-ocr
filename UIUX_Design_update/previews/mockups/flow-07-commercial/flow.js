@@ -41,7 +41,7 @@
           </div>
           <div class="row-actions" style="margin-top:6px">
             <span class="tag">${it.note}</span>
-            ${it.clean ? `<span class="inline-link" style="font-size:10.5px">Open ${it.ref.startsWith("Q-") ? "quotation" : "quotation & PO"}</span>` : '<span class="tag tag-amber">Mismatch — open individually to record exception reason</span>'}
+            ${it.clean ? `<span class="inline-link" style="font-size:12px">Open ${it.ref.startsWith("Q-") ? "quotation" : "quotation & PO"}</span>` : '<span class="tag tag-amber">Mismatch — open individually to record exception reason</span>'}
           </div>
         </div>
       </div>`;

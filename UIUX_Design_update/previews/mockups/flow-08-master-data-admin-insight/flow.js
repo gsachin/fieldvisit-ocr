@@ -86,10 +86,8 @@
       <div class="field"><label>Checklist items</label><textarea rows="2" placeholder="One item per line">Safety check
 Image quality test
 Cleaning &amp; calibration</textarea><span class="field-hint">Shown to the field engineer during the visit.</span></div>
-      <div class="field-row">
-        <div class="field"><label>Status</label><select><option>Active</option><option>Non-Active</option></select></div>
-        <div class="field"><label>Approval</label><select><option>Requires manager approval</option><option>No approval needed</option></select></div>
-      </div>
+      <div class="field"><label>Status</label><select><option>Active</option><option>Non-Active</option></select></div>
+      <div class="field"><label>Approval</label><select><option>Requires manager approval</option><option>No approval needed</option></select></div>
       <div class="decision-actions">${U.btn("Save service type", "btn-primary", "check")}${U.btn("Cancel")}</div>
       <span class="field-hint">Inline errors appear under each field and focus the first invalid field.</span>
     `);
@@ -160,14 +158,14 @@ Cleaning &amp; calibration</textarea><span class="field-hint">Shown to the field
         <td><span class="cell-main">${r[0]}</span><span class="cell-sub">${r[1]}</span></td>
         <td class="nowrap">${r[2]}</td><td class="num">${r[3]}</td>
         <td>${U.pill("warning", "Pending review", "clock")}</td>
-        <td><span class="row-actions"><span class="row-action">Link to model</span><span class="row-action">Create new</span><span class="row-action row-action-danger">Reject</span></span></td>
+        <td><span class="row-actions"><span class="row-action">Review</span></span></td>
       </tr>`;
     }).join("");
     var body = `
       ${U.pageHead("Catalogue models &amp; model review", "Catalogue models are the approved equipment reference list; the review queue holds field-captured models waiting to be linked or created.", "")}
       ${U.panel("Model review queue", "3 pending · individual review", `<div class="table-wrap" style="margin:-12px -13px 0"><table class="table table-compact">
         <thead><tr><th>Captured model / centre</th><th style="width:84px">Age</th><th class="num" style="width:56px">Uses</th><th style="width:118px">Status</th><th style="width:178px">Actions</th></tr></thead>
-        <tbody>${queue}</tbody></table></div><div class="callout" style="margin-top:10px"><strong>How review works</strong><p>Each captured model can be linked to an existing catalogue model, created as a new model (after checking), or rejected. This queue stays individual because choosing the wrong model splits equipment history.</p></div>`)}
+        <tbody>${queue}</tbody></table></div><div class="callout" style="margin-top:10px"><strong>How review works</strong><p>Each captured model is reviewed individually on its nameplate evidence: <strong>link to a catalogue model</strong> (replace printed text), <strong>approve the printed text</strong> (keep free text, no link), or <strong>reject the printed text</strong> with a reason. New catalogue models are created/edited under Catalogue models. This queue stays individual because choosing the wrong model splits equipment history.</p></div>`)}
       ${U.panel("Catalogue models", "3 shown · 28 total", `<div class="table-wrap" style="margin:-12px -13px 0"><table class="table table-compact">
         <thead><tr><th>Model</th><th>Manufacturer</th><th>Category</th><th>Status</th></tr></thead>
         <tbody>
@@ -359,7 +357,7 @@ Cleaning &amp; calibration</textarea><span class="field-hint">Shown to the field
     var body = `
       ${U.pageHead("Notifications", "Your approval alerts, acknowledgements and delivery updates.", "")}
       <div class="tab-row"><span class="tab">All <span class="count">3</span></span><span class="tab active">Unread <span class="count">1</span></span><span class="tab">Delivery monitor</span></div>
-      <div class="panel-head" style="border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:11px;background:#fff"><span class="panel-title">Inbox</span><span class="inline-link" style="font-size:11px">Mark all read</span></div>
+      <div class="panel-head" style="border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:11px;background:#fff"><span class="panel-title">Inbox</span><span class="inline-link" style="font-size:12px">Mark all read</span></div>
       <div class="banner banner-info">${U.icon("info", 14)}<span>Open a notification to jump to the related record. Unread items are highlighted with an icon + label, never colour alone. The Delivery monitor tab is visible to System admin only.</span></div>
       <div class="card-list">${items}</div>`;
     return appPage({ role: "reporting_manager", persona: "arjun", active: "notifications", crumb: crumb("Insight / Notifications"), body: body });
@@ -368,7 +366,7 @@ Cleaning &amp; calibration</textarea><span class="field-hint">Shown to the field
   function approvalSheet() {
     var checks = [
       "<strong>Catalogue clarity:</strong> Service types (visit purposes, approval, checklist) and Services (billable SAC/HSN, standard charge, GST) are clearly separated with fixed, non-overlapping columns.",
-      "<strong>Models &amp; review:</strong> catalogue models list plus individual model review queue (link / create / reject) because wrong matches split equipment history.",
+      "<strong>Models &amp; review:</strong> catalogue models list plus individual model review queue (Review → link to catalogue model / approve printed text / reject printed text with reason) because wrong matches split equipment history.",
       "<strong>Bulk import:</strong> upload → dry run → confirm → result; 3 error rows block import with row-level fixes before anything is created.",
       "<strong>Administration:</strong> Users with canonical role names; Teams with constrained create form and clear manager/members; Configuration is read-only with no secrets shown.",
       "<strong>Insight:</strong> Reports with existing filters and CSV/JSON export; Audit read-only role-masked; Notifications inbox with unread icon + label and System-admin-only delivery monitor.",
@@ -452,16 +450,16 @@ Cleaning &amp; calibration</textarea><span class="field-hint">Shown to the field
         id: "models", shortTitle: "Models &amp; review", title: "Catalogue models & model review queue", route: "/equipment/review", chapter: "Master data", persona: "meera",
         screen: modelsScreen(),
         see: [
-          "Model review queue: field-captured model name, centre, age, number of uses, Pending review status and actions Link to model / Create new / Reject.",
+          "Model review queue: field-captured model name, centre, age, number of uses, Pending review status and a Review action opening the individual decision screen (see Flow 11).",
           "A note explains review stays individual because choosing the wrong model splits equipment history.",
           "Catalogue models list: model name, model code, manufacturer, category and Active status."
         ],
-        do: "For each captured model, link it to the correct existing catalogue model, create a new model after checking, or reject it.",
+        do: "Open Review for each captured model and choose link to catalogue model, approve printed text, or reject printed text with a reason (details in Flow 11).",
         next: "Step 5 shows Bulk import with dry-run validation.",
         why: "Accurate model linking keeps equipment history and service reports attached to the right device.",
-        changed: "Side-by-side catalogue and review queue; clear action labels and supporting context (uses, centre, age). Existing individual review workflow preserved.",
+        changed: "Side-by-side catalogue and review queue; clear Review action and supporting context (uses, centre, age); review outcomes aligned with live ModelReviewForm (Flow 11). Existing individual review workflow preserved.",
         ask: "Should model review stay individual (current mockup) or also support bulk linking where names match exactly?",
-        tech: "equipment/review + admin/models pages; MODEL_REVIEW_ROLES/MASTER_DATA_ROLES gates preserved. No API change."
+        tech: "equipment/review + admin/models pages; ModelReviewForm decisions link / approve_text / reject; MODEL_REVIEW_ROLES/MASTER_DATA_ROLES gates preserved. No API change."
       },
       {
         id: "import", shortTitle: "Bulk import", title: "Bulk import — dry run catches errors before anything is created", route: "/admin/import", chapter: "Master data", persona: "meera",
