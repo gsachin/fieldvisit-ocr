@@ -438,6 +438,14 @@
     },
     {
       "method": "GET",
+      "path": "/v1/exports/teams",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active authenticated user; exports all teams flattened to one row per reportee with team/manager/role/status columns (teams without reportees keep one blank-reportee row); same filters/sort as /v1/reports/teams; private, no-store, nosniff, X-Export-Row-Count/Row-Cap/Truncated and X-Export-Scope=all headers; audited."
+    },
+    {
+      "method": "GET",
       "path": "/v1/exports/visits",
       "audience": "user",
       "auth": "require_actor",
@@ -1301,6 +1309,14 @@
         "inventory_user"
       ],
       "scope": "Dashboard report-view roles only; engineer options are scoped (admin/inventory all, reporting_manager self+team, others self); option lists capped at 500 each."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/reports/teams",
+      "audience": "user",
+      "auth": "require_actor",
+      "roles": [],
+      "scope": "Any active authenticated user sees all teams with structured manager/role/reportee data, summary and warnings; filters q/manager_role/reportee_role/reportee_status/managed/has_reportees/warning and sort/order; response scope=all; audited."
     },
     {
       "method": "GET",

@@ -3120,6 +3120,254 @@ a.stock-summary-card:hover,
   margin-top: 12px;
 }
 
+/* ---------- Teams report: accordion, role badges, warning chips ---------- */
+
+.team-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.team-report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.team-report-toolbar .decision-actions .btn {
+  min-height: 44px;
+}
+
+.team-report-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-report-sort label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.team-report-sort select {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.team-accordion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.team-accordion-item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.team-accordion-heading {
+  margin: 0;
+  font-size: inherit;
+}
+
+.team-accordion-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.team-accordion-toggle:hover {
+  background: var(--surface-soft);
+}
+
+.team-accordion-toggle:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+.team-accordion-chevron {
+  flex: 0 0 auto;
+  min-width: 1em;
+  color: var(--teal);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.team-accordion-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.team-accordion-title strong {
+  font-size: 14px;
+}
+
+.team-accordion-manager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.team-accordion-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.team-warning-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.team-warning-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--amber-line);
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.team-accordion-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px 14px 38px;
+  border-top: 1px solid var(--line);
+}
+
+.team-accordion-panel h3 {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.team-accordion-panel .field-hint {
+  margin: 12px 0 0;
+}
+
+.team-manager-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+
+.team-manager-block h3 {
+  margin: 0;
+}
+
+.team-manager-block p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.team-role-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--teal-deep);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.team-reportee-wrap {
+  max-width: 100%;
+}
+
+.team-reportee-table {
+  min-width: 720px;
+}
+
+@media (max-width: 760px) {
+  .team-report-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .team-report-sort {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .team-report-sort select {
+    width: 100%;
+  }
+
+  .team-accordion-toggle {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .team-accordion-count {
+    white-space: normal;
+    text-align: right;
+  }
+
+  .team-accordion-panel {
+    padding: 0 12px 12px;
+  }
+
+  .team-reportee-table {
+    min-width: 0;
+  }
+}
+
 @media (max-width: 1080px) {
   .report-filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

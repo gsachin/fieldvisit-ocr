@@ -426,6 +426,46 @@ export interface MaterialReportPage {
   scope?: ReportScopeInfo | null;
 }
 
+export interface TeamReportPerson {
+  user_id: string;
+  name: string;
+  status: string;
+  roles: string[];
+}
+
+export interface TeamReportReportee extends TeamReportPerson {
+  other_team_names: string[];
+}
+
+export interface TeamReportRow {
+  team_id: string;
+  team_name: string;
+  created_at: string | null;
+  manager: TeamReportPerson | null;
+  reportees: TeamReportReportee[];
+  reportee_count: number;
+  warnings: string[];
+}
+
+export interface TeamReportSummary {
+  team_count: number;
+  managed_count: number;
+  unmanaged_count: number;
+  /** Reportee memberships; a person in two teams counts twice. */
+  reportee_count: number;
+  /** Distinct reportee users across the returned teams. */
+  unique_reportee_count: number;
+  warning_count: number;
+}
+
+export interface TeamReportPage {
+  items: TeamReportRow[];
+  next_cursor: string | null;
+  total_count: number;
+  summary: TeamReportSummary;
+  scope?: ReportScopeInfo | null;
+}
+
 export interface ReportCentreOption {
   id: string;
   centre_code: string | null;

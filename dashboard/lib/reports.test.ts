@@ -9,6 +9,7 @@ import {
   isInventoryOnlyReportViewer,
   materialUnitSummary,
   parseReportSearchParams,
+  parseTeamOpenState,
   reportActiveFilterChips,
   reportApiQuery,
   reportDatePresets,
@@ -18,9 +19,12 @@ import {
   reportScopeInfo,
   reportScopeStatement,
   reportTabHref,
+  teamSortHref,
+  teamWarningLabel,
   validateReportFilterOptions,
   visitStatusSummary,
   withCurrentOption,
+  withTeamOpenStateQuery,
 } from "./reports";
 import type { ReportFilterOptions } from "../domain/types";
 
@@ -243,6 +247,65 @@ describe("G13 report filter parsing and sanitising", () => {
     expect(active.find((preset) => preset.key === "all")?.active).toBe(false);
   });
 
+  it("centralizes Teams accordion open state in links, sort and browser query updates", () => {
+    expect(parseTeamOpenState({})).toBeNull();
+    expect(parseTeamOpenState({ expanded: "all" })).toBe("all");
+    expect(parseTeamOpenState({ open: "b,a,b" })).toEqual(["a", "b"]);
+    expect(parseTeamOpenState({ open: "" })).toEqual([]);
+
+    expect(
+      reportHref("teams", { q: "north" }, { openState: "all" }),
+    ).toBe("/reports?tab=teams&q=north&expanded=all");
+    expect(
+      reportHref("teams", { q: "north" }, { openState: ["b", "a"] }),
+    ).toBe("/reports?tab=teams&q=north&open=a%2Cb");
+    expect(reportHref("teams", {}, { openState: [] })).toBe(
+      "/reports?tab=teams&open=",
+    );
+    expect(reportHref("teams", {}, { openState: null })).toBe(
+      "/reports?tab=teams",
+    );
+    expect(
+      reportTabHref("teams", { date_from: "2026-12-01" }, "all"),
+    ).toBe("/reports?tab=teams&date_from=2026-12-01&expanded=all");
+
+    const chips = reportActiveFilterChips(
+      "teams",
+      { q: "north", sort: "team_name" },
+      null,
+      "all",
+    );
+    expect(chips[0].href).toBe(
+      "/reports?tab=teams&sort=team_name&expanded=all",
+    );
+
+    expect(
+      teamSortHref(
+        { q: "north", sort: "team_name", order: "asc" },
+        "reportee_count",
+        "desc",
+        ["a"],
+      ),
+    ).toBe(
+      "/reports?tab=teams&q=north&sort=reportee_count&order=desc&open=a",
+    );
+    expect(
+      teamSortHref({ q: "north", cursor: "legacy" }, "warnings", "asc", "all"),
+    ).toBe(
+      "/reports?tab=teams&q=north&sort=warnings&order=asc&expanded=all",
+    );
+
+    expect(
+      withTeamOpenStateQuery("tab=teams&q=north&open=a", "all"),
+    ).toBe("tab=teams&q=north&expanded=all");
+    expect(
+      withTeamOpenStateQuery("tab=teams&q=north&expanded=all", []),
+    ).toBe("tab=teams&q=north&open=");
+    expect(
+      withTeamOpenStateQuery("tab=teams&q=north&open=a", null),
+    ).toBe("tab=teams&q=north");
+  });
+
   it("appends the current value as an invalid option instead of hiding it", () => {
     const withInvalid = withCurrentOption(
       [{ value: "proposed", label: "Proposed" }],
@@ -347,6 +410,31 @@ describe("G13 report summaries and paging", () => {
     );
     expect(reportPageSummary(1, 0, 0)).toBe("0 rows");
     expect(reportPageSummary(1, 25, null)).toBe("Page 1 · showing 1–25");
+    expect(reportPageSummary(1, 3, 3, "teams")).toBe(
+      "Page 1 of 1 · showing 1–3 of 3 teams",
+    );
+    expect(reportPageSummary(2, 50, 150, "teams")).toBe(
+      "Page 2 of 2 · showing 101–150 of 150 teams",
+    );
+    expect(reportPageSummary(1, 1, 1, "teams")).toBe(
+      "Page 1 of 1 · showing 1–1 of 1 team",
+    );
+    expect(reportPageSummary(1, 0, 0, "teams")).toBe("0 teams");
+    expect(reportPageSummary(2, 0, 1, "teams")).toBe(
+      "Page 2 · no teams on this page",
+    );
+    expect(reportPageSummary(1, 25, null, "teams")).toBe(
+      "Page 1 · showing 1–25",
+    );
+  });
+
+  it("uses human-readable Teams warning labels instead of raw role codes", () => {
+    expect(teamWarningLabel("manager_lacks_reporting_manager_role")).toBe(
+      "Manager lacks the Reporting manager role",
+    );
+    expect(
+      teamWarningLabel("manager_lacks_reporting_manager_role"),
+    ).not.toContain("reporting_manager");
   });
 
   it("groups visit statuses and material quantities by unit without cross-unit addition", () => {

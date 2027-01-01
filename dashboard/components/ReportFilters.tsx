@@ -7,7 +7,11 @@ import { useState, type FormEvent } from "react";
 import type { ReportFilterOptions } from "@/domain/types";
 import {
   APPROVAL_STATE_OPTIONS,
-  REPORT_TAB_FIELDS,
+  TEAM_HAS_REPORTEES_OPTIONS,
+  TEAM_MANAGED_OPTIONS,
+  TEAM_REPORTEE_STATUS_OPTIONS,
+  TEAM_ROLE_OPTIONS,
+  TEAM_WARNING_OPTIONS,
   TXN_STATUS_OPTIONS,
   TXN_TYPE_OPTIONS,
   VISIT_STATUS_OPTIONS,
@@ -18,12 +22,14 @@ import {
   modelOptionLabel,
   parseReportSearchParams,
   reportHref,
+  reportQueryFields,
   serviceTypeOptionLabel,
   validateReportFilterOptions,
   withCurrentOption,
   type ReportActiveChip,
   type ReportDatePreset,
   type ReportTab,
+  type TeamOpenState,
 } from "@/lib/reports";
 
 interface PickerDefinition {
@@ -43,12 +49,14 @@ export interface ReportFiltersProps {
   presets: ReportDatePreset[];
   clearAllHref: string;
   exportHrefs: { csv: string; json: string } | null;
+  openState?: TeamOpenState;
 }
 
 function pickerDefinitions(
   tab: ReportTab,
   options: ReportFilterOptions | null,
 ): PickerDefinition[] {
+  if (tab === "teams") return [];
   const centres = (options?.centres ?? []).map((option) => ({
     value: option.id,
     label: centreOptionLabel(option),
@@ -139,8 +147,11 @@ export function ReportFilters({
   presets,
   clearAllHref,
   exportHrefs,
+  openState,
 }: ReportFiltersProps) {
   const router = useRouter();
+  const linkOptions =
+    tab === "teams" && openState !== undefined ? { openState } : {};
   const pickers = pickerDefinitions(tab, options);
   const [values, setValues] = useState<Record<string, string>>(initialValues);
   const [pickerQueries, setPickerQueries] = useState<Record<string, string>>(
@@ -187,7 +198,7 @@ export function ReportFilters({
     setValues(nextValues);
     clearFieldError(key);
     if (key === "date_from" || key === "date_to") setRangeError(null);
-    router.push(reportHref(tab, nextValues));
+    router.push(reportHref(tab, nextValues, linkOptions));
   }
 
   function clearDates() {
@@ -196,7 +207,7 @@ export function ReportFilters({
     clearFieldError("date_from");
     clearFieldError("date_to");
     setRangeError(null);
-    router.push(reportHref(tab, nextValues));
+    router.push(reportHref(tab, nextValues, linkOptions));
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -222,13 +233,13 @@ export function ReportFilters({
       return;
     }
     const sanitized: Record<string, string> = {};
-    for (const key of REPORT_TAB_FIELDS[tab]) {
+    for (const key of reportQueryFields(tab)) {
       const value = values[key]?.trim();
       if (value) sanitized[key] = value;
     }
     setErrors({});
     setRangeError(null);
-    router.push(reportHref(tab, sanitized));
+    router.push(reportHref(tab, sanitized, linkOptions));
   }
 
   function errorMessage(key: string): string | null {
@@ -319,6 +330,33 @@ export function ReportFilters({
     );
   }
 
+  function renderText(
+    key: string,
+    label: string,
+    placeholder: string,
+    maxLength = 200,
+  ) {
+    const error = errorMessage(key);
+    return (
+      <div className="field" key={key}>
+        <label htmlFor={`report-${key}`}>{label}</label>
+        <input
+          id={`report-${key}`}
+          name={key}
+          type="search"
+          value={values[key] ?? ""}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          autoComplete="off"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(key)}
+          onChange={(event) => updateValue(key, event.target.value)}
+        />
+        {renderError(key)}
+      </div>
+    );
+  }
+
   const pickerByKey = Object.fromEntries(
     pickers.map((picker) => [picker.key, picker]),
   );
@@ -349,56 +387,108 @@ export function ReportFilters({
         aria-label="Filter report"
       >
         <input type="hidden" name="tab" value={tab} />
+        {tab === "teams" && openState === "all" ? (
+          <input type="hidden" name="expanded" value="all" />
+        ) : null}
+        {tab === "teams" && Array.isArray(openState) ? (
+          <input type="hidden" name="open" value={openState.join(",")} />
+        ) : null}
         <div className="report-filter-grid">
-          <fieldset className="field report-date-group">
-            <legend>Date range (UTC calendar days)</legend>
-            <div className="report-date-inputs">
-              <div className="field">
-                <label htmlFor="date_from">From</label>
-                <input
-                  id="date_from"
-                  name="date_from"
-                  type="date"
-                  value={values.date_from ?? ""}
-                  aria-invalid={hasDateError ? true : undefined}
-                  aria-describedby={dateDescribedBy || undefined}
-                  onChange={(event) =>
-                    updateValue("date_from", event.target.value)
-                  }
-                />
+          {tab !== "teams" ? (
+            <fieldset className="field report-date-group">
+              <legend>Date range (UTC calendar days)</legend>
+              <div className="report-date-inputs">
+                <div className="field">
+                  <label htmlFor="date_from">From</label>
+                  <input
+                    id="date_from"
+                    name="date_from"
+                    type="date"
+                    value={values.date_from ?? ""}
+                    aria-invalid={hasDateError ? true : undefined}
+                    aria-describedby={dateDescribedBy || undefined}
+                    onChange={(event) =>
+                      updateValue("date_from", event.target.value)
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="date_to">To</label>
+                  <input
+                    id="date_to"
+                    name="date_to"
+                    type="date"
+                    value={values.date_to ?? ""}
+                    aria-invalid={hasDateError ? true : undefined}
+                    aria-describedby={dateDescribedBy || undefined}
+                    onChange={(event) =>
+                      updateValue("date_to", event.target.value)
+                    }
+                  />
+                </div>
               </div>
-              <div className="field">
-                <label htmlFor="date_to">To</label>
-                <input
-                  id="date_to"
-                  name="date_to"
-                  type="date"
-                  value={values.date_to ?? ""}
-                  aria-invalid={hasDateError ? true : undefined}
-                  aria-describedby={dateDescribedBy || undefined}
-                  onChange={(event) =>
-                    updateValue("date_to", event.target.value)
-                  }
-                />
-              </div>
-            </div>
-            {renderError("date_from")}
-            {renderError("date_to")}
-            {rangeError ? (
-              <p id="report-date-range-error" className="field-error" role="alert">
-                {rangeError}{" "}
-                <button
-                  type="button"
-                  className="inline-link report-clear-field"
-                  onClick={clearDates}
-                >
-                  Clear dates
-                </button>
-              </p>
-            ) : null}
-          </fieldset>
+              {renderError("date_from")}
+              {renderError("date_to")}
+              {rangeError ? (
+                <p id="report-date-range-error" className="field-error" role="alert">
+                  {rangeError}{" "}
+                  <button
+                    type="button"
+                    className="inline-link report-clear-field"
+                    onClick={clearDates}
+                  >
+                    Clear dates
+                  </button>
+                </p>
+              ) : null}
+            </fieldset>
+          ) : null}
 
-          {tab === "visits" ? (
+          {tab === "teams" ? (
+            <>
+              {renderText(
+                "q",
+                "Search",
+                "Team, manager or reportee name",
+              )}
+              {renderSelect(
+                "manager_role",
+                "Manager role",
+                "Any manager role",
+                TEAM_ROLE_OPTIONS,
+              )}
+              {renderSelect(
+                "reportee_role",
+                "Reportee role",
+                "Any reportee role",
+                TEAM_ROLE_OPTIONS,
+              )}
+              {renderSelect(
+                "reportee_status",
+                "Reportee status",
+                "Any reportee status",
+                TEAM_REPORTEE_STATUS_OPTIONS,
+              )}
+              {renderSelect(
+                "managed",
+                "Manager assigned",
+                "Any team",
+                TEAM_MANAGED_OPTIONS,
+              )}
+              {renderSelect(
+                "has_reportees",
+                "Reportees",
+                "Any team",
+                TEAM_HAS_REPORTEES_OPTIONS,
+              )}
+              {renderSelect(
+                "warning",
+                "Warning",
+                "Any warning",
+                TEAM_WARNING_OPTIONS,
+              )}
+            </>
+          ) : tab === "visits" ? (
             <>
               {renderSelect("district", "District", "All districts", districtOptions)}
               {renderSelect(
@@ -434,7 +524,7 @@ export function ReportFilters({
           )}
         </div>
 
-        {options === null ? (
+        {tab !== "teams" && options === null ? (
           <p className="field-hint report-options-warning" role="status">
             Filter options could not be loaded. Existing selections are kept;
             reload to search centres, engineers, materials, models or service
@@ -442,19 +532,21 @@ export function ReportFilters({
           </p>
         ) : null}
 
-        <div className="report-presets" aria-label="Date presets">
-          <span className="field-hint">Quick dates:</span>
-          {presets.map((preset) => (
-            <Link
-              key={preset.key}
-              className={`chip${preset.active ? " chip-active" : ""}`}
-              href={preset.href}
-              aria-current={preset.active ? "true" : undefined}
-            >
-              {preset.label}
-            </Link>
-          ))}
-        </div>
+        {tab !== "teams" ? (
+          <div className="report-presets" aria-label="Date presets">
+            <span className="field-hint">Quick dates:</span>
+            {presets.map((preset) => (
+              <Link
+                key={preset.key}
+                className={`chip${preset.active ? " chip-active" : ""}`}
+                href={preset.href}
+                aria-current={preset.active ? "true" : undefined}
+              >
+                {preset.label}
+              </Link>
+            ))}
+          </div>
+        ) : null}
 
         <div className="report-filter-actions">
           <button type="submit" className="btn btn-primary">
@@ -512,17 +604,35 @@ export function ReportFilters({
           )}
         </div>
         <p className="field-hint report-export-note">
-          Export all rows matching filters (max 10,000). CSV and JSON
-          downloads include dated filenames and{" "}
-          <code>X-Export-Truncated</code>, <code>X-Export-Row-Count</code>,{" "}
-          <code>X-Export-Row-Cap</code>, <code>X-Export-Scope</code> and{" "}
-          <code>X-Export-Scope-Label</code> headers; the JSON download also
-          includes <code>row_count</code>, <code>row_cap</code>,{" "}
-          <code>truncated</code> and <code>scope</code>. When truncated, narrow
-          the filters.{" "}
-          {tab === "visits"
-            ? "Export includes additional columns not shown on screen: Approval state, Completed at."
-            : "Export includes an additional column not shown on screen: Approved at."}
+          {tab === "teams" ? (
+            <>
+              Teams export writes flattened rows (max 10,000): one row per
+              reportee, and one row with blank reportee columns for teams
+              without reportees. Files are named <code>teams.csv</code> and{" "}
+              <code>teams.json</code> with no date stamp because Teams has no
+              date filter. Downloads include <code>X-Export-Truncated</code>,{" "}
+              <code>X-Export-Row-Count</code> (flattened rows),{" "}
+              <code>X-Export-Row-Cap</code>, <code>X-Export-Scope</code> and{" "}
+              <code>X-Export-Scope-Label</code> headers; the JSON download also
+              includes <code>row_count</code>, <code>row_cap</code>,{" "}
+              <code>truncated</code> and <code>scope</code>. When truncated by
+              the flattened row cap, narrow the filters.
+            </>
+          ) : (
+            <>
+              Export all rows matching filters (max 10,000). CSV and JSON
+              downloads include dated filenames and{" "}
+              <code>X-Export-Truncated</code>, <code>X-Export-Row-Count</code>,{" "}
+              <code>X-Export-Row-Cap</code>, <code>X-Export-Scope</code> and{" "}
+              <code>X-Export-Scope-Label</code> headers; the JSON download also
+              includes <code>row_count</code>, <code>row_cap</code>,{" "}
+              <code>truncated</code> and <code>scope</code>. When truncated,
+              narrow the filters.{" "}
+              {tab === "visits"
+                ? "Export includes additional columns not shown on screen: Approval state, Completed at."
+                : "Export includes an additional column not shown on screen: Approved at."}
+            </>
+          )}
         </p>
       </div>
     </div>

@@ -82,6 +82,46 @@ class MaterialReportPage(BaseModel):
     scope: ReportScopeInfo | None = None
 
 
+class TeamReportPerson(BaseModel):
+    user_id: UUID
+    name: str
+    status: str
+    roles: list[str] = Field(default_factory=list)
+
+
+class TeamReportReportee(TeamReportPerson):
+    other_team_names: list[str] = Field(default_factory=list)
+
+
+class TeamReportRow(BaseModel):
+    team_id: UUID
+    team_name: str
+    created_at: datetime | None = None
+    manager: TeamReportPerson | None = None
+    reportees: list[TeamReportReportee] = Field(default_factory=list)
+    reportee_count: int = 0
+    warnings: list[str] = Field(default_factory=list)
+
+
+class TeamReportSummary(BaseModel):
+    team_count: int = 0
+    managed_count: int = 0
+    unmanaged_count: int = 0
+    # Reportee memberships (a person in two teams counts twice).
+    reportee_count: int = 0
+    # Distinct reportee users across the returned filter set.
+    unique_reportee_count: int = 0
+    warning_count: int = 0
+
+
+class TeamReportPage(BaseModel):
+    items: list[TeamReportRow] = Field(default_factory=list)
+    next_cursor: str | None = None
+    total_count: int = 0
+    summary: TeamReportSummary = Field(default_factory=TeamReportSummary)
+    scope: ReportScopeInfo | None = None
+
+
 class ReportCentreOption(BaseModel):
     id: UUID
     centre_code: str | None = None

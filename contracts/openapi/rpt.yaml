@@ -25,7 +25,7 @@ info:
   - Billing remains out of committed scope under ADR-014.
   x-anita-planned-surface:
   - /v1/catalogue/*
-  x-anita-source-sha256: 7505800fc61d30797ffb267f76fe5c64f4ed25abac5e800e573447c5099272ef
+  x-anita-source-sha256: 350f3cb9317e4e91acf0e29135724b9a5d703e2bb885e2362636a783089ff310
 paths:
   /v1/exports/materials:
     get:
@@ -131,6 +131,119 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
           description: Validation Error
       summary: Export Materials
+      tags:
+      - reports
+  /v1/exports/teams:
+    get:
+      description: 'Teams export: flattened one row per reportee, authenticated users only.'
+      operationId: export_teams_v1_exports_teams_get
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: manager_role
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Manager Role
+      - in: query
+        name: reportee_role
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Reportee Role
+      - in: query
+        name: reportee_status
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 30
+            type: string
+          - type: 'null'
+          title: Reportee Status
+      - in: query
+        name: managed
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Managed
+      - in: query
+        name: has_reportees
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Has Reportees
+      - in: query
+        name: warning
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 60
+            type: string
+          - type: 'null'
+          title: Warning
+      - in: query
+        name: sort
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 30
+            type: string
+          - type: 'null'
+          title: Sort
+      - in: query
+        name: order
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 4
+            type: string
+          - type: 'null'
+          title: Order
+      - in: query
+        name: format
+        required: false
+        schema:
+          default: csv
+          enum:
+          - csv
+          - json
+          title: Format
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+            text/csv:
+              schema:
+                type: string
+          description: CSV download or a JSON preview of the same rows.
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Export Teams
       tags:
       - reports
   /v1/exports/visits:
@@ -371,6 +484,123 @@ paths:
                 $ref: '#/components/schemas/ReportFilterOptions'
           description: Successful Response
       summary: Report Filter Options
+      tags:
+      - reports
+  /v1/reports/teams:
+    get:
+      description: 'Teams report: every active authenticated user sees all teams.'
+      operationId: team_report_v1_reports_teams_get
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 200
+            type: string
+          - type: 'null'
+          title: Q
+      - in: query
+        name: manager_role
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Manager Role
+      - in: query
+        name: reportee_role
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 40
+            type: string
+          - type: 'null'
+          title: Reportee Role
+      - in: query
+        name: reportee_status
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 30
+            type: string
+          - type: 'null'
+          title: Reportee Status
+      - in: query
+        name: managed
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Managed
+      - in: query
+        name: has_reportees
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Has Reportees
+      - in: query
+        name: warning
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 60
+            type: string
+          - type: 'null'
+          title: Warning
+      - in: query
+        name: sort
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 30
+            type: string
+          - type: 'null'
+          title: Sort
+      - in: query
+        name: order
+        required: false
+        schema:
+          anyOf:
+          - maxLength: 4
+            type: string
+          - type: 'null'
+          title: Order
+      - in: query
+        name: limit
+        required: false
+        schema:
+          default: 100
+          maximum: 500
+          minimum: 1
+          title: Limit
+          type: integer
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cursor
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamReportPage'
+          description: Successful Response
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+          description: Validation Error
+      summary: Team Report
       tags:
       - reports
   /v1/reports/visits:
@@ -799,6 +1029,147 @@ components:
       - code
       - label
       title: ReportServiceTypeOption
+      type: object
+    TeamReportPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TeamReportRow'
+          title: Items
+          type: array
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Next Cursor
+        scope:
+          anyOf:
+          - $ref: '#/components/schemas/ReportScopeInfo'
+          - type: 'null'
+        summary:
+          $ref: '#/components/schemas/TeamReportSummary'
+        total_count:
+          default: 0
+          title: Total Count
+          type: integer
+      title: TeamReportPage
+      type: object
+    TeamReportPerson:
+      properties:
+        name:
+          title: Name
+          type: string
+        roles:
+          items:
+            type: string
+          title: Roles
+          type: array
+        status:
+          title: Status
+          type: string
+        user_id:
+          format: uuid
+          title: User Id
+          type: string
+      required:
+      - user_id
+      - name
+      - status
+      title: TeamReportPerson
+      type: object
+    TeamReportReportee:
+      properties:
+        name:
+          title: Name
+          type: string
+        other_team_names:
+          items:
+            type: string
+          title: Other Team Names
+          type: array
+        roles:
+          items:
+            type: string
+          title: Roles
+          type: array
+        status:
+          title: Status
+          type: string
+        user_id:
+          format: uuid
+          title: User Id
+          type: string
+      required:
+      - user_id
+      - name
+      - status
+      title: TeamReportReportee
+      type: object
+    TeamReportRow:
+      properties:
+        created_at:
+          anyOf:
+          - format: date-time
+            type: string
+          - type: 'null'
+          title: Created At
+        manager:
+          anyOf:
+          - $ref: '#/components/schemas/TeamReportPerson'
+          - type: 'null'
+        reportee_count:
+          default: 0
+          title: Reportee Count
+          type: integer
+        reportees:
+          items:
+            $ref: '#/components/schemas/TeamReportReportee'
+          title: Reportees
+          type: array
+        team_id:
+          format: uuid
+          title: Team Id
+          type: string
+        team_name:
+          title: Team Name
+          type: string
+        warnings:
+          items:
+            type: string
+          title: Warnings
+          type: array
+      required:
+      - team_id
+      - team_name
+      title: TeamReportRow
+      type: object
+    TeamReportSummary:
+      properties:
+        managed_count:
+          default: 0
+          title: Managed Count
+          type: integer
+        reportee_count:
+          default: 0
+          title: Reportee Count
+          type: integer
+        team_count:
+          default: 0
+          title: Team Count
+          type: integer
+        unique_reportee_count:
+          default: 0
+          title: Unique Reportee Count
+          type: integer
+        unmanaged_count:
+          default: 0
+          title: Unmanaged Count
+          type: integer
+        warning_count:
+          default: 0
+          title: Warning Count
+          type: integer
+      title: TeamReportSummary
       type: object
     ValidationError:
       properties:

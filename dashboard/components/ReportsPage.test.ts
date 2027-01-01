@@ -31,6 +31,15 @@ vi.mock("@/infrastructure/api", () => ({
 }));
 
 vi.mock("@/infrastructure/auth", () => ({
+  AUTHENTICATED_ROLES: [
+    "field_visitor",
+    "reporting_manager",
+    "master_data_admin",
+    "inventory_user",
+    "website_admin",
+    "system_admin",
+    "accounts",
+  ],
   REPORT_VIEW_ROLES: [
     "reporting_manager",
     "master_data_admin",
@@ -64,6 +73,9 @@ const MATERIAL_ID = "44444444-4444-4444-8444-444444444444";
 const MODEL_ID = "55555555-5555-4555-8555-555555555555";
 const SERVICE_ID = "66666666-6666-4666-8666-666666666666";
 const TICKET_ID = "11111111-1111-4111-8111-111111111111";
+const TEAM_ID = "99999999-9999-4999-8999-999999999999";
+const OTHER_TEAM_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const USER_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 const options = {
   centres: [
@@ -179,6 +191,54 @@ function defaultApi(path: string) {
         { unit: "box", transaction_type: "received", quantity: 2 },
         { unit: "pcs", transaction_type: "used", quantity: 1.5 },
       ],
+    });
+  }
+  if (path.startsWith("/v1/reports/teams?")) {
+    return Promise.resolve({
+      items: [
+        {
+          team_id: TEAM_ID,
+          team_name: "North Zone",
+          created_at: "2026-11-01T10:00:00Z",
+          manager: {
+            user_id: USER_ID,
+            name: "Meera Joshi",
+            status: "active",
+            roles: ["reporting_manager", "master_data_admin"],
+          },
+          reportees: [
+            {
+              user_id: ENGINEER_ID,
+              name: "Rahul Sharma",
+              status: "active",
+              roles: ["field_visitor"],
+              other_team_names: [],
+            },
+          ],
+          reportee_count: 1,
+          warnings: [],
+        },
+        {
+          team_id: OTHER_TEAM_ID,
+          team_name: "Unassigned",
+          created_at: "2026-11-02T10:00:00Z",
+          manager: null,
+          reportees: [],
+          reportee_count: 0,
+          warnings: ["no_manager", "no_reportees"],
+        },
+      ],
+      next_cursor: null,
+      total_count: 2,
+      summary: {
+        team_count: 2,
+        managed_count: 1,
+        unmanaged_count: 1,
+        reportee_count: 1,
+        unique_reportee_count: 1,
+        warning_count: 1,
+      },
+      scope: { code: "all", label: "All teams" },
     });
   }
   throw new Error(`unexpected apiGet ${path}`);
@@ -320,7 +380,7 @@ describe("Reports page G13", () => {
 
     expect(pageText).toContain("Totals by status");
     expect(pageText).toContain("1 visit matching the filters and your scope");
-    expect(pageText).toContain("Page 1 of 1 · showing 1–1 of 1 rows");
+    expect(pageText).toContain("Page 1 of 1 · showing 1–1 of 1 row");
   });
 
   it("switches tabs carrying only the shared date range", async () => {
@@ -863,6 +923,228 @@ describe("reports scope labels and role-aware drill-down explanations (MDA-284)"
     expect(defaultSwitchLink?.getAttribute("href")).toBe(
       "/reports?tab=materials",
     );
+  });
+
+  it("renders the Teams tab for any authenticated role with structured manager roles and reportees", async () => {
+    mocks.session.roles = ["field_visitor"];
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/reports/teams?")) {
+        return defaultApi(path);
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "teams" });
+    const pageText = text();
+    expect(pageText).toContain("Teams scope: All teams.");
+    expect(pageText).toContain("Teams overview");
+    expect(container.querySelector(".meta-label")?.textContent?.trim()).toBe(
+      "teams (all pages)",
+    );
+    expect(pageText).toContain("Reportee memberships");
+    expect(pageText).toContain("Unique reportees");
+    expect(pageText).toContain("North Zone");
+    expect(pageText).toContain("Meera Joshi");
+    expect(pageText).toContain("Reporting manager");
+    expect(pageText).toContain("Master data admin");
+    expect(pageText).toContain("Rahul Sharma");
+    expect(pageText).toContain("Field visitor");
+    expect(pageText).toContain("No manager assigned");
+    expect(pageText).toContain("No reportees");
+    expect(pageText).toContain("Page 1 of 1 · showing 1–2 of 2 teams");
+    const headerBadges = Array.from(
+      container.querySelectorAll(".team-accordion-manager .role-badge"),
+    ).map((badge) => badge.textContent?.trim());
+    expect(headerBadges).toEqual(["Reporting manager", "Master data admin"]);
+    expect(pageText).not.toContain("reporting_manager");
+    expect(pageText).not.toContain("dated filenames");
+    expect(pageText).toContain("teams.csv");
+    expect(pageText).toContain("teams.json");
+    expect(pageText).toContain("no date stamp");
+    expect(pageText).toContain("flattened rows");
+    const teamHeaders = Array.from(
+      container.querySelectorAll(".team-reportee-table thead th"),
+    ).map((header) => header.textContent?.trim());
+    expect(teamHeaders).toEqual(["Reportee", "Roles", "Status", "Other teams"]);
+    expect(pageText).not.toContain("EMP-9");
+    expect(pageText).not.toContain("EMP-1");
+    expect(pageText).not.toContain("+919812345678");
+    // Non-report roles only see the Teams tab.
+    const tabs = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(".report-tabs a"),
+    ).map((link) => link.textContent?.trim());
+    expect(tabs).toEqual(["Teams"]);
+    // Default expand state opens teams when there are three or fewer.
+    expect(container.querySelector(".team-reportee-table")).not.toBeNull();
+    // Teams filters do not show the visit/material date range.
+    expect(container.querySelector("#date_from")).toBeNull();
+    // Teams export proxy links preserve allow-listed filters only.
+    const exportLinks = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(".report-export-bar a"),
+    ).map((link) => link.getAttribute("href"));
+    expect(exportLinks).toEqual([
+      "/api/exports/teams?format=csv",
+      "/api/exports/teams?format=json",
+    ]);
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/reports/teams?limit=100",
+      "+919812345678",
+    );
+  });
+
+  it("preserves Teams open state across paging, tab, chip, clear and filter links", async () => {
+    const cursorOne = Buffer.from("cursor-one").toString("base64url");
+    const cursorTwo = Buffer.from("cursor-two").toString("base64url");
+    const trail = Buffer.from(JSON.stringify([cursorOne]), "utf8").toString(
+      "base64url",
+    );
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/reports/teams?")) {
+        const base = await defaultApi(path);
+        return { ...base, next_cursor: cursorTwo, total_count: 150 };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({
+      tab: "teams",
+      q: "north",
+      sort: "team_name",
+      order: "asc",
+      trail,
+      expanded: "all",
+    });
+    const teamCall = mocks.apiGet.mock.calls.find(([path]) =>
+      String(path).startsWith("/v1/reports/teams?"),
+    );
+    expect(String(teamCall?.[0])).toBe(
+      `/v1/reports/teams?q=north&sort=team_name&order=asc&cursor=${cursorOne}&limit=100`,
+    );
+    const pagerLinks = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(".report-pager a"),
+    );
+    const prev = pagerLinks.find((link) =>
+      link.textContent?.includes("Previous page"),
+    );
+    const next = pagerLinks.find((link) =>
+      link.textContent?.includes("Next page"),
+    );
+    expect(prev?.getAttribute("href")).toBe(
+      "/reports?tab=teams&q=north&sort=team_name&order=asc&expanded=all",
+    );
+    const nextUrl = new URL(next?.getAttribute("href") ?? "", "http://local");
+    expect(decodeReportTrail(nextUrl.searchParams.get("trail"))).toEqual([
+      cursorOne,
+      cursorTwo,
+    ]);
+    expect(nextUrl.searchParams.get("expanded")).toBe("all");
+    expect(text()).toContain("Page 2 of 2 · showing 101–102 of 150 teams");
+
+    const chip = container.querySelector<HTMLAnchorElement>(".filter-chip");
+    expect(chip?.getAttribute("href")).toBe(
+      "/reports?tab=teams&sort=team_name&order=asc&expanded=all",
+    );
+    const clearAll = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>("a"),
+    ).find((link) => link.textContent?.trim() === "Clear all filters");
+    expect(clearAll?.getAttribute("href")).toBe(
+      "/reports?tab=teams&expanded=all",
+    );
+    const teamsTab = Array.from(
+      container.querySelectorAll<HTMLAnchorElement>(".report-tabs a"),
+    ).find((link) => link.textContent?.trim() === "Teams");
+    expect(teamsTab?.getAttribute("href")).toBe(
+      "/reports?tab=teams&expanded=all",
+    );
+  });
+
+  it("resets legacy cursor paging on Teams sort while preserving explicit open ids", async () => {
+    await renderPage({
+      tab: "teams",
+      q: "north",
+      cursor: "legacy-cursor",
+      open: TEAM_ID,
+    });
+    const teamCall = mocks.apiGet.mock.calls.find(([path]) =>
+      String(path).startsWith("/v1/reports/teams?"),
+    );
+    expect(String(teamCall?.[0])).toBe(
+      "/v1/reports/teams?q=north&cursor=legacy-cursor&limit=100",
+    );
+    const sortSelect =
+      container.querySelector<HTMLSelectElement>("#team-report-sort");
+    expect(sortSelect).not.toBeNull();
+    await act(async () => {
+      if (sortSelect) {
+        sortSelect.value = "reportee_count";
+        sortSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    expect(mocks.push).toHaveBeenCalledWith(
+      `/reports?tab=teams&q=north&sort=reportee_count&order=asc&open=${TEAM_ID}`,
+    );
+  });
+
+  it("keeps Teams open state when clearing an invalid filter and treats open= as explicitly collapsed", async () => {
+    await renderPage({
+      tab: "teams",
+      q: "x".repeat(201),
+      expanded: "all",
+    });
+    expect(container.querySelector('input[name="expanded"]')?.getAttribute("value")).toBe(
+      "all",
+    );
+    const clearButton = container.querySelector<HTMLButtonElement>(
+      "#report-q-error button.report-clear-field",
+    );
+    expect(clearButton).not.toBeNull();
+    await act(async () => {
+      clearButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(mocks.push).toHaveBeenCalledWith(
+      "/reports?tab=teams&expanded=all",
+    );
+
+    await renderPage({ tab: "teams", open: "" });
+    expect(container.querySelector(".team-reportee-table")).toBeNull();
+    expect(
+      container.querySelectorAll(".team-accordion-toggle").length,
+    ).toBeGreaterThan(0);
+    expect(
+      Array.from(
+        container.querySelectorAll<HTMLButtonElement>(".team-accordion-toggle"),
+      ).every((button) => button.getAttribute("aria-expanded") === "false"),
+    ).toBe(true);
+  });
+
+  it("uses singular team copy in the header and pager when one team matches", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/reports/teams?")) {
+        const base = (await defaultApi(path)) as {
+          items: unknown[];
+          [key: string]: unknown;
+        };
+        return {
+          ...base,
+          items: [base.items[0]],
+          total_count: 1,
+          summary: {
+            team_count: 1,
+            managed_count: 1,
+            unmanaged_count: 0,
+            reportee_count: 1,
+            unique_reportee_count: 1,
+            warning_count: 0,
+          },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderPage({ tab: "teams" });
+    expect(container.querySelector(".meta-label")?.textContent?.trim()).toBe(
+      "team (all pages)",
+    );
+    expect(text()).not.toContain("1 teams");
+    expect(text()).toContain("Page 1 of 1 · showing 1–1 of 1 team");
+    expect(text()).not.toContain("of 1 teams");
   });
 
   it("shows all-materials scope and unavailable ticket links for inventory_user materials", async () => {

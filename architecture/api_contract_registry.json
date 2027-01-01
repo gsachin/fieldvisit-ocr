@@ -2,10 +2,10 @@
   "version": "1.0",
   "source": {
     "snapshot": "docs/openapi.json",
-    "sha256": "7505800fc61d30797ffb267f76fe5c64f4ed25abac5e800e573447c5099272ef",
+    "sha256": "350f3cb9317e4e91acf0e29135724b9a5d703e2bb885e2362636a783089ff310",
     "openapi": "3.1.0",
-    "operation_count": 181,
-    "path_count": 149,
+    "operation_count": 183,
+    "path_count": 151,
     "baseline_date": "2026-11-27"
   },
   "policy": {
@@ -620,9 +620,11 @@
       "implemented_operations": [
         "GET /v1/reports/visits",
         "GET /v1/reports/materials",
+        "GET /v1/reports/teams",
         "GET /v1/reports/options",
         "GET /v1/exports/visits",
-        "GET /v1/exports/materials"
+        "GET /v1/exports/materials",
+        "GET /v1/exports/teams"
       ],
       "planned_surface": [
         "/v1/catalogue/*"

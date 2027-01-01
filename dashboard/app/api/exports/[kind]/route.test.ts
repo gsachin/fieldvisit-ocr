@@ -24,6 +24,15 @@ vi.mock("@/infrastructure/api", () => ({
 }));
 
 vi.mock("@/infrastructure/auth", () => ({
+  AUTHENTICATED_ROLES: [
+    "field_visitor",
+    "reporting_manager",
+    "master_data_admin",
+    "inventory_user",
+    "website_admin",
+    "system_admin",
+    "accounts",
+  ],
   REPORT_VIEW_ROLES: [
     "reporting_manager",
     "master_data_admin",
@@ -77,7 +86,7 @@ describe("report export proxy (G13/RM-084)", () => {
       phone: "+919812345678",
       roles: ["reporting_manager"],
     });
-    mocks.hasRole.mockReturnValueOnce(true);
+    mocks.hasRole.mockReturnValue(true);
     mocks.fetchBinaryFile.mockResolvedValueOnce(
       new Response("ticket_code\nTKT-1\n", {
         status: 200,
@@ -116,6 +125,38 @@ describe("report export proxy (G13/RM-084)", () => {
       "visits-all-all.csv",
     );
     expect(await response.text()).toBe("ticket_code\nTKT-1\n");
+  });
+
+  it("allows any authenticated role to export teams with team filters", async () => {
+    mocks.getSession.mockResolvedValueOnce({
+      phone: "+919812345678",
+      roles: ["field_visitor"],
+    });
+    mocks.hasRole.mockReturnValueOnce(true);
+    mocks.fetchBinaryFile.mockResolvedValueOnce(
+      new Response("team_name\nNorth Zone\n", {
+        status: 200,
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": 'attachment; filename="teams.csv"',
+          "x-export-scope": "all",
+          "x-export-scope-label": "All teams",
+        },
+      }),
+    );
+    const response = await GET(
+      new Request(
+        "http://local/api/exports/teams?warning=no_manager&sort=team_name&order=asc&format=json&status=completed",
+      ),
+      { params: Promise.resolve({ kind: "teams" }) },
+    );
+    expect(response.status).toBe(200);
+    expect(mocks.fetchBinaryFile).toHaveBeenCalledWith(
+      "/v1/exports/teams?status=completed&warning=no_manager&sort=team_name&order=asc&format=json",
+      "+919812345678",
+    );
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-export-scope")).toBe("all");
   });
 
   it("forwards JSON preview and preserves upstream validation errors", async () => {

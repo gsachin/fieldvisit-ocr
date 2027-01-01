@@ -1,5 +1,10 @@
 import { ApiError, fetchBinaryFile } from "@/infrastructure/api";
-import { REPORT_VIEW_ROLES, getSession, hasRole } from "@/infrastructure/auth";
+import {
+  AUTHENTICATED_ROLES,
+  REPORT_VIEW_ROLES,
+  getSession,
+  hasRole,
+} from "@/infrastructure/auth";
 import {
   deniedResponse,
   privateFileHeaders,
@@ -21,6 +26,15 @@ const FILTERS = [
   "approval_state",
   "transaction_type",
   "material_id",
+  "q",
+  "manager_role",
+  "reportee_role",
+  "reportee_status",
+  "managed",
+  "has_reportees",
+  "warning",
+  "sort",
+  "order",
 ];
 
 /**
@@ -36,13 +50,19 @@ export async function GET(
   if (!session) {
     return deniedResponse("Unauthorized", 401);
   }
-  if (!hasRole(session, REPORT_VIEW_ROLES)) {
+  if (!hasRole(session, AUTHENTICATED_ROLES)) {
     return deniedResponse("Forbidden", 403);
   }
 
   const { kind } = await params;
-  if (kind !== "visits" && kind !== "materials") {
+  const isTeams = kind === "teams";
+  if (kind !== "visits" && kind !== "materials" && !isTeams) {
     return deniedResponse("Not found", 404);
+  }
+  // Teams export is available to every authenticated user; the operational
+  // visit/material exports remain restricted to report-viewing roles.
+  if (!isTeams && !hasRole(session, REPORT_VIEW_ROLES)) {
+    return deniedResponse("Forbidden", 403);
   }
 
   const supplied = new URL(request.url).searchParams;

@@ -10,6 +10,7 @@ from app.api.deps import ClientAuth, require_actor, require_roles
 from app.api_schemas.reports import (
     MaterialReportPage,
     ReportFilterOptions,
+    TeamReportPage,
     VisitReportPage,
 )
 from app.db.models.enums import RoleCode
@@ -178,6 +179,52 @@ def material_report(
         "scope": material_scope_info(
             can_see_all=can_see_all, is_approver=is_approver
         ),
+    }
+
+
+@router.get("/teams", response_model=TeamReportPage)
+def team_report(
+    request: Request,
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+    q: str | None = Query(default=None, max_length=200),
+    manager_role: str | None = Query(default=None, max_length=40),
+    reportee_role: str | None = Query(default=None, max_length=40),
+    reportee_status: str | None = Query(default=None, max_length=30),
+    managed: bool | None = Query(default=None),
+    has_reportees: bool | None = Query(default=None),
+    warning: str | None = Query(default=None, max_length=60),
+    sort: str | None = Query(default=None, max_length=30),
+    order: str | None = Query(default=None, max_length=4),
+    limit: int = Query(default=100, ge=1, le=500),
+    cursor: str | None = Query(default=None),
+):
+    """Teams report: every active authenticated user sees all teams."""
+
+    actor = auth.user
+    assert actor is not None
+    items, next_cursor, total_count, summary = reports.team_report(
+        db,
+        q=q,
+        manager_role=manager_role,
+        reportee_role=reportee_role,
+        reportee_status=reportee_status,
+        managed=managed,
+        has_reportees=has_reportees,
+        warning=warning,
+        sort=sort,
+        order=order,
+        limit=limit,
+        cursor=cursor,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "total_count": total_count,
+        "summary": summary,
+        "scope": {"code": "all", "label": "All teams"},
     }
 
 

@@ -48,7 +48,7 @@ const MATRIX: Record<string, string[]> = {
   "/tickets": TICKET_APPROVER_ROLES,
   "/commercial": COMMERCIAL_ROLES,
   "/centres": CENTRE_ROLES,
-  "/reports": REPORT_VIEW_ROLES,
+  "/reports": AUTHENTICATED_ROLES,
   "/notifications": AUTHENTICATED_ROLES,
   "/audit": AUDIT_ROLE_SET,
   "/admin/import": AUDIT_ROLES,
@@ -129,8 +129,8 @@ describe("MW-06 truthful navigation", () => {
     const hrefs = (roles: string[]) =>
       visibleNavLinks(roles).map((link) => link.href);
 
-    expect(hrefs(["field_visitor"])).toEqual(["/notifications"]);
-    expect(hrefs(["website_admin"])).toEqual(["/notifications"]);
+    expect(hrefs(["field_visitor"])).toEqual(["/reports", "/notifications"]);
+    expect(hrefs(["website_admin"])).toEqual(["/reports", "/notifications"]);
     expect(hrefs(["inventory_user"])).toEqual([
       "/inventory",
       "/inventory/materials",
@@ -157,6 +157,7 @@ describe("MW-06 truthful navigation", () => {
     expect(hrefs(["accounts"])).toEqual([
       "/commercial",
       "/commercial/approvals",
+      "/reports",
       "/notifications",
     ]);
     // T14/D7: master_data_admin is removed from commercial authority.
@@ -343,7 +344,10 @@ describe("MDA-309 grouped role-filtered navigation", () => {
       {
         id: "insight",
         label: "Insight",
-        links: [expect.objectContaining({ href: "/notifications" })],
+        links: [
+          expect.objectContaining({ href: "/reports" }),
+          expect.objectContaining({ href: "/notifications" }),
+        ],
       },
     ]);
 
@@ -414,7 +418,7 @@ describe("G07 Materials persona access (MDA-148)", () => {
         visibleNavGroups([role])
           .flatMap((group) => group.links)
           .map((link) => link.href),
-      ).toEqual(["/notifications"]);
+      ).toEqual(["/reports", "/notifications"]);
       for (const pathname of [
         "/inventory/materials",
         "/inventory/materials/new",

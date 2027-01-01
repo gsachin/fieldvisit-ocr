@@ -43,6 +43,11 @@ def _filename(
     return f"{kind}-{start}-{end}.{extension}"
 
 
+def _undated_filename(kind: str, extension: str = "csv") -> str:
+    """Teams has no date filter, so its download filename has no date segment."""
+    return f"{kind}.{extension}"
+
+
 def _export_headers(
     row_count: int, truncated: bool, scope: dict[str, str] | None = None
 ) -> dict[str, str]:
@@ -121,6 +126,70 @@ def export_visits(
         media_type="text/csv",
         headers={
             "Content-Disposition": f'attachment; filename="{_filename("visits", date_from, date_to)}"',
+            **secure_headers,
+        },
+    )
+
+
+@router.get("/teams", response_class=Response, responses=_EXPORT_RESPONSES)
+def export_teams(
+    request: Request,
+    auth: ClientAuth = Depends(require_actor),
+    db: Session = Depends(get_db),
+    q: str | None = Query(default=None, max_length=200),
+    manager_role: str | None = Query(default=None, max_length=40),
+    reportee_role: str | None = Query(default=None, max_length=40),
+    reportee_status: str | None = Query(default=None, max_length=30),
+    managed: bool | None = Query(default=None),
+    has_reportees: bool | None = Query(default=None),
+    warning: str | None = Query(default=None, max_length=60),
+    sort: str | None = Query(default=None, max_length=30),
+    order: str | None = Query(default=None, max_length=4),
+    format: Literal["csv", "json"] = Query(default="csv"),
+):
+    """Teams export: flattened one row per reportee, authenticated users only."""
+
+    actor = auth.user
+    assert actor is not None
+    items, csv_text, truncated = reports.export_teams(
+        db,
+        q=q,
+        manager_role=manager_role,
+        reportee_role=reportee_role,
+        reportee_status=reportee_status,
+        managed=managed,
+        has_reportees=has_reportees,
+        warning=warning,
+        sort=sort,
+        order=order,
+        actor=actor,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    scope = {"code": "all", "label": "All teams"}
+    secure_headers = _export_headers(len(items), truncated, scope)
+    if format == "json":
+        return JSONResponse(
+            jsonable_encoder(
+                {
+                    "items": items,
+                    "row_count": len(items),
+                    "row_cap": reports.EXPORT_ROW_LIMIT,
+                    "truncated": truncated,
+                    "scope": scope,
+                }
+            ),
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="{_undated_filename("teams", "json")}"'
+                ),
+                **secure_headers,
+            },
+        )
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_undated_filename("teams")}"',
             **secure_headers,
         },
     )

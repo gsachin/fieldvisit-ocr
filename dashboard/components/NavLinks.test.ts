@@ -188,7 +188,7 @@ describe("NavLinks MDA-309 grouped navigation", () => {
       Array.from(groups[0].querySelectorAll("a")).map((link) =>
         link.getAttribute("href"),
       ),
-    ).toEqual(["/notifications"]);
+    ).toEqual(["/reports", "/notifications"]);
   });
 
   it("shows Locations and Holds and highlights them when active", async () => {
