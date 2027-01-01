@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anita Medical — Clickable UX Mockups (SAMPLE DATA)</title>
+  <link rel="stylesheet" href="_shared/mockup.css">
+  <style>
+    body { background: #e7ede9; }
+    .gallery-top {
+      display: flex; align-items: center; gap: 12px;
+      min-height: 58px; padding: 8px 24px;
+      background: #10201b; color: var(--sidebar-ink);
+    }
+    .gallery-top .mock-top-title strong { font-size: 13.5px; }
+    .gallery-wrap { max-width: 1080px; margin: 0 auto; padding: 28px 22px 56px; }
+    .gallery-hero { margin-bottom: 22px; }
+    .gallery-hero .eyebrow { color: var(--teal); }
+    .gallery-hero h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.18; letter-spacing: -0.02em; font-weight: 750; color: #0a1f1a; }
+    .gallery-hero p { margin: 0 0 8px; font-size: 14px; color: var(--muted); max-width: 760px; line-height: 1.55; }
+    .gallery-steps {
+      display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px;
+    }
+    .g-step {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: #fff; border: 1px solid var(--line); border-radius: 99px;
+      padding: 5px 11px 5px 5px; font-size: 12px; color: var(--ink-2); font-weight: 600;
+      box-shadow: var(--shadow-xs);
+    }
+    .g-step b { width: 21px; height: 21px; border-radius: 50%; background: var(--teal-soft); color: var(--teal-deep); display: inline-grid; place-items: center; font-size: 11px; }
+    .flow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0 24px; }
+    .flow-card {
+      background: #fff; border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: var(--shadow-sm); overflow: hidden; display: flex; flex-direction: column;
+    }
+    .flow-card-top { padding: 18px 20px 14px; border-bottom: 1px solid var(--line-soft); background: linear-gradient(180deg, #fbfdfc 0%, #f5f9f7 100%); }
+    .flow-kicker { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .flow-num { font-size: 10.5px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); }
+    .flow-status { font-size: 10px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-line); }
+    .flow-card h2 { margin: 0 0 6px; font-size: 19px; line-height: 1.24; font-weight: 750; color: #0a1f1a; }
+    .flow-card p { margin: 0; font-size: 12.8px; color: var(--muted); line-height: 1.5; }
+    .flow-card-body { padding: 14px 20px 16px; flex: 1; display: flex; flex-direction: column; }
+    .flow-points { margin: 0 0 14px; padding-left: 17px; font-size: 12px; color: var(--ink-2); line-height: 1.55; }
+    .flow-points li { margin-bottom: 3px; }
+    .flow-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .flow-meta span { font-size: 10.8px; font-weight: 650; color: var(--muted); background: var(--surface-soft); border: 1px solid var(--line-soft); border-radius: 5px; padding: 2px 7px; }
+    .flow-card-actions { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .open-btn {
+      display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px;
+      background: var(--teal); color: #fff; border-radius: var(--r-sm); text-decoration: none;
+      font-size: 13px; font-weight: 700; box-shadow: var(--shadow-xs);
+    }
+    .open-btn:hover { background: var(--teal-deep); }
+    .open-note { font-size: 11px; color: var(--muted); }
+    .gallery-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-top: 6px; }
+    .g-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 15px 17px; box-shadow: var(--shadow-xs); }
+    .g-card h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 750; display: flex; align-items: center; gap: 6px; color: var(--ink); }
+    .g-card h3 svg { color: var(--teal); }
+    .g-card p, .g-card li { font-size: 12.2px; color: var(--ink-2); line-height: 1.55; }
+    .g-card ul { margin: 0; padding-left: 17px; }
+    .g-card li { margin-bottom: 3px; }
+    .planned { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .planned span { font-size: 11.2px; color: var(--muted); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; }
+    .gallery-foot { margin-top: 18px; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+    .gallery-foot strong { color: var(--ink); }
+    @media (max-width: 820px) {
+      .flow-grid, .gallery-grid { grid-template-columns: 1fr; }
+      .gallery-hero h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="gallery-top">
+    <div class="mock-top-brand">
+      <span class="mock-logo" aria-hidden="true">A</span>
+      <div class="mock-top-title">
+        <strong>Anita Medical — UX mockup gallery</strong>
+        <span>Operations console · clickable flows for stakeholder approval</span>
+      </div>
+      <div class="mock-top-badges">
+        <span class="mock-badge">DESIGN MOCKUP</span>
+        <span class="mock-badge mock-badge-warn">SAMPLE DATA — NOTHING SAVED</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="gallery-wrap">
+    <section class="gallery-hero">
+      <span class="eyebrow">Clickable UX mockups · v1.0 · 2027-01-01</span>
+      <h1>Walk through the new design before anything is built</h1>
+      <p>These are clickable previews of the redesigned Operations Console and Android field app, made for Product Owner and stakeholder approval. Each of the nine flows follows one persona through real screens with <strong>dummy data</strong> and a plain-language guide beside every step. Nothing here is connected to the live app and nothing is saved.</p>
+      <p><strong>Feedback so far:</strong> reviewers asked for queue screens that allow approving or rejecting one or several items — individually or in bulk. That pattern (row checkboxes, bulk bar, row quick actions, confirmations, per-item results and safety exclusions) has been applied to every approval queue: Materials (01), Centre proposals (04), Service tickets (06) and Commercial approvals (07). A second reviewer note asked for two things across web and Android — after submitting, show clearly <strong>where the request is pending</strong> (stage, role or named approver, waiting time, next step, who to contact), and make <strong>errors explain why</strong> they happened and what to do. Both are now added to the mockups (see step 6 and step 13 of Flow 09; pending-status cards in Flows 02, 04, 05, 06, 07).</p>
+      <div class="gallery-steps">
+        <span class="g-step"><b>1</b> Pick a flow below</span>
+        <span class="g-step"><b>2</b> Press <strong>Next →</strong> or a step chip</span>
+        <span class="g-step"><b>3</b> Read the guide on the right</span>
+        <span class="g-step"><b>4</b> Print / Save PDF or use feedback.md to approve</span>
+      </div>
+    </section>
+
+    <section class="flow-grid" aria-label="Available mockup flows">
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 01 · Materials</span><span class="flow-status">Ready for review</span></div>
+          <h2>Review and approve material movements</h2>
+          <p>Follow Priya Nair (Inventory user) from the pending queue to the decision: approve, reject with a reason, or handle the rare negative-stock override safely.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Pending queue with row checkboxes, row actions and bulk approve / reject for one or many materials</li>
+            <li>Movement detail with material slip, stock impact (On hand → movement → projected) and decision panel</li>
+            <li>Approve / reject outcomes, required reason validation and new reject confirmation dialog</li>
+            <li>Negative-stock warning, override reason, confirmation summary and audit trail</li>
+          </ul>
+          <div class="flow-meta">
+            <span>15 steps</span><span>Persona: Inventory user</span><span>Routes: /inventory, /inventory/[id]</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-01-materials-approval/index.html">Open Flow 01 — Materials →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 02 · Inventory</span><span class="flow-status">Ready for review</span></div>
+          <h2>Stock overview and daily inventory operations</h2>
+          <p>Follow Priya through stock on hand, the materials master, supplier receipts, stock transfers, blind cycle counts, holds, locations and stock movements.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Stock overview with summary cards, plain-language metrics and labelled Proposed / Held / Reorder columns</li>
+            <li>Materials master list and sectioned Add material form with live summary</li>
+            <li>Supplier receipt and stock transfer forms with before → after previews and dispatch confirmation</li>
+            <li>Blind cycle count, variance confirmation and proposed adjustments that feed Flow 01</li>
+            <li>Stock holds, locations and stock movement forms with safety rules explained before saving</li>
+          </ul>
+          <div class="flow-meta">
+            <span>16 steps</span><span>Persona: Inventory user</span><span>Routes: /inventory/**</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-02-inventory-operations/index.html">Open Flow 02 — Inventory →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 03 · Sign in, access &amp; app shell</span><span class="flow-status">Ready for review</span></div>
+          <h2>Sign in safely and land on the right work</h2>
+          <p>Follow Arjun Deshmukh (Reporting manager) through login, role-based landing, access denied, session/account switching and navigation that never offers pages a role cannot open.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Role map across all personas and the role-filtered navigation shell</li>
+            <li>Login with clear errors, role landing and a side-by-side role views comparison</li>
+            <li>No-access page, switch account, 404 and breadcrumb safety pages</li>
+            <li>Navigation only shows destinations the signed-in role can actually open</li>
+          </ul>
+          <div class="flow-meta">
+            <span>10 steps</span><span>Persona: Reporting manager</span><span>Routes: /login, /no-access, 404</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-03-sign-in-access-shell/index.html">Open Flow 03 — Sign in &amp; shell →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 04 · Centre approval</span><span class="flow-status">Ready for review</span></div>
+          <h2>Review centre proposals and decide — one or many</h2>
+          <p>Follow Arjun through the centre approval queue: approve or return one or several proposals, compare possible duplicates side by side, and reject with clear reasons.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Queue checkboxes, bulk approve / return / reject and row quick actions</li>
+            <li>Duplicate proposal CR-1003 must be reviewed individually — excluded from bulk approve</li>
+            <li>Bulk return needs one shared note; confirmation dialog and per-item results with partial-failure handling</li>
+            <li>Proposal detail, approve confirmation, returned outcome and submission view</li>
+          </ul>
+          <div class="flow-meta">
+            <span>12 steps</span><span>Persona: Reporting manager</span><span>Routes: /queue, /queue/[id], /submissions/[id]</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-04-centre-approval/index.html">Open Flow 04 — Centre approval →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 05 · Centre directory</span><span class="flow-status">Ready for review</span></div>
+          <h2>Find a centre, check its details and propose a correction</h2>
+          <p>Follow Meera Iyer (Master data admin) through the centre directory: search and filter, read a contact-first centre record, verify contact details and propose corrections.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Directory list with existing filters, sorting and paging; phone lookup marked as a backend gap (A1)</li>
+            <li>Centre detail with contact-first layout, address map and plain-language record</li>
+            <li>Two-step contact verification and propose correction form</li>
+            <li>Related records shown role-safely without leaking restricted data</li>
+          </ul>
+          <div class="flow-meta">
+            <span>7 steps</span><span>Persona: Master data admin</span><span>Routes: /centres, /centres/[id]</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-05-centre-directory/index.html">Open Flow 05 — Centre directory →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 06 · Service tickets</span><span class="flow-status">Ready for review</span></div>
+          <h2>Approve service tickets and follow the visit to completion</h2>
+          <p>Follow Arjun through the ticket queue and detail: decide one or many tickets, see why completion is blocked, and review the completed visit and service report.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Queue checkboxes, bulk approve / return / reject, row quick actions and new Returned / Rejected tabs</li>
+            <li>Shared return note, confirmation dialogs and per-item results</li>
+            <li>Ticket detail with stepper and next action; materials-pending completion gate explained</li>
+            <li>Completed visit with service report and feedback; search/sort gaps marked (A2/A3)</li>
+          </ul>
+          <div class="flow-meta">
+            <span>11 steps</span><span>Persona: Reporting manager</span><span>Routes: /tickets, /tickets/[id]</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-06-service-tickets/index.html">Open Flow 06 — Service tickets →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 07 · Commercial</span><span class="flow-status">Ready for review</span></div>
+          <h2>Quotations, approvals, purchase orders and finance handoff</h2>
+          <p>Follow Kavita Rao (Accounts user) through the commercial approvals inbox, commercial register, new quotation, PO value-mismatch exception, parts release and finance export.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Approval inbox with checkboxes, bulk approve / reject and row actions; mismatch steps open individually</li>
+            <li>Commercial register with KPIs, filters and linked PO status</li>
+            <li>New quotation with server-calculated totals; quotation detail with lines, totals, approval chain and PO</li>
+            <li>PO value-mismatch exception reason, parts release (system admin) and read-only finance export</li>
+          </ul>
+          <div class="flow-meta">
+            <span>11 steps</span><span>Persona: Accounts user</span><span>Routes: /commercial, /commercial/approvals, /commercial/quotations/[id]</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-07-commercial/index.html">Open Flow 07 — Commercial →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 08 · Master data, admin &amp; insight</span><span class="flow-status">Ready for review</span></div>
+          <h2>Maintain master data, administer users and read reports</h2>
+          <p>Follow Meera Iyer (Master data admin) through service types, services, model review, bulk import, users, teams, read-only configuration, reports, audit and notifications.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Service types and billable services clearly separated, with add forms</li>
+            <li>Model review queue (individual decisions) and catalogue models</li>
+            <li>Bulk import dry run with row-level errors, fix guidance and safe-import rules</li>
+            <li>Users, teams, read-only configuration, reports, audit and notification preferences</li>
+          </ul>
+          <div class="flow-meta">
+            <span>12 steps</span><span>Persona: Master data admin</span><span>Routes: /admin/**, /equipment/review, /reports, /audit</span><span>Desktop</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-08-master-data-admin-insight/index.html">Open Flow 08 — Admin &amp; insight →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="flow-card">
+        <div class="flow-card-top">
+          <div class="flow-kicker"><span class="flow-num">Flow 09 · Android field app</span><span class="flow-status">Ready for review</span></div>
+          <h2>Capture visits, raise tickets and complete work from the field</h2>
+          <p>Follow Rohan Mehta (Field engineer) on phone screens: login, home, centre capture with OCR, proposals, service visit and ticket, material with replacement photo, completion, service report, quotations and settings.</p>
+        </div>
+        <div class="flow-card-body">
+          <ul class="flow-points">
+            <li>Keyboard-safe login, settings and forms; flat hero, 12dp cards and icon + text status pills</li>
+            <li>Home with a bottom-navigation concept using existing destinations only (pending A16)</li>
+            <li>Centre capture stages, review form, proposals with Edit &amp; resubmit</li>
+            <li>After submitting, a clear where-is-it-pending card: stage, role or named approver, waiting time, next step and who to contact if urgent</li>
+            <li>My tickets loading / slow-network / error states and error-reason screens (what happened, why, what to do)</li>
+            <li>Ticket detail with materials gate and pending approver queue; add material with barcode scan and required replacement photo; completion outcomes and owner verification; service report and quotations</li>
+          </ul>
+          <div class="flow-meta">
+            <span>18 steps</span><span>Persona: Field engineer</span><span>Android · 23 existing routes</span><span>Phone 360dp · light/dark tokens</span>
+          </div>
+          <div class="flow-card-actions">
+            <a class="open-btn" href="flow-09-android-field-app/index.html">Open Flow 09 — Android field app →</a>
+            <span class="open-note">Opens offline · use Print / Save PDF</span>
+          </div>
+        </div>
+      </article>
+
+      <div class="g-card" style="grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap">
+        <div><h3 style="margin-bottom:2px">All nine flows are ready for stakeholder feedback</h3><p style="margin:0">112 steps in total. Each flow has its own <code>feedback.md</code> under its folder to record approve / change decisions.</p></div>
+        <div class="planned" style="margin:0"><span>01 Materials · 15</span><span>02 Inventory · 16</span><span>03 Sign in &amp; shell · 10</span><span>04 Centre approval · 12</span><span>05 Centre directory · 7</span><span>06 Service tickets · 11</span><span>07 Commercial · 11</span><span>08 Admin &amp; insight · 12</span><span>09 Android · 18</span></div>
+      </div>
+    </section>
+
+    <section class="gallery-grid">
+      <div class="g-card">
+        <h3><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 20v-7"/><path d="M12 20V6"/><path d="M17 20v-4"/></svg> How to open and share</h3>
+        <ul>
+          <li><strong>Offline:</strong> double-click <code>index.html</code> in this folder — it opens in any modern browser, no install or internet needed.</li>
+          <li><strong>Local server (optional):</strong> run <code>python -m http.server 8090</code> inside this <code>mockups</code> folder, then open <code>http://localhost:8090</code>.</li>
+          <li><strong>Share with remote stakeholders:</strong> zip the whole <code>mockups</code> folder (keep <code>_shared</code> together with the flow folders) or use the <strong>Print / Save PDF</strong> button to export each flow.</li>
+          <li><strong>Approval:</strong> record decisions in each flow’s <code>feedback.md</code> or annotate the printed PDF.</li>
+        </ul>
+      </div>
+      <div class="g-card">
+        <h3><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg> Ground rules</h3>
+        <ul>
+          <li><strong>Mockup only:</strong> no live app code, API, database, permissions or validation rules have changed.</li>
+          <li><strong>Dummy data:</strong> Sunrise Diagnostic Centre, Priya Nair, Rohan Mehta, TKT-2027-0042, MAT-XR-001 and all quantities are fictional sample data.</li>
+          <li><strong>No secrets or real records:</strong> neutral example URLs only; nothing typed into mockup fields is stored or sent anywhere.</li>
+          <li><strong>Grounded in the real app:</strong> labels, routes, statuses and rules follow the current codebase and the approved plan v2.1; proposals are marked “for approval”.</li>
+        </ul>
+        <h3 style="margin-top:13px">Decisions still open for approval</h3>
+        <div class="planned">
+          <span>A16 · Android bottom navigation</span><span>A20–A23 · single + bulk queue decisions</span><span>A1–A3 · list search / sort gaps</span><span>A17 · Android sorting (deferred)</span><span>A19 · Android dependencies</span>
+        </div>
+        <p style="margin:8px 0 0; font-size:11.5px; color:var(--muted)">Each flow’s final step lists the points to approve and the open decisions that affect it.</p>
+      </div>
+    </section>
+
+    <p class="gallery-foot"><strong>Next step:</strong> walk stakeholders through the nine flows (or the ones relevant to them), record their feedback in each flow’s <code>feedback.md</code>, and approve flow by flow. Implementation starts only after the relevant mockup is approved; nothing in the live dashboard, backend or Android app has been changed.</p>
+  </main>
+</body>
+</html>
