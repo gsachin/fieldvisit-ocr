@@ -1070,11 +1070,12 @@ confirm_centre_code_preflight() {
 
 assert_database_schema() {
   local db="$1" missing_sql missing index_sql index_count bad_condition
-  local constraint_sql constraint_count index_name migration spec
+  local constraint_sql constraint_count index_name migration must_be_unique spec
+  local attachment_kind_sql attachment_kind_count attachment_link_sql attachment_link_count
   missing_sql="SELECT COALESCE(string_agg(e.table_name || '.' || e.column_name, ', ' ORDER BY e.table_name, e.column_name), '')
 FROM (VALUES
 ('addresses','post_office'),('addresses','post_office_name'),
-('attachments','equipment_id'),
+('attachments','equipment_id'),('attachments','quotation_id'),
 ('centre_code_counters','state_code'),('centre_code_counters','last_sequence'),
 ('company_tax_profile','legal_name'),('company_tax_profile','gstin'),('company_tax_profile','state_code'),
 ('equipment','model_review_state'),('equipment','model_review_note'),('equipment','model_reviewed_by'),('equipment','model_reviewed_at'),
@@ -1082,26 +1083,35 @@ FROM (VALUES
 ('materials','description'),('materials','minimum_level'),('materials','image_storage_key'),('materials','image_mime'),('materials','image_sha256'),('materials','image_updated_at'),
 ('parts_releases','stock_posted_at'),
 ('quotation_lines','service_id'),
-('quotations','contingency_paise'),('quotations','stock_verification'),
+('quotations','contingency_paise'),('quotations','stock_verification'),('quotations','description'),
 ('service_catalogue','code'),('service_catalogue','standard_charge_paise'),('service_catalogue','gst_rate_bp')
 ) AS e(table_name, column_name)
 WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name::text = e.table_name AND c.column_name::text = e.column_name)"
   missing="$(db_scalar "$db" "$missing_sql")"
   if [ -n "$missing" ]; then
-    die "Database $db is missing expected columns (current migrations through 0053): $missing"
+    die "Database $db is missing expected columns (current migrations through 0054): $missing"
   fi
   for spec in \
-    "ix_materials_part_number_unique|0025" \
-    "uq_centres_centre_code_lower|0050" \
-    "uq_quotations_number_version|0052" \
-    "ux_inventory_issued_release_nonserial|0053" \
-    "ux_inventory_issued_release_serial|0053"; do
+    "ix_materials_part_number_unique|0025|unique" \
+    "uq_centres_centre_code_lower|0050|unique" \
+    "uq_quotations_number_version|0052|unique" \
+    "ux_inventory_issued_release_nonserial|0053|unique" \
+    "ux_inventory_issued_release_serial|0053|unique" \
+    "ix_attachments_quotation_id|0054|plain"; do
     index_name="${spec%%|*}"
-    migration="${spec##*|}"
-    index_sql="SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$index_name' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
+    migration="${spec#*|}"
+    migration="${migration%%|*}"
+    must_be_unique="${spec##*|}"
+    index_sql="SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$index_name'"
+    if [ "$must_be_unique" = "unique" ]; then
+      index_sql="$index_sql AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
+    fi
     index_count="$(db_scalar "$db" "$index_sql" | tr -d '[:space:]')"
     if [ "${index_count:-0}" -lt 1 ] 2>/dev/null; then
-      die "Database $db is missing the unique index $index_name (migration $migration)."
+      if [ "$must_be_unique" = "unique" ]; then
+        die "Database $db is missing the unique index $index_name (migration $migration)."
+      fi
+      die "Database $db is missing the index $index_name (migration $migration)."
     fi
   done
   constraint_sql="SELECT count(*) FROM pg_constraint WHERE conname = 'inventory_txn_type' AND pg_get_constraintdef(oid) LIKE '%issued%' AND pg_get_constraintdef(oid) LIKE '%issue_reversed%'"
@@ -1109,11 +1119,21 @@ WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schem
   if [ "${constraint_count:-0}" -lt 1 ] 2>/dev/null; then
     die "Database $db is missing the T15 inventory_txn_type check values (issued, issue_reversed) (migration 0053)."
   fi
+  attachment_kind_sql="SELECT count(*) FROM pg_constraint WHERE conname = 'attachment_kind' AND pg_get_constraintdef(oid) LIKE '%quotation_note%'"
+  attachment_kind_count="$(db_scalar "$db" "$attachment_kind_sql" | tr -d '[:space:]')"
+  if [ "${attachment_kind_count:-0}" -lt 1 ] 2>/dev/null; then
+    die "Database $db is missing the CQW attachment_kind value 'quotation_note' (migration 0054)."
+  fi
+  attachment_link_sql="SELECT count(*) FROM pg_constraint WHERE conname = 'fk_attachments_quotation_id_quotations' AND contype = 'f'"
+  attachment_link_count="$(db_scalar "$db" "$attachment_link_sql" | tr -d '[:space:]')"
+  if [ "${attachment_link_count:-0}" -lt 1 ] 2>/dev/null; then
+    die "Database $db is missing the attachments.quotation_id foreign key (migration 0054)."
+  fi
   bad_condition="$(db_scalar "$db" "SELECT count(*) FROM inventory_transactions WHERE condition IS NULL OR condition NOT IN ('new', 'used')" | tr -d '[:space:]')"
   if [ "${bad_condition:-0}" -gt 0 ] 2>/dev/null; then
     die "Database $db has $bad_condition inventory transaction(s) without a valid condition (new/used)."
   fi
-  info "Database ${db}: schema through 0053 present (columns, unique indexes, T15 enum values, condition values)"
+  info "Database ${db}: schema through 0054 present (columns, indexes, T15 enum values, condition values, attachment kinds, quotation link)"
 }
 
 assert_balance_projection() {
@@ -1248,6 +1268,9 @@ seed_user() {
 }
 
 login_has_role() {
+  # Requires EXACTLY the one requested role. init-db creates the admin with
+  # an implicit field_visitor role plus system_admin; create-user strips the
+  # extra role, so a dual-role account is re-seeded to a single-role account.
   local phone="$1" password="$2" role="$3" body
   body="$(python3 - "$phone" "$password" <<'PY'
 import json
@@ -1267,7 +1290,8 @@ try:
 except Exception:
     sys.exit(1)
 user = data.get("user") or {}
-sys.exit(0 if role in (user.get("roles") or []) else 1)
+roles = user.get("roles") or []
+sys.exit(0 if len(roles) == 1 and roles[0] == role else 1)
 ' "$role"
 }
 
@@ -1475,10 +1499,11 @@ for path in [
     "/v1/quotations/{quotation_id}/verify-stock",
     "/v1/quotations/{quotation_id}/send-for-acceptance",
     "/v1/releases", "/v1/releases/{release_id}/reverse",
+    "/v1/tickets/{ticket_id}/materials/{transaction_id}/evidence",
 ]:
     if path not in paths:
         fail("OpenAPI schema is missing path %s." % path)
-lines.append("OpenAPI includes current admin, commercial, release, report, export, material-image and model-review paths")
+lines.append("OpenAPI includes current admin, commercial, release, report, export, material-image, model-review and replacement-evidence paths")
 
 users = get("/v1/users?limit=200")
 if isinstance(users, dict):

@@ -33,6 +33,7 @@ dashboard/tsconfig.tsbuildinfo
 
 # Local Docker dev stack
 deploy/local/.env
+deploy/local/.tunnels/
 deploy/local/screenshots/
 
 # Terraform / infrastructure

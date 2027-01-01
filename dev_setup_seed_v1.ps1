@@ -878,19 +878,25 @@ function Assert-DatabaseSchema([string]$Database) {
         Fail "Database $Database is missing expected columns (current migrations through 0054): $missing"
     }
     $requiredIndexes = @(
-        @("ix_materials_part_number_unique", "0025"),
-        @("uq_centres_centre_code_lower", "0050"),
-        @("uq_quotations_number_version", "0052"),
-        @("ux_inventory_issued_release_nonserial", "0053"),
-        @("ux_inventory_issued_release_serial", "0053")
+        @("ix_materials_part_number_unique", "0025", $true),
+        @("uq_centres_centre_code_lower", "0050", $true),
+        @("uq_quotations_number_version", "0052", $true),
+        @("ux_inventory_issued_release_nonserial", "0053", $true),
+        @("ux_inventory_issued_release_serial", "0053", $true),
+        @("ix_attachments_quotation_id", "0054", $false)
     )
     foreach ($indexCheck in $requiredIndexes) {
         $indexName = $indexCheck[0]
         $migration = $indexCheck[1]
-        $indexSql = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$indexName' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
+        $mustBeUnique = $indexCheck[2]
+        $indexSql = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$indexName'"
+        if ($mustBeUnique) { $indexSql += " AND indexdef ILIKE 'CREATE UNIQUE INDEX%'" }
         $indexCount = [int](Get-DbScalar $Database $indexSql)
         if ($indexCount -lt 1) {
-            Fail "Database $Database is missing the unique index $indexName (migration $migration)."
+            if ($mustBeUnique) {
+                Fail "Database $Database is missing the unique index $indexName (migration $migration)."
+            }
+            Fail "Database $Database is missing the index $indexName (migration $migration)."
         }
     }
     $constraintSql = "SELECT count(*) FROM pg_constraint WHERE conname = 'inventory_txn_type' AND pg_get_constraintdef(oid) LIKE '%issued%' AND pg_get_constraintdef(oid) LIKE '%issue_reversed%'"
@@ -901,11 +907,15 @@ function Assert-DatabaseSchema([string]$Database) {
     if ([int](Get-DbScalar $Database $attachmentKindSql) -lt 1) {
         Fail "Database $Database is missing the CQW attachment_kind value 'quotation_note' (migration 0054)."
     }
+    $attachmentLinkSql = "SELECT count(*) FROM pg_constraint WHERE conname = 'fk_attachments_quotation_id_quotations' AND contype = 'f'"
+    if ([int](Get-DbScalar $Database $attachmentLinkSql) -lt 1) {
+        Fail "Database $Database is missing the attachments.quotation_id foreign key (migration 0054)."
+    }
     $badCondition = [int](Get-DbScalar $Database "SELECT count(*) FROM inventory_transactions WHERE condition IS NULL OR condition NOT IN ('new', 'used')")
     if ($badCondition -gt 0) {
         Fail "Database $Database has $badCondition inventory transaction(s) without a valid condition (new/used)."
     }
-    Write-Info "Database ${Database}: schema through 0054 present (columns, unique indexes, T15 enum values, condition values, attachment kinds)"
+    Write-Info "Database ${Database}: schema through 0054 present (columns, indexes, T15 enum values, condition values, attachment kinds, quotation link)"
 }
 
 function Assert-BalanceProjection([string]$Database, [string]$TestUrl = "") {
@@ -1319,11 +1329,12 @@ function Validate-FeatureEndpoints {
         "/v1/approval-rules",
         "/v1/quotations/{quotation_id}/verify-stock",
         "/v1/quotations/{quotation_id}/send-for-acceptance",
-        "/v1/releases", "/v1/releases/{release_id}/reverse"
+        "/v1/releases", "/v1/releases/{release_id}/reverse",
+        "/v1/tickets/{ticket_id}/materials/{transaction_id}/evidence"
     )) {
         if ($paths -notcontains $path) { Fail "OpenAPI schema is missing path $path." }
     }
-    Write-Info "OpenAPI includes current admin, commercial, release, report, export, material-image and model-review paths"
+    Write-Info "OpenAPI includes current admin, commercial, release, report, export, material-image, model-review and replacement-evidence paths"
 
     $users = Invoke-ApiGet "/v1/users?limit=200" $token
     if (-not ($users | Where-Object { $_.phone -eq $script:AdminPhone })) {

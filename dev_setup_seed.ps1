@@ -33,6 +33,10 @@
 .PARAMETER ResetDemo
   Recreate the demo rows (demo rows only).
 
+.PARAMETER SkipTunnels
+  Do not start/refresh the Cloudflare quick tunnels for the dev dashboard
+  (3000), backend (18010) and PostgreSQL (55432).
+
 .PARAMETER WithEmulator
   Install an API 36 emulator image and create an AVD.
 
@@ -51,6 +55,7 @@ param(
     [switch]$SkipAndroid,
     [switch]$SkipAndroidBuild,
     [switch]$ResetDemo,
+    [switch]$SkipTunnels,
     [switch]$WithEmulator
 )
 
@@ -67,10 +72,6 @@ $BackendVenv = Join-Path $BackendDir ".venv"
 $BackendVenvPython = Join-Path $BackendVenv "Scripts\python.exe"
 $BackendRequirements = Join-Path $BackendDir "requirements-dev.txt"
 $CmdlineToolsVersion = if ($env:ANITA_CMDLINE_TOOLS_VERSION) { $env:ANITA_CMDLINE_TOOLS_VERSION } else { "11076708" }
-
-# Optional public URL for the dev backend, e.g. a cloudflared quick tunnel.
-# Override with ANITA_PUBLIC_URL. Quick-tunnel URLs change on every restart.
-$PublicTunnelUrl = if ($env:ANITA_PUBLIC_URL) { $env:ANITA_PUBLIC_URL.TrimEnd('/') } else { "https://hill-inner-designer-interest.trycloudflare.com" }
 
 $FieldPhone = "+919876543210"
 $FieldPassword = "FieldDevPassw0rd!"
@@ -834,13 +835,14 @@ function Confirm-CentreCodePreflight([string]$Database) {
 }
 
 function Assert-DatabaseSchema([string]$Database) {
-    # Column markers for migrations 0023-0053 (existing baseline checks plus
+    # Column markers for migrations 0023-0054 (existing baseline checks plus
     # T3 tax profile, T7 Post Office, T8 centre counters, T13 service
-    # catalogue, T14 quotation lifecycle and T15 release stock columns).
+    # catalogue, T14 quotation lifecycle, T15 release stock columns and CQW
+    # quotation context/linked-file columns).
     $missingSql = "SELECT COALESCE(string_agg(e.table_name || '.' || e.column_name, ', ' ORDER BY e.table_name, e.column_name), '') " +
         "FROM (VALUES " +
         "('addresses','post_office'),('addresses','post_office_name')," +
-        "('attachments','equipment_id')," +
+        "('attachments','equipment_id'),('attachments','quotation_id')," +
         "('centre_code_counters','state_code'),('centre_code_counters','last_sequence')," +
         "('company_tax_profile','legal_name'),('company_tax_profile','gstin'),('company_tax_profile','state_code')," +
         "('equipment','model_review_state'),('equipment','model_review_note'),('equipment','model_reviewed_by'),('equipment','model_reviewed_at')," +
@@ -848,39 +850,53 @@ function Assert-DatabaseSchema([string]$Database) {
         "('materials','description'),('materials','minimum_level'),('materials','image_storage_key'),('materials','image_mime'),('materials','image_sha256'),('materials','image_updated_at')," +
         "('parts_releases','stock_posted_at')," +
         "('quotation_lines','service_id')," +
-        "('quotations','contingency_paise'),('quotations','stock_verification')," +
+        "('quotations','contingency_paise'),('quotations','stock_verification'),('quotations','description')," +
         "('service_catalogue','code'),('service_catalogue','standard_charge_paise'),('service_catalogue','gst_rate_bp')" +
         ") AS e(table_name, column_name) " +
         "WHERE NOT EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name::text = e.table_name AND c.column_name::text = e.column_name)"
     $missing = Get-DbScalar $Database $missingSql
     if ($missing) {
-        Fail "Database $Database is missing expected columns (current migrations through 0053): $missing"
+        Fail "Database $Database is missing expected columns (current migrations through 0054): $missing"
     }
     $requiredIndexes = @(
-        @("ix_materials_part_number_unique", "0025"),
-        @("uq_centres_centre_code_lower", "0050"),
-        @("uq_quotations_number_version", "0052"),
-        @("ux_inventory_issued_release_nonserial", "0053"),
-        @("ux_inventory_issued_release_serial", "0053")
+        @("ix_materials_part_number_unique", "0025", $true),
+        @("uq_centres_centre_code_lower", "0050", $true),
+        @("uq_quotations_number_version", "0052", $true),
+        @("ux_inventory_issued_release_nonserial", "0053", $true),
+        @("ux_inventory_issued_release_serial", "0053", $true),
+        @("ix_attachments_quotation_id", "0054", $false)
     )
     foreach ($indexCheck in $requiredIndexes) {
         $indexName = $indexCheck[0]
         $migration = $indexCheck[1]
-        $indexSql = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$indexName' AND indexdef ILIKE 'CREATE UNIQUE INDEX%'"
+        $mustBeUnique = $indexCheck[2]
+        $indexSql = "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = '$indexName'"
+        if ($mustBeUnique) { $indexSql += " AND indexdef ILIKE 'CREATE UNIQUE INDEX%'" }
         $indexCount = [int](Get-DbScalar $Database $indexSql)
         if ($indexCount -lt 1) {
-            Fail "Database $Database is missing the unique index $indexName (migration $migration)."
+            if ($mustBeUnique) {
+                Fail "Database $Database is missing the unique index $indexName (migration $migration)."
+            }
+            Fail "Database $Database is missing the index $indexName (migration $migration)."
         }
     }
     $constraintSql = "SELECT count(*) FROM pg_constraint WHERE conname = 'inventory_txn_type' AND pg_get_constraintdef(oid) LIKE '%issued%' AND pg_get_constraintdef(oid) LIKE '%issue_reversed%'"
     if ([int](Get-DbScalar $Database $constraintSql) -lt 1) {
         Fail "Database $Database is missing the T15 inventory_txn_type check values (issued, issue_reversed) (migration 0053)."
     }
+    $attachmentKindSql = "SELECT count(*) FROM pg_constraint WHERE conname = 'attachment_kind' AND pg_get_constraintdef(oid) LIKE '%quotation_note%'"
+    if ([int](Get-DbScalar $Database $attachmentKindSql) -lt 1) {
+        Fail "Database $Database is missing the CQW attachment_kind value 'quotation_note' (migration 0054)."
+    }
+    $attachmentLinkSql = "SELECT count(*) FROM pg_constraint WHERE conname = 'fk_attachments_quotation_id_quotations' AND contype = 'f'"
+    if ([int](Get-DbScalar $Database $attachmentLinkSql) -lt 1) {
+        Fail "Database $Database is missing the attachments.quotation_id foreign key (migration 0054)."
+    }
     $badCondition = [int](Get-DbScalar $Database "SELECT count(*) FROM inventory_transactions WHERE condition IS NULL OR condition NOT IN ('new', 'used')")
     if ($badCondition -gt 0) {
         Fail "Database $Database has $badCondition inventory transaction(s) without a valid condition (new/used)."
     }
-    Write-Info "Database ${Database}: schema through 0053 present (columns, unique indexes, T15 enum values, condition values)"
+    Write-Info "Database ${Database}: schema through 0054 present (columns, indexes, T15 enum values, condition values, attachment kinds, quotation link)"
 }
 
 function Assert-BalanceProjection([string]$Database, [string]$TestUrl = "") {
@@ -1104,11 +1120,15 @@ function Seed-User([string]$Phone, [string]$Name, [string]$Role, [string]$Passwo
 }
 
 function Test-UserRole([string]$Role, [string]$Phone, [string]$Password) {
+    # Requires EXACTLY the one requested role. init-db creates the admin with
+    # an implicit field_visitor role plus system_admin; create-user strips the
+    # extra role, so a dual-role account is re-seeded to a single-role account.
     $body = @{ phone = $Phone; password = $Password } | ConvertTo-Json -Compress
     try {
         $response = Invoke-RestMethod -Uri "http://127.0.0.1:18010/v1/auth/login" -Method Post -ContentType "application/json" -Body $body -TimeoutSec 10
         if (-not $response.user) { return $false }
-        return ($response.user.roles -contains $Role)
+        $roles = @($response.user.roles)
+        return ($roles.Count -eq 1 -and $roles[0] -eq $Role)
     } catch {
         return $false
     }
@@ -1237,6 +1257,16 @@ function Invoke-ApiGet([string]$Path, [string]$Token) {
     return Invoke-RestMethod -Uri ("http://127.0.0.1:18010" + $Path) -Method Get -Headers $headers -TimeoutSec 10
 }
 
+function Get-ApiListCount($Value) {
+    if ($null -eq $Value) { return 0 }
+    if ($Value.PSObject.Properties.Name -contains "items") {
+        if ($null -eq $Value.items) { return 0 }
+        return @($Value.items | ForEach-Object { $_ }).Count
+    }
+    if ($Value -is [System.Array]) { return $Value.Count }
+    return 1
+}
+
 function Validate-FeatureEndpoints {
     Write-Section "Validate new API surfaces"
     $body = @{ phone = $script:AdminPhone; password = $script:AdminPassword } | ConvertTo-Json -Compress
@@ -1266,20 +1296,21 @@ function Validate-FeatureEndpoints {
         "/v1/approval-rules",
         "/v1/quotations/{quotation_id}/verify-stock",
         "/v1/quotations/{quotation_id}/send-for-acceptance",
-        "/v1/releases", "/v1/releases/{release_id}/reverse"
+        "/v1/releases", "/v1/releases/{release_id}/reverse",
+        "/v1/tickets/{ticket_id}/materials/{transaction_id}/evidence"
     )) {
         if ($paths -notcontains $path) { Fail "OpenAPI schema is missing path $path." }
     }
-    Write-Info "OpenAPI includes current admin, commercial, release, report, export, material-image and model-review paths"
+    Write-Info "OpenAPI includes current admin, commercial, release, report, export, material-image, model-review and replacement-evidence paths"
 
-    $users = @(Invoke-ApiGet "/v1/users?limit=200" $token)
+    $users = Invoke-ApiGet "/v1/users?limit=200" $token
     if (-not ($users | Where-Object { $_.phone -eq $script:AdminPhone })) {
         Fail "GET /v1/users did not include the seeded system admin."
     }
     if (-not ($users | Where-Object { $_.phone -eq $AccountsPhone })) {
         Fail "GET /v1/users did not include the seeded accounts user."
     }
-    Write-Info ("GET /v1/users: {0} account(s)" -f $users.Count)
+    Write-Info ("GET /v1/users: {0} account(s)" -f (Get-ApiListCount $users))
 
     $null = Invoke-ApiGet "/v1/teams" $token
     Write-Info "GET /v1/teams: ok"
@@ -1303,28 +1334,28 @@ function Validate-FeatureEndpoints {
     }
     Write-Info "GET /v1/admin/tax-profile: ok"
 
-    $serviceCatalogue = @(Invoke-ApiGet "/v1/service-catalogue?include_inactive=true" $token)
-    Write-Info ("GET /v1/service-catalogue: {0} service(s)" -f $serviceCatalogue.Count)
+    $serviceCatalogue = Invoke-ApiGet "/v1/service-catalogue?include_inactive=true" $token
+    Write-Info ("GET /v1/service-catalogue: {0} service(s)" -f (Get-ApiListCount $serviceCatalogue))
 
-    $quotationRules = @(Invoke-ApiGet "/v1/approval-rules?scope=quotation&active_only=true" $token)
+    $quotationRules = Invoke-ApiGet "/v1/approval-rules?scope=quotation&active_only=true" $token
     if (-not ($quotationRules | Where-Object { $_.approver_role -eq "accounts" })) {
         Fail "No active quotation approval rule targets accounts (T14 migration 0052); configure one before using quotations."
     }
-    Write-Info ("GET /v1/approval-rules: {0} active quotation rule(s)" -f $quotationRules.Count)
+    Write-Info ("GET /v1/approval-rules: {0} active quotation rule(s)" -f (Get-ApiListCount $quotationRules))
 
-    $serviceTypes = @(Invoke-ApiGet "/v1/service-types?include_inactive=true" $token)
+    $serviceTypes = Invoke-ApiGet "/v1/service-types?include_inactive=true" $token
     foreach ($code in @("amc", "preventive", "breakdown")) {
         if (-not ($serviceTypes | Where-Object { $_.code -eq $code })) {
             Fail "Reference service type '$code' is missing."
         }
     }
-    Write-Info ("GET /v1/service-types: {0} type(s)" -f $serviceTypes.Count)
+    Write-Info ("GET /v1/service-types: {0} type(s)" -f (Get-ApiListCount $serviceTypes))
 
-    $models = @(Invoke-ApiGet "/v1/models?limit=200" $token)
+    $models = Invoke-ApiGet "/v1/models?limit=200" $token
     if (-not ($models | Where-Object { $_.product_code -eq "MDL-DEMO-001" })) {
         Fail "Demo model MDL-DEMO-001 is missing."
     }
-    Write-Info ("GET /v1/models: {0} model(s)" -f $models.Count)
+    Write-Info ("GET /v1/models: {0} model(s)" -f (Get-ApiListCount $models))
 
     $pending = Invoke-ApiGet "/v1/equipment?model_review_state=pending&limit=1" $token
     if (-not ($pending.PSObject.Properties.Name -contains "items")) {
@@ -1348,17 +1379,69 @@ function Validate-FeatureEndpoints {
     Write-Info ("GET /v1/exports/visits (JSON): {0} row(s)" -f $export.row_count)
 }
 
+function Invoke-DevTunnels {
+    Write-Section "Cloudflare tunnels (dev)"
+    $tunnelScript = Join-Path $RootDir "tunnels.ps1"
+    if (-not (Test-Path $tunnelScript)) {
+        Write-Warn "tunnels.ps1 not found at $tunnelScript; skipping Cloudflare tunnels."
+        return
+    }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $tunnelScript
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warn "Cloudflare tunnel setup failed (exit code $LASTEXITCODE); continuing with local URLs only."
+        return
+    }
+    $publicDashboard = Get-EnvValue "PUBLIC_DASHBOARD_URL"
+    $publicBackend = Get-EnvValue "PUBLIC_BACKEND_URL"
+    $publicDb = Get-EnvValue "DB_TUNNEL_URL"
+    if ($publicDashboard) { Write-Info "Dashboard tunnel: $publicDashboard" }
+    if ($publicBackend) { Write-Info "Backend tunnel:   $publicBackend" }
+    if ($publicDb) { Write-Info "SQL tunnel:       $publicDb (DB_TUNNEL_URL)" }
+}
+
 function Show-Summary {
     Write-Section "Ready"
     if (-not $SkipDocker) {
         Write-Host "Dashboard:       http://127.0.0.1:3000"
         Write-Host "Backend API:     http://127.0.0.1:18010/docs"
         Write-Host "Health:          http://127.0.0.1:18010/health"
-        if ($PublicTunnelUrl) {
-            Write-Host "Public tunnel:   $PublicTunnelUrl"
-            Write-Host "Public API docs: $PublicTunnelUrl/docs"
-        }
         Write-Host "PostgreSQL:      127.0.0.1:55432  (database anita / anita_test, user anita)"
+        $publicDashboard = Get-EnvValue "PUBLIC_DASHBOARD_URL"
+        $publicBackend = Get-EnvValue "PUBLIC_BACKEND_URL"
+        $publicDb = Get-EnvValue "DB_TUNNEL_URL"
+        if ($publicDashboard -or $publicBackend -or $publicDb) {
+            Write-Host ""
+            Write-Host "Cloudflare tunnel URLs (deploy/local/.env)" -ForegroundColor Cyan
+            if ($publicDashboard) { Write-Host "  Dashboard:       $publicDashboard" }
+            if ($publicBackend) {
+                Write-Host "  Backend API:     $publicBackend/docs"
+                Write-Host "  Backend health:  $publicBackend/health"
+            }
+            if ($publicDb) {
+                Write-Host "  SQL tunnel:      $publicDb  (DB_TUNNEL_URL)"
+                Write-Host "  SQL via tunnel:  powershell -ExecutionPolicy Bypass -File .\db-connect.ps1 -Sql `"SELECT 1;`""
+            }
+        } elseif ($SkipTunnels) {
+            Write-Warn "Cloudflare tunnels skipped (-SkipTunnels)."
+        }
+        $localDbPassword = Get-EnvValue "POSTGRES_PASSWORD"
+        if ($localDbPassword) {
+            $encodedDbPwd = [uri]::EscapeDataString($localDbPassword)
+            Write-Host ""
+            Write-Host "Database connection (DEV ONLY -- NEVER PROD)" -ForegroundColor Yellow
+            Write-Host "  DB user:          anita"
+            Write-Host "  DB password:      $localDbPassword"
+            Write-Host "  Local URL:        postgresql://anita:$encodedDbPwd@127.0.0.1:55432/anita"
+            Write-Host "  SQLAlchemy URL:   postgresql+psycopg://anita:$encodedDbPwd@127.0.0.1:55432/anita"
+            if ($publicDb) {
+                $devTunnelHost = ($publicDb -replace '^[a-z]+://', '').TrimEnd('/')
+                Write-Host "  Tunnel URL:       postgresql://anita:$encodedDbPwd@$devTunnelHost/anita  (via cloudflared access tcp)"
+                Write-Host ("  Manual bridge:    cloudflared access tcp --hostname {0} --url 127.0.0.1:15432" -f $devTunnelHost)
+            }
+            Write-Host "  Generate again:   powershell -ExecutionPolicy Bypass -File .\db-connect.ps1 -ShowConnectionString"
+            Write-Host "  Run SQL (tunnel): powershell -ExecutionPolicy Bypass -File .\db-connect.ps1 -Sql `"SELECT 1;`""
+            Write-Host "  Run SQL (local):  powershell -ExecutionPolicy Bypass -File .\db-connect.ps1 -Url `"postgresql://anita:$encodedDbPwd@127.0.0.1:55432/anita`" -Sql `"SELECT 1;`""
+        }
         Write-Host "Android emulator server URL: http://10.0.2.2:18010"
         Write-Host "Physical device: adb reverse tcp:18010 tcp:18010, then http://127.0.0.1:18010"
         Write-Host "New areas:       /commercial, /commercial/approvals, /commercial/finance-export, /inventory, /equipment/review, /reports"
@@ -1429,6 +1512,10 @@ if (-not $SkipDocker) {
     Validate-Databases
     Seed-Data
     Validate-Stack
+}
+
+if ((-not $SkipDocker) -and (-not $SkipTunnels)) {
+    Invoke-DevTunnels
 }
 
 if ((-not $SkipAndroid) -and (-not $SkipAndroidBuild)) {
