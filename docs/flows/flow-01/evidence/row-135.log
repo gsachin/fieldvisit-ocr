@@ -1,0 +1,47 @@
+
+=== 2027-01-02T01:49:31 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts '"'"'app/(app)/inventory/actions.test.ts'"'"' lib/material-decision.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/material-decision.test.ts (5 tests) 5ms
+ ✓ app/(app)/inventory/actions.test.ts (9 tests) 10ms
+ ✓ components/InventoryPendingQueue.test.ts (10 tests) 243ms
+
+ Test Files  3 passed (3)
+      Tests  24 passed (24)
+   Start at  01:49:30
+   Duration  1.10s (transform 239ms, setup 0ms, collect 334ms, tests 258ms, environment 410ms, prepare 233ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts '"'"'app/(app)/inventory/actions.test.ts'"'"' lib/material-decision.test.ts'
+
+=== 2027-01-02T01:49:35 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:49:40 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:49:49 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=135 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-reject-reason FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS="input[aria-label='"'"'Select Cooling fan assembly'"'"']||.bulk-bar .btn-danger" FLOW01_AFTER_CLICK_EXPECTS="Reason for rejection||Wrong quantity counted||Wrong material selected||Duplicate entry||Opening stock missing||Other correction||Required; 10–500 characters." FLOW01_AFTER_CLICK_SELECTORS="#bulk-reject-reason" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:61:5 › Flow 01 row 135 live check bulk-reject-reason (5.8s)
+
+  1 passed (7.3s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=135 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-reject-reason FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS="input[aria-label='"'"'Select Cooling fan assembly'"'"']||.bulk-bar .btn-danger" FLOW01_AFTER_CLICK_EXPECTS="Reason for rejection||Wrong quantity counted||Wrong material selected||Duplicate entry||Opening stock missing||Other correction||Required; 10–500 characters." FLOW01_AFTER_CLICK_SELECTORS="#bulk-reject-reason" npx playwright test tests/e2e/flow01-live.spec.ts'

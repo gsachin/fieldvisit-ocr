@@ -1,0 +1,46 @@
+
+=== 2027-01-02T01:48:54 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/inventory-queue.test.ts (6 tests) 4ms
+ ✓ components/InventoryPendingQueue.test.ts (10 tests) 241ms
+
+ Test Files  2 passed (2)
+      Tests  16 passed (16)
+   Start at  01:48:52
+   Duration  1.14s (transform 194ms, setup 0ms, collect 246ms, tests 245ms, environment 405ms, prepare 213ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts'
+
+=== 2027-01-02T01:48:56 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:49:01 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:49:11 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=133 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-reject-selection FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS="input[aria-label='"'"'Select Cooling fan assembly'"'"']" FLOW01_AFTER_CLICK_EXPECTS="1 selected||needs override — open individually to approve" FLOW01_AFTER_CLICK_SELECTORS=".bulk-bar" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:61:5 › Flow 01 row 133 live check bulk-reject-selection (7.4s)
+
+  1 passed (9.1s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=133 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-reject-selection FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS="input[aria-label='"'"'Select Cooling fan assembly'"'"']" FLOW01_AFTER_CLICK_EXPECTS="1 selected||needs override — open individually to approve" FLOW01_AFTER_CLICK_SELECTORS=".bulk-bar" npx playwright test tests/e2e/flow01-live.spec.ts'

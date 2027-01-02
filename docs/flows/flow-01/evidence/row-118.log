@@ -1,0 +1,46 @@
+
+=== 2027-01-02T01:33:20 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryDetailDecision.test.ts components/StockImpactStrip.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/StockImpactStrip.test.ts (3 tests) 9ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 140ms
+
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+   Start at  01:33:18
+   Duration  1.16s (transform 215ms, setup 0ms, collect 322ms, tests 149ms, environment 485ms, prepare 168ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryDetailDecision.test.ts components/StockImpactStrip.test.ts'
+
+=== 2027-01-02T01:33:22 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:33:27 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:33:36 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=118 FLOW01_ROUTE="/inventory/cd162f04-dcc8-4a8b-b462-c1ab4215d976" FLOW01_ROLE=inventory_user FLOW01_SLUG=negative-warning FLOW01_EXPECTS="Approving would take on hand to -2 pcs||Record opening stock||Add stock by adjustment||reject with a reason" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:56:5 › Flow 01 row 118 live check negative-warning (5.7s)
+
+  1 passed (7.5s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=118 FLOW01_ROUTE="/inventory/cd162f04-dcc8-4a8b-b462-c1ab4215d976" FLOW01_ROLE=inventory_user FLOW01_SLUG=negative-warning FLOW01_EXPECTS="Approving would take on hand to -2 pcs||Record opening stock||Add stock by adjustment||reject with a reason" npx playwright test tests/e2e/flow01-live.spec.ts'

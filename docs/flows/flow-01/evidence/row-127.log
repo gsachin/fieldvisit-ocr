@@ -1,0 +1,47 @@
+
+=== 2027-01-02T01:37:38 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts '"'"'app/(app)/inventory/actions.test.ts'"'"' lib/inventory-queue.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/inventory-queue.test.ts (6 tests) 5ms
+ ✓ app/(app)/inventory/actions.test.ts (9 tests) 13ms
+ ✓ components/InventoryPendingQueue.test.ts (10 tests) 236ms
+
+ Test Files  3 passed (3)
+      Tests  25 passed (25)
+   Start at  01:37:36
+   Duration  1.36s (transform 279ms, setup 0ms, collect 399ms, tests 254ms, environment 536ms, prepare 314ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts '"'"'app/(app)/inventory/actions.test.ts'"'"' lib/inventory-queue.test.ts'
+
+=== 2027-01-02T01:37:40 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:37:45 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:37:54 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=127 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-approve-dialog FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS="input[aria-label='"'"'Select Ultrasound probe gel'"'"']||.bulk-bar .btn-primary" FLOW01_AFTER_CLICK_EXPECTS="Approve 1 selected material movement?||Each movement is approved individually and checked against current stock.||Approve 1 movement" FLOW01_AFTER_CLICK_SELECTORS="dialog[open]" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:61:5 › Flow 01 row 127 live check bulk-approve-dialog (5.6s)
+
+  1 passed (7.3s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=127 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-approve-dialog FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS="input[aria-label='"'"'Select Ultrasound probe gel'"'"']||.bulk-bar .btn-primary" FLOW01_AFTER_CLICK_EXPECTS="Approve 1 selected material movement?||Each movement is approved individually and checked against current stock.||Approve 1 movement" FLOW01_AFTER_CLICK_SELECTORS="dialog[open]" npx playwright test tests/e2e/flow01-live.spec.ts'

@@ -1,0 +1,46 @@
+
+=== 2027-01-02T01:37:56 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts '"'"'app/(app)/inventory/actions.test.ts'"'"''
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ app/(app)/inventory/actions.test.ts (9 tests) 8ms
+ ✓ components/InventoryPendingQueue.test.ts (10 tests) 235ms
+
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+   Start at  01:37:55
+   Duration  1.03s (transform 173ms, setup 0ms, collect 251ms, tests 243ms, environment 384ms, prepare 124ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts '"'"'app/(app)/inventory/actions.test.ts'"'"''
+
+=== 2027-01-02T01:37:58 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:38:03 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:38:11 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=128 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-approve-note FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS="input[aria-label='"'"'Select Ultrasound probe gel'"'"']||.bulk-bar .btn-primary" FLOW01_AFTER_CLICK_EXPECTS="Approval note||optional, applies to all selected||up to 2,000 characters per movement. Recorded on each movement’s audit trail." FLOW01_AFTER_CLICK_SELECTORS="dialog[open]" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:61:5 › Flow 01 row 128 live check bulk-approve-note (5.4s)
+
+  1 passed (6.6s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=128 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-approve-note FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS="input[aria-label='"'"'Select Ultrasound probe gel'"'"']||.bulk-bar .btn-primary" FLOW01_AFTER_CLICK_EXPECTS="Approval note||optional, applies to all selected||up to 2,000 characters per movement. Recorded on each movement’s audit trail." FLOW01_AFTER_CLICK_SELECTORS="dialog[open]" npx playwright test tests/e2e/flow01-live.spec.ts'

@@ -67,6 +67,7 @@ const STOCK_ICONS: Record<string, string> = {
 
 const STATUS_ICONS: Record<string, string> = {
   cancelled: "↩",
+  proposed: "◷",
 };
 
 export function StatusPill({

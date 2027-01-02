@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
 
 import { decideMaterialAction } from "@/app/(app)/inventory/[id]/actions";
 import {
   APPROVE_NOTE_MAX,
+  INITIAL_DECISION_ACTION_STATE,
   OVERRIDE_HELPER,
   OVERRIDE_REASON_MAX,
   REJECT_REASON_MAX,
@@ -55,11 +56,27 @@ function ConfirmOverrideButton({ onConfirm }: { onConfirm: () => void }) {
       type="submit"
       name="decision"
       value="approve"
-      className="btn btn-danger"
+      className="btn btn-danger-solid"
       disabled={pending}
       onClick={onConfirm}
     >
       {pending ? "Saving…" : "Confirm override approval"}
+    </button>
+  );
+}
+
+function ConfirmRejectButton({ onConfirm }: { onConfirm: () => void }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      name="decision"
+      value="reject"
+      className="btn btn-danger-solid"
+      disabled={pending}
+      onClick={onConfirm}
+    >
+      {pending ? "Saving…" : "Confirm reject"}
     </button>
   );
 }
@@ -80,6 +97,10 @@ export function MaterialDecisionForm({
   canOverride = false,
   expectedProjected = null,
   stockContext = null,
+  materialLabel = "This material",
+  movementSummary = "",
+  ticketCode = null,
+  locationSummary = null,
 }: {
   transactionId: string;
   isSubmitter: boolean;
@@ -88,7 +109,15 @@ export function MaterialDecisionForm({
   canOverride?: boolean;
   expectedProjected?: number | null;
   stockContext?: DecisionStockContext | null;
+  materialLabel?: string;
+  movementSummary?: string;
+  ticketCode?: string | null;
+  locationSummary?: string | null;
 }) {
+  const [state, formAction] = useActionState(
+    decideMaterialAction,
+    INITIAL_DECISION_ACTION_STATE,
+  );
   const [approvalNote, setApprovalNote] = useState("");
   const [rejectReason, setRejectReason] = useState("");
   const [overrideChecked, setOverrideChecked] = useState(false);
@@ -99,7 +128,9 @@ export function MaterialDecisionForm({
   );
   const [overrideError, setOverrideError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const rejectDialogRef = useRef<HTMLDialogElement>(null);
   const overrideConfirmedRef = useRef(false);
+  const rejectConfirmedRef = useRef(false);
 
   const overrideAvailable = projectedNegative && canOverride && !isSubmitter;
 
@@ -109,6 +140,24 @@ export function MaterialDecisionForm({
       document.getElementById("movement-reject-reason")?.focus();
     }
   }, [serverRejectError]);
+
+  useEffect(() => {
+    if (state.status !== "error" || !state.message) return;
+    if (state.field === "approval_note") {
+      setNoteError(state.message);
+      document.getElementById("movement-approval-note")?.focus();
+    } else if (state.field === "reject_reason") {
+      setReasonError(state.message);
+      document.getElementById("movement-reject-reason")?.focus();
+    } else if (state.field === "override_reason") {
+      setOverrideChecked(true);
+      setOverrideError(state.message);
+      document.getElementById("movement-override-reason")?.focus();
+    }
+  }, [state]);
+
+  const formError =
+    state.status === "error" && state.field === "form" ? state.message : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     const native = event.nativeEvent as SubmitEvent;
@@ -124,6 +173,13 @@ export function MaterialDecisionForm({
         return;
       }
       setReasonError(null);
+      if (!rejectConfirmedRef.current) {
+        event.preventDefault();
+        rejectDialogRef.current?.showModal();
+        return;
+      }
+      rejectConfirmedRef.current = false;
+      rejectDialogRef.current?.close();
       return;
     }
 
@@ -146,8 +202,6 @@ export function MaterialDecisionForm({
       }
       setOverrideError(null);
       if (!overrideConfirmedRef.current) {
-        // MW-07 / UX-08: confirmation summary dialog before an audited
-        // negative-stock override is submitted.
         event.preventDefault();
         dialogRef.current?.showModal();
         return;
@@ -160,7 +214,7 @@ export function MaterialDecisionForm({
   return (
     <>
       <form
-        action={decideMaterialAction}
+        action={formAction}
         className="decision-form"
         onSubmit={handleSubmit}
       >
@@ -173,15 +227,21 @@ export function MaterialDecisionForm({
           />
         ) : null}
 
+        {formError ? (
+          <div className="banner banner-error" role="alert">
+            {formError}
+          </div>
+        ) : null}
+
         {isSubmitter ? (
           <div className="callout callout-warn" role="status">
             <strong>Second-person approval required</strong>
             <p>{SELF_APPROVAL_MESSAGE}</p>
           </div>
         ) : (
-          <div className="field">
+          <div className={`field ${noteError ? "invalid" : ""}`}>
             <label htmlFor="movement-approval-note">
-              Approval note (optional)
+              Approval note <span className="opt">(optional)</span>
             </label>
             <textarea
               id="movement-approval-note"
@@ -211,8 +271,8 @@ export function MaterialDecisionForm({
               </span>
             ) : (
               <span className="field-hint" id="movement-approval-note-hint">
-                Optional, up to {APPROVE_NOTE_MAX} characters. Recorded on the
-                audit trail.
+                Optional, up to {APPROVE_NOTE_MAX.toLocaleString("en-IN")}{" "}
+                characters. Recorded on the audit trail.
               </span>
             )}
           </div>
@@ -244,7 +304,7 @@ export function MaterialDecisionForm({
             <p className="field-hint">{OVERRIDE_HELPER}</p>
             {overrideChecked ? (
               <>
-                <div className="field">
+                <div className={`field ${overrideError ? "invalid" : ""}`}>
                   <label htmlFor="movement-override-reason">
                     Override reason (required, 10–500 characters)
                   </label>
@@ -294,8 +354,9 @@ export function MaterialDecisionForm({
                   </p>
                   <p>
                     Clicking Approve movement opens a final confirmation
-                    dialog. The exception is audited and notified to
-                    inventory/system admins.
+                    dialog. The exception is recorded in the movement audit
+                    trail and history, and other inventory/system admins are
+                    notified.
                   </p>
                 </div>
               </>
@@ -303,7 +364,7 @@ export function MaterialDecisionForm({
           </fieldset>
         ) : null}
 
-        <div className="field">
+        <div className={`field ${reasonError ? "invalid" : ""}`}>
           <label htmlFor="movement-reject-reason">
             {isSubmitter
               ? "Reason for withdrawing (required, 10–500 characters)"
@@ -315,6 +376,7 @@ export function MaterialDecisionForm({
                 key={preset}
                 type="button"
                 className={`chip ${rejectReason === preset ? "chip-active" : ""}`}
+                aria-pressed={rejectReason === preset}
                 onClick={() => {
                   setRejectReason(preset);
                   setReasonError(null);
@@ -329,6 +391,7 @@ export function MaterialDecisionForm({
             name="reject_reason"
             rows={3}
             maxLength={REJECT_REASON_MAX}
+            placeholder="Explain why this movement is rejected."
             value={rejectReason}
             onChange={(event) => {
               setRejectReason(event.target.value);
@@ -379,6 +442,74 @@ export function MaterialDecisionForm({
             </>
           )}
         </div>
+
+        <dialog
+          ref={rejectDialogRef}
+          className="confirm-dialog"
+          aria-labelledby="reject-confirm-title"
+          onClose={() => {
+            rejectConfirmedRef.current = false;
+          }}
+        >
+          <h2 id="reject-confirm-title" className="confirm-dialog-title">
+            {isSubmitter
+              ? "Withdraw this material movement?"
+              : "Reject this material movement?"}
+          </h2>
+          <div className="confirm-dialog-body">
+            <p>
+              {isSubmitter
+                ? "Withdrawing removes this proposal from the pending queue and "
+                : "Rejecting removes this proposal from the pending queue and "}
+              <strong>does not change stock</strong>.
+            </p>
+            <dl className="kv one-col kv-small">
+              <div>
+                <dt>Material</dt>
+                <dd>{materialLabel}</dd>
+              </div>
+              <div>
+                <dt>Movement</dt>
+                <dd>
+                  {movementSummary || "Material movement"}
+                  {ticketCode ? ` · ${ticketCode}` : ""}
+                </dd>
+              </div>
+              {locationSummary ? (
+                <div>
+                  <dt>Location</dt>
+                  <dd>{locationSummary}</dd>
+                </div>
+              ) : null}
+              <div>
+                <dt>
+                  {isSubmitter ? "Reason for withdrawing" : "Reason for rejection"}
+                </dt>
+                <dd>
+                  {rejectReason.trim() || "Add a reason before confirming."}
+                </dd>
+              </div>
+            </dl>
+            <p className="field-hint">
+              The submitter sees this reason on the ticket and can correct the
+              entry.
+            </p>
+          </div>
+          <div className="decision-actions confirm-dialog-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => rejectDialogRef.current?.close()}
+            >
+              Cancel
+            </button>
+            <ConfirmRejectButton
+              onConfirm={() => {
+                rejectConfirmedRef.current = true;
+              }}
+            />
+          </div>
+        </dialog>
 
         {overrideAvailable ? (
           <dialog

@@ -1,0 +1,71 @@
+
+=== 2027-01-02T01:26:49 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run dashboard/components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts app/(app)/inventory/[id]/actions.test.ts'
+bash: -c: line 0: syntax error near unexpected token `('
+bash: -c: line 0: `set -o pipefail; cd dashboard && npx vitest run dashboard/components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts app/(app)/inventory/[id]/actions.test.ts'
+
+@@EXIT 2 bash -c 'set -o pipefail; cd dashboard && npx vitest run dashboard/components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts app/(app)/inventory/[id]/actions.test.ts'
+
+=== 2027-01-02T01:27:00 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run dashboard/components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts app/(app)/inventory/[id]/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ app/(app)/inventory/[id]/actions.test.ts (4 tests) 7ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 151ms
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  01:26:59
+   Duration  1.06s (transform 177ms, setup 0ms, collect 260ms, tests 158ms, environment 409ms, prepare 120ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run dashboard/components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts app/(app)/inventory/[id]/actions.test.ts'
+
+=== 2027-01-02T01:27:10 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts '"'"'app/(app)/inventory/[id]/actions.test.ts'"'"''
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ app/(app)/inventory/[id]/actions.test.ts (4 tests) 9ms
+ ✓ components/MaterialDecisionForm.test.ts (8 tests) 127ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 143ms
+
+ Test Files  3 passed (3)
+      Tests  22 passed (22)
+   Start at  01:27:09
+   Duration  1.28s (transform 282ms, setup 0ms, collect 490ms, tests 280ms, environment 997ms, prepare 325ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts '"'"'app/(app)/inventory/[id]/actions.test.ts'"'"''
+
+=== 2027-01-02T01:27:12 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:27:18 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:27:27 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=104 FLOW01_ROUTE="/inventory/86081454-eab8-4ae8-97d9-236618b2338c" FLOW01_ROLE=inventory_user FLOW01_SLUG=decision-panel FLOW01_EXPECTS="Inventory decision||Approval note||Reason for rejection||Approve movement||Reject movement" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:56:5 › Flow 01 row 104 live check decision-panel (5.9s)
+
+  1 passed (7.7s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=104 FLOW01_ROUTE="/inventory/86081454-eab8-4ae8-97d9-236618b2338c" FLOW01_ROLE=inventory_user FLOW01_SLUG=decision-panel FLOW01_EXPECTS="Inventory decision||Approval note||Reason for rejection||Approve movement||Reject movement" npx playwright test tests/e2e/flow01-live.spec.ts'

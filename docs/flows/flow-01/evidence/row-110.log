@@ -1,0 +1,46 @@
+
+=== 2027-01-02T01:28:51 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/MaterialDecisionForm.test.ts (8 tests) 120ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 141ms
+
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+   Start at  01:28:50
+   Duration  1.04s (transform 226ms, setup 0ms, collect 404ms, tests 261ms, environment 800ms, prepare 122ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts'
+
+=== 2027-01-02T01:28:53 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:28:58 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:29:06 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=110 FLOW01_ROUTE="/inventory/86081454-eab8-4ae8-97d9-236618b2338c" FLOW01_ROLE=inventory_user FLOW01_SLUG=reject-summary FLOW01_EXPECTS="Ultrasound probe gel||Reason for rejection" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:56:5 › Flow 01 row 110 live check reject-summary (5.2s)
+
+  1 passed (6.4s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=110 FLOW01_ROUTE="/inventory/86081454-eab8-4ae8-97d9-236618b2338c" FLOW01_ROLE=inventory_user FLOW01_SLUG=reject-summary FLOW01_EXPECTS="Ultrasound probe gel||Reason for rejection" npx playwright test tests/e2e/flow01-live.spec.ts'

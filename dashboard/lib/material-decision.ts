@@ -10,7 +10,23 @@ export const OVERRIDE_REASON_MIN = 10;
 export const OVERRIDE_REASON_MAX = 500;
 
 export const OVERRIDE_HELPER =
-  "This will be audited, visible in history, and notified to inventory/system admins. Clear the negative balance with a receipt/adjustment before period close.";
+  "Recorded in the movement audit trail and history, and other inventory/system admins are notified. Clear the negative balance with a receipt or positive adjustment before period close.";
+
+export interface DecisionActionState {
+  status: "idle" | "error";
+  message?: string | null;
+  errorCode?: string | null;
+  field?:
+    | "approval_note"
+    | "reject_reason"
+    | "override_reason"
+    | "form"
+    | null;
+}
+
+export const INITIAL_DECISION_ACTION_STATE: DecisionActionState = {
+  status: "idle",
+};
 
 export const OVERRIDE_REASON_MESSAGE =
   "Add an override reason (10–500 characters) explaining why stock may go below zero.";

@@ -11,6 +11,7 @@ export const QA_ROLES = [
   "inventory_user",
   "website_admin",
   "field_visitor",
+  "accounts",
 ] as const;
 
 export type QaRole = (typeof QA_ROLES)[number];

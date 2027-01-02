@@ -1,0 +1,47 @@
+
+=== 2027-01-02T01:17:45 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:17:45 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts components/InventoryLandingPage.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/inventory-queue.test.ts (6 tests) 7ms
+ ✓ components/InventoryPendingQueue.test.ts (5 tests) 281ms
+ ✓ components/InventoryLandingPage.test.ts (21 tests) 842ms
+
+ Test Files  3 passed (3)
+      Tests  32 passed (32)
+   Start at  01:17:42
+   Duration  3.21s (transform 691ms, setup 0ms, collect 1.43s, tests 1.13s, environment 1.93s, prepare 479ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts components/InventoryLandingPage.test.ts'
+
+=== 2027-01-02T01:17:50 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:17:53 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=100 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=override-indicator FLOW01_EXPECTS="Override needed — open to approve" FLOW01_SELECTORS=".queue-alert" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 100 live check override-indicator (6.9s)
+
+  1 passed (10.1s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=100 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=override-indicator FLOW01_EXPECTS="Override needed — open to approve" FLOW01_SELECTORS=".queue-alert" npx playwright test tests/e2e/flow01-live.spec.ts'

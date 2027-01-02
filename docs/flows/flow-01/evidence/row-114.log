@@ -1,0 +1,46 @@
+
+=== 2027-01-02T01:30:17 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryDetailDecision.test.ts components/InventoryDetailCorrection.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/InventoryDetailCorrection.test.ts (5 tests) 93ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 160ms
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  01:30:16
+   Duration  1.19s (transform 239ms, setup 0ms, collect 582ms, tests 253ms, environment 894ms, prepare 159ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryDetailDecision.test.ts components/InventoryDetailCorrection.test.ts'
+
+=== 2027-01-02T01:30:19 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:30:25 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:30:33 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=114 FLOW01_ROUTE="/inventory/2d3971ff-9ff0-4681-a33f-9709c84400bf" FLOW01_ROLE=inventory_user FLOW01_SLUG=approved-banner FLOW01_EXPECTS="Movement approved — stock updated.||View material" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:56:5 › Flow 01 row 114 live check approved-banner (5.6s)
+
+  1 passed (7.3s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=114 FLOW01_ROUTE="/inventory/2d3971ff-9ff0-4681-a33f-9709c84400bf" FLOW01_ROLE=inventory_user FLOW01_SLUG=approved-banner FLOW01_EXPECTS="Movement approved — stock updated.||View material" npx playwright test tests/e2e/flow01-live.spec.ts'

@@ -1,0 +1,45 @@
+
+=== 2027-01-02T01:05:40 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryLandingPage.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/InventoryLandingPage.test.ts (20 tests) 534ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  01:05:38
+   Duration  2.38s (transform 372ms, setup 0ms, collect 676ms, tests 534ms, environment 578ms, prepare 110ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryLandingPage.test.ts'
+
+=== 2027-01-02T01:05:41 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:05:44 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:06:07 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=95 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=header FLOW01_EXPECTS="Inventory||Record stock movement||Material movements waiting for approval" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:38:5 › Flow 01 row 95 live check header (6.3s)
+
+  1 passed (11.2s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=95 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=header FLOW01_EXPECTS="Inventory||Record stock movement||Material movements waiting for approval" npx playwright test tests/e2e/flow01-live.spec.ts'

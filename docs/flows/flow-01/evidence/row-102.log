@@ -1,0 +1,78 @@
+
+=== 2027-01-02T01:24:25 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run dashboard/components/MaterialSlipEvidence.test.ts components/InventoryDetailDecision.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 150ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  01:24:24
+   Duration  1.22s (transform 171ms, setup 0ms, collect 265ms, tests 150ms, environment 467ms, prepare 53ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run dashboard/components/MaterialSlipEvidence.test.ts components/InventoryDetailDecision.test.ts'
+
+=== 2027-01-02T01:24:27 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:24:33 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:26:05 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=102 FLOW01_ROUTE="86081454-eab8-4ae8-97d9-236618b2338c" FLOW01_ROLE=inventory_user FLOW01_SLUG=slip FLOW01_EXPECTS="Material slip||No material slip was attached." npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 102 live check slip (1.5m)
+
+
+  1) [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 102 live check slip ─────────────
+
+    Test timeout of 90000ms exceeded.
+
+    Error: locator.waitFor: Target page, context or browser has been closed
+
+       at helpers/qa-auth.ts:219
+
+      217 |   for (let attempt = 0; attempt < 4; attempt += 1) {
+      218 |     try {
+    > 219 |       await page.locator("#main-content").waitFor({ state: "visible" });
+          |                                           ^
+      220 |       await page.waitForFunction(() => {
+      221 |         const main = document.querySelector("#main-content");
+      222 |         if (!main) return false;
+        at visit (/Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/helpers/qa-auth.ts:219:43)
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/flow01-live.spec.ts:62:5
+
+    Error Context: test-results/flow01-live-Flow-01-row-102-live-check-slip-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 102 live check slip ──────────────
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=102 FLOW01_ROUTE="86081454-eab8-4ae8-97d9-236618b2338c" FLOW01_ROLE=inventory_user FLOW01_SLUG=slip FLOW01_EXPECTS="Material slip||No material slip was attached." npx playwright test tests/e2e/flow01-live.spec.ts'
+
+=== 2027-01-02T01:26:21 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=102 FLOW01_ROUTE="86081454-eab8-4ae8-97d9-236618b2338c" FLOW01_ROLE=inventory_user FLOW01_SLUG=slip FLOW01_EXPECTS="Material slip||No material slip was attached." npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:56:5 › Flow 01 row 102 live check slip (5.6s)
+
+  1 passed (7.0s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=102 FLOW01_ROUTE="86081454-eab8-4ae8-97d9-236618b2338c" FLOW01_ROLE=inventory_user FLOW01_SLUG=slip FLOW01_EXPECTS="Material slip||No material slip was attached." npx playwright test tests/e2e/flow01-live.spec.ts'

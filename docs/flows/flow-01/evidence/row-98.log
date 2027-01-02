@@ -1,0 +1,333 @@
+
+=== 2027-01-02T01:14:12 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+components/InventoryPendingQueue.test.ts(84,9): error TS1005: '>' expected.
+components/InventoryPendingQueue.test.ts(84,14): error TS1005: ',' expected.
+components/InventoryPendingQueue.test.ts(84,22): error TS1005: ',' expected.
+components/InventoryPendingQueue.test.ts(84,25): error TS1005: ',' expected.
+components/InventoryPendingQueue.test.ts(85,9): error TS1005: ',' expected.
+components/InventoryPendingQueue.test.ts(86,8): error TS1109: Expression expected.
+components/InventoryPendingQueue.test.ts(86,9): error TS1109: Expression expected.
+
+@@EXIT 2 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:14:12 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run lib/inventory-queue.test.ts components/InventoryPendingQueue.test.ts components/InventoryLandingPage.test.ts infrastructure/dashboard-guards.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/inventory-queue.test.ts (6 tests) 13ms
+ ✓ infrastructure/dashboard-guards.test.ts (64 tests) 48ms
+ ❯ components/InventoryPendingQueue.test.ts (0 test)
+ ✓ components/InventoryLandingPage.test.ts (21 tests) 507ms
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  91 passed (91)
+   Start at  01:14:09
+   Duration  2.79s (transform 596ms, setup 0ms, collect 994ms, tests 568ms, environment 1.62s, prepare 927ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/InventoryPendingQueue.test.ts [ components/InventoryPendingQueue.test.ts ]
+Error: Transform failed with 1 error:
+/Users/aiwork/codebase/fieldvisit-ocr/dashboard/components/InventoryPendingQueue.test.ts:84:8: ERROR: Expected ">" but found "items"
+  Plugin: vite:esbuild
+  File: /Users/aiwork/codebase/fieldvisit-ocr/dashboard/components/InventoryPendingQueue.test.ts:84:8
+  
+  Expected ">" but found "items"
+  82 |      root.render(
+  83 |        <InventoryPendingQueue
+  84 |          items={items as never}
+     |          ^
+  85 |          currentUserId={currentUserId}
+  86 |        />,
+  
+ ❯ failureErrorWithLog node_modules/esbuild/lib/main.js:1472:15
+ ❯ node_modules/esbuild/lib/main.js:755:50
+ ❯ responseCallbacks.<computed> node_modules/esbuild/lib/main.js:622:9
+ ❯ handleIncomingPacket node_modules/esbuild/lib/main.js:677:12
+ ❯ Socket.readFromStdout node_modules/esbuild/lib/main.js:600:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && npx vitest run lib/inventory-queue.test.ts components/InventoryPendingQueue.test.ts components/InventoryLandingPage.test.ts infrastructure/dashboard-guards.test.ts'
+
+=== 2027-01-02T01:14:15 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+/Users/aiwork/codebase/fieldvisit-ocr/dashboard/components/InventoryPendingQueue.test.ts
+  84:8  error  Parsing error: '>' expected
+
+✖ 1 problem (1 error, 0 warnings)
+
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:14:31 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run lib/inventory-queue.test.ts components/InventoryPendingQueue.test.ts components/InventoryLandingPage.test.ts infrastructure/dashboard-guards.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ infrastructure/dashboard-guards.test.ts (64 tests) 44ms
+ ✓ lib/inventory-queue.test.ts (6 tests) 7ms
+ ✓ components/InventoryPendingQueue.test.ts (2 tests) 129ms
+ ✓ components/InventoryLandingPage.test.ts (21 tests) 642ms
+
+ Test Files  4 passed (4)
+      Tests  93 passed (93)
+   Start at  01:14:28
+   Duration  2.66s (transform 752ms, setup 0ms, collect 1.47s, tests 822ms, environment 1.44s, prepare 662ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run lib/inventory-queue.test.ts components/InventoryPendingQueue.test.ts components/InventoryLandingPage.test.ts infrastructure/dashboard-guards.test.ts'
+
+=== 2027-01-02T01:14:32 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:14:35 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:15:56 ===
+$ bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.02kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.19kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 1.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 129B done
+#4 DONE 0.0s
+
+#5 [deps 1/4] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+#5 resolve docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 516.55kB 0.0s done
+#6 DONE 0.0s
+
+#7 [deps 2/4] WORKDIR /app
+#7 CACHED
+
+#8 [deps 3/4] COPY package.json package-lock.json ./
+#8 CACHED
+
+#9 [deps 4/4] RUN npm ci
+#9 CACHED
+
+#10 [builder 3/5] COPY --from=deps /app/node_modules ./node_modules
+#10 CACHED
+
+#11 [builder 4/5] COPY . .
+#11 DONE 0.1s
+
+#12 [builder 5/5] RUN JWT_SECRET=build-only-placeholder     JWT_ISSUER=build-only-placeholder     SERVICE_API_KEY=build-only-placeholder     npm run build
+#12 0.552 
+#12 0.552 > anita-operations-console@0.1.0 build
+#12 0.552 > next build
+#12 0.552 
+#12 1.550    ▲ Next.js 15.5.29
+#12 1.550    - Experiments (use with caution):
+#12 1.550      · serverActions
+#12 1.550 
+#12 1.610    Creating an optimized production build ...
+#12 20.64  ✓ Compiled successfully in 16.1s
+#12 20.64    Linting and checking validity of types ...
+#12 41.56    Collecting page data ...
+#12 45.03    Generating static pages (0/8) ...
+#12 45.50    Generating static pages (2/8) 
+#12 45.50    Generating static pages (4/8) 
+#12 45.52    Generating static pages (6/8) 
+#12 45.52  ✓ Generating static pages (8/8)
+#12 46.37    Finalizing page optimization ...
+#12 46.37    Collecting build traces ...
+#12 63.73 
+#12 63.73 Route (app)                                         Size  First Load JS
+#12 63.73 ┌ ƒ /                                              173 B         103 kB
+#12 63.73 ├ ƒ /_not-found                                    173 B         103 kB
+#12 63.73 ├ ƒ /admin/config                                3.07 kB         110 kB
+#12 63.73 ├ ƒ /admin/import                                2.65 kB         109 kB
+#12 63.73 ├ ƒ /admin/models                                 4.8 kB         111 kB
+#12 63.73 ├ ƒ /admin/service-types                         5.95 kB         112 kB
+#12 63.73 ├ ƒ /admin/services                              6.15 kB         112 kB
+#12 63.73 ├ ƒ /admin/teams                                    3 kB         106 kB
+#12 63.73 ├ ƒ /admin/users                                 4.25 kB         107 kB
+#12 63.73 ├ ƒ /api/address/resolve                           173 B         103 kB
+#12 63.73 ├ ƒ /api/attachments/[id]                          173 B         103 kB
+#12 63.73 ├ ƒ /api/audit/export                              173 B         103 kB
+#12 63.73 ├ ƒ /api/commercial/finance-export                 173 B         103 kB
+#12 63.73 ├ ƒ /api/commercial/quotations/[id]/pdf            173 B         103 kB
+#12 63.73 ├ ƒ /api/exports/[kind]                            173 B         103 kB
+#12 63.73 ├ ƒ /api/imports/[batchId]/errors                  173 B         103 kB
+#12 63.73 ├ ƒ /api/imports/[batchId]/result                  173 B         103 kB
+#12 63.73 ├ ƒ /api/imports/templates/[dataset]               173 B         103 kB
+#12 63.73 ├ ƒ /api/materials/[id]/image                      173 B         103 kB
+#12 63.73 ├ ƒ /api/service-reports/[ticketId]/pdf            173 B         103 kB
+#12 63.73 ├ ƒ /api/service-reports/[ticketId]/signed-copy    173 B         103 kB
+#12 63.73 ├ ƒ /audit                                       2.48 kB         118 kB
+#12 63.73 ├ ƒ /auth/callback                                 173 B         103 kB
+#12 63.73 ├ ƒ /centres                                       190 B         106 kB
+#12 63.73 ├ ƒ /centres/[id]                                5.67 kB         112 kB
+#12 63.73 ├ ƒ /commercial                                    175 B         106 kB
+#12 63.73 ├ ƒ /commercial/approvals                        1.91 kB         108 kB
+#12 63.73 ├ ƒ /commercial/finance-export                     175 B         106 kB
+#12 63.73 ├ ƒ /commercial/quotations/[id]                  7.49 kB         127 kB
+#12 63.73 ├ ƒ /commercial/quotations/new                     177 B         113 kB
+#12 63.73 ├ ƒ /equipment/[id]                                190 B         106 kB
+#12 63.73 ├ ƒ /equipment/review                            4.49 kB         118 kB
+#12 63.73 ├ ○ /icon.svg                                        0 B            0 B
+#12 63.73 ├ ƒ /inventory                                   9.01 kB         127 kB
+#12 63.73 ├ ƒ /inventory/[id]                              4.05 kB         120 kB
+#12 63.73 ├ ƒ /inventory/cycle-counts                        190 B         106 kB
+#12 63.73 ├ ƒ /inventory/cycle-counts/[id]                 12.3 kB         130 kB
+#12 63.73 ├ ƒ /inventory/cycle-counts/new                  4.47 kB         120 kB
+#12 63.73 ├ ƒ /inventory/holds                               190 B         106 kB
+#12 63.73 ├ ƒ /inventory/locations                         3.86 kB         110 kB
+#12 63.73 ├ ƒ /inventory/materials                           724 B         107 kB
+#12 63.73 ├ ƒ /inventory/materials/[id]                    1.89 kB         118 kB
+#12 63.73 ├ ƒ /inventory/materials/[id]/edit                 128 B         112 kB
+#12 63.73 ├ ƒ /inventory/materials/new                       128 B         112 kB
+#12 63.73 ├ ƒ /inventory/new                               6.42 kB         113 kB
+#12 63.73 ├ ƒ /inventory/receipts                          7.77 kB         114 kB
+#12 63.73 ├ ƒ /inventory/transfers                           190 B         106 kB
+#12 63.73 ├ ƒ /inventory/transfers/[id]                    2.71 kB         123 kB
+#12 63.73 ├ ƒ /inventory/transfers/new                      6.9 kB         118 kB
+#12 63.73 ├ ƒ /login                                       1.47 kB         104 kB
+#12 63.73 ├ ƒ /no-access                                     190 B         106 kB
+#12 63.73 ├ ƒ /notifications                                 800 B         107 kB
+#12 63.73 ├ ƒ /queue                                         382 B         107 kB
+#12 63.73 ├ ƒ /queue/[id]                                  3.43 kB         110 kB
+#12 63.73 ├ ƒ /reports                                     9.05 kB         115 kB
+#12 63.73 ├ ƒ /submissions/[id]                              175 B         106 kB
+#12 63.73 ├ ƒ /tickets                                       190 B         106 kB
+#12 63.73 └ ƒ /tickets/[id]                                  888 B         107 kB
+#12 63.73 + First Load JS shared by all                     103 kB
+#12 63.73   ├ chunks/1255-b84741b894bb9354.js              46.6 kB
+#12 63.73   ├ chunks/4bd1b696-f785427dddbba9fb.js          54.2 kB
+#12 63.73   └ other shared chunks (total)                  1.94 kB
+#12 63.73 
+#12 63.73 
+#12 63.73 ○  (Static)   prerendered as static content
+#12 63.73 ƒ  (Dynamic)  server-rendered on demand
+#12 63.73 
+#12 63.81 npm notice
+#12 63.81 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#12 63.81 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#12 63.81 npm notice To update run: npm install -g npm@12.2.3
+#12 63.81 npm notice
+#12 DONE 64.1s
+
+#13 [runner 3/6] RUN addgroup --system --gid 10001 anita     && adduser --system --uid 10001 --ingroup anita anita
+#13 CACHED
+
+#14 [runner 4/6] COPY --from=builder --chown=anita:anita /app/.next/standalone ./
+#14 DONE 0.5s
+
+#15 [runner 5/6] COPY --from=builder --chown=anita:anita /app/.next/static ./.next/static
+#15 DONE 0.1s
+
+#16 [runner 6/6] RUN mkdir -p /app/.next/cache && chown -R anita:anita /app/.next
+#16 DONE 1.0s
+
+#17 exporting to image
+#17 exporting layers
+#17 exporting layers 3.0s done
+#17 exporting manifest sha256:221bde5ddb14d75d89d2172ee82bbbeb1bee7226b8041a37a1f5bfbab2addf80
+#17 exporting manifest sha256:221bde5ddb14d75d89d2172ee82bbbeb1bee7226b8041a37a1f5bfbab2addf80 done
+#17 exporting config sha256:30ce22d1d4a35b4319b1f5310c2fe6c8c921cdd4185fb790634c3a51b0bbf8ec done
+#17 exporting attestation manifest sha256:9c935e1142bee6dab9aa5a8646c1d8ab2e52475efc5ae6c69ed9c7286b2f392d done
+#17 exporting manifest list sha256:0352e519e770b02e6a1fce58dc38451469a147c6d49914bf43d3d6900d0801fd done
+#17 naming to docker.io/library/anita-dashboard:dev-local done
+#17 unpacking to docker.io/library/anita-dashboard:dev-local
+#17 unpacking to docker.io/library/anita-dashboard:dev-local 0.6s done
+#17 DONE 3.6s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ anita-dashboard:dev-local  Built
+ Container anita-dev-dashboard-1  Recreate
+ Container anita-dev-dashboard-1  Recreated
+ Container anita-dev-dashboard-1  Starting
+ Container anita-dev-dashboard-1  Started
+
+@@EXIT 0 bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+
+=== 2027-01-02T01:16:17 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=98 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=queue-selection FLOW01_EXPECTS="Pending material movements" FLOW01_SELECTORS="input[aria-label=\"Select all eligible pending movements\"]||.queue-row .row-check input[type=checkbox]" FLOW01_CLICK_SELECTOR=".queue-row .row-check input[type=checkbox]" FLOW01_AFTER_CLICK_EXPECTS="1 selected||Approve selected (1)||Reject selected (1)||Clear selection" FLOW01_AFTER_CLICK_SELECTORS=".bulk-bar" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 98 live check queue-selection (11.8s)
+
+
+  1) [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 98 live check queue-selection ───
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator:  locator('input[aria-label="Select all eligible pending movements"]').first()
+    Expected: visible
+    Received: hidden
+    Timeout:  10000ms
+
+    Call log:
+      - Expect "toBeVisible" locator('input[aria-label="Select all eligible pending movements"]').first() with timeout 10000ms
+      - waiting for locator('input[aria-label="Select all eligible pending movements"]').first()
+        23 × locator resolved to <input type="checkbox" aria-label="Select all eligible pending movements"/>
+           - unexpected value "hidden"
+
+
+      71 |     }
+      72 |     for (const selector of selectors) {
+    > 73 |       await expect(page.locator(selector).first()).toBeVisible();
+         |                                                    ^
+      74 |     }
+      75 |     if (clickSelector) {
+      76 |       await page.locator(clickSelector).first().click();
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/flow01-live.spec.ts:73:52
+
+    Error Context: test-results/flow01-live-Flow-01-row-98-live-check-queue-selection-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 98 live check queue-selection ────
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=98 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=queue-selection FLOW01_EXPECTS="Pending material movements" FLOW01_SELECTORS="input[aria-label=\"Select all eligible pending movements\"]||.queue-row .row-check input[type=checkbox]" FLOW01_CLICK_SELECTOR=".queue-row .row-check input[type=checkbox]" FLOW01_AFTER_CLICK_EXPECTS="1 selected||Approve selected (1)||Reject selected (1)||Clear selection" FLOW01_AFTER_CLICK_SELECTORS=".bulk-bar" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+=== 2027-01-02T01:16:32 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=98 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=queue-selection FLOW01_EXPECTS="Pending material movements" FLOW01_SELECTORS="input[aria-label=\"Select all eligible pending movements\"]||.queue-row .row-check input[type=checkbox]" FLOW01_CLICK_SELECTOR=".queue-row .row-check input[type=checkbox]" FLOW01_AFTER_CLICK_EXPECTS="1 selected||Approve selected (1)||Reject selected (1)||Clear selection" FLOW01_AFTER_CLICK_SELECTORS=".bulk-bar" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 98 live check queue-selection (6.6s)
+
+  1 passed (8.0s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=98 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=queue-selection FLOW01_EXPECTS="Pending material movements" FLOW01_SELECTORS="input[aria-label=\"Select all eligible pending movements\"]||.queue-row .row-check input[type=checkbox]" FLOW01_CLICK_SELECTOR=".queue-row .row-check input[type=checkbox]" FLOW01_AFTER_CLICK_EXPECTS="1 selected||Approve selected (1)||Reject selected (1)||Clear selection" FLOW01_AFTER_CLICK_SELECTORS=".bulk-bar" npx playwright test tests/e2e/flow01-live.spec.ts'

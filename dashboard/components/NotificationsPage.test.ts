@@ -136,6 +136,11 @@ describe("NotificationsPage archived/restore (MDA-291)", () => {
     ).map((tab) => tab.textContent?.trim());
     expect(tabs).toEqual(["All", "Unread (1)", "Archived"]);
     expect(container.querySelector(".panel-tabs .panel-tab-link")).toBeNull();
+    expect(
+      mocks.apiGet.mock.calls.some(([path]) =>
+        String(path).startsWith("/v1/notifications/outbox"),
+      ),
+    ).toBe(false);
     const banner = container.querySelector(".banner-info") as HTMLElement;
     expect(banner.textContent).toContain("Unread items are highlighted with an icon + label");
     expect(banner.textContent).toContain("Delivery monitor tab is visible to System admin only");
@@ -356,6 +361,96 @@ describe("NotificationsPage delivery health metrics (MDA-290)", () => {
     expect(metrics?.textContent).toContain("Within 60s freshness SLO");
     expect(metrics?.querySelector(".outbox-health-card-warn")).toBeNull();
     expect(metrics?.textContent).toContain("No failed deliveries");
+  });
+
+  it("renders masked recipients, filter controls, retry confirmation and paging links for system_admin", async () => {
+    mocks.session = {
+      userId: "user-2",
+      name: "System Admin",
+      phone: "+919700000001",
+      roles: ["system_admin"],
+    };
+    const currentCursor = Buffer.from(
+      `2026-12-24T10:00:00+00:00|${"00000000-0000-0000-0000-000000000001"}`,
+    ).toString("base64url");
+    const nextCursor = Buffer.from(
+      `2026-12-24T09:00:00+00:00|${"00000000-0000-0000-0000-000000000002"}`,
+    ).toString("base64url");
+    mockNotifications({
+      items: [failedOutboxItem],
+      next_cursor: nextCursor,
+    });
+    await renderPage({
+      status: "unread",
+      outbox_status: "failed",
+      outbox_template: "material_pending_approval",
+      outbox_from: "2026-12-20",
+      outbox_to: "2026-12-24",
+      outbox_cursor: currentCursor,
+    });
+
+    const panel = container.querySelector("#delivery-monitor") as HTMLElement;
+    expect(panel).not.toBeNull();
+    expect(panel.textContent).toContain("Asha · ***501");
+    expect(panel.textContent).not.toContain("+919700000001");
+    const filterForm = panel.querySelector(
+      "form.ledger-filters",
+    ) as HTMLFormElement;
+    expect(filterForm.getAttribute("action")).toBe("/notifications");
+    expect(
+      (filterForm.querySelector('select[name="outbox_status"]') as HTMLSelectElement)
+        .value,
+    ).toBe("failed");
+    expect(
+      (filterForm.querySelector('input[name="outbox_template"]') as HTMLInputElement)
+        .value,
+    ).toBe("material_pending_approval");
+    expect(
+      (filterForm.querySelector('input[name="outbox_from"]') as HTMLInputElement)
+        .value,
+    ).toBe("2026-12-20");
+    expect(
+      (filterForm.querySelector('input[name="outbox_to"]') as HTMLInputElement)
+        .value,
+    ).toBe("2026-12-24");
+
+    const retryButtons = Array.from(panel.querySelectorAll("button")).filter(
+      (button) => button.textContent?.trim() === "Retry",
+    );
+    expect(retryButtons).toHaveLength(1);
+    const dialog = panel.querySelector("dialog.confirm-dialog") as HTMLElement;
+    expect(dialog.textContent).toContain("Retry notification delivery");
+    expect(
+      (dialog.querySelector('input[name="outboxId"]') as HTMLInputElement)
+        .value,
+    ).toBe(failedOutboxItem.id);
+    const outboxReturnTo = (
+      dialog.querySelector('input[name="returnTo"]') as HTMLInputElement
+    ).value;
+    expect(outboxReturnTo).toContain("outbox_status=failed");
+    expect(outboxReturnTo).toContain("outbox_cursor=");
+    expect(outboxReturnTo.endsWith("#delivery-monitor")).toBe(true);
+    expect(dialog.textContent).toContain(
+      "Delivery is attempted again without creating a duplicate inbox item.",
+    );
+
+    const links = Array.from(panel.querySelectorAll("a"));
+    const firstPage = links.find(
+      (link) => link.textContent?.trim() === "First page",
+    );
+    expect(firstPage?.getAttribute("href")).toBe(
+      "/notifications?outbox_status=failed&outbox_template=material_pending_approval&outbox_from=2026-12-20&outbox_to=2026-12-24#delivery-monitor",
+    );
+    const more = links.find(
+      (link) => link.textContent?.trim() === "More delivery rows",
+    );
+    expect(more?.getAttribute("href")).toContain("outbox_status=failed");
+    expect(more?.getAttribute("href")).toContain(
+      `outbox_cursor=${nextCursor}`,
+    );
+    expect(more?.getAttribute("href")?.endsWith("#delivery-monitor")).toBe(
+      true,
+    );
   });
 });
 

@@ -1,0 +1,47 @@
+
+=== 2027-01-02T01:34:33 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/MaterialDecisionForm.test.ts lib/material-decision.test.ts components/InventoryDetailDecision.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/material-decision.test.ts (5 tests) 4ms
+ ✓ components/MaterialDecisionForm.test.ts (8 tests) 126ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 144ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  01:34:31
+   Duration  1.05s (transform 230ms, setup 0ms, collect 398ms, tests 275ms, environment 811ms, prepare 176ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/MaterialDecisionForm.test.ts lib/material-decision.test.ts components/InventoryDetailDecision.test.ts'
+
+=== 2027-01-02T01:34:35 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:34:40 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:34:49 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=122 FLOW01_ROUTE="/inventory/cd162f04-dcc8-4a8b-b462-c1ab4215d976" FLOW01_ROLE=inventory_user FLOW01_SLUG=audit-notice FLOW01_EXPECTS="Recorded in the movement audit trail and history||other inventory/system admins are notified||Clear the negative balance" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:56:5 › Flow 01 row 122 live check audit-notice (5.8s)
+
+  1 passed (7.4s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=122 FLOW01_ROUTE="/inventory/cd162f04-dcc8-4a8b-b462-c1ab4215d976" FLOW01_ROLE=inventory_user FLOW01_SLUG=audit-notice FLOW01_EXPECTS="Recorded in the movement audit trail and history||other inventory/system admins are notified||Clear the negative balance" npx playwright test tests/e2e/flow01-live.spec.ts'

@@ -1,0 +1,46 @@
+
+=== 2027-01-02T01:27:45 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/MaterialDecisionForm.test.ts (8 tests) 142ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 164ms
+
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+   Start at  01:27:44
+   Duration  1.17s (transform 257ms, setup 0ms, collect 438ms, tests 306ms, environment 913ms, prepare 166ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/MaterialDecisionForm.test.ts components/InventoryDetailDecision.test.ts'
+
+=== 2027-01-02T01:27:47 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:27:52 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:27:59 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=106 FLOW01_ROUTE="/inventory/86081454-eab8-4ae8-97d9-236618b2338c?error=Reason%20for%20rejecting%20must%20be%20at%20least%2010%20characters.&errorCode=REJECT_REASON_REQUIRED" FLOW01_ROLE=inventory_user FLOW01_SLUG=inline-reject-error FLOW01_EXPECTS="Reason for rejecting must be at least 10 characters.||Reason for rejection" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:56:5 › Flow 01 row 106 live check inline-reject-error (5.0s)
+
+  1 passed (6.2s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=106 FLOW01_ROUTE="/inventory/86081454-eab8-4ae8-97d9-236618b2338c?error=Reason%20for%20rejecting%20must%20be%20at%20least%2010%20characters.&errorCode=REJECT_REASON_REQUIRED" FLOW01_ROLE=inventory_user FLOW01_SLUG=inline-reject-error FLOW01_EXPECTS="Reason for rejecting must be at least 10 characters.||Reason for rejection" npx playwright test tests/e2e/flow01-live.spec.ts'

@@ -122,6 +122,7 @@ const ACTIONS: Record<string, string[] | Record<string, string[]>> = {
   },
   "app/(app)/equipment/review/actions.ts": MODEL_REVIEW_ROLES,
   "app/(app)/inventory/[id]/actions.ts": INVENTORY_ROLES,
+  "app/(app)/inventory/actions.ts": INVENTORY_ROLES,
   // MW-01.2: the shared S5 action file has two actions with distinct gates:
   // opening stock (direct-post roles) and adjustment (any inventory role).
   "app/(app)/inventory/new/actions.ts": {

@@ -1,0 +1,46 @@
+
+=== 2027-01-02T01:30:53 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryDetailDecision.test.ts components/InventoryDetailCorrection.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/InventoryDetailCorrection.test.ts (5 tests) 85ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 138ms
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  01:30:52
+   Duration  1.02s (transform 201ms, setup 0ms, collect 485ms, tests 222ms, environment 803ms, prepare 96ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryDetailDecision.test.ts components/InventoryDetailCorrection.test.ts'
+
+=== 2027-01-02T01:30:55 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:31:00 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:31:09 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=116 FLOW01_ROUTE="/inventory/2d3971ff-9ff0-4681-a33f-9709c84400bf" FLOW01_ROLE=inventory_user FLOW01_SLUG=approved-summary FLOW01_EXPECTS="Approval note||Synthetic Flow 01 approval note||Decided by||Next step" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:56:5 › Flow 01 row 116 live check approved-summary (5.7s)
+
+  1 passed (7.2s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=116 FLOW01_ROUTE="/inventory/2d3971ff-9ff0-4681-a33f-9709c84400bf" FLOW01_ROLE=inventory_user FLOW01_SLUG=approved-summary FLOW01_EXPECTS="Approval note||Synthetic Flow 01 approval note||Decided by||Next step" npx playwright test tests/e2e/flow01-live.spec.ts'

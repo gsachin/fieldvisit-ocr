@@ -11,27 +11,31 @@ import {
   validateApprovalNote,
   validateOverrideReason,
   validateRejectReason,
+  type DecisionActionState,
 } from "@/lib/material-decision";
 
-function redirectWithError(
-  transactionId: string,
+function errorState(
   message: string,
   errorCode: string,
-): never {
-  redirect(
-    `/inventory/${transactionId}?error=${encodeURIComponent(
-      message,
-    )}&errorCode=${encodeURIComponent(errorCode)}`,
-  );
+  field: DecisionActionState["field"],
+): DecisionActionState {
+  return { status: "error", message, errorCode, field };
 }
 
-export async function decideMaterialAction(formData: FormData) {
+export async function decideMaterialAction(
+  _previousState: DecisionActionState,
+  formData: FormData,
+): Promise<DecisionActionState> {
   const session = await requireRole(INVENTORY_ROLES);
   const transactionId = String(formData.get("transactionId") ?? "").trim();
   const decision = String(formData.get("decision") ?? "").trim();
 
   if (!transactionId || !["approve", "reject"].includes(decision)) {
-    redirect("/inventory?error=The%20decision%20was%20not%20valid.");
+    return errorState(
+      "The decision was not valid. Refresh the movement and try again.",
+      "VALIDATION_FAILED",
+      "form",
+    );
   }
 
   let comment: string | null;
@@ -41,10 +45,10 @@ export async function decideMaterialAction(formData: FormData) {
     );
     const validation = validateRejectReason(raw);
     if (!validation.ok) {
-      redirectWithError(
-        transactionId,
+      return errorState(
         validation.error ?? "Add a reason for rejecting (10–500 characters).",
         "REJECT_REASON_REQUIRED",
+        "reject_reason",
       );
     }
     comment = validation.value;
@@ -54,10 +58,10 @@ export async function decideMaterialAction(formData: FormData) {
     );
     const validation = validateApprovalNote(raw);
     if (!validation.ok) {
-      redirectWithError(
-        transactionId,
+      return errorState(
         validation.error ?? "Check the approval note.",
         "VALIDATION_FAILED",
+        "approval_note",
       );
     }
     comment = validation.value || null;
@@ -71,11 +75,11 @@ export async function decideMaterialAction(formData: FormData) {
     const rawOverride = String(formData.get("override_reason") ?? "");
     const validation = validateOverrideReason(rawOverride);
     if (!validation.ok) {
-      redirectWithError(
-        transactionId,
+      return errorState(
         validation.error ??
           "Add an override reason (10–500 characters) explaining why stock may go below zero.",
         "VALIDATION_FAILED",
+        "override_reason",
       );
     }
     overrideReason = validation.value;
@@ -86,10 +90,10 @@ export async function decideMaterialAction(formData: FormData) {
     if (rawExpected) {
       const parsed = Number(rawExpected);
       if (!Number.isFinite(parsed)) {
-        redirectWithError(
-          transactionId,
+        return errorState(
           "Stock changed since the preview was shown. Refresh the figures and review again.",
           "STOCK_CHANGED",
+          "form",
         );
       }
       expectedProjected = parsed;
@@ -117,12 +121,19 @@ export async function decideMaterialAction(formData: FormData) {
         message: error.message,
         fields: error.fields,
       });
-      redirectWithError(transactionId, mapping.message, mapping.errorCode);
+      const field: DecisionActionState["field"] =
+        mapping.errorCode === "REJECT_REASON_REQUIRED"
+          ? "reject_reason"
+          : mapping.errorCode === "VALIDATION_FAILED" &&
+              error.fields?.[0]?.field === "override_reason"
+            ? "override_reason"
+            : "form";
+      return errorState(mapping.message, mapping.errorCode, field);
     }
-    redirectWithError(
-      transactionId,
-      "The decision could not be saved.",
+    return errorState(
+      "The decision could not be saved. Check your connection and try again.",
       "UNKNOWN",
+      "form",
     );
   }
 
@@ -131,7 +142,6 @@ export async function decideMaterialAction(formData: FormData) {
   const successQuery = new URLSearchParams({ decided: decision });
   if (allowNegative) {
     successQuery.set("override", "1");
-    successQuery.set("override_by", session.name);
   }
-  redirect(`/inventory?${successQuery.toString()}`);
+  redirect(`/inventory/${transactionId}?${successQuery.toString()}`);
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { InventoryPendingQueue } from "@/components/InventoryPendingQueue";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -15,7 +16,6 @@ import {
 } from "@/infrastructure/auth";
 import {
   formatDateTime,
-  relativeAge,
   statusLabel,
   stockStatusLabel,
   utcTimestampTitle,
@@ -30,7 +30,6 @@ import {
   STOCK_STATUS_OPTIONS,
   STOCK_VIEW_OPTIONS,
   effectiveStockStatus,
-  isPendingAged,
   minimumSourceLabel,
   noApproverGuidance,
   parseStockFilters,
@@ -334,6 +333,9 @@ export default async function InventoryPage({
     } else {
       pendingSummaryHint = "Nothing waiting for approval";
     }
+    if (summary.pending_count > 0 && overridePendingCount > 0) {
+      pendingSummaryHint += ` · ${overridePendingCount} needs override`;
+    }
     if (pendingError) pendingSummaryHint += " · rows unavailable";
   } else if (pendingLoaded && !pendingError) {
     pendingSummaryHint = "Loaded rows only — server count unavailable";
@@ -449,19 +451,13 @@ export default async function InventoryPage({
         className="inventory-priority-summary"
         aria-label="Inventory priority summary"
       >
-        <Link
-          className="priority-summary-card"
-          href="#pending-approvals"
-          aria-label={`Pending approvals: ${pendingSummaryValue}${
-            pendingSummaryHint ? `, ${pendingSummaryHint}` : ""
-          }`}
-        >
+        <div className="priority-summary-card priority-summary-card--pending">
           <span className="priority-summary-label">Pending approvals</span>
           <span className="priority-summary-value">{pendingSummaryValue}</span>
           <span className="field-hint">{pendingSummaryHint}</span>
-        </Link>
+        </div>
         <Link
-          className={`priority-summary-card ${
+          className={`priority-summary-card priority-summary-card--low ${
             stockFilters.filters.status === "low"
               ? "priority-summary-card-active"
               : ""
@@ -572,83 +568,10 @@ export default async function InventoryPage({
           />
         ) : (
           <>
-            <div className="queue inventory-queue">
-              <div className="queue-head" aria-hidden="true">
-                <span>Material</span>
-                <span>Ticket</span>
-                <span>Movement</span>
-                <span>Submitted by</span>
-                <span>Age</span>
-                <span>Status</span>
-              </div>
-              {pending.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/inventory/${item.id}`}
-                  className="queue-row"
-                >
-                  <span className="queue-centre">
-                    <span className="queue-title">
-                      {item.material_name ?? item.material_code ?? "Material"}
-                    </span>
-                    <span className="queue-sub">
-                      {item.material_code ?? "—"}
-                      {item.stock_location ? ` · ${item.stock_location}` : ""}
-                      {item.count_code
-                        ? ` · Cycle count ${item.count_code}`
-                        : ""}
-                    </span>
-                  </span>
-                  <span className="queue-person">
-                    {item.ticket_code ?? "No ticket"}
-                  </span>
-                  <span className="queue-person">
-                    {movementQuantitySummary(
-                      item.transaction_type,
-                      item.quantity,
-                      item.unit,
-                    )}
-                  </span>
-                  <span className="queue-person">
-                    {item.submitted_by_name ?? "Unknown"}
-                  </span>
-                  <span
-                    className={`queue-age ${
-                      isPendingAged(item.created_at) ? "queue-age-old" : ""
-                    }`}
-                    title={
-                      isPendingAged(item.created_at)
-                        ? "Pending for more than 24 hours"
-                        : undefined
-                    }
-                  >
-                    {relativeAge(item.created_at)}
-                  </span>
-                  <span
-                    className="queue-status"
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "4px",
-                      alignItems: "flex-start",
-                    }}
-                  >
-                    <StatusPill status={item.status} />
-                    {item.override_required ? (
-                      <span className="queue-sub">
-                        Override required to approve
-                      </span>
-                    ) : null}
-                    {item.no_approver_available ? (
-                      <span className="queue-sub">
-                        No other approver available — assign another inventory
-                        approver
-                      </span>
-                    ) : null}
-                  </span>
-                </Link>
-              ))}
-            </div>
+            <InventoryPendingQueue
+              items={pending}
+              currentUserId={session.userId}
+            />
             {pendingCursor || pendingNext ? (
               <div className="ledger-pager">
                 <span className="muted">

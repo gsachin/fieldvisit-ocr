@@ -351,6 +351,62 @@ describe("Inventory pending count filter (MDA-240)", () => {
   });
 });
 
+describe("Inventory pending queue columns (row 97)", () => {
+  it("preserves the pending columns, status icon+text and row details", async () => {
+    await renderInventory({
+      data: {
+        pending: {
+          items: [
+            {
+              id: "txn-row-97",
+              material_id: "mat-1",
+              material_code: "MAT-XR-001",
+              material_name: "X-Ray Tube Fuse 5A",
+              transaction_type: "used",
+              quantity: 2,
+              unit: "pcs",
+              status: "proposed",
+              ticket_code: "TKT-2027-0042",
+              submitted_by_name: "Rohan Mehta",
+              stock_location: "CENTRAL-STORE",
+              created_at: "2026-12-01T10:00:00Z",
+              override_required: false,
+              no_approver_available: false,
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+    });
+    const panel = container.querySelector("#pending-approvals") as HTMLElement;
+    const head = panel.querySelector(".queue-head") as HTMLElement;
+    expect(
+      Array.from(head.children).map((cell) => cell.textContent?.trim()),
+    ).toEqual([
+      "",
+      "Material",
+      "Ticket",
+      "Movement",
+      "Submitted by",
+      "Age",
+      "Status",
+      "Actions",
+    ]);
+    const row = panel.querySelector(".queue-row") as HTMLElement;
+    expect(row.textContent).toContain("X-Ray Tube Fuse 5A");
+    expect(row.textContent).toContain("MAT-XR-001 · CENTRAL-STORE");
+    expect(row.textContent).toContain("TKT-2027-0042");
+    expect(row.textContent).toContain("Used 2 pcs");
+    expect(row.textContent).toContain("Rohan Mehta");
+    const pill = row.querySelector(".pill") as HTMLElement;
+    expect(pill.textContent).toContain("Proposed");
+    expect(
+      pill.querySelector(".pill-icon")?.getAttribute("aria-hidden"),
+    ).toBe("true");
+    expect(panel.querySelector('form[action="/inventory"]')).toBeNull();
+  });
+});
+
 describe("Inventory ledger timezone display regression test", () => {
   it("declares UTC filter bounds and IST ledger timestamps with UTC titles", async () => {
     await renderInventory({
@@ -419,20 +475,19 @@ describe("Inventory first-screen priority summary (IU-001)", () => {
       "Inventory priority summary",
     );
     const cards = Array.from(
-      summaryRegion.querySelectorAll<HTMLAnchorElement>(
-        "a.priority-summary-card",
+      summaryRegion.querySelectorAll<HTMLElement>(
+        ".priority-summary-card",
       ),
     );
     expect(cards).toHaveLength(2);
     const pendingCard = cards.find((card) =>
       card.textContent?.includes("Pending approvals"),
     );
-    expect(pendingCard?.getAttribute("href")).toBe("#pending-approvals");
+    expect(pendingCard?.tagName).toBe("DIV");
+    expect(pendingCard?.getAttribute("href")).toBeNull();
     expect(pendingCard?.textContent).toContain("7");
     expect(pendingCard?.textContent).toContain("Oldest 3h 15m");
-    expect(pendingCard?.getAttribute("aria-label")).toContain(
-      "Pending approvals: 7",
-    );
+    expect(pendingCard?.textContent).toContain("2 needs override");
     const lowCard = cards.find((card) =>
       card.textContent?.includes("Below minimum"),
     );
@@ -453,6 +508,31 @@ describe("Inventory first-screen priority summary (IU-001)", () => {
     ).toBeTruthy();
     expect(headerCta()?.textContent?.trim()).toBe("Record stock movement");
     expect(headerCta()?.className).toContain("btn-primary");
+  });
+
+  it("keeps one primary page-header action, the truthful subtitle and secondary links", async () => {
+    await renderInventory();
+    expect(container.querySelector(".page-title")?.textContent).toBe(
+      "Inventory",
+    );
+    expect(container.querySelector(".page-sub")?.textContent).toBe(
+      "Material movements waiting for approval, stock on hand and the current stock ledger.",
+    );
+    const meta = container.querySelector(".page-meta") as HTMLElement;
+    const primaryAnchors = Array.from(
+      meta.querySelectorAll<HTMLAnchorElement>("a.btn-primary"),
+    );
+    expect(primaryAnchors).toHaveLength(1);
+    expect(primaryAnchors[0].textContent?.trim()).toBe(
+      "Record stock movement",
+    );
+    expect(primaryAnchors[0].getAttribute("href")).toBe("/inventory/new");
+    expect(
+      meta.querySelectorAll('a.inline-link[href="/inventory/materials"]'),
+    ).toHaveLength(1);
+    expect(
+      meta.querySelectorAll('a.inline-link[href="/inventory/receipts"]'),
+    ).toHaveLength(1);
   });
 
   it("marks the below-minimum summary active when the needs-replenishment filter is applied", async () => {
@@ -484,8 +564,8 @@ describe("Inventory first-screen priority summary (IU-001)", () => {
     await renderInventory({ fail: ["summary", "stockCounts"] });
 
     const cards = Array.from(
-      container.querySelectorAll<HTMLAnchorElement>(
-        ".inventory-priority-summary a.priority-summary-card",
+      container.querySelectorAll<HTMLElement>(
+        ".inventory-priority-summary .priority-summary-card",
       ),
     );
     const pendingCard = cards.find((card) =>

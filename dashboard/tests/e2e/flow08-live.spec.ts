@@ -25,6 +25,10 @@ const expects = (process.env.FLOW08_EXPECTS ?? "")
   .filter(Boolean);
 const slug = process.env.FLOW08_SLUG ?? "page";
 const query = process.env.FLOW08_QUERY ?? "";
+const absentSelectors = (process.env.FLOW08_ABSENT_SELECTORS ?? "")
+  .split("||")
+  .map((value) => value.trim())
+  .filter(Boolean);
 const shotDir = path.resolve(
   process.cwd(),
   "../docs/flows/flow-08/evidence/screenshots",
@@ -46,6 +50,9 @@ test(`Flow 08 row ${row} live check ${slug}`, async ({ page }) => {
     await expect(main).toBeVisible();
     for (const text of expects) {
       await expect(main).toContainText(text);
+    }
+    for (const selector of absentSelectors) {
+      await expect(page.locator(selector)).toHaveCount(0);
     }
     await expectNoHorizontalOverflow(page);
     const violations = await seriousAxeViolations(page);

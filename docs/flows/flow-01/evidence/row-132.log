@@ -1,0 +1,47 @@
+
+=== 2027-01-02T01:48:22 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts '"'"'app/(app)/inventory/actions.test.ts'"'"''
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/inventory-queue.test.ts (6 tests) 4ms
+ ✓ app/(app)/inventory/actions.test.ts (9 tests) 9ms
+ ✓ components/InventoryPendingQueue.test.ts (10 tests) 250ms
+
+ Test Files  3 passed (3)
+      Tests  25 passed (25)
+   Start at  01:48:21
+   Duration  1.05s (transform 215ms, setup 0ms, collect 310ms, tests 262ms, environment 390ms, prepare 177ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts '"'"'app/(app)/inventory/actions.test.ts'"'"''
+
+=== 2027-01-02T01:48:24 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:48:29 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:48:39 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=132 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-result-guidance FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS=".queue-row .row-check input||.bulk-bar .btn-primary||dialog[open] .decision-actions .btn-primary" FLOW01_AFTER_CLICK_EXPECTS="Bulk decision result||View inventory||View stock ledger||1 of 1 material movement approved." npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:61:5 › Flow 01 row 132 live check bulk-result-guidance (7.3s)
+
+  1 passed (8.6s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=132 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=bulk-result-guidance FLOW01_EXPECTS="Pending material movements" FLOW01_CLICK_SELECTORS=".queue-row .row-check input||.bulk-bar .btn-primary||dialog[open] .decision-actions .btn-primary" FLOW01_AFTER_CLICK_EXPECTS="Bulk decision result||View inventory||View stock ledger||1 of 1 material movement approved." npx playwright test tests/e2e/flow01-live.spec.ts'

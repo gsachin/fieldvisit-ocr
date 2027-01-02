@@ -1,0 +1,269 @@
+
+=== 2027-01-02T01:08:55 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryLandingPage.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/InventoryLandingPage.test.ts (21 tests) 760ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  01:08:52
+   Duration  3.26s (transform 627ms, setup 0ms, collect 936ms, tests 760ms, environment 823ms, prepare 217ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryLandingPage.test.ts'
+
+=== 2027-01-02T01:09:01 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:09:03 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:10:03 ===
+$ bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.02kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.19kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 0.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 129B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [deps 1/4] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+#6 resolve docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 0.1s done
+#6 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 258.00kB 0.1s done
+#5 DONE 0.1s
+
+#7 [deps 2/4] WORKDIR /app
+#7 CACHED
+
+#8 [deps 3/4] COPY package.json package-lock.json ./
+#8 CACHED
+
+#9 [deps 4/4] RUN npm ci
+#9 CACHED
+
+#10 [builder 3/5] COPY --from=deps /app/node_modules ./node_modules
+#10 CACHED
+
+#11 [builder 4/5] COPY . .
+#11 DONE 0.3s
+
+#12 [builder 5/5] RUN JWT_SECRET=build-only-placeholder     JWT_ISSUER=build-only-placeholder     SERVICE_API_KEY=build-only-placeholder     npm run build
+#12 1.583 
+#12 1.583 > anita-operations-console@0.1.0 build
+#12 1.583 > next build
+#12 1.583 
+#12 3.510    ▲ Next.js 15.5.29
+#12 3.510    - Experiments (use with caution):
+#12 3.510      · serverActions
+#12 3.510 
+#12 3.587    Creating an optimized production build ...
+#12 24.25  ✓ Compiled successfully in 17.0s
+#12 24.26    Linting and checking validity of types ...
+#12 42.67    Collecting page data ...
+#12 45.42    Generating static pages (0/8) ...
+#12 45.96    Generating static pages (2/8) 
+#12 45.96    Generating static pages (4/8) 
+#12 45.96    Generating static pages (6/8) 
+#12 45.96  ✓ Generating static pages (8/8)
+#12 46.77    Finalizing page optimization ...
+#12 46.77    Collecting build traces ...
+#12 62.28 
+#12 62.29 Route (app)                                         Size  First Load JS
+#12 62.29 ┌ ƒ /                                              173 B         103 kB
+#12 62.29 ├ ƒ /_not-found                                    173 B         103 kB
+#12 62.29 ├ ƒ /admin/config                                3.07 kB         110 kB
+#12 62.29 ├ ƒ /admin/import                                2.65 kB         109 kB
+#12 62.29 ├ ƒ /admin/models                                4.79 kB         111 kB
+#12 62.29 ├ ƒ /admin/service-types                         5.92 kB         112 kB
+#12 62.29 ├ ƒ /admin/services                              6.19 kB         112 kB
+#12 62.29 ├ ƒ /admin/teams                                    3 kB         106 kB
+#12 62.29 ├ ƒ /admin/users                                 4.25 kB         107 kB
+#12 62.29 ├ ƒ /api/address/resolve                           173 B         103 kB
+#12 62.29 ├ ƒ /api/attachments/[id]                          173 B         103 kB
+#12 62.29 ├ ƒ /api/audit/export                              173 B         103 kB
+#12 62.29 ├ ƒ /api/commercial/finance-export                 173 B         103 kB
+#12 62.29 ├ ƒ /api/commercial/quotations/[id]/pdf            173 B         103 kB
+#12 62.29 ├ ƒ /api/exports/[kind]                            173 B         103 kB
+#12 62.29 ├ ƒ /api/imports/[batchId]/errors                  173 B         103 kB
+#12 62.29 ├ ƒ /api/imports/[batchId]/result                  173 B         103 kB
+#12 62.29 ├ ƒ /api/imports/templates/[dataset]               173 B         103 kB
+#12 62.29 ├ ƒ /api/materials/[id]/image                      173 B         103 kB
+#12 62.29 ├ ƒ /api/service-reports/[ticketId]/pdf            173 B         103 kB
+#12 62.29 ├ ƒ /api/service-reports/[ticketId]/signed-copy    173 B         103 kB
+#12 62.29 ├ ƒ /audit                                       2.48 kB         118 kB
+#12 62.29 ├ ƒ /auth/callback                                 173 B         103 kB
+#12 62.29 ├ ƒ /centres                                       190 B         106 kB
+#12 62.29 ├ ƒ /centres/[id]                                5.58 kB         112 kB
+#12 62.29 ├ ƒ /commercial                                    175 B         106 kB
+#12 62.29 ├ ƒ /commercial/approvals                         1.9 kB         108 kB
+#12 62.29 ├ ƒ /commercial/finance-export                     175 B         106 kB
+#12 62.29 ├ ƒ /commercial/quotations/[id]                  7.39 kB         127 kB
+#12 62.29 ├ ƒ /commercial/quotations/new                     177 B         113 kB
+#12 62.29 ├ ƒ /equipment/[id]                                190 B         106 kB
+#12 62.29 ├ ƒ /equipment/review                            4.49 kB         118 kB
+#12 62.29 ├ ○ /icon.svg                                        0 B            0 B
+#12 62.29 ├ ƒ /inventory                                     178 B         110 kB
+#12 62.29 ├ ƒ /inventory/[id]                              3.94 kB         120 kB
+#12 62.29 ├ ƒ /inventory/cycle-counts                        190 B         106 kB
+#12 62.29 ├ ƒ /inventory/cycle-counts/[id]                 12.4 kB         130 kB
+#12 62.29 ├ ƒ /inventory/cycle-counts/new                  4.47 kB         120 kB
+#12 62.29 ├ ƒ /inventory/holds                               190 B         106 kB
+#12 62.29 ├ ƒ /inventory/locations                         3.86 kB         110 kB
+#12 62.29 ├ ƒ /inventory/materials                           724 B         107 kB
+#12 62.29 ├ ƒ /inventory/materials/[id]                    1.89 kB         117 kB
+#12 62.29 ├ ƒ /inventory/materials/[id]/edit                 128 B         112 kB
+#12 62.29 ├ ƒ /inventory/materials/new                       128 B         112 kB
+#12 62.29 ├ ƒ /inventory/new                               6.22 kB         112 kB
+#12 62.29 ├ ƒ /inventory/receipts                          7.35 kB         114 kB
+#12 62.29 ├ ƒ /inventory/transfers                           190 B         106 kB
+#12 62.29 ├ ƒ /inventory/transfers/[id]                    2.71 kB         123 kB
+#12 62.29 ├ ƒ /inventory/transfers/new                     6.55 kB         118 kB
+#12 62.29 ├ ƒ /login                                       1.46 kB         104 kB
+#12 62.29 ├ ƒ /no-access                                     190 B         106 kB
+#12 62.29 ├ ƒ /notifications                                 800 B         107 kB
+#12 62.29 ├ ƒ /queue                                         382 B         107 kB
+#12 62.29 ├ ƒ /queue/[id]                                  3.43 kB         110 kB
+#12 62.29 ├ ƒ /reports                                     8.93 kB         115 kB
+#12 62.29 ├ ƒ /submissions/[id]                              175 B         106 kB
+#12 62.29 ├ ƒ /tickets                                       190 B         106 kB
+#12 62.29 └ ƒ /tickets/[id]                                  894 B         107 kB
+#12 62.29 + First Load JS shared by all                     103 kB
+#12 62.29   ├ chunks/1255-b84741b894bb9354.js              46.6 kB
+#12 62.29   ├ chunks/4bd1b696-f785427dddbba9fb.js          54.2 kB
+#12 62.29   └ other shared chunks (total)                  1.94 kB
+#12 62.29 
+#12 62.29 
+#12 62.29 ○  (Static)   prerendered as static content
+#12 62.29 ƒ  (Dynamic)  server-rendered on demand
+#12 62.29 
+#12 62.36 npm notice
+#12 62.36 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#12 62.36 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#12 62.36 npm notice To update run: npm install -g npm@12.2.3
+#12 62.36 npm notice
+#12 DONE 62.8s
+
+#13 [runner 3/6] RUN addgroup --system --gid 10001 anita     && adduser --system --uid 10001 --ingroup anita anita
+#13 CACHED
+
+#14 [runner 4/6] COPY --from=builder --chown=anita:anita /app/.next/standalone ./
+#14 DONE 0.6s
+
+#15 [runner 5/6] COPY --from=builder --chown=anita:anita /app/.next/static ./.next/static
+#15 DONE 0.1s
+
+#16 [runner 6/6] RUN mkdir -p /app/.next/cache && chown -R anita:anita /app/.next
+#16 DONE 1.1s
+
+#17 exporting to image
+#17 exporting layers
+#17 exporting layers 3.0s done
+#17 exporting manifest sha256:87a567403aa6b1d20ca0a16019cd71cbdb48356799de8550c2a8a04354145770 done
+#17 exporting config sha256:2b64defdb901358ea87f372cb350fe75f242c6f35919d7417bbac8eca32a6df6 done
+#17 exporting attestation manifest sha256:51ff646b8844b4214f58f747bb0714c103d185d7b028f079ffc61771b7722eb4 done
+#17 exporting manifest list sha256:e6038253ff9205ccfa6db46a6343d59d6e73188958b79bdba3a5fb31905b0dbb done
+#17 naming to docker.io/library/anita-dashboard:dev-local done
+#17 unpacking to docker.io/library/anita-dashboard:dev-local
+#17 unpacking to docker.io/library/anita-dashboard:dev-local 0.6s done
+#17 DONE 3.7s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ anita-dashboard:dev-local  Built
+ Container anita-dev-dashboard-1  Recreate
+ Container anita-dev-dashboard-1  Recreated
+ Container anita-dev-dashboard-1  Starting
+ Container anita-dev-dashboard-1  Started
+
+@@EXIT 0 bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+
+=== 2027-01-02T01:10:23 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=97 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=pending-queue FLOW01_EXPECTS="Pending material movements||Material||Ticket||Movement||Submitted by||Age||Status" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/flow01-live.spec.ts:38:5 › Flow 01 row 97 live check pending-queue (11.7s)
+
+
+  1) [chromium] › tests/e2e/flow01-live.spec.ts:38:5 › Flow 01 row 97 live check pending-queue ─────
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('#main-content')
+    Expected substring: "Age"
+    Received string:    "InventoryMaterial movements waiting for approval, stock on hand and the current stock ledger.Record stock movementMaterialsReceiptsTransfersCycle countsLocationsHolds0 pendingPending approvals0Nothing waiting for approvalBelow minimum0Out of stock or below thresholdPending material movements0 pending · stock changes only after approvalNo material movements waitingMaterials proposed from a field visit or stock adjustment appear here for the inventory team.Stock on handAvailability read model · includes zero-stock materialsMaterial searchLocationAll locationsCentral store · Central storeStatusAll statusesNeeds replenishmentOut of stockBelow minimumIn stockNo minimum setStock viewAll stockNew for replacementUsed collectedApply stock filtersBelow minimum0Out of stock or below threshold · show rowsOut of stock0Available at or below zeroBelow threshold only0Between zero and thresholdIn stock0At or above thresholdNo minimum set3No threshold configured — not a stockout indicatorReorder total0Sum of per-location shortfallHow to read stock metricsOn handQuantity recorded at this location; active holds do not reduce it.AvailableOn hand minus pending outgoing movements (Proposed) and active holds (Held), never below zero. Pending incoming is not counted until it is approved.ProposedPending outgoing quantity awaiting approval — already deducted from Available. Incoming pending is shown beside Available / Min and does not increase Available.HeldQuantity reserved by active holds — reduces Available but not On hand.Reorder / Reorder totalPer-location shortfall to the effective minimum: minimum minus Available, never below zero. Reorder total sums those shortfalls across rows; rows with no minimum set contribute zero.Below minimum countLow-stock total that includes both Out of stock and Below threshold only rows, so it overlaps the Out of stock count.Out of stockAvailable at or below zero when an effective minimum is configured.Below threshold onlyAvailable is above zero but strictly below the effective minimum.In stockAvailable is at or above the effective minimum.No minimum setNo effective threshold is configured here (no location override and no material fallback). The row is excluded from low-stock counts, and this status is not a stockout indicator — check On hand and Available for actual stock.MaterialLocationOn handAvailable / MinProposedHeldReorderStatusLast movementX-ray tube fuse 5AMAT-DEMO-001Central store8 pcs8 / — pcsNo minimum set · Incoming pending 000—–No minimum set28 Nov 2026, 11:33 amUltrasound probe gelMAT-DEMO-002Central store4 bottle4 / — bottleNo minimum set · Incoming pending 000—–No minimum set28 Nov 2026, 11:33 amCooling fan assemblyMAT-DEMO-003Central store0 pcs0 / — pcsNo minimum set · Incoming pending 000—–No minimum setRecord opening stock—Movement ledger5 shown · newest firstMovementAll movementsUsedDamagedField returnReplacedAdjustmentOpening stockSupplier receiptTransfer outTransfer inLocationAll locationsCentral store · Central storeCentreAll centresLakeview Polyclinic (AM-27-000001)CityCare Hospital (CTR-DEMO-003)Green Valley Diagnostics (CTR-DEMO-002)Sunrise Multispeciality Clinic (CTR-DEMO-001)From (UTC)To (UTC)Apply filtersDate bounds are inclusive in UTC. Ledger timestamps display in IST; hover or focus a timestamp to reveal the exact UTC instant.When (IST)MaterialMovementTicketStatusSubmitted by28 Nov 2026, 11:33 amCooling fan assemblyMAT-DEMO-003 · Central storeDamaged 1 pcsUsed conditionTKT-DEMO-0002RejectedLocal Admin28 Nov 2026, 11:33 amUltrasound probe gelMAT-DEMO-002 · Central storeUsed 1 bottleUsed conditionTKT-DEMO-0003ApprovedLocal Admin28 Nov 2026, 11:33 amUltrasound probe gelMAT-DEMO-002 · Central storeField return 5 bottleNew conditionNo ticketApprovedLocal Admin28 Nov 2026, 11:33 amX-ray tube fuse 5AMAT-DEMO-001 · Central storeUsed 2 pcsUsed conditionTKT-DEMO-0002ApprovedLocal Admin28 Nov 2026, 11:33 amX-ray tube fuse 5AMAT-DEMO-001 · Central storeField return 10 pcsNew conditionNo ticketApprovedLocal Admin"
+    Timeout: 10000ms
+
+    Call log:
+      - Expect "toContainText" locator('#main-content') with timeout 10000ms
+      - waiting for locator('#main-content')
+        23 × locator resolved to <main tabindex="-1" id="main-content" class="workspace">…</main>
+           - unexpected value "InventoryMaterial movements waiting for approval, stock on hand and the current stock ledger.Record stock movementMaterialsReceiptsTransfersCycle countsLocationsHolds0 pendingPending approvals0Nothing waiting for approvalBelow minimum0Out of stock or below thresholdPending material movements0 pending · stock changes only after approvalNo material movements waitingMaterials proposed from a field visit or stock adjustment appear here for the inventory team.Stock on handAvailability read model · includes zero-stock materialsMaterial searchLocationAll locationsCentral store · Central storeStatusAll statusesNeeds replenishmentOut of stockBelow minimumIn stockNo minimum setStock viewAll stockNew for replacementUsed collectedApply stock filtersBelow minimum0Out of stock or below threshold · show rowsOut of stock0Available at or below zeroBelow threshold only0Between zero and thresholdIn stock0At or above thresholdNo minimum set3No threshold configured — not a stockout indicatorReorder total0Sum of per-location shortfallHow to read stock metricsOn handQuantity recorded at this location; active holds do not reduce it.AvailableOn hand minus pending outgoing movements (Proposed) and active holds (Held), never below zero. Pending incoming is not counted until it is approved.ProposedPending outgoing quantity awaiting approval — already deducted from Available. Incoming pending is shown beside Available / Min and does not increase Available.HeldQuantity reserved by active holds — reduces Available but not On hand.Reorder / Reorder totalPer-location shortfall to the effective minimum: minimum minus Available, never below zero. Reorder total sums those shortfalls across rows; rows with no minimum set contribute zero.Below minimum countLow-stock total that includes both Out of stock and Below threshold only rows, so it overlaps the Out of stock count.Out of stockAvailable at or below zero when an effective minimum is configured.Below threshold onlyAvailable is above zero but strictly below the effective minimum.In stockAvailable is at or above the effective minimum.No minimum setNo effective threshold is configured here (no location override and no material fallback). The row is excluded from low-stock counts, and this status is not a stockout indicator — check On hand and Available for actual stock.MaterialLocationOn handAvailable / MinProposedHeldReorderStatusLast movementX-ray tube fuse 5AMAT-DEMO-001Central store8 pcs8 / — pcsNo minimum set · Incoming pending 000—–No minimum set28 Nov 2026, 11:33 amUltrasound probe gelMAT-DEMO-002Central store4 bottle4 / — bottleNo minimum set · Incoming pending 000—–No minimum set28 Nov 2026, 11:33 amCooling fan assemblyMAT-DEMO-003Central store0 pcs0 / — pcsNo minimum set · Incoming pending 000—–No minimum setRecord opening stock—Movement ledger5 shown · newest firstMovementAll movementsUsedDamagedField returnReplacedAdjustmentOpening stockSupplier receiptTransfer outTransfer inLocationAll locationsCentral store · Central storeCentreAll centresLakeview Polyclinic (AM-27-000001)CityCare Hospital (CTR-DEMO-003)Green Valley Diagnostics (CTR-DEMO-002)Sunrise Multispeciality Clinic (CTR-DEMO-001)From (UTC)To (UTC)Apply filtersDate bounds are inclusive in UTC. Ledger timestamps display in IST; hover or focus a timestamp to reveal the exact UTC instant.When (IST)MaterialMovementTicketStatusSubmitted by28 Nov 2026, 11:33 amCooling fan assemblyMAT-DEMO-003 · Central storeDamaged 1 pcsUsed conditionTKT-DEMO-0002RejectedLocal Admin28 Nov 2026, 11:33 amUltrasound probe gelMAT-DEMO-002 · Central storeUsed 1 bottleUsed conditionTKT-DEMO-0003ApprovedLocal Admin28 Nov 2026, 11:33 amUltrasound probe gelMAT-DEMO-002 · Central storeField return 5 bottleNew conditionNo ticketApprovedLocal Admin28 Nov 2026, 11:33 amX-ray tube fuse 5AMAT-DEMO-001 · Central storeUsed 2 pcsUsed conditionTKT-DEMO-0002ApprovedLocal Admin28 Nov 2026, 11:33 amX-ray tube fuse 5AMAT-DEMO-001 · Central storeField return 10 pcsNew conditionNo ticketApprovedLocal Admin"
+
+
+      52 |     await expect(main).toBeVisible();
+      53 |     for (const text of expects) {
+    > 54 |       await expect(main).toContainText(text);
+         |                          ^
+      55 |     }
+      56 |     for (const selector of absentSelectors) {
+      57 |       await expect(page.locator(selector)).toHaveCount(0);
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/flow01-live.spec.ts:54:26
+
+    Error Context: test-results/flow01-live-Flow-01-row-97-live-check-pending-queue-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/flow01-live.spec.ts:38:5 › Flow 01 row 97 live check pending-queue ──────
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=97 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=pending-queue FLOW01_EXPECTS="Pending material movements||Material||Ticket||Movement||Submitted by||Age||Status" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+=== 2027-01-02T01:10:56 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=97 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=pending-queue FLOW01_EXPECTS="Pending material movements||Material||Ticket||Movement||Submitted by||Age||Status||X-ray tube fuse 5A" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:38:5 › Flow 01 row 97 live check pending-queue (6.7s)
+
+  1 passed (8.5s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=97 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=pending-queue FLOW01_EXPECTS="Pending material movements||Material||Ticket||Movement||Submitted by||Age||Status||X-ray tube fuse 5A" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+=== 2027-01-02T01:13:43 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=97 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=pending-queue FLOW01_EXPECTS="Pending material movements||Material||Ticket||Movement||Submitted by||Age||Status" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:38:5 › Flow 01 row 97 live check pending-queue (6.5s)
+
+  1 passed (8.5s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=97 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=pending-queue FLOW01_EXPECTS="Pending material movements||Material||Ticket||Movement||Submitted by||Age||Status" npx playwright test tests/e2e/flow01-live.spec.ts'

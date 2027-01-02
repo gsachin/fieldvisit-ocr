@@ -1,0 +1,216 @@
+
+=== 2027-01-02T01:22:02 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryDetailDecision.test.ts components/InventoryDetailCorrection.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/InventoryDetailCorrection.test.ts (5 tests) 85ms
+ ✓ components/InventoryDetailDecision.test.ts (10 tests) 143ms
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  01:22:01
+   Duration  1.11s (transform 210ms, setup 0ms, collect 496ms, tests 227ms, environment 825ms, prepare 153ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryDetailDecision.test.ts components/InventoryDetailCorrection.test.ts'
+
+=== 2027-01-02T01:22:04 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:22:10 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:23:22 ===
+$ bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.02kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.19kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 0.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 129B done
+#4 DONE 0.0s
+
+#5 [deps 1/4] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+#5 resolve docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 510.34kB 0.0s done
+#6 DONE 0.0s
+
+#7 [deps 2/4] WORKDIR /app
+#7 CACHED
+
+#8 [deps 3/4] COPY package.json package-lock.json ./
+#8 CACHED
+
+#9 [deps 4/4] RUN npm ci
+#9 CACHED
+
+#10 [builder 3/5] COPY --from=deps /app/node_modules ./node_modules
+#10 CACHED
+
+#11 [builder 4/5] COPY . .
+#11 DONE 0.1s
+
+#12 [builder 5/5] RUN JWT_SECRET=build-only-placeholder     JWT_ISSUER=build-only-placeholder     SERVICE_API_KEY=build-only-placeholder     npm run build
+#12 0.432 
+#12 0.432 > anita-operations-console@0.1.0 build
+#12 0.432 > next build
+#12 0.432 
+#12 1.442    ▲ Next.js 15.5.29
+#12 1.442    - Experiments (use with caution):
+#12 1.442      · serverActions
+#12 1.443 
+#12 1.493    Creating an optimized production build ...
+#12 21.18  ✓ Compiled successfully in 15.8s
+#12 21.18    Linting and checking validity of types ...
+#12 38.36    Collecting page data ...
+#12 40.97    Generating static pages (0/8) ...
+#12 41.37    Generating static pages (2/8) 
+#12 41.40    Generating static pages (4/8) 
+#12 41.40    Generating static pages (6/8) 
+#12 41.40  ✓ Generating static pages (8/8)
+#12 42.14    Finalizing page optimization ...
+#12 42.14    Collecting build traces ...
+#12 57.17 
+#12 57.18 Route (app)                                         Size  First Load JS
+#12 57.18 ┌ ƒ /                                              173 B         103 kB
+#12 57.18 ├ ƒ /_not-found                                    173 B         103 kB
+#12 57.18 ├ ƒ /admin/config                                3.08 kB         110 kB
+#12 57.18 ├ ƒ /admin/import                                2.65 kB         109 kB
+#12 57.18 ├ ƒ /admin/models                                 4.8 kB         111 kB
+#12 57.18 ├ ƒ /admin/service-types                         5.92 kB         112 kB
+#12 57.18 ├ ƒ /admin/services                              6.17 kB         112 kB
+#12 57.18 ├ ƒ /admin/teams                                    3 kB         106 kB
+#12 57.18 ├ ƒ /admin/users                                 4.25 kB         107 kB
+#12 57.18 ├ ƒ /api/address/resolve                           173 B         103 kB
+#12 57.18 ├ ƒ /api/attachments/[id]                          173 B         103 kB
+#12 57.18 ├ ƒ /api/audit/export                              173 B         103 kB
+#12 57.18 ├ ƒ /api/commercial/finance-export                 173 B         103 kB
+#12 57.18 ├ ƒ /api/commercial/quotations/[id]/pdf            173 B         103 kB
+#12 57.18 ├ ƒ /api/exports/[kind]                            173 B         103 kB
+#12 57.18 ├ ƒ /api/imports/[batchId]/errors                  173 B         103 kB
+#12 57.18 ├ ƒ /api/imports/[batchId]/result                  173 B         103 kB
+#12 57.18 ├ ƒ /api/imports/templates/[dataset]               173 B         103 kB
+#12 57.18 ├ ƒ /api/materials/[id]/image                      173 B         103 kB
+#12 57.18 ├ ƒ /api/service-reports/[ticketId]/pdf            173 B         103 kB
+#12 57.18 ├ ƒ /api/service-reports/[ticketId]/signed-copy    173 B         103 kB
+#12 57.18 ├ ƒ /audit                                       2.48 kB         118 kB
+#12 57.18 ├ ƒ /auth/callback                                 173 B         103 kB
+#12 57.18 ├ ƒ /centres                                       190 B         106 kB
+#12 57.18 ├ ƒ /centres/[id]                                5.69 kB         112 kB
+#12 57.18 ├ ƒ /commercial                                    175 B         106 kB
+#12 57.18 ├ ƒ /commercial/approvals                         1.9 kB         108 kB
+#12 57.18 ├ ƒ /commercial/finance-export                     175 B         106 kB
+#12 57.18 ├ ƒ /commercial/quotations/[id]                  7.46 kB         127 kB
+#12 57.18 ├ ƒ /commercial/quotations/new                     178 B         113 kB
+#12 57.18 ├ ƒ /equipment/[id]                                190 B         106 kB
+#12 57.18 ├ ƒ /equipment/review                            4.48 kB         118 kB
+#12 57.18 ├ ○ /icon.svg                                        0 B            0 B
+#12 57.18 ├ ƒ /inventory                                   9.02 kB         127 kB
+#12 57.18 ├ ƒ /inventory/[id]                              4.87 kB         121 kB
+#12 57.18 ├ ƒ /inventory/cycle-counts                        190 B         106 kB
+#12 57.18 ├ ƒ /inventory/cycle-counts/[id]                 12.4 kB         130 kB
+#12 57.18 ├ ƒ /inventory/cycle-counts/new                  4.47 kB         120 kB
+#12 57.18 ├ ƒ /inventory/holds                               190 B         106 kB
+#12 57.18 ├ ƒ /inventory/locations                         3.86 kB         110 kB
+#12 57.18 ├ ƒ /inventory/materials                           724 B         107 kB
+#12 57.18 ├ ƒ /inventory/materials/[id]                    1.89 kB         118 kB
+#12 57.18 ├ ƒ /inventory/materials/[id]/edit                 128 B         112 kB
+#12 57.18 ├ ƒ /inventory/materials/new                       128 B         112 kB
+#12 57.18 ├ ƒ /inventory/new                               6.43 kB         113 kB
+#12 57.18 ├ ƒ /inventory/receipts                           7.8 kB         114 kB
+#12 57.18 ├ ƒ /inventory/transfers                           190 B         106 kB
+#12 57.18 ├ ƒ /inventory/transfers/[id]                    2.71 kB         123 kB
+#12 57.18 ├ ƒ /inventory/transfers/new                      6.9 kB         118 kB
+#12 57.18 ├ ƒ /login                                       1.47 kB         104 kB
+#12 57.18 ├ ƒ /no-access                                     190 B         106 kB
+#12 57.18 ├ ƒ /notifications                                 800 B         107 kB
+#12 57.18 ├ ƒ /queue                                         382 B         107 kB
+#12 57.18 ├ ƒ /queue/[id]                                  3.43 kB         110 kB
+#12 57.18 ├ ƒ /reports                                     9.05 kB         115 kB
+#12 57.18 ├ ƒ /submissions/[id]                              175 B         106 kB
+#12 57.18 ├ ƒ /tickets                                       190 B         106 kB
+#12 57.18 └ ƒ /tickets/[id]                                  894 B         107 kB
+#12 57.18 + First Load JS shared by all                     103 kB
+#12 57.18   ├ chunks/1255-b84741b894bb9354.js              46.6 kB
+#12 57.18   ├ chunks/4bd1b696-f785427dddbba9fb.js          54.2 kB
+#12 57.18   └ other shared chunks (total)                  1.94 kB
+#12 57.18 
+#12 57.18 
+#12 57.18 ○  (Static)   prerendered as static content
+#12 57.18 ƒ  (Dynamic)  server-rendered on demand
+#12 57.18 
+#12 57.24 npm notice
+#12 57.24 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#12 57.24 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#12 57.24 npm notice To update run: npm install -g npm@12.2.3
+#12 57.24 npm notice
+#12 DONE 57.7s
+
+#13 [runner 3/6] RUN addgroup --system --gid 10001 anita     && adduser --system --uid 10001 --ingroup anita anita
+#13 CACHED
+
+#14 [runner 4/6] COPY --from=builder --chown=anita:anita /app/.next/standalone ./
+#14 DONE 0.5s
+
+#15 [runner 5/6] COPY --from=builder --chown=anita:anita /app/.next/static ./.next/static
+#15 DONE 0.1s
+
+#16 [runner 6/6] RUN mkdir -p /app/.next/cache && chown -R anita:anita /app/.next
+#16 DONE 0.6s
+
+#17 exporting to image
+#17 exporting layers
+#17 exporting layers 3.1s done
+#17 exporting manifest sha256:9c23915e65e4ac3a2735c90d66eaa1e6f8ff6d213b97214fe16aaeb1eef524a8 done
+#17 exporting config sha256:2bb817cf29aa33be009d956cbe44a568fcaf9d591f5c87c32cadf3fb3500bbd9 done
+#17 exporting attestation manifest sha256:7f61a1727045180108d60643224178640c22fb742331292e35d8c7a38a87c938 done
+#17 exporting manifest list sha256:0eaa5a9708ad043e55d3e250af4794e6feaf3cdf11727ec45e3ffb64ed04fb01 done
+#17 naming to docker.io/library/anita-dashboard:dev-local done
+#17 unpacking to docker.io/library/anita-dashboard:dev-local
+#17 unpacking to docker.io/library/anita-dashboard:dev-local 0.6s done
+#17 DONE 3.7s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ anita-dashboard:dev-local  Built
+ Container anita-dev-dashboard-1  Recreate
+ Container anita-dev-dashboard-1  Recreated
+ Container anita-dev-dashboard-1  Starting
+ Container anita-dev-dashboard-1  Started
+
+@@EXIT 0 bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+
+=== 2027-01-02T01:23:41 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=101 FLOW01_ROUTE=/inventory/86081454-eab8-4ae8-97d9-236618b2338c FLOW01_ROLE=inventory_user FLOW01_SLUG=movement-details FLOW01_EXPECTS="Ultrasound probe gel||Movement||Stock location||Submitted by||Ticket||Reason||Stock impact||Inventory decision" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 101 live check movement-details (5.6s)
+
+  1 passed (10.3s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=101 FLOW01_ROUTE=/inventory/86081454-eab8-4ae8-97d9-236618b2338c FLOW01_ROLE=inventory_user FLOW01_SLUG=movement-details FLOW01_EXPECTS="Ultrasound probe gel||Movement||Stock location||Submitted by||Ticket||Reason||Stock impact||Inventory decision" npx playwright test tests/e2e/flow01-live.spec.ts'

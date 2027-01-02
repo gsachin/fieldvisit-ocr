@@ -39,6 +39,7 @@ vi.mock("@/infrastructure/auth", () => ({
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
   OPENING_STOCK_ROLES: ["inventory_user", "system_admin"],
   OVERRIDE_ROLES: ["inventory_user", "system_admin"],
+  RECEIPT_ROLES: ["inventory_user", "system_admin"],
   SYSTEM_ADMIN_ROLES: ["system_admin"],
   TICKET_APPROVER_ROLES: ["reporting_manager", "system_admin"],
   hasRole: (session: { roles: string[] }, allowed: string[]) =>

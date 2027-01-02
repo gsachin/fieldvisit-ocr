@@ -61,9 +61,11 @@ import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
   restoreNotificationAction,
+  retryNotificationOutboxAction,
 } from "./actions";
 
 const NOTIFICATION_ID = "11111111-1111-4111-8111-111111111111";
+const OUTBOX_ID = "22222222-2222-4222-8222-222222222222";
 const PHONE = "+919812345678";
 
 function notificationForm(returnTo = "/notifications"): FormData {
@@ -146,6 +148,62 @@ describe("notification actions badge refresh (WEB-05 / G6)", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
     expect(target).toBe(
       "/notifications?error=You+can+only+update+your+own+notifications.",
+    );
+  });
+
+  it("retries a failed outbox row for system_admin and preserves the delivery monitor anchor", async () => {
+    mocks.requireRole.mockResolvedValue({
+      phone: PHONE,
+      roles: ["system_admin"],
+    });
+    const form = new FormData();
+    form.set("outboxId", OUTBOX_ID);
+    form.set(
+      "returnTo",
+      "/notifications?outbox_status=failed#delivery-monitor",
+    );
+    const target = await captureRedirect(() =>
+      retryNotificationOutboxAction(form),
+    );
+    expect(mocks.requireRole).toHaveBeenCalledWith(["system_admin"]);
+    expect(mocks.apiPost).toHaveBeenCalledWith(
+      `/v1/notifications/outbox/${OUTBOX_ID}/retry`,
+      {},
+      PHONE,
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/notifications", "layout");
+    expect(target).toBe(
+      "/notifications?outbox_status=failed&notice=retry#delivery-monitor",
+    );
+  });
+
+  it("guides on non-retryable rows and rejects malformed outbox identifiers without an API call", async () => {
+    mocks.requireRole.mockResolvedValue({
+      phone: PHONE,
+      roles: ["system_admin"],
+    });
+    mocks.apiPost.mockRejectedValueOnce(
+      new mocks.ApiError("raw", 409, "NOT_RETRYABLE"),
+    );
+    const rejectedForm = new FormData();
+    rejectedForm.set("outboxId", OUTBOX_ID);
+    rejectedForm.set("returnTo", "/notifications#delivery-monitor");
+    const rejectedTarget = await captureRedirect(() =>
+      retryNotificationOutboxAction(rejectedForm),
+    );
+    expect(rejectedTarget).toBe(
+      "/notifications?error=Sent+notifications+cannot+be+retried.#delivery-monitor",
+    );
+    const malformedForm = new FormData();
+    malformedForm.set("outboxId", "not-a-uuid");
+    malformedForm.set("returnTo", "/notifications#delivery-monitor");
+    mocks.apiPost.mockClear();
+    const malformedTarget = await captureRedirect(() =>
+      retryNotificationOutboxAction(malformedForm),
+    );
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+    expect(malformedTarget).toBe(
+      "/notifications?error=That+delivery+row+is+no+longer+available.#delivery-monitor",
     );
   });
 });

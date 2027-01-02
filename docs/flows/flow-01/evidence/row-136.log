@@ -1,0 +1,46 @@
+
+=== 2027-01-02T01:50:01 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/inventory-queue.test.ts (6 tests) 4ms
+ ✓ components/InventoryPendingQueue.test.ts (10 tests) 237ms
+
+ Test Files  2 passed (2)
+      Tests  16 passed (16)
+   Start at  01:49:59
+   Duration  1.19s (transform 191ms, setup 0ms, collect 267ms, tests 241ms, environment 405ms, prepare 207ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts'
+
+=== 2027-01-02T01:50:03 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:50:08 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:50:18 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=136 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=row-quick-actions FLOW01_EXPECTS="Pending material movements||Approve||Reject||Withdraw||Override needed — open to approve" FLOW01_SELECTORS=".row-actions button" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:61:5 › Flow 01 row 136 live check row-quick-actions (7.1s)
+
+  1 passed (8.9s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=136 FLOW01_ROUTE="/inventory" FLOW01_ROLE=inventory_user FLOW01_SLUG=row-quick-actions FLOW01_EXPECTS="Pending material movements||Approve||Reject||Withdraw||Override needed — open to approve" FLOW01_SELECTORS=".row-actions button" npx playwright test tests/e2e/flow01-live.spec.ts'

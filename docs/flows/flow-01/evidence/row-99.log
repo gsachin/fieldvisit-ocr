@@ -1,0 +1,47 @@
+
+=== 2027-01-02T01:17:04 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run app/\(app\)/inventory/actions.test.ts components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/inventory-queue.test.ts (6 tests) 6ms
+ ✓ app/(app)/inventory/actions.test.ts (6 tests) 18ms
+ ✓ components/InventoryPendingQueue.test.ts (5 tests) 598ms
+
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+   Start at  01:17:01
+   Duration  2.97s (transform 617ms, setup 0ms, collect 1.07s, tests 622ms, environment 1.23s, prepare 774ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run app/\(app\)/inventory/actions.test.ts components/InventoryPendingQueue.test.ts lib/inventory-queue.test.ts'
+
+=== 2027-01-02T01:17:06 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-02T01:17:10 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-02T01:17:28 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=99 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=row-quick-actions FLOW01_EXPECTS="Pending material movements" FLOW01_SELECTORS=".queue-row .row-actions button" FLOW01_CLICK_SELECTOR=".queue-row .row-action" FLOW01_AFTER_CLICK_EXPECTS="Approve this material movement?||Stock impact:||Projected after approval" FLOW01_AFTER_CLICK_SELECTORS="dialog[open]" npx playwright test tests/e2e/flow01-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow01-live.spec.ts:51:5 › Flow 01 row 99 live check row-quick-actions (5.6s)
+
+  1 passed (7.6s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW01_ROW=99 FLOW01_ROUTE=/inventory FLOW01_ROLE=inventory_user FLOW01_SLUG=row-quick-actions FLOW01_EXPECTS="Pending material movements" FLOW01_SELECTORS=".queue-row .row-actions button" FLOW01_CLICK_SELECTOR=".queue-row .row-action" FLOW01_AFTER_CLICK_EXPECTS="Approve this material movement?||Stock impact:||Projected after approval" FLOW01_AFTER_CLICK_SELECTORS="dialog[open]" npx playwright test tests/e2e/flow01-live.spec.ts'
