@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { ReportFilters } from "@/components/ReportFilters";
 import { StatusPill } from "@/components/StatusPill";
@@ -9,7 +8,6 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import {
-  AUTHENTICATED_ROLES,
   CENTRE_ROLES,
   INVENTORY_ROLES,
   REPORT_VIEW_ROLES,
@@ -60,29 +58,23 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const session = await requireRole(AUTHENTICATED_ROLES);
+  const session = await requireRole(REPORT_VIEW_ROLES);
   const params = await searchParams;
-  const canViewStandardReports = hasRole(session, REPORT_VIEW_ROLES);
   const base = parseReportSearchParams(params.tab, params);
   const tab = base.tab;
-  if (!canViewStandardReports && tab !== "teams") {
-    redirect("/reports?tab=teams");
-  }
   const canOpenTickets = hasRole(session, TICKET_APPROVER_ROLES);
   const canOpenInventory = hasRole(session, INVENTORY_ROLES);
   const canOpenCentres = hasRole(session, CENTRE_ROLES);
   const inventoryOnlyViewer = isInventoryOnlyReportViewer(session.roles);
 
   let options: ReportFilterOptions | null = null;
-  if (canViewStandardReports) {
-    try {
-      options = await apiGet<ReportFilterOptions>(
-        "/v1/reports/options",
-        session.phone,
-      );
-    } catch {
-      options = null;
-    }
+  try {
+    options = await apiGet<ReportFilterOptions>(
+      "/v1/reports/options",
+      session.phone,
+    );
+  } catch {
+    options = null;
   }
 
   const values: Record<string, string> = { ...base.values };
@@ -258,7 +250,7 @@ export default async function ReportsPage({
         }
       />
 
-      <p className="report-scope-note" role="note">
+      <div className="banner banner-info report-scope-note" role="note">
         <strong className="report-active-scope" data-scope={scopeInfo.code}>
           {tab === "visits"
             ? "Visits"
@@ -269,8 +261,8 @@ export default async function ReportsPage({
         </strong>{" "}
         {isTeams
           ? "All authenticated users can view every team, its manager and its reportees. Manager and reportee roles are shown as badges; one person may hold several roles."
-          : `${reportScopeStatement(session.roles)} Dates filter by UTC calendar day; timestamps are shown in IST.`}
-      </p>
+          : `${reportScopeStatement(session.roles)} Dates filter by UTC calendar day; timestamps are shown in IST. Exports follow the same scope and filters (CSV / JSON, capped at 10,000 rows).`}
+      </div>
 
       {!isTeams && !canOpenTickets && loaded && items.length > 0 ? (
         <p
@@ -282,35 +274,6 @@ export default async function ReportsPage({
           records.
         </p>
       ) : null}
-
-      <nav className="filters report-tabs" aria-label="Report tabs">
-        {canViewStandardReports ? (
-          <>
-            <Link
-              href={reportTabHref("visits", values)}
-              aria-current={tab === "visits" ? "page" : undefined}
-            >
-              Visits
-            </Link>
-            <Link
-              href={reportTabHref("materials", values)}
-              aria-current={tab === "materials" ? "page" : undefined}
-            >
-              Materials
-            </Link>
-          </>
-        ) : null}
-        <Link
-          href={reportTabHref(
-            "teams",
-            values,
-            isTeams ? teamOpenState : undefined,
-          )}
-          aria-current={tab === "teams" ? "page" : undefined}
-        >
-          Teams
-        </Link>
-      </nav>
 
       {hasErrors ? (
         <div
@@ -327,6 +290,30 @@ export default async function ReportsPage({
       ) : null}
 
       <Panel title="Filters" className="report-filter-panel">
+        <nav className="filters report-tabs" aria-label="Report tabs">
+          <Link
+            href={reportTabHref("visits", values)}
+            aria-current={tab === "visits" ? "page" : undefined}
+          >
+            Visits
+          </Link>
+          <Link
+            href={reportTabHref("materials", values)}
+            aria-current={tab === "materials" ? "page" : undefined}
+          >
+            Materials
+          </Link>
+          <Link
+            href={reportTabHref(
+              "teams",
+              values,
+              isTeams ? teamOpenState : undefined,
+            )}
+            aria-current={tab === "teams" ? "page" : undefined}
+          >
+            Teams
+          </Link>
+        </nav>
         <ReportFilters
           key={filterKey}
           tab={tab}
@@ -592,12 +579,12 @@ export default async function ReportsPage({
               <thead>
                 <tr>
                   <th scope="col">Ticket</th>
-                  <th scope="col">Status</th>
                   <th scope="col">Centre</th>
+                  <th scope="col">Service type</th>
                   <th scope="col">Engineer</th>
-                  <th scope="col">Service</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Created (IST)</th>
                   <th scope="col">Equipment</th>
-                  <th scope="col">Created</th>
                   <th scope="col">Verification</th>
                 </tr>
               </thead>
@@ -616,9 +603,6 @@ export default async function ReportsPage({
                         <span className="table-title">{row.ticket_code}</span>
                       )}
                     </td>
-                    <td data-label="Status">
-                      <StatusPill status={row.status} />
-                    </td>
                     <td data-label="Centre">
                       {canOpenCentres && row.centre_id && row.centre_name ? (
                         <Link
@@ -632,13 +616,10 @@ export default async function ReportsPage({
                       )}
                       {row.district ? ` · ${row.district}` : ""}
                     </td>
+                    <td data-label="Service type">{row.service_type ?? "—"}</td>
                     <td data-label="Engineer">{row.engineer_name ?? "—"}</td>
-                    <td data-label="Service">{row.service_type ?? "—"}</td>
-                    <td data-label="Equipment">
-                      {row.model_name ?? row.equipment_serial ?? "—"}
-                      {row.equipment_serial && row.model_name
-                        ? ` · ${row.equipment_serial}`
-                        : ""}
+                    <td data-label="Status">
+                      <StatusPill status={row.status} />
                     </td>
                     <td data-label="Created">
                       <time
@@ -647,6 +628,12 @@ export default async function ReportsPage({
                       >
                         {formatDateTime(row.created_at)}
                       </time>
+                    </td>
+                    <td data-label="Equipment">
+                      {row.model_name ?? row.equipment_serial ?? "—"}
+                      {row.equipment_serial && row.model_name
+                        ? ` · ${row.equipment_serial}`
+                        : ""}
                     </td>
                     <td data-label="Verification">
                       {statusLabel(row.verification)}
@@ -657,6 +644,12 @@ export default async function ReportsPage({
             </table>
           </div>
         </div>
+      ) : null}
+      {loaded && items.length > 0 && tab === "visits" && visits ? (
+        <p className="field-hint report-table-footer">
+          {visits.items.length} row{visits.items.length === 1 ? "" : "s"} shown
+          · no on-screen totals (export for summaries)
+        </p>
       ) : null}
 
       {loaded && items.length > 0 && tab === "materials" && materials ? (

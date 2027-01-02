@@ -1,0 +1,47 @@
+
+=== 2027-01-01T23:00:29 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/EquipmentReviewPage.test.ts components/ModelReviewForm.test.ts lib/model-review.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/model-review.test.ts (9 tests) 46ms
+ ✓ components/EquipmentReviewPage.test.ts (10 tests) 385ms
+ ✓ components/ModelReviewForm.test.ts (11 tests) 483ms
+
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+   Start at  23:00:27
+   Duration  2.18s (transform 458ms, setup 0ms, collect 864ms, tests 914ms, environment 1.51s, prepare 440ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/EquipmentReviewPage.test.ts components/ModelReviewForm.test.ts lib/model-review.test.ts'
+
+=== 2027-01-01T23:00:29 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:00:33 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:36:25 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=66 FLOW08_ROUTE=/equipment/review FLOW08_ROLE=master_data_admin FLOW08_SLUG=catalogue-models FLOW08_EXPECTS="Catalogue models||Open catalogue models||Manufacturer||Category" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 66 live check catalogue-models (5.1s)
+
+  1 passed (7.1s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=66 FLOW08_ROUTE=/equipment/review FLOW08_ROLE=master_data_admin FLOW08_SLUG=catalogue-models FLOW08_EXPECTS="Catalogue models||Open catalogue models||Manufacturer||Category" npx playwright test tests/e2e/flow08-live.spec.ts'

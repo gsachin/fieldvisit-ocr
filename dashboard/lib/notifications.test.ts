@@ -8,6 +8,7 @@ import {
   inboxQuery,
   notificationErrorMessage,
   notificationNoticeLabel,
+  notificationSourceLabel,
   outboxHealthCards,
   outboxRecipientLabel,
   parseNotificationTab,
@@ -247,5 +248,25 @@ describe("MW-16 notification helpers", () => {
     expect(ok[2].detail).toBe("No failed deliveries");
     expect(ok[3].detail).toBe("1 outbox row total");
     expect(outboxHealthCards(null)).toEqual([]);
+  });
+});
+
+describe("notificationSourceLabel", () => {
+  it("maps template/event keys to safe source tags with fallback", () => {
+    expect(
+      notificationSourceLabel({ template_key: "material_pending_approval" }),
+    ).toBe("Inventory");
+    expect(
+      notificationSourceLabel({ template_key: "ticket_approved" }),
+    ).toBe("Service tickets");
+    expect(
+      notificationSourceLabel({ event: "change_request_submitted" }),
+    ).toBe("Centre approvals");
+    expect(
+      notificationSourceLabel({ template_key: "quotation_approved" }),
+    ).toBe("Commercial");
+    expect(notificationSourceLabel({ template_key: "unknown_key" })).toBe(
+      "Notification",
+    );
   });
 });

@@ -1,5 +1,8 @@
+import Link from "next/link";
+
 import { ServiceCatalogueCreateForm } from "@/components/ServiceCatalogueCreateForm";
 import { ServiceCatalogueEditForm } from "@/components/ServiceCatalogueEditForm";
+import { ServiceCatalogueRowActions } from "@/components/ServiceCatalogueRowActions";
 import { StatusPill } from "@/components/StatusPill";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -7,7 +10,7 @@ import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import { MASTER_DATA_ROLES, requireRole } from "@/infrastructure/auth";
 import type { ServiceCatalogue } from "@/domain/types";
-import { catalogueChargeInput, catalogueGstInput } from "@/lib/service-catalogue-admin";
+import { formatGstPercent, formatInrFromPaise } from "@/lib/format";
 
 export const metadata = { title: "Services" };
 
@@ -69,87 +72,125 @@ export default async function ServiceCataloguePage({
         }
       />
 
+      <div className="banner banner-info">
+        <strong>Services</strong> are the billable catalogue used on quotations
+        (SAC/HSN, standard charge, GST).{" "}
+        <Link className="inline-link" href="/admin/service-types">
+          <strong>Service types</strong>
+        </Link>{" "}
+        are visit purposes on tickets — a different page.
+      </div>
+
       {error ? (
         <div className="banner banner-error" role="alert">
           {error}
         </div>
       ) : null}
 
-      <Panel id="create-service" title="New service">
-        <ServiceCatalogueCreateForm />
-      </Panel>
+      <div className="split-2 services-admin-layout">
+        <div>
+          <form className="queue-toolbar admin-service-filters" action="/admin/services" method="get">
+            <div className="field">
+              <label htmlFor="service-catalogue-search">Search</label>
+              <input id="service-catalogue-search" name="q" defaultValue={params.q ?? ""} placeholder="Name, code or SAC" />
+            </div>
+            <div className="field">
+              <label htmlFor="service-catalogue-status">Status</label>
+              <select id="service-catalogue-status" name="status" defaultValue={status}>
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+            <div className="decision-actions">
+              <button className="btn" type="submit">Apply filters</button>
+              {query || status !== "all" ? (
+                <a className="btn" href="/admin/services">Clear</a>
+              ) : null}
+            </div>
+          </form>
 
-      <form className="queue-toolbar admin-service-filters" action="/admin/services" method="get">
-        <div className="field">
-          <label htmlFor="service-catalogue-search">Search</label>
-          <input id="service-catalogue-search" name="q" defaultValue={params.q ?? ""} placeholder="Name, code or SAC" />
-        </div>
-        <div className="field">
-          <label htmlFor="service-catalogue-status">Status</label>
-          <select id="service-catalogue-status" name="status" defaultValue={status}>
-            <option value="all">All statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </div>
-        <div className="decision-actions">
-          <button className="btn" type="submit">Apply filters</button>
-          {query || status !== "all" ? (
-            <a className="btn" href="/admin/services">Clear</a>
+          {!error && visibleItems.length === 0 ? (
+            <div className="queue">
+              <EmptyState
+                title={items.length === 0 ? "No services yet" : "No services match the filters"}
+                body={items.length === 0 ? "Create a service so engineers can add it to a quotation." : "Adjust the filters or clear them to see all services."}
+                action={
+                  items.length === 0 ? (
+                    <a className="btn btn-primary" href="#create-service">Create service</a>
+                  ) : (
+                    <a className="btn" href="/admin/services">Clear filters</a>
+                  )
+                }
+              />
+            </div>
+          ) : null}
+
+          {!error && visibleItems.length > 0 ? (
+            <section className="service-type-table service-catalogue-table" aria-label="Services catalogue">
+              <div className="service-type-table-head service-catalogue-head" aria-hidden="true">
+                <div className="service-catalogue-head-main">
+                  <span>Code</span>
+                  <span>Service</span>
+                  <span>SAC/HSN</span>
+                  <span className="num">Standard charge</span>
+                  <span className="num">GST %</span>
+                  <span>Status</span>
+                </div>
+                <span>Actions</span>
+              </div>
+              <div className="service-type-summary-list">
+                {visibleItems.map((item) => (
+                  <div className="service-type-row" key={item.id}>
+                    <details
+                      className="service-type-summary"
+                      id={`service-${item.id}`}
+                    >
+                      <summary>
+                        <span className="service-type-cell mono" data-label="Code">
+                          {item.code}
+                        </span>
+                        <span className="service-type-cell" data-label="Service">
+                          <strong className="cell-main">{item.name}</strong>
+                        </span>
+                        <span className="service-type-cell mono" data-label="SAC/HSN">
+                          {item.sac_code ?? "—"}
+                        </span>
+                        <span className="service-type-cell num money" data-label="Standard charge">
+                          {formatInrFromPaise(item.standard_charge_paise)}
+                        </span>
+                        <span className="service-type-cell num mono" data-label="GST %">
+                          {formatGstPercent(item.gst_rate_bp)}
+                        </span>
+                        <span className="service-type-cell" data-label="Status">
+                          <StatusPill status={item.active ? "active" : "inactive"} />
+                        </span>
+                      </summary>
+                      <div className="service-type-editor">
+                        <ServiceCatalogueEditForm service={item} />
+                      </div>
+                    </details>
+                    <div className="service-type-actions" aria-label={`Actions for ${item.name}`}>
+                      <ServiceCatalogueRowActions serviceId={item.id} name={item.name} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="field-hint service-type-table-note">
+                Fixed column grid — long service names wrap inside the service cell; select a row to edit it.
+              </p>
+            </section>
           ) : null}
         </div>
-      </form>
-
-      {!error && visibleItems.length === 0 ? (
-        <div className="queue">
-          <EmptyState
-            title={items.length === 0 ? "No services yet" : "No services match the filters"}
-            body={items.length === 0 ? "Create a service above so engineers can add it to a quotation." : "Adjust the filters or clear them to see all services."}
-            action={
-              items.length === 0 ? (
-                <a className="btn btn-primary" href="#create-service">Create service</a>
-              ) : (
-                <a className="btn" href="/admin/services">Clear filters</a>
-              )
-            }
-          />
-        </div>
-      ) : null}
-
-      {!error && visibleItems.length > 0 ? (
-        <div className="service-type-summary-list" aria-label="Services">
-          {visibleItems.map((item) => (
-            <details
-              className="service-type-summary"
-              id={`service-${item.id}`}
-              key={item.id}
-            >
-              <summary>
-                <span>
-                  <strong>{item.name}</strong>
-                  <span className="queue-sub mono">{item.code}</span>
-                </span>
-                <span className="service-type-summary-meta">
-                  <StatusPill status={item.active ? "active" : "inactive"} />
-                  <span>{item.sac_code ? `SAC ${item.sac_code}` : "No SAC"}</span>
-                  <span>
-                    {catalogueChargeInput(item.standard_charge_paise)} rupees
-                  </span>
-                  <span>
-                    {catalogueGstInput(item.gst_rate_bp)}% GST
-                  </span>
-                  <a className="inline-link" href={`/audit?entity=service_catalogue&entity_id=${item.id}`}>
-                    History
-                  </a>
-                </span>
-              </summary>
-              <div className="service-type-editor">
-                <ServiceCatalogueEditForm service={item} />
-              </div>
-            </details>
-          ))}
-        </div>
-      ) : null}
-    </>
+        <aside className="case-side">
+          <Panel
+            id="create-service"
+            title="New service"
+            aside={<span className="panel-aside">Billable catalogue item</span>}
+          >
+            <ServiceCatalogueCreateForm />
+          </Panel>
+        </aside>
+      </div>    </>
   );
 }

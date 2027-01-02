@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AttachmentGrid } from "@/components/AttachmentGrid";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { DecisionForm } from "@/components/DecisionForm";
 import { QueueFocusBanner } from "@/components/QueueFocusBanner";
 import { DiffTable } from "@/components/DiffTable";
@@ -341,11 +342,12 @@ export default async function RequestPage({
 
   return (
     <>
-      <div className="crumb">
-        <Link href={returnTo}>Centre approvals</Link>
-        <span aria-hidden="true">/</span>
-        <span>{kindLabel(request.kind)}</span>
-      </div>
+      <Breadcrumbs
+        route="/queue/[id]"
+        roles={session.roles}
+        parentHref={returnTo}
+        currentLabel={kindLabel(request.kind)}
+      />
 
       <PageHeader
         title={requestCentreHeading(request)}

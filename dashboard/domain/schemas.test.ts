@@ -35,6 +35,19 @@ describe("loginSchema", () => {
       loginSchema.safeParse({ phone: "+919876543210", password: "" }).success,
     ).toBe(false);
   });
+
+  it("matches the backend LoginRequest phone length window (7-24)", () => {
+    const accepted = `+${"1".repeat(23)}`;
+    const rejected = `+${"1".repeat(24)}`;
+    expect(accepted).toHaveLength(24);
+    expect(rejected).toHaveLength(25);
+    expect(
+      loginSchema.safeParse({ phone: accepted, password: "secret" }).success,
+    ).toBe(true);
+    expect(
+      loginSchema.safeParse({ phone: rejected, password: "secret" }).success,
+    ).toBe(false);
+  });
 });
 
 describe("decisionSchema", () => {

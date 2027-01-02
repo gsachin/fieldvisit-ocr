@@ -1,0 +1,87 @@
+
+=== 2027-01-01T23:08:12 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminUsersPage.test.ts components/AdminUserForms.test.ts lib/users-admin.test.ts app/\(app\)/admin/users/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/users-admin.test.ts (8 tests) 10ms
+ ✓ app/(app)/admin/users/actions.test.ts (10 tests) 13ms
+ ✓ components/AdminUserForms.test.ts (9 tests) 357ms
+ ❯ components/AdminUsersPage.test.ts (12 tests | 1 failed) 431ms
+   × UsersPage IU-007 approval coverage > shows the Users header, coverage panel and active approvers sentence 73ms
+     → expected 'UsersStaff accounts, roles and active…' to contain 'Staff accounts, roles and team member…'
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 38 passed (39)
+   Start at  23:08:10
+   Duration  1.99s (transform 435ms, setup 0ms, collect 806ms, tests 811ms, environment 1.45s, prepare 454ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/AdminUsersPage.test.ts > UsersPage IU-007 approval coverage > shows the Users header, coverage panel and active approvers sentence
+AssertionError: expected 'UsersStaff accounts, roles and active…' to contain 'Staff accounts, roles and team member…'
+
+Expected: "Staff accounts, roles and team membership. Role changes apply to the next request."
+Received: "UsersStaff accounts, roles and active status. Role changes apply to the next request.1accountsAdd userApproval coverageCoveredInventory approval roles are global. At least two active approvers are required in each group because a submitter can never approve their own movement.Normal movements2 active approvers (inventory user, master-data admin or system admin; minimum 2)Negative-stock overrides2 active override approvers (inventory user or system admin; minimum 2)Approval coverage is ready: at least two active approvers are available for both normal movements and negative-stock overrides.Active inventory approvers eligible to decide movements: Meera Joshi Master data admin, System admin · Nisha Rao Inventory userSearchRoleAll rolesField visitorReporting managerMaster data adminInventory userWebsite adminSystem adminAccounts userStatusAll statusesActiveSuspendedPending verificationApply filtersNew staff accountCreates an active accountPhone *Digits with country code; 7–15 digits are accepted.Name *EmailOptional. Must be unique when entered.Employee codeOptional. Must be unique when entered.TeamNo teamControls which team the user belongs to; team scope decides which tickets a manager sees.RolesField visitor / service engineerReporting managerMaster-data administratorInventory / store userWebsite / content administratorSystem administratorChoose one or more roles. If no role is ticked, the account is created as Field visitor.Create userCancelAccounts1 account · excerpt · each row opens its edit cardName / phoneRoleStatusTeamActionsMeera Joshi+919700000001Master data adminSystem adminActive—EditDeactivateBefore you createRole changes apply from the next requestThe dashboard reads role claims from the session; the API re-reads the user's roles from the database on each call. Changes are recorded in the audit trail.Keep coverage coveredAt least two active inventory approvers and two active override approvers must stay active. Check Approval coverage before you suspend an account or remove an inventory role.Role displayRoles use the canonical display names below everywhere in the console; raw role codes are never shown as labels.Reporting managerMaster data adminInventory userAccounts userWebsite adminSystem adminField visitorAccounts created by registration or CLI without an explicit role are shown as Field visitor. Whether to keep an implicit “Field visitor” caption is a product policy decision (D5/A10).Accounts user is a live role and is displayed canonically for existing accounts; it is not offered in this form’s role checklist (Flow 17 Q5)."
+
+ ❯ components/AdminUsersPage.test.ts:111:35
+    109|     await renderPage();
+    110|     expect(container.querySelector("h1")?.textContent).toBe("Users");
+    111|     expect(container.textContent).toContain(
+       |                                   ^
+    112|       "Staff accounts, roles and team membership. Role changes apply t…
+    113|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminUsersPage.test.ts components/AdminUserForms.test.ts lib/users-admin.test.ts app/\(app\)/admin/users/actions.test.ts'
+
+=== 2027-01-01T23:08:14 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:08:16 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:08:25 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminUsersPage.test.ts components/AdminUserForms.test.ts lib/users-admin.test.ts app/\(app\)/admin/users/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/users-admin.test.ts (8 tests) 8ms
+ ✓ app/(app)/admin/users/actions.test.ts (10 tests) 11ms
+ ✓ components/AdminUserForms.test.ts (9 tests) 166ms
+ ✓ components/AdminUsersPage.test.ts (12 tests) 201ms
+
+ Test Files  4 passed (4)
+      Tests  39 passed (39)
+   Start at  23:08:24
+   Duration  1.18s (transform 284ms, setup 0ms, collect 471ms, tests 385ms, environment 830ms, prepare 359ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminUsersPage.test.ts components/AdminUserForms.test.ts lib/users-admin.test.ts app/\(app\)/admin/users/actions.test.ts'
+
+=== 2027-01-01T23:38:59 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=72 FLOW08_ROUTE=/admin/users FLOW08_ROLE=system_admin FLOW08_SLUG=users-filters FLOW08_EXPECTS="Add user||Search||All roles||All statuses||Role display||Accounts user" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 72 live check users-filters (6.1s)
+
+  1 passed (7.1s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=72 FLOW08_ROUTE=/admin/users FLOW08_ROLE=system_admin FLOW08_SLUG=users-filters FLOW08_EXPECTS="Add user||Search||All roles||All statuses||Role display||Accounts user" npx playwright test tests/e2e/flow08-live.spec.ts'

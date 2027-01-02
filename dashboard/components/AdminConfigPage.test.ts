@@ -161,6 +161,48 @@ describe("Admin config page G1 / AND-05", () => {
     expect(container.textContent).toContain("Mandatory centre fields");
   });
 
+  it("shows Read-only pill, T14 notice, Application and Feature/safety panels without secrets or edit controls", async () => {
+    await renderPage();
+    expect(container.querySelector(".page-meta .pill")?.textContent).toContain(
+      "Read-only",
+    );
+    expect(container.textContent).toContain("Read-only by design (T14 Option B).");
+    expect(container.textContent).toContain(
+      "Secrets and credentials are never displayed.",
+    );
+    expect(container.textContent).toContain("The company tax profile below is the only runtime-editable configuration");
+    const application = container.querySelector("#config-application") as HTMLElement;
+    expect(application).not.toBeNull();
+    const appText = application.textContent ?? "";
+    expect(appText).toContain("Environment label");
+    expect(appText).toContain("Environment-authoritative");
+    expect(appText).toContain("API base URL");
+    expect(appText).toContain("Identity provider (OIDC)");
+    expect(appText).toContain("Session cookie name");
+    expect(appText).toContain("anita_session");
+    expect(appText).toContain("Upload size limit");
+    expect(appText).toContain("Supported languages");
+    expect(appText).toContain("Runtime editable");
+    expect(application.querySelectorAll("input, select, textarea, button")).toHaveLength(0);
+
+    const feature = container.querySelector("#config-feature-safety") as HTMLElement;
+    expect(feature).not.toBeNull();
+    const featureText = feature.textContent ?? "";
+    expect(featureText).toContain("Negative stock override");
+    expect(featureText).toContain("Second-person approval");
+    expect(featureText).toContain("Audit retention");
+    expect(featureText).toContain("Notification delivery");
+    expect(featureText).toContain("Commercial finance export");
+    expect(featureText).toContain("Maintenance mode");
+    expect(featureText).toContain("Not exposed by this deployment");
+    expect(feature.querySelectorAll("input, select, textarea, button")).toHaveLength(0);
+    expect(container.textContent).toContain(
+      "This page shows values only. To change configuration, contact the platform/deployment owner",
+    );
+    // No secret values or tokens in the full rendered page.
+    expect(container.textContent).not.toMatch(/SERVICE_API_KEY|JWT_SECRET|POSTGRES_PASSWORD|Bearer\s/);
+  });
+
   it("shows inline GSTIN/state mismatch before submitting", async () => {
     await renderPage();
     const state = container.querySelector<HTMLSelectElement>("#tax-profile-state");

@@ -1,7 +1,7 @@
 // MW-12: pure helpers for the /admin/import page, upload form validation,
 // status/dataset labels and backend error mapping.
 
-import type { ImportError, ImportPreviewRow } from "../domain/types";
+import type { ImportBatch, ImportError, ImportPreviewRow } from "../domain/types";
 
 export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export const IMPORT_MAX_ROWS = 5000;
@@ -381,4 +381,123 @@ export function formatOpeningLocationTotals(totals: OpeningStockLocationTotal[])
       }${quantities ? ` · ${quantities}` : ""}`;
     })
     .join("; ");
+}
+
+// --- Flow 08 rows 68-71: import stepper, summary cards and error repair table ---
+
+export type ImportStepState = "done" | "active" | "error" | "pending";
+
+export interface ImportStepperStep {
+  number: number;
+  label: string;
+  state: ImportStepState;
+}
+
+export function importStepperSteps(
+  batch?: Pick<ImportBatch, "status" | "error_count"> | null,
+): ImportStepperStep[] {
+  if (!batch) {
+    return [
+      { number: 1, label: "Upload CSV", state: "active" },
+      { number: 2, label: "Dry run", state: "pending" },
+      { number: 3, label: "Confirm import", state: "pending" },
+      { number: 4, label: "Result", state: "pending" },
+    ];
+  }
+  const errors = Math.max(0, batch.error_count);
+  const errorLabel = `Dry run — ${errors} error${errors === 1 ? "" : "s"} found`;
+  if (batch.status === "validated") {
+    if (errors > 0) {
+      return [
+        { number: 1, label: "Upload CSV", state: "done" },
+        { number: 2, label: errorLabel, state: "error" },
+        { number: 3, label: "Confirm import", state: "pending" },
+        { number: 4, label: "Result", state: "pending" },
+      ];
+    }
+    return [
+      { number: 1, label: "Upload CSV", state: "done" },
+      { number: 2, label: "Dry run — no errors", state: "done" },
+      { number: 3, label: "Confirm import", state: "active" },
+      { number: 4, label: "Result", state: "pending" },
+    ];
+  }
+  if (batch.status === "queued" || batch.status === "running") {
+    return [
+      { number: 1, label: "Upload CSV", state: "done" },
+      { number: 2, label: "Dry run — no errors", state: "done" },
+      { number: 3, label: "Confirm import", state: "active" },
+      { number: 4, label: "Result", state: "pending" },
+    ];
+  }
+  if (batch.status === "completed") {
+    return [
+      { number: 1, label: "Upload CSV", state: "done" },
+      { number: 2, label: errorLabel, state: errors > 0 ? "error" : "done" },
+      { number: 3, label: "Confirm import", state: "done" },
+      { number: 4, label: "Result", state: "done" },
+    ];
+  }
+  if (batch.status === "failed") {
+    return [
+      { number: 1, label: "Upload CSV", state: "done" },
+      { number: 2, label: errorLabel, state: "done" },
+      { number: 3, label: "Confirm import", state: "error" },
+      { number: 4, label: "Result", state: "active" },
+    ];
+  }
+  return [
+    { number: 1, label: "Upload CSV", state: "done" },
+    { number: 2, label: errorLabel, state: "done" },
+    { number: 3, label: "Confirm import", state: "pending" },
+    { number: 4, label: "Result", state: "pending" },
+  ];
+}
+
+export interface ImportBatchCounts {
+  total: number;
+  valid: number;
+  errors: number;
+}
+
+export function importBatchCounts(
+  batch: Pick<ImportBatch, "row_count" | "error_count">,
+): ImportBatchCounts {
+  const total = Math.max(0, batch.row_count);
+  const errors = Math.max(0, batch.error_count);
+  return { total, valid: Math.max(0, total - errors), errors };
+}
+
+export function importBlockedBanner(errorCount: number): string | null {
+  if (errorCount <= 0) return null;
+  return `Import blocked until the ${errorCount} error row${
+    errorCount === 1 ? " is" : "s are"
+  } fixed. Correct the CSV and upload it again — no rows have been imported yet.`;
+}
+
+export interface ImportErrorRowView {
+  row: number;
+  code: string;
+  problem: string;
+  howToFix: string;
+}
+
+export function importErrorRowView(
+  error: ImportError,
+  preview: ImportPreviewRow[] = [],
+): ImportErrorRowView {
+  const previewRow = preview.find((item) => item.line === error.line);
+  const code =
+    previewRow?.material_code?.trim() ||
+    error.value?.trim() ||
+    error.column ||
+    "—";
+  const detail =
+    error.value && error.value !== code ? ` (value: ${error.value})` : "";
+  return {
+    row: error.line,
+    code,
+    problem: `${error.message}${detail} [${error.column}]`,
+    howToFix: `How to fix: ${importErrorHelp(error.code)}`,
+  };
 }

@@ -7,11 +7,14 @@ import {
   CENTRE_ROLES,
   COMMERCIAL_ROLES,
   INVENTORY_ROLES,
+  MASTER_DATA_ROLES,
   NAV_GROUPS,
   NAV_LINKS,
   OVERRIDE_ROLES,
   RECEIPT_ROLES,
   REPORT_VIEW_ROLES,
+  ROUTE_ACCESS,
+  SYSTEM_ADMIN_ROLES,
   ROLE_HOME,
   ROLE_HOME_PRIORITY,
   TRANSFER_ROLES,
@@ -48,7 +51,7 @@ const MATRIX: Record<string, string[]> = {
   "/tickets": TICKET_APPROVER_ROLES,
   "/commercial": COMMERCIAL_ROLES,
   "/centres": CENTRE_ROLES,
-  "/reports": AUTHENTICATED_ROLES,
+  "/reports": REPORT_VIEW_ROLES,
   "/notifications": AUTHENTICATED_ROLES,
   "/audit": AUDIT_ROLE_SET,
   "/admin/import": AUDIT_ROLES,
@@ -75,6 +78,56 @@ describe("MW-06 route role matrix", () => {
     );
     expect(canAccessPath(["field_visitor"], "/inventory/materials")).toBe(false);
     expect(canAccessPath(["system_admin"], "/inventory/materials")).toBe(true);
+  });
+});
+
+describe("Flow 17 admin route access matrix", () => {
+  const adminMatrix: Record<string, string[]> = {
+    "/admin/users": SYSTEM_ADMIN_ROLES,
+    "/admin/teams": SYSTEM_ADMIN_ROLES,
+    "/admin/service-types": MASTER_DATA_ROLES,
+    "/admin/services": MASTER_DATA_ROLES,
+    "/admin/models": MASTER_DATA_ROLES,
+  };
+
+  for (const [route, allowed] of Object.entries(adminMatrix)) {
+    it(`${route} matches its exact role set`, () => {
+      expect(new Set(ROUTE_ACCESS[route])).toEqual(new Set(allowed));
+      for (const role of ALL_ROLES) {
+        expect(canAccessPath([role], route)).toBe(allowed.includes(role));
+      }
+    });
+  }
+
+  it("keeps Users/Teams system-admin only and catalogue pages master-data/system-admin", () => {
+    expect(MASTER_DATA_ROLES).toEqual(["master_data_admin", "system_admin"]);
+    expect(SYSTEM_ADMIN_ROLES).toEqual(["system_admin"]);
+    for (const route of ["/admin/service-types", "/admin/services", "/admin/models"]) {
+      expect(canAccessPath(["master_data_admin"], route)).toBe(true);
+      expect(canAccessPath(["system_admin"], route)).toBe(true);
+      expect(canAccessPath(["reporting_manager"], route)).toBe(false);
+      expect(canAccessPath(["inventory_user"], route)).toBe(false);
+      expect(canAccessPath(["accounts"], route)).toBe(false);
+      expect(canAccessPath(["website_admin"], route)).toBe(false);
+      expect(canAccessPath(["field_visitor"], route)).toBe(false);
+    }
+    for (const route of ["/admin/users", "/admin/teams"]) {
+      expect(canAccessPath(["system_admin"], route)).toBe(true);
+      expect(canAccessPath(["master_data_admin"], route)).toBe(false);
+      expect(canAccessPath(["reporting_manager"], route)).toBe(false);
+    }
+  });
+
+  it("keeps admin nav links aligned with the route guards", () => {
+    const adminLinks = NAV_LINKS.filter((link) =>
+      Object.prototype.hasOwnProperty.call(adminMatrix, link.href),
+    );
+    expect(adminLinks.map((link) => link.href).sort()).toEqual(
+      Object.keys(adminMatrix).sort(),
+    );
+    for (const link of adminLinks) {
+      expect(new Set(link.roles)).toEqual(new Set(adminMatrix[link.href]));
+    }
   });
 });
 
@@ -129,8 +182,8 @@ describe("MW-06 truthful navigation", () => {
     const hrefs = (roles: string[]) =>
       visibleNavLinks(roles).map((link) => link.href);
 
-    expect(hrefs(["field_visitor"])).toEqual(["/reports", "/notifications"]);
-    expect(hrefs(["website_admin"])).toEqual(["/reports", "/notifications"]);
+    expect(hrefs(["field_visitor"])).toEqual(["/notifications"]);
+    expect(hrefs(["website_admin"])).toEqual(["/notifications"]);
     expect(hrefs(["inventory_user"])).toEqual([
       "/inventory",
       "/inventory/materials",
@@ -157,7 +210,6 @@ describe("MW-06 truthful navigation", () => {
     expect(hrefs(["accounts"])).toEqual([
       "/commercial",
       "/commercial/approvals",
-      "/reports",
       "/notifications",
     ]);
     // T14/D7: master_data_admin is removed from commercial authority.
@@ -200,6 +252,18 @@ describe("MW-06 truthful navigation", () => {
       "system_admin",
     ]) {
       expect(canAccessPath([role], "/centres")).toBe(true);
+    }
+  });
+
+  it("shows Reports only to REPORT_VIEW_ROLES", () => {
+    for (const role of ALL_ROLES) {
+      const visible = visibleNavLinks([role]).some(
+        (link) => link.href === "/reports",
+      );
+      expect(visible).toBe(REPORT_VIEW_ROLES.includes(role));
+      expect(canAccessPath([role], "/reports")).toBe(
+        REPORT_VIEW_ROLES.includes(role),
+      );
     }
   });
 
@@ -344,10 +408,7 @@ describe("MDA-309 grouped role-filtered navigation", () => {
       {
         id: "insight",
         label: "Insight",
-        links: [
-          expect.objectContaining({ href: "/reports" }),
-          expect.objectContaining({ href: "/notifications" }),
-        ],
+        links: [expect.objectContaining({ href: "/notifications" })],
       },
     ]);
 
@@ -418,7 +479,7 @@ describe("G07 Materials persona access (MDA-148)", () => {
         visibleNavGroups([role])
           .flatMap((group) => group.links)
           .map((link) => link.href),
-      ).toEqual(["/reports", "/notifications"]);
+      ).toEqual(["/notifications"]);
       for (const pathname of [
         "/inventory/materials",
         "/inventory/materials/new",

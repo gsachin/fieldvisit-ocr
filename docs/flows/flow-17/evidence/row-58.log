@@ -1,0 +1,235 @@
+
+=== 2027-01-01T21:19:14 ===
+$ npm --prefix dashboard run test -- lib/service-types-admin.test.ts lib/service-catalogue-admin.test.ts lib/model-admin.test.ts lib/users-admin.test.ts lib/teams-admin.test.ts infrastructure/dashboard-guards.test.ts components/NoAccessPage.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run lib/service-types-admin.test.ts lib/service-catalogue-admin.test.ts lib/model-admin.test.ts lib/users-admin.test.ts lib/teams-admin.test.ts infrastructure/dashboard-guards.test.ts components/NoAccessPage.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/model-admin.test.ts (6 tests) 8ms
+ ✓ lib/service-types-admin.test.ts (8 tests) 8ms
+ ✓ lib/users-admin.test.ts (7 tests) 8ms
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 8ms
+ ✓ lib/teams-admin.test.ts (7 tests) 20ms
+ ✓ infrastructure/dashboard-guards.test.ts (63 tests) 42ms
+ ✓ components/NoAccessPage.test.ts (4 tests) 35ms
+
+ Test Files  7 passed (7)
+      Tests  100 passed (100)
+   Start at  21:19:13
+   Duration  1.09s (transform 365ms, setup 0ms, collect 638ms, tests 128ms, environment 618ms, prepare 610ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- lib/service-types-admin.test.ts lib/service-catalogue-admin.test.ts lib/model-admin.test.ts lib/users-admin.test.ts lib/teams-admin.test.ts infrastructure/dashboard-guards.test.ts components/NoAccessPage.test.ts
+
+=== 2027-01-01T21:19:16 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T21:19:21 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint
+
+=== 2027-01-01T21:20:11 ===
+$ npm --prefix dashboard run test
+
+> anita-operations-console@0.1.0 test
+> vitest run
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/TransfersPages.test.ts (13 tests) 681ms
+ ✓ components/QueuePages.test.ts (16 tests) 765ms
+ ✓ components/CentreDetail.test.ts (16 tests) 1212ms
+ ✓ components/InventoryLandingPage.test.ts (19 tests) 1097ms
+ ✓ components/CycleCountPages.test.ts (15 tests) 1375ms
+   ✓ cycle count setup review and picker (IU-101/IU-106/MDA-206/MDA-226/MDA-237) > loads all material pages so material 201+ is selectable 642ms
+ ✓ components/ReportsPage.test.ts (24 tests) 1548ms
+ ✓ components/CommercialDetailPage.test.ts (12 tests) 1172ms
+ ✓ components/TransferWizard.test.ts (21 tests) 2273ms
+ ✓ components/EquipmentReviewPage.test.ts (9 tests) 515ms
+ ✓ components/CommercialRegisterPage.test.ts (9 tests) 636ms
+   ✓ CommercialRegisterPage G12 > shows KPI cards, compact filters, status-aware labels, version badges and detail links 305ms
+ ✓ components/CycleCountSheet.test.ts (25 tests) 3759ms
+   ✓ CycleCountSheet G06 scanner and recovery UX > autofocuses the scan bar and runs scan -> qty -> Enter -> next scan without errors 340ms
+   ✓ CycleCountSheet G06 scanner and recovery UX > keeps the scanner loop working on a 40-line count sheet 933ms
+ ✓ components/ModelAdminForms.test.ts (11 tests) 670ms
+ ✓ components/ServiceTypeAdminForms.test.ts (11 tests) 1152ms
+ ✓ components/SupplierReceiptForm.test.ts (13 tests) 1128ms
+ ✓ components/MaterialsPages.test.ts (16 tests) 1733ms
+   ✓ materials list cursor paging > passes the cursor to the API and reaches material 205 on the next page 1373ms
+ ✓ components/ReceiptsPage.test.ts (11 tests) 1442ms
+ ✓ components/MaterialForm.test.ts (6 tests) 688ms
+ ✓ components/ModelReviewForm.test.ts (11 tests) 617ms
+ ✓ components/AdminUserForms.test.ts (8 tests) 481ms
+ ✓ components/CentresPage.test.ts (8 tests) 392ms
+ ✓ components/LocationsPage.test.ts (7 tests) 618ms
+ ✓ components/AdminUsersPage.test.ts (9 tests) 477ms
+ ✓ components/ServiceCatalogueAdminForms.test.ts (7 tests) 547ms
+ ✓ components/AdminMastersPages.test.ts (10 tests) 1002ms
+   ✓ Admin Models page G11 > supports published tab queries, deep-link prefill and truncation/empty notices 701ms
+ ✓ components/LocationCreateForm.test.ts (7 tests) 332ms
+ ✓ components/LocationEditForm.test.ts (5 tests) 282ms
+ ✓ components/ReceiptsSearchPager.test.ts (5 tests) 369ms
+ ✓ components/NotificationsPage.test.ts (7 tests) 238ms
+ ✓ components/CommercialApprovalInboxPage.test.ts (3 tests) 275ms
+ ✓ components/AdminTeamForms.test.ts (7 tests) 225ms
+ ✓ components/InventoryDetailCorrection.test.ts (5 tests) 279ms
+ ✓ components/DecisionForm.test.ts (6 tests) 400ms
+ ✓ components/NavLinks.test.ts (11 tests) 610ms
+ ✓ components/AdminTeamsPage.test.ts (7 tests) 227ms
+ ✓ components/QuotationMoneyNull.test.ts (3 tests) 214ms
+ ✓ components/CommercialWorkspaceForms.test.ts (5 tests) 530ms
+ ✓ components/CentresNarrowLayout.test.ts (2 tests) 167ms
+ ✓ components/QuotationPicker.test.ts (8 tests) 3200ms
+   ✓ T5.2 searchable quotation pickers > debounces material search and fires one request per pause 632ms
+   ✓ T5.2 searchable quotation pickers > shows a service error banner with inline Retry and no raw UUID fallback 409ms
+   ✓ T5.2 searchable quotation pickers > selects a material search result and keeps the linked id in the payload 458ms
+   ✓ T5.3 prefill on select > prefills description, HSN, unit, rate and GST from the chosen material 408ms
+   ✓ T5.3 prefill on select > leaves money blank when the master response is masked 417ms
+   ✓ T5.3 prefill on select > prefills service lines and re-prefills when the selection changes 794ms
+ ✓ components/AdminImportPage.test.ts (3 tests) 276ms
+ ✓ components/InventoryNewPrefill.test.ts (4 tests) 168ms
+ ✓ components/CommercialFinanceExportPage.test.ts (4 tests) 215ms
+ ✓ components/ReceiptsDateFilterPage.test.ts (4 tests) 394ms
+ ✓ components/EquipmentHistoryPage.test.ts (4 tests) 252ms
+ ✓ components/ReceiptsTrustedQueryState.test.ts (6 tests) 292ms
+ ✓ components/QuotationContext.test.ts (4 tests) 258ms
+ ✓ components/AuditPage.test.ts (2 tests) 272ms
+ ✓ components/QuotationForm.test.ts (4 tests) 330ms
+ ✓ components/ReportFilters.test.ts (6 tests) 573ms
+ ✓ components/LoginPage.test.ts (6 tests) 279ms
+ ✓ components/AdminConfigPage.test.ts (3 tests) 262ms
+ ✓ components/ui/DataTable.test.ts (3 tests) 75ms
+ ✓ components/LoginForm.test.ts (3 tests) 145ms
+ ✓ components/ApprovalDecisionForm.test.ts (3 tests) 183ms
+ ✓ components/ChecklistEditor.test.ts (3 tests) 295ms
+ ✓ components/TransferNewPage.test.ts (4 tests) 197ms
+ ✓ components/ServicesAdminPage.test.ts (3 tests) 371ms
+ ✓ components/Topbar.test.ts (4 tests) 191ms
+ ✓ components/StockMovementForm.test.ts (2 tests) 275ms
+ ✓ components/NotFoundPage.test.ts (3 tests) 189ms
+ ✓ components/NoAccessPage.test.ts (4 tests) 82ms
+ ✓ lib/cycle-counts.test.ts (16 tests) 17ms
+ ✓ domain/access.test.ts (41 tests) 38ms
+ ✓ app/(app)/commercial/quotations/[id]/actions.test.ts (9 tests) 25ms
+ ✓ app/(app)/inventory/locations/actions.test.ts (14 tests) 21ms
+ ✓ components/AppLayout.test.ts (2 tests) 45ms
+ ✓ components/Breadcrumbs.test.ts (3 tests) 82ms
+ ✓ lib/transfers.test.ts (16 tests) 77ms
+ ✓ components/NotificationBadgeRefresher.test.ts (4 tests) 121ms
+ ✓ lib/reports.test.ts (16 tests) 79ms
+ ✓ components/Sidebar.test.ts (2 tests) 144ms
+ ✓ components/ReceiptSessionCount.test.ts (3 tests) 150ms
+ ✓ lib/model-review.test.ts (9 tests) 62ms
+ ✓ components/TicketDecisionForm.test.ts (1 test) 101ms
+ ✓ lib/stock-movement.test.ts (12 tests) 15ms
+ ✓ app/(app)/inventory/cycle-counts/actions.test.ts (14 tests) 36ms
+ ✓ app/(app)/inventory/materials/actions.test.ts (10 tests) 17ms
+ ✓ lib/commercial-register.test.ts (9 tests) 50ms
+ ✓ lib/inventory-stock.test.ts (11 tests) 10ms
+ ✓ lib/queue.test.ts (10 tests) 11ms
+ ✓ app/(app)/centres/[id]/actions.test.ts (8 tests) 19ms
+ ✓ app/(app)/admin/users/actions.test.ts (10 tests) 16ms
+ ✓ app/(app)/equipment/review/actions.test.ts (6 tests) 25ms
+ ✓ lib/location-form.test.ts (11 tests) 7ms
+ ✓ lib/supplier-receipts.test.ts (10 tests) 25ms
+ ✓ lib/material-form.test.ts (9 tests) 38ms
+ ✓ infrastructure/dashboard-guards.test.ts (63 tests) 39ms
+ ✓ lib/users-admin.test.ts (7 tests) 8ms
+ ✓ lib/service-types-admin.test.ts (8 tests) 9ms
+ ✓ lib/notifications.test.ts (8 tests) 9ms
+ ✓ lib/audit.test.ts (6 tests) 28ms
+ ✓ app/(app)/inventory/transfers/new/actions.test.ts (7 tests) 42ms
+ ✓ lib/projection-health.test.ts (5 tests) 9ms
+ ✓ domain/breadcrumbs.test.ts (9 tests) 17ms
+ ✓ lib/receipts-filters.test.ts (9 tests) 14ms
+ ✓ app/(app)/admin/service-types/actions.test.ts (7 tests) 12ms
+ ✓ lib/model-admin.test.ts (6 tests) 7ms
+ ✓ lib/teams-admin.test.ts (7 tests) 25ms
+ ✓ app/api/exports/[kind]/route.test.ts (4 tests) 16ms
+ ✓ lib/centre-correction.test.ts (9 tests) 7ms
+ ✓ app/(app)/admin/teams/actions.test.ts (6 tests) 9ms
+ ✓ app/(app)/admin/models/actions.test.ts (7 tests) 17ms
+ ✓ lib/materials-list.test.ts (7 tests) 65ms
+ ✓ lib/locations-list.test.ts (6 tests) 10ms
+ ✓ lib/transfers-list.test.ts (5 tests) 10ms
+ ✓ app/login/actions.test.ts (13 tests) 26ms
+ ✓ lib/imports.test.ts (5 tests) 36ms
+ ✓ lib/material-lifecycle.test.ts (3 tests) 5ms
+ ✓ app/(app)/queue/[id]/actions.test.ts (5 tests) 10ms
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 8ms
+ ✓ lib/material-decision.test.ts (5 tests) 11ms
+ ✓ lib/material-pricing.test.ts (11 tests) 14ms
+ ✓ infrastructure/api.test.ts (5 tests) 255ms
+ ✓ lib/commercial-actions.test.ts (4 tests) 8ms
+ ✓ app/(app)/commercial/approvals/actions.test.ts (3 tests) 11ms
+ ✓ app/(app)/inventory/transfers/[id]/actions.test.ts (4 tests) 11ms
+ ✓ app/api/commercial/quotations/[id]/pdf/route.test.ts (4 tests) 27ms
+ ✓ app/(app)/inventory/receipts/actions.test.ts (3 tests) 12ms
+ ✓ app/(app)/admin/config/actions.test.ts (4 tests) 9ms
+ ✓ lib/inventory-ledger.test.ts (9 tests) 10ms
+ ✓ infrastructure/oidc.test.ts (6 tests) 21ms
+ ✓ app/(app)/tickets/[id]/actions.test.ts (5 tests) 20ms
+ ✓ app/(app)/notifications/actions.test.ts (5 tests) 29ms
+ ✓ lib/centres-list.test.ts (5 tests) 5ms
+ ✓ lib/material-minimums.test.ts (4 tests) 40ms
+ ✓ lib/tax-profile.test.ts (5 tests) 7ms
+ ✓ lib/finance-export.test.ts (9 tests) 40ms
+ ✓ lib/change-request-diff.test.ts (3 tests) 24ms
+ ✓ lib/indian-identifiers.test.ts (4 tests) 4ms
+ ✓ lib/format.test.ts (5 tests) 38ms
+ ✓ lib/receipt-session.test.ts (4 tests) 6ms
+ ✓ lib/commercial-release.test.ts (3 tests) 6ms
+ ✓ app/api/attachments/[id]/route.test.ts (3 tests) 41ms
+ ✓ lib/centre-detail.test.ts (4 tests) 6ms
+ ✓ lib/approver-coverage.test.ts (3 tests) 5ms
+ ✓ lib/review-feedback.test.ts (2 tests) 7ms
+ ✓ lib/centre-requests.test.ts (4 tests) 6ms
+ ✓ infrastructure/bff-identity.test.ts (5 tests) 5ms
+ ✓ lib/receipt-query-state.test.ts (3 tests) 5ms
+ ✓ infrastructure/page-metadata.test.ts (2 tests) 41ms
+ ✓ infrastructure/route-config.test.ts (1 test) 4ms
+ ✓ infrastructure/session-policy.test.ts (3 tests) 10ms
+ ✓ domain/schemas.test.ts (7 tests) 11ms
+
+ Test Files  142 passed (142)
+      Tests  1090 passed (1090)
+   Start at  21:19:49
+   Duration  21.14s (transform 8.64s, setup 0ms, collect 29.43s, tests 41.32s, environment 57.36s, prepare 20.79s)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test
+
+=== 2027-01-01T21:20:13 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T21:20:18 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

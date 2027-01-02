@@ -83,9 +83,22 @@ export default async function AuditPage({
               Inventory
             </Link>
             <span>{isSystemAdmin ? "All entities" : "Permitted entities"}</span>
+            {exportHref ? (
+              <AuditExportButton href={exportHref} />
+            ) : (
+              <span className="field-hint">
+                Fix the filter error before exporting.
+              </span>
+            )}
           </>
         }
       />
+
+      <div className="banner banner-info" role="note">
+        <strong>Role-masked:</strong> the trail and CSV export apply the same
+        role masking as the console. Some fields may be hidden for roles
+        without permission. Event times display in IST; filters use UTC dates.
+      </div>
 
       <div className="callout">
         <strong>Append-only audit trail</strong>
@@ -111,6 +124,7 @@ export default async function AuditPage({
 
       <Panel
         title="Filters"
+        className="audit-filters-card"
         aside={
           <span className="panel-aside">
             Bookmarkable URL · UTC date inputs · IST time display
@@ -217,11 +231,9 @@ export default async function AuditPage({
             <button className="btn btn-primary" type="submit">
               Apply audit filters
             </button>
-            {parsed.active || parsed.filters.cursor ? (
-              <Link className="btn" href="/audit">
-                Reset filters
-              </Link>
-            ) : null}
+            <Link className="btn" href="/audit">
+              Reset filters
+            </Link>
           </div>
         </form>
         <p className="field-hint">
@@ -243,16 +255,6 @@ export default async function AuditPage({
           </span>
         }
       >
-        <div className="audit-toolbar">
-          {exportHref ? (
-            <AuditExportButton href={exportHref} />
-          ) : (
-            <span className="field-hint">
-              Fix the filter error before exporting.
-            </span>
-          )}
-        </div>
-
         {loadError ? (
           <div className="banner banner-error" role="alert">
             {loadError}{" "}

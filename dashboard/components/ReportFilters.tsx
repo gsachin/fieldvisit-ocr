@@ -399,7 +399,7 @@ export function ReportFilters({
               <legend>Date range (UTC calendar days)</legend>
               <div className="report-date-inputs">
                 <div className="field">
-                  <label htmlFor="date_from">From</label>
+                  <label htmlFor="date_from">From date (UTC)</label>
                   <input
                     id="date_from"
                     name="date_from"
@@ -413,7 +413,7 @@ export function ReportFilters({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="date_to">To</label>
+                  <label htmlFor="date_to">To date (UTC)</label>
                   <input
                     id="date_to"
                     name="date_to"
@@ -586,19 +586,19 @@ export function ReportFilters({
           {exportHrefs ? (
             <>
               <Link className="btn" href={exportHrefs.csv}>
-                Download CSV
+                Export CSV
               </Link>
               <Link className="btn" href={exportHrefs.json}>
-                Download JSON
+                Export JSON
               </Link>
             </>
           ) : (
             <>
               <button type="button" className="btn" disabled>
-                Download CSV
+                Export CSV
               </button>
               <button type="button" className="btn" disabled>
-                Download JSON
+                Export JSON
               </button>
             </>
           )}

@@ -246,7 +246,7 @@ export const NAV_LINKS: NavLink[] = [
   {
     href: "/reports",
     label: "Reports",
-    roles: AUTHENTICATED_ROLES,
+    roles: REPORT_VIEW_ROLES,
     group: "insight",
   },
   {
@@ -297,7 +297,7 @@ export const ROUTE_ACCESS: Record<string, readonly string[]> = {
   "/inventory/holds": INVENTORY_ROLES,
   "/centres": CENTRE_ROLES,
   "/submissions": INTERNAL_ROLES,
-  "/reports": AUTHENTICATED_ROLES,
+  "/reports": REPORT_VIEW_ROLES,
   "/notifications": AUTHENTICATED_ROLES,
   "/equipment": MODEL_REVIEW_ROLES,
   "/equipment/review": MODEL_REVIEW_ROLES,

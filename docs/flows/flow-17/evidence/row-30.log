@@ -1,0 +1,167 @@
+
+=== 2027-01-01T20:06:46 ===
+$ npm --prefix dashboard run test -- components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ❯ lib/users-admin.test.ts (2 tests | 1 failed) 23ms
+   × users-admin form copy > keeps the live status options and field hints 18ms
+     → expected 'Controls which team the user belongs …' to contain 'Team scope'
+ ❯ components/AdminUserForms.test.ts (0 test)
+ ✓ components/AdminUsersPage.test.ts (3 tests) 134ms
+
+ Test Files  2 failed | 1 passed (3)
+      Tests  1 failed | 4 passed (5)
+   Start at  20:06:43
+   Duration  2.16s (transform 325ms, setup 0ms, collect 499ms, tests 158ms, environment 1.91s, prepare 340ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/AdminUserForms.test.ts [ components/AdminUserForms.test.ts ]
+Error: Transform failed with 1 error:
+/Users/aiwork/codebase/fieldvisit-ocr/dashboard/components/AdminUserForms.test.ts:55:32: ERROR: Expected ">" but found "teams"
+  Plugin: vite:esbuild
+  File: /Users/aiwork/codebase/fieldvisit-ocr/dashboard/components/AdminUserForms.test.ts:55:32
+  
+  Expected ">" but found "teams"
+  53 |  async function renderCreateForm() {
+  54 |    await act(async () => {
+  55 |      root.render(<UserCreateForm teams={teams} />);
+     |                                  ^
+  56 |    });
+  57 |  }
+  
+ ❯ failureErrorWithLog node_modules/esbuild/lib/main.js:1472:15
+ ❯ node_modules/esbuild/lib/main.js:755:50
+ ❯ responseCallbacks.<computed> node_modules/esbuild/lib/main.js:622:9
+ ❯ handleIncomingPacket node_modules/esbuild/lib/main.js:677:12
+ ❯ Socket.readFromStdout node_modules/esbuild/lib/main.js:600:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  lib/users-admin.test.ts > users-admin form copy > keeps the live status options and field hints
+AssertionError: expected 'Controls which team the user belongs …' to contain 'Team scope'
+
+Expected: "Team scope"
+Received: "Controls which team the user belongs to; team scope decides which tickets a manager sees."
+
+ ❯ lib/users-admin.test.ts:34:35
+     32|     expect(USER_FIELD_HINTS.email).toContain("unique");
+     33|     expect(USER_FIELD_HINTS.employee_code).toContain("unique");
+     34|     expect(USER_FIELD_HINTS.team).toContain("Team scope");
+       |                                   ^
+     35|     expect(USER_FIELD_HINTS.roles).toContain("Field visitor");
+     36|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+@@EXIT 1 npm --prefix dashboard run test -- components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+=== 2027-01-01T20:06:47 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+components/AdminUserForms.test.ts(55,33): error TS1005: '>' expected.
+components/AdminUserForms.test.ts(55,38): error TS1005: ',' expected.
+components/AdminUserForms.test.ts(55,48): error TS1109: Expression expected.
+components/AdminUserForms.test.ts(55,49): error TS1109: Expression expected.
+
+@@EXIT 2 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:06:50 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+/Users/aiwork/codebase/fieldvisit-ocr/dashboard/components/AdminUserForms.test.ts
+  55:32  error  Parsing error: '>' expected
+
+✖ 1 problem (1 error, 0 warnings)
+
+
+@@EXIT 1 npm --prefix dashboard run lint
+
+=== 2027-01-01T20:07:00 ===
+$ npm --prefix dashboard run test -- components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/users-admin.test.ts (2 tests) 3ms
+ ✓ components/AdminUserForms.test.ts (2 tests) 45ms
+ ✓ components/AdminUsersPage.test.ts (3 tests) 143ms
+
+ Test Files  3 passed (3)
+      Tests  7 passed (7)
+   Start at  20:06:59
+   Duration  863ms (transform 134ms, setup 0ms, collect 240ms, tests 190ms, environment 608ms, prepare 211ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+=== 2027-01-01T20:07:03 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+components/AdminUserForms.test.ts(24,3): error TS2741: Property 'manager_name' is missing in type '{ id: string; name: string; manager_user_id: null; member_count: number; }' but required in type 'TeamAdmin'.
+components/AdminUserForms.test.ts(30,3): error TS2741: Property 'manager_name' is missing in type '{ id: string; name: string; manager_user_id: null; member_count: number; }' but required in type 'TeamAdmin'.
+
+@@EXIT 2 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:07:09 ===
+$ npm --prefix dashboard run test -- components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/users-admin.test.ts (2 tests) 3ms
+ ✓ components/AdminUserForms.test.ts (2 tests) 43ms
+ ✓ components/AdminUsersPage.test.ts (3 tests) 62ms
+
+ Test Files  3 passed (3)
+      Tests  7 passed (7)
+   Start at  20:07:08
+   Duration  770ms (transform 121ms, setup 0ms, collect 232ms, tests 108ms, environment 632ms, prepare 224ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- components/AdminUserForms.test.ts lib/users-admin.test.ts components/AdminUsersPage.test.ts
+
+=== 2027-01-01T20:07:11 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:07:16 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

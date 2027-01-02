@@ -104,7 +104,7 @@ test.describe("Category G company tax profile authenticated verification", () =>
     // Non-admin is refused by the page guard and by the backend API.
     await openAs(page, "reporting_manager", "/admin/config");
     await expect(page).toHaveURL(/\/no-access\?required=/);
-    await expect(page.locator("h1")).toHaveText("No access");
+    await expect(page.locator("h1")).toHaveText("No access to this page");
     const denied = await backendJson(page, "PUT", "/v1/admin/tax-profile", {
       legal_name: "Should Not Persist",
       gstin: MH_GSTIN,

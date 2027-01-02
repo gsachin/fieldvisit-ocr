@@ -123,11 +123,11 @@ test.describe("Category E reports and queue authenticated verification", () => {
     // Follow one rendered ticket and centre link to prove they open normally.
     await visit(page, ticketHrefs[0]);
     await expect(page).not.toHaveURL(/\/no-access/);
-    await expect(page.locator("h1")).not.toHaveText("No access");
+    await expect(page.locator("h1")).not.toHaveText("No access to this page");
     await visit(page, "/reports?tab=visits");
     await visit(page, centreHrefs[0]);
     await expect(page).not.toHaveURL(/\/no-access/);
-    await expect(page.locator("h1")).not.toHaveText("No access");
+    await expect(page.locator("h1")).not.toHaveText("No access to this page");
 
     await visit(page, "/reports?tab=materials");
     await expect(page.locator(".report-table tbody tr")).toHaveCount(
@@ -265,7 +265,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
     expect(ticketId).toBeTruthy();
     await visit(page, `/tickets/${ticketId}`);
     await expect(page).toHaveURL(/\/no-access\?required=/);
-    await expect(page.locator("h1")).toHaveText("No access");
+    await expect(page.locator("h1")).toHaveText("No access to this page");
 
     // inventory_user sees only own visits but all materials.
     skipIfRoleUnavailable("inventory_user");
@@ -541,7 +541,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
       await expect(page, `${role} queue denial`).toHaveURL(
         /\/no-access\?required=/,
       );
-      await expect(page.locator("h1")).toHaveText("No access");
+      await expect(page.locator("h1")).toHaveText("No access to this page");
     }
 
     skipIfRoleUnavailable("system_admin");
@@ -683,7 +683,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
       "District:",
     );
     await expect(
-      page.locator('.report-export-bar a', { hasText: "Download CSV" }),
+      page.locator('.report-export-bar a', { hasText: "Export CSV" }),
     ).toHaveAttribute("href", /district=/);
 
     await page
@@ -742,7 +742,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
       );
       await expect(page.locator(".report-export-bar a")).toHaveCount(0);
       await expect(
-        page.locator(".report-export-bar button", { hasText: "Download CSV" }),
+        page.locator(".report-export-bar button", { hasText: "Export CSV" }),
       ).toBeDisabled();
       await expect(page.locator(".report-table")).toHaveCount(0);
     }
@@ -759,10 +759,10 @@ test.describe("Category E reports and queue authenticated verification", () => {
     expect(materialCount).toBeGreaterThan(0);
 
     const csvLink = page.locator(".report-export-bar a", {
-      hasText: "Download CSV",
+      hasText: "Export CSV",
     });
     const jsonLink = page.locator(".report-export-bar a", {
-      hasText: "Download JSON",
+      hasText: "Export JSON",
     });
     const csvHref = await csvLink.getAttribute("href");
     const jsonHref = await jsonLink.getAttribute("href");
@@ -800,7 +800,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
 
     await visit(page, "/reports?tab=materials");
     const materialCsvHref = await page
-      .locator(".report-export-bar a", { hasText: "Download CSV" })
+      .locator(".report-export-bar a", { hasText: "Export CSV" })
       .getAttribute("href");
     const materialCsvResponse = await page.request.get(materialCsvHref!);
     expect(materialCsvResponse.status()).toBe(200);
@@ -811,7 +811,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
     expect(materialCsvHeader).toContain("count_session_id");
 
     const materialJsonHref = await page
-      .locator(".report-export-bar a", { hasText: "Download JSON" })
+      .locator(".report-export-bar a", { hasText: "Export JSON" })
       .getAttribute("href");
     const materialJsonResponse = await page.request.get(materialJsonHref!);
     expect(materialJsonResponse.status()).toBe(200);
@@ -829,7 +829,7 @@ test.describe("Category E reports and queue authenticated verification", () => {
 
     const [jsonDownload] = await Promise.all([
       page.waitForEvent("download"),
-      page.locator(".report-export-bar a", { hasText: "Download JSON" }).click(),
+      page.locator(".report-export-bar a", { hasText: "Export JSON" }).click(),
     ]);
     expect(jsonDownload.suggestedFilename()).toMatch(/materials.*\.json$/);
     const jsonDownloadPath = await jsonDownload.path();

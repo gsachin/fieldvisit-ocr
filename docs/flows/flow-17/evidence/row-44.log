@@ -1,0 +1,84 @@
+
+=== 2027-01-01T20:44:35 ===
+$ npm --prefix dashboard run test -- components/ChecklistEditor.test.ts components/ServiceTypeAdminForms.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/ChecklistEditor.test.ts components/ServiceTypeAdminForms.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ❯ components/ChecklistEditor.test.ts (0 test)
+ ✓ components/ServiceTypeAdminForms.test.ts (9 tests) 254ms
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  9 passed (9)
+   Start at  20:44:33
+   Duration  1.42s (transform 116ms, setup 0ms, collect 161ms, tests 254ms, environment 1.21s, prepare 164ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/ChecklistEditor.test.ts [ components/ChecklistEditor.test.ts ]
+Error: Transform failed with 1 error:
+/Users/aiwork/codebase/fieldvisit-ocr/dashboard/components/ChecklistEditor.test.ts:14:21: ERROR: Expected ">" but found "idPrefix"
+  Plugin: vite:esbuild
+  File: /Users/aiwork/codebase/fieldvisit-ocr/dashboard/components/ChecklistEditor.test.ts:14:21
+  
+  Expected ">" but found "idPrefix"
+  12 |    const [items, setItems] = useState(initial);
+  13 |    return (
+  14 |      <ChecklistEditor idPrefix="test" items={items} onChange={setItems} />
+     |                       ^
+  15 |    );
+  16 |  }
+  
+ ❯ failureErrorWithLog node_modules/esbuild/lib/main.js:1472:15
+ ❯ node_modules/esbuild/lib/main.js:755:50
+ ❯ responseCallbacks.<computed> node_modules/esbuild/lib/main.js:622:9
+ ❯ handleIncomingPacket node_modules/esbuild/lib/main.js:677:12
+ ❯ Socket.readFromStdout node_modules/esbuild/lib/main.js:600:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+@@EXIT 1 npm --prefix dashboard run test -- components/ChecklistEditor.test.ts components/ServiceTypeAdminForms.test.ts
+
+=== 2027-01-01T20:44:51 ===
+$ npm --prefix dashboard run test -- components/ChecklistEditor.test.ts components/ServiceTypeAdminForms.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/ChecklistEditor.test.ts components/ServiceTypeAdminForms.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/ChecklistEditor.test.ts (3 tests) 183ms
+ ✓ components/ServiceTypeAdminForms.test.ts (9 tests) 331ms
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  20:44:50
+   Duration  1.32s (transform 153ms, setup 0ms, collect 277ms, tests 514ms, environment 902ms, prepare 152ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- components/ChecklistEditor.test.ts components/ServiceTypeAdminForms.test.ts
+
+=== 2027-01-01T20:44:54 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:44:59 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

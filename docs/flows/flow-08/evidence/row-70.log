@@ -1,0 +1,46 @@
+
+=== 2027-01-01T23:05:30 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminImportPage.test.ts lib/imports.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/imports.test.ts (6 tests) 24ms
+ ✓ components/AdminImportPage.test.ts (5 tests) 222ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  23:05:29
+   Duration  1.63s (transform 249ms, setup 0ms, collect 363ms, tests 246ms, environment 612ms, prepare 261ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminImportPage.test.ts lib/imports.test.ts'
+
+=== 2027-01-01T23:05:31 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:05:34 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:38:27 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=70 FLOW08_ROUTE=/admin/import FLOW08_ROLE=master_data_admin FLOW08_SLUG=import-errors FLOW08_QUERY="?batch_id=26bdc665-e009-422a-ab2d-3b3ab89250c9&dataset=materials" FLOW08_EXPECTS="Problem||How to fix||How to fix:" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 70 live check import-errors (4.9s)
+
+  1 passed (5.9s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=70 FLOW08_ROUTE=/admin/import FLOW08_ROLE=master_data_admin FLOW08_SLUG=import-errors FLOW08_QUERY="?batch_id=26bdc665-e009-422a-ab2d-3b3ab89250c9&dataset=materials" FLOW08_EXPECTS="Problem||How to fix||How to fix:" npx playwright test tests/e2e/flow08-live.spec.ts'

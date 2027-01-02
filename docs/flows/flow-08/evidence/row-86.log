@@ -1,0 +1,1472 @@
+
+=== 2027-01-01T23:23:11 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AuditPage.test.ts lib/audit.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/audit.test.ts (6 tests) 20ms
+ ✓ components/AuditPage.test.ts (3 tests) 234ms
+
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+   Start at  23:23:08
+   Duration  2.66s (transform 391ms, setup 0ms, collect 739ms, tests 254ms, environment 920ms, prepare 576ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AuditPage.test.ts lib/audit.test.ts'
+
+=== 2027-01-01T23:23:12 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:23:15 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:43:32 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=86 FLOW08_ROUTE=/audit FLOW08_ROLE=system_admin FLOW08_SLUG=audit-filters FLOW08_EXPECTS="Audit||Apply audit filters||Entity ID||From date (UTC)||To date (UTC)||Reset filters" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 86 live check audit-filters (11.5s)
+
+
+  1) [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 86 live check audit-filters ─────
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('#main-content')
+    Timeout: 10000ms
+    - Expected substring  -   1
+    + Received string     + 675
+
+    - Reset filters
+    + AuditRead-only, role-masked audit trail across permitted entities.ReportsInventoryAll entitiesExport CSVSame filters and role masking · max 10,000 rows · private, non-cacheable CSVRole-masked: the trail and CSV export apply the same role masking as the console. Some fields may be hidden for roles without permission. Event times display in IST; filters use UTC dates.Append-only audit trailAudit events cannot be edited or deleted from the UI or API. The documented retention policy is 7 years ( audit_retention_years), but automated purge/archival is not yet implemented. Price/GST and cost/valuation values are masked by your role; exports apply the same filters and masking as the table.FiltersBookmarkable URL · UTC date inputs · IST time displayEntityAll permitted entitiesMaterialInventory TransactionInventory BalanceInventory HoldStock LocationStock TransferStock Count SessionImport BatchCentreModelService TypeEquipmentAudit LogTicketUserSubmissionQuotationPurchase OrderParts ReleaseCommercial ReleaseApproval RuleApproval DecisionApproval DelegationChange RequestReportService ReportVerification CodeAttachmentCommercial Finance ExportEntity IDActionActorReasonFrom date (UTC)To date (UTC)Rows per page50100200Apply audit filtersDates are interpreted in UTC (YYYY-MM-DD); table times are shown in IST with a UTC tooltip. Action matches an exact action or namespace prefix (e.g. material matches material.*); add * for an arbitrary prefix. Reason matches the reason/note text recorded in the event's before/after payload (case-insensitive).Audit events50 shown · newest firstAudit events, newest first. Masked before/after details are available in the Details column.When (IST)ActorActionEntityReason / noteRequest IDDetails2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReportf985eb81…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0f35a1353-e837-42ab-b026-82a8b046bfd5 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport3402583d…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 08e280740-6f84-45af-92fb-d29ec25354c3 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReport3ef11cd9…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0c64a5a6a-5580-40a7-82d7-e21713745a9a CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport6806a7e6…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 003c8dd31-629e-46af-9488-961e929143b1 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport9a2f3131…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0bd6ed0f1-7980-4059-a53c-bab97982533b CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReporta6b522a8…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0ae3ea807-1a57-4948-996e-667bb3e6cf63 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport14649190…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 09f7611d3-460a-40b2-ae78-7fa7c30125d0 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReportf1f7f087…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0e730d799-124b-4690-be21-788040be45f7 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport82a8bdd8…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0062b280c-b2d1-476d-9bb2-b6f027a67603 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReportebb12bd0…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 06cc4925d-38b1-4a26-9f31-3ab067bcef65 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReportaa21faa4…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0529918b1-1da0-40d1-9ed2-feefaa16d820 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport137abd83…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0a04e9cdd-8b3d-42d8-ac64-d0dc932c1e6c CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReported1ef15a…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0e8275895-9723-47f9-9e09-71eb03c8fc5b CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport7b3d9675…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 08c8aa0cb-8cb1-4f34-bc76-aaadbbe7b5ad CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport4fff697c…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0f9133348-511c-4808-a464-d08a82f5c20b CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReporte8dbb914…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 008a7f3b0-3b43-4f0b-8e57-d4279357aa8d CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport95fbb869…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0428e0e34-fc47-45f2-8355-de1b42170ac9 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReportbae98c95…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0fdc5aeeb-842a-436d-b159-d0454483d9c6 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport34b5a0d0…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0b9d0dbad-f7a7-41fa-a15c-50f57d9c31ba CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport8739a2ef…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0f21ff7c6-5884-4707-99a1-46c7cd250a5e CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:07 pmLocal AdminSystem admin · ***678import.validatedImport.validatedImport Batch26bdc665…Import validated: materials (flow08-synthetic-errors.csv) — 4 rows, 3 errors28ef48b8-1350-4a95-8c15-b625c44d1459 CopyDetailsView importRaw action code: import.validatedBefore (masked)—After (masked)Copy{
+    +   "mode": "create_only",
+    +   "dataset": "materials",
+    +   "batch_id": "26bdc665-e009-422a-ab2d-3b3ab89250c9",
+    +   "filename": "flow08-synthetic-errors.csv",
+    +   "row_count": 4,
+    +   "skip_count": 0,
+    +   "error_count": 3,
+    +   "file_sha256": "2999cf6c706e476c476d8e0586f93a7ba7b203adb2929a0179f632dd3e8bcf92",
+    +   "create_count": 1,
+    +   "update_count": 0
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 12:18 pmLocal AdminSystem admin · ***678service_type.createdService Type.createdService Typec7e59344…Service type created: active status — → active; checklist — → ["Zero the scale"]; code — → calibration; label — → Calibration (synthetic QA); requires approval — → True; ticket count — → 01230289d-0197-4880-889b-1e062f52fe8d CopyDetailsView service typesRaw action code: service_type.createdBefore (masked)—After (masked)Copy{
+    +   "id": "c7e59344-5f07-4a2d-a6ad-f6cd31a448d7",
+    +   "code": "calibration",
+    +   "label": "Calibration (synthetic QA)",
+    +   "active": true,
+    +   "checklist": [
+    +     "Zero the scale"
+    +   ],
+    +   "ticket_count": 0,
+    +   "requires_approval": true
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:46 amMaster Data Admin DevMaster data admin · ***003model.updatedModel.updatedModelcab6c770…Model updatedc2133ae0-974c-455f-bdee-8af83dff4451 CopyDetailsView modelsRaw action code: model.updatedBefore (masked)Copy{
+    +   "id": "cab6c770-0de7-56d6-adc6-e808bde330fc",
+    +   "name": "Anita Ultrasound U7",
+    +   "brand": "Anita Medical",
+    +   "active": true,
+    +   "family": "Imaging",
+    +   "product_code": "MDL-DEMO-002",
+    +   "website_published": false,
+    +   "public_description": "Demo ultrasound system.",
+    +   "equipment_usage_count": 1
+    + }After (masked)Copy{
+    +   "id": "cab6c770-0de7-56d6-adc6-e808bde330fc",
+    +   "name": "Anita Ultrasound U7",
+    +   "brand": "Anita Medical",
+    +   "active": true,
+    +   "family": "Imaging",
+    +   "product_code": "MDL-DEMO-002",
+    +   "website_published": false,
+    +   "public_description": "Demo ultrasound system.",
+    +   "equipment_usage_count": 1
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:32 amMaster Data Admin DevMaster data admin · ***003service_catalogue.updatedService Catalogue.updatedService Catalogueef028237…Service catalogue updated: description — → On-site CT scanner calibration7aa254cd-0716-4c88-bff1-9143baf99848 CopyDetailsRaw action code: service_catalogue.updatedBefore (masked)Copy{
+    +   "id": "ef028237-db20-4e98-b1f1-e7a3de579714",
+    +   "code": "FLOW17-CAL",
+    +   "name": "Flow 17 Calibration",
+    +   "active": true,
+    +   "sac_code": "998719",
+    +   "description": null,
+    +   "gst_rate_bp": 1800,
+    +   "standard_charge_paise": 1250000
+    + }After (masked)Copy{
+    +   "id": "ef028237-db20-4e98-b1f1-e7a3de579714",
+    +   "code": "FLOW17-CAL",
+    +   "name": "Flow 17 Calibration",
+    +   "active": true,
+    +   "sac_code": "998719",
+    +   "description": "On-site CT scanner calibration",
+    +   "gst_rate_bp": 1800,
+    +   "standard_charge_paise": 1250000
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:31 amMaster Data Admin DevMaster data admin · ***003service_catalogue.createdService Catalogue.createdService Catalogueef028237…Service catalogue created: active status — → active; code — → FLOW17-CAL; GST rate — → 18%; name — → Flow 17 Calibration; sac code — → 998719; standard charge paise — → 1250000bb09f948-c7a6-425d-b160-10908edf011c CopyDetailsRaw action code: service_catalogue.createdBefore (masked)—After (masked)Copy{
+    +   "id": "ef028237-db20-4e98-b1f1-e7a3de579714",
+    +   "code": "FLOW17-CAL",
+    +   "name": "Flow 17 Calibration",
+    +   "active": true,
+    +   "sac_code": "998719",
+    +   "description": null,
+    +   "gst_rate_bp": 1800,
+    +   "standard_charge_paise": 1250000
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:24 amMaster Data Admin DevMaster data admin · ***003service_type.updatedService Type.updatedService Type021b22e2…Service type updated6f6f6c95-6edb-4893-a4f4-7903a27ed91e CopyDetailsView service typesRaw action code: service_type.updatedBefore (masked)Copy{
+    +   "id": "021b22e2-7ddf-43a4-a571-68fdb02f253f",
+    +   "code": "ad_hoc",
+    +   "label": "Ad-hoc service",
+    +   "active": true,
+    +   "checklist": [],
+    +   "ticket_count": 0,
+    +   "requires_approval": true
+    + }After (masked)Copy{
+    +   "id": "021b22e2-7ddf-43a4-a571-68fdb02f253f",
+    +   "code": "ad_hoc",
+    +   "label": "Ad-hoc service",
+    +   "active": true,
+    +   "checklist": [],
+    +   "ticket_count": 0,
+    +   "requires_approval": true
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:04 amLocal AdminSystem admin · ***678team.createdTeam.createdTeamb8181857…Team created: member count — → 0; name — → Flow 17 Nagpur Team3576de48-9012-4f70-b580-38b6135e3680 CopyDetailsRaw action code: team.createdBefore (masked)—After (masked)Copy{
+    +   "id": "b8181857-5ed5-495a-b191-12a70159546d",
+    +   "name": "Flow 17 Nagpur Team",
+    +   "manager_name": null,
+    +   "member_count": 0,
+    +   "manager_user_id": null
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:01 amLocal AdminSystem admin · ***678team.createdTeam.createdTeam7a6042e9…Team created: manager name — → Reporting Manager Dev; manager user id — → 7e0a98ae-81b7-4764-b05f-d682e3d4d4b1; member count — → 0; name — → Flow 17 Pune Teama0353874-2c28-426b-9c29-55615c39be20 CopyDetailsRaw action code: team.createdBefore (masked)—After (masked)Copy{
+    +   "id": "7a6042e9-4a77-4c63-9ef6-66ec5d109681",
+    +   "name": "Flow 17 Pune Team",
+    +   "manager_name": "Reporting Manager Dev",
+    +   "member_count": 0,
+    +   "manager_user_id": "7e0a98ae-81b7-4764-b05f-d682e3d4d4b1"
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 7:00 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport37b5a09a…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 39616cd87-7d81-4f51-8ec6-e8f797081cd1 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 7:00 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport391da03b…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 31f6121b0-144b-487e-994a-abb499c6464f CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.30 Dec 2026, 10:00 amLocal AdminSystem admin · ***678report.exportedReport.exportedReportfe01f7b1…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 36a320f25-43bd-43b6-85bc-cbf9fae2b88c CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.30 Dec 2026, 10:00 amLocal AdminSystem admin · ***678report.viewedReport.viewedReportfaa445ed…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 3ebda5452-04c1-4c45-aa2d-728aaa47894b CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.30 Dec 2026, 9:58 amAccounts User DevAccounts user · ***006user.registeredUser.registeredUser7ddd081a…User registered: name — → Accounts User Dev; phone — → +447700900006; status — → activecli CopyDetailsView usersRaw action code: user.registeredBefore (masked)—After (masked)Copy{
+    +   "name": "Accounts User Dev",
+    +   "phone": "+447700900006",
+    +   "status": "active"
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:27 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport30424fbf…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 52e7bc27b-3b34-474f-b9c4-0fb3b8b417a1 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "materials",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "material_id": null,
+    +     "transaction_type": null
+    +   },
+    +   "row_count": 5
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:27 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport6feb2aab…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 374a8a084-54d0-4163-84f6-764e8709103b CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:27 amLocal AdminSystem admin · ***678report.viewedReport.viewedReporta33ad56b…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 3b1950dd7-05d3-4167-a818-eb2613043ff7 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport41fe6ddc…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 3793758a9-920d-4750-ba78-ef59db36db10 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReportbd5509ce…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 3afad1ca1-e915-42da-aed5-78a3804257b3 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport60b8d16f…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 59cab663d-4849-4f26-8194-12f1efebc259 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "materials",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "material_id": null,
+    +     "transaction_type": null
+    +   },
+    +   "row_count": 5
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport8ccb3038…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 3465a8fc7-7f6b-47f3-8d4d-eb8cfc98f9b6 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport13e6feb7…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 334513dad-9b83-4139-85c9-56a2d04a09c2 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport6198e166…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 51c627014-1433-42b3-b0b6-45bd258ca3fc CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "materials",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "material_id": null,
+    +     "transaction_type": null
+    +   },
+    +   "row_count": 5
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport001f31b8…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 5d9de1794-fc74-4c94-ae1d-81a8d57ded20 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "materials",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "material_id": null,
+    +     "transaction_type": null
+    +   },
+    +   "row_count": 5
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport23b620e5…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 3c59773d6-f83b-46bd-b91c-31c7f990f950 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_cap": 10000,
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport3e30586b…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 334e078e4-529f-4ef7-b7d8-e1a8a3cf604f CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReportd5962238…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 57234e070-3f2d-49d0-98b4-c07ff0ab47fb CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "materials",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "material_id": null,
+    +     "transaction_type": null
+    +   },
+    +   "row_count": 5
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport27b530dc…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 38998180f-73c9-454e-bf02-f088e7ace38e CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport608a05fb…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 51f575e5e-b3fe-4726-bbc4-dfce31bc3323 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "materials",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "material_id": null,
+    +     "transaction_type": null
+    +   },
+    +   "row_count": 5
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport7649f728…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 36a6ddfce-a237-4909-8b30-d6af3dc53c4e CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "visits",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "district": null,
+    +     "model_id": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "approval_state": null,
+    +     "service_type_id": null
+    +   },
+    +   "row_count": 3
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport13c4f698…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 54350e74d-cf7c-4d65-bf44-23350a2b7f5f CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+    +   "report": "materials",
+    +   "filters": {
+    +     "status": null,
+    +     "date_to": null,
+    +     "centre_id": null,
+    +     "date_from": null,
+    +     "engineer_id": null,
+    +     "material_id": null,
+    +     "transaction_type": null
+    +   },
+    +   "row_count": 5
+    + }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.50 events shownOlder events
+
+    Call log:
+      - Expect "toContainText" locator('#main-content') with timeout 10000ms
+      - waiting for locator('#main-content')
+        22 × locator resolved to <main tabindex="-1" id="main-content" class="workspace">…</main>
+           - unexpected value "AuditRead-only, role-masked audit trail across permitted entities.ReportsInventoryAll entitiesExport CSVSame filters and role masking · max 10,000 rows · private, non-cacheable CSVRole-masked: the trail and CSV export apply the same role masking as the console. Some fields may be hidden for roles without permission. Event times display in IST; filters use UTC dates.Append-only audit trailAudit events cannot be edited or deleted from the UI or API. The documented retention policy is 7 years ( audit_retention_years), but automated purge/archival is not yet implemented. Price/GST and cost/valuation values are masked by your role; exports apply the same filters and masking as the table.FiltersBookmarkable URL · UTC date inputs · IST time displayEntityAll permitted entitiesMaterialInventory TransactionInventory BalanceInventory HoldStock LocationStock TransferStock Count SessionImport BatchCentreModelService TypeEquipmentAudit LogTicketUserSubmissionQuotationPurchase OrderParts ReleaseCommercial ReleaseApproval RuleApproval DecisionApproval DelegationChange RequestReportService ReportVerification CodeAttachmentCommercial Finance ExportEntity IDActionActorReasonFrom date (UTC)To date (UTC)Rows per page50100200Apply audit filtersDates are interpreted in UTC (YYYY-MM-DD); table times are shown in IST with a UTC tooltip. Action matches an exact action or namespace prefix (e.g. material matches material.*); add * for an arbitrary prefix. Reason matches the reason/note text recorded in the event's before/after payload (case-insensitive).Audit events50 shown · newest firstAudit events, newest first. Masked before/after details are available in the Details column.When (IST)ActorActionEntityReason / noteRequest IDDetails2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReportf985eb81…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0f35a1353-e837-42ab-b026-82a8b046bfd5 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport3402583d…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 08e280740-6f84-45af-92fb-d29ec25354c3 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReport3ef11cd9…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0c64a5a6a-5580-40a7-82d7-e21713745a9a CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport6806a7e6…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 003c8dd31-629e-46af-9488-961e929143b1 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:13 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport9a2f3131…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0bd6ed0f1-7980-4059-a53c-bab97982533b CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReporta6b522a8…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0ae3ea807-1a57-4948-996e-667bb3e6cf63 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport14649190…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 09f7611d3-460a-40b2-ae78-7fa7c30125d0 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReportf1f7f087…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0e730d799-124b-4690-be21-788040be45f7 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport82a8bdd8…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0062b280c-b2d1-476d-9bb2-b6f027a67603 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReportebb12bd0…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 06cc4925d-38b1-4a26-9f31-3ab067bcef65 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReportaa21faa4…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0529918b1-1da0-40d1-9ed2-feefaa16d820 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport137abd83…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0a04e9cdd-8b3d-42d8-ac64-d0dc932c1e6c CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReported1ef15a…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0e8275895-9723-47f9-9e09-71eb03c8fc5b CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport7b3d9675…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 08c8aa0cb-8cb1-4f34-bc76-aaadbbe7b5ad CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:12 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport4fff697c…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0f9133348-511c-4808-a464-d08a82f5c20b CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReporte8dbb914…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 008a7f3b0-3b43-4f0b-8e57-d4279357aa8d CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport95fbb869…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0428e0e34-fc47-45f2-8355-de1b42170ac9 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.exportedReport.exportedReportbae98c95…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 0fdc5aeeb-842a-436d-b159-d0454483d9c6 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport34b5a0d0…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0b9d0dbad-f7a7-41fa-a15c-50f57d9c31ba CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:11 pmReporting Manager DevReporting manager · ***001report.viewedReport.viewedReport8739a2ef…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 0f21ff7c6-5884-4707-99a1-46c7cd250a5e CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 1:07 pmLocal AdminSystem admin · ***678import.validatedImport.validatedImport Batch26bdc665…Import validated: materials (flow08-synthetic-errors.csv) — 4 rows, 3 errors28ef48b8-1350-4a95-8c15-b625c44d1459 CopyDetailsView importRaw action code: import.validatedBefore (masked)—After (masked)Copy{
+      "mode": "create_only",
+      "dataset": "materials",
+      "batch_id": "26bdc665-e009-422a-ab2d-3b3ab89250c9",
+      "filename": "flow08-synthetic-errors.csv",
+      "row_count": 4,
+      "skip_count": 0,
+      "error_count": 3,
+      "file_sha256": "2999cf6c706e476c476d8e0586f93a7ba7b203adb2929a0179f632dd3e8bcf92",
+      "create_count": 1,
+      "update_count": 0
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 12:18 pmLocal AdminSystem admin · ***678service_type.createdService Type.createdService Typec7e59344…Service type created: active status — → active; checklist — → ["Zero the scale"]; code — → calibration; label — → Calibration (synthetic QA); requires approval — → True; ticket count — → 01230289d-0197-4880-889b-1e062f52fe8d CopyDetailsView service typesRaw action code: service_type.createdBefore (masked)—After (masked)Copy{
+      "id": "c7e59344-5f07-4a2d-a6ad-f6cd31a448d7",
+      "code": "calibration",
+      "label": "Calibration (synthetic QA)",
+      "active": true,
+      "checklist": [
+        "Zero the scale"
+      ],
+      "ticket_count": 0,
+      "requires_approval": true
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:46 amMaster Data Admin DevMaster data admin · ***003model.updatedModel.updatedModelcab6c770…Model updatedc2133ae0-974c-455f-bdee-8af83dff4451 CopyDetailsView modelsRaw action code: model.updatedBefore (masked)Copy{
+      "id": "cab6c770-0de7-56d6-adc6-e808bde330fc",
+      "name": "Anita Ultrasound U7",
+      "brand": "Anita Medical",
+      "active": true,
+      "family": "Imaging",
+      "product_code": "MDL-DEMO-002",
+      "website_published": false,
+      "public_description": "Demo ultrasound system.",
+      "equipment_usage_count": 1
+    }After (masked)Copy{
+      "id": "cab6c770-0de7-56d6-adc6-e808bde330fc",
+      "name": "Anita Ultrasound U7",
+      "brand": "Anita Medical",
+      "active": true,
+      "family": "Imaging",
+      "product_code": "MDL-DEMO-002",
+      "website_published": false,
+      "public_description": "Demo ultrasound system.",
+      "equipment_usage_count": 1
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:32 amMaster Data Admin DevMaster data admin · ***003service_catalogue.updatedService Catalogue.updatedService Catalogueef028237…Service catalogue updated: description — → On-site CT scanner calibration7aa254cd-0716-4c88-bff1-9143baf99848 CopyDetailsRaw action code: service_catalogue.updatedBefore (masked)Copy{
+      "id": "ef028237-db20-4e98-b1f1-e7a3de579714",
+      "code": "FLOW17-CAL",
+      "name": "Flow 17 Calibration",
+      "active": true,
+      "sac_code": "998719",
+      "description": null,
+      "gst_rate_bp": 1800,
+      "standard_charge_paise": 1250000
+    }After (masked)Copy{
+      "id": "ef028237-db20-4e98-b1f1-e7a3de579714",
+      "code": "FLOW17-CAL",
+      "name": "Flow 17 Calibration",
+      "active": true,
+      "sac_code": "998719",
+      "description": "On-site CT scanner calibration",
+      "gst_rate_bp": 1800,
+      "standard_charge_paise": 1250000
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:31 amMaster Data Admin DevMaster data admin · ***003service_catalogue.createdService Catalogue.createdService Catalogueef028237…Service catalogue created: active status — → active; code — → FLOW17-CAL; GST rate — → 18%; name — → Flow 17 Calibration; sac code — → 998719; standard charge paise — → 1250000bb09f948-c7a6-425d-b160-10908edf011c CopyDetailsRaw action code: service_catalogue.createdBefore (masked)—After (masked)Copy{
+      "id": "ef028237-db20-4e98-b1f1-e7a3de579714",
+      "code": "FLOW17-CAL",
+      "name": "Flow 17 Calibration",
+      "active": true,
+      "sac_code": "998719",
+      "description": null,
+      "gst_rate_bp": 1800,
+      "standard_charge_paise": 1250000
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:24 amMaster Data Admin DevMaster data admin · ***003service_type.updatedService Type.updatedService Type021b22e2…Service type updated6f6f6c95-6edb-4893-a4f4-7903a27ed91e CopyDetailsView service typesRaw action code: service_type.updatedBefore (masked)Copy{
+      "id": "021b22e2-7ddf-43a4-a571-68fdb02f253f",
+      "code": "ad_hoc",
+      "label": "Ad-hoc service",
+      "active": true,
+      "checklist": [],
+      "ticket_count": 0,
+      "requires_approval": true
+    }After (masked)Copy{
+      "id": "021b22e2-7ddf-43a4-a571-68fdb02f253f",
+      "code": "ad_hoc",
+      "label": "Ad-hoc service",
+      "active": true,
+      "checklist": [],
+      "ticket_count": 0,
+      "requires_approval": true
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:04 amLocal AdminSystem admin · ***678team.createdTeam.createdTeamb8181857…Team created: member count — → 0; name — → Flow 17 Nagpur Team3576de48-9012-4f70-b580-38b6135e3680 CopyDetailsRaw action code: team.createdBefore (masked)—After (masked)Copy{
+      "id": "b8181857-5ed5-495a-b191-12a70159546d",
+      "name": "Flow 17 Nagpur Team",
+      "manager_name": null,
+      "member_count": 0,
+      "manager_user_id": null
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 10:01 amLocal AdminSystem admin · ***678team.createdTeam.createdTeam7a6042e9…Team created: manager name — → Reporting Manager Dev; manager user id — → 7e0a98ae-81b7-4764-b05f-d682e3d4d4b1; member count — → 0; name — → Flow 17 Pune Teama0353874-2c28-426b-9c29-55615c39be20 CopyDetailsRaw action code: team.createdBefore (masked)—After (masked)Copy{
+      "id": "7a6042e9-4a77-4c63-9ef6-66ec5d109681",
+      "name": "Flow 17 Pune Team",
+      "manager_name": "Reporting Manager Dev",
+      "member_count": 0,
+      "manager_user_id": "7e0a98ae-81b7-4764-b05f-d682e3d4d4b1"
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 7:00 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport37b5a09a…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 39616cd87-7d81-4f51-8ec6-e8f797081cd1 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.2 Jan 2027, 7:00 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport391da03b…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 31f6121b0-144b-487e-994a-abb499c6464f CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.30 Dec 2026, 10:00 amLocal AdminSystem admin · ***678report.exportedReport.exportedReportfe01f7b1…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 36a320f25-43bd-43b6-85bc-cbf9fae2b88c CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.30 Dec 2026, 10:00 amLocal AdminSystem admin · ***678report.viewedReport.viewedReportfaa445ed…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 3ebda5452-04c1-4c45-aa2d-728aaa47894b CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.30 Dec 2026, 9:58 amAccounts User DevAccounts user · ***006user.registeredUser.registeredUser7ddd081a…User registered: name — → Accounts User Dev; phone — → +447700900006; status — → activecli CopyDetailsView usersRaw action code: user.registeredBefore (masked)—After (masked)Copy{
+      "name": "Accounts User Dev",
+      "phone": "+447700900006",
+      "status": "active"
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:27 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport30424fbf…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 52e7bc27b-3b34-474f-b9c4-0fb3b8b417a1 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "materials",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "material_id": null,
+        "transaction_type": null
+      },
+      "row_count": 5
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:27 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport6feb2aab…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 374a8a084-54d0-4163-84f6-764e8709103b CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:27 amLocal AdminSystem admin · ***678report.viewedReport.viewedReporta33ad56b…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 3b1950dd7-05d3-4167-a818-eb2613043ff7 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport41fe6ddc…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 3793758a9-920d-4750-ba78-ef59db36db10 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReportbd5509ce…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 3afad1ca1-e915-42da-aed5-78a3804257b3 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport60b8d16f…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 59cab663d-4849-4f26-8194-12f1efebc259 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "materials",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "material_id": null,
+        "transaction_type": null
+      },
+      "row_count": 5
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport8ccb3038…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 3465a8fc7-7f6b-47f3-8d4d-eb8cfc98f9b6 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport13e6feb7…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 334513dad-9b83-4139-85c9-56a2d04a09c2 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport6198e166…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 51c627014-1433-42b3-b0b6-45bd258ca3fc CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "materials",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "material_id": null,
+        "transaction_type": null
+      },
+      "row_count": 5
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport001f31b8…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 5d9de1794-fc74-4c94-ae1d-81a8d57ded20 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "materials",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "material_id": null,
+        "transaction_type": null
+      },
+      "row_count": 5
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.exportedReport.exportedReport23b620e5…Report exported: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row cap — → 10000; row count — → 3c59773d6-f83b-46bd-b91c-31c7f990f950 CopyDetailsView reportsRaw action code: report.exportedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_cap": 10000,
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:26 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport3e30586b…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 334e078e4-529f-4ef7-b7d8-e1a8a3cf604f CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReportd5962238…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 57234e070-3f2d-49d0-98b4-c07ff0ab47fb CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "materials",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "material_id": null,
+        "transaction_type": null
+      },
+      "row_count": 5
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport27b530dc…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 38998180f-73c9-454e-bf02-f088e7ace38e CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport608a05fb…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 51f575e5e-b3fe-4726-bbc4-dfce31bc3323 CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "materials",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "material_id": null,
+        "transaction_type": null
+      },
+      "row_count": 5
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport7649f728…Report viewed: filters — → {"approval_state": null, "centre_id": null, "date_from": null, "date_to": null, "district": null, "engineer_id": null…; report — → visits; row count — → 36a6ddfce-a237-4909-8b30-d6af3dc53c4e CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "visits",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "district": null,
+        "model_id": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "approval_state": null,
+        "service_type_id": null
+      },
+      "row_count": 3
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.25 Dec 2026, 9:25 amLocal AdminSystem admin · ***678report.viewedReport.viewedReport13c4f698…Report viewed: filters — → {"centre_id": null, "date_from": null, "date_to": null, "engineer_id": null, "material_id": null, "status": null, "tr…; report — → materials; row count — → 54350e74d-cf7c-4d65-bf44-23350a2b7f5f CopyDetailsView reportsRaw action code: report.viewedBefore (masked)—After (masked)Copy{
+      "report": "materials",
+      "filters": {
+        "status": null,
+        "date_to": null,
+        "centre_id": null,
+        "date_from": null,
+        "engineer_id": null,
+        "material_id": null,
+        "transaction_type": null
+      },
+      "row_count": 5
+    }Price/GST and cost/valuation values are masked according to your role; sensitive recipient/contact fields are removed for non-system-admin readers.50 events shownOlder events"
+
+
+      46 |     await expect(main).toBeVisible();
+      47 |     for (const text of expects) {
+    > 48 |       await expect(main).toContainText(text);
+         |                          ^
+      49 |     }
+      50 |     await expectNoHorizontalOverflow(page);
+      51 |     const violations = await seriousAxeViolations(page);
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/flow08-live.spec.ts:48:26
+
+    Error Context: test-results/flow08-live-Flow-08-row-86-live-check-audit-filters-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 86 live check audit-filters ──────
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=86 FLOW08_ROUTE=/audit FLOW08_ROLE=system_admin FLOW08_SLUG=audit-filters FLOW08_EXPECTS="Audit||Apply audit filters||Entity ID||From date (UTC)||To date (UTC)||Reset filters" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+=== 2027-01-01T23:46:16 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AuditPage.test.ts lib/audit.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/audit.test.ts (6 tests) 8ms
+ ✓ components/AuditPage.test.ts (4 tests) 140ms
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  23:46:15
+   Duration  1.13s (transform 176ms, setup 0ms, collect 254ms, tests 147ms, environment 460ms, prepare 184ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AuditPage.test.ts lib/audit.test.ts'
+
+=== 2027-01-01T23:46:36 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:46:39 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:48:19 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=86 FLOW08_ROUTE=/audit FLOW08_ROLE=system_admin FLOW08_SLUG=audit-filters FLOW08_EXPECTS="Audit||Apply audit filters||Entity ID||From date (UTC)||To date (UTC)||Reset filters" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 86 live check audit-filters (11.8s)
+
+  1 passed (13.7s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=86 FLOW08_ROUTE=/audit FLOW08_ROLE=system_admin FLOW08_SLUG=audit-filters FLOW08_EXPECTS="Audit||Apply audit filters||Entity ID||From date (UTC)||To date (UTC)||Reset filters" npx playwright test tests/e2e/flow08-live.spec.ts'

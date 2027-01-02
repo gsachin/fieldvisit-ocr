@@ -1,0 +1,126 @@
+
+=== 2027-01-01T22:55:22 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ServicesAdminPage.test.ts lib/service-catalogue-admin.test.ts components/ServiceCatalogueAdminForms.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 10ms
+ ✓ components/ServicesAdminPage.test.ts (3 tests) 230ms
+ ✓ components/ServiceCatalogueAdminForms.test.ts (7 tests) 337ms
+
+ Test Files  3 passed (3)
+      Tests  15 passed (15)
+   Start at  22:55:20
+   Duration  1.92s (transform 354ms, setup 0ms, collect 851ms, tests 577ms, environment 1.32s, prepare 487ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ServicesAdminPage.test.ts lib/service-catalogue-admin.test.ts components/ServiceCatalogueAdminForms.test.ts'
+
+=== 2027-01-01T22:55:22 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T22:55:25 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T22:55:40 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=62 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-header FLOW08_EXPECTS="Services||Billable services engineers can add to a quotation||Service types are visit purposes on tickets" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 62 live check services-header (2.3s)
+
+
+  1) [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 62 live check services-header ───
+
+    Error: flow-08 row 62 /admin/services 375px axe: [{"id":"nested-interactive","impact":"serious","help":"Interactive controls must not be nested","nodes":1}]
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 8
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "help": "Interactive controls must not be nested",
+    +     "id": "nested-interactive",
+    +     "impact": "serious",
+    +     "nodes": 1,
+    +   },
+    + ]
+
+      53 |       violations,
+      54 |       `flow-08 row ${row} ${route} ${width}px axe: ${JSON.stringify(violations)}`,
+    > 55 |     ).toEqual([]);
+         |       ^
+      56 |     await page.screenshot({
+      57 |       path: path.join(shotDir, `row-${row}-${slug}-${width}.png`),
+      58 |       fullPage: true,
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/flow08-live.spec.ts:55:7
+
+    Error Context: test-results/flow08-live-Flow-08-row-62-live-check-services-header-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 62 live check services-header ────
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=62 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-header FLOW08_EXPECTS="Services||Billable services engineers can add to a quotation||Service types are visit purposes on tickets" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+=== 2027-01-01T23:02:33 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=62 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-header FLOW08_EXPECTS="Services||Billable services engineers can add to a quotation||Service types are visit purposes on tickets" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 62 live check services-header (1.7s)
+
+
+  1) [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 62 live check services-header ───
+
+    Error: horizontal overflow: scrollWidth=707, viewport=375
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: false
+    Received: true
+
+       at helpers/qa-auth.ts:321
+
+      319 |     metrics.overflow,
+      320 |     `horizontal overflow: scrollWidth=${metrics.scrollWidth}, viewport=${metrics.innerWidth}`,
+    > 321 |   ).toBe(false);
+          |     ^
+      322 | }
+      323 |
+      324 | export async function seriousAxeViolations(
+        at expectNoHorizontalOverflow (/Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/helpers/qa-auth.ts:321:5)
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/flow08-live.spec.ts:50:5
+
+    Error Context: test-results/flow08-live-Flow-08-row-62-live-check-services-header-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 62 live check services-header ────
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=62 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-header FLOW08_EXPECTS="Services||Billable services engineers can add to a quotation||Service types are visit purposes on tickets" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+=== 2027-01-01T23:34:48 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=62 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-header FLOW08_EXPECTS="Services||Billable services engineers can add to a quotation||Service types are visit purposes on tickets" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 62 live check services-header (5.3s)
+
+  1 passed (7.1s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=62 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-header FLOW08_EXPECTS="Services||Billable services engineers can add to a quotation||Service types are visit purposes on tickets" npx playwright test tests/e2e/flow08-live.spec.ts'

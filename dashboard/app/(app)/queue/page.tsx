@@ -273,6 +273,30 @@ export default async function QueuePage({
         </nav>
       </div>
 
+      <section
+        className="queue-priority-summary"
+        aria-label="Queue priority summary"
+      >
+        <div className="priority-summary-card">
+          <span className="priority-summary-label">Pending approvals</span>
+          <span className="priority-summary-value">
+            {counts.pending ?? 0}
+          </span>
+          <span className="priority-hint">Waiting for reviewer decision</span>
+        </div>
+        <div className="priority-summary-card">
+          <span className="priority-summary-label">
+            Returned awaiting new submission
+          </span>
+          <span className="priority-summary-value">
+            {counts.returned ?? 0}
+          </span>
+          <span className="priority-hint">
+            Field team must submit a fresh request
+          </span>
+        </div>
+      </section>
+
       <form
         className="ledger-filters queue-filters"
         action="/queue"

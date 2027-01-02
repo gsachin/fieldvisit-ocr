@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import {
   MODEL_BRAND_HELP,
   MODEL_CODE_HELP,
+  MODEL_PUBLICATION_ERROR,
   MODEL_PUBLISH_HELP,
   MODEL_STATUS_HELP,
   buildModelListHref,
   modelDeactivationWarning,
   modelFormErrorState,
+  modelPublicationWarning,
   modelSavedMessage,
   modelUsageLabel,
+  modelValidationSummary,
   parseModelListFilters,
   validateModelInput,
 } from "./model-admin";
@@ -110,6 +113,77 @@ describe("G11 model admin helpers", () => {
     });
     expect(fields.fieldErrors.name).toBe("Enter the model name.");
     expect(fields.fieldErrors.website_published).toContain("description");
+  });
+
+  it("builds validation summaries including the publish-rule detail", () => {
+    expect(modelValidationSummary({})).toBeNull();
+    const publish = modelValidationSummary({
+      website_published:
+        "An inactive model cannot be published to the website. Unpublish it or keep it active.",
+    });
+    expect(publish).toMatchObject({
+      count: 1,
+      title: "Changes not saved — 1 field needs attention.",
+      detail:
+        "Unpublish the website flag or keep the model active, then save again.",
+    });
+    const multiple = modelValidationSummary({
+      product_code: "Enter a product code.",
+      name: "Enter the model name.",
+      form: "ignored",
+    });
+    expect(multiple?.count).toBe(2);
+    expect(multiple?.title).toBe(
+      "Changes not saved — 2 fields need attention.",
+    );
+    expect(multiple?.detail).toBe(
+      "Fix the highlighted fields below and save again. Your other edits are kept.",
+    );
+  });
+
+  it("exposes the exact model message table", () => {
+    expect(modelSavedMessage("create", "Prestige X-Ray 505")).toBe(
+      "Prestige X-Ray 505 created.",
+    );
+    expect(modelSavedMessage("update", "Prestige X-Ray 500")).toBe(
+      "Prestige X-Ray 500 updated.",
+    );
+    expect(MODEL_PUBLICATION_ERROR).toBe(
+      "An inactive model cannot be published to the website. Unpublish it or keep it active.",
+    );
+    expect(
+      modelFormErrorState({
+        code: "MODEL_ALREADY_EXISTS",
+        message: "A model with this product code already exists.",
+      }).fieldErrors.product_code,
+    ).toBe("A model with this product code already exists.");
+    const forbidden = modelFormErrorState({
+      code: "FORBIDDEN",
+      message: "Forbidden",
+    }).error;
+    expect(forbidden).toBe("Your role cannot manage catalogue models.");
+    expect(forbidden).not.toContain("403");
+    expect(forbidden).not.toContain("FORBIDDEN");
+    expect(
+      validateModelInput({
+        mode: "create",
+        product_code: "X".repeat(81),
+        name: "X".repeat(201),
+        brand: "B".repeat(121),
+        family: "F".repeat(121),
+        public_description: "D".repeat(2001),
+      }),
+    ).toEqual({
+      product_code: "Product code must be 80 characters or fewer.",
+      name: "Model name must be 200 characters or fewer.",
+      brand: "Brand must be 120 characters or fewer.",
+      family: "Family must be 120 characters or fewer.",
+      public_description:
+        "Public description must be 2000 characters or fewer.",
+    });
+    expect(MODEL_PUBLISH_HELP).toContain("not live yet");
+    expect(modelPublicationWarning(false, true)).toBe(MODEL_PUBLICATION_ERROR);
+    expect(modelPublicationWarning(true, true)).toBeNull();
   });
 
   it("formats saved, usage and deactivation copy", () => {

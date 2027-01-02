@@ -1,20 +1,52 @@
 import { redirect } from "next/navigation";
 
+import { LoginErrorNotice } from "@/components/LoginErrorNotice";
+import { LoginForm } from "@/components/LoginForm";
+import { homeRouteForRoles } from "@/domain/access";
 import { getSession } from "@/infrastructure/auth";
 import { isOidcConfigured } from "@/infrastructure/oidc";
+import { loginErrorFromCode } from "@/lib/login";
 
-import { loginAction, oidcLoginAction } from "./actions";
+import { oidcLoginAction } from "./actions";
 
 export const metadata = { title: "Sign in" };
+
+const STORY_POINTS = [
+  "Centre approvals and the trusted centre directory",
+  "Service ticket approvals, visit progress and service reports",
+  "Inventory: pending material movements, stock, receipts and counts",
+  "Commercial quotations, purchase orders and releases",
+];
+
+function CheckIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12.5l4.2 4.2L19 7" />
+    </svg>
+  );
+}
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; loggedout?: string }>;
 }) {
   const session = await getSession();
-  if (session) redirect("/queue");
-  const { error } = await searchParams;
+  if (session) redirect(homeRouteForRoles(session.roles));
+  const { error: errorCode, loggedout } = await searchParams;
+  const queryError = loginErrorFromCode(errorCode);
+  const signedOut = loggedout === "1" && !queryError;
+  const oidcConfigured = isOidcConfigured();
 
   return (
     <main className="login-shell">
@@ -24,60 +56,82 @@ export default async function LoginPage({
             <span className="story-mark" aria-hidden="true">
               A
             </span>
-            <span>Anita Medical Systems</span>
+            <span className="story-brand-text">
+              <strong>Anita Medical</strong>
+              <span>Operations console</span>
+            </span>
           </div>
-          <h1>Every service visit starts with a verified centre.</h1>
-          <p>
-            Review the evidence, resolve duplicates, and keep the centre master
-            trustworthy before a ticket is raised against it.
+          <span className="story-eyebrow">Field service operations</span>
+          <h1>Service operations, from first visit to final report.</h1>
+          <p className="login-lede">
+            One console for the office team: approve centre changes, manage
+            service tickets, keep stock accurate and run quotations, purchase
+            orders and finance hand-off.
           </p>
+          <ul className="login-points">
+            {STORY_POINTS.map((point) => (
+              <li key={point}>
+                <CheckIcon />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="story-foot">Field service operations · Pune</div>
+        <div className="story-foot">
+          Secure internal console · Anita Medical Field Service. Access is
+          limited by your role. Field visits are captured in the Anita Android
+          app.
+        </div>
       </section>
 
       <section className="login-form-wrap">
         <div className="login-card">
           <h2>Sign in</h2>
-          <p>Use the operations account issued to you.</p>
-          {error ? (
-            <div className="form-error" role="alert">
-              {error}
+          <p className="login-card-sub">
+            Use the operations account issued to you.
+          </p>
+          {signedOut ? (
+            <div className="form-info" role="status">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12.5l4.2 4.2L19 7" />
+              </svg>
+              <span>
+                You have been signed out. Sign in with another account.
+              </span>
             </div>
           ) : null}
-          {isOidcConfigured() ? (
-            <form action={oidcLoginAction}>
-              <button className="btn btn-primary btn-block" type="submit">
-                Sign in with identity provider
-              </button>
-            </form>
+          {oidcConfigured ? (
+            <>
+              {queryError ? <LoginErrorNotice error={queryError} /> : null}
+              <form action={oidcLoginAction}>
+                <button className="btn btn-primary btn-block" type="submit">
+                  Sign in with identity provider
+                </button>
+              </form>
+            </>
           ) : (
-          <form action={loginAction}>
-            <div className="field">
-              <label htmlFor="phone">Phone number</label>
-              <input
-                id="phone"
-                name="phone"
-                type="tel"
-                autoComplete="tel"
-                placeholder="+91 98123 45678"
-                required
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="password">Password</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            </div>
-            <button className="btn btn-primary btn-block" type="submit">
-              Sign in
-            </button>
-          </form>
+            <LoginForm
+              key={queryError ? errorCode : "initial"}
+              initialError={queryError}
+            />
           )}
+          <div className="login-help">
+            <span>Forgot password? Contact your administrator.</span>
+          </div>
+          <p className="login-meta-note">
+            Sign-in errors never reveal whether a phone number exists. Use only
+            your own account; every action is recorded.
+          </p>
         </div>
       </section>
     </main>

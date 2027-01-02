@@ -52,6 +52,205 @@ function writeCollapsedGroups(collapsed: Set<string>) {
   }
 }
 
+// Per-link icons for the sidebar follow the Flow 03 navigation map. They are
+// decorative only; the link's visible label and accessible name stay text.
+function LinkIcon({ href }: { href: string }) {
+  const common = {
+    width: 14,
+    height: 14,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.9,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (href === "/queue") {
+    return (
+      <svg {...common}>
+        <path d="M5 12.5l4.2 4.2L19 7" />
+      </svg>
+    );
+  }
+  if (href === "/tickets") {
+    return (
+      <svg {...common}>
+        <path d="M7 4h10v17H7z" />
+        <path d="M9 4V2h6v2" />
+        <path d="M9 10h6M9 14h6" />
+      </svg>
+    );
+  }
+  if (href === "/commercial") {
+    return (
+      <svg {...common}>
+        <path d="M6 3h9l4 4v14H6z" />
+        <path d="M14 3v5h5" />
+        <path d="M9 12h6M9 16h4" />
+      </svg>
+    );
+  }
+  if (href === "/commercial/approvals") {
+    return (
+      <svg {...common}>
+        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+        <path d="M8.7 12.2l2.3 2.3 4.4-4.4" />
+      </svg>
+    );
+  }
+  if (href === "/inventory") {
+    return (
+      <svg {...common}>
+        <path d="M3 8l9-4 9 4-9 4-9-4z" />
+        <path d="M3 8v8l9 4 9-4V8" />
+        <path d="M12 12v8" />
+      </svg>
+    );
+  }
+  if (href === "/inventory/materials") {
+    return (
+      <svg {...common}>
+        <path d="M20.6 13.4L11 3.8H4v7l9.6 9.6a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8z" />
+        <circle cx="7.5" cy="7.5" r="1.2" />
+      </svg>
+    );
+  }
+  if (href === "/inventory/receipts") {
+    return (
+      <svg {...common}>
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+        <path d="M9 8h6M9 12h6M9 16h4" />
+      </svg>
+    );
+  }
+  if (href === "/inventory/transfers") {
+    return (
+      <svg {...common}>
+        <path d="M4 7h13" />
+        <path d="M14 4l3 3-3 3" />
+        <path d="M20 17H7" />
+        <path d="M10 14l-3 3 3 3" />
+      </svg>
+    );
+  }
+  if (href === "/inventory/cycle-counts") {
+    return (
+      <svg {...common}>
+        <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+        <path d="M20 4v7h-7" />
+      </svg>
+    );
+  }
+  if (href === "/inventory/locations") {
+    return (
+      <svg {...common}>
+        <path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z" />
+        <circle cx="12" cy="10" r="2.5" />
+      </svg>
+    );
+  }
+  if (href === "/inventory/holds") {
+    return (
+      <svg {...common}>
+        <rect x="5" y="11" width="14" height="9" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </svg>
+    );
+  }
+  if (href === "/centres") {
+    return (
+      <svg {...common}>
+        <path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z" />
+        <path d="M8 8h6M8 12h5" />
+      </svg>
+    );
+  }
+  if (href === "/admin/models") {
+    return (
+      <svg {...common}>
+        <path d="M12 3l9 5-9 5-9-5z" />
+        <path d="M3 13l9 5 9-5" />
+      </svg>
+    );
+  }
+  if (href === "/admin/service-types") {
+    return (
+      <svg {...common}>
+        <path d="M8 6h12M8 12h12M8 18h12" />
+        <circle cx="4" cy="6" r="1" />
+        <circle cx="4" cy="12" r="1" />
+        <circle cx="4" cy="18" r="1" />
+      </svg>
+    );
+  }
+  if (href === "/admin/services" || href === "/admin/import") {
+    return href === "/admin/import" ? (
+      <svg {...common}>
+        <path d="M12 16V4" />
+        <path d="M7 9l5-5 5 5" />
+        <path d="M5 20h14" />
+      </svg>
+    ) : (
+      <svg {...common}>
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+        <path d="M9 8h6M9 12h6M9 16h4" />
+      </svg>
+    );
+  }
+  if (href === "/equipment/review") {
+    return (
+      <svg {...common}>
+        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+        <path d="M8.7 12.2l2.3 2.3 4.4-4.4" />
+      </svg>
+    );
+  }
+  if (href === "/reports") {
+    return (
+      <svg {...common}>
+        <path d="M4 20h16" />
+        <path d="M7 20v-7" />
+        <path d="M12 20V6" />
+        <path d="M17 20v-4" />
+      </svg>
+    );
+  }
+  if (href === "/audit") {
+    return (
+      <svg {...common}>
+        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+        <path d="M8.7 12.2l2.3 2.3 4.4-4.4" />
+      </svg>
+    );
+  }
+  if (href === "/notifications") {
+    return (
+      <svg {...common}>
+        <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6z" />
+        <path d="M10 20a2 2 0 0 0 4 0" />
+      </svg>
+    );
+  }
+  if (href === "/admin/users" || href === "/admin/teams") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="8" r="3.5" />
+        <path d="M5 20a7 7 0 0 1 14 0" />
+      </svg>
+    );
+  }
+  if (href === "/admin/config") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1z" />
+      </svg>
+    );
+  }
+  return null;
+}
+
 function GroupIcon({ id }: { id: NavGroupId }) {
   const common = {
     width: 14,
@@ -248,7 +447,10 @@ export function NavLinks({
                       href={link.href}
                       aria-current={active ? "page" : undefined}
                     >
-                      <span>{link.label}</span>
+                      <span className="nav-link-icon">
+                        <LinkIcon href={link.href} />
+                      </span>
+                      <span className="nav-link-label">{link.label}</span>
                       {badge ? (
                         <span className="nav-badge" aria-label={badgeLabel}>
                           {badge}

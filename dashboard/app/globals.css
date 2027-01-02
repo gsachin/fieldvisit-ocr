@@ -134,6 +134,7 @@ textarea {
 .nav a {
   display: flex;
   align-items: center;
+  gap: 8px;
   padding: 9px 10px;
   border-left: 2px solid transparent;
   color: var(--sidebar-muted);
@@ -151,8 +152,17 @@ textarea {
   color: var(--sidebar-ink);
 }
 
-.nav a > span:first-child {
+.nav-link-icon {
+  display: inline-flex;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  opacity: 0.85;
+}
+
+.nav-link-label {
   flex: 1;
+  min-width: 0;
 }
 
 .nav-badge {
@@ -291,9 +301,152 @@ textarea {
   color: var(--sidebar-ink);
 }
 
+/* ---------- App column + top bar (Flow 03 row 10) ---------- */
+
+.app-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 clamp(20px, 3.2vw, 44px);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar-crumb {
+  margin-bottom: 0;
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.topbar-spacer {
+  flex: 1 1 auto;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.topbar-icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--surface);
+}
+
+.topbar-icon:hover {
+  color: var(--ink);
+}
+
+.topbar-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.topbar-user {
+  position: relative;
+}
+
+.topbar-user summary {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--teal-soft, #e3f2ec);
+  color: var(--teal-deep, #0d5b47);
+  font-size: 11px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.topbar-user summary::-webkit-details-marker {
+  display: none;
+}
+
+.topbar-avatar {
+  line-height: 1;
+}
+
+.topbar-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 200px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(15, 40, 32, 0.12);
+  font-size: 12.5px;
+}
+
+.topbar-user-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.topbar-user-roles {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.topbar-menu form {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.topbar-menu .logout {
+  color: var(--ink);
+}
+
+.topbar :focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
 /* ---------- Workspace ---------- */
 
 .workspace {
+  flex: 1 1 auto;
   min-width: 0;
   padding: 30px clamp(20px, 3.2vw, 44px) 72px;
 }
@@ -424,6 +577,15 @@ textarea {
 
 .crumb a:hover {
   color: var(--ink);
+}
+
+.crumb-current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.crumb-plain {
+  color: var(--muted);
 }
 
 /* ---------- Panels ---------- */
@@ -1332,6 +1494,22 @@ textarea {
   font-size: 11.5px;
 }
 
+.req {
+  color: var(--red);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 620px) {
+  .field-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 .field-error {
   color: var(--red);
   font-size: 11.5px;
@@ -1544,6 +1722,12 @@ textarea {
   color: var(--amber);
 }
 
+.banner-info {
+  border-color: var(--line-strong);
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+}
+
 .inline-help {
   display: inline;
 }
@@ -1613,6 +1797,107 @@ textarea {
   color: var(--amber);
 }
 
+/* Flow 03: recovery-state pages (No access, branded 404). */
+.state-page {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px 0 40px;
+}
+
+.state-page--standalone {
+  align-items: center;
+  min-height: 100dvh;
+  padding: 32px 20px;
+}
+
+.state-card {
+  width: 100%;
+  max-width: 640px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.state-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--muted);
+}
+
+.state-icon--warn {
+  border-color: var(--amber-line);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.state-eyebrow {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.state-card h1 {
+  margin: 0 0 10px;
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.state-card p {
+  max-width: 58ch;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.state-card .callout {
+  margin: 0 0 16px;
+}
+
+.state-card .callout p {
+  margin: 0;
+  color: inherit;
+  font-size: 12.5px;
+}
+
+.state-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.state-actions form {
+  margin: 0;
+}
+
+.state-actions .btn {
+  min-height: 44px;
+}
+
+.state-card .state-hint {
+  margin: 12px 0 0;
+  font-size: 11.5px;
+}
+
 /* ---------- Confirmation dialogs (MW-09 / UX-08) ---------- */
 
 .confirm-dialog {
@@ -1657,30 +1942,29 @@ textarea {
   cursor: not-allowed;
 }
 
-/* ---------- Login ---------- */
+/* ---------- Login (Flow 03) ---------- */
 
 .login-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(380px, 0.9fr);
+  grid-template-columns: minmax(0, 0.95fr) minmax(380px, 1.05fr);
   min-height: 100dvh;
+  background: var(--surface);
 }
 
 .login-story {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 48px clamp(28px, 5vw, 72px);
-  background: var(--sidebar);
-  color: var(--sidebar-ink);
+  gap: 32px;
+  padding: 34px clamp(28px, 4vw, 48px) 28px;
+  background: #0d352d;
+  color: #e9f1ed;
 }
 
 .story-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 56px;
-  color: var(--sidebar-muted);
-  font-size: 12px;
 }
 
 .story-mark {
@@ -1688,56 +1972,222 @@ textarea {
   place-items: center;
   width: 30px;
   height: 30px;
-  border: 1px solid rgba(233, 241, 237, 0.35);
-  font-family: var(--font-mono);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  background: #1b5a4c;
+  color: #dff3ec;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.story-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.story-brand-text strong {
   font-size: 13px;
+  font-weight: 700;
+}
+
+.story-brand-text span {
+  color: #a9c4bb;
+  font-size: 12px;
+}
+
+.story-eyebrow {
+  display: inline-flex;
+  margin-top: 22px;
+  color: #9fdfcd;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .login-story h1 {
-  max-width: 15ch;
-  margin: 0;
-  font-size: clamp(30px, 4vw, 48px);
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  max-width: 360px;
+  margin: 10px 0;
+  color: #fff;
+  font-size: clamp(27px, 3vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.18;
 }
 
-.login-story p {
-  max-width: 42ch;
-  margin-top: 18px;
-  color: var(--sidebar-muted);
-  font-size: 14px;
+.login-story .login-lede {
+  max-width: 360px;
+  margin: 0 0 16px;
+  color: #c8dbd4;
+  font-size: 12.8px;
+  line-height: 1.6;
+}
+
+.login-points {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.login-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: #d5e5df;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.login-points svg {
+  flex: none;
+  margin-top: 1px;
+  color: #9fdfcd;
 }
 
 .story-foot {
-  color: var(--sidebar-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: #8fb0a6;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .login-form-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px;
+  padding: 34px 40px;
+  background: var(--bg);
 }
 
 .login-card {
   width: 100%;
   max-width: 380px;
+  padding: 22px 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(15, 26, 23, 0.06);
 }
 
 .login-card h2 {
-  margin: 0 0 6px;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.login-card > p {
-  margin: 0 0 26px;
+.login-card .login-card-sub {
+  margin: 0 0 14px;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 12px;
+}
+
+.login-card .field {
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.login-card .field label {
+  font-size: 12px;
+}
+
+.login-card input {
+  height: 44px;
+  font-size: 13px;
+}
+
+.login-card .btn {
+  height: 44px;
+  font-size: 13px;
+}
+
+.login-card .btn-block {
+  width: 100%;
+}
+
+.login-input-wrap {
+  position: relative;
+}
+
+.login-input-wrap input {
+  width: 100%;
+  padding-right: 64px;
+}
+
+.login-eye {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 44px;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--teal-deep);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-eye:hover {
+  color: var(--teal);
+}
+
+.login-eye:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+.login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--red-line);
+  border-radius: var(--radius);
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.login-error svg {
+  flex: 0 0 14px;
+  margin-top: 1px;
+}
+
+.login-error strong {
+  font-weight: 700;
+}
+
+.login-help {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.login-meta-note {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .form-error {
@@ -1747,6 +2197,49 @@ textarea {
   background: var(--red-soft);
   color: var(--red);
   font-size: 13px;
+}
+
+.form-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--green-line);
+  border-radius: var(--radius);
+  background: var(--green-soft);
+  color: #145434;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.form-info svg {
+  flex: 0 0 14px;
+  margin-top: 1px;
+}
+
+@media (max-width: 760px) {
+  .login-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .login-story {
+    gap: 20px;
+    padding: 28px 22px;
+  }
+
+  .login-story h1,
+  .login-story .login-lede {
+    max-width: none;
+  }
+
+  .login-form-wrap {
+    padding: 24px 20px 40px;
+  }
+
+  .login-card {
+    padding: 18px;
+  }
 }
 
 /* ---------- Responsive ---------- */
@@ -1852,6 +2345,10 @@ textarea {
 
   .sidebar-user .roles {
     display: none;
+  }
+
+  .topbar {
+    padding: 0 18px;
   }
 
   .workspace {
@@ -1976,6 +2473,19 @@ a.priority-summary-card:hover,
   font-size: 22px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* Flow 03 row 14: queue landing priority cards from existing counts. */
+.queue-priority-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+
+.priority-hint {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* G07 / IU-002: plain-language stock metric definitions beside the stock table. */
@@ -2718,7 +3228,9 @@ a.stock-summary-card:hover,
 
 .model-admin-table .table-head,
 .model-admin-table .table-row {
-  grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1fr) minmax(130px, 0.8fr) minmax(120px, 0.8fr) 72px;
+  grid-template-columns:
+    minmax(170px, 1.35fr) minmax(105px, 0.85fr) minmax(105px, 0.85fr)
+    minmax(130px, 0.95fr) minmax(130px, 0.95fr) 100px;
 }
 
 .model-admin-row details,
@@ -2751,6 +3263,11 @@ a.stock-summary-card:hover,
     display: none;
   }
 
+  .model-admin-table .table-head,
+  .model-admin-table .table-row {
+    min-width: 0;
+  }
+
   .model-admin-table .table-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2770,6 +3287,43 @@ a.stock-summary-card:hover,
   margin-bottom: 12px;
 }
 
+.service-type-table {
+  display: grid;
+  gap: 6px;
+}
+
+.service-type-table-head,
+.service-type-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 0.55fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.service-type-table-head-main,
+.service-type-summary > summary {
+  display: grid;
+  grid-template-columns:
+    minmax(84px, 0.8fr)
+    minmax(180px, 2fr)
+    minmax(96px, 0.8fr)
+    minmax(132px, 1fr)
+    minmax(72px, 0.6fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.service-type-table-head {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
 .service-type-summary-list {
   display: grid;
   gap: 8px;
@@ -2782,10 +3336,6 @@ a.stock-summary-card:hover,
 }
 
 .service-type-summary > summary {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto;
-  gap: 16px;
-  align-items: center;
   min-height: 44px;
   padding: 10px 12px;
   cursor: pointer;
@@ -2796,14 +3346,28 @@ a.stock-summary-card:hover,
   display: none;
 }
 
-.service-type-summary-meta {
+.service-type-cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+
+.service-type-cell .cell-main {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.service-type-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 10px;
+  padding: 10px 0;
   font-size: 12px;
-  color: var(--muted);
+}
+
+.service-type-table-note {
+  margin: 2px 0 0;
 }
 
 .service-type-editor {
@@ -2811,13 +3375,34 @@ a.stock-summary-card:hover,
   padding: 12px;
 }
 
-@media (max-width: 760px) {
-  .service-type-summary > summary {
+@media (max-width: 860px) {
+  .service-type-table-head {
+    display: none;
+  }
+
+  .service-type-table-head,
+  .service-type-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .service-type-summary-meta {
-    justify-content: flex-start;
+  .service-type-summary > summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .service-type-actions {
+    padding: 0 12px 8px;
+  }
+
+  .service-type-cell::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .service-type-cell.mono::before {
+    font-weight: 500;
   }
 }
 
@@ -5822,4 +6407,555 @@ a.stock-summary-card:hover,
 /* IU-007: admin approval-coverage panel list. */
 .approval-coverage-list li {
   padding: 0.25rem 0;
+}
+
+.approval-coverage-approvers {
+  margin-top: 8px;
+}
+
+/* Flow 17: admin split layout and Users accounts table. */
+.split-2 {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.split-2 > * {
+  min-width: 0;
+}
+
+@media (max-width: 980px) {
+  .split-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.accounts-table-wrap {
+  overflow-x: auto;
+  margin: -18px;
+}
+
+.accounts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.accounts-table th {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.accounts-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.accounts-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.accounts-table tbody tr:hover {
+  background: var(--surface-soft);
+}
+
+.accounts-edit-link {
+  display: block;
+}
+
+.accounts-edit-link:hover .cell-main {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.accounts-table .cell-main {
+  display: block;
+  font-weight: 600;
+}
+
+.accounts-table .cell-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.accounts-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.role-tag {
+  display: inline-flex;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface-soft);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.accounts-callouts {
+  display: grid;
+  gap: 8px;
+}
+
+.accounts-callouts .callout {
+  margin-top: 0;
+}
+
+.accounts-callouts .callout p {
+  margin: 0;
+}
+
+.user-contact {
+  margin: 0 0 9px;
+  font-size: 12px;
+}
+
+.panel-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.panel-example {
+  margin-top: 0;
+}
+
+.user-error-panel {
+  margin-bottom: 12px;
+}
+
+.user-error-anatomy {
+  margin: 8px 0 0;
+}
+
+.user-error-link {
+  margin: 6px 0 0;
+}
+
+.service-code-rules {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.service-code-rules li + li {
+  margin-top: 6px;
+}
+
+.team-card-list {
+  display: grid;
+  gap: 8px;
+}
+
+.team-list-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.team-list-card-selected {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.team-list-main {
+  min-width: 0;
+}
+
+.team-list-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.team-list-sub {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.team-edit-link {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .team-list-card {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 760px) {
+  .accounts-table-wrap {
+    margin: 0;
+  }
+
+  .accounts-table thead {
+    display: none;
+  }
+
+  .accounts-table,
+  .accounts-table tbody,
+  .accounts-table tr,
+  .accounts-table td {
+    display: block;
+  }
+
+  .accounts-table tr {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .accounts-table td {
+    border-bottom: 0;
+    padding: 7px 12px;
+  }
+
+  .accounts-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+/* Flow 08 row 61: compact admin row action buttons. */
+.row-action-btn {
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+/* Flow 08 row 63: services catalogue fixed-column grid and split layout. */
+.services-admin-layout {
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+}
+
+.service-catalogue-head,
+.service-catalogue-table .service-type-row {
+  grid-template-columns: minmax(0, 1fr) minmax(92px, 0.36fr);
+}
+
+.service-catalogue-head-main,
+.service-catalogue-table .service-type-summary > summary {
+  grid-template-columns:
+    minmax(108px, 1.1fr)
+    minmax(190px, 2fr)
+    minmax(84px, 0.7fr)
+    minmax(116px, 0.9fr)
+    minmax(58px, 0.45fr)
+    minmax(88px, 0.6fr);
+}
+
+.service-catalogue-table .num {
+  text-align: right;
+}
+
+@media (max-width: 860px) {
+  .services-admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .service-catalogue-head,
+  .service-catalogue-table .service-type-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .service-catalogue-table .num {
+    text-align: left;
+  }
+}
+
+/* Flow 08 rows 65-66: model review table-like queue and catalogue models panel. */
+.equipment-scan-head,
+.equipment-scan-link {
+  display: grid;
+  grid-template-columns:
+    minmax(190px, 2fr)
+    minmax(150px, 1.1fr)
+    minmax(130px, 0.9fr)
+    minmax(72px, 0.5fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.equipment-scan-head {
+  padding: 7px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+
+.equipment-scan-age {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.equipment-scan-action {
+  justify-self: start;
+  color: var(--accent, #2e7d69);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.review-context {
+  margin-bottom: 12px;
+}
+
+.review-models-table {
+  display: grid;
+  gap: 0;
+}
+
+.review-models-head,
+.review-models-row {
+  display: grid;
+  grid-template-columns:
+    minmax(180px, 2fr)
+    minmax(130px, 1fr)
+    minmax(110px, 0.9fr)
+    minmax(90px, 0.6fr);
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.review-models-head {
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.review-models-row:last-child {
+  border-bottom: 0;
+}
+
+.review-models-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .equipment-scan-head,
+  .review-models-head {
+    display: none;
+  }
+
+  .equipment-scan-link,
+  .review-models-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .review-models-row > span::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 860px) {
+  .service-catalogue-table .service-type-summary > summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Flow 08 rows 68-70: import stepper pills, summary KPI cards and error table. */
+.stepper-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.stepper-pill {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stepper-pill-done {
+  border-color: var(--green-line, #b9dfce);
+  color: var(--green, #1f6f4a);
+}
+
+.stepper-pill-active {
+  border-color: var(--focus-ring, #2e7d69);
+  color: var(--ink, #172a24);
+}
+
+.stepper-pill-error {
+  border-color: var(--red-line, #e3b7b1);
+  color: var(--red, #9f2d24);
+}
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.kpi-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-val-ok {
+  color: var(--green, #1f6f4a);
+}
+
+.kpi-val-error {
+  color: var(--red, #9f2d24);
+}
+
+.kpi-sub {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.import-safe-rules {
+  margin: 8px 0;
+}
+
+.import-errors-table .table-head,
+.import-errors-table .table-row {
+  grid-template-columns: 56px 110px minmax(180px, 1.4fr) minmax(200px, 1.6fr);
+}
+
+.import-error-row {
+  background: var(--warn-soft, #fff8e6);
+}
+
+@media (max-width: 760px) {
+  .kpi-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Flow 08 rows 72-75: users filters, row actions and canonical role note. */
+.admin-users-filters {
+  margin-bottom: 12px;
+}
+
+.add-user-cta {
+  margin-left: 8px;
+}
+
+.accounts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.role-display-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-users-team-filter {
+  margin: -4px 0 12px;
+}
+
+/* Flow 08 rows 76-78: team card actions and member-management link. */
+.team-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+/* Flow 08 rows 79-81: read-only configuration panels and notice. */
+.admin-config-readonly {
+  margin-bottom: 10px;
+}
+
+.admin-config-notice-full {
+  margin: -6px 0 12px;
+}
+
+.admin-config-footer {
+  margin: 4px 0 14px;
+}
+
+/* Flow 08 rows 82-85: report tab/filter card and table footer. */
+.report-filter-panel .report-tabs {
+  margin: 0 0 10px;
+}
+
+.report-scope-note.banner-info {
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+
+.report-table-footer {
+  margin: 6px 0 12px;
+}
+
+/* Flow 08 rows 91-94: notification tabs, source tag and action links. */
+.panel-tab-link {
+  text-decoration: none;
+}
+
+.notification-source {
+  font-weight: 600;
+  color: var(--ink, #172a24);
 }

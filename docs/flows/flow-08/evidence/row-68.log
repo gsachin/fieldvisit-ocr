@@ -1,0 +1,92 @@
+
+=== 2027-01-01T23:04:07 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminImportPage.test.ts lib/imports.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/imports.test.ts (6 tests) 28ms
+ ❯ components/AdminImportPage.test.ts (5 tests | 1 failed) 233ms
+   × AdminImportPage G07 P2 > shows summary KPI cards, blocked warning, error repair table and repaired upload actions 30ms
+     → expected [ Array(3) ] to deeply equal [ …(3) ]
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 10 passed (11)
+   Start at  23:04:05
+   Duration  2.04s (transform 377ms, setup 0ms, collect 426ms, tests 261ms, environment 780ms, prepare 401ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/AdminImportPage.test.ts > AdminImportPage G07 P2 > shows summary KPI cards, blocked warning, error repair table and repaired upload actions
+AssertionError: expected [ Array(3) ] to deeply equal [ …(3) ]
+
+- Expected
++ Received
+
+  Array [
+-   "Total rows 42 Parsed from file",
+-   "Valid rows 39 Ready to import",
+-   "Errors 3 Must be fixed first",
++   "Total rows42Parsed from file",
++   "Valid rows39Ready to import",
++   "Errors3Must be fixed first",
+  ]
+
+ ❯ components/AdminImportPage.test.ts:256:18
+    254|       (card) => card.textContent?.replace(/\s+/g, " ").trim(),
+    255|     );
+    256|     expect(kpis).toEqual([
+       |                  ^
+    257|       "Total rows 42 Parsed from file",
+    258|       "Valid rows 39 Ready to import",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminImportPage.test.ts lib/imports.test.ts'
+
+=== 2027-01-01T23:04:09 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:04:11 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:04:20 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminImportPage.test.ts lib/imports.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/imports.test.ts (6 tests) 22ms
+ ✓ components/AdminImportPage.test.ts (5 tests) 112ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  23:04:18
+   Duration  1.16s (transform 140ms, setup 0ms, collect 208ms, tests 134ms, environment 456ms, prepare 221ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminImportPage.test.ts lib/imports.test.ts'
+
+=== 2027-01-01T23:37:51 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=68 FLOW08_ROUTE=/admin/import FLOW08_ROLE=master_data_admin FLOW08_SLUG=import-stepper FLOW08_EXPECTS="Bulk import||1. Upload CSV||Download template||Import workflow" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 68 live check import-stepper (5.2s)
+
+  1 passed (7.0s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=68 FLOW08_ROUTE=/admin/import FLOW08_ROLE=master_data_admin FLOW08_SLUG=import-stepper FLOW08_EXPECTS="Bulk import||1. Upload CSV||Download template||Import workflow" npx playwright test tests/e2e/flow08-live.spec.ts'

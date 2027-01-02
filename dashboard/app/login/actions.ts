@@ -17,35 +17,52 @@ import {
   randomToken,
 } from "@/infrastructure/oidc";
 import { SESSION_ABSOLUTE_SECONDS, sessionCookieOptions } from "@/infrastructure/session-policy";
+import {
+  INITIAL_LOGIN_FORM_STATE,
+  LOGIN_ERROR_COPY,
+  loginErrorForApi,
+  validationLoginError,
+  type LoginFormState,
+} from "@/lib/login";
 import { loginSchema } from "@/domain/schemas";
 import type { LoginResponse } from "@/domain/types";
 
-export async function loginAction(formData: FormData) {
+// Flow 03: errors are returned as form state (not query text) so the phone
+// number is retained, the password stays cleared, and no URL-spoofable copy
+// is echoed. Successful sign-in still sets the session cookie and redirects.
+export async function loginAction(
+  prevState: LoginFormState = INITIAL_LOGIN_FORM_STATE,
+  formData: FormData,
+): Promise<LoginFormState> {
+  const rawPhone = String(formData.get("phone") ?? "");
+  const attempt = (prevState?.attempt ?? 0) + 1;
   const parsed = loginSchema.safeParse({
-    phone: String(formData.get("phone") ?? ""),
+    phone: rawPhone,
     password: String(formData.get("password") ?? ""),
   });
   if (!parsed.success) {
-    const message = parsed.error.issues[0]?.message ?? "Enter your phone number and password.";
-    redirect(`/login?error=${encodeURIComponent(message)}`);
+    const message =
+      parsed.error.issues[0]?.message ?? "Enter your phone number and password.";
+    return {
+      error: validationLoginError(message),
+      phone: rawPhone,
+      attempt,
+    };
   }
   const { phone, password } = parsed.data;
 
-  let data: LoginResponse | null = null;
+  let data: LoginResponse;
   try {
     data = await apiPost<LoginResponse>("/v1/auth/login", { phone, password });
   } catch (error) {
-    const message =
-      error instanceof ApiError && error.status === 401
-        ? "The phone number or password is incorrect."
-        : error instanceof ApiError
-          ? error.message
-          : "Sign in failed. Try again.";
-    redirect(`/login?error=${encodeURIComponent(message)}`);
-  }
-
-  if (!data) {
-    redirect("/login?error=Sign%20in%20failed.%20Try%20again.");
+    return {
+      error:
+        error instanceof ApiError
+          ? loginErrorForApi({ status: error.status, code: error.code })
+          : LOGIN_ERROR_COPY.sign_in_failed,
+      phone: rawPhone,
+      attempt,
+    };
   }
 
   const store = await cookies();
@@ -60,7 +77,7 @@ export async function loginAction(formData: FormData) {
 export async function oidcLoginAction() {
   const config = oidcConfig();
   if (!config) {
-    redirect("/login?error=Identity%20provider%20is%20not%20configured.");
+    redirect("/login?error=oidc_unavailable");
   }
   const { verifier, challenge } = createPkcePair();
   const state = randomToken();
@@ -79,5 +96,8 @@ export async function logoutAction() {
   const store = await cookies();
   store.delete(SESSION_COOKIE);
   store.delete(IDP_TOKEN_COOKIE);
-  redirect("/login");
+  store.delete(OIDC_PKCE_COOKIE);
+  store.delete(OIDC_STATE_COOKIE);
+  store.delete(OIDC_NONCE_COOKIE);
+  redirect("/login?loggedout=1");
 }

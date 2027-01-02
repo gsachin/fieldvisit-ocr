@@ -1,0 +1,48 @@
+
+=== 2027-01-01T23:12:56 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminTeamsPage.test.ts components/AdminTeamForms.test.ts lib/teams-admin.test.ts app/\(app\)/admin/teams/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ app/(app)/admin/teams/actions.test.ts (6 tests) 10ms
+ ✓ lib/teams-admin.test.ts (8 tests) 37ms
+ ✓ components/AdminTeamForms.test.ts (7 tests) 200ms
+ ✓ components/AdminTeamsPage.test.ts (7 tests) 250ms
+
+ Test Files  4 passed (4)
+      Tests  28 passed (28)
+   Start at  23:12:54
+   Duration  2.06s (transform 549ms, setup 0ms, collect 941ms, tests 497ms, environment 1.54s, prepare 805ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminTeamsPage.test.ts components/AdminTeamForms.test.ts lib/teams-admin.test.ts app/\(app\)/admin/teams/actions.test.ts'
+
+=== 2027-01-01T23:12:57 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:13:00 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:40:44 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=78 FLOW08_ROUTE=/admin/teams FLOW08_ROLE=system_admin FLOW08_SLUG=team-edit-members FLOW08_EXPECTS="Edit team||Manage members||Create team" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 78 live check team-edit-members (4.9s)
+
+  1 passed (6.5s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=78 FLOW08_ROUTE=/admin/teams FLOW08_ROLE=system_admin FLOW08_SLUG=team-edit-members FLOW08_EXPECTS="Edit team||Manage members||Create team" npx playwright test tests/e2e/flow08-live.spec.ts'

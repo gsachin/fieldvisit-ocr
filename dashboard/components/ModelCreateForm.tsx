@@ -18,6 +18,8 @@ import {
   MODEL_FAMILY_HELP,
   MODEL_PUBLISH_HELP,
   MODEL_STATUS_HELP,
+  modelPublicationWarning,
+  modelValidationSummary,
   validateModelInput,
   type ModelFieldErrors,
   type ModelFieldKey,
@@ -39,6 +41,7 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
   const [clientErrors, setClientErrors] = useState<ModelFieldErrors>({});
   const [cleared, setCleared] = useState<Record<string, boolean>>({});
   const formRef = useRef<HTMLFormElement>(null);
+  const savedRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!state.model) return;
@@ -51,6 +54,7 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
     setPublished(false);
     setClientErrors({});
     setCleared({});
+    savedRef.current?.focus();
   }, [state.model]);
 
   const fieldError = (key: ModelFieldKey): string | undefined =>
@@ -58,6 +62,36 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
   const generalError = cleared.form
     ? null
     : state.error ?? fieldError("form") ?? null;
+  const visibleErrors: ModelFieldErrors = {};
+  for (const key of [
+    "product_code",
+    "name",
+    "brand",
+    "family",
+    "public_description",
+    "active",
+    "website_published",
+  ] as ModelFieldKey[]) {
+    const message = fieldError(key);
+    if (message) visibleErrors[key] = message;
+  }
+  const validationSummary = modelValidationSummary(visibleErrors);
+  const publicationWarning = modelPublicationWarning(
+    active === "true",
+    published,
+  );
+
+  function handleCancel() {
+    setProductCode("");
+    setName(initialName);
+    setBrand("");
+    setFamily("");
+    setDescription("");
+    setActive("true");
+    setPublished(false);
+    setClientErrors({});
+    setCleared({});
+  }
 
   function markEdited(key: ModelFieldKey) {
     setCleared((current) =>
@@ -82,6 +116,8 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
       brand,
       family,
       public_description: description,
+      active: active === "true",
+      website_published: published,
     });
     if (Object.keys(errors).length > 0) {
       setCleared({});
@@ -122,15 +158,19 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
       onSubmit={handleSubmit}
       noValidate
     >
-      {Object.keys(clientErrors).length > 0 ? (
+      {validationSummary ? (
         <div className="banner banner-error validation-summary" role="alert">
-          Check{" "}
-          {Object.keys(clientErrors).length} field
-          {Object.keys(clientErrors).length === 1 ? "" : "s"} below before saving.
+          <strong>{validationSummary.title}</strong>{" "}
+          {validationSummary.detail}
         </div>
       ) : null}
       {state.savedMessage ? (
-        <div className="banner banner-ok" role="status">
+        <div
+          ref={savedRef}
+          className="banner banner-ok"
+          role="status"
+          tabIndex={-1}
+        >
           {state.savedMessage}
         </div>
       ) : null}
@@ -139,92 +179,107 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
           {generalError}
         </div>
       ) : null}
-      <div className="field">
-        <label htmlFor="model-create-code">Product code</label>
-        <input
-          id="model-create-code"
-          name="product_code"
-          value={productCode}
-          maxLength={80}
-          disabled={pending}
-          placeholder="e.g. ANITA-CT-64"
-          aria-invalid={Boolean(fieldError("product_code"))}
-          aria-describedby="model-create-code-help"
-          onChange={(event) => {
-            setProductCode(event.target.value);
-            markEdited("product_code");
-          }}
-        />
-        <span className="field-hint" id="model-create-code-help">
-          {MODEL_CODE_HELP}
-        </span>
-        {fieldError("product_code") ? (
-          <p className="field-error" role="alert">
-            {fieldError("product_code")}
-          </p>
-        ) : null}
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="model-create-code">
+            Product code <span className="req" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="model-create-code"
+            name="product_code"
+            value={productCode}
+            maxLength={80}
+            required
+            disabled={pending}
+            placeholder="e.g. ANITA-CT-64"
+            aria-invalid={Boolean(fieldError("product_code"))}
+            aria-describedby="model-create-code-help"
+            onChange={(event) => {
+              setProductCode(event.target.value);
+              markEdited("product_code");
+            }}
+          />
+          <span className="field-hint" id="model-create-code-help">
+            {MODEL_CODE_HELP}
+          </span>
+          {fieldError("product_code") ? (
+            <p className="field-error" role="alert">
+              {fieldError("product_code")}
+            </p>
+          ) : null}
+        </div>
+        <div className="field">
+          <label htmlFor="model-create-name">
+            Name <span className="req" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="model-create-name"
+            name="name"
+            value={name}
+            maxLength={200}
+            required
+            disabled={pending}
+            aria-invalid={Boolean(fieldError("name"))}
+            onChange={(event) => {
+              setName(event.target.value);
+              markEdited("name");
+            }}
+          />
+          {fieldError("name") ? (
+            <p className="field-error" role="alert">
+              {fieldError("name")}
+            </p>
+          ) : null}
+        </div>
       </div>
-      <div className="field">
-        <label htmlFor="model-create-name">Name</label>
-        <input
-          id="model-create-name"
-          name="name"
-          value={name}
-          maxLength={200}
-          disabled={pending}
-          aria-invalid={Boolean(fieldError("name"))}
-          onChange={(event) => {
-            setName(event.target.value);
-            markEdited("name");
-          }}
-        />
-        {fieldError("name") ? (
-          <p className="field-error" role="alert">
-            {fieldError("name")}
-          </p>
-        ) : null}
-      </div>
-      <div className="field">
-        <label htmlFor="model-create-brand">Brand</label>
-        <input
-          id="model-create-brand"
-          name="brand"
-          value={brand}
-          maxLength={120}
-          disabled={pending}
-          aria-invalid={Boolean(fieldError("brand"))}
-          aria-describedby="model-create-brand-help"
-          onChange={(event) => {
-            setBrand(event.target.value);
-            markEdited("brand");
-          }}
-        />
-        <span className="field-hint" id="model-create-brand-help">
-          {MODEL_BRAND_HELP}
-        </span>
-        {fieldError("brand") ? (
-          <p className="field-error" role="alert">
-            {fieldError("brand")}
-          </p>
-        ) : null}
-      </div>
-      <div className="field">
-        <label htmlFor="model-create-family">Family</label>
-        <input
-          id="model-create-family"
-          name="family"
-          value={family}
-          maxLength={120}
-          disabled={pending}
-          aria-describedby="model-create-family-help"
-          onChange={(event) => {
-            setFamily(event.target.value);
-            markEdited("family");
-          }}
-        />
-        <span className="field-hint" id="model-create-family-help">
-          {MODEL_FAMILY_HELP}
-        </span>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="model-create-brand">Brand</label>
+          <input
+            id="model-create-brand"
+            name="brand"
+            value={brand}
+            maxLength={120}
+            disabled={pending}
+            aria-invalid={Boolean(fieldError("brand"))}
+            aria-describedby="model-create-brand-help"
+            onChange={(event) => {
+              setBrand(event.target.value);
+              markEdited("brand");
+            }}
+          />
+          <span className="field-hint" id="model-create-brand-help">
+            {MODEL_BRAND_HELP}
+          </span>
+          {fieldError("brand") ? (
+            <p className="field-error" role="alert">
+              {fieldError("brand")}
+            </p>
+          ) : null}
+        </div>
+        <div className="field">
+          <label htmlFor="model-create-family">Family</label>
+          <input
+            id="model-create-family"
+            name="family"
+            value={family}
+            maxLength={120}
+            disabled={pending}
+            aria-describedby="model-create-family-help"
+            onChange={(event) => {
+              setFamily(event.target.value);
+              markEdited("family");
+            }}
+          />
+          <span className="field-hint" id="model-create-family-help">
+            {MODEL_FAMILY_HELP}
+          </span>
+          {fieldError("family") ? (
+            <p className="field-error" role="alert">
+              {fieldError("family")}
+            </p>
+          ) : null}
+        </div>
       </div>
       <div className="field">
         <label htmlFor="model-create-description">Public description</label>
@@ -235,6 +290,7 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
           maxLength={MODEL_DESCRIPTION_MAX}
           value={description}
           disabled={pending}
+          aria-invalid={Boolean(fieldError("public_description"))}
           onChange={(event) => {
             setDescription(event.target.value);
             markEdited("public_description");
@@ -246,44 +302,93 @@ export function ModelCreateForm({ initialName = "" }: { initialName?: string }) 
         <span className="field-hint character-count">
           {description.length}/{MODEL_DESCRIPTION_MAX} characters
         </span>
+        {fieldError("public_description") ? (
+          <p className="field-error" role="alert">
+            {fieldError("public_description")}
+          </p>
+        ) : null}
       </div>
-      <div className="field">
-        <label htmlFor="model-create-active">Status</label>
-        <select
-          id="model-create-active"
-          name="active"
-          value={active}
-          disabled={pending}
-          aria-describedby="model-create-active-help"
-          onChange={(event) => {
-            setActive(event.target.value);
-            markEdited("active");
-          }}
-        >
-          <option value="true">Active</option>
-          <option value="false">Inactive</option>
-        </select>
-        <span className="field-hint" id="model-create-active-help">
-          {MODEL_STATUS_HELP}
-        </span>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="model-create-active">Status</label>
+          <select
+            id="model-create-active"
+            name="active"
+            value={active}
+            disabled={pending}
+            aria-describedby="model-create-active-help"
+            onChange={(event) => {
+              setActive(event.target.value);
+              markEdited("active");
+            }}
+          >
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+          <span className="field-hint" id="model-create-active-help">
+            {MODEL_STATUS_HELP}
+          </span>
+          {fieldError("active") ? (
+            <p className="field-error" role="alert">
+              {fieldError("active")}
+            </p>
+          ) : null}
+        </div>
+        <div className="field">
+          <label className="field-check">
+            <input
+              type="checkbox"
+              name="website_published"
+              checked={published}
+              disabled={pending}
+              aria-invalid={Boolean(
+                fieldError("website_published") ?? publicationWarning,
+              )}
+              aria-describedby={`model-create-publish-help${
+                fieldError("website_published") || publicationWarning
+                  ? " model-create-publish-error"
+                  : ""
+              }`}
+              onChange={(event) => {
+                setPublished(event.target.checked);
+                markEdited("website_published");
+              }}
+            />
+            Website published
+          </label>
+          <span className="field-hint" id="model-create-publish-help">
+            {MODEL_PUBLISH_HELP}
+          </span>
+          {fieldError("website_published") ? (
+            <p
+              className="field-error"
+              id="model-create-publish-error"
+              role="alert"
+            >
+              {fieldError("website_published")}
+            </p>
+          ) : publicationWarning ? (
+            <p
+              className="field-error"
+              id="model-create-publish-error"
+              role="alert"
+            >
+              {publicationWarning}
+            </p>
+          ) : null}
+        </div>
       </div>
-      <label className="field-check">
-        <input
-          type="checkbox"
-          name="website_published"
-          checked={published}
-          disabled={pending}
-          onChange={(event) => {
-            setPublished(event.target.checked);
-            markEdited("website_published");
-          }}
-        />
-        Publish to the website
-      </label>
-      <span className="field-hint">{MODEL_PUBLISH_HELP}</span>
       <div className="decision-actions">
         <button type="submit" className="btn btn-primary" disabled={pending}>
           {pending ? "Creating…" : "Create model"}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={pending}
+          onClick={handleCancel}
+        >
+          Cancel
         </button>
       </div>
     </form>

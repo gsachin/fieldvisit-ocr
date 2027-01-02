@@ -1,0 +1,46 @@
+
+=== 2027-01-01T22:58:21 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ServicesAdminPage.test.ts lib/service-catalogue-admin.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 11ms
+ ✓ components/ServicesAdminPage.test.ts (3 tests) 164ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  22:58:19
+   Duration  1.78s (transform 327ms, setup 0ms, collect 471ms, tests 175ms, environment 625ms, prepare 255ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ServicesAdminPage.test.ts lib/service-catalogue-admin.test.ts'
+
+=== 2027-01-01T22:58:22 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T22:58:25 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:35:10 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=63 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-table FLOW08_EXPECTS="Services||Standard charge||GST %||Edit||History" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 63 live check services-table (5.0s)
+
+  1 passed (6.8s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=63 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-table FLOW08_EXPECTS="Services||Standard charge||GST %||Edit||History" npx playwright test tests/e2e/flow08-live.spec.ts'

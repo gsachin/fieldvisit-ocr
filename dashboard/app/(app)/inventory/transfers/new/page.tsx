@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { TransferWizard } from "@/components/TransferWizard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
@@ -43,11 +44,11 @@ export default async function NewTransferPage() {
   }
   return (
     <>
-      <div className="crumb">
-        <Link href="/inventory/transfers">Transfers</Link>
-        <span aria-hidden="true">/</span>
-        <span>New transfer</span>
-      </div>
+      <Breadcrumbs
+        route="/inventory/transfers/new"
+        roles={session.roles}
+        currentLabel="New transfer"
+      />
       <PageHeader
         title={canTransfer ? "New stock transfer" : "Transfer dispatch restricted"}
         subtitle={

@@ -200,6 +200,10 @@ describe("ModelCreateForm G11", () => {
     expect(data.get("name")).toBe("Anita XRay 500");
     expect(data.get("active")).toBe("true");
     expect(container.textContent).toContain("Anita XRay 500 created.");
+    const savedBanner = container.querySelector(".banner-ok") as HTMLElement;
+    expect(savedBanner.getAttribute("role")).toBe("status");
+    expect(savedBanner.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(savedBanner);
     expect(input("model-create-code").value).toBe("");
     expect(input("model-create-name").value).toBe("");
   });
@@ -218,6 +222,9 @@ describe("ModelCreateForm G11", () => {
     await setValue(input("model-create-name"), "Duplicate model");
     await submitForm();
     expect(container.textContent).toContain("already exists");
+    expect(container.querySelector(".validation-summary")?.textContent).toContain(
+      "Changes not saved — 1 field needs attention.",
+    );
     expect(input("model-create-code").value).toBe("DUP");
     expect(input("model-create-name").value).toBe("Duplicate model");
     await setValue(input("model-create-code"), "NEW");
@@ -227,7 +234,79 @@ describe("ModelCreateForm G11", () => {
   it("shows a validation summary before saving", async () => {
     await renderCreate();
     await submitForm();
-    expect(container.textContent).toContain("Check 2 fields below before saving.");
+    expect(container.textContent).toContain(
+      "Changes not saved — 2 fields need attention.",
+    );
+    expect(container.textContent).toContain(
+      "Fix the highlighted fields below and save again. Your other edits are kept.",
+    );
+  });
+
+  it("shows the live publish-rule warning inline before submit and blocks inactive+published", async () => {
+    await renderCreate();
+    await setValue(input("model-create-code"), "PRESTIGE-XR-505");
+    await setValue(input("model-create-name"), "Prestige X-Ray 505");
+    await setSelect("model-create-active", "false");
+    const published = container.querySelector(
+      'input[name="website_published"]',
+    ) as HTMLInputElement;
+    expect(container.textContent).not.toContain(
+      "An inactive model cannot be published to the website.",
+    );
+    await act(async () => {
+      published.click();
+    });
+    expect(container.textContent).toContain(
+      "An inactive model cannot be published to the website. Unpublish it or keep it active.",
+    );
+    expect(published.getAttribute("aria-invalid")).toBe("true");
+    expect(published.getAttribute("aria-describedby")).toContain(
+      "model-create-publish-error",
+    );
+    await submitForm();
+    expect(actionMocks.createModelAction).not.toHaveBeenCalled();
+    expect(container.querySelector(".validation-summary")?.textContent).toContain(
+      "Changes not saved — 1 field needs attention.",
+    );
+    expect(container.querySelector(".validation-summary")?.textContent).toContain(
+      "Unpublish the website flag or keep the model active, then save again.",
+    );
+    expect(input("model-create-code").value).toBe("PRESTIGE-XR-505");
+    expect(published.checked).toBe(true);
+  });
+
+  it("shows required markers, field-row groups and Website published label; Cancel resets new model fields", async () => {
+    await renderCreate();
+    expect(container.querySelectorAll(".req")).toHaveLength(2);
+    expect(container.querySelectorAll(".field-row")).toHaveLength(3);
+    expect(container.textContent).toContain("Product code");
+    expect(container.textContent).toContain("Name");
+    expect(container.textContent).toContain("Website published");
+    expect(container.textContent).not.toContain("Publish to the website");
+    expect(container.textContent).toContain("0/2000 characters");
+    await setValue(input("model-create-code"), "ANITA-XR-505");
+    await setValue(input("model-create-name"), "Prestige X-Ray 505");
+    await setValue(input("model-create-brand"), "Prestige Medical");
+    await setValue(input("model-create-family"), "X-Ray");
+    await setValue(input("model-create-description"), "Floor-standing X-ray");
+    await setSelect("model-create-active", "false");
+    const published = container.querySelector(
+      'input[name="website_published"]',
+    ) as HTMLInputElement;
+    await act(async () => {
+      published.click();
+    });
+    expect(published.checked).toBe(true);
+    await act(async () => {
+      buttonByText("Cancel").click();
+    });
+    expect(input("model-create-code").value).toBe("");
+    expect(input("model-create-name").value).toBe("");
+    expect(input("model-create-brand").value).toBe("");
+    expect(input("model-create-family").value).toBe("");
+    expect(input("model-create-description").value).toBe("");
+    expect(selectEl("model-create-active").value).toBe("true");
+    expect(published.checked).toBe(false);
   });
 });
 
@@ -242,8 +321,13 @@ describe("ModelEditForm G11", () => {
     await renderEdit();
     expect(container.textContent).toContain("Used by 2 equipment records");
     expect(container.textContent).toContain(
+      "Product code (cannot be changed)",
+    );
+    expect(container.textContent).toContain("ANITA-XR-500");
+    expect(container.textContent).toContain(
       "cannot be edited later",
     );
+    expect(container.textContent).toContain("not live yet");
     await setValue(input("model-model-1-name"), "Anita XRay 500 Prime");
     expect(container.textContent).toContain("Unsaved changes");
     await submitForm();
@@ -256,6 +340,10 @@ describe("ModelEditForm G11", () => {
     expect(data.get("name")).toBe("Anita XRay 500 Prime");
     expect(data.get("active")).toBe("true");
     expect(container.textContent).toContain("Anita XRay 500 Prime updated.");
+    const savedBanner = container.querySelector(".banner-ok") as HTMLElement;
+    expect(savedBanner.getAttribute("role")).toBe("status");
+    expect(savedBanner.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(savedBanner);
     expect(input("model-model-1-name").value).toBe("Anita XRay 500 Prime");
     expect(container.textContent).not.toContain("Unsaved changes");
   });
@@ -313,7 +401,34 @@ describe("ModelEditForm G11", () => {
     await setValue(input("model-model-1-name"), "Draft name");
     await submitForm();
     expect(container.textContent).toContain("Enter the model name.");
+    expect(container.querySelector(".validation-summary")?.textContent).toContain(
+      "Changes not saved — 1 field needs attention.",
+    );
     expect(input("model-model-1-name").value).toBe("Draft name");
     expect(input("model-model-1-brand").value).toBe("Anita");
+  });
+
+  it("blocks inactive+published on edit with inline rule and validation summary", async () => {
+    await renderEdit();
+    await setSelect("model-model-1-active", "false");
+    const published = container.querySelector(
+      'input[name="website_published"]',
+    ) as HTMLInputElement;
+    if (!published.checked) {
+      await act(async () => {
+        published.click();
+      });
+    }
+    expect(container.textContent).toContain(
+      "An inactive model cannot be published to the website.",
+    );
+    await submitForm();
+    expect(actionMocks.updateModelAction).not.toHaveBeenCalled();
+    expect(container.querySelector(".validation-summary")?.textContent).toContain(
+      "Changes not saved — 1 field needs attention.",
+    );
+    expect(container.querySelector(".validation-summary")?.textContent).toContain(
+      "Unpublish the website flag or keep the model active, then save again.",
+    );
   });
 });

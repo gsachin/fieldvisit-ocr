@@ -73,7 +73,7 @@ export default async function ModelsPage({
         </div>
       ) : null}
 
-      <Panel id="create-model" title="Create model">
+      <Panel id="create-model" title="New model">
         <ModelCreateForm initialName={initialName} />
       </Panel>
 
@@ -158,7 +158,8 @@ export default async function ModelsPage({
           <div className="table model-admin-table" role="table" aria-label="Catalogue models">
             <div className="table-head" role="row">
               <span role="columnheader">Model</span>
-              <span role="columnheader">Brand · Family</span>
+              <span role="columnheader">Brand</span>
+              <span role="columnheader">Family</span>
               <span role="columnheader">Status</span>
               <span role="columnheader">Usage</span>
               <span role="columnheader">Action</span>
@@ -169,8 +170,11 @@ export default async function ModelsPage({
                   <span className="table-title">{model.name}</span>
                   <span className="queue-sub mono">{model.product_code}</span>
                 </span>
-                <span role="cell" data-label="Brand · Family">
-                  {model.brand || "—"}{model.family ? ` · ${model.family}` : ""}
+                <span role="cell" data-label="Brand">
+                  {model.brand || "—"}
+                </span>
+                <span role="cell" data-label="Family">
+                  {model.family || "—"}
                 </span>
                 <span role="cell" data-label="Status">
                   <StatusPill status={model.active ? "active" : "inactive"} />

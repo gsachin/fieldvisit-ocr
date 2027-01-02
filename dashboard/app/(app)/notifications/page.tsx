@@ -25,6 +25,7 @@ import {
   buildNotificationsHref,
   inboxQuery,
   notificationNoticeLabel,
+  notificationSourceLabel,
   outboxHealthCards,
   outboxRecipientLabel,
   parseNotificationTab,
@@ -222,6 +223,17 @@ export default async function NotificationsPage({
         <div className="notification-toolbar">
           <nav className="panel-tabs" aria-label="Notification tabs">
             <Link
+              className={`panel-tab ${tab === "all" ? "panel-tab-active" : ""}`}
+              aria-current={tab === "all" ? "page" : undefined}
+              href={buildNotificationsHref({
+                status: "all",
+                ...outboxFields,
+                outboxCursor: outbox?.filters.cursor,
+              })}
+            >
+              All
+            </Link>
+            <Link
               className={`panel-tab ${
                 tab === "unread" ? "panel-tab-active" : ""
               }`}
@@ -233,17 +245,6 @@ export default async function NotificationsPage({
               })}
             >
               Unread ({unreadCount})
-            </Link>
-            <Link
-              className={`panel-tab ${tab === "all" ? "panel-tab-active" : ""}`}
-              aria-current={tab === "all" ? "page" : undefined}
-              href={buildNotificationsHref({
-                status: "all",
-                ...outboxFields,
-                outboxCursor: outbox?.filters.cursor,
-              })}
-            >
-              All
             </Link>
             <Link
               className={`panel-tab ${
@@ -258,6 +259,20 @@ export default async function NotificationsPage({
             >
               Archived
             </Link>
+            {isSystemAdmin ? (
+              <a
+                className="panel-tab panel-tab-link"
+                href={buildNotificationsHref({
+                  status: tab,
+                  cursor,
+                  ...outboxFields,
+                  outboxCursor: outbox?.filters.cursor,
+                  anchor: "delivery-monitor",
+                })}
+              >
+                Delivery monitor
+              </a>
+            ) : null}
           </nav>
           {unreadCount > 0 ? (
             <form action={markAllNotificationsReadAction}>
@@ -268,6 +283,12 @@ export default async function NotificationsPage({
               />
             </form>
           ) : null}
+        </div>
+
+        <div className="banner banner-info" role="note">
+          Open a notification to jump to the related record. Unread items are
+          highlighted with an icon + label, never colour alone. The Delivery
+          monitor tab is visible to System admin only.
         </div>
 
         {inboxError ? (
@@ -340,13 +361,16 @@ export default async function NotificationsPage({
                         item.dismissed_at
                           ? "Dismissed"
                           : item.unread
-                            ? "Unread"
+                            ? "◷ Unread"
                             : "Read"
                       }
                     />
                   </div>
                   <p className="notification-summary">{item.summary}</p>
                   <div className="notification-meta">
+                    <span className="notification-source">
+                      {notificationSourceLabel(item)}
+                    </span>
                     <time dateTime={item.created_at}>
                       {formatDateTime(item.created_at)}
                     </time>
@@ -380,6 +404,14 @@ export default async function NotificationsPage({
                   ) : null}
                 </div>
                 <div className="notification-actions">
+                  {item.entity_links.length > 0 ? (
+                    <Link
+                      className="btn"
+                      href={item.entity_links[0].href}
+                    >
+                      Open
+                    </Link>
+                  ) : null}
                   {item.dismissed_at ? (
                     <form action={restoreNotificationAction}>
                       <input
@@ -625,7 +657,12 @@ export default async function NotificationsPage({
             />
           ) : outboxList.items.length > 0 ? (
             <>
-              <div className="audit-table-wrap">
+              <div
+                className="audit-table-wrap"
+                role="region"
+                aria-label="Delivery monitor table, horizontally scrollable"
+                tabIndex={0}
+              >
                 <table className="audit-table outbox-table">
                   <caption className="sr-only">
                     Notification delivery outbox rows with masked recipients

@@ -11,6 +11,20 @@ vi.mock("@/components/Sidebar", () => ({
   Sidebar: () => createElement("aside", { className: "sidebar" }, "sidebar"),
 }));
 
+vi.mock("@/components/Topbar", () => ({
+  Topbar: (props: { roles: string[]; name: string; unreadCount?: number | null }) =>
+    createElement(
+      "header",
+      {
+        className: "topbar",
+        "data-roles": props.roles.join(","),
+        "data-name": props.name,
+        "data-unread": String(props.unreadCount),
+      },
+      "topbar",
+    ),
+}));
+
 vi.mock("@/infrastructure/auth", () => ({
   APPROVER_ROLES: ["reporting_manager", "master_data_admin", "system_admin"],
   INVENTORY_ROLES: ["inventory_user", "master_data_admin", "system_admin"],
@@ -64,5 +78,26 @@ describe("AppLayout shell accessibility", () => {
     expect(main).not.toBeNull();
     expect(main?.getAttribute("tabindex")).toBe("-1");
     expect(main?.textContent).toContain("Page content");
+  });
+
+  it("renders the shared top bar in the app column with session claims and unread count", async () => {
+    mocks.apiGet.mockResolvedValue({ unread_count: 3 });
+    const element = (await AppLayout({
+      children: createElement("section", { id: "child" }, "Page content"),
+    })) as ReactElement;
+    await act(async () => root.render(element));
+    const column = container.querySelector(".app-column");
+    expect(column).not.toBeNull();
+    const topbar = column?.querySelector("header.topbar");
+    expect(topbar?.getAttribute("data-roles")).toBe("reporting_manager");
+    expect(topbar?.getAttribute("data-name")).toBe("Meera Joshi");
+    expect(topbar?.getAttribute("data-unread")).toBe("3");
+    expect(column?.querySelector("main#main-content")).not.toBeNull();
+    // Topbar reuses the existing unread fetch; it adds no new API calls.
+    expect(mocks.apiGet).toHaveBeenCalledTimes(1);
+    expect(mocks.apiGet).toHaveBeenCalledWith(
+      "/v1/notifications/unread-count",
+      "+919812345678",
+    );
   });
 });

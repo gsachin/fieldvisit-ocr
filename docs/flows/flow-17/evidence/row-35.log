@@ -1,0 +1,52 @@
+
+=== 2027-01-01T20:22:43 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+app/(app)/admin/users/actions.test.ts(52,11): error TS2554: Expected 2 arguments, but got 1.
+app/(app)/admin/users/actions.test.ts(90,11): error TS2554: Expected 2 arguments, but got 1.
+
+@@EXIT 2 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:23:30 ===
+$ npm --prefix dashboard run test -- 'app/(app)/admin/users/actions.test.ts' lib/users-admin.test.ts components/AdminUserForms.test.ts components/AdminUsersPage.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run app/(app)/admin/users/actions.test.ts lib/users-admin.test.ts components/AdminUserForms.test.ts components/AdminUsersPage.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/users-admin.test.ts (7 tests) 5ms
+ ✓ app/(app)/admin/users/actions.test.ts (7 tests) 8ms
+ ✓ components/AdminUsersPage.test.ts (9 tests) 106ms
+ ✓ components/AdminUserForms.test.ts (7 tests) 133ms
+
+ Test Files  4 passed (4)
+      Tests  30 passed (30)
+   Start at  20:23:29
+   Duration  1.09s (transform 234ms, setup 0ms, collect 387ms, tests 252ms, environment 962ms, prepare 310ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- 'app/(app)/admin/users/actions.test.ts' lib/users-admin.test.ts components/AdminUserForms.test.ts components/AdminUsersPage.test.ts
+
+=== 2027-01-01T20:23:32 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:23:38 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

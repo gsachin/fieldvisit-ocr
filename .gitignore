@@ -34,7 +34,9 @@ dashboard/tsconfig.tsbuildinfo
 # Local Docker dev stack
 deploy/local/.env
 deploy/local/.tunnels/
-deploy/local/screenshots/
+
+# Screenshot artefacts (any folder named screenshots)
+screenshots/
 
 # Terraform / infrastructure
 infra/terraform/**/.terraform/

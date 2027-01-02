@@ -16,6 +16,12 @@ export const SERVICE_STATUS_HELP =
 export const SERVICE_CHECKLIST_HELP =
   "Engineers tick these items before completing a visit. Up to 50 items, 200 characters each.";
 
+export const SERVICE_CODE_RULES = [
+  "Saved lower-case; spaces and hyphens become underscores — PM-CT-SCAN becomes pm_ct_scan.",
+  "2–40 characters: lower-case letters, digits or underscores; first character is a letter or digit.",
+  "The preview updates as you type; the server still checks for duplicates on save.",
+] as const;
+
 export const SERVICE_CODE_PATTERN = /^[a-z0-9][a-z0-9_]{1,39}$/;
 export const MAX_SERVICE_CHECKLIST_ITEMS = 50;
 export const MAX_SERVICE_CHECKLIST_ITEM_LENGTH = 200;
@@ -163,6 +169,27 @@ export function validateServiceTypeInput(input: {
     cleanedChecklist: cleanedChecklist(input.checklist),
     normalizedCode,
   };
+}
+
+export interface ServiceTypeValidationSummary {
+  count: number;
+  title: string;
+  detail: string;
+  message: string;
+}
+
+export function serviceTypeValidationSummary(
+  errors: Partial<Record<string, string | undefined>>,
+): ServiceTypeValidationSummary | null {
+  const count = Object.entries(errors).filter(
+    ([key, value]) => key !== "form" && Boolean(value),
+  ).length;
+  if (count === 0) return null;
+  const fieldWord = count === 1 ? "field" : "fields";
+  const needsWord = count === 1 ? "needs" : "need";
+  const title = `Changes not saved — ${count} ${fieldWord} ${needsWord} attention.`;
+  const detail = `Fix the highlighted ${fieldWord} below and save again. Your other edits are kept.`;
+  return { count, title, detail, message: `${title} ${detail}` };
 }
 
 export function serviceTypeFormErrorState(input: {

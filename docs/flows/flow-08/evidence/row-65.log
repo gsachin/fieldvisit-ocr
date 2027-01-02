@@ -1,0 +1,110 @@
+
+=== 2027-01-01T22:59:50 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/EquipmentReviewPage.test.ts components/ModelReviewForm.test.ts lib/model-review.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/model-review.test.ts (9 tests) 56ms
+ ✓ components/ModelReviewForm.test.ts (11 tests) 415ms
+ ❯ components/EquipmentReviewPage.test.ts (10 tests | 2 failed) 376ms
+   × EquipmentReviewPage G10 > shows the review queue columns, Review action, context callout and compact catalogue models panel 59ms
+     → expected '3d agoPending 3d (over 48h)' to contain 'Over 48h pending'
+   × EquipmentReviewPage G10 > uses status-specific empty states for reviewed/all tabs 34ms
+     → expected <h2 class="panel-title"></h2> to be null
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 28 passed (30)
+   Start at  22:59:48
+   Duration  1.80s (transform 516ms, setup 0ms, collect 880ms, tests 847ms, environment 1.26s, prepare 277ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/EquipmentReviewPage.test.ts > EquipmentReviewPage G10 > shows the review queue columns, Review action, context callout and compact catalogue models panel
+AssertionError: expected '3d agoPending 3d (over 48h)' to contain 'Over 48h pending'
+
+Expected: "Over 48h pending"
+Received: "3d agoPending 3d (over 48h)"
+
+ ❯ components/EquipmentReviewPage.test.ts:299:72
+    297|       "Review",
+    298|     );
+    299|     expect(firstRow.querySelector(".equipment-scan-age")?.textContent)…
+       |                                                                        ^
+    300|       "Over 48h pending",
+    301|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  components/EquipmentReviewPage.test.ts > EquipmentReviewPage G10 > uses status-specific empty states for reviewed/all tabs
+AssertionError: expected <h2 class="panel-title"></h2> to be null
+
+- Expected: 
+null
+
++ Received: 
+<h2
+  class="panel-title"
+>
+  Catalogue models
+</h2>
+
+ ❯ components/EquipmentReviewPage.test.ts:512:53
+    510|     await renderPage({ tab: "pending" });
+    511|     expect(text()).toContain("The queue is clear");
+    512|     expect(container.querySelector(".panel-title")).toBeNull();
+       |                                                     ^
+    513|   });
+    514| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/EquipmentReviewPage.test.ts components/ModelReviewForm.test.ts lib/model-review.test.ts'
+
+=== 2027-01-01T22:59:51 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T22:59:53 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:00:01 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/EquipmentReviewPage.test.ts components/ModelReviewForm.test.ts lib/model-review.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/model-review.test.ts (9 tests) 32ms
+ ✓ components/EquipmentReviewPage.test.ts (10 tests) 187ms
+ ✓ components/ModelReviewForm.test.ts (11 tests) 223ms
+
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+   Start at  23:00:00
+   Duration  1.02s (transform 282ms, setup 0ms, collect 496ms, tests 442ms, environment 669ms, prepare 217ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/EquipmentReviewPage.test.ts components/ModelReviewForm.test.ts lib/model-review.test.ts'
+
+=== 2027-01-01T23:35:55 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=65 FLOW08_ROUTE=/equipment/review FLOW08_ROLE=master_data_admin FLOW08_SLUG=model-review-queue FLOW08_EXPECTS="Catalogue models||How review works||Open catalogue models" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 65 live check model-review-queue (4.7s)
+
+  1 passed (6.5s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=65 FLOW08_ROUTE=/equipment/review FLOW08_ROLE=master_data_admin FLOW08_SLUG=model-review-queue FLOW08_EXPECTS="Catalogue models||How review works||Open catalogue models" npx playwright test tests/e2e/flow08-live.spec.ts'

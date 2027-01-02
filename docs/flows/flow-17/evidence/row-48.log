@@ -1,0 +1,1131 @@
+
+=== 2027-01-01T20:52:37 ===
+$ npm --prefix dashboard run test -- components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts lib/service-types-admin.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts lib/service-types-admin.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/service-types-admin.test.ts (8 tests) 6ms
+ ✓ components/ChecklistEditor.test.ts (3 tests) 101ms
+ ❯ components/ServiceTypeAdminForms.test.ts (11 tests | 2 failed) 275ms
+   × ServiceTypeEditForm G11 > shows helper copy, dirty state and beforeunload warning; saving one panel keeps another panel's unsaved edits 38ms
+     → expected <body><div><div>…(4)</div></div></body> to be <div class="banner banner-ok" …(2)></div> // Object.is equality
+   × ServiceTypeEditForm G11 > reloads inactive baseline with saved updated banner after Deactivate confirmation 25ms
+     → expected <body><div>…(2)</div></body> to be <div class="banner banner-ok" …(2)></div> // Object.is equality
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 20 passed (22)
+   Start at  20:52:35
+   Duration  1.26s (transform 176ms, setup 0ms, collect 266ms, tests 383ms, environment 964ms, prepare 299ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/ServiceTypeAdminForms.test.ts > ServiceTypeEditForm G11 > shows helper copy, dirty state and beforeunload warning; saving one panel keeps another panel's unsaved edits
+AssertionError: expected <body><div><div>…(4)</div></div></body> to be <div class="banner banner-ok" …(2)></div> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <div>
++       <form
++         class="decision-form service-type-form"
++         id="service-type-st-a"
++         novalidate=""
++       >
+          <div
+            class="banner banner-ok"
+            role="status"
+            tabindex="-1"
+          >
+            Calibration updated.
++         </div>
++         <div
++           class="callout"
++         >
++           <strong>
++             Change impact
++           </strong>
++           <p>
++             0
++              ticket
++             s
++              currently use this service type. Existing tickets keep their service type.
++           </p>
++         </div>
++         <div
++           class="field"
++         >
++           <span
++             class="field-label"
++           >
++             Code (cannot be changed)
++           </span>
++           <span
++             class="copyable-code"
++             title="Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores. Cannot be changed."
++           >
++             <code
++               class="mono copyable-code-value"
++             >
++               calibration
++             </code>
++             <button
++               aria-label="Copy service type code calibration"
++               class="btn btn-small copy-code-button"
++               title="Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores. Cannot be changed."
++               type="button"
++             >
++               Copy
++             </button>
++             <span
++               aria-live="polite"
++               class="sr-only"
++               role="status"
++             />
++           </span>
++           <span
++             class="field-hint"
++             id="service-type-st-a-code-help"
++           >
++             Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores.
++           </span>
++         </div>
++         <div
++           class="field"
++         >
++           <label
++             for="service-type-st-a-label"
++           >
++             Label 
++             <span
++               aria-hidden="true"
++             >
++               *
++             </span>
++           </label>
++           <input
++             aria-describedby="service-type-st-a-label-help"
++             aria-invalid="false"
++             id="service-type-st-a-label"
++             maxlength="120"
++             name="label"
++             required=""
++             value="Calibration updated"
++           />
++           <span
++             class="field-hint"
++             id="service-type-st-a-label-help"
++           >
++             Shown to field engineers in the visit-purpose picker.
++           </span>
++         </div>
++         <div
++           class="field"
++         >
++           <label
++             for="service-type-st-a-active"
++           >
++             Status
++           </label>
++           <select
++             aria-describedby="service-type-st-a-active-help"
++             id="service-type-st-a-active"
++             name="active"
++           >
++             <option
++               value="true"
++             >
++               Active
++             </option>
++             <option
++               value="false"
++             >
++               Inactive
++             </option>
++           </select>
++           <span
++             class="field-hint"
++             id="service-type-st-a-active-help"
++           >
++             Inactive hides this service type from the field app's visit-purpose picker; existing tickets keep their service type.
++           </span>
++         </div>
++         <fieldset
++           class="checklist-editor"
++         >
++           <legend>
++             Checklist items
++           </legend>
++           <span
++             class="field-hint"
++           >
++             Engineers tick these items before completing a visit. Up to 50 items, 200 characters each.
++              Blank rows are ignored.
++           </span>
++           <div
++             class="checklist-rows"
++           >
++             <div
++               class="checklist-row"
++             >
++               <label
++                 class="sr-only"
++                 for="service-type-st-a-checklist-row-0"
++               >
++                 Checklist item 
++                 1
++               </label>
++               <input
++                 aria-invalid="false"
++                 id="service-type-st-a-checklist-row-0"
++                 maxlength="200"
++                 name="checklist"
++                 placeholder="Checklist item 1"
++                 value="Zero the scale"
++               />
++               <span
++                 class="checklist-char-count"
++               >
++                 14
++                 /
++                 200
++               </span>
++               <div
++                 class="checklist-row-actions"
++               >
++                 <button
++                   aria-label="Move item 1 up"
++                   class="btn checklist-move"
++                   disabled=""
++                   title="Move up"
++                   type="button"
++                 >
++                   ↑
++                 </button>
++                 <button
++                   aria-label="Move item 1 down"
++                   class="btn checklist-move"
++                   disabled=""
++                   title="Move down"
++                   type="button"
++                 >
++                   ↓
++                 </button>
++                 <button
++                   aria-label="Remove item 1"
++                   class="btn"
++                   type="button"
++                 >
++                   Remove
++                 </button>
++               </div>
++             </div>
++           </div>
++           <div
++             class="checklist-toolbar"
++           >
++             <button
++               class="btn"
++               type="button"
++             >
++               Add item
++             </button>
++             <span
++               class="field-hint"
++               role="status"
++             >
++               1
++                item
++                · max
++                
++               50
++             </span>
++           </div>
++           <div
++             class="checklist-preview"
++           >
++             <span
++               class="field-hint"
++             >
++               Engineers will see:
++             </span>
++             <ul
++               class="plain-list checklist-preview-list"
++             >
++               <li>
++                 ☐ 
++                 Zero the scale
++               </li>
++             </ul>
++           </div>
++         </fieldset>
++         <div
++           class="field"
++         >
++           <label
++             class="field-check"
++           >
++             <input
++               aria-describedby="service-type-st-a-approval-help service-type-st-a-approval-effective"
++               checked=""
++               name="requires_approval"
++               type="checkbox"
++             />
++             Requires manager approval
++           </label>
++           <span
++             class="field-hint"
++             id="service-type-st-a-approval-help"
++           >
++             On: new tickets start as Pending approval and wait for a manager. Off: new tickets start Approved — unless an active approval rule still applies.
++           </span>
++           <span
++             class="field-hint"
++             id="service-type-st-a-approval-effective"
++           >
++             Effective for new tickets: Pending approval until a manager decides.
++              
++             An active approval rule may still require approval when this is Off.
++           </span>
+          </div>
++         <div
++           class="decision-actions"
++         >
++           <button
++             class="btn btn-primary"
++             type="submit"
++           >
++             Save changes
++           </button>
++           <button
++             class="btn"
++             type="button"
++           >
++             Cancel
++           </button>
++         </div>
++       </form>
++       <dialog
++         aria-labelledby="service-type-st-a-deactivate-title"
++         class="confirm-dialog"
++       >
++         <h2
++           class="confirm-dialog-title"
++           id="service-type-st-a-deactivate-title"
++         >
++           Deactivate 
++           Calibration updated
++           ?
++         </h2>
++         <div
++           class="confirm-dialog-body"
++         >
++           <p>
++             Inactive hides this service type from the field app's visit-purpose picker; existing tickets keep their service type.
++           </p>
++           <p>
++             Existing ticket impact: 
++             0
++              ticket
++             s
++              use this service type; existing tickets keep their service type.
++           </p>
++         </div>
++         <div
++           class="decision-actions confirm-dialog-actions"
++         >
++           <button
++             class="btn"
++             type="button"
++           >
++             Keep active
++           </button>
++           <button
++             class="btn btn-danger"
++             type="button"
++           >
++             Deactivate service type
++           </button>
++         </div>
++       </dialog>
++       <form
++         class="decision-form service-type-form"
++         id="service-type-st-b"
++         novalidate=""
++       >
++         <p
++           class="field-hint service-type-dirty"
++           role="status"
++         >
++           Unsaved changes
++         </p>
++         <div
++           class="callout"
++         >
++           <strong>
++             Change impact
++           </strong>
++           <p>
++             0
++              ticket
++             s
++              currently use this service type. Existing tickets keep their service type.
++           </p>
++         </div>
++         <div
++           class="field"
++         >
++           <span
++             class="field-label"
++           >
++             Code (cannot be changed)
++           </span>
++           <span
++             class="copyable-code"
++             title="Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores. Cannot be changed."
++           >
++             <code
++               class="mono copyable-code-value"
++             >
++               install
++             </code>
++             <button
++               aria-label="Copy service type code install"
++               class="btn btn-small copy-code-button"
++               title="Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores. Cannot be changed."
++               type="button"
++             >
++               Copy
++             </button>
++             <span
++               aria-live="polite"
++               class="sr-only"
++               role="status"
++             />
++           </span>
++           <span
++             class="field-hint"
++             id="service-type-st-b-code-help"
++           >
++             Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores.
++           </span>
++         </div>
++         <div
++           class="field"
++         >
++           <label
++             for="service-type-st-b-label"
++           >
++             Label 
++             <span
++               aria-hidden="true"
++             >
++               *
++             </span>
++           </label>
++           <input
++             aria-describedby="service-type-st-b-label-help"
++             aria-invalid="false"
++             id="service-type-st-b-label"
++             maxlength="120"
++             name="label"
++             required=""
++             value="Installation revised"
++           />
++           <span
++             class="field-hint"
++             id="service-type-st-b-label-help"
++           >
++             Shown to field engineers in the visit-purpose picker.
++           </span>
++         </div>
++         <div
++           class="field"
++         >
++           <label
++             for="service-type-st-b-active"
++           >
++             Status
++           </label>
++           <select
++             aria-describedby="service-type-st-b-active-help"
++             id="service-type-st-b-active"
++             name="active"
++           >
++             <option
++               value="true"
++             >
++               Active
++             </option>
++             <option
++               value="false"
++             >
++               Inactive
++             </option>
++           </select>
++           <span
++             class="field-hint"
++             id="service-type-st-b-active-help"
++           >
++             Inactive hides this service type from the field app's visit-purpose picker; existing tickets keep their service type.
++           </span>
++         </div>
++         <fieldset
++           class="checklist-editor"
++         >
++           <legend>
++             Checklist items
++           </legend>
++           <span
++             class="field-hint"
++           >
++             Engineers tick these items before completing a visit. Up to 50 items, 200 characters each.
++              Blank rows are ignored.
++           </span>
++           <div
++             class="checklist-rows"
++           >
++             <div
++               class="checklist-row"
++             >
++               <label
++                 class="sr-only"
++                 for="service-type-st-b-checklist-row-0"
++               >
++                 Checklist item 
++                 1
++               </label>
++               <input
++                 aria-invalid="false"
++                 id="service-type-st-b-checklist-row-0"
++                 maxlength="200"
++                 name="checklist"
++                 placeholder="Checklist item 1"
++                 value="Check power"
++               />
++               <span
++                 class="checklist-char-count"
++               >
++                 11
++                 /
++                 200
++               </span>
++               <div
++                 class="checklist-row-actions"
++               >
++                 <button
++                   aria-label="Move item 1 up"
++                   class="btn checklist-move"
++                   disabled=""
++                   title="Move up"
++                   type="button"
++                 >
++                   ↑
++                 </button>
++                 <button
++                   aria-label="Move item 1 down"
++                   class="btn checklist-move"
++                   title="Move down"
++                   type="button"
++                 >
++                   ↓
++                 </button>
++                 <button
++                   aria-label="Remove item 1"
++                   class="btn"
++                   type="button"
++                 >
++                   Remove
++                 </button>
++               </div>
++             </div>
++             <div
++               class="checklist-row"
++             >
++               <label
++                 class="sr-only"
++                 for="service-type-st-b-checklist-row-1"
++               >
++                 Checklist item 
++                 2
++               </label>
++               <input
++                 aria-invalid="false"
++                 id="service-type-st-b-checklist-row-1"
++                 maxlength="200"
++                 name="checklist"
++                 placeholder="Checklist item 2"
++                 value="Check network"
++               />
++               <span
++                 class="checklist-char-count"
++               >
++                 13
++                 /
++                 200
++               </span>
++               <div
++                 class="checklist-row-actions"
++               >
++                 <button
++                   aria-label="Move item 2 up"
++                   class="btn checklist-move"
++                   title="Move up"
++                   type="button"
++                 >
++                   ↑
++                 </button>
++                 <button
++                   aria-label="Move item 2 down"
++                   class="btn checklist-move"
++                   disabled=""
++                   title="Move down"
++                   type="button"
++                 >
++                   ↓
++                 </button>
++                 <button
++                   aria-label="Remove item 2"
++                   class="btn"
++                   type="button"
++                 >
++                   Remove
++                 </button>
++               </div>
++             </div>
++           </div>
++           <div
++             class="checklist-toolbar"
++           >
++             <button
++               class="btn"
++               type="button"
++             >
++               Add item
++             </button>
++             <span
++               class="field-hint"
++               role="status"
++             >
++               2
++                item
++               s
++                · max
++                
++               50
++             </span>
++           </div>
++           <div
++             class="checklist-preview"
++           >
++             <span
++               class="field-hint"
++             >
++               Engineers will see:
++             </span>
++             <ul
++               class="plain-list checklist-preview-list"
++             >
++               <li>
++                 ☐ 
++                 Check power
++               </li>
++               <li>
++                 ☐ 
++                 Check network
++               </li>
++             </ul>
++           </div>
++         </fieldset>
++         <div
++           class="field"
++         >
++           <label
++             class="field-check"
++           >
++             <input
++               aria-describedby="service-type-st-b-approval-help service-type-st-b-approval-effective"
++               name="requires_approval"
++               type="checkbox"
++             />
++             Requires manager approval
++           </label>
++           <span
++             class="field-hint"
++             id="service-type-st-b-approval-help"
++           >
++             On: new tickets start as Pending approval and wait for a manager. Off: new tickets start Approved — unless an active approval rule still applies.
++           </span>
++           <span
++             class="field-hint"
++             id="service-type-st-b-approval-effective"
++           >
++             Effective for new tickets: Approved — unless an active approval rule still applies.
++              
++             An active approval rule may still require approval when this is Off.
++           </span>
++         </div>
++         <div
++           class="decision-actions"
++         >
++           <button
++             class="btn btn-primary"
++             type="submit"
++           >
++             Save changes
++           </button>
++           <button
++             class="btn"
++             type="button"
++           >
++             Cancel
++           </button>
++         </div>
++       </form>
++       <dialog
++         aria-labelledby="service-type-st-b-deactivate-title"
++         class="confirm-dialog"
++       >
++         <h2
++           class="confirm-dialog-title"
++           id="service-type-st-b-deactivate-title"
++         >
++           Deactivate 
++           Installation
++           ?
++         </h2>
++         <div
++           class="confirm-dialog-body"
++         >
++           <p>
++             Inactive hides this service type from the field app's visit-purpose picker; existing tickets keep their service type.
++           </p>
++           <p>
++             Existing ticket impact: 
++             0
++              ticket
++             s
++              use this service type; existing tickets keep their service type.
++           </p>
++         </div>
++         <div
++           class="decision-actions confirm-dialog-actions"
++         >
++           <button
++             class="btn"
++             type="button"
++           >
++             Keep active
++           </button>
++           <button
++             class="btn btn-danger"
++             type="button"
++           >
++             Deactivate service type
++           </button>
++         </div>
++       </dialog>
++     </div>
++   </div>
++ </body>
+
+ ❯ components/ServiceTypeAdminForms.test.ts:386:36
+    384|     expect(savedBanner.getAttribute("role")).toBe("status");
+    385|     expect(savedBanner.getAttribute("tabindex")).toBe("-1");
+    386|     expect(document.activeElement).toBe(savedBanner);
+       |                                    ^
+    387|     expect(formA.textContent).not.toContain("Unsaved changes");
+    388|     // The other panel keeps its unsaved typed value and dirty marker.
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  components/ServiceTypeAdminForms.test.ts > ServiceTypeEditForm G11 > reloads inactive baseline with saved updated banner after Deactivate confirmation
+AssertionError: expected <body><div>…(2)</div></body> to be <div class="banner banner-ok" …(2)></div> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <form
++       class="decision-form service-type-form"
++       id="service-type-st-a"
++       novalidate=""
++     >
+        <div
+          class="banner banner-ok"
+          role="status"
+          tabindex="-1"
+        >
+          Calibration updated.
++       </div>
++       <div
++         class="callout"
++       >
++         <strong>
++           Change impact
++         </strong>
++         <p>
++           0
++            ticket
++           s
++            currently use this service type. Existing tickets keep their service type.
++         </p>
++       </div>
++       <div
++         class="field"
++       >
++         <span
++           class="field-label"
++         >
++           Code (cannot be changed)
++         </span>
++         <span
++           class="copyable-code"
++           title="Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores. Cannot be changed."
++         >
++           <code
++             class="mono copyable-code-value"
++           >
++             calibration
++           </code>
++           <button
++             aria-label="Copy service type code calibration"
++             class="btn btn-small copy-code-button"
++             title="Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores. Cannot be changed."
++             type="button"
++           >
++             Copy
++           </button>
++           <span
++             aria-live="polite"
++             class="sr-only"
++             role="status"
++           />
++         </span>
++         <span
++           class="field-hint"
++           id="service-type-st-a-code-help"
++         >
++           Permanent identifier used in tickets and reports; saved lower-case with spaces and hyphens converted to underscores.
++         </span>
++       </div>
++       <div
++         class="field"
++       >
++         <label
++           for="service-type-st-a-label"
++         >
++           Label 
++           <span
++             aria-hidden="true"
++           >
++             *
++           </span>
++         </label>
++         <input
++           aria-describedby="service-type-st-a-label-help"
++           aria-invalid="false"
++           id="service-type-st-a-label"
++           maxlength="120"
++           name="label"
++           required=""
++           value="Calibration"
++         />
++         <span
++           class="field-hint"
++           id="service-type-st-a-label-help"
++         >
++           Shown to field engineers in the visit-purpose picker.
++         </span>
++       </div>
++       <div
++         class="field"
++       >
++         <label
++           for="service-type-st-a-active"
++         >
++           Status
++         </label>
++         <select
++           aria-describedby="service-type-st-a-active-help"
++           id="service-type-st-a-active"
++           name="active"
++         >
++           <option
++             value="true"
++           >
++             Active
++           </option>
++           <option
++             value="false"
++           >
++             Inactive
++           </option>
++         </select>
++         <span
++           class="field-hint"
++           id="service-type-st-a-active-help"
++         >
++           Inactive hides this service type from the field app's visit-purpose picker; existing tickets keep their service type.
++         </span>
++       </div>
++       <fieldset
++         class="checklist-editor"
++       >
++         <legend>
++           Checklist items
++         </legend>
++         <span
++           class="field-hint"
++         >
++           Engineers tick these items before completing a visit. Up to 50 items, 200 characters each.
++            Blank rows are ignored.
++         </span>
++         <div
++           class="checklist-rows"
++         >
++           <div
++             class="checklist-row"
++           >
++             <label
++               class="sr-only"
++               for="service-type-st-a-checklist-row-0"
++             >
++               Checklist item 
++               1
++             </label>
++             <input
++               aria-invalid="false"
++               id="service-type-st-a-checklist-row-0"
++               maxlength="200"
++               name="checklist"
++               placeholder="Checklist item 1"
++               value="Zero the scale"
++             />
++             <span
++               class="checklist-char-count"
++             >
++               14
++               /
++               200
++             </span>
++             <div
++               class="checklist-row-actions"
++             >
++               <button
++                 aria-label="Move item 1 up"
++                 class="btn checklist-move"
++                 disabled=""
++                 title="Move up"
++                 type="button"
++               >
++                 ↑
++               </button>
++               <button
++                 aria-label="Move item 1 down"
++                 class="btn checklist-move"
++                 disabled=""
++                 title="Move down"
++                 type="button"
++               >
++                 ↓
++               </button>
++               <button
++                 aria-label="Remove item 1"
++                 class="btn"
++                 type="button"
++               >
++                 Remove
++               </button>
++             </div>
++           </div>
++         </div>
++         <div
++           class="checklist-toolbar"
++         >
++           <button
++             class="btn"
++             type="button"
++           >
++             Add item
++           </button>
++           <span
++             class="field-hint"
++             role="status"
++           >
++             1
++              item
++              · max
++              
++             50
++           </span>
++         </div>
++         <div
++           class="checklist-preview"
++         >
++           <span
++             class="field-hint"
++           >
++             Engineers will see:
++           </span>
++           <ul
++             class="plain-list checklist-preview-list"
++           >
++             <li>
++               ☐ 
++               Zero the scale
++             </li>
++           </ul>
++         </div>
++       </fieldset>
++       <div
++         class="field"
++       >
++         <label
++           class="field-check"
++         >
++           <input
++             aria-describedby="service-type-st-a-approval-help service-type-st-a-approval-effective"
++             checked=""
++             name="requires_approval"
++             type="checkbox"
++           />
++           Requires manager approval
++         </label>
++         <span
++           class="field-hint"
++           id="service-type-st-a-approval-help"
++         >
++           On: new tickets start as Pending approval and wait for a manager. Off: new tickets start Approved — unless an active approval rule still applies.
++         </span>
++         <span
++           class="field-hint"
++           id="service-type-st-a-approval-effective"
++         >
++           Effective for new tickets: Pending approval until a manager decides.
++            
++           An active approval rule may still require approval when this is Off.
++         </span>
++       </div>
++       <div
++         class="decision-actions"
++       >
++         <button
++           class="btn btn-primary"
++           type="submit"
++         >
++           Save changes
++         </button>
++         <button
++           class="btn"
++           type="button"
++         >
++           Cancel
++         </button>
++       </div>
++     </form>
++     <dialog
++       aria-labelledby="service-type-st-a-deactivate-title"
++       class="confirm-dialog"
++     >
++       <h2
++         class="confirm-dialog-title"
++         id="service-type-st-a-deactivate-title"
++       >
++         Deactivate 
++         Calibration
++         ?
++       </h2>
++       <div
++         class="confirm-dialog-body"
++       >
++         <p>
++           Inactive hides this service type from the field app's visit-purpose picker; existing tickets keep their service type.
++         </p>
++         <p>
++           Existing ticket impact: 
++           0
++            ticket
++           s
++            use this service type; existing tickets keep their service type.
++         </p>
++       </div>
++       <div
++         class="decision-actions confirm-dialog-actions"
++       >
++         <button
++           class="btn"
++           type="button"
++         >
++           Keep active
++         </button>
++         <button
++           class="btn btn-danger"
++           type="button"
++         >
++           Deactivate service type
++         </button>
+        </div>
++     </dialog>
++   </div>
++ </body>
+
+ ❯ components/ServiceTypeAdminForms.test.ts:425:36
+    423|     expect(savedBanner.getAttribute("role")).toBe("status");
+    424|     expect(savedBanner.getAttribute("tabindex")).toBe("-1");
+    425|     expect(document.activeElement).toBe(savedBanner);
+       |                                    ^
+    426|     expect(selectEl("service-type-st-a-active").value).toBe("false");
+    427|     expect(container.textContent).not.toContain("Unsaved changes");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+@@EXIT 1 npm --prefix dashboard run test -- components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts lib/service-types-admin.test.ts
+
+=== 2027-01-01T20:52:51 ===
+$ npm --prefix dashboard run test -- components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts lib/service-types-admin.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts lib/service-types-admin.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/service-types-admin.test.ts (8 tests) 7ms
+ ✓ components/ChecklistEditor.test.ts (3 tests) 96ms
+ ✓ components/ServiceTypeAdminForms.test.ts (11 tests) 272ms
+
+ Test Files  3 passed (3)
+      Tests  22 passed (22)
+   Start at  20:52:50
+   Duration  1.16s (transform 163ms, setup 0ms, collect 270ms, tests 375ms, environment 868ms, prepare 252ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts lib/service-types-admin.test.ts
+
+=== 2027-01-01T20:52:53 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:52:59 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

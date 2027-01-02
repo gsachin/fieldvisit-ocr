@@ -61,6 +61,7 @@ vi.mock("@/components/ServiceTypeEditForm", () => ({
 
 import ModelsPage from "../app/(app)/admin/models/page";
 import ServiceTypesPage from "../app/(app)/admin/service-types/page";
+import { SERVICE_CODE_RULES } from "@/lib/service-types-admin";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -162,14 +163,73 @@ describe("Admin Models page G11", () => {
       ["Published", "/admin/models?q=Anita&tab=published"],
     ]);
     expect(tabs[1].getAttribute("aria-current")).toBe("page");
-    expect(container.querySelector("#create-model")).not.toBeNull();
+    const createModelPanel = container.querySelector("#create-model") as HTMLElement;
+    expect(createModelPanel).not.toBeNull();
+    expect(createModelPanel.querySelector(".panel-title")?.textContent).toBe(
+      "New model",
+    );
     expect(mocks.createModelProps).toHaveLength(1);
     expect(container.querySelector("#model-m1")).not.toBeNull();
     expect(container.textContent).toContain("Used by 3 equipment records");
     expect(mocks.editModelProps[0].model).toMatchObject({ id: "m1" });
-    expect(container.querySelector(".model-admin-table")).not.toBeNull();
-    expect(container.querySelector('a[href="/equipment/review"]')).not.toBeNull();
-    expect(container.querySelector('a[href="/audit?entity=model&entity_id=m1"]')).not.toBeNull();
+    const table = container.querySelector(".model-admin-table") as HTMLElement;
+    expect(table).not.toBeNull();
+    expect(
+      Array.from(table.querySelectorAll('[role="columnheader"]')).map(
+        (header) => header.textContent,
+      ),
+    ).toEqual(["Model", "Brand", "Family", "Status", "Usage", "Action"]);
+    const cells = Array.from(table.querySelectorAll('[role="cell"]'));
+    expect(cells.map((cell) => cell.getAttribute("data-label"))).toEqual([
+      "Model",
+      "Brand",
+      "Family",
+      "Status",
+      "Usage",
+      "Action",
+    ]);
+    expect(cells[0].textContent).toContain("Anita CT 64");
+    expect(cells[0].textContent).toContain("ANITA-CT-64");
+    expect(cells[1].textContent).toBe("Anita");
+    expect(cells[2].textContent).toBe("CT");
+    expect(cells[3].textContent).toContain("Active · Website published");
+    expect(cells[4].textContent).toContain("Used by 3 equipment records");
+    expect(cells[4].querySelector('a[href="/equipment/review"]')).not.toBeNull();
+    expect(cells[5].querySelector("a.btn")?.textContent).toBe("Close");
+    expect(cells[5].querySelector("a.btn")?.getAttribute("href")).toBe(
+      "/admin/models?q=Anita&tab=active",
+    );
+    expect(
+      table.querySelector('a[href="/audit?entity=model&entity_id=m1"]')
+        ?.textContent,
+    ).toBe("History");
+    expect(container.textContent).not.toContain("Outcomes & messages");
+  });
+
+  it("shows Edit links, singular/zero usage labels and Review equipment only when used", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith("/v1/models")) {
+        return [
+          { ...model, id: "m1", equipment_usage_count: 1, brand: null, family: null, active: false, website_published: false },
+          { ...model, id: "m2", name: "Unused Model", product_code: "UNUSED-1", equipment_usage_count: 0 },
+        ];
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    await renderModels();
+    const rows = Array.from(container.querySelectorAll(".model-admin-row"));
+    expect(rows).toHaveLength(2);
+    const firstCells = Array.from(rows[0].querySelectorAll('[role="cell"]'));
+    expect(firstCells[1].textContent).toBe("—");
+    expect(firstCells[2].textContent).toBe("—");
+    expect(firstCells[3].textContent).toContain("Inactive · Not published");
+    expect(firstCells[4].textContent).toContain("Used by 1 equipment record");
+    expect(firstCells[4].textContent).not.toContain("1 equipment records");
+    expect(firstCells[4].querySelector('a[href="/equipment/review"]')).not.toBeNull();
+    expect(firstCells[5].querySelector("a.btn")?.textContent).toBe("Edit");
+    const secondCells = Array.from(rows[1].querySelectorAll('[role="cell"]'));
+    expect(secondCells[4].textContent).toContain("Used by 0 equipment records");
+    expect(secondCells[4].querySelector('a[href="/equipment/review"]')).toBeNull();
   });
 
   it("supports published tab queries, deep-link prefill and truncation/empty notices", async () => {
@@ -232,7 +292,37 @@ describe("Admin ServiceTypes page G11", () => {
     );
     expect(container.textContent).toContain("1");
     expect(mocks.serviceCreateCount).toBe(1);
-    expect(container.querySelector("#create-service-type")).not.toBeNull();
+    expect(container.querySelector("h1")?.textContent).toBe("Service types");
+    expect(container.textContent).toContain(
+      "The visit purposes a field user can choose, and whether they need approval.",
+    );
+    const banner = container.querySelector(".banner-info") as HTMLElement;
+    expect(banner.textContent).toContain(
+      "Service types are visit purposes on tickets (approval + checklist, no price). Billable quotation items live in Services.",
+    );
+    expect(banner.querySelector('a[href="/admin/services"]')?.textContent).toBe(
+      "Services",
+    );
+    const createPanel = container.querySelector("#create-service-type") as HTMLElement;
+    expect(createPanel).not.toBeNull();
+    expect(createPanel.querySelector(".panel-aside")?.textContent).toBe(
+      "Used as visit purpose on tickets",
+    );
+    const rulesPanel = Array.from(container.querySelectorAll(".panel")).find(
+      (panel) => panel.querySelector(".panel-title")?.textContent === "Code rules",
+    ) as HTMLElement;
+    expect(rulesPanel).toBeDefined();
+    expect(
+      Array.from(rulesPanel.querySelectorAll(".service-code-rules li")).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([...SERVICE_CODE_RULES]);
+    expect(rulesPanel.textContent).toContain(
+      "PM-CT-SCAN becomes pm_ct_scan",
+    );
+    expect(rulesPanel.textContent).toContain(
+      "2–40 characters: lower-case letters, digits or underscores",
+    );
     expect(container.querySelector("#service-type-st-1")).not.toBeNull();
     expect(container.querySelector("#service-type-st-2")).not.toBeNull();
     expect(
@@ -247,12 +337,68 @@ describe("Admin ServiceTypes page G11", () => {
     expect(container.textContent).not.toContain("No service types yet");
   });
 
-  it("renders compact summaries with metadata", async () => {
+  it("renders the fixed-column service types table with metadata and wrapping cells", async () => {
     await renderServiceTypes();
     expect(container.querySelectorAll(".service-type-summary").length).toBe(2);
-    expect(container.textContent).toContain("Calibration");
-    expect(container.textContent).toContain("Approval required");
-    expect(container.textContent).toContain("1 checklist item");
+    const table = container.querySelector('.service-type-table[aria-label="Service types"]');
+    expect(table).not.toBeNull();
+    expect(
+      Array.from(
+        table?.querySelectorAll(".service-type-table-head > .service-type-table-head-main > span") ?? [],
+      ).map((header) => header.textContent),
+    ).toEqual(["Code", "Label", "Status", "Approval", "Checklist"]);
+    expect(table?.querySelector(".service-type-table-head > span")?.textContent).toBe(
+      "Actions",
+    );
+    const first = container.querySelector("#service-type-st-1") as HTMLElement;
+    const cells = Array.from(first.querySelectorAll(".service-type-cell"));
+    expect(cells.map((cell) => cell.getAttribute("data-label"))).toEqual([
+      "Code",
+      "Label",
+      "Status",
+      "Approval",
+      "Checklist",
+    ]);
+    expect(cells[0].textContent).toBe("calibration");
+    expect(cells[1].textContent).toContain("Calibration");
+    expect(cells[1].textContent).toContain("0 tickets use this type");
+    expect(cells[2].textContent).toContain("Active");
+    expect(cells[3].textContent).toContain("Approval required");
+    expect(cells[4].textContent).toBe("1 item");
+    const row = first.closest(".service-type-row") as HTMLElement;
+    const actionButtons = Array.from(
+      row.querySelectorAll(".service-type-actions button"),
+    ).map((button) => button.textContent?.trim());
+    expect(actionButtons).toEqual(["Edit", "Deactivate"]);
+    const details = first as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    await act(async () => {
+      row.querySelector<HTMLButtonElement>('button[aria-label="Edit Calibration"]')?.click();
+    });
+    expect(details.open).toBe(true);
+    expect(
+      row.querySelector('.service-type-actions a[href="/audit?entity=service_type&entity_id=st-1"]')
+        ?.textContent,
+    ).toBe("History");
+    expect(row.querySelector('.service-type-actions a[href="/reports"]')?.textContent).toBe(
+      "View reports",
+    );
+    const second = container.querySelector("#service-type-st-2") as HTMLElement;
+    const secondCells = Array.from(second.querySelectorAll(".service-type-cell"));
+    expect(secondCells[3].textContent).toContain("No approval");
+    expect(secondCells[4].textContent).toBe("0 items");
+    const secondRow = second.closest(".service-type-row") as HTMLElement;
+    expect(
+      Array.from(secondRow.querySelectorAll(".service-type-actions button")).map(
+        (button) => button.textContent?.trim(),
+      ),
+    ).toEqual(["Edit", "Activate"]);
+    expect(
+      secondRow.querySelector('button[aria-label="Deactivate Installation"]'),
+    ).toBeNull();
+    expect(container.textContent).toContain(
+      "Fixed column grid — long labels wrap inside the label cell",
+    );
   });
 
   it("filters compact summaries by search, status and approval policy", async () => {

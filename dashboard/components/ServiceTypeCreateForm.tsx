@@ -42,6 +42,23 @@ export function ServiceTypeCreateForm() {
   const idempotencyKeyRef = useRef<string | null>(null);
   const savedRef = useRef<HTMLDivElement>(null);
 
+  function focusFirstError(errors: ServiceTypeFieldErrors) {
+    const first = (["code", "label", "checklist"] as ServiceTypeFieldKey[]).find(
+      (key) => errors[key],
+    );
+    if (!first) return;
+    window.requestAnimationFrame(() => {
+      const id =
+        first === "checklist" ? "new-service-type-checklist-row-0" : `new-${first}`;
+      document.getElementById(id)?.focus();
+    });
+  }
+
+  useEffect(() => {
+    if (!state.fieldErrors || Object.keys(state.fieldErrors).length === 0) return;
+    focusFirstError(state.fieldErrors);
+  }, [state]);
+
   useEffect(() => {
     if (!state.serviceType) return;
     setCode("");
@@ -77,6 +94,17 @@ export function ServiceTypeCreateForm() {
     });
   }
 
+  function handleCancel() {
+    setCode("");
+    setCodeTouched(false);
+    setLabel("");
+    setRequiresApproval(true);
+    setChecklist([""]);
+    setClientErrors({});
+    setCleared({});
+    idempotencyKeyRef.current = null;
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const validation = validateServiceTypeInput({
@@ -88,6 +116,7 @@ export function ServiceTypeCreateForm() {
     if (Object.keys(validation.fieldErrors).length > 0) {
       setCleared({});
       setClientErrors(validation.fieldErrors);
+      focusFirstError(validation.fieldErrors);
       return;
     }
     setCleared({});
@@ -124,8 +153,46 @@ export function ServiceTypeCreateForm() {
         </div>
       ) : null}
       <div className="field">
+        <label htmlFor="new-code">
+          Code <span className="req" aria-hidden="true">*</span>
+        </label>
+        <input
+          id="new-code"
+          name="code"
+          value={code}
+          maxLength={40}
+          required
+          disabled={pending}
+          placeholder="e.g. calibration"
+          aria-invalid={Boolean(fieldError("code") || codeProblem)}
+          aria-describedby={`new-code-help new-code-preview${
+            fieldError("code") || (codeProblem && code.trim())
+              ? " new-code-error"
+              : ""
+          }`}
+          onChange={(event) => {
+            setCode(event.target.value);
+            setCodeTouched(true);
+            markEdited("code");
+          }}
+        />
+        <span className="field-hint" id="new-code-help">
+          {SERVICE_CODE_HELP}
+        </span>
+        <span className="field-hint" id="new-code-preview">
+          Saved as{" "}
+          <code className="mono">{preview || "…"}</code>
+        </span>
+        {fieldError("code") ?? (codeProblem && code.trim() ? codeProblem : null) ? (
+          <p className="field-error" id="new-code-error" role="alert">
+            {fieldError("code") ??
+              (code.trim() ? codeProblem : null)}
+          </p>
+        ) : null}
+      </div>
+      <div className="field">
         <label htmlFor="new-label">
-          Label <span aria-hidden="true">*</span>
+          Label <span className="req" aria-hidden="true">*</span>
         </label>
         <input
           id="new-label"
@@ -135,7 +202,9 @@ export function ServiceTypeCreateForm() {
           required
           disabled={pending}
           aria-invalid={Boolean(fieldError("label"))}
-          aria-describedby="new-label-help"
+          aria-describedby={`new-label-help${
+            fieldError("label") ? " new-label-error" : ""
+          }`}
           onChange={(event) => {
             const nextLabel = event.target.value;
             setLabel(nextLabel);
@@ -150,42 +219,8 @@ export function ServiceTypeCreateForm() {
           {SERVICE_LABEL_HELP}
         </span>
         {fieldError("label") ? (
-          <p className="field-error" role="alert">
+          <p className="field-error" id="new-label-error" role="alert">
             {fieldError("label")}
-          </p>
-        ) : null}
-      </div>
-      <div className="field">
-        <label htmlFor="new-code">
-          Code <span aria-hidden="true">*</span>
-        </label>
-        <input
-          id="new-code"
-          name="code"
-          value={code}
-          maxLength={40}
-          required
-          disabled={pending}
-          placeholder="e.g. calibration"
-          aria-invalid={Boolean(fieldError("code") || codeProblem)}
-          aria-describedby="new-code-help new-code-preview"
-          onChange={(event) => {
-            setCode(event.target.value);
-            setCodeTouched(true);
-            markEdited("code");
-          }}
-        />
-        <span className="field-hint" id="new-code-help">
-          {SERVICE_CODE_HELP}
-        </span>
-        <span className="field-hint" id="new-code-preview">
-          Will be saved as{" "}
-          <code className="mono">{preview || "…"}</code>
-        </span>
-        {fieldError("code") ?? (codeProblem && code.trim() ? codeProblem : null) ? (
-          <p className="field-error" role="alert">
-            {fieldError("code") ??
-              (code.trim() ? codeProblem : null)}
           </p>
         ) : null}
       </div>
@@ -225,6 +260,14 @@ export function ServiceTypeCreateForm() {
       <div className="decision-actions">
         <button type="submit" className="btn btn-primary" disabled={pending}>
           {pending ? "Creating…" : "Create service type"}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={pending}
+          onClick={handleCancel}
+        >
+          Cancel
         </button>
       </div>
     </form>

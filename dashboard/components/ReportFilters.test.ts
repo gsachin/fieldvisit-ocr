@@ -227,6 +227,10 @@ describe("ReportFilters G13", () => {
       "/api/exports/visits?status=completed&format=csv",
       "/api/exports/visits?status=completed&format=json",
     ]);
+    expect(links.map((link) => link.textContent?.trim())).toEqual([
+      "Export CSV",
+      "Export JSON",
+    ]);
     expect(container.textContent).toContain("X-Export-Truncated");
 
     await render(baseProps({ exportHrefs: null }));

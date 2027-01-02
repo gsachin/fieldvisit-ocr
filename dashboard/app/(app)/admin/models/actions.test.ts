@@ -172,6 +172,22 @@ describe("G11 model admin actions", () => {
     expect(result.model?.active).toBe(false);
   });
 
+  it("rejects inactive+published on create before calling the API", async () => {
+    const result = await createModelAction(
+      INITIAL_MODEL_FORM_STATE,
+      form({
+        product_code: "PRESTIGE-XR-505",
+        name: "Prestige X-Ray 505",
+        active: "false",
+        website_published: "on",
+      }),
+    );
+    expect(result.fieldErrors.website_published).toBe(
+      "An inactive model cannot be published to the website. Unpublish it or keep it active.",
+    );
+    expect(mocks.apiPost).not.toHaveBeenCalled();
+  });
+
   it("rejects publishing an inactive model before calling the API", async () => {
     const result = await updateModelAction(
       INITIAL_MODEL_FORM_STATE,

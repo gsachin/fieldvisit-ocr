@@ -1,0 +1,40 @@
+
+=== 2027-01-01T20:12:11 ===
+$ npm --prefix dashboard run test -- 'app/(app)/admin/users/actions.test.ts' components/AdminUsersPage.test.ts components/AdminUserForms.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run app/(app)/admin/users/actions.test.ts components/AdminUsersPage.test.ts components/AdminUserForms.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ app/(app)/admin/users/actions.test.ts (2 tests) 7ms
+ ✓ components/AdminUserForms.test.ts (2 tests) 41ms
+ ✓ components/AdminUsersPage.test.ts (6 tests) 97ms
+
+ Test Files  3 passed (3)
+      Tests  10 passed (10)
+   Start at  20:12:10
+   Duration  1.24s (transform 187ms, setup 0ms, collect 351ms, tests 144ms, environment 1.16s, prepare 391ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- 'app/(app)/admin/users/actions.test.ts' components/AdminUsersPage.test.ts components/AdminUserForms.test.ts
+
+=== 2027-01-01T20:12:14 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:12:19 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

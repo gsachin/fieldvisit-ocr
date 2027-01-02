@@ -1,0 +1,108 @@
+
+=== 2027-01-01T23:29:05 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ app/(app)/notifications/actions.test.ts (5 tests) 14ms
+ ✓ lib/notifications.test.ts (9 tests) 12ms
+ ✓ components/NotificationsPage.test.ts (9 tests) 253ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  23:29:01
+   Duration  3.42s (transform 728ms, setup 0ms, collect 986ms, tests 278ms, environment 1.04s, prepare 1.90s)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+=== 2027-01-01T23:29:07 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:29:10 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:45:38 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=91 FLOW08_ROUTE=/notifications FLOW08_ROLE=system_admin FLOW08_SLUG=notifications-tabs FLOW08_EXPECTS="All||Unread (||Archived||Delivery monitor" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✘  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 91 live check notifications-tabs (2.0s)
+
+
+  1) [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 91 live check notifications-tabs 
+
+    Error: flow-08 row 91 /notifications 375px axe: [{"id":"scrollable-region-focusable","impact":"serious","help":"Scrollable region must have keyboard access","nodes":1}]
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 8
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "help": "Scrollable region must have keyboard access",
+    +     "id": "scrollable-region-focusable",
+    +     "impact": "serious",
+    +     "nodes": 1,
+    +   },
+    + ]
+
+      53 |       violations,
+      54 |       `flow-08 row ${row} ${route} ${width}px axe: ${JSON.stringify(violations)}`,
+    > 55 |     ).toEqual([]);
+         |       ^
+      56 |     await page.screenshot({
+      57 |       path: path.join(shotDir, `row-${row}-${slug}-${width}.png`),
+      58 |       fullPage: true,
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/flow08-live.spec.ts:55:7
+
+    Error Context: test-results/flow08-live-Flow-08-row-91-live-check-notifications-tabs-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 91 live check notifications-tabs ─
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=91 FLOW08_ROUTE=/notifications FLOW08_ROLE=system_admin FLOW08_SLUG=notifications-tabs FLOW08_EXPECTS="All||Unread (||Archived||Delivery monitor" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+=== 2027-01-01T23:46:35 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ app/(app)/notifications/actions.test.ts (5 tests) 11ms
+ ✓ lib/notifications.test.ts (9 tests) 23ms
+ ✓ components/NotificationsPage.test.ts (9 tests) 304ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  23:46:31
+   Duration  4.29s (transform 554ms, setup 0ms, collect 1.31s, tests 339ms, environment 1.22s, prepare 1.49s)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+=== 2027-01-01T23:48:37 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=91 FLOW08_ROUTE=/notifications FLOW08_ROLE=system_admin FLOW08_SLUG=notifications-tabs FLOW08_EXPECTS="All||Unread (||Archived||Delivery monitor" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 91 live check notifications-tabs (5.2s)
+
+  1 passed (6.6s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=91 FLOW08_ROUTE=/notifications FLOW08_ROLE=system_admin FLOW08_SLUG=notifications-tabs FLOW08_EXPECTS="All||Unread (||Archived||Delivery monitor" npx playwright test tests/e2e/flow08-live.spec.ts'

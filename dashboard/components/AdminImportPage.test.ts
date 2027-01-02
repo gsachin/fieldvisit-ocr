@@ -196,6 +196,102 @@ describe("AdminImportPage G07 P2", () => {
     expect(container.textContent).not.toContain("confirm-form:");
   });
 
+  it("shows the four-step import stepper and Download template action on the landing and batch views", async () => {
+    await renderPage({ dataset: "materials" });
+    const steps = Array.from(container.querySelectorAll(".stepper-pill")).map(
+      (step) => step.textContent?.replace(/\s+/g, " ").trim(),
+    );
+    expect(steps).toEqual([
+      "1. Upload CSV",
+      "2. Dry run",
+      "3. Confirm import",
+      "4. Result",
+    ]);
+    expect(
+      container.querySelector('.stepper-pill[aria-current="step"]')?.textContent,
+    ).toContain("1. Upload CSV");
+    expect(
+      Array.from(container.querySelectorAll("a")).some(
+        (link) => link.textContent?.trim() === "Download template" && link.hasAttribute("download"),
+      ),
+    ).toBe(true);
+
+    mocks.apiGet.mockResolvedValueOnce({
+      ...batchBase,
+      status: "validated",
+      row_count: 42,
+      create_count: 0,
+      error_count: 3,
+      errors: [
+        { line: 7, column: "unit", code: "IMPORT_ROW_INVALID", message: "Unit is missing", value: "MAT-XR-031" },
+        { line: 18, column: "code", code: "MATERIAL_ALREADY_EXISTS", message: "Code already exists", value: "MAT-XR-001" },
+        { line: 30, column: "quantity", code: "IMPORT_ROW_INVALID", message: "Opening quantity must be positive", value: "-2" },
+      ],
+    });
+    await renderPage({ dataset: "opening_stock", batch_id: batchBase.id });
+    const errorSteps = Array.from(container.querySelectorAll(".stepper-pill")).map(
+      (step) => step.textContent?.replace(/\s+/g, " ").trim(),
+    );
+    expect(errorSteps[1]).toBe("▲ 2. Dry run — 3 errors found");
+    expect(container.querySelector(".stepper-pill-error")).not.toBeNull();
+  });
+
+  it("shows summary KPI cards, blocked warning, error repair table and repaired upload actions", async () => {
+    mocks.apiGet.mockResolvedValueOnce({
+      ...batchBase,
+      status: "validated",
+      row_count: 42,
+      create_count: 0,
+      error_count: 3,
+      errors: [
+        { line: 7, column: "unit", code: "IMPORT_ROW_INVALID", message: "Unit is missing", value: "MAT-XR-031" },
+        { line: 18, column: "code", code: "MATERIAL_ALREADY_EXISTS", message: "Code already exists", value: "MAT-XR-001" },
+        { line: 30, column: "quantity", code: "IMPORT_ROW_INVALID", message: "Opening quantity must be positive", value: "-2" },
+      ],
+    });
+    await renderPage({ dataset: "opening_stock", batch_id: batchBase.id });
+    const kpis = Array.from(container.querySelectorAll(".import-kpi-row .kpi-card")).map(
+      (card) => card.textContent?.replace(/\s+/g, " ").trim(),
+    );
+    expect(kpis).toEqual([
+      "Total rows42Parsed from file",
+      "Valid rows39Ready to import",
+      "Errors3Must be fixed first",
+    ]);
+    expect(container.textContent).toContain("Dry run result — opening.csv");
+    expect(container.textContent).toContain(
+      "Import blocked until the 3 error rows are fixed.",
+    );
+    expect(container.textContent).toContain("Safe import rules:");
+    const headers = Array.from(
+      container.querySelectorAll(".import-errors-table .table-head > span"),
+    ).map((header) => header.textContent);
+    expect(headers).toEqual(["Row", "Code", "Problem", "How to fix"]);
+    const rows = Array.from(container.querySelectorAll(".import-error-row"));
+    expect(rows).toHaveLength(3);
+    expect(rows[0].textContent).toContain("7");
+    expect(rows[0].textContent).toContain("MAT-XR-031");
+    expect(rows[0].textContent).toContain("Unit is missing");
+    expect(rows[0].textContent).toContain("How to fix:");
+    expect(rows[0].textContent).toContain("IMPORT_ROW_INVALID");
+    const links = Array.from(container.querySelectorAll("a"));
+    expect(
+      links.some(
+        (link) =>
+          link.textContent?.trim() === "Download error rows (CSV)" &&
+          link.getAttribute("href") === `/api/imports/${batchBase.id}/errors`,
+      ),
+    ).toBe(true);
+    expect(
+      links.some(
+        (link) =>
+          link.textContent?.trim() === "Upload corrected file" &&
+          link.getAttribute("href") === "/admin/import?dataset=opening_stock",
+      ),
+    ).toBe(true);
+    expect(links.some((link) => link.textContent?.trim() === "Cancel" && link.getAttribute("href") === "/admin/import")).toBe(true);
+  });
+
   it("lists recent import batches with reopen actions and role-aware labels (MDA-071)", async () => {
     mocks.apiGet.mockResolvedValue({
       items: [

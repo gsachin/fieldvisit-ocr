@@ -18,10 +18,14 @@ import {
   importActionLabel,
   importBatchOpenLabel,
   importDatasetLabel,
+  importBatchCounts,
+  importBlockedBanner,
   importErrorHelp,
+  importErrorRowView,
   importModeLabel,
   importPrerequisiteNotice,
   importStatusLabel,
+  importStepperSteps,
   isImportDataset,
   openingStockLocationTotals,
 } from "@/lib/imports";
@@ -105,6 +109,16 @@ export default async function AdminImportPage({
             <Link className="inline-link" href="/inventory">
               Inventory
             </Link>
+            <a
+              className="inline-link"
+              href={
+                IMPORT_DATASETS.find((item) => item.value === dataset)
+                  ?.templateHref ?? "/api/imports/templates/materials"
+              }
+              download
+            >
+              Download template
+            </a>
           </>
         }
       />
@@ -122,6 +136,19 @@ export default async function AdminImportPage({
           </Link>
         </div>
       ) : null}
+
+      <ol className="stepper-pills" aria-label="Import steps">
+        {importStepperSteps(batch).map((step) => (
+          <li
+            key={step.number}
+            className={`stepper-pill stepper-pill-${step.state}`}
+            aria-current={step.state === "active" ? "step" : undefined}
+          >
+            {step.state === "done" ? "✓ " : step.state === "error" ? "▲ " : ""}
+            {step.number}. {step.label}
+          </li>
+        ))}
+      </ol>
 
       {batch ? (
         <BatchView batch={batch} />
@@ -333,6 +360,9 @@ function BatchView({ batch }: { batch: ImportBatch }) {
     update: batch.update_count,
     skip: batch.skip_count,
   };
+  const counts = importBatchCounts(batch);
+  const blockedBanner =
+    batch.status === "validated" ? importBlockedBanner(batch.error_count) : null;
   return (
     <>
       {batch.status === "completed" ? (
@@ -359,7 +389,7 @@ function BatchView({ batch }: { batch: ImportBatch }) {
         </div>
       ) : null}
       <Panel
-        title={`Import batch — ${importDatasetLabel(batch.dataset)}`}
+        title={`Dry run result — ${batch.filename}`}
         aside={
           <div className="header-pills">
             <StatusPill
@@ -370,6 +400,40 @@ function BatchView({ batch }: { batch: ImportBatch }) {
           </div>
         }
       >
+        <div className="kpi-row import-kpi-row" aria-label="Import summary">
+          <div className="kpi-card">
+            <span className="kpi-label">Total rows</span>
+            <span className="kpi-val">{counts.total}</span>
+            <span className="kpi-sub">Parsed from file</span>
+          </div>
+          <div className="kpi-card">
+            <span className="kpi-label">Valid rows</span>
+            <span className="kpi-val kpi-val-ok">{counts.valid}</span>
+            <span className="kpi-sub">Ready to import</span>
+          </div>
+          <div className="kpi-card">
+            <span className="kpi-label">Errors</span>
+            <span className="kpi-val kpi-val-error">{counts.errors}</span>
+            <span className="kpi-sub">Must be fixed first</span>
+          </div>
+        </div>
+        {blockedBanner ? (
+          <div className="banner banner-warn" role="status">
+            <strong>{blockedBanner}</strong>
+          </div>
+        ) : null}
+        <p className="panel-note import-safe-rules">
+          <strong>Safe import rules:</strong> dry run validates every row before
+          anything is created. Confirm import stays disabled while errors
+          exist. All rows apply in one transaction on success; the result lists
+          created records and any row failures — nothing is silently skipped.
+        </p>
+        <p className="field-hint">
+          {importDatasetLabel(batch.dataset)} · {batch.filename} ·{" "}
+          {counts.total} row{counts.total === 1 ? "" : "s"} · uploaded by{" "}
+          {batch.created_by_name ?? "—"} ·{" "}
+          {formatDateTime(batch.created_at)}
+        </p>
         <dl className="kv two-col">
           <div>
             <dt>Dataset</dt>
@@ -421,6 +485,23 @@ function BatchView({ batch }: { batch: ImportBatch }) {
           </div>
         </dl>
         <div className="form-actions">
+          {batch.error_count > 0 ? (
+            <a
+              className="btn"
+              href={`/api/imports/${batch.id}/errors`}
+              download
+            >
+              Download error rows (CSV)
+            </a>
+          ) : null}
+          {batch.status === "validated" ? (
+            <Link
+              className="btn btn-primary"
+              href={`/admin/import?dataset=${batch.dataset}`}
+            >
+              Upload corrected file
+            </Link>
+          ) : null}
           <a
             className="btn"
             href={`/api/imports/${batch.id}/errors`}
@@ -442,6 +523,9 @@ function BatchView({ batch }: { batch: ImportBatch }) {
             href={`/admin/import?dataset=${batch.dataset}`}
           >
             Upload another file
+          </Link>
+          <Link className="btn" href="/admin/import">
+            Cancel
           </Link>
           <Link className="btn" href="/admin/import#recent-imports">
             All import batches
@@ -476,29 +560,38 @@ function BatchView({ batch }: { batch: ImportBatch }) {
           </ul>
           <div className="table import-errors-table">
             <div className="table-head" aria-hidden="true">
-              <span>Line</span>
-              <span>Column</span>
+              <span>Row</span>
               <span>Code</span>
-              <span>Message</span>
-              <span>Value</span>
+              <span>Problem</span>
+              <span>How to fix</span>
             </div>
-            {batch.errors.map((error, index) => (
-              <div
-                className="table-row"
-                key={`${error.line}-${error.column}-${error.code}-${index}`}
-              >
-                <span className="mono">{error.line}</span>
-                <span className="mono">{error.column}</span>
-                <span className="mono">{error.code}</span>
-                <span>
-                  {error.message}
-                  <span className="queue-sub">
-                    How to fix: {importErrorHelp(error.code)}
+            {batch.errors.map((error, index) => {
+              const view = importErrorRowView(error, batch.preview);
+              return (
+                <div
+                  className="table-row import-error-row"
+                  key={`${error.line}-${error.column}-${error.code}-${index}`}
+                >
+                  <span className="mono">{view.row}</span>
+                  <span className="mono">{view.code}</span>
+                  <span>
+                    {view.problem}
+                    <span className="queue-sub mono">{error.code}</span>
                   </span>
-                </span>
-                <span className="mono">{error.value ?? "—"}</span>
-              </div>
-            ))}
+                  <span>
+                    {view.howToFix}
+                    <span className="queue-sub">
+                      <Link
+                        className="inline-link"
+                        href={`/admin/import?dataset=${batch.dataset}`}
+                      >
+                        Upload corrected file
+                      </Link>
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </Panel>
       ) : null}

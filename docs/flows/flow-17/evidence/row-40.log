@@ -1,0 +1,76 @@
+
+=== 2027-01-01T20:35:03 ===
+$ npm --prefix dashboard run test -- lib/teams-admin.test.ts components/AdminTeamsPage.test.ts components/AdminTeamForms.test.ts 'app/(app)/admin/teams/actions.test.ts'
+
+> anita-operations-console@0.1.0 test
+> vitest run lib/teams-admin.test.ts components/AdminTeamsPage.test.ts components/AdminTeamForms.test.ts app/(app)/admin/teams/actions.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/teams-admin.test.ts (7 tests) 25ms
+ ✓ app/(app)/admin/teams/actions.test.ts (6 tests) 10ms
+ ✓ components/AdminTeamForms.test.ts (7 tests) 144ms
+ ✓ components/AdminTeamsPage.test.ts (7 tests) 145ms
+
+ Test Files  4 passed (4)
+      Tests  27 passed (27)
+   Start at  20:35:02
+   Duration  1.59s (transform 364ms, setup 0ms, collect 733ms, tests 324ms, environment 1.56s, prepare 438ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- lib/teams-admin.test.ts components/AdminTeamsPage.test.ts components/AdminTeamForms.test.ts 'app/(app)/admin/teams/actions.test.ts'
+
+=== 2027-01-01T20:35:07 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+components/AdminTeamsPage.test.ts(234,9): error TS2322: Type '{ id: string; name: string; manager_user_id: string; manager_name: null; member_count: number; }' is not assignable to type '{ id: string; name: string; manager_user_id: string; manager_name: string; member_count: number; } | { id: string; name: string; manager_user_id: null; manager_name: null; member_count: number; }'.
+  Types of property 'manager_name' are incompatible.
+    Type 'null' is not assignable to type 'string'.
+
+@@EXIT 2 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:35:19 ===
+$ npm --prefix dashboard run test -- lib/teams-admin.test.ts components/AdminTeamsPage.test.ts components/AdminTeamForms.test.ts 'app/(app)/admin/teams/actions.test.ts'
+
+> anita-operations-console@0.1.0 test
+> vitest run lib/teams-admin.test.ts components/AdminTeamsPage.test.ts components/AdminTeamForms.test.ts app/(app)/admin/teams/actions.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/teams-admin.test.ts (7 tests) 28ms
+ ✓ app/(app)/admin/teams/actions.test.ts (6 tests) 15ms
+ ✓ components/AdminTeamForms.test.ts (7 tests) 129ms
+ ✓ components/AdminTeamsPage.test.ts (7 tests) 137ms
+
+ Test Files  4 passed (4)
+      Tests  27 passed (27)
+   Start at  20:35:18
+   Duration  1.40s (transform 292ms, setup 0ms, collect 591ms, tests 309ms, environment 1.12s, prepare 574ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- lib/teams-admin.test.ts components/AdminTeamsPage.test.ts components/AdminTeamForms.test.ts 'app/(app)/admin/teams/actions.test.ts'
+
+=== 2027-01-01T20:35:22 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:35:29 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

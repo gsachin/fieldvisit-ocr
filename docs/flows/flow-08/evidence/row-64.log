@@ -1,0 +1,46 @@
+
+=== 2027-01-01T22:58:54 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ServiceCatalogueAdminForms.test.ts lib/service-catalogue-admin.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 7ms
+ ✓ components/ServiceCatalogueAdminForms.test.ts (8 tests) 281ms
+
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+   Start at  22:58:53
+   Duration  1.81s (transform 285ms, setup 0ms, collect 331ms, tests 287ms, environment 654ms, prepare 374ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ServiceCatalogueAdminForms.test.ts lib/service-catalogue-admin.test.ts'
+
+=== 2027-01-01T22:58:55 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T22:58:58 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:35:32 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=64 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-form FLOW08_EXPECTS="New service||Service name||GST rate (%)||Create service||Cancel" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 64 live check services-form (5.3s)
+
+  1 passed (7.0s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=64 FLOW08_ROUTE=/admin/services FLOW08_ROLE=master_data_admin FLOW08_SLUG=services-form FLOW08_EXPECTS="New service||Service name||GST rate (%)||Create service||Cancel" npx playwright test tests/e2e/flow08-live.spec.ts'

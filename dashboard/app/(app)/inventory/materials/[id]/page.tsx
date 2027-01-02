@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AuditHistory } from "@/components/AuditHistory";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { ConfirmActionForm } from "@/components/ConfirmActionForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -180,11 +181,11 @@ export default async function MaterialDetailPage({
 
   return (
     <>
-      <div className="crumb">
-        <Link href="/inventory/materials">Materials</Link>
-        <span aria-hidden="true">/</span>
-        <span>{material.code}</span>
-      </div>
+      <Breadcrumbs
+        route="/inventory/materials/[id]"
+        roles={session.roles}
+        currentLabel={material.code}
+      />
 
       {!material.active ? (
         <div className="banner banner-warn" role="status">

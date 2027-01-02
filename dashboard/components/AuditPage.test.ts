@@ -189,6 +189,113 @@ describe("MDA-306 audit viewer functional gaps", () => {
     expect(container.textContent).toContain("Reason matches");
   });
 
+  it("shows filter controls/options, role-masking banner, table headers and right-aligned action codes", async () => {
+    const element = (await AuditPage({
+      searchParams: Promise.resolve({ entity: "material", date_from: "2026-12-01" }),
+    })) as ReactElement;
+    await act(async () => root.render(element));
+    const form = container.querySelector("form.ledger-filters") as HTMLFormElement;
+    expect(form).not.toBeNull();
+    expect(form.querySelector("#audit-entity")).not.toBeNull();
+    expect(form.querySelector("#audit-entity-id")).not.toBeNull();
+    expect(form.querySelector("#audit-action")).not.toBeNull();
+    expect(form.querySelector("#audit-actor")).not.toBeNull();
+    expect(form.querySelector("#audit-reason")).not.toBeNull();
+    expect(form.querySelector("#audit-date-from")).not.toBeNull();
+    expect(form.querySelector("#audit-date-to")).not.toBeNull();
+    const labels = Array.from(form.querySelectorAll("label")).map((label) =>
+      label.textContent,
+    );
+    expect(labels).toEqual([
+      "Entity",
+      "Entity ID",
+      "Action",
+      "Actor",
+      "Reason",
+      "From date (UTC)",
+      "To date (UTC)",
+      "Rows per page",
+    ]);
+    expect(
+      Array.from(form.querySelectorAll('select[name="entity"] option')).some(
+        (option) => option.getAttribute("value") === "quotation",
+      ),
+    ).toBe(true);
+    expect(form.textContent).toContain("Apply audit filters");
+    expect(form.textContent).toContain("Reset filters");
+    const banner = container.querySelector(".banner-info") as HTMLElement;
+    expect(banner).not.toBeNull();
+    expect(banner.textContent).toContain("Role-masked:");
+    expect(banner.textContent).toContain(
+      "the trail and CSV export apply the same role masking as the console",
+    );
+    expect(banner.textContent).toContain("Event times display in IST");
+    expect(banner.textContent).toContain("filters use UTC dates");
+    const headers = Array.from(container.querySelectorAll(".audit-table thead th")).map(
+      (header) => header.textContent,
+    );
+    expect(headers).toEqual([
+      "When (IST)",
+      "Actor",
+      "Action",
+      "Entity",
+      "Reason / note",
+      "Request ID",
+      "Details",
+    ]);
+    expect(container.querySelector(".audit-action-label")?.textContent).toBe(
+      "material.updated",
+    );
+    expect(container.querySelector(".audit-table")?.textContent).toContain(
+      "Reason: Damaged packaging on arrival",
+    );
+    expect(
+      container.querySelector(".audit-summary-cell")?.textContent,
+    ).toContain("Material updated: name");
+  });
+
+  it("shows read-only entity view with masked before/after details and copy controls", async () => {
+    const element = (await AuditPage({
+      searchParams: Promise.resolve({}),
+    })) as ReactElement;
+    await act(async () => root.render(element));
+    const rows = container.querySelectorAll(".audit-table-row");
+    expect(rows).toHaveLength(3);
+    const detailRows = container.querySelectorAll<HTMLTableRowElement>(".audit-detail-row");
+    expect(detailRows).toHaveLength(3);
+    expect(detailRows[0].hidden).toBe(true);
+    const detailsButton = rows[0].querySelector<HTMLButtonElement>(".audit-expand");
+    expect(detailsButton?.textContent).toBe("Details");
+    expect(detailsButton?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => {
+      detailsButton?.click();
+    });
+    expect(detailsButton?.textContent).toBe("Hide");
+    expect(detailsButton?.getAttribute("aria-expanded")).toBe("true");
+    expect(detailRows[0].hidden).toBe(false);
+    const detailText = detailRows[0].textContent ?? "";
+    expect(detailText).toContain("Before (masked)");
+    expect(detailText).toContain("After (masked)");
+    expect(detailText).toContain('"name": "Old filter"');
+    expect(detailText).toContain("Raw action code:");
+    expect(detailText).toContain("material.updated");
+    expect(
+      Array.from(detailRows[0].querySelectorAll("button")).some((button) =>
+        /Copy/.test(button.textContent ?? ""),
+      ),
+    ).toBe(true);
+    // No edit/delete controls in the audit entity view.
+    const controls = Array.from(container.querySelectorAll("button")).map((button) =>
+      (button.textContent ?? "").toLowerCase(),
+    );
+    expect(controls.some((label) => /delete|edit/.test(label))).toBe(false);
+    const entityCell = rows[1].querySelector("td:nth-child(4)") as HTMLElement;
+    expect(entityCell.textContent).toContain("Inventory Balance");
+    expect(entityCell.querySelector("a")).toBeNull();
+    const quotationCell = rows[2].querySelector("td:nth-child(4)") as HTMLElement;
+    expect(quotationCell.querySelector('a[href="/commercial/quotations/33333333-3333-4333-8333-333333333333"]')).not.toBeNull();
+  });
+
   it("shows the dedicated reason in AuditHistory rows", async () => {
     await act(async () => {
       root.render(createElement(AuditHistory, { events: [events[0]] }));

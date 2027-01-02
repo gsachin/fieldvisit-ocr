@@ -1,0 +1,103 @@
+
+=== 2027-01-01T20:56:49 ===
+$ npm --prefix dashboard run test -- lib/service-catalogue-admin.test.ts components/ServiceCatalogueAdminForms.test.ts components/ServicesAdminPage.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run lib/service-catalogue-admin.test.ts components/ServiceCatalogueAdminForms.test.ts components/ServicesAdminPage.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 5ms
+ ✓ components/ServicesAdminPage.test.ts (1 test) 43ms
+ ❯ components/ServiceCatalogueAdminForms.test.ts (6 tests | 2 failed) 102ms
+   × ServiceCatalogueCreateForm Flow 17 > renders fields/hints/required markers, no Status field and Cancel 32ms
+     → expected  to have a length of 4 but got +0
+   × ServiceCatalogueEditForm Flow 17 > shows GST validation summary inline, preserves values and guards deactivation 11ms
+     → expected 'Changes not saved — 1 field needs att…' to contain 'GST rate must be between 0% and 100%.'
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 10 passed (12)
+   Start at  20:56:48
+   Duration  1.06s (transform 200ms, setup 0ms, collect 334ms, tests 150ms, environment 967ms, prepare 279ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/ServiceCatalogueAdminForms.test.ts > ServiceCatalogueCreateForm Flow 17 > renders fields/hints/required markers, no Status field and Cancel
+AssertionError: expected  to have a length of 4 but got +0
+
+- Expected
++ Received
+
+- 4
++ 0
+
+ ❯ components/ServiceCatalogueAdminForms.test.ts:142:48
+    140|     expect(input("new-service-charge").required).toBe(true);
+    141|     expect(input("new-service-gst").required).toBe(true);
+    142|     expect(container.querySelectorAll(".req")).toHaveLength(4);
+       |                                                ^
+    143|     expect(container.querySelector('select[name="active"]')).toBeNull(…
+    144|     expect(container.textContent).not.toContain("Status");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  components/ServiceCatalogueAdminForms.test.ts > ServiceCatalogueEditForm Flow 17 > shows GST validation summary inline, preserves values and guards deactivation
+AssertionError: expected 'Changes not saved — 1 field needs att…' to contain 'GST rate must be between 0% and 100%.'
+
+Expected: "GST rate must be between 0% and 100%."
+Received: "Changes not saved — 1 field needs attention. Fix the highlighted field below and save again. Your other edits are kept."
+
+ ❯ components/ServiceCatalogueAdminForms.test.ts:259:33
+    257|       "Changes not saved — 1 field needs attention.",
+    258|     );
+    259|     expect(summary.textContent).toContain(
+       |                                 ^
+    260|       "GST rate must be between 0% and 100%.",
+    261|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+@@EXIT 1 npm --prefix dashboard run test -- lib/service-catalogue-admin.test.ts components/ServiceCatalogueAdminForms.test.ts components/ServicesAdminPage.test.ts
+
+=== 2027-01-01T20:57:11 ===
+$ npm --prefix dashboard run test -- lib/service-catalogue-admin.test.ts components/ServiceCatalogueAdminForms.test.ts components/ServicesAdminPage.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run lib/service-catalogue-admin.test.ts components/ServiceCatalogueAdminForms.test.ts components/ServicesAdminPage.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 6ms
+ ✓ components/ServicesAdminPage.test.ts (1 test) 123ms
+ ✓ components/ServiceCatalogueAdminForms.test.ts (6 tests) 262ms
+
+ Test Files  3 passed (3)
+      Tests  12 passed (12)
+   Start at  20:57:10
+   Duration  1.24s (transform 233ms, setup 0ms, collect 441ms, tests 390ms, environment 929ms, prepare 271ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- lib/service-catalogue-admin.test.ts components/ServiceCatalogueAdminForms.test.ts components/ServicesAdminPage.test.ts
+
+=== 2027-01-01T20:57:14 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:57:19 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

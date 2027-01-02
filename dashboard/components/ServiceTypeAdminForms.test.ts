@@ -160,6 +160,18 @@ function confirmDialog(): HTMLDialogElement {
 }
 
 describe("ServiceTypeCreateForm G11", () => {
+  it("marks required fields and focuses the first invalid field on submit", async () => {
+    await render(createElement(ServiceTypeCreateForm));
+    expect(container.querySelectorAll(".req")).toHaveLength(2);
+    await submitForm("new-service-type-form");
+    await act(async () => {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    });
+    expect(document.activeElement).toBe(input("new-code"));
+    expect(container.textContent).toContain("Enter a service type code.");
+    expect(container.textContent).toContain("Enter a service type label.");
+  });
+
   it("matches backend helper copy, suggests code from label and previews normalisation", async () => {
     await render(createElement(ServiceTypeCreateForm));
     expect(container.textContent).toContain(
@@ -175,7 +187,8 @@ describe("ServiceTypeCreateForm G11", () => {
 
     await setValue(input("new-label"), "Calibration & Check");
     expect(input("new-code").value).toBe("calibration_check");
-    expect(container.textContent).toContain("Will be saved as");
+    expect(container.textContent).toContain("Saved as");
+    expect(container.textContent).not.toContain("Will be saved as");
     expect(container.querySelector("#new-code-preview code")?.textContent).toBe(
       "calibration_check",
     );
@@ -284,11 +297,37 @@ describe("ServiceTypeCreateForm G11", () => {
       });
     });
     expect(container.textContent).toContain("Preventive Maintenance created.");
+    const savedBanner = container.querySelector(".banner-ok") as HTMLElement;
+    expect(savedBanner.getAttribute("role")).toBe("status");
+    expect(savedBanner.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(savedBanner);
     expect(input("new-label").value).toBe("");
     expect(input("new-code").value).toBe("");
     expect(
       container.querySelectorAll(".checklist-row").length,
     ).toBe(1);
+  });
+
+  it("resets label, code, checklist, approval and client errors on Cancel", async () => {
+    await render(createElement(ServiceTypeCreateForm));
+    await submitForm("new-service-type-form");
+    expect(container.textContent).toContain("Enter a service type label.");
+    await setValue(input("new-label"), "Calibration");
+    const editor = container.querySelector("fieldset.checklist-editor") as HTMLElement;
+    await click(buttonByText("Add item", editor));
+    await setValue(input("new-service-type-checklist-row-0"), "Check power");
+    const approval = container.querySelector(
+      'input[name="requires_approval"]',
+    ) as HTMLInputElement;
+    await click(approval);
+    expect(approval.checked).toBe(false);
+    await click(buttonByText("Cancel"));
+    expect(input("new-label").value).toBe("");
+    expect(input("new-code").value).toBe("");
+    expect(editor.querySelectorAll(".checklist-row").length).toBe(1);
+    expect((container.querySelector('input[name="requires_approval"]') as HTMLInputElement).checked).toBe(true);
+    expect(container.querySelector(".field-error")).toBeNull();
+    expect(container.textContent).not.toContain("Enter a service type label.");
   });
 
   it("preserves typed values and shows duplicate-code error inline", async () => {
@@ -353,10 +392,54 @@ describe("ServiceTypeEditForm G11", () => {
     expect(data.get("label")).toBe("Calibration updated");
     expect(data.getAll("checklist")).toEqual(["Zero the scale"]);
     expect(formA.textContent).toContain("Calibration updated.");
+    const savedBanner = formA.querySelector(".banner-ok") as HTMLElement;
+    expect(savedBanner.getAttribute("role")).toBe("status");
+    expect(savedBanner.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(savedBanner);
+    expect(formA.textContent).not.toContain("Unsaved changes");
     // The other panel keeps its unsaved typed value and dirty marker.
     expect(input("service-type-st-b-label").value).toBe("Installation revised");
     expect(formB.textContent).toContain("Unsaved changes");
     addSpy.mockRestore();
+  });
+
+  it("reloads inactive baseline with saved updated banner after Deactivate confirmation", async () => {
+    const pending = deferred<ServiceTypeFormState>();
+    actionMocks.updateServiceTypeAction.mockImplementationOnce(
+      () => pending.promise,
+    );
+    await render(createElement(ServiceTypeEditForm, { serviceType: serviceTypeA }));
+    const editor = container.querySelector("fieldset.checklist-editor") as HTMLElement;
+    expect(editor.textContent).toContain("Engineers tick these items before completing a visit.");
+    await setSelect("service-type-st-a-active", "false");
+    await submitForm("service-type-st-a");
+    const dialog = confirmDialog();
+    expect(dialog.hasAttribute("open")).toBe(true);
+    await click(buttonByText("Deactivate service type"));
+    expect(actionMocks.updateServiceTypeAction).toHaveBeenCalledTimes(1);
+    const [, data] = actionMocks.updateServiceTypeAction.mock.calls[0] as [
+      unknown,
+      FormData,
+    ];
+    expect(data.get("active")).toBe("false");
+    await act(async () => {
+      pending.resolve({
+        error: null,
+        fieldErrors: {},
+        savedMessage: "Calibration updated.",
+        serviceType: { ...serviceTypeA, active: false },
+      });
+    });
+    const savedBanner = container.querySelector(".banner-ok") as HTMLElement;
+    expect(savedBanner.textContent).toBe("Calibration updated.");
+    expect(savedBanner.getAttribute("role")).toBe("status");
+    expect(savedBanner.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(savedBanner);
+    expect(selectEl("service-type-st-a-active").value).toBe("false");
+    expect(container.textContent).not.toContain("Unsaved changes");
+    expect(container.textContent).toContain(
+      "Inactive hides this service type from the field app's visit-purpose picker",
+    );
   });
 
   it("guards active -> inactive with a confirmation; Cancel keeps it active", async () => {
@@ -407,6 +490,59 @@ describe("ServiceTypeEditForm G11", () => {
     expect(input("service-type-st-a-checklist-row-0").value).toBe(
       "Zero the scale",
     );
+  });
+
+  it("shows validation summary for client and server field errors and resets on Cancel", async () => {
+    await render(createElement(ServiceTypeEditForm, { serviceType: serviceTypeA }));
+    expect(container.textContent).toContain("Code (cannot be changed)");
+    expect(container.textContent).toContain("calibration");
+    await setValue(input("service-type-st-a-label"), "");
+    await submitForm("service-type-st-a");
+    const summary = container.querySelector(".validation-summary") as HTMLElement;
+    expect(summary.getAttribute("role")).toBe("alert");
+    expect(summary.textContent).toContain(
+      "Changes not saved — 1 field needs attention.",
+    );
+    expect(summary.textContent).toContain(
+      "Fix the highlighted field below and save again. Your other edits are kept.",
+    );
+    const label = input("service-type-st-a-label");
+    expect(label.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      container.querySelector("#service-type-st-a-label-error")?.textContent,
+    ).toBe("Enter a service type label.");
+    expect(actionMocks.updateServiceTypeAction).not.toHaveBeenCalled();
+
+    await setValue(label, "Calibration revised");
+    await click(buttonByText("Add item"));
+    await setValue(input("service-type-st-a-checklist-row-1"), "Record reading");
+    await setSelect("service-type-st-a-active", "false");
+    await click(buttonByText("Cancel"));
+    expect(input("service-type-st-a-label").value).toBe("Calibration");
+    expect(selectEl("service-type-st-a-active").value).toBe("true");
+    expect(
+      container.querySelectorAll(".checklist-row").length,
+    ).toBe(1);
+    expect(input("service-type-st-a-checklist-row-0").value).toBe(
+      "Zero the scale",
+    );
+    expect(container.querySelector(".validation-summary")).toBeNull();
+    expect(container.textContent).not.toContain("Unsaved changes");
+
+    actionMocks.updateServiceTypeAction.mockResolvedValueOnce({
+      error: null,
+      fieldErrors: { label: "Label must be 2-120 characters." },
+      savedMessage: null,
+      serviceType: null,
+    } satisfies ServiceTypeFormState);
+    await setValue(input("service-type-st-a-label"), "Valid label");
+    await submitForm("service-type-st-a");
+    expect(actionMocks.updateServiceTypeAction).toHaveBeenCalledTimes(1);
+    expect(container.querySelector(".validation-summary")?.textContent).toContain(
+      "Changes not saved — 1 field needs attention.",
+    );
+    expect(container.textContent).toContain("Label must be 2-120 characters.");
+    expect(input("service-type-st-a-label").value).toBe("Valid label");
   });
 
   it("edits checklist rows inline and sends the structured list", async () => {

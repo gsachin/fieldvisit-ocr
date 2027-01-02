@@ -152,6 +152,27 @@ export function validateServiceCatalogueInput(input: {
   };
 }
 
+export interface ServiceCatalogueValidationSummary {
+  count: number;
+  title: string;
+  detail: string;
+  message: string;
+}
+
+export function serviceCatalogueValidationSummary(
+  errors: Partial<Record<string, string | undefined>>,
+): ServiceCatalogueValidationSummary | null {
+  const count = Object.entries(errors).filter(
+    ([key, value]) => key !== "form" && Boolean(value),
+  ).length;
+  if (count === 0) return null;
+  const fieldWord = count === 1 ? "field" : "fields";
+  const needsWord = count === 1 ? "needs" : "need";
+  const title = `Changes not saved — ${count} ${fieldWord} ${needsWord} attention.`;
+  const detail = `Fix the highlighted ${fieldWord} below and save again. Your other edits are kept.`;
+  return { count, title, detail, message: `${title} ${detail}` };
+}
+
 export function serviceCatalogueFormErrorState(input: {
   code?: string | null;
   message?: string | null;

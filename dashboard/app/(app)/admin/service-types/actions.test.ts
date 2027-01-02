@@ -190,6 +190,43 @@ describe("G11 service-type admin actions", () => {
     expect(result.savedMessage).toBe("Temporary visit updated.");
   });
 
+  it("maps duplicate code exactly and role-denied errors to plain copy", async () => {
+    mocks.apiPost.mockRejectedValueOnce(
+      new mocks.MockApiError(
+        "A service type with this code already exists.",
+        "SERVICE_TYPE_ALREADY_EXISTS",
+      ),
+    );
+    const duplicate = await createServiceTypeAction(
+      INITIAL_SERVICE_TYPE_FORM_STATE,
+      form([
+        ["code", "install"],
+        ["label", "Installation"],
+        ["idempotencyKey", "idem-dup-exact"],
+      ]),
+    );
+    expect(duplicate.fieldErrors.code).toBe(
+      "Code already exists — choose another.",
+    );
+    expect(duplicate.error).toBeNull();
+
+    mocks.apiPatch.mockRejectedValueOnce(
+      new mocks.MockApiError("Forbidden", "FORBIDDEN"),
+    );
+    const forbidden = await updateServiceTypeAction(
+      INITIAL_SERVICE_TYPE_FORM_STATE,
+      form([
+        ["serviceTypeId", "st-1"],
+        ["label", "Calibration"],
+        ["active", "true"],
+        ["checklist", "Zero the scale"],
+      ]),
+    );
+    expect(forbidden.error).toBe("Your role cannot manage service types.");
+    expect(forbidden.error).not.toContain("403");
+    expect(forbidden.error).not.toContain("FORBIDDEN");
+  });
+
   it("maps a backend checklist error inline", async () => {
     mocks.apiPatch.mockRejectedValueOnce(
       new mocks.MockApiError("Validation failed", "VALIDATION_FAILED", [

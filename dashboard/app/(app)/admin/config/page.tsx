@@ -4,6 +4,13 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import { SYSTEM_ADMIN_ROLES, requireRole } from "@/infrastructure/auth";
+import {
+  CONFIG_READ_ONLY_FOOTER,
+  CONFIG_READ_ONLY_NOTICE,
+  CONFIG_TAX_PROFILE_EXCEPTION,
+  applicationConfigRows,
+  featureSafetyConfigRows,
+} from "@/lib/admin-config";
 import type {
   AdminConfig,
   AvailabilityList,
@@ -60,11 +67,30 @@ export default async function ConfigPage() {
     projectionMeta = { projection_status: "unknown", projection_checked_at: null };
   }
 
+  const sessionCookie =
+    (process.env.SESSION_COOKIE ?? "").trim() || "anita_session";
+  const apiBaseConfigured = Boolean((process.env.API_BASE_URL ?? "").trim());
+  const applicationRows = config
+    ? applicationConfigRows({
+        source: config.source,
+        runtimeEditable: config.runtime_editable,
+        sessionCookie,
+        apiBaseConfigured,
+      })
+    : [];
+  const featureRows = featureSafetyConfigRows();
+
   return (
     <>
       <PageHeader
         title="Configuration"
-        subtitle="Environment-backed settings that require a deployment to change."
+        subtitle="Read-only view of environment configuration. Values are managed centrally by deployment and cannot be edited here."
+        meta={
+          <span className="pill pill-neutral">
+            <span className="pill-icon" aria-hidden="true">🔒</span>
+            Read-only
+          </span>
+        }
       />
 
       {error ? (
@@ -73,17 +99,61 @@ export default async function ConfigPage() {
         </div>
       ) : null}
 
-      <div className="banner" role="status">
-        Mandatory fields and notification templates are read-only and come from
-        the deployment environment and the reviewed template registry. The
-        company tax profile below is editable by system administrators.
+      <div className="banner banner-info" role="note">
+        <strong>Read-only by design (T14 Option B).</strong> Configuration is
+        environment-authoritative; changing values requires a deployment change,
+        not a console edit. Secrets and credentials are never displayed.{" "}
+        {CONFIG_TAX_PROFILE_EXCEPTION}
       </div>
+      <p className="field-hint admin-config-notice-full">
+        {CONFIG_READ_ONLY_NOTICE}
+      </p>
+
+      <div className="split-2 admin-config-readonly">
+        <Panel
+          id="config-application"
+          title="Application"
+          aside={<span className="panel-aside">Environment</span>}
+        >
+          {config ? (
+            <dl className="kv one-col kv-small">
+              {applicationRows.map((row) => (
+                <div key={row.label}>
+                  <dt>{row.label}</dt>
+                  <dd>{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="muted">
+              Application settings are unavailable because the configuration
+              could not load.
+            </p>
+          )}
+        </Panel>
+        <Panel
+          id="config-feature-safety"
+          title="Feature and safety settings"
+          aside={<span className="panel-aside">Read-only</span>}
+        >
+          <dl className="kv one-col kv-small">
+            {featureRows.map((row) => (
+              <div key={row.label}>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
+      </div>
+
+      <p className="field-hint admin-config-footer">{CONFIG_READ_ONLY_FOOTER}</p>
 
       <Panel title="Company tax profile">
         <p className="field-hint">
           Used to determine the seller GST state and seller identity on
           quotations. When no profile is saved, the deployment environment is
-          used.
+          used. This is the one runtime-editable configuration on this page.
         </p>
         {taxProfileError ? (
           <div className="banner banner-error" role="alert">

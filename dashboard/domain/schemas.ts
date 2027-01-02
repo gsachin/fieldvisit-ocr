@@ -18,10 +18,16 @@ export const listQuerySchema = z.object({
 export type ListQuery = z.infer<typeof listQuerySchema>;
 
 export const loginSchema = z.object({
+  // Flow 03 / D4-A5: align the length window with backend LoginRequest
+  // (7-24 chars). Backend normalize_phone accepts +E.164 (7-15 digits) and
+  // Indian national forms; a UK national number without +44 is not guessed,
+  // so the UI asks for a country code. Backend validation stays authoritative.
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[0-9][0-9\s-]{6,19}$/, "Enter a valid phone number."),
+    .regex(/^\+?[0-9][0-9\s-]*$/, "Enter a valid phone number.")
+    .min(7, "Enter a valid phone number.")
+    .max(24, "Enter a valid phone number."),
   password: z.string().min(1, "Enter your password.").max(200),
 });
 

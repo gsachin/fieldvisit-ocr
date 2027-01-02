@@ -281,6 +281,55 @@ describe("EquipmentReviewPage G10", () => {
     expect(mocks.formProps[0].returnTo).toBe("/equipment/review");
   });
 
+  it("shows the review queue columns, Review action, context callout and compact catalogue models panel", async () => {
+    await renderPage();
+    const head = Array.from(
+      container.querySelectorAll(".equipment-scan-head > span"),
+    ).map((cell) => cell.textContent);
+    expect(head).toEqual([
+      "Captured model / centre",
+      "Age",
+      "Status",
+      "Actions",
+    ]);
+    const firstRow = container.querySelector(".equipment-scan-item .equipment-scan-link") as HTMLElement;
+    expect(firstRow.querySelector(".equipment-scan-action")?.textContent).toBe(
+      "Review",
+    );
+    expect(firstRow.textContent).toContain("Over 48h pending");
+    expect(firstRow.querySelector(".equipment-scan-age")?.textContent).toContain(
+      "3d ago",
+    );
+    const callout = container.querySelector('.review-context[aria-label="How review works"]');
+    expect(callout?.textContent).toContain("link to a catalogue model");
+    expect(callout?.textContent).toContain("approve the printed text");
+    expect(callout?.textContent).toContain("reject the printed text");
+    expect(callout?.textContent).toContain("bulk review is not offered");
+    expect(
+      Array.from(container.querySelectorAll("button")).some((button) =>
+        /bulk/i.test(button.textContent ?? ""),
+      ),
+    ).toBe(false);
+
+    const catalogue = container.querySelector("#review-catalogue-models") as HTMLElement;
+    expect(catalogue).not.toBeNull();
+    expect(
+      Array.from(catalogue.querySelectorAll(".review-models-head > span")).map(
+        (cell) => cell.textContent,
+      ),
+    ).toEqual(["Model", "Manufacturer", "Category", "Status"]);
+    const modelRows = Array.from(catalogue.querySelectorAll(".review-models-row"));
+    expect(modelRows).toHaveLength(2);
+    expect(modelRows[0].textContent).toContain("Anita CT 64");
+    expect(modelRows[0].textContent).toContain("ANITA-CT-64");
+    expect(modelRows[0].textContent).toContain("Anita");
+    expect(modelRows[0].textContent).toContain("CT");
+    expect(modelRows[0].textContent).toContain("Active");
+    expect(
+      catalogue.querySelector('a[href="/admin/models"]')?.textContent,
+    ).toContain("Open catalogue models");
+  });
+
   it("selects the deep-linked equipment and marks it in the list", async () => {
     await renderPage({ equipment: "eq-2" });
     expect(container.querySelector("#equipment-eq-2")).not.toBeNull();
@@ -461,7 +510,8 @@ describe("EquipmentReviewPage G10", () => {
     root = createRoot(container);
     await renderPage({ tab: "pending" });
     expect(text()).toContain("The queue is clear");
-    expect(container.querySelector(".panel-title")).toBeNull();
+    expect(container.querySelector(".equipment-review-workspace")).toBeNull();
+    expect(container.querySelector("#review-catalogue-models")).not.toBeNull();
   });
 
   it("ignores spoofed URL success params and renders/focuses only a signed outcome token", async () => {

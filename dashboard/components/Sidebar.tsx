@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { logoutAction } from "@/app/login/actions";
 import { homeRouteForRoles, roleLabel } from "@/domain/access";
 import type { Session } from "@/domain/types";
 
@@ -46,11 +45,6 @@ export function Sidebar({
             {session.roles.map((role) => roleLabel(role)).join(" · ")}
           </div>
         </div>
-        <form action={logoutAction}>
-          <button className="logout" type="submit">
-            Sign out
-          </button>
-        </form>
       </div>
     </aside>
   );

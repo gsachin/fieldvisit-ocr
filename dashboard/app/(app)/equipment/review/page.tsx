@@ -67,6 +67,7 @@ export default async function EquipmentReviewPage({
   const searchScope = tab === "all" ? "all" : tab;
 
   let queue: EquipmentList | null = null;
+  let allModels: Model[] = [];
   let models: Model[] = [];
   let loadError: string | null = null;
   let modelsError = false;
@@ -81,7 +82,8 @@ export default async function EquipmentReviewPage({
       "The review queue could not load. Check your connection or try again.";
   }
   if (modelResult.status === "fulfilled") {
-    models = modelResult.value.filter((model) => model.active !== false);
+    allModels = modelResult.value;
+    models = allModels.filter((model) => model.active !== false);
   } else {
     modelsError = true;
   }
@@ -284,6 +286,21 @@ export default async function EquipmentReviewPage({
         </Panel>
       ) : null}
 
+      {loaded ? (
+        <div className="callout review-context" aria-label="How review works">
+          <strong>How review works</strong>
+          <p>
+            Each captured model is reviewed individually on its nameplate
+            evidence: <strong>link to a catalogue model</strong> (replace
+            printed text), <strong>approve the printed text</strong> (keep free
+            text, no link), or <strong>reject the printed text</strong> with a
+            reason. New catalogue models are created or edited under Catalogue
+            models. The queue stays individual because choosing the wrong model
+            splits equipment history; bulk review is not offered.
+          </p>
+        </div>
+      ) : null}
+
       {loaded && items.length > 0 ? (
         <div className="equipment-review-workspace">
           <section
@@ -291,8 +308,14 @@ export default async function EquipmentReviewPage({
             aria-label="Equipment review queue"
           >
             <div className="equipment-list-head">
-              <h2 className="panel-title">Queue</h2>
-              <span className="muted">{items.length} on this page</span>
+              <h2 className="panel-title">Model review queue</h2>
+              <span className="muted">{items.length} on this page · individual review</span>
+            </div>
+            <div className="equipment-scan-head" aria-hidden="true">
+              <span>Captured model / centre</span>
+              <span>Age</span>
+              <span>Status</span>
+              <span>Actions</span>
             </div>
             <ul className="equipment-scan-list">
               {items.map((equipment) => {
@@ -335,21 +358,22 @@ export default async function EquipmentReviewPage({
                             "Unnamed model"}
                         </span>
                         <span className="queue-sub">{rowSub}</span>
-                        <span className="queue-sub">
-                          {equipment.model_review_state === "pending"
-                            ? `${relativeAge(equipment.created_at)}${
-                                pendingCue ? ` · ${pendingCue}` : ""
+                      </span>
+                      <span className="equipment-scan-age">
+                        {equipment.model_review_state === "pending"
+                          ? relativeAge(equipment.created_at)
+                          : equipment.model_reviewed_at
+                            ? `Reviewed ${formatDateTime(
+                                equipment.model_reviewed_at,
+                              )}${
+                                equipment.model_reviewed_by_name
+                                  ? ` · ${equipment.model_reviewed_by_name}`
+                                  : ""
                               }`
-                            : equipment.model_reviewed_at
-                              ? `Reviewed ${formatDateTime(
-                                  equipment.model_reviewed_at,
-                                )}${
-                                  equipment.model_reviewed_by_name
-                                    ? ` · ${equipment.model_reviewed_by_name}`
-                                    : ""
-                                }`
-                              : relativeAge(equipment.created_at)}
-                        </span>
+                            : relativeAge(equipment.created_at)}
+                        {pendingCue ? (
+                          <span className="queue-sub">{pendingCue}</span>
+                        ) : null}
                       </span>
                       <span className="equipment-scan-status">
                         <StatusPill
@@ -365,6 +389,11 @@ export default async function EquipmentReviewPage({
                             Over 48h pending
                           </span>
                         ) : null}
+                      </span>
+                      <span className="equipment-scan-action">
+                        {equipment.model_review_state === "pending"
+                          ? "Review"
+                          : "View"}
                       </span>
                     </Link>
                   </li>
@@ -580,6 +609,47 @@ export default async function EquipmentReviewPage({
             </section>
           ) : null}
         </div>
+      ) : null}
+
+      {loaded && !modelsError ? (
+        <Panel
+          id="review-catalogue-models"
+          title="Catalogue models"
+          aside={
+            <span className="panel-aside">
+              {allModels.length} model{allModels.length === 1 ? "" : "s"} ·{" "}
+              <Link className="inline-link" href="/admin/models">
+                Open catalogue models
+              </Link>
+            </span>
+          }
+        >
+          {allModels.length === 0 ? (
+            <p className="muted">No catalogue models yet.</p>
+          ) : (
+            <div className="review-models-table">
+              <div className="review-models-head" aria-hidden="true">
+                <span>Model</span>
+                <span>Manufacturer</span>
+                <span>Category</span>
+                <span>Status</span>
+              </div>
+              {allModels.map((model) => (
+                <div className="review-models-row" key={model.id}>
+                  <span data-label="Model">
+                    <strong className="table-title">{model.name}</strong>
+                    <span className="queue-sub mono">{model.product_code}</span>
+                  </span>
+                  <span data-label="Manufacturer">{model.brand || "—"}</span>
+                  <span data-label="Category">{model.family || "—"}</span>
+                  <span data-label="Status">
+                    <StatusPill status={model.active ? "active" : "inactive"} />
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
       ) : null}
 
       {loaded && (items.length > 0 || page > 1) ? (

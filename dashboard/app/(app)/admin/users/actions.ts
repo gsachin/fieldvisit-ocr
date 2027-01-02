@@ -6,31 +6,58 @@ import { redirect } from "next/navigation";
 import { ApiError, apiPatch, apiPost } from "@/infrastructure/api";
 import { SYSTEM_ADMIN_ROLES, requireRole } from "@/infrastructure/auth";
 import type { UserAdmin } from "@/domain/types";
+import {
+  normalizeUserError,
+  USER_MESSAGES,
+  userFormValuesFromFormData,
+  type UserFormState,
+} from "@/lib/users-admin";
 
-export async function createUserAction(formData: FormData) {
+function failure(
+  error: unknown,
+  values: ReturnType<typeof userFormValuesFromFormData>,
+  mode: "create" | "edit",
+): UserFormState {
+  if (error instanceof ApiError) {
+    return normalizeUserError(
+      { code: error.code, message: error.message, fields: error.fields },
+      values,
+      mode,
+    );
+  }
+  return normalizeUserError({}, values, mode);
+}
+
+export async function createUserAction(
+  _previousState: UserFormState,
+  formData: FormData,
+): Promise<UserFormState> {
   const session = await requireRole(SYSTEM_ADMIN_ROLES);
-  const phone = String(formData.get("phone") ?? "").trim();
-  const name = String(formData.get("name") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim() || null;
-  const employeeCode = String(formData.get("employee_code") ?? "").trim() || null;
-  const roles = formData.getAll("roles").map(String).filter(Boolean);
-  const teamId = String(formData.get("team_id") ?? "") || null;
+  const values = userFormValuesFromFormData(formData);
+  const phone = values.phone.trim();
+  const name = values.name.trim();
+  const email = values.email.trim() || null;
+  const employeeCode = values.employee_code.trim() || null;
+  const teamId = values.team_id || null;
 
   if (!phone || !name) {
-    redirect(
-      `/admin/users?error=${encodeURIComponent("Enter a phone number and a name.")}`,
+    return normalizeUserError(
+      { code: "VALIDATION_FAILED", message: USER_MESSAGES.blankCreate },
+      values,
+      "create",
     );
   }
 
+  let created: UserAdmin;
   try {
-    await apiPost<UserAdmin>(
+    created = await apiPost<UserAdmin>(
       "/v1/users",
       {
         phone,
         name,
         email,
         employee_code: employeeCode,
-        roles,
+        roles: values.roles,
         team_id: teamId,
         status: "active",
       },
@@ -38,41 +65,62 @@ export async function createUserAction(formData: FormData) {
       crypto.randomUUID(),
     );
   } catch (error) {
-    const message =
-      error instanceof ApiError ? error.message : "The user could not be created.";
-    redirect(`/admin/users?error=${encodeURIComponent(message)}`);
+    return failure(error, values, "create");
   }
 
   revalidatePath("/admin/users");
-  redirect("/admin/users?created=1");
+  redirect(
+    `/admin/users?created=1&edit=${encodeURIComponent(created.id)}#user-${created.id}`,
+  );
 }
 
-export async function updateUserAction(formData: FormData) {
+export async function updateUserAction(
+  _previousState: UserFormState,
+  formData: FormData,
+): Promise<UserFormState> {
   const session = await requireRole(SYSTEM_ADMIN_ROLES);
+  const values = userFormValuesFromFormData(formData);
   const userId = String(formData.get("userId") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  const status = String(formData.get("status") ?? "active");
-  const roles = formData.getAll("roles").map(String).filter(Boolean);
-  const teamId = String(formData.get("team_id") ?? "") || null;
+  const name = values.name.trim();
 
-  if (!userId || !name) {
-    redirect(
-      `/admin/users?error=${encodeURIComponent("The user was not valid.")}`,
+  if (!userId) {
+    return normalizeUserError(
+      { code: "VALIDATION_FAILED", message: USER_MESSAGES.invalidUser },
+      values,
+      "edit",
+    );
+  }
+  if (!name) {
+    return normalizeUserError(
+      {
+        code: "VALIDATION_FAILED",
+        message: USER_MESSAGES.nameRequired,
+        fields: [{ field: "name", message: USER_MESSAGES.nameRequired }],
+      },
+      values,
+      "edit",
     );
   }
 
+  let updated: UserAdmin;
   try {
-    await apiPatch<UserAdmin>(
-      `/v1/users/${userId}`,
-      { name, status, roles, team_id: teamId },
+    updated = await apiPatch<UserAdmin>(
+      `/v1/users/${encodeURIComponent(userId)}`,
+      {
+        name,
+        status: values.status,
+        roles: values.roles,
+        team_id: values.team_id || null,
+      },
       session.phone,
     );
   } catch (error) {
-    const message =
-      error instanceof ApiError ? error.message : "The user could not be saved.";
-    redirect(`/admin/users?error=${encodeURIComponent(message)}`);
+    return failure(error, values, "edit");
   }
 
   revalidatePath("/admin/users");
-  redirect("/admin/users?updated=1");
+  const savedId = updated?.id || userId;
+  redirect(
+    `/admin/users?updated=1&edit=${encodeURIComponent(savedId)}#user-${savedId}`,
+  );
 }

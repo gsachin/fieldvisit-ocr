@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CentreCorrectionForm } from "@/components/CentreCorrectionForm";
 import { ContactVerificationPanel } from "@/components/ContactVerificationPanel";
 import { DiffTable } from "@/components/DiffTable";
@@ -147,11 +148,11 @@ export default async function CentrePage({
 
   return (
     <>
-      <div className="crumb">
-        <Link href="/centres">Centres</Link>
-        <span aria-hidden="true">/</span>
-        <span>{centre.centre_name}</span>
-      </div>
+      <Breadcrumbs
+        route="/centres/[id]"
+        roles={session.roles}
+        currentLabel={centre.centre_name}
+      />
 
       <PageHeader
         title={centre.centre_name}

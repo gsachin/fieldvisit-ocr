@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AuditHistory } from "@/components/AuditHistory";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { ConfirmActionForm } from "@/components/ConfirmActionForm";
 import { TransferCancelForm } from "@/components/TransferCancelForm";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -127,11 +128,11 @@ export default async function TransferDetailPage({
 
   return (
     <>
-      <div className="crumb">
-        <Link href="/inventory/transfers">Transfers</Link>
-        <span aria-hidden="true">/</span>
-        <span>{transfer.code}</span>
-      </div>
+      <Breadcrumbs
+        route="/inventory/transfers/[id]"
+        roles={session.roles}
+        currentLabel={transfer.code}
+      />
       <PageHeader
         title={transfer.code}
         subtitle={`${transfer.source_location_code ?? "source"} → ${

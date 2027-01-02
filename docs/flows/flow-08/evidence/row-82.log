@@ -1,0 +1,47 @@
+
+=== 2027-01-01T23:19:04 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/reports.test.ts (16 tests) 49ms
+ ✓ components/ReportFilters.test.ts (6 tests) 326ms
+ ✓ components/ReportsPage.test.ts (25 tests) 828ms
+
+ Test Files  3 passed (3)
+      Tests  47 passed (47)
+   Start at  23:19:01
+   Duration  2.88s (transform 605ms, setup 0ms, collect 1.00s, tests 1.20s, environment 1.63s, prepare 564ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts'
+
+=== 2027-01-01T23:19:05 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:19:08 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:42:03 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=82 FLOW08_ROUTE=/reports FLOW08_ROLE=reporting_manager FLOW08_SLUG=reports-tabs-filters FLOW08_EXPECTS="Reports||Filters||Visits||Materials||Export CSV||Export JSON||From date (UTC)||District||Status" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 82 live check reports-tabs-filters (8.9s)
+
+  1 passed (10.0s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=82 FLOW08_ROUTE=/reports FLOW08_ROLE=reporting_manager FLOW08_SLUG=reports-tabs-filters FLOW08_EXPECTS="Reports||Filters||Visits||Materials||Export CSV||Export JSON||From date (UTC)||District||Status" npx playwright test tests/e2e/flow08-live.spec.ts'

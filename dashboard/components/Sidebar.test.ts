@@ -62,7 +62,8 @@ describe("Sidebar shell (G01)", () => {
     expect(container.querySelector(".sidebar-user .roles")?.textContent).toBe(
       "Inventory user",
     );
-    expect(container.textContent).toContain("Sign out");
+    // Flow 03 row 10: Sign out lives once in the shared topbar user menu.
+    expect(container.querySelector(".sidebar-user form")).toBeNull();
 
     await renderSidebar(["field_visitor"]);
     expect(

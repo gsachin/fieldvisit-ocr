@@ -289,3 +289,32 @@ export function outboxHealthCards(
     },
   ];
 }
+
+/** Flow 08 rows 92-93: safe source/tag label derived from template/event keys. */
+export function notificationSourceLabel(item: {
+  template_key?: string | null;
+  event?: string | null;
+}): string {
+  const key = `${item.template_key ?? ""} ${item.event ?? ""}`.toLowerCase();
+  if (key.includes("centre") || key.includes("change_request")) {
+    return "Centre approvals";
+  }
+  if (key.includes("ticket")) return "Service tickets";
+  if (
+    key.includes("material") ||
+    key.includes("inventory") ||
+    key.includes("transfer") ||
+    key.includes("count")
+  ) {
+    return "Inventory";
+  }
+  if (
+    key.includes("quotation") ||
+    key.includes("purchase_order") ||
+    key.includes("commercial") ||
+    key.includes("release")
+  ) {
+    return "Commercial";
+  }
+  return "Notification";
+}

@@ -266,6 +266,60 @@ describe("G09 queue list page", () => {
     expect(container.textContent).toContain("1 shown of 12");
   });
 
+  it("renders priority cards from existing counts without unavailable metrics or extra calls", async () => {
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path === "/v1/change-requests?status=pending&order=oldest&limit=50") {
+        return {
+          items: [pendingCreate],
+          next_cursor: null,
+          counts: { pending: 12, approved: 3, returned: 4, rejected: 1 },
+        };
+      }
+      throw new Error(`unexpected apiGet ${path}`);
+    });
+    const element = (await QueuePage({
+      searchParams: Promise.resolve({}),
+    })) as ReactElement;
+    await renderElement(element);
+    expect(mocks.apiGet).toHaveBeenCalledTimes(1);
+    const summary = container.querySelector(".queue-priority-summary");
+    expect(summary).not.toBeNull();
+    const cards = Array.from(summary?.querySelectorAll(".priority-summary-card") ?? []);
+    expect(cards).toHaveLength(2);
+    expect(cards[0]?.textContent).toContain("Pending approvals");
+    expect(cards[0]?.querySelector(".priority-summary-value")?.textContent).toBe(
+      "12",
+    );
+    expect(cards[1]?.textContent).toContain(
+      "Returned awaiting new submission",
+    );
+    expect(cards[1]?.querySelector(".priority-summary-value")?.textContent).toBe(
+      "4",
+    );
+    expect(cards[1]?.textContent).toContain(
+      "Field team must submit a fresh request",
+    );
+    // Metrics the backend does not return stay omitted (approved Q3 option A).
+    expect(summary?.textContent).not.toContain("Oldest waiting");
+    expect(summary?.textContent).not.toContain("possible duplicate");
+    expect(container.querySelector("a.queue-row")).not.toBeNull();
+  });
+
+  it("shows zero priority card counts when counts are absent", async () => {
+    mocks.apiGet.mockResolvedValue({
+      items: [],
+      next_cursor: null,
+    });
+    const element = (await QueuePage({
+      searchParams: Promise.resolve({}),
+    })) as ReactElement;
+    await renderElement(element);
+    const values = Array.from(
+      container.querySelectorAll(".priority-summary-value"),
+    ).map((node) => node.textContent);
+    expect(values).toEqual(["0", "0"]);
+  });
+
   it("shows Newest first when paging with a cursor", async () => {
     mocks.apiGet.mockImplementation(async (path: string) => {
       if (

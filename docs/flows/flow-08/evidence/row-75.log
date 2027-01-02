@@ -1,0 +1,48 @@
+
+=== 2027-01-01T23:10:03 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminUsersPage.test.ts components/AdminUserForms.test.ts lib/users-admin.test.ts app/\(app\)/admin/users/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/users-admin.test.ts (8 tests) 10ms
+ ✓ app/(app)/admin/users/actions.test.ts (10 tests) 16ms
+ ✓ components/AdminUserForms.test.ts (9 tests) 317ms
+ ✓ components/AdminUsersPage.test.ts (12 tests) 378ms
+
+ Test Files  4 passed (4)
+      Tests  39 passed (39)
+   Start at  23:10:01
+   Duration  1.96s (transform 408ms, setup 0ms, collect 861ms, tests 721ms, environment 1.28s, prepare 579ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminUsersPage.test.ts components/AdminUserForms.test.ts lib/users-admin.test.ts app/\(app\)/admin/users/actions.test.ts'
+
+=== 2027-01-01T23:10:04 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:10:07 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:39:55 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=75 FLOW08_ROUTE=/admin/users FLOW08_ROLE=system_admin FLOW08_SLUG=users-role-note FLOW08_EXPECTS="Role display||Accounts user||D5/A10" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 75 live check users-role-note (5.9s)
+
+  1 passed (7.2s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=75 FLOW08_ROUTE=/admin/users FLOW08_ROLE=system_admin FLOW08_SLUG=users-role-note FLOW08_EXPECTS="Role display||Accounts user||D5/A10" npx playwright test tests/e2e/flow08-live.spec.ts'

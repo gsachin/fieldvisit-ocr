@@ -325,8 +325,8 @@ describe("Reports page G13", () => {
       container.querySelectorAll<HTMLAnchorElement>(".report-export-bar a"),
     );
     expect(exportLinks.map((link) => link.textContent?.trim())).toEqual([
-      "Download CSV",
-      "Download JSON",
+      "Export CSV",
+      "Export JSON",
     ]);
     expect(exportLinks[0].getAttribute("href")).toBe(
       `/api/exports/visits?date_from=2026-12-01&date_to=2026-12-07&centre_id=${CENTRE_ID}&status=completed&format=csv`,
@@ -349,12 +349,12 @@ describe("Reports page G13", () => {
     expect(headers.every((header) => header.scope === "col")).toBe(true);
     expect(headers.map((header) => header.text)).toEqual([
       "Ticket",
-      "Status",
       "Centre",
+      "Service type",
       "Engineer",
-      "Service",
+      "Status",
+      "Created (IST)",
       "Equipment",
-      "Created",
       "Verification",
     ]);
     expect(
@@ -381,6 +381,44 @@ describe("Reports page G13", () => {
     expect(pageText).toContain("Totals by status");
     expect(pageText).toContain("1 visit matching the filters and your scope");
     expect(pageText).toContain("Page 1 of 1 · showing 1–1 of 1 row");
+  });
+
+  it("shows report tabs in the filter panel, UTC date labels, export buttons and scope/date/export-cap note", async () => {
+    await renderPage({
+      tab: "visits",
+      date_from: "2026-12-01",
+      date_to: "2026-12-07",
+    });
+    const panel = container.querySelector(".report-filter-panel") as HTMLElement;
+    const tabs = Array.from(panel.querySelectorAll(".report-tabs a")).map(
+      (link) => link.textContent?.trim(),
+    );
+    expect(tabs).toEqual(["Visits", "Materials", "Teams"]);
+    expect(
+      panel.querySelector('.report-tabs a[aria-current="page"]')?.textContent?.trim(),
+    ).toBe("Visits");
+    const labels = Array.from(panel.querySelectorAll("label")).map((label) =>
+      label.textContent?.trim(),
+    );
+    expect(labels).toContain("From date (UTC)");
+    expect(labels).toContain("To date (UTC)");
+    expect(labels).toContain("District");
+    expect(labels).toContain("Status");
+    expect(
+      Array.from(panel.querySelectorAll(".report-export-bar a")).map((link) =>
+        link.textContent?.trim(),
+      ),
+    ).toEqual(["Export CSV", "Export JSON"]);
+    const scope = container.querySelector(".report-scope-note.banner-info");
+    expect(scope).not.toBeNull();
+    expect(scope?.textContent).toContain("Dates filter by UTC calendar day");
+    expect(scope?.textContent).toContain("timestamps are shown in IST");
+    expect(scope?.textContent).toContain(
+      "Exports follow the same scope and filters (CSV / JSON, capped at 10,000 rows).",
+    );
+    expect(container.textContent).toContain(
+      "1 row shown · no on-screen totals (export for summaries)",
+    );
   });
 
   it("switches tabs carrying only the shared date range", async () => {
@@ -925,8 +963,8 @@ describe("reports scope labels and role-aware drill-down explanations (MDA-284)"
     );
   });
 
-  it("renders the Teams tab for any authenticated role with structured manager roles and reportees", async () => {
-    mocks.session.roles = ["field_visitor"];
+  it("renders the Teams tab for report-viewing roles with structured manager roles and reportees", async () => {
+    mocks.session.roles = ["reporting_manager"];
     mocks.apiGet.mockImplementation(async (path: string) => {
       if (path.startsWith("/v1/reports/teams?")) {
         return defaultApi(path);
@@ -968,11 +1006,11 @@ describe("reports scope labels and role-aware drill-down explanations (MDA-284)"
     expect(pageText).not.toContain("EMP-9");
     expect(pageText).not.toContain("EMP-1");
     expect(pageText).not.toContain("+919812345678");
-    // Non-report roles only see the Teams tab.
+    // Report-viewing roles see all report tabs; non-viewers are gated above.
     const tabs = Array.from(
       container.querySelectorAll<HTMLAnchorElement>(".report-tabs a"),
     ).map((link) => link.textContent?.trim());
-    expect(tabs).toEqual(["Teams"]);
+    expect(tabs).toEqual(["Visits", "Materials", "Teams"]);
     // Default expand state opens teams when there are three or fewer.
     expect(container.querySelector(".team-reportee-table")).not.toBeNull();
     // Teams filters do not show the visit/material date range.

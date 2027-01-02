@@ -66,7 +66,12 @@ export function AuditViewer({
     );
   }
   return (
-    <div className="audit-table-wrap">
+    <div
+      className="audit-table-wrap"
+      role="region"
+      aria-label="Audit events table, horizontally scrollable"
+      tabIndex={0}
+    >
       <table className="audit-table">
         <caption className="sr-only">
           Audit events, newest first. Masked before/after details are available
@@ -74,15 +79,13 @@ export function AuditViewer({
         </caption>
         <thead>
           <tr>
-            <th scope="col">Time</th>
+            <th scope="col">When (IST)</th>
             <th scope="col">Actor</th>
             <th scope="col">Action</th>
             <th scope="col">Entity</th>
-            <th scope="col">Summary</th>
+            <th scope="col">Reason / note</th>
             <th scope="col">Request ID</th>
-            <th scope="col">
-              <span className="sr-only">Details</span>
-            </th>
+            <th scope="col">Details</th>
           </tr>
         </thead>
         <tbody>
@@ -127,7 +130,10 @@ export function AuditViewer({
                     </span>
                   </td>
                   <td>
-                    <span className="audit-action-label" title={event.action}>
+                    <code className="audit-action-label mono" title={event.action}>
+                      {event.action}
+                    </code>
+                    <span className="queue-sub">
                       {statusLabel(event.action)}
                     </span>
                   </td>

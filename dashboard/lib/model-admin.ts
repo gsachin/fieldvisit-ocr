@@ -168,6 +168,31 @@ export function validateModelInput(input: {
   return errors;
 }
 
+export interface ModelValidationSummary {
+  count: number;
+  title: string;
+  detail: string;
+  message: string;
+}
+
+export function modelValidationSummary(
+  errors: Partial<Record<string, string | undefined>>,
+): ModelValidationSummary | null {
+  const entries = Object.entries(errors).filter(
+    ([key, value]) => key !== "form" && Boolean(value),
+  );
+  if (entries.length === 0) return null;
+  const count = entries.length;
+  const fieldWord = count === 1 ? "field" : "fields";
+  const needsWord = count === 1 ? "needs" : "need";
+  const title = `Changes not saved — ${count} ${fieldWord} ${needsWord} attention.`;
+  const detail =
+    count === 1 && entries[0][0] === "website_published"
+      ? "Unpublish the website flag or keep the model active, then save again."
+      : `Fix the highlighted ${fieldWord} below and save again. Your other edits are kept.`;
+  return { count, title, detail, message: `${title} ${detail}` };
+}
+
 export function modelFormErrorState(input: {
   code?: string | null;
   message?: string | null;

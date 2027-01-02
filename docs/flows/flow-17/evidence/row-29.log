@@ -1,0 +1,39 @@
+
+=== 2027-01-01T20:05:44 ===
+$ npm --prefix dashboard run test -- components/AdminUsersPage.test.ts lib/approver-coverage.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/AdminUsersPage.test.ts lib/approver-coverage.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/approver-coverage.test.ts (3 tests) 5ms
+ ✓ components/AdminUsersPage.test.ts (3 tests) 59ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  20:05:43
+   Duration  1.22s (transform 138ms, setup 0ms, collect 177ms, tests 64ms, environment 555ms, prepare 208ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- components/AdminUsersPage.test.ts lib/approver-coverage.test.ts
+
+=== 2027-01-01T20:05:52 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:05:55 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AttachmentGrid } from "@/components/AttachmentGrid";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
+import { canAccessPath, homeRouteForRoles } from "@/domain/access";
 import { ApiError, apiGet } from "@/infrastructure/api";
 import { INTERNAL_ROLES, requireRole } from "@/infrastructure/auth";
 import { formatDateTime, formatValue } from "@/lib/format";
@@ -86,8 +88,17 @@ export default async function SubmissionPage({
         <div className="banner banner-error" role="alert">
           {error ?? "The submission could not load."}
         </div>
-        <Link className="btn" href="/queue">
-          Back to the queue
+        <Link
+          className="btn"
+          href={
+            canAccessPath(session.roles, "/queue")
+              ? "/queue"
+              : homeRouteForRoles(session.roles)
+          }
+        >
+          {canAccessPath(session.roles, "/queue")
+            ? "Back to the queue"
+            : "Back to your workspace"}
         </Link>
       </>
     );
@@ -108,11 +119,11 @@ export default async function SubmissionPage({
 
   return (
     <>
-      <div className="crumb">
-        <Link href="/queue">Centre approvals</Link>
-        <span aria-hidden="true">/</span>
-        <span>Submission</span>
-      </div>
+      <Breadcrumbs
+        route="/submissions/[id]"
+        roles={session.roles}
+        currentLabel="Submission"
+      />
 
       <PageHeader
         title={extraction.centre_name ?? "Centre submission"}

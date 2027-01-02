@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ServiceTypeCreateForm } from "@/components/ServiceTypeCreateForm";
 import { ServiceTypeEditForm } from "@/components/ServiceTypeEditForm";
+import { ServiceTypeRowActions } from "@/components/ServiceTypeRowActions";
 import { StatusPill } from "@/components/StatusPill";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -9,6 +10,7 @@ import { Panel } from "@/components/ui/Panel";
 import { apiGet } from "@/infrastructure/api";
 import { MASTER_DATA_ROLES, requireRole } from "@/infrastructure/auth";
 import type { ServiceType } from "@/domain/types";
+import { SERVICE_CODE_RULES } from "@/lib/service-types-admin";
 
 export const metadata = { title: "Service types" };
 
@@ -67,15 +69,48 @@ export default async function ServiceTypesPage({
         }
       />
 
+      <div className="banner banner-info">
+        <strong>Service types</strong> are visit purposes on tickets (approval
+        + checklist, no price). Billable quotation items live in{" "}
+        <Link className="inline-link" href="/admin/services">
+          <strong>Services</strong>
+        </Link>
+        .
+      </div>
+
       {error ? (
         <div className="banner banner-error" role="alert">
           {error}
         </div>
       ) : null}
 
-      <Panel id="create-service-type" title="New service type">
-        <ServiceTypeCreateForm />
-      </Panel>
+      <div className="split-2 service-type-create-layout">
+        <div>
+          <Panel
+            id="create-service-type"
+            title="New service type"
+            aside={
+              <span className="panel-aside">
+                Used as visit purpose on tickets
+              </span>
+            }
+          >
+            <ServiceTypeCreateForm />
+          </Panel>
+        </div>
+        <aside className="case-side">
+          <Panel
+            title="Code rules"
+            aside={<span className="panel-aside">Permanent identifier</span>}
+          >
+            <ul className="plain-list service-code-rules">
+              {SERVICE_CODE_RULES.map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ul>
+          </Panel>
+        </aside>
+      </div>
 
       <form className="queue-toolbar admin-service-type-filters" action="/admin/service-types" method="get">
         <div className="field">
@@ -123,48 +158,81 @@ export default async function ServiceTypesPage({
       ) : null}
 
       {!error && visibleItems.length > 0 ? (
-        <div className="service-type-summary-list" aria-label="Service types">
-          {visibleItems.map((item) => (
-            <details
-              className="service-type-summary"
-              id={`service-type-${item.id}`}
-              key={item.id}
-            >
-              <summary>
-                <span>
-                  <strong>{item.label}</strong>
-                  <span className="queue-sub mono">{item.code}</span>
-                </span>
-                <span className="service-type-summary-meta">
-                  <StatusPill status={item.active ? "active" : "inactive"} />
-                  <span>
-                    {item.requires_approval
-                      ? "Approval required"
-                      : "No approval required"}
-                  </span>
-                  <span>
-                    {item.checklist.length} checklist item
-                    {item.checklist.length === 1 ? "" : "s"}
-                  </span>
-                  <span>
-                    {item.ticket_count ?? 0} ticket
-                    {(item.ticket_count ?? 0) === 1 ? "" : "s"} use this type
-                  </span>
-                  <a className="inline-link" href={`/audit?entity=service_type&entity_id=${item.id}`}>
+        <section className="service-type-table" aria-label="Service types">
+          <div className="service-type-table-head" aria-hidden="true">
+            <div className="service-type-table-head-main">
+              <span>Code</span>
+              <span>Label</span>
+              <span>Status</span>
+              <span>Approval</span>
+              <span>Checklist</span>
+            </div>
+            <span>Actions</span>
+          </div>
+          <div className="service-type-summary-list">
+            {visibleItems.map((item) => (
+              <div className="service-type-row" key={item.id}>
+                <details
+                  className="service-type-summary"
+                  id={`service-type-${item.id}`}
+                >
+                  <summary>
+                    <span className="service-type-cell mono" data-label="Code">
+                      {item.code}
+                    </span>
+                    <span className="service-type-cell" data-label="Label">
+                      <strong className="cell-main">{item.label}</strong>
+                      <span className="queue-sub">
+                        {item.ticket_count ?? 0} ticket
+                        {(item.ticket_count ?? 0) === 1 ? "" : "s"} use this
+                        type
+                      </span>
+                    </span>
+                    <span className="service-type-cell" data-label="Status">
+                      <StatusPill status={item.active ? "active" : "inactive"} />
+                    </span>
+                    <span className="service-type-cell" data-label="Approval">
+                      {item.requires_approval ? (
+                        <span className="pill pill-pending">
+                          ◷ Approval required
+                        </span>
+                      ) : (
+                        <span className="pill pill-neutral">– No approval</span>
+                      )}
+                    </span>
+                    <span className="service-type-cell" data-label="Checklist">
+                      {item.checklist.length} item
+                      {item.checklist.length === 1 ? "" : "s"}
+                    </span>
+                  </summary>
+                  <div className="service-type-editor">
+                    <ServiceTypeEditForm serviceType={item} />
+                  </div>
+                </details>
+                <div className="service-type-actions" aria-label={`Actions for ${item.label}`}>
+                  <ServiceTypeRowActions
+                    serviceTypeId={item.id}
+                    label={item.label}
+                    active={item.active}
+                  />
+                  <a
+                    className="inline-link"
+                    href={`/audit?entity=service_type&entity_id=${item.id}`}
+                  >
                     History
                   </a>
                   <a className="inline-link" href="/reports">
                     View reports
                   </a>
-                </span>
-              </summary>
-              <div className="service-type-editor">
-                <ServiceTypeEditForm serviceType={item} />
+                </div>
               </div>
-            </details>
-          ))}
-        </div>
-      ) : null}
-    </>
+            ))}
+          </div>
+          <p className="field-hint service-type-table-note">
+            Fixed column grid — long labels wrap inside the label cell; select a
+            row to edit, deactivate or activate it.
+          </p>
+        </section>
+      ) : null}    </>
   );
 }

@@ -79,7 +79,7 @@ export function AuditExportButton({
         disabled={disabled || pending}
         aria-busy={pending}
       >
-        {pending ? "Preparing export…" : "Export filtered CSV"}
+        {pending ? "Preparing export…" : "Export CSV"}
       </button>
       <span className="field-hint">
         Same filters and role masking · max 10,000 rows · private, non-cacheable

@@ -26,6 +26,7 @@ import {
   catalogueGstInput,
   serviceCatalogueDeactivationWarning,
   serviceCatalogueDirty,
+  serviceCatalogueValidationSummary,
   validateServiceCatalogueInput,
   type ServiceCatalogueFieldErrors,
   type ServiceCatalogueFieldKey,
@@ -78,7 +79,6 @@ export function ServiceCatalogueEditForm({
     setActive(saved.active ? "true" : "false");
     setClientErrors({});
     setCleared({});
-    savedRef.current?.focus();
   }, [state.serviceCatalogue]);
 
   const dirty = serviceCatalogueDirty({
@@ -101,11 +101,35 @@ export function ServiceCatalogueEditForm({
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
+  useEffect(() => {
+    if (!state.savedMessage || dirty) return;
+    savedRef.current?.focus();
+  }, [state.savedMessage, dirty]);
+
   const fieldError = (key: ServiceCatalogueFieldKey): string | undefined =>
     clientErrors[key] ?? (cleared[key] ? undefined : state.fieldErrors[key]);
   const generalError = cleared.form
     ? null
     : state.error ?? fieldError("form") ?? null;
+  const validationSummary = serviceCatalogueValidationSummary({
+    name: fieldError("name"),
+    description: fieldError("description"),
+    sac_code: fieldError("sac_code"),
+    standard_charge_paise: fieldError("standard_charge_paise"),
+    gst_rate_bp: fieldError("gst_rate_bp"),
+    active: fieldError("active"),
+  });
+
+  function resetToBaseline() {
+    setActive(baseline.active ? "true" : "false");
+    setName(baseline.name);
+    setDescription(baseline.description ?? "");
+    setSacCode(baseline.sac_code ?? "");
+    setChargeRupees(catalogueChargeInput(baseline.standard_charge_paise));
+    setGstPercent(catalogueGstInput(baseline.gst_rate_bp));
+    setClientErrors({});
+    setCleared({});
+  }
 
   function markEdited(key: ServiceCatalogueFieldKey) {
     setCleared((current) =>
@@ -187,6 +211,12 @@ export function ServiceCatalogueEditForm({
             {generalError}
           </div>
         ) : null}
+        {validationSummary ? (
+          <div className="banner banner-error validation-summary" role="alert">
+            <strong>{validationSummary.title}</strong>{" "}
+            {validationSummary.detail}
+          </div>
+        ) : null}
         <div className="callout">
           <strong>Change impact</strong>
           <p>
@@ -206,7 +236,7 @@ export function ServiceCatalogueEditForm({
           </span>
         </div>
         <div className="field">
-          <label htmlFor={`${prefix}-name`}>Name <span aria-hidden="true">*</span></label>
+          <label htmlFor={`${prefix}-name`}>Name <span className="req" aria-hidden="true">*</span></label>
           <input
             id={`${prefix}-name`}
             name="name"
@@ -255,107 +285,119 @@ export function ServiceCatalogueEditForm({
             </p>
           ) : null}
         </div>
-        <div className="field">
-          <label htmlFor={`${prefix}-sac`}>SAC / HSN code</label>
-          <input
-            id={`${prefix}-sac`}
-            name="sac_code"
-            value={sacCode}
-            maxLength={20}
-            disabled={pending}
-            aria-invalid={Boolean(fieldError("sac_code"))}
-            aria-describedby={`${prefix}-sac-help`}
-            onChange={(event) => {
-              setSacCode(event.target.value);
-              markEdited("sac_code");
-            }}
-          />
-          <span className="field-hint" id={`${prefix}-sac-help`}>
-            {CATALOGUE_SAC_HELP}
-          </span>
-          {fieldError("sac_code") ? (
-            <p className="field-error" role="alert">
-              {fieldError("sac_code")}
-            </p>
-          ) : null}
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor={`${prefix}-sac`}>SAC / HSN code</label>
+            <input
+              id={`${prefix}-sac`}
+              name="sac_code"
+              value={sacCode}
+              maxLength={20}
+              disabled={pending}
+              aria-invalid={Boolean(fieldError("sac_code"))}
+              aria-describedby={`${prefix}-sac-help`}
+              onChange={(event) => {
+                setSacCode(event.target.value);
+                markEdited("sac_code");
+              }}
+            />
+            <span className="field-hint" id={`${prefix}-sac-help`}>
+              {CATALOGUE_SAC_HELP}
+            </span>
+            {fieldError("sac_code") ? (
+              <p className="field-error" role="alert">
+                {fieldError("sac_code")}
+              </p>
+            ) : null}
+          </div>
+          <div className="field">
+            <label htmlFor={`${prefix}-active`}>Status</label>
+            <select
+              id={`${prefix}-active`}
+              name="active"
+              value={active}
+              disabled={pending}
+              aria-describedby={`${prefix}-active-help`}
+              onChange={(event) => {
+                setActive(event.target.value);
+                markEdited("active");
+              }}
+            >
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </select>
+            <span className="field-hint" id={`${prefix}-active-help`}>
+              {CATALOGUE_STATUS_HELP}
+            </span>
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor={`${prefix}-charge`}>
-            Standard charge (rupees) <span aria-hidden="true">*</span>
-          </label>
-          <input
-            id={`${prefix}-charge`}
-            name="standard_charge_rupees"
-            value={chargeRupees}
-            inputMode="decimal"
-            required
-            disabled={pending}
-            aria-invalid={Boolean(fieldError("standard_charge_paise"))}
-            aria-describedby={`${prefix}-charge-help`}
-            onChange={(event) => {
-              setChargeRupees(event.target.value);
-              markEdited("standard_charge_paise");
-            }}
-          />
-          <span className="field-hint" id={`${prefix}-charge-help`}>
-            {CATALOGUE_CHARGE_HELP}
-          </span>
-          {fieldError("standard_charge_paise") ? (
-            <p className="field-error" role="alert">
-              {fieldError("standard_charge_paise")}
-            </p>
-          ) : null}
-        </div>
-        <div className="field">
-          <label htmlFor={`${prefix}-gst`}>
-            GST rate (%) <span aria-hidden="true">*</span>
-          </label>
-          <input
-            id={`${prefix}-gst`}
-            name="gst_percent"
-            value={gstPercent}
-            inputMode="decimal"
-            required
-            disabled={pending}
-            aria-invalid={Boolean(fieldError("gst_rate_bp"))}
-            aria-describedby={`${prefix}-gst-help`}
-            onChange={(event) => {
-              setGstPercent(event.target.value);
-              markEdited("gst_rate_bp");
-            }}
-          />
-          <span className="field-hint" id={`${prefix}-gst-help`}>
-            {CATALOGUE_GST_HELP}
-          </span>
-          {fieldError("gst_rate_bp") ? (
-            <p className="field-error" role="alert">
-              {fieldError("gst_rate_bp")}
-            </p>
-          ) : null}
-        </div>
-        <div className="field">
-          <label htmlFor={`${prefix}-active`}>Status</label>
-          <select
-            id={`${prefix}-active`}
-            name="active"
-            value={active}
-            disabled={pending}
-            aria-describedby={`${prefix}-active-help`}
-            onChange={(event) => {
-              setActive(event.target.value);
-              markEdited("active");
-            }}
-          >
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-          </select>
-          <span className="field-hint" id={`${prefix}-active-help`}>
-            {CATALOGUE_STATUS_HELP}
-          </span>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor={`${prefix}-charge`}>
+              Standard charge (rupees) <span className="req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id={`${prefix}-charge`}
+              name="standard_charge_rupees"
+              value={chargeRupees}
+              inputMode="decimal"
+              required
+              disabled={pending}
+              aria-invalid={Boolean(fieldError("standard_charge_paise"))}
+              aria-describedby={`${prefix}-charge-help`}
+              onChange={(event) => {
+                setChargeRupees(event.target.value);
+                markEdited("standard_charge_paise");
+              }}
+            />
+            <span className="field-hint" id={`${prefix}-charge-help`}>
+              {CATALOGUE_CHARGE_HELP}
+            </span>
+            {fieldError("standard_charge_paise") ? (
+              <p className="field-error" role="alert">
+                {fieldError("standard_charge_paise")}
+              </p>
+            ) : null}
+          </div>
+          <div className="field">
+            <label htmlFor={`${prefix}-gst`}>
+              GST rate (%) <span className="req" aria-hidden="true">*</span>
+            </label>
+            <input
+              id={`${prefix}-gst`}
+              name="gst_percent"
+              value={gstPercent}
+              inputMode="decimal"
+              required
+              disabled={pending}
+              aria-invalid={Boolean(fieldError("gst_rate_bp"))}
+              aria-describedby={`${prefix}-gst-help`}
+              onChange={(event) => {
+                setGstPercent(event.target.value);
+                markEdited("gst_rate_bp");
+              }}
+            />
+            <span className="field-hint" id={`${prefix}-gst-help`}>
+              {CATALOGUE_GST_HELP}
+            </span>
+            {fieldError("gst_rate_bp") ? (
+              <p className="field-error" role="alert">
+                {fieldError("gst_rate_bp")}
+              </p>
+            ) : null}
+          </div>
         </div>
         <div className="decision-actions">
           <button type="submit" className="btn btn-primary" disabled={pending}>
             {pending ? "Saving…" : "Save changes"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={pending}
+            onClick={resetToBaseline}
+          >
+            Cancel
           </button>
         </div>
       </form>

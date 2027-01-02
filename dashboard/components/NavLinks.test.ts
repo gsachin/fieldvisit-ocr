@@ -97,6 +97,31 @@ describe("NavLinks G10 equipment review badge", () => {
     expect(container.querySelector('a[href="/equipment/review"]')).toBeNull();
   });
 
+  it("keeps tickets and commercial links without unapproved badges (Flow 03 row 12)", async () => {
+    await render({
+      roles: ["reporting_manager"],
+      queuePendingCount: 5,
+      equipmentPendingCount: 2,
+      pendingCount: 3,
+      unreadCount: 4,
+    });
+    for (const href of ["/tickets", "/commercial", "/commercial/approvals"]) {
+      const link = container.querySelector<HTMLAnchorElement>(
+        `a[href="${href}"]`,
+      );
+      expect(link, href).not.toBeNull();
+      expect(link?.querySelector(".nav-badge"), href).toBeNull();
+    }
+    // Existing approved badges still render from their existing counts only.
+    expect(
+      container.querySelector('a[href="/queue"] .nav-badge')?.textContent,
+    ).toBe("5");
+    expect(
+      container.querySelector('a[href="/notifications"] .nav-badge')
+        ?.textContent,
+    ).toBe("4");
+  });
+
   it("keeps a dense role menu in a labelled nav and renders bounded links", async () => {
     await render({
       roles: [
@@ -163,6 +188,10 @@ describe("NavLinks MDA-309 grouped navigation", () => {
     expect(hrefs(4)).toEqual(["/admin/users", "/admin/teams", "/admin/config"]);
     for (const group of groups) {
       expect(group.querySelector(".nav-group-icon svg")).not.toBeNull();
+      for (const link of Array.from(group.querySelectorAll("a"))) {
+        expect(link.querySelector(".nav-link-icon svg")).not.toBeNull();
+        expect(link.querySelector(".nav-link-label")?.textContent?.trim()).toBeTruthy();
+      }
       const toggle = group.querySelector<HTMLButtonElement>(
         ".nav-group-toggle",
       );
@@ -188,7 +217,7 @@ describe("NavLinks MDA-309 grouped navigation", () => {
       Array.from(groups[0].querySelectorAll("a")).map((link) =>
         link.getAttribute("href"),
       ),
-    ).toEqual(["/reports", "/notifications"]);
+    ).toEqual(["/notifications"]);
   });
 
   it("shows Locations and Holds and highlights them when active", async () => {

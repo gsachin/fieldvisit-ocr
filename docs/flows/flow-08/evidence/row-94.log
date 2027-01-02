@@ -1,0 +1,900 @@
+
+=== 2027-01-01T23:32:05 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/notifications.test.ts (9 tests) 10ms
+ ✓ app/(app)/notifications/actions.test.ts (5 tests) 12ms
+ ✓ components/NotificationsPage.test.ts (9 tests) 200ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  23:32:03
+   Duration  1.83s (transform 344ms, setup 0ms, collect 646ms, tests 223ms, environment 682ms, prepare 360ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+=== 2027-01-01T23:32:05 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:32:09 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:33:44 ===
+$ bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.02kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.19kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 1.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 129B done
+#4 DONE 0.0s
+
+#5 [deps 1/4] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+#5 resolve docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 756.48kB 0.0s done
+#6 DONE 0.0s
+
+#7 [deps 2/4] WORKDIR /app
+#7 CACHED
+
+#8 [deps 3/4] COPY package.json package-lock.json ./
+#8 CACHED
+
+#9 [deps 4/4] RUN npm ci
+#9 CACHED
+
+#10 [builder 3/5] COPY --from=deps /app/node_modules ./node_modules
+#10 CACHED
+
+#11 [builder 4/5] COPY . .
+#11 DONE 0.1s
+
+#12 [builder 5/5] RUN JWT_SECRET=build-only-placeholder     JWT_ISSUER=build-only-placeholder     SERVICE_API_KEY=build-only-placeholder     npm run build
+#12 0.550 
+#12 0.550 > anita-operations-console@0.1.0 build
+#12 0.550 > next build
+#12 0.550 
+#12 1.546    ▲ Next.js 15.5.29
+#12 1.547    - Experiments (use with caution):
+#12 1.547      · serverActions
+#12 1.547 
+#12 1.596    Creating an optimized production build ...
+#12 22.05  ✓ Compiled successfully in 17.4s
+#12 22.05    Linting and checking validity of types ...
+#12 41.38    Collecting page data ...
+#12 44.52    Generating static pages (0/8) ...
+#12 44.94    Generating static pages (2/8) 
+#12 44.98    Generating static pages (4/8) 
+#12 44.98    Generating static pages (6/8) 
+#12 44.98  ✓ Generating static pages (8/8)
+#12 45.88    Finalizing page optimization ...
+#12 45.88    Collecting build traces ...
+#12 65.82 
+#12 65.83 Route (app)                                         Size  First Load JS
+#12 65.83 ┌ ƒ /                                              173 B         103 kB
+#12 65.83 ├ ƒ /_not-found                                    173 B         103 kB
+#12 65.83 ├ ƒ /admin/config                                3.08 kB         110 kB
+#12 65.83 ├ ƒ /admin/import                                2.65 kB         109 kB
+#12 65.83 ├ ƒ /admin/models                                 4.8 kB         111 kB
+#12 65.83 ├ ƒ /admin/service-types                         5.95 kB         112 kB
+#12 65.83 ├ ƒ /admin/services                              6.19 kB         112 kB
+#12 65.83 ├ ƒ /admin/teams                                    3 kB         106 kB
+#12 65.83 ├ ƒ /admin/users                                 4.25 kB         107 kB
+#12 65.83 ├ ƒ /api/address/resolve                           173 B         103 kB
+#12 65.83 ├ ƒ /api/attachments/[id]                          173 B         103 kB
+#12 65.83 ├ ƒ /api/audit/export                              173 B         103 kB
+#12 65.83 ├ ƒ /api/commercial/finance-export                 173 B         103 kB
+#12 65.83 ├ ƒ /api/commercial/quotations/[id]/pdf            173 B         103 kB
+#12 65.83 ├ ƒ /api/exports/[kind]                            173 B         103 kB
+#12 65.83 ├ ƒ /api/imports/[batchId]/errors                  173 B         103 kB
+#12 65.83 ├ ƒ /api/imports/[batchId]/result                  173 B         103 kB
+#12 65.83 ├ ƒ /api/imports/templates/[dataset]               173 B         103 kB
+#12 65.83 ├ ƒ /api/materials/[id]/image                      173 B         103 kB
+#12 65.83 ├ ƒ /api/service-reports/[ticketId]/pdf            173 B         103 kB
+#12 65.83 ├ ƒ /api/service-reports/[ticketId]/signed-copy    173 B         103 kB
+#12 65.83 ├ ƒ /audit                                       2.44 kB         118 kB
+#12 65.83 ├ ƒ /auth/callback                                 173 B         103 kB
+#12 65.83 ├ ƒ /centres                                       190 B         106 kB
+#12 65.83 ├ ƒ /centres/[id]                                5.58 kB         112 kB
+#12 65.83 ├ ƒ /commercial                                    175 B         106 kB
+#12 65.83 ├ ƒ /commercial/approvals                         1.9 kB         108 kB
+#12 65.83 ├ ƒ /commercial/finance-export                     175 B         106 kB
+#12 65.83 ├ ƒ /commercial/quotations/[id]                  7.37 kB         127 kB
+#12 65.83 ├ ƒ /commercial/quotations/new                     178 B         113 kB
+#12 65.83 ├ ƒ /equipment/[id]                                190 B         106 kB
+#12 65.83 ├ ƒ /equipment/review                            4.49 kB         118 kB
+#12 65.83 ├ ○ /icon.svg                                        0 B            0 B
+#12 65.83 ├ ƒ /inventory                                     177 B         110 kB
+#12 65.83 ├ ƒ /inventory/[id]                              3.94 kB         120 kB
+#12 65.83 ├ ƒ /inventory/cycle-counts                        190 B         106 kB
+#12 65.83 ├ ƒ /inventory/cycle-counts/[id]                 12.3 kB         130 kB
+#12 65.83 ├ ƒ /inventory/cycle-counts/new                  4.47 kB         120 kB
+#12 65.83 ├ ƒ /inventory/holds                               190 B         106 kB
+#12 65.83 ├ ƒ /inventory/locations                         3.86 kB         110 kB
+#12 65.83 ├ ƒ /inventory/materials                           724 B         107 kB
+#12 65.83 ├ ƒ /inventory/materials/[id]                    1.89 kB         117 kB
+#12 65.83 ├ ƒ /inventory/materials/[id]/edit                 128 B         112 kB
+#12 65.83 ├ ƒ /inventory/materials/new                       128 B         112 kB
+#12 65.83 ├ ƒ /inventory/new                                6.2 kB         112 kB
+#12 65.83 ├ ƒ /inventory/receipts                          7.35 kB         114 kB
+#12 65.83 ├ ƒ /inventory/transfers                           190 B         106 kB
+#12 65.83 ├ ƒ /inventory/transfers/[id]                    2.71 kB         123 kB
+#12 65.83 ├ ƒ /inventory/transfers/new                     6.54 kB         118 kB
+#12 65.83 ├ ƒ /login                                       1.46 kB         104 kB
+#12 65.83 ├ ƒ /no-access                                     190 B         106 kB
+#12 65.83 ├ ƒ /notifications                                 800 B         107 kB
+#12 65.83 ├ ƒ /queue                                         382 B         107 kB
+#12 65.83 ├ ƒ /queue/[id]                                  3.43 kB         110 kB
+#12 65.83 ├ ƒ /reports                                     8.93 kB         115 kB
+#12 65.83 ├ ƒ /submissions/[id]                              175 B         106 kB
+#12 65.83 ├ ƒ /tickets                                       190 B         106 kB
+#12 65.83 └ ƒ /tickets/[id]                                  893 B         107 kB
+#12 65.83 + First Load JS shared by all                     103 kB
+#12 65.83   ├ chunks/1255-b84741b894bb9354.js              46.6 kB
+#12 65.83   ├ chunks/4bd1b696-f785427dddbba9fb.js          54.2 kB
+#12 65.83   └ other shared chunks (total)                  1.94 kB
+#12 65.83 
+#12 65.83 
+#12 65.83 ○  (Static)   prerendered as static content
+#12 65.83 ƒ  (Dynamic)  server-rendered on demand
+#12 65.83 
+#12 65.90 npm notice
+#12 65.90 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#12 65.90 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#12 65.90 npm notice To update run: npm install -g npm@12.2.3
+#12 65.90 npm notice
+#12 DONE 66.1s
+
+#13 [runner 3/6] RUN addgroup --system --gid 10001 anita     && adduser --system --uid 10001 --ingroup anita anita
+#13 CACHED
+
+#14 [runner 4/6] COPY --from=builder --chown=anita:anita /app/.next/standalone ./
+#14 DONE 0.8s
+
+#15 [runner 5/6] COPY --from=builder --chown=anita:anita /app/.next/static ./.next/static
+#15 DONE 0.2s
+
+#16 [runner 6/6] RUN mkdir -p /app/.next/cache && chown -R anita:anita /app/.next
+#16 DONE 0.6s
+
+#17 exporting to image
+#17 exporting layers
+#17 exporting layers 3.0s done
+#17 exporting manifest sha256:bd852b93a07caae504f70681fab9b2bf6e40313362ec418ff0d0d8cc7fba0e44 done
+#17 exporting config sha256:bfd546aba4e669f888b0aef47429205a5d428066f36e3fc80f8e812f8bf7b5db done
+#17 exporting attestation manifest sha256:d825ffd1cc120276da1ba8ffe27fd4c0762cd3cb09c7492a37ecef2acfc1fd9d done
+#17 exporting manifest list sha256:c3553a692d7713778228ab16153e5c2b17829fc87480db6f2332345b65c44e32 done
+#17 naming to docker.io/library/anita-dashboard:dev-local done
+#17 unpacking to docker.io/library/anita-dashboard:dev-local
+#17 unpacking to docker.io/library/anita-dashboard:dev-local 0.7s done
+#17 DONE 3.8s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ anita-dashboard:dev-local  Built
+ Container anita-dev-dashboard-1  Recreate
+ Container anita-dev-dashboard-1  Recreated
+ Container anita-dev-dashboard-1  Starting
+ Container anita-dev-dashboard-1  Started
+
+@@EXIT 0 bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+
+=== 2027-01-01T23:46:35 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/notifications.test.ts (9 tests) 42ms
+ ✓ app/(app)/notifications/actions.test.ts (5 tests) 18ms
+ ✓ components/NotificationsPage.test.ts (9 tests) 293ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  23:46:31
+   Duration  4.12s (transform 468ms, setup 0ms, collect 1.03s, tests 353ms, environment 1.40s, prepare 1.92s)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+=== 2027-01-01T23:47:55 ===
+$ bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.02kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.19kB done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 1.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 129B done
+#4 DONE 0.0s
+
+#5 [deps 1/4] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+#5 resolve docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 279.21kB 0.0s done
+#6 DONE 0.0s
+
+#7 [deps 3/4] COPY package.json package-lock.json ./
+#7 CACHED
+
+#8 [deps 4/4] RUN npm ci
+#8 CACHED
+
+#9 [deps 2/4] WORKDIR /app
+#9 CACHED
+
+#10 [builder 3/5] COPY --from=deps /app/node_modules ./node_modules
+#10 CACHED
+
+#11 [builder 4/5] COPY . .
+#11 DONE 0.1s
+
+#12 [builder 5/5] RUN JWT_SECRET=build-only-placeholder     JWT_ISSUER=build-only-placeholder     SERVICE_API_KEY=build-only-placeholder     npm run build
+#12 0.509 
+#12 0.509 > anita-operations-console@0.1.0 build
+#12 0.509 > next build
+#12 0.509 
+#12 1.470    ▲ Next.js 15.5.29
+#12 1.470    - Experiments (use with caution):
+#12 1.470      · serverActions
+#12 1.470 
+#12 1.517    Creating an optimized production build ...
+#12 19.91  ✓ Compiled successfully in 15.6s
+#12 19.91    Linting and checking validity of types ...
+#12 36.89    Collecting page data ...
+#12 39.73    Generating static pages (0/8) ...
+#12 40.17    Generating static pages (2/8) 
+#12 40.21    Generating static pages (4/8) 
+#12 40.21    Generating static pages (6/8) 
+#12 40.21  ✓ Generating static pages (8/8)
+#12 40.96    Finalizing page optimization ...
+#12 40.96    Collecting build traces ...
+#12 58.11 
+#12 58.12 Route (app)                                         Size  First Load JS
+#12 58.12 ┌ ƒ /                                              173 B         103 kB
+#12 58.12 ├ ƒ /_not-found                                    173 B         103 kB
+#12 58.12 ├ ƒ /admin/config                                3.07 kB         110 kB
+#12 58.12 ├ ƒ /admin/import                                2.65 kB         109 kB
+#12 58.12 ├ ƒ /admin/models                                 4.8 kB         111 kB
+#12 58.12 ├ ƒ /admin/service-types                         5.95 kB         112 kB
+#12 58.12 ├ ƒ /admin/services                              6.19 kB         112 kB
+#12 58.12 ├ ƒ /admin/teams                                    3 kB         106 kB
+#12 58.12 ├ ƒ /admin/users                                 4.25 kB         107 kB
+#12 58.12 ├ ƒ /api/address/resolve                           173 B         103 kB
+#12 58.12 ├ ƒ /api/attachments/[id]                          173 B         103 kB
+#12 58.12 ├ ƒ /api/audit/export                              173 B         103 kB
+#12 58.12 ├ ƒ /api/commercial/finance-export                 173 B         103 kB
+#12 58.12 ├ ƒ /api/commercial/quotations/[id]/pdf            173 B         103 kB
+#12 58.12 ├ ƒ /api/exports/[kind]                            173 B         103 kB
+#12 58.12 ├ ƒ /api/imports/[batchId]/errors                  173 B         103 kB
+#12 58.12 ├ ƒ /api/imports/[batchId]/result                  173 B         103 kB
+#12 58.12 ├ ƒ /api/imports/templates/[dataset]               173 B         103 kB
+#12 58.12 ├ ƒ /api/materials/[id]/image                      173 B         103 kB
+#12 58.12 ├ ƒ /api/service-reports/[ticketId]/pdf            173 B         103 kB
+#12 58.12 ├ ƒ /api/service-reports/[ticketId]/signed-copy    173 B         103 kB
+#12 58.12 ├ ƒ /audit                                       2.48 kB         118 kB
+#12 58.12 ├ ƒ /auth/callback                                 173 B         103 kB
+#12 58.12 ├ ƒ /centres                                       190 B         106 kB
+#12 58.12 ├ ƒ /centres/[id]                                5.63 kB         112 kB
+#12 58.12 ├ ƒ /commercial                                    175 B         106 kB
+#12 58.12 ├ ƒ /commercial/approvals                        1.89 kB         108 kB
+#12 58.12 ├ ƒ /commercial/finance-export                     175 B         106 kB
+#12 58.12 ├ ƒ /commercial/quotations/[id]                  7.39 kB         127 kB
+#12 58.12 ├ ƒ /commercial/quotations/new                     177 B         113 kB
+#12 58.12 ├ ƒ /equipment/[id]                                190 B         106 kB
+#12 58.12 ├ ƒ /equipment/review                             4.5 kB         118 kB
+#12 58.12 ├ ○ /icon.svg                                        0 B            0 B
+#12 58.12 ├ ƒ /inventory                                     177 B         110 kB
+#12 58.12 ├ ƒ /inventory/[id]                              3.94 kB         120 kB
+#12 58.12 ├ ƒ /inventory/cycle-counts                        190 B         106 kB
+#12 58.12 ├ ƒ /inventory/cycle-counts/[id]                 12.3 kB         130 kB
+#12 58.12 ├ ƒ /inventory/cycle-counts/new                  4.47 kB         120 kB
+#12 58.12 ├ ƒ /inventory/holds                               190 B         106 kB
+#12 58.12 ├ ƒ /inventory/locations                         3.86 kB         110 kB
+#12 58.12 ├ ƒ /inventory/materials                           724 B         107 kB
+#12 58.12 ├ ƒ /inventory/materials/[id]                    1.89 kB         117 kB
+#12 58.12 ├ ƒ /inventory/materials/[id]/edit                 128 B         112 kB
+#12 58.12 ├ ƒ /inventory/materials/new                       128 B         112 kB
+#12 58.12 ├ ƒ /inventory/new                               6.18 kB         112 kB
+#12 58.12 ├ ƒ /inventory/receipts                          7.36 kB         114 kB
+#12 58.12 ├ ƒ /inventory/transfers                           190 B         106 kB
+#12 58.12 ├ ƒ /inventory/transfers/[id]                    2.71 kB         123 kB
+#12 58.12 ├ ƒ /inventory/transfers/new                     6.55 kB         118 kB
+#12 58.12 ├ ƒ /login                                       1.47 kB         104 kB
+#12 58.12 ├ ƒ /no-access                                     190 B         106 kB
+#12 58.12 ├ ƒ /notifications                                 800 B         107 kB
+#12 58.12 ├ ƒ /queue                                         382 B         107 kB
+#12 58.12 ├ ƒ /queue/[id]                                  3.43 kB         110 kB
+#12 58.12 ├ ƒ /reports                                     8.93 kB         115 kB
+#12 58.12 ├ ƒ /submissions/[id]                              175 B         106 kB
+#12 58.12 ├ ƒ /tickets                                       190 B         106 kB
+#12 58.12 └ ƒ /tickets/[id]                                  896 B         107 kB
+#12 58.12 + First Load JS shared by all                     103 kB
+#12 58.12   ├ chunks/1255-b84741b894bb9354.js              46.6 kB
+#12 58.12   ├ chunks/4bd1b696-f785427dddbba9fb.js          54.2 kB
+#12 58.12   └ other shared chunks (total)                  1.94 kB
+#12 58.12 
+#12 58.12 
+#12 58.12 ○  (Static)   prerendered as static content
+#12 58.12 ƒ  (Dynamic)  server-rendered on demand
+#12 58.12 
+#12 58.20 npm notice
+#12 58.20 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#12 58.20 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#12 58.20 npm notice To update run: npm install -g npm@12.2.3
+#12 58.20 npm notice
+#12 DONE 58.6s
+
+#13 [runner 3/6] RUN addgroup --system --gid 10001 anita     && adduser --system --uid 10001 --ingroup anita anita
+#13 CACHED
+
+#14 [runner 4/6] COPY --from=builder --chown=anita:anita /app/.next/standalone ./
+#14 DONE 0.6s
+
+#15 [runner 5/6] COPY --from=builder --chown=anita:anita /app/.next/static ./.next/static
+#15 DONE 0.1s
+
+#16 [runner 6/6] RUN mkdir -p /app/.next/cache && chown -R anita:anita /app/.next
+#16 DONE 0.7s
+
+#17 exporting to image
+#17 exporting layers
+#17 exporting layers 3.1s done
+#17 exporting manifest sha256:cf21141a7b9286f588d382a1eb50fbdbbde300074630a190f51c303139d8f3e2
+#17 exporting manifest sha256:cf21141a7b9286f588d382a1eb50fbdbbde300074630a190f51c303139d8f3e2 done
+#17 exporting config sha256:df9803ba6a636b56322a2b1948cf2db675a880166019e555e11faa175295d727 done
+#17 exporting attestation manifest sha256:eed3bd807cd470d59d7908a5b5cb46066b244e68b839fecab2bcddb8834fa532 done
+#17 exporting manifest list sha256:9fb855f2e6d159903178faacac2a57c1184d470c7b0a656bd4bd00b4cd3c09d2 done
+#17 naming to docker.io/library/anita-dashboard:dev-local done
+#17 unpacking to docker.io/library/anita-dashboard:dev-local
+#17 unpacking to docker.io/library/anita-dashboard:dev-local 0.6s done
+#17 DONE 3.8s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ anita-dashboard:dev-local  Built
+ Container anita-dev-dashboard-1  Recreate
+ Container anita-dev-dashboard-1  Recreated
+ Container anita-dev-dashboard-1  Starting
+ Container anita-dev-dashboard-1  Started
+
+@@EXIT 0 bash -c 'set -o pipefail; cd deploy/local && docker compose --env-file .env -f docker-compose.dev.yml build dashboard && docker compose --env-file .env -f docker-compose.dev.yml up -d --no-deps dashboard'
+
+=== 2027-01-01T23:49:34 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=94 FLOW08_ROUTE=/notifications FLOW08_ROLE=system_admin FLOW08_SLUG=delivery-monitor FLOW08_EXPECTS="Delivery monitor||Outbox-wide delivery health||System admin only" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 94 live check delivery-monitor (5.3s)
+
+  1 passed (9.5s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=94 FLOW08_ROUTE=/notifications FLOW08_ROLE=system_admin FLOW08_SLUG=delivery-monitor FLOW08_EXPECTS="Delivery monitor||Outbox-wide delivery health||System admin only" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+=== 2027-01-01T23:50:06 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/TransfersPages.test.ts (13 tests) 508ms
+ ✓ components/QueuePages.test.ts (16 tests) 617ms
+ ✓ components/InventoryLandingPage.test.ts (19 tests) 995ms
+ ✓ components/CentreDetail.test.ts (16 tests) 1157ms
+ ✓ components/CycleCountPages.test.ts (15 tests) 1318ms
+   ✓ cycle count setup review and picker (IU-101/IU-106/MDA-206/MDA-226/MDA-237) > loads all material pages so material 201+ is selectable 565ms
+ ✓ components/ReportsPage.test.ts (25 tests) 1430ms
+ ✓ components/CommercialDetailPage.test.ts (12 tests) 1126ms
+ ✓ components/TransferWizard.test.ts (21 tests) 2187ms
+ ✓ components/ServiceTypeAdminForms.test.ts (12 tests) 662ms
+ ✓ components/CommercialRegisterPage.test.ts (9 tests) 501ms
+ ✓ components/EquipmentReviewPage.test.ts (10 tests) 484ms
+ ✓ components/CycleCountSheet.test.ts (25 tests) 3509ms
+   ✓ CycleCountSheet G06 scanner and recovery UX > autofocuses the scan bar and runs scan -> qty -> Enter -> next scan without errors 310ms
+   ✓ CycleCountSheet G06 scanner and recovery UX > keeps the scanner loop working on a 40-line count sheet 1110ms
+ ✓ components/MaterialsPages.test.ts (16 tests) 1280ms
+   ✓ materials list cursor paging > passes the cursor to the API and reaches material 205 on the next page 958ms
+ ✓ components/AdminUsersPage.test.ts (12 tests) 670ms
+ ✓ components/SupplierReceiptForm.test.ts (13 tests) 876ms
+ ✓ components/AdminMastersPages.test.ts (10 tests) 827ms
+   ✓ Admin Models page G11 > supports published tab queries, deep-link prefill and truncation/empty notices 546ms
+ ✓ components/ReceiptsPage.test.ts (11 tests) 1286ms
+ ✓ components/ModelAdminForms.test.ts (11 tests) 417ms
+ ✓ components/AdminUserForms.test.ts (9 tests) 485ms
+ ✓ components/NotificationsPage.test.ts (9 tests) 350ms
+ ✓ components/ModelReviewForm.test.ts (11 tests) 677ms
+ ✓ components/MaterialForm.test.ts (6 tests) 782ms
+ ✓ components/LocationsPage.test.ts (7 tests) 583ms
+ ✓ components/ServiceCatalogueAdminForms.test.ts (8 tests) 589ms
+ ✓ components/CentresPage.test.ts (8 tests) 500ms
+ ✓ components/LocationCreateForm.test.ts (7 tests) 358ms
+ ✓ components/LocationEditForm.test.ts (5 tests) 183ms
+ ✓ components/AdminImportPage.test.ts (5 tests) 293ms
+ ✓ components/ReceiptsSearchPager.test.ts (5 tests) 334ms
+ ✓ components/AdminTeamForms.test.ts (7 tests) 185ms
+ ✓ components/CommercialApprovalInboxPage.test.ts (3 tests) 253ms
+ ✓ components/AuditPage.test.ts (4 tests) 314ms
+ ✓ components/InventoryDetailCorrection.test.ts (5 tests) 209ms
+ ✓ components/NavLinks.test.ts (11 tests) 675ms
+ ✓ components/CommercialWorkspaceForms.test.ts (5 tests) 279ms
+ ✓ components/CentresNarrowLayout.test.ts (2 tests) 127ms
+ ✓ components/QuotationPicker.test.ts (8 tests) 3192ms
+   ✓ T5.2 searchable quotation pickers > debounces material search and fires one request per pause 673ms
+   ✓ T5.2 searchable quotation pickers > shows a service error banner with inline Retry and no raw UUID fallback 399ms
+   ✓ T5.2 searchable quotation pickers > selects a material search result and keeps the linked id in the payload 428ms
+   ✓ T5.3 prefill on select > prefills description, HSN, unit, rate and GST from the chosen material 404ms
+   ✓ T5.3 prefill on select > leaves money blank when the master response is masked 415ms
+   ✓ T5.3 prefill on select > prefills service lines and re-prefills when the selection changes 804ms
+ ✓ components/DecisionForm.test.ts (6 tests) 431ms
+ ✓ components/QuotationMoneyNull.test.ts (3 tests) 214ms
+ ✓ components/AdminTeamsPage.test.ts (7 tests) 219ms
+ ✓ components/AdminConfigPage.test.ts (4 tests) 425ms
+ ✓ components/InventoryNewPrefill.test.ts (4 tests) 135ms
+ ✓ components/ReportFilters.test.ts (6 tests) 314ms
+ ✓ components/CommercialFinanceExportPage.test.ts (4 tests) 131ms
+ ✓ components/EquipmentHistoryPage.test.ts (4 tests) 218ms
+ ✓ components/ReceiptsDateFilterPage.test.ts (4 tests) 246ms
+ ✓ components/QuotationForm.test.ts (4 tests) 319ms
+ ✓ components/QuotationContext.test.ts (4 tests) 206ms
+ ✓ components/ReceiptsTrustedQueryState.test.ts (6 tests) 292ms
+ ✓ components/LoginPage.test.ts (6 tests) 257ms
+ ✓ components/ServicesAdminPage.test.ts (3 tests) 301ms
+ ✓ components/ui/DataTable.test.ts (3 tests) 123ms
+ ✓ components/ApprovalDecisionForm.test.ts (3 tests) 156ms
+ ✓ components/LoginForm.test.ts (3 tests) 201ms
+ ✓ components/Topbar.test.ts (4 tests) 200ms
+ ✓ components/StockMovementForm.test.ts (2 tests) 301ms
+ ✓ components/TransferNewPage.test.ts (4 tests) 185ms
+ ✓ components/ChecklistEditor.test.ts (3 tests) 363ms
+ ✓ components/NotFoundPage.test.ts (3 tests) 161ms
+ ✓ lib/cycle-counts.test.ts (16 tests) 16ms
+ ✓ components/NoAccessPage.test.ts (4 tests) 124ms
+ ✓ domain/access.test.ts (41 tests) 53ms
+ ✓ components/AppLayout.test.ts (2 tests) 62ms
+ ✓ components/Breadcrumbs.test.ts (3 tests) 120ms
+ ✓ app/(app)/inventory/locations/actions.test.ts (14 tests) 34ms
+ ✓ app/(app)/commercial/quotations/[id]/actions.test.ts (9 tests) 28ms
+ ✓ components/NotificationBadgeRefresher.test.ts (4 tests) 58ms
+ ✓ lib/transfers.test.ts (16 tests) 32ms
+ ✓ lib/model-review.test.ts (9 tests) 41ms
+ ✓ lib/stock-movement.test.ts (12 tests) 11ms
+ ✓ lib/reports.test.ts (16 tests) 52ms
+ ✓ components/ReceiptSessionCount.test.ts (3 tests) 65ms
+ ✓ components/Sidebar.test.ts (2 tests) 104ms
+ ✓ components/TicketDecisionForm.test.ts (1 test) 42ms
+ ✓ app/(app)/inventory/materials/actions.test.ts (10 tests) 37ms
+ ✓ lib/inventory-stock.test.ts (11 tests) 19ms
+ ✓ lib/commercial-register.test.ts (9 tests) 47ms
+ ✓ app/(app)/inventory/cycle-counts/actions.test.ts (14 tests) 14ms
+ ✓ app/(app)/admin/users/actions.test.ts (10 tests) 10ms
+ ✓ app/(app)/centres/[id]/actions.test.ts (8 tests) 11ms
+ ✓ lib/queue.test.ts (10 tests) 11ms
+ ✓ app/(app)/equipment/review/actions.test.ts (6 tests) 16ms
+ ✓ lib/supplier-receipts.test.ts (10 tests) 10ms
+ ✓ lib/location-form.test.ts (11 tests) 36ms
+ ✓ lib/notifications.test.ts (9 tests) 8ms
+ ✓ lib/material-form.test.ts (9 tests) 13ms
+ ✓ infrastructure/dashboard-guards.test.ts (63 tests) 37ms
+ ✓ lib/audit.test.ts (6 tests) 9ms
+ ✓ lib/users-admin.test.ts (8 tests) 8ms
+ ✓ app/(app)/inventory/transfers/new/actions.test.ts (7 tests) 31ms
+ ✓ lib/service-types-admin.test.ts (8 tests) 10ms
+ ✓ lib/imports.test.ts (6 tests) 23ms
+ ✓ domain/breadcrumbs.test.ts (9 tests) 22ms
+ ✓ lib/model-admin.test.ts (6 tests) 10ms
+ ✓ lib/projection-health.test.ts (5 tests) 7ms
+ ✓ lib/teams-admin.test.ts (8 tests) 29ms
+ ✓ lib/receipts-filters.test.ts (9 tests) 12ms
+ ✓ app/(app)/admin/teams/actions.test.ts (6 tests) 33ms
+ ✓ app/api/exports/[kind]/route.test.ts (4 tests) 16ms
+ ✓ app/(app)/admin/service-types/actions.test.ts (7 tests) 10ms
+ ✓ lib/centre-correction.test.ts (9 tests) 7ms
+ ✓ app/(app)/admin/models/actions.test.ts (7 tests) 12ms
+ ✓ app/login/actions.test.ts (13 tests) 19ms
+ ✓ lib/materials-list.test.ts (7 tests) 25ms
+ ✓ lib/material-lifecycle.test.ts (3 tests) 5ms
+ ✓ lib/transfers-list.test.ts (5 tests) 6ms
+ ✓ lib/locations-list.test.ts (6 tests) 7ms
+ ✓ app/(app)/queue/[id]/actions.test.ts (5 tests) 12ms
+ ✓ lib/material-decision.test.ts (5 tests) 8ms
+ ✓ infrastructure/api.test.ts (5 tests) 182ms
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 9ms
+ ✓ app/(app)/commercial/approvals/actions.test.ts (3 tests) 20ms
+ ✓ lib/commercial-actions.test.ts (4 tests) 48ms
+ ✓ app/(app)/inventory/transfers/[id]/actions.test.ts (4 tests) 9ms
+ ✓ lib/material-pricing.test.ts (11 tests) 10ms
+ ✓ app/api/commercial/quotations/[id]/pdf/route.test.ts (4 tests) 16ms
+ ✓ app/(app)/inventory/receipts/actions.test.ts (3 tests) 28ms
+ ✓ app/(app)/tickets/[id]/actions.test.ts (5 tests) 38ms
+ ✓ app/(app)/admin/config/actions.test.ts (4 tests) 7ms
+ ✓ lib/inventory-ledger.test.ts (9 tests) 10ms
+ ✓ infrastructure/oidc.test.ts (6 tests) 24ms
+ ✓ app/(app)/notifications/actions.test.ts (5 tests) 9ms
+ ✓ lib/material-minimums.test.ts (4 tests) 30ms
+ ✓ lib/centres-list.test.ts (5 tests) 6ms
+ ✓ lib/tax-profile.test.ts (5 tests) 5ms
+ ✓ lib/change-request-diff.test.ts (3 tests) 5ms
+ ✓ lib/finance-export.test.ts (9 tests) 10ms
+ ✓ lib/format.test.ts (5 tests) 67ms
+ ✓ lib/indian-identifiers.test.ts (4 tests) 6ms
+ ✓ app/api/attachments/[id]/route.test.ts (3 tests) 27ms
+ ✓ lib/receipt-session.test.ts (4 tests) 11ms
+ ✓ lib/centre-detail.test.ts (4 tests) 5ms
+ ✓ lib/commercial-release.test.ts (3 tests) 5ms
+ ✓ lib/approver-coverage.test.ts (3 tests) 8ms
+ ✓ infrastructure/bff-identity.test.ts (5 tests) 12ms
+ ✓ lib/review-feedback.test.ts (2 tests) 5ms
+ ✓ lib/receipt-query-state.test.ts (3 tests) 3ms
+ ✓ lib/centre-requests.test.ts (4 tests) 4ms
+ ✓ infrastructure/page-metadata.test.ts (2 tests) 26ms
+ ✓ domain/schemas.test.ts (7 tests) 11ms
+ ✓ lib/admin-config.test.ts (2 tests) 4ms
+ ✓ infrastructure/session-policy.test.ts (3 tests) 3ms
+ ✓ infrastructure/route-config.test.ts (1 test) 4ms
+
+ Test Files  143 passed (143)
+      Tests  1111 passed (1111)
+   Start at  23:49:46
+   Duration  19.89s (transform 9.00s, setup 0ms, collect 28.06s, tests 37.71s, environment 55.14s, prepare 19.21s)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run'
+
+=== 2027-01-01T23:50:28 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:50:45 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:51:30 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run build'
+
+> anita-operations-console@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.29
+   - Experiments (use with caution):
+     · serverActions
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 6.3s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/8) ...
+   Generating static pages (2/8) 
+   Generating static pages (4/8) 
+   Generating static pages (6/8) 
+ ✓ Generating static pages (8/8)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                         Size  First Load JS
+┌ ƒ /                                              174 B         103 kB
+├ ƒ /_not-found                                    174 B         103 kB
+├ ƒ /admin/config                                3.04 kB         110 kB
+├ ƒ /admin/import                                2.66 kB         109 kB
+├ ƒ /admin/models                                4.81 kB         111 kB
+├ ƒ /admin/service-types                         5.94 kB         112 kB
+├ ƒ /admin/services                              6.18 kB         112 kB
+├ ƒ /admin/teams                                 3.01 kB         106 kB
+├ ƒ /admin/users                                 4.27 kB         107 kB
+├ ƒ /api/address/resolve                           174 B         103 kB
+├ ƒ /api/attachments/[id]                          174 B         103 kB
+├ ƒ /api/audit/export                              174 B         103 kB
+├ ƒ /api/commercial/finance-export                 174 B         103 kB
+├ ƒ /api/commercial/quotations/[id]/pdf            174 B         103 kB
+├ ƒ /api/exports/[kind]                            174 B         103 kB
+├ ƒ /api/imports/[batchId]/errors                  174 B         103 kB
+├ ƒ /api/imports/[batchId]/result                  174 B         103 kB
+├ ƒ /api/imports/templates/[dataset]               174 B         103 kB
+├ ƒ /api/materials/[id]/image                      174 B         103 kB
+├ ƒ /api/service-reports/[ticketId]/pdf            174 B         103 kB
+├ ƒ /api/service-reports/[ticketId]/signed-copy    174 B         103 kB
+├ ƒ /audit                                       2.49 kB         118 kB
+├ ƒ /auth/callback                                 174 B         103 kB
+├ ƒ /centres                                       189 B         106 kB
+├ ƒ /centres/[id]                                5.58 kB         112 kB
+├ ƒ /commercial                                    175 B         106 kB
+├ ƒ /commercial/approvals                        1.91 kB         108 kB
+├ ƒ /commercial/finance-export                     175 B         106 kB
+├ ƒ /commercial/quotations/[id]                  7.35 kB         127 kB
+├ ƒ /commercial/quotations/new                     177 B         113 kB
+├ ƒ /equipment/[id]                                189 B         106 kB
+├ ƒ /equipment/review                             4.5 kB         118 kB
+├ ○ /icon.svg                                        0 B            0 B
+├ ƒ /inventory                                     178 B         110 kB
+├ ƒ /inventory/[id]                              3.95 kB         120 kB
+├ ƒ /inventory/cycle-counts                        189 B         106 kB
+├ ƒ /inventory/cycle-counts/[id]                 12.4 kB         130 kB
+├ ƒ /inventory/cycle-counts/new                  4.47 kB         120 kB
+├ ƒ /inventory/holds                               189 B         106 kB
+├ ƒ /inventory/locations                         3.85 kB         110 kB
+├ ƒ /inventory/materials                           728 B         107 kB
+├ ƒ /inventory/materials/[id]                     1.9 kB         117 kB
+├ ƒ /inventory/materials/[id]/edit                 128 B         112 kB
+├ ƒ /inventory/materials/new                       128 B         112 kB
+├ ƒ /inventory/new                               6.18 kB         112 kB
+├ ƒ /inventory/receipts                          7.38 kB         114 kB
+├ ƒ /inventory/transfers                           189 B         106 kB
+├ ƒ /inventory/transfers/[id]                    2.71 kB         123 kB
+├ ƒ /inventory/transfers/new                     6.56 kB         118 kB
+├ ƒ /login                                       1.46 kB         104 kB
+├ ƒ /no-access                                     189 B         106 kB
+├ ƒ /notifications                                 801 B         107 kB
+├ ƒ /queue                                         383 B         107 kB
+├ ƒ /queue/[id]                                  3.44 kB         110 kB
+├ ƒ /reports                                     8.95 kB         115 kB
+├ ƒ /submissions/[id]                              175 B         106 kB
+├ ƒ /tickets                                       189 B         106 kB
+└ ƒ /tickets/[id]                                  887 B         107 kB
++ First Load JS shared by all                     103 kB
+  ├ chunks/1255-b84741b894bb9354.js              46.6 kB
+  ├ chunks/4bd1b696-f785427dddbba9fb.js          54.2 kB
+  └ other shared chunks (total)                  1.93 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run build'
+
+=== 2027-01-01T23:56:03 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx playwright test'
+
+Running 48 tests using 5 workers
+
+  ✓   1 [chromium] › tests/e2e/login-a11y.spec.ts:4:5 › login page has no serious or critical accessibility violations (4.0s)
+  ✓   4 [chromium] › tests/e2e/flow03-topbar.spec.ts:82:7 › Flow 03 row 10 top bar and breadcrumbs › keeps the top bar on detail routes without duplicating page breadcrumbs (5.5s)
+  ✓   2 [chromium] › tests/e2e/flow03-topbar.spec.ts:64:7 › Flow 03 row 10 top bar and breadcrumbs › shows the error banner state with the top bar and no axe violations (7.2s)
+  ✓   8 [chromium] › tests/e2e/qa-centres-shell.spec.ts:279:7 › Category E centres and shell authenticated verification › [MDA-325] skip link is first tab stop, moves focus to main, and focus rings are visible (5.0s)
+  ✓   9 [chromium] › tests/e2e/qa-centres-shell.spec.ts:338:7 › Category E centres and shell authenticated verification › [MDA-325] brand link returns to home and nav groups collapse/expand by keyboard (3.3s)
+  ✓   3 [chromium] › tests/e2e/flow03-topbar.spec.ts:16:7 › Flow 03 row 10 top bar and breadcrumbs › renders role-safe breadcrumbs, bell and user menu with axe-clean states (16.6s)
+  ✓   5 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row unknown live check page (22.5s)
+  ✓  11 [chromium] › tests/e2e/qa-centres-shell.spec.ts:449:7 › Category E centres and shell authenticated verification › [RM-051] centre detail role notes and correction/verification/audit gating (12.4s)
+  ✓  10 [chromium] › tests/e2e/qa-centres-shell.spec.ts:370:7 › Category E centres and shell authenticated verification › [RM-051] centre directory role scope note, records disclosure and reviewer-only queue link (13.5s)
+  ✓   6 [chromium] › tests/e2e/qa-centres-shell.spec.ts:146:7 › Category E centres and shell authenticated verification › [MDA-325] each role lands on its home with its permitted nav, active item and captions (28.4s)
+  ✓  15 [chromium] › tests/e2e/qa-centres-shell.spec.ts:848:7 › Category E centres and shell authenticated verification › [RM-055] centres table links are keyboard reachable with a visible focus ring at 390px (4.2s)
+  ✓  14 [chromium] › tests/e2e/qa-centres-shell.spec.ts:718:7 › Category E centres and shell authenticated verification › [T12/WEB-02] centre directory headers are uppercase sort buttons driven by the URL (8.4s)
+  ✓  13 [chromium] › tests/e2e/qa-centres-shell.spec.ts:675:7 › Category E centres and shell authenticated verification › [T11/WEB-08] centre directory stacks only when its table container is under 600px, not by window width (14.9s)
+  ✓  17 [chromium] › tests/e2e/qa-centres-shell.spec.ts:1062:7 › Category E centres and shell authenticated verification › [RM-062] centres role gates deny non-centre roles in the UI and API (7.7s)
+  ✓  18 [chromium] › tests/e2e/qa-centres-shell.spec.ts:1102:7 › Category E centres and shell authenticated verification › [RM-062] centres keyboard-only journey submits search, recovers from empty state, and detail page fits 390px (3.7s)
+  ✓  20 [chromium] › tests/e2e/qa-inventory.spec.ts:23:7 › Category E inventory authenticated verification › [IU-002] inventory user sees accessible stock metric definitions beside the summary (3.9s)
+  ✓  12 [chromium] › tests/e2e/qa-centres-shell.spec.ts:567:7 › Category E centres and shell authenticated verification › [RM-055] centres shell and table have no horizontal overflow at 375/390/768/1440 and stack cards on mobile (30.9s)
+  ✓  16 [chromium] › tests/e2e/qa-centres-shell.spec.ts:892:7 › Category E centres and shell authenticated verification › [RM-062] centre directory search, wildcard escaping, exact PIN, district, status and sort work in the browser (21.3s)
+  ✓  23 [chromium] › tests/e2e/qa-inventory.spec.ts:147:7 › Category E inventory authenticated verification › [IU-011] pure field_visitor keeps scoped read APIs but is denied inventory management APIs (1.7s)
+  ✓  21 [chromium] › tests/e2e/qa-inventory.spec.ts:90:7 › Category E inventory authenticated verification › [IU-002] stock metric definitions wrap and remain accessible at 390/768/1440px (9.9s)
+  ✓  24 [chromium] › tests/e2e/qa-inventory.spec.ts:192:7 › Category E inventory authenticated verification › [IU-029][IU-049] transfer wizard structure, focus order, searchable pickers and validation summary (3.7s)
+  ✓  26 [chromium] › tests/e2e/qa-inventory.spec.ts:497:7 › Category E inventory authenticated verification › [IU-053] receipts records search label/placeholder names widened fields and forwards filter_q (2.5s)
+  ✓  27 [chromium] › tests/e2e/qa-inventory.spec.ts:529:7 › Category E inventory authenticated verification › [IU-054] inventory user sees receipt steps, grouped fieldsets, reference hint and hidden cost (1.7s)
+  ✓  28 [chromium] › tests/e2e/qa-inventory.spec.ts:628:7 › Category E inventory authenticated verification › [IU-054][MDA-179] master_data_admin sees the tailored read-only receipts page (2.1s)
+  ✓  22 [chromium] › tests/e2e/qa-inventory.spec.ts:117:7 › Category E inventory authenticated verification › [IU-011] pure field_visitor is denied internal dashboard routes but can open notifications (17.0s)
+  ✓  25 [chromium] › tests/e2e/qa-inventory.spec.ts:451:7 › Category E inventory authenticated verification › [IU-029] transfer action bar is sticky at <=1100px and pages fit 390/768/1440px (9.3s)
+  ✓  29 [chromium] › tests/e2e/qa-inventory.spec.ts:660:7 › Category E inventory authenticated verification › [IU-054][MDA-179] system_admin receipts form shows cost field and Enter advances focus (2.2s)
+  ✓  30 [chromium] › tests/e2e/qa-inventory.spec.ts:700:7 › Category E inventory authenticated verification › [IU-054] reporting_manager is denied at the receipts page gate (role-matrix discrepancy recorded) (2.1s)
+  ✓   7 [chromium] › tests/e2e/qa-centres-shell.spec.ts:211:7 › Category E centres and shell authenticated verification › [MDA-325] shell fits 390/768/1024/1440 with no overflow and keeps sign out visible at 768 height (1.1m)
+  ✓  32 [chromium] › tests/e2e/qa-inventory.spec.ts:740:7 › Category E inventory authenticated verification › [MDA-148] inventory_user sees sale pricing read-only and no cost or valuation (2.1s)
+  ✓  33 [chromium] › tests/e2e/qa-inventory.spec.ts:787:7 › Category E inventory authenticated verification › [MDA-148] master_data_admin sees cost/valuation and can edit commercial pricing (3.7s)
+  ✓  34 [chromium] › tests/e2e/qa-inventory.spec.ts:826:7 › Category E inventory authenticated verification › [MDA-148] field_visitor and website_admin have no inventory/material nav links and are denied routes (8.1s)
+  ✓  31 [chromium] › tests/e2e/qa-inventory.spec.ts:709:7 › Category E inventory authenticated verification › [IU-053][IU-054][MDA-179] receipts list/form and read-only layout fit 390/768/1440px with no serious axe issues (11.6s)
+  ✓  35 [chromium] › tests/e2e/qa-inventory.spec.ts:855:7 › Category E inventory authenticated verification › [MDA-148] materials list/detail/edit fit 390/768/1440px with no serious axe issues (11.5s)
+  ✓  39 [chromium] › tests/e2e/qa-reports-queue.spec.ts:394:7 › Category E reports and queue authenticated verification › [MDA-088] queue status navigation uses aria-current, row focus ring is visible and time tooltips show UTC (1.2s)
+  ✓  40 [chromium] › tests/e2e/qa-reports-queue.spec.ts:438:7 › Category E reports and queue authenticated verification › [MDA-088][RM-014] queue outcome, list error and detail error banners receive keyboard focus (6.3s)
+  ✓  38 [chromium] › tests/e2e/qa-reports-queue.spec.ts:345:7 › Category E reports and queue authenticated verification › [IU-131] reporting_manager reports render scope copy and no broken links in its scoped rows (10.7s)
+  ✓  42 [chromium] › tests/e2e/qa-reports-queue.spec.ts:599:7 › Category E reports and queue authenticated verification › [MDA-088][RM-014] queue list and status tabs fit 390/768/1440px with no serious axe issues (4.5s)
+  ✓  36 [chromium] › tests/e2e/qa-reports-queue.spec.ts:85:7 › Category E reports and queue authenticated verification › [IU-131] system_admin report row ticket/centre/material/transaction links all resolve (21.9s)
+  ✓  41 [chromium] › tests/e2e/qa-reports-queue.spec.ts:516:7 › Category E reports and queue authenticated verification › [MDA-088][RM-014] queue role access, status tabs and empty-state copy are correct (7.7s)
+  ✓  37 [chromium] › tests/e2e/qa-reports-queue.spec.ts:171:7 › Category E reports and queue authenticated verification › [IU-131] master_data_admin and inventory_user see role-appropriate links without ticket links (28.6s)
+  ✘  44 [chromium] › tests/e2e/qa-reports-queue.spec.ts:702:7 › Category E reports and queue authenticated verification › [MDA-288] invalid report filters show inline validation and disable export links (11.8s)
+  ✘  43 [chromium] › tests/e2e/qa-reports-queue.spec.ts:627:7 › Category E reports and queue authenticated verification › [MDA-288] reports tabs, filter form, presets, apply and clear work in the browser (15.9s)
+  ✓  47 [chromium] › tests/e2e/qa-reports-queue.spec.ts:884:7 › Category E reports and queue authenticated verification › [MDA-288] report tables are keyboard-scrollable, semantic and fit 390/768/1440px with no serious axe issues (18.3s)
+  ✘  19 [chromium] › tests/e2e/qa-company-tax-profile.spec.ts:98:7 › Category G company tax profile authenticated verification › [AND-05] non-admin refused, GSTIN/state mismatch rejected inline, unset-profile draft shows notice and exact issue error (1.5m)
+  -  48 [chromium] › tests/e2e/qa-company-tax-profile.spec.ts:203:7 › Category G company tax profile authenticated verification › [AND-05] saving the profile persists and recalculates drafts; web issue shows CGST+SGST and IGST
+  ✓  46 [chromium] › tests/e2e/qa-reports-queue.spec.ts:844:7 › Category E reports and queue authenticated verification › [MDA-288] reports role scope labels match each role on visits and materials (41.4s)
+  ✘  45 [chromium] › tests/e2e/qa-reports-queue.spec.ts:751:7 › Category E reports and queue authenticated verification › [MDA-288] authenticated CSV/JSON downloads carry export columns, headers and metadata (1.5m)
+
+
+  1) [chromium] › tests/e2e/qa-company-tax-profile.spec.ts:98:7 › Category G company tax profile authenticated verification › [AND-05] non-admin refused, GSTIN/state mismatch rejected inline, unset-profile draft shows notice and exact issue error 
+
+    Test timeout of 90000ms exceeded.
+
+    Error: locator.click: Test timeout of 90000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Issue quotation' })
+
+
+      194 |     await expect(notice).toBeVisible();
+      195 |     await expect(notice).toContainText("company GST state has not been set yet");
+    > 196 |     await page.getByRole("button", { name: "Issue quotation" }).click();
+          |                                                                 ^
+      197 |     const issueError = page.locator(".quotation-actions .banner-error");
+      198 |     await expect(issueError).toContainText(SELLER_ERROR);
+      199 |     const stillDraft = await backendGet(page, `/v1/quotations/${intraId}`);
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/qa-company-tax-profile.spec.ts:196:65
+
+    Error Context: test-results/qa-company-tax-profile-Cat-c7401-otice-and-exact-issue-error-chromium/error-context.md
+
+  2) [chromium] › tests/e2e/qa-reports-queue.spec.ts:627:7 › Category E reports and queue authenticated verification › [MDA-288] reports tabs, filter form, presets, apply and clear work in the browser 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator: locator('.report-export-bar a').filter({ hasText: 'Download CSV' })
+    Expected pattern: /district=/
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toHaveAttribute" locator('.report-export-bar a').filter({ hasText: 'Download CSV' }) with timeout 10000ms
+      - waiting for locator('.report-export-bar a').filter({ hasText: 'Download CSV' })
+
+
+      685 |     await expect(
+      686 |       page.locator('.report-export-bar a', { hasText: "Download CSV" }),
+    > 687 |     ).toHaveAttribute("href", /district=/);
+          |       ^
+      688 |
+      689 |     await page
+      690 |       .getByRole("link", { name: "Clear all filters" })
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/qa-reports-queue.spec.ts:687:7
+
+    Error Context: test-results/qa-reports-queue-Category--5aa27-d-clear-work-in-the-browser-chromium/error-context.md
+
+  3) [chromium] › tests/e2e/qa-reports-queue.spec.ts:702:7 › Category E reports and queue authenticated verification › [MDA-288] invalid report filters show inline validation and disable export links 
+
+    Error: expect(locator).toBeDisabled() failed
+
+    Locator: locator('.report-export-bar button').filter({ hasText: 'Download CSV' })
+    Expected: disabled
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeDisabled" locator('.report-export-bar button').filter({ hasText: 'Download CSV' }) with timeout 10000ms
+      - waiting for locator('.report-export-bar button').filter({ hasText: 'Download CSV' })
+
+
+      744 |       await expect(
+      745 |         page.locator(".report-export-bar button", { hasText: "Download CSV" }),
+    > 746 |       ).toBeDisabled();
+          |         ^
+      747 |       await expect(page.locator(".report-table")).toHaveCount(0);
+      748 |     }
+      749 |   });
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/qa-reports-queue.spec.ts:746:9
+
+    Error Context: test-results/qa-reports-queue-Category--83070-on-and-disable-export-links-chromium/error-context.md
+
+  4) [chromium] › tests/e2e/qa-reports-queue.spec.ts:751:7 › Category E reports and queue authenticated verification › [MDA-288] authenticated CSV/JSON downloads carry export columns, headers and metadata 
+
+    Test timeout of 90000ms exceeded.
+
+    Error: locator.getAttribute: Test timeout of 90000ms exceeded.
+    Call log:
+      - waiting for locator('.report-export-bar a').filter({ hasText: 'Download CSV' })
+
+
+      765 |       hasText: "Download JSON",
+      766 |     });
+    > 767 |     const csvHref = await csvLink.getAttribute("href");
+          |                                   ^
+      768 |     const jsonHref = await jsonLink.getAttribute("href");
+      769 |     expect(csvHref).toBeTruthy();
+      770 |     expect(jsonHref).toBeTruthy();
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/qa-reports-queue.spec.ts:767:35
+
+    Error Context: test-results/qa-reports-queue-Category--a4e83-olumns-headers-and-metadata-chromium/error-context.md
+
+  4 failed
+    [chromium] › tests/e2e/qa-company-tax-profile.spec.ts:98:7 › Category G company tax profile authenticated verification › [AND-05] non-admin refused, GSTIN/state mismatch rejected inline, unset-profile draft shows notice and exact issue error 
+    [chromium] › tests/e2e/qa-reports-queue.spec.ts:627:7 › Category E reports and queue authenticated verification › [MDA-288] reports tabs, filter form, presets, apply and clear work in the browser 
+    [chromium] › tests/e2e/qa-reports-queue.spec.ts:702:7 › Category E reports and queue authenticated verification › [MDA-288] invalid report filters show inline validation and disable export links 
+    [chromium] › tests/e2e/qa-reports-queue.spec.ts:751:7 › Category E reports and queue authenticated verification › [MDA-288] authenticated CSV/JSON downloads carry export columns, headers and metadata 
+  1 did not run
+  43 passed (3.2m)
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && npx playwright test'
+
+=== 2027-01-02T00:00:49 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx playwright test tests/e2e/qa-reports-queue.spec.ts'
+
+Running 12 tests using 5 workers
+
+  ✘   5 [chromium] › tests/e2e/qa-reports-queue.spec.ts:171:7 › Category E reports and queue authenticated verification › [IU-131] master_data_admin and inventory_user see role-appropriate links without ticket links (33.4s)
+  ✓   1 [chromium] › tests/e2e/qa-reports-queue.spec.ts:394:7 › Category E reports and queue authenticated verification › [MDA-088] queue status navigation uses aria-current, row focus ring is visible and time tooltips show UTC (38.8s)
+  ✓   4 [chromium] › tests/e2e/qa-reports-queue.spec.ts:345:7 › Category E reports and queue authenticated verification › [IU-131] reporting_manager reports render scope copy and no broken links in its scoped rows (49.7s)
+  ✓   7 [chromium] › tests/e2e/qa-reports-queue.spec.ts:599:7 › Category E reports and queue authenticated verification › [MDA-088][RM-014] queue list and status tabs fit 390/768/1440px with no serious axe issues (12.7s)
+  ✓   2 [chromium] › tests/e2e/qa-reports-queue.spec.ts:438:7 › Category E reports and queue authenticated verification › [MDA-088][RM-014] queue outcome, list error and detail error banners receive keyboard focus (55.2s)
+  ✓   9 [chromium] › tests/e2e/qa-reports-queue.spec.ts:702:7 › Category E reports and queue authenticated verification › [MDA-288] invalid report filters show inline validation and disable export links (7.4s)
+  ✓   8 [chromium] › tests/e2e/qa-reports-queue.spec.ts:627:7 › Category E reports and queue authenticated verification › [MDA-288] reports tabs, filter form, presets, apply and clear work in the browser (11.7s)
+  ✓   6 [chromium] › tests/e2e/qa-reports-queue.spec.ts:516:7 › Category E reports and queue authenticated verification › [MDA-088][RM-014] queue role access, status tabs and empty-state copy are correct (24.6s)
+  ✓   3 [chromium] › tests/e2e/qa-reports-queue.spec.ts:85:7 › Category E reports and queue authenticated verification › [IU-131] system_admin report row ticket/centre/material/transaction links all resolve (1.1m)
+  ✓  10 [chromium] › tests/e2e/qa-reports-queue.spec.ts:751:7 › Category E reports and queue authenticated verification › [MDA-288] authenticated CSV/JSON downloads carry export columns, headers and metadata (14.2s)
+  ✓  12 [chromium] › tests/e2e/qa-reports-queue.spec.ts:884:7 › Category E reports and queue authenticated verification › [MDA-288] report tables are keyboard-scrollable, semantic and fit 390/768/1440px with no serious axe issues (19.3s)
+  ✓  11 [chromium] › tests/e2e/qa-reports-queue.spec.ts:844:7 › Category E reports and queue authenticated verification › [MDA-288] reports role scope labels match each role on visits and materials (43.0s)
+
+
+  1) [chromium] › tests/e2e/qa-reports-queue.spec.ts:171:7 › Category E reports and queue authenticated verification › [IU-131] master_data_admin and inventory_user see role-appropriate links without ticket links 
+
+    Error: reports materials
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 500
+
+      39 |     `/v1/reports/${tab}?limit=500`,
+      40 |   )) as { status: number; body: { items?: any[] } | null };
+    > 41 |   expect(response.status, `reports ${tab}`).toBe(200);
+         |                                             ^
+      42 |   return response.body?.items ?? [];
+      43 | }
+      44 |
+        at reportItems (/Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/qa-reports-queue.spec.ts:41:45)
+        at /Users/aiwork/codebase/fieldvisit-ocr/dashboard/tests/e2e/qa-reports-queue.spec.ts:178:29
+
+    Error Context: test-results/qa-reports-queue-Category--3da6c--links-without-ticket-links-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/qa-reports-queue.spec.ts:171:7 › Category E reports and queue authenticated verification › [IU-131] master_data_admin and inventory_user see role-appropriate links without ticket links 
+  11 passed (1.8m)
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && npx playwright test tests/e2e/qa-reports-queue.spec.ts'
+
+=== 2027-01-02T00:03:08 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx playwright test tests/e2e/qa-reports-queue.spec.ts -g "IU-131" --workers=1'
+
+Running 3 tests using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/qa-reports-queue.spec.ts:85:7 › Category E reports and queue authenticated verification › [IU-131] system_admin report row ticket/centre/material/transaction links all resolve (20.9s)
+  ✓  2 [chromium] › tests/e2e/qa-reports-queue.spec.ts:171:7 › Category E reports and queue authenticated verification › [IU-131] master_data_admin and inventory_user see role-appropriate links without ticket links (28.4s)
+  ✓  3 [chromium] › tests/e2e/qa-reports-queue.spec.ts:345:7 › Category E reports and queue authenticated verification › [IU-131] reporting_manager reports render scope copy and no broken links in its scoped rows (10.6s)
+
+  3 passed (1.0m)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx playwright test tests/e2e/qa-reports-queue.spec.ts -g "IU-131" --workers=1'

@@ -10,8 +10,12 @@ import {
   importActionLabel,
   importConfirmSummary,
   importDatasetLabel,
+  importBatchCounts,
+  importBlockedBanner,
   importErrorHelp,
   importErrorMessage,
+  importErrorRowView,
+  importStepperSteps,
   importModeLabel,
   importPrerequisiteNotice,
   importStatusLabel,
@@ -152,5 +156,45 @@ describe("MW-12 import helpers", () => {
     expect(formatOpeningLocationTotals(totals)).toContain(
       "LOC-B: 2 entries · 5 pcs",
     );
+  });
+
+  it("derives stepper states, summary counts, blocked banner and error repair rows", () => {
+    expect(importStepperSteps(null).map((step) => [(step.label), step.state])).toEqual([
+      ["Upload CSV", "active"],
+      ["Dry run", "pending"],
+      ["Confirm import", "pending"],
+      ["Result", "pending"],
+    ]);
+    const errorSteps = importStepperSteps({ status: "validated", error_count: 3 });
+    expect(errorSteps[1]).toMatchObject({
+      label: "Dry run — 3 errors found",
+      state: "error",
+    });
+    const cleanSteps = importStepperSteps({ status: "validated", error_count: 0 });
+    expect(cleanSteps[2].state).toBe("active");
+    expect(cleanSteps[1].label).toBe("Dry run — no errors");
+    expect(importStepperSteps({ status: "completed", error_count: 0 })[3].state).toBe("done");
+    expect(importStepperSteps({ status: "failed", error_count: 1 })[2].state).toBe("error");
+    expect(importBatchCounts({ row_count: 42, error_count: 3 })).toEqual({
+      total: 42,
+      valid: 39,
+      errors: 3,
+    });
+    expect(importBlockedBanner(0)).toBeNull();
+    expect(importBlockedBanner(1)).toContain("1 error row is fixed");
+    expect(importBlockedBanner(3)).toContain("3 error rows are fixed");
+    const view = importErrorRowView(
+      { line: 7, column: "unit", code: "IMPORT_ROW_INVALID", message: "Unit is missing", value: "MAT-XR-031" },
+      [{ line: 7, material_code: "MAT-XR-031", material_name: "Fuse", location_code: null, quantity: null, unit: null, current_on_hand: null, projected_on_hand: null, condition: null, reason: null }],
+    );
+    expect(view).toMatchObject({ row: 7, code: "MAT-XR-031" });
+    expect(view.problem).toContain("Unit is missing");
+    expect(view.problem).toContain("[unit]");
+    expect(view.howToFix).toContain("How to fix:");
+    const fallback = importErrorRowView(
+      { line: 9, column: "quantity", code: "IMPORT_ROW_INVALID", message: "Opening quantity must be positive", value: "-1" },
+      [],
+    );
+    expect(fallback.code).toBe("-1");
   });
 });

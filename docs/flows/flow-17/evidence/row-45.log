@@ -1,0 +1,41 @@
+
+=== 2027-01-01T20:47:16 ===
+$ npm --prefix dashboard run test -- components/AdminMastersPages.test.ts components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/AdminMastersPages.test.ts components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ components/ChecklistEditor.test.ts (3 tests) 204ms
+ ✓ components/ServiceTypeAdminForms.test.ts (9 tests) 450ms
+ ✓ components/AdminMastersPages.test.ts (9 tests) 556ms
+   ✓ Admin Models page G11 > supports published tab queries, deep-link prefill and truncation/empty notices 375ms
+
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+   Start at  20:47:13
+   Duration  2.13s (transform 458ms, setup 0ms, collect 933ms, tests 1.21s, environment 2.41s, prepare 281ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- components/AdminMastersPages.test.ts components/ServiceTypeAdminForms.test.ts components/ChecklistEditor.test.ts
+
+=== 2027-01-01T20:47:19 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:47:25 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

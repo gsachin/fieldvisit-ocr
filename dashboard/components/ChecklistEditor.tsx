@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   MAX_SERVICE_CHECKLIST_ITEM_LENGTH,
   MAX_SERVICE_CHECKLIST_ITEMS,
+  SERVICE_CHECKLIST_HELP,
   checklistItemError,
   checklistPreviewItems,
   normalizeChecklistItem,
@@ -84,11 +85,9 @@ export function ChecklistEditor({
       className="checklist-editor"
       aria-describedby={error || hasItemErrors ? listErrorId : undefined}
     >
-      <legend>Checklist</legend>
+      <legend>Checklist items</legend>
       <span className="field-hint">
-        Each item is one checklist line. Up to {MAX_SERVICE_CHECKLIST_ITEMS}{" "}
-        items, {MAX_SERVICE_CHECKLIST_ITEM_LENGTH} characters each. Blank rows
-        are ignored.
+        {SERVICE_CHECKLIST_HELP} Blank rows are ignored.
       </span>
       <div className="checklist-rows">
         {items.map((item, index) => {

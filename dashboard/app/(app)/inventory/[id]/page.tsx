@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AuditHistory } from "@/components/AuditHistory";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { MaterialDecisionForm } from "@/components/MaterialDecisionForm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -221,11 +222,11 @@ export default async function MaterialTransactionPage({
 
   return (
     <>
-      <div className="crumb">
-        <Link href="/inventory">Inventory</Link>
-        <span aria-hidden="true">/</span>
-        <span>{item.material_code ?? "Material movement"}</span>
-      </div>
+      <Breadcrumbs
+        route="/inventory/[id]"
+        roles={session.roles}
+        currentLabel={item.material_code ?? "Material movement"}
+      />
 
       <PageHeader
         title={item.material_name ?? "Material movement"}

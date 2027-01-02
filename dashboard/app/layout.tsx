@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s · Anita Operations",
   },
   description:
-    "Centre approvals and master data for Anita Medical Systems field service.",
+    "Operations console for Anita Medical field service: centre approvals, service tickets, inventory, commercial and administration.",
 };
 
 export default function RootLayout({

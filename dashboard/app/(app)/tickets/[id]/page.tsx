@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AttachmentGrid } from "@/components/AttachmentGrid";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Panel } from "@/components/ui/Panel";
 import { StatusPill } from "@/components/StatusPill";
@@ -171,11 +172,11 @@ export default async function TicketPage({
 
   return (
     <>
-      <div className="crumb">
-        <Link href="/tickets">Service tickets</Link>
-        <span aria-hidden="true">/</span>
-        <span>{ticket.code}</span>
-      </div>
+      <Breadcrumbs
+        route="/tickets/[id]"
+        roles={session.roles}
+        currentLabel={ticket.code}
+      />
 
       <PageHeader
         title={ticket.code}

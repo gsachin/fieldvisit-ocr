@@ -1,0 +1,48 @@
+
+=== 2027-01-01T23:20:36 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts app/api/exports/\[kind\]/route.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ app/api/exports/[kind]/route.test.ts (4 tests) 34ms
+ ✓ lib/reports.test.ts (16 tests) 45ms
+ ✓ components/ReportFilters.test.ts (6 tests) 326ms
+ ✓ components/ReportsPage.test.ts (25 tests) 945ms
+
+ Test Files  4 passed (4)
+      Tests  51 passed (51)
+   Start at  23:20:33
+   Duration  2.63s (transform 556ms, setup 0ms, collect 1.03s, tests 1.35s, environment 1.38s, prepare 568ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/ReportsPage.test.ts components/ReportFilters.test.ts lib/reports.test.ts app/api/exports/\[kind\]/route.test.ts'
+
+=== 2027-01-01T23:20:36 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:20:39 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:42:49 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=84 FLOW08_ROUTE=/reports FLOW08_ROLE=reporting_manager FLOW08_SLUG=reports-export FLOW08_EXPECTS="Export CSV||Export JSON||max 10,000" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 84 live check reports-export (9.2s)
+
+  1 passed (10.8s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=84 FLOW08_ROUTE=/reports FLOW08_ROLE=reporting_manager FLOW08_SLUG=reports-export FLOW08_EXPECTS="Export CSV||Export JSON||max 10,000" npx playwright test tests/e2e/flow08-live.spec.ts'

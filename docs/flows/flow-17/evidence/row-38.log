@@ -1,0 +1,84 @@
+
+=== 2027-01-01T20:28:30 ===
+$ npm --prefix dashboard run test -- lib/teams-admin.test.ts components/AdminTeamForms.test.ts components/AdminTeamsPage.test.ts 'app/(app)/admin/teams/actions.test.ts'
+
+> anita-operations-console@0.1.0 test
+> vitest run lib/teams-admin.test.ts components/AdminTeamForms.test.ts components/AdminTeamsPage.test.ts app/(app)/admin/teams/actions.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/teams-admin.test.ts (6 tests) 26ms
+ ✓ app/(app)/admin/teams/actions.test.ts (3 tests) 11ms
+ ✓ components/AdminTeamForms.test.ts (4 tests) 129ms
+ ❯ components/AdminTeamsPage.test.ts (4 tests | 1 failed) 133ms
+   × TeamsPage Flow 17 > shows the Teams header, team count and strong updated banner 105ms
+     → expected '2teams' to contain '2 teams'
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 16 passed (17)
+   Start at  20:28:29
+   Duration  1.45s (transform 266ms, setup 0ms, collect 486ms, tests 298ms, environment 1.41s, prepare 414ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  components/AdminTeamsPage.test.ts > TeamsPage Flow 17 > shows the Teams header, team count and strong updated banner
+AssertionError: expected '2teams' to contain '2 teams'
+
+Expected: "2 teams"
+Received: "2teams"
+
+ ❯ components/AdminTeamsPage.test.ts:122:64
+    120|       "Teams and the manager whose approvals and scope apply to their …
+    121|     );
+    122|     expect(container.querySelector(".page-meta")?.textContent).toConta…
+       |                                                                ^
+    123|       "2 teams",
+    124|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+@@EXIT 1 npm --prefix dashboard run test -- lib/teams-admin.test.ts components/AdminTeamForms.test.ts components/AdminTeamsPage.test.ts 'app/(app)/admin/teams/actions.test.ts'
+
+=== 2027-01-01T20:28:43 ===
+$ npm --prefix dashboard run test -- lib/teams-admin.test.ts components/AdminTeamForms.test.ts components/AdminTeamsPage.test.ts 'app/(app)/admin/teams/actions.test.ts'
+
+> anita-operations-console@0.1.0 test
+> vitest run lib/teams-admin.test.ts components/AdminTeamForms.test.ts components/AdminTeamsPage.test.ts app/(app)/admin/teams/actions.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/teams-admin.test.ts (6 tests) 22ms
+ ✓ app/(app)/admin/teams/actions.test.ts (3 tests) 7ms
+ ✓ components/AdminTeamForms.test.ts (4 tests) 112ms
+ ✓ components/AdminTeamsPage.test.ts (4 tests) 106ms
+
+ Test Files  4 passed (4)
+      Tests  17 passed (17)
+   Start at  20:28:42
+   Duration  1.36s (transform 270ms, setup 0ms, collect 597ms, tests 247ms, environment 1.27s, prepare 440ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- lib/teams-admin.test.ts components/AdminTeamForms.test.ts components/AdminTeamsPage.test.ts 'app/(app)/admin/teams/actions.test.ts'
+
+=== 2027-01-01T20:28:46 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T20:28:53 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

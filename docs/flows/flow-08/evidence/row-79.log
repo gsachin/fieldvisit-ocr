@@ -1,0 +1,85 @@
+
+=== 2027-01-01T23:14:35 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminConfigPage.test.ts lib/admin-config.test.ts app/\(app\)/admin/config/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ❯ lib/admin-config.test.ts (2 tests | 1 failed) 15ms
+   × Flow 08 admin config read-only helpers > documents feature/safety settings with a read-only notice and no secrets 11ms
+     → expected 'Append-only audit trail; documented 7…' to contain 'automated purge'
+ ✓ app/(app)/admin/config/actions.test.ts (4 tests) 9ms
+ ✓ components/AdminConfigPage.test.ts (4 tests) 231ms
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 9 passed (10)
+   Start at  23:14:33
+   Duration  1.97s (transform 337ms, setup 0ms, collect 506ms, tests 255ms, environment 814ms, prepare 501ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  lib/admin-config.test.ts > Flow 08 admin config read-only helpers > documents feature/safety settings with a read-only notice and no secrets
+AssertionError: expected 'Append-only audit trail; documented 7…' to contain 'automated purge'
+
+Expected: "automated purge"
+Received: "Append-only audit trail; documented 7-year retention policy. Automated purge/archival is not yet implemented."
+
+ ❯ lib/admin-config.test.ts:43:27
+     41|       "Maintenance mode",
+     42|     ]);
+     43|     expect(rows[2].value).toContain("automated purge");
+       |                           ^
+     44|     expect(rows[5].value).toBe("Not exposed by this deployment");
+     45|     expect(CONFIG_READ_ONLY_NOTICE).toContain("T14 Option B");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+@@EXIT 1 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminConfigPage.test.ts lib/admin-config.test.ts app/\(app\)/admin/config/actions.test.ts'
+
+=== 2027-01-01T23:14:36 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:14:40 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:14:57 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminConfigPage.test.ts lib/admin-config.test.ts app/\(app\)/admin/config/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/admin-config.test.ts (2 tests) 4ms
+ ✓ app/(app)/admin/config/actions.test.ts (4 tests) 6ms
+ ✓ components/AdminConfigPage.test.ts (4 tests) 108ms
+
+ Test Files  3 passed (3)
+      Tests  10 passed (10)
+   Start at  23:14:56
+   Duration  1.02s (transform 156ms, setup 0ms, collect 245ms, tests 118ms, environment 426ms, prepare 262ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/AdminConfigPage.test.ts lib/admin-config.test.ts app/\(app\)/admin/config/actions.test.ts'
+
+=== 2027-01-01T23:41:06 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=79 FLOW08_ROUTE=/admin/config FLOW08_ROLE=system_admin FLOW08_SLUG=config-application FLOW08_EXPECTS="Configuration||Read-only||Application||Environment label||Runtime editable||Session cookie name" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 79 live check config-application (6.1s)
+
+  1 passed (7.8s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=79 FLOW08_ROUTE=/admin/config FLOW08_ROLE=system_admin FLOW08_SLUG=config-application FLOW08_EXPECTS="Configuration||Read-only||Application||Environment label||Runtime editable||Session cookie name" npx playwright test tests/e2e/flow08-live.spec.ts'

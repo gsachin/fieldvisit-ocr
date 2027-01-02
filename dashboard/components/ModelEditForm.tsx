@@ -23,6 +23,7 @@ import {
   MODEL_STATUS_HELP,
   modelDeactivationWarning,
   modelPublicationWarning,
+  modelValidationSummary,
   validateModelInput,
   type ModelFieldErrors,
   type ModelFieldKey,
@@ -47,6 +48,7 @@ export function ModelEditForm({ model }: { model: Model }) {
   const [cleared, setCleared] = useState<Record<string, boolean>>({});
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const savedRef = useRef<HTMLDivElement>(null);
   const prefix = `model-${model.id}`;
 
   useEffect(() => {
@@ -71,11 +73,34 @@ export function ModelEditForm({ model }: { model: Model }) {
     (active === "true") !== baseline.active ||
     published !== baseline.website_published;
 
+  useEffect(() => {
+    if (!state.savedMessage || dirty) return;
+    savedRef.current?.focus();
+  }, [state.savedMessage, dirty]);
+
   const fieldError = (key: ModelFieldKey): string | undefined =>
     clientErrors[key] ?? (cleared[key] ? undefined : state.fieldErrors[key]);
   const generalError = cleared.form
     ? null
     : state.error ?? fieldError("form") ?? null;
+  const visibleErrors: ModelFieldErrors = {};
+  for (const key of [
+    "product_code",
+    "name",
+    "brand",
+    "family",
+    "public_description",
+    "active",
+    "website_published",
+  ] as ModelFieldKey[]) {
+    const message = fieldError(key);
+    if (message) visibleErrors[key] = message;
+  }
+  const validationSummary = modelValidationSummary(visibleErrors);
+  const publicationWarning = modelPublicationWarning(
+    active === "true",
+    published,
+  );
 
   function markEdited(key: ModelFieldKey) {
     setCleared((current) =>
@@ -148,13 +173,19 @@ export function ModelEditForm({ model }: { model: Model }) {
         onSubmit={handleSubmit}
         noValidate
       >
-        {Object.keys(clientErrors).length > 0 ? (
+        {validationSummary ? (
           <div className="banner banner-error validation-summary" role="alert">
-            Check {Object.keys(clientErrors).length} field{Object.keys(clientErrors).length === 1 ? "" : "s"} below before saving.
+            <strong>{validationSummary.title}</strong>{" "}
+            {validationSummary.detail}
           </div>
         ) : null}
         {state.savedMessage && !dirty ? (
-          <div className="banner banner-ok" role="status">
+          <div
+            ref={savedRef}
+            className="banner banner-ok"
+            role="status"
+            tabIndex={-1}
+          >
             {state.savedMessage}
           </div>
         ) : null}
@@ -240,6 +271,11 @@ export function ModelEditForm({ model }: { model: Model }) {
           <span className="field-hint" id={`${prefix}-family-help`}>
             {MODEL_FAMILY_HELP}
           </span>
+          {fieldError("family") ? (
+            <p className="field-error" role="alert">
+              {fieldError("family")}
+            </p>
+          ) : null}
         </div>
         <div className="field">
           <label htmlFor={`${prefix}-description`}>Public description</label>
@@ -299,6 +335,11 @@ export function ModelEditForm({ model }: { model: Model }) {
           <span className="field-hint" id={`${prefix}-active-help`}>
             {MODEL_STATUS_HELP}
           </span>
+          {fieldError("active") ? (
+            <p className="field-error" role="alert">
+              {fieldError("active")}
+            </p>
+          ) : null}
         </div>
         <label className="field-check">
           <input
@@ -307,11 +348,10 @@ export function ModelEditForm({ model }: { model: Model }) {
             checked={published}
             disabled={pending}
             aria-invalid={Boolean(
-              fieldError("website_published") ??
-                modelPublicationWarning(active === "true", published),
+              fieldError("website_published") ?? publicationWarning,
             )}
             aria-describedby={`${prefix}-publish-help${
-              fieldError("website_published")
+              fieldError("website_published") || publicationWarning
                 ? ` ${prefix}-publish-error`
                 : ""
             }`}
@@ -320,7 +360,7 @@ export function ModelEditForm({ model }: { model: Model }) {
               markEdited("website_published");
             }}
           />
-          Publish to the website
+          Website published
         </label>
         <span className="field-hint" id={`${prefix}-publish-help`}>
           {MODEL_PUBLISH_HELP}
@@ -333,7 +373,7 @@ export function ModelEditForm({ model }: { model: Model }) {
           >
             {fieldError("website_published")}
           </p>
-        ) : modelPublicationWarning(active === "true", published) ? (
+        ) : publicationWarning ? (
           <p
             className="field-error"
             id={`${prefix}-publish-error`}

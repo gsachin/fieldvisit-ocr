@@ -124,6 +124,75 @@ describe("NotificationsPage archived/restore (MDA-291)", () => {
     ).toBe(false);
   });
 
+  it("orders All/Unread/Archived tabs, shows Unread count and hides delivery monitor tab for non-admin", async () => {
+    mocks.apiGet.mockResolvedValueOnce({
+      items: [archivedItem],
+      next_cursor: null,
+      unread_count: 1,
+    });
+    await renderPage({ status: "all" });
+    const tabs = Array.from(
+      container.querySelectorAll(".panel-tabs a, .panel-tabs button"),
+    ).map((tab) => tab.textContent?.trim());
+    expect(tabs).toEqual(["All", "Unread (1)", "Archived"]);
+    expect(container.querySelector(".panel-tabs .panel-tab-link")).toBeNull();
+    const banner = container.querySelector(".banner-info") as HTMLElement;
+    expect(banner.textContent).toContain("Unread items are highlighted with an icon + label");
+    expect(banner.textContent).toContain("Delivery monitor tab is visible to System admin only");
+    expect(container.querySelector("#delivery-monitor")).toBeNull();
+  });
+
+  it("shows source tag, explicit unread icon/label and Open action on inbox items", async () => {
+    mocks.apiGet.mockResolvedValueOnce({
+      items: [
+        {
+          ...archivedItem,
+          dismissed_at: null,
+          unread: true,
+          title: "Material approval needed",
+          summary: "A material proposal needs a decision.",
+          entity_links: [
+            {
+              entity: "transaction",
+              entity_id: "11111111-1111-4111-8111-111111111111",
+              href: "/inventory/11111111-1111-4111-8111-111111111111",
+              label: "View movement",
+            },
+          ],
+        },
+      ],
+      next_cursor: null,
+      unread_count: 1,
+    });
+    await renderPage({ status: "unread" });
+    const item = container.querySelector(".notification-item") as HTMLElement;
+    expect(item.classList.contains("notification-item-unread")).toBe(true);
+    expect(item.querySelector(".notification-source")?.textContent).toBe(
+      "Inventory",
+    );
+    const pill = item.querySelector(".pill") as HTMLElement;
+    expect(pill.textContent).toContain("Unread");
+    expect(pill.textContent).toContain("◷");
+    expect(
+      Array.from(item.querySelectorAll(".notification-actions a")).some(
+        (link) =>
+          link.textContent?.trim() === "Open" &&
+          link.getAttribute("href") ===
+            "/inventory/11111111-1111-4111-8111-111111111111",
+      ),
+    ).toBe(true);
+    expect(
+      Array.from(item.querySelectorAll("button")).some(
+        (button) => button.textContent?.trim() === "Mark read",
+      ),
+    ).toBe(true);
+    expect(
+      Array.from(item.querySelectorAll("button")).some(
+        (button) => button.textContent?.trim() === "Dismiss",
+      ),
+    ).toBe(true);
+  });
+
   it("shows the archived empty state with restore guidance", async () => {
     mocks.apiGet.mockResolvedValueOnce({
       items: [],
@@ -204,6 +273,20 @@ describe("NotificationsPage delivery health metrics (MDA-290)", () => {
       "/v1/notifications/outbox?status=failed&template=material_pending_approval&date_from=2026-12-20&date_to=2026-12-24&limit=50",
       "+919700000001",
     );
+    const adminTabs = Array.from(
+      container.querySelectorAll(".panel-tabs a, .panel-tabs button"),
+    ).map((tab) => tab.textContent?.trim());
+    expect(adminTabs).toEqual([
+      "All",
+      "Unread (0)",
+      "Archived",
+      "Delivery monitor",
+    ]);
+    const deliveryTab = container.querySelector(
+      ".panel-tabs .panel-tab-link",
+    ) as HTMLAnchorElement;
+    expect(deliveryTab.getAttribute("href")).toContain("#delivery-monitor");
+    expect(container.querySelector("#delivery-monitor")).not.toBeNull();
     const metrics = container.querySelector(
       'section[aria-label="Delivery health metrics"]',
     );

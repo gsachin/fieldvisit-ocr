@@ -15,6 +15,7 @@ import {
   serviceTypeDirty,
   serviceTypeFormErrorState,
   serviceTypeSavedMessage,
+  serviceTypeValidationSummary,
   suggestServiceCode,
   validateServiceTypeInput,
 } from "./service-types-admin";
@@ -112,6 +113,82 @@ describe("G11 service-type admin helpers", () => {
         fields: [{ field: "checklist", message: "Keep each item to 200 characters or fewer." }],
       }).fieldErrors.checklist,
     ).toContain("200 characters");
+  });
+
+  it("exposes the exact service-type message table and mapped role/duplicate copy", () => {
+    expect(serviceCodeError("")).toBe("Enter a service type code.");
+    expect(serviceCodeError("!!")).toBe(
+      "Use 2-40 lower-case letters, digits or underscores; spaces and hyphens become underscores.",
+    );
+    const labelBlank = validateServiceTypeInput({
+      mode: "create",
+      code: "valid_code",
+      label: "",
+      checklist: [],
+    });
+    expect(labelBlank.fieldErrors.label).toBe("Enter a service type label.");
+    const labelLength = validateServiceTypeInput({
+      mode: "update",
+      label: "A",
+      checklist: [],
+    });
+    expect(labelLength.fieldErrors.label).toBe(
+      "Label must be 2-120 characters.",
+    );
+    expect(checklistItemError("x".repeat(201), 0, [])).toBe(
+      "Keep each item to 200 characters or fewer.",
+    );
+    expect(
+      validateServiceTypeInput({
+        mode: "update",
+        label: "Calibration",
+        checklist: Array.from({ length: 51 }, (_, index) => `Item ${index}`),
+      }).fieldErrors.checklist,
+    ).toBe("Keep 50 checklist items or fewer.");
+    expect(checklistItemError("Dup", 1, ["Dup", "Dup"])).toBe(
+      "Duplicate item — remove one.",
+    );
+    expect(
+      serviceTypeFormErrorState({
+        code: "SERVICE_TYPE_ALREADY_EXISTS",
+        message: "A service type with this code already exists.",
+      }).fieldErrors.code,
+    ).toBe("Code already exists — choose another.");
+    const forbidden = serviceTypeFormErrorState({
+      code: "FORBIDDEN",
+      message: "no",
+    }).error;
+    expect(forbidden).toBe("Your role cannot manage service types.");
+    expect(forbidden).not.toContain("403");
+    expect(forbidden).not.toContain("FORBIDDEN");
+  });
+
+  it("builds singular and plural validation summaries excluding form errors", () => {
+    expect(serviceTypeValidationSummary({})).toBeNull();
+    expect(
+      serviceTypeValidationSummary({ form: "General problem" }),
+    ).toBeNull();
+    const one = serviceTypeValidationSummary({
+      label: "Enter a service type label.",
+    });
+    expect(one).toMatchObject({
+      count: 1,
+      title: "Changes not saved — 1 field needs attention.",
+      detail:
+        "Fix the highlighted field below and save again. Your other edits are kept.",
+    });
+    expect(one?.message).toBe(
+      "Changes not saved — 1 field needs attention. Fix the highlighted field below and save again. Your other edits are kept.",
+    );
+    const two = serviceTypeValidationSummary({
+      label: "Enter a service type label.",
+      checklist: "Duplicate item — remove one.",
+    });
+    expect(two?.count).toBe(2);
+    expect(two?.title).toBe("Changes not saved — 2 fields need attention.");
+    expect(two?.detail).toBe(
+      "Fix the highlighted fields below and save again. Your other edits are kept.",
+    );
   });
 
   it("formats saved messages and detects dirty panels", () => {

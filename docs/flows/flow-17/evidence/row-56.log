@@ -1,0 +1,39 @@
+
+=== 2027-01-01T21:17:09 ===
+$ npm --prefix dashboard run test -- domain/access.test.ts infrastructure/dashboard-guards.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run domain/access.test.ts infrastructure/dashboard-guards.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ domain/access.test.ts (41 tests) 26ms
+ ✓ infrastructure/dashboard-guards.test.ts (63 tests) 36ms
+
+ Test Files  2 passed (2)
+      Tests  104 passed (104)
+   Start at  21:17:08
+   Duration  478ms (transform 97ms, setup 0ms, collect 117ms, tests 61ms, environment 0ms, prepare 186ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- domain/access.test.ts infrastructure/dashboard-guards.test.ts
+
+=== 2027-01-01T21:17:11 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T21:17:16 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

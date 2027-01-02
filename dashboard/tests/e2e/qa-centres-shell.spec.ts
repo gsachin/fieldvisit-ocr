@@ -46,7 +46,7 @@ const ROLE_HOMES: Array<{
   {
     role: "system_admin",
     home: "/queue",
-    rolesCaption: "Field visitor · System admin",
+    rolesCaption: "System admin",
     links: [
       "/queue",
       "/tickets",
@@ -76,7 +76,7 @@ const ROLE_HOMES: Array<{
   {
     role: "reporting_manager",
     home: "/queue",
-    rolesCaption: "Field visitor · Reporting manager",
+    rolesCaption: "Reporting manager",
     links: [
       "/queue",
       "/tickets",
@@ -90,7 +90,7 @@ const ROLE_HOMES: Array<{
   {
     role: "master_data_admin",
     home: "/queue",
-    rolesCaption: "Field visitor · Master data admin",
+    rolesCaption: "Master data admin",
     links: [
       "/queue",
       "/inventory",
@@ -114,7 +114,7 @@ const ROLE_HOMES: Array<{
   {
     role: "inventory_user",
     home: "/inventory",
-    rolesCaption: "Field visitor · Inventory user",
+    rolesCaption: "Inventory user",
     links: [
       "/inventory",
       "/inventory/materials",
@@ -131,7 +131,7 @@ const ROLE_HOMES: Array<{
   {
     role: "website_admin",
     home: "/notifications",
-    rolesCaption: "Field visitor · Website admin",
+    rolesCaption: "Website admin",
     links: ["/notifications"],
   },
   {
@@ -226,6 +226,12 @@ test.describe("Category E centres and shell authenticated verification", () => {
         expect(navBox!.x).toBeGreaterThanOrEqual(-1);
         expect(navBox!.x + navBox!.width).toBeLessThanOrEqual(width + 1);
 
+        // Flow 03 row 10: the single Sign out lives in the topbar user menu.
+        const userMenu = page.locator("details.topbar-user");
+        if (!(await userMenu.getAttribute("open"))) {
+          await userMenu.locator("summary").click();
+        }
+        await expect(userMenu).toHaveAttribute("open", "");
         const signOut = page.locator("button.logout");
         await expect(signOut).toBeVisible();
         await expect(signOut).toHaveText("Sign out");
@@ -240,6 +246,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
         expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
         expect(box!.y).toBeGreaterThanOrEqual(0);
         expect(box!.y + box!.height).toBeLessThanOrEqual(768);
+        await userMenu.locator("summary").click();
 
         if (width <= 860) {
           const layout = await page.locator(".shell").evaluate((node) => {
@@ -879,7 +886,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await page.locator("#main-content").waitFor({ state: "visible" });
-    await expect(page.locator("h1")).not.toHaveText("No access");
+    await expect(page.locator("h1")).not.toHaveText("No access to this page");
   });
 
   test("[RM-062] centre directory search, wildcard escaping, exact PIN, district, status and sort work in the browser", async ({
@@ -1062,7 +1069,7 @@ test.describe("Category E centres and shell authenticated verification", () => {
       await expect(page, `${role} centres list denial`).toHaveURL(
         /\/no-access\?required=/,
       );
-      await expect(page.locator("h1")).toHaveText("No access");
+      await expect(page.locator("h1")).toHaveText("No access to this page");
       await visit(page, `/centres/${CENTRE_DETAIL_ID}`);
       await expect(page, `${role} centre detail denial`).toHaveURL(
         /\/no-access\?required=/,
@@ -1075,12 +1082,10 @@ test.describe("Category E centres and shell authenticated verification", () => {
         // Pure field visitors may read centres (scoped field lookup).
         expect(response.status, "field_visitor backend centres").toBe(200);
       } else {
-        // The seeded local website_admin also holds field_visitor, so the
-        // live backend token is legitimately allowed by the field_visitor
-        // read role; pure website_admin denial is covered by
-        // backend/tests/test_centre_roles.py. The dashboard gate still
-        // denies website_admin in the UI.
-        expect(response.status, "website_admin backend centres").toBe(200);
+        // MDA-263/MDA-269: seeded role accounts hold exactly one role, so
+        // website_admin is denied centre reads by the backend (mirrors
+        // backend/tests/test_centre_roles.py) and the dashboard gate.
+        expect(response.status, "website_admin backend centres").toBe(403);
       }
     }
 

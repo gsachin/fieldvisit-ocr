@@ -703,7 +703,7 @@ test.describe("Category E inventory authenticated verification", () => {
     skipIfRoleUnavailable("reporting_manager");
     await openAs(page, "reporting_manager", "/inventory/receipts");
     await expect(page).toHaveURL(/\/no-access\?required=/);
-    await expect(page.locator("h1")).toHaveText("No access");
+    await expect(page.locator("h1")).toHaveText("No access to this page");
   });
 
   test("[IU-053][IU-054][MDA-179] receipts list/form and read-only layout fit 390/768/1440px with no serious axe issues", async ({

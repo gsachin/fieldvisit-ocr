@@ -1,0 +1,18 @@
+
+=== 2027-01-01T19:22:13 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run domain/access.test.ts components/NavLinks.test.ts components/Sidebar.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ domain/access.test.ts (34 tests) 22ms
+ ✓ components/Sidebar.test.ts (2 tests) 32ms
+ ✓ components/NavLinks.test.ts (10 tests) 272ms
+
+ Test Files  3 passed (3)
+      Tests  46 passed (46)
+   Start at  19:22:12
+   Duration  1.19s (transform 158ms, setup 0ms, collect 291ms, tests 325ms, environment 739ms, prepare 300ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run domain/access.test.ts components/NavLinks.test.ts components/Sidebar.test.ts'

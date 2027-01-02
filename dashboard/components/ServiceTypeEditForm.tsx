@@ -23,6 +23,7 @@ import {
   serviceApprovalEffectiveHint,
   serviceTypeDeactivationWarning,
   serviceTypeDirty,
+  serviceTypeValidationSummary,
   validateServiceTypeInput,
   type ServiceTypeFieldErrors,
   type ServiceTypeFieldKey,
@@ -63,7 +64,6 @@ export function ServiceTypeEditForm({
     setChecklist(saved.checklist.length > 0 ? saved.checklist : [""]);
     setClientErrors({});
     setCleared({});
-    savedRef.current?.focus();
   }, [state.serviceType]);
 
   const dirty = serviceTypeDirty({
@@ -84,11 +84,33 @@ export function ServiceTypeEditForm({
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
+  useEffect(() => {
+    if (!state.savedMessage || dirty) return;
+    savedRef.current?.focus();
+  }, [state.savedMessage, dirty]);
+
   const fieldError = (key: ServiceTypeFieldKey): string | undefined =>
     clientErrors[key] ?? (cleared[key] ? undefined : state.fieldErrors[key]);
   const generalError = cleared.form
     ? null
     : state.error ?? fieldError("form") ?? null;
+  const validationSummary = serviceTypeValidationSummary({
+    label: fieldError("label"),
+    checklist: fieldError("checklist"),
+    active: fieldError("active"),
+    requires_approval: fieldError("requires_approval"),
+  });
+
+  function resetToBaseline() {
+    setLabel(baseline.label);
+    setActive(baseline.active ? "true" : "false");
+    setRequiresApproval(baseline.requires_approval);
+    setChecklist(
+      baseline.checklist.length > 0 ? baseline.checklist : [""],
+    );
+    setClientErrors({});
+    setCleared({});
+  }
 
   function markEdited(key: ServiceTypeFieldKey) {
     setCleared((current) =>
@@ -163,6 +185,15 @@ export function ServiceTypeEditForm({
         {generalError ? (
           <div className="banner banner-error" role="alert">
             {generalError}
+          </div>
+        ) : null}
+        {validationSummary ? (
+          <div
+            className="banner banner-error validation-summary"
+            role="alert"
+          >
+            <strong>{validationSummary.title}</strong>{" "}
+            {validationSummary.detail}
           </div>
         ) : null}
         <div className="callout">
@@ -263,6 +294,14 @@ export function ServiceTypeEditForm({
         <div className="decision-actions">
           <button type="submit" className="btn btn-primary" disabled={pending}>
             {pending ? "Saving…" : "Save changes"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={pending}
+            onClick={resetToBaseline}
+          >
+            Cancel
           </button>
         </div>
       </form>

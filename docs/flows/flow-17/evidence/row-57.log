@@ -1,0 +1,42 @@
+
+=== 2027-01-01T21:18:13 ===
+$ npm --prefix dashboard run test -- components/NoAccessPage.test.ts lib/service-types-admin.test.ts lib/service-catalogue-admin.test.ts lib/model-admin.test.ts infrastructure/dashboard-guards.test.ts
+
+> anita-operations-console@0.1.0 test
+> vitest run components/NoAccessPage.test.ts lib/service-types-admin.test.ts lib/service-catalogue-admin.test.ts lib/model-admin.test.ts infrastructure/dashboard-guards.test.ts
+
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/service-types-admin.test.ts (8 tests) 10ms
+ ✓ lib/model-admin.test.ts (6 tests) 8ms
+ ✓ lib/service-catalogue-admin.test.ts (5 tests) 7ms
+ ✓ infrastructure/dashboard-guards.test.ts (63 tests) 36ms
+ ✓ components/NoAccessPage.test.ts (4 tests) 34ms
+
+ Test Files  5 passed (5)
+      Tests  86 passed (86)
+   Start at  21:18:12
+   Duration  1.03s (transform 234ms, setup 0ms, collect 417ms, tests 94ms, environment 555ms, prepare 422ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 npm --prefix dashboard run test -- components/NoAccessPage.test.ts lib/service-types-admin.test.ts lib/service-catalogue-admin.test.ts lib/model-admin.test.ts infrastructure/dashboard-guards.test.ts
+
+=== 2027-01-01T21:18:16 ===
+$ npm --prefix dashboard run typecheck
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 npm --prefix dashboard run typecheck
+
+=== 2027-01-01T21:18:21 ===
+$ npm --prefix dashboard run lint
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 npm --prefix dashboard run lint

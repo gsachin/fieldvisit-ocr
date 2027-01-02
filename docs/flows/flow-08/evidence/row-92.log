@@ -1,0 +1,65 @@
+
+=== 2027-01-01T23:30:16 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/notifications.test.ts (9 tests) 10ms
+ ✓ app/(app)/notifications/actions.test.ts (5 tests) 12ms
+ ✓ components/NotificationsPage.test.ts (9 tests) 203ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  23:30:14
+   Duration  1.68s (transform 320ms, setup 0ms, collect 600ms, tests 225ms, environment 679ms, prepare 321ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+=== 2027-01-01T23:30:16 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+> anita-operations-console@0.1.0 typecheck
+> tsc --noEmit
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run typecheck'
+
+=== 2027-01-01T23:30:20 ===
+$ bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+> anita-operations-console@0.1.0 lint
+> eslint . --max-warnings=0
+
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npm run lint'
+
+=== 2027-01-01T23:46:35 ===
+$ bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+ RUN  v2.1.8 /Users/aiwork/codebase/fieldvisit-ocr/dashboard
+
+ ✓ lib/notifications.test.ts (9 tests) 10ms
+ ✓ app/(app)/notifications/actions.test.ts (5 tests) 10ms
+ ✓ components/NotificationsPage.test.ts (9 tests) 338ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  23:46:31
+   Duration  4.30s (transform 568ms, setup 0ms, collect 1.05s, tests 357ms, environment 1.27s, prepare 1.49s)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && npx vitest run components/NotificationsPage.test.ts lib/notifications.test.ts app/\(app\)/notifications/actions.test.ts'
+
+=== 2027-01-01T23:48:55 ===
+$ bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=92 FLOW08_ROUTE=/notifications FLOW08_ROLE=system_admin FLOW08_SLUG=notifications-inbox FLOW08_EXPECTS="Inbox||Open a notification to jump||Only notifications addressed to you" npx playwright test tests/e2e/flow08-live.spec.ts'
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/flow08-live.spec.ts:33:5 › Flow 08 row 92 live check notifications-inbox (5.6s)
+
+  1 passed (7.3s)
+
+@@EXIT 0 bash -c 'set -o pipefail; cd dashboard && FLOW08_ROW=92 FLOW08_ROUTE=/notifications FLOW08_ROLE=system_admin FLOW08_SLUG=notifications-inbox FLOW08_EXPECTS="Inbox||Open a notification to jump||Only notifications addressed to you" npx playwright test tests/e2e/flow08-live.spec.ts'

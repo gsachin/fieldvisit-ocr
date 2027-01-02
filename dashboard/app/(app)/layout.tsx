@@ -1,4 +1,5 @@
 import { Sidebar } from "@/components/Sidebar";
+import { Topbar } from "@/components/Topbar";
 import type { NotificationUnreadCount, PendingSummary } from "@/domain/types";
 import { apiGet } from "@/infrastructure/api";
 import {
@@ -87,9 +88,16 @@ export default async function AppLayout({
           equipmentPendingCount={equipmentPendingCount}
           unreadCount={unreadCount}
         />
-        <main id="main-content" tabIndex={-1} className="workspace">
-          {children}
-        </main>
+        <div className="app-column">
+          <Topbar
+            roles={session.roles}
+            name={session.name}
+            unreadCount={unreadCount}
+          />
+          <main id="main-content" tabIndex={-1} className="workspace">
+            {children}
+          </main>
+        </div>
       </div>
     </>
   );
